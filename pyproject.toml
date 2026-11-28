@@ -53,6 +53,7 @@ dependencies = [
     "pyproj",
     "shapely",
     "hsclient",
+    "setuptools<78",  # hsclient imports pkg_resources, which later setuptools releases no longer ship
     "requests>=2.25",
     # SWMM Python stack — deliberately under-constrained for the immutable v0.1.0 wheel.
     # The VALIDATED engine is NOT conda-exclusive: the Option C pin below resolves a
