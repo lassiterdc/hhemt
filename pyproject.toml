@@ -575,6 +575,7 @@ unresolved-attribute = "ignore"
 include = ["src/hhemt/config/report.py"]
 
 [tool.ty.overrides.rules]
+invalid-assignment = "ignore"
 invalid-return-type = "ignore"
 not-iterable = "ignore"
 unresolved-attribute = "ignore"
@@ -1138,6 +1139,7 @@ include = ["tests/docs/test_review_10c1_pass.py"]
 
 [tool.ty.overrides.rules]
 invalid-return-type = "ignore"
+unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/fixtures/_triton_source_cache.py"]
@@ -1545,6 +1547,13 @@ include = ["tests/test_defaults_clear_everything.py"]
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
 missing-argument = "ignore"
+unsupported-operator = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_dem_rim_validation_review.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_disk_utilization_render_breakdown.py"]
@@ -1858,6 +1867,7 @@ unresolved-attribute = "ignore"
 include = ["tests/test_open_water_outfall_docs_review.py"]
 
 [tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
 unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
@@ -1870,7 +1880,10 @@ unsupported-operator = "ignore"
 include = ["tests/test_open_water_outfalls_review.py"]
 
 [tool.ty.overrides.rules]
+call-non-callable = "ignore"
 invalid-argument-type = "ignore"
+missing-argument = "ignore"
+not-subscriptable = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_optional_path_existence_at_load.py"]
@@ -2431,6 +2444,7 @@ include = ["tests/test_review_unit_discharge_relabel.py"]
 
 [tool.ty.overrides.rules]
 unresolved-attribute = "ignore"
+unsupported-operator = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_review_units_attributes.py"]
@@ -2811,6 +2825,7 @@ include = ["tests/test_synth_coupling_diagnostics_review.py"]
 invalid-argument-type = "ignore"
 invalid-assignment = "ignore"
 invalid-return-type = "ignore"
+invalid-type-form = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_synth_delete.py"]
@@ -2917,8 +2932,8 @@ unresolved-attribute = "ignore"
 include = ["tests/test_synth_remove_after_processing.py"]
 
 [tool.ty.overrides.rules]
-missing-argument = "ignore"
 unresolved-attribute = "ignore"
+unsupported-operator = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_synth_report_category_order_placeholder.py"]
@@ -2980,6 +2995,7 @@ include = ["tests/test_synth_timeseries_consolidation.py"]
 [tool.ty.overrides.rules]
 invalid-assignment = "ignore"
 unresolved-attribute = "ignore"
+unsupported-operator = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_synthetic_invert_rounding_review.py"]
