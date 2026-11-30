@@ -104,16 +104,29 @@ if TYPE_CHECKING:
 # the level, exactly as `Other` closes Simulation and `Init` closes Total. The solver
 # enforces `XFER + MPI + STEP + OTHER == SWMM` on every emitted PER-RANK row -- the
 # Average row is outside that identity, and hhemt's summary drops it.
+#
+# `SWMM_SOLVE` and `SWMM_LOG` are two more measured children, nested inside `SWMM_STEP` rather
+# than beside it: `SWMM_SOLVE` brackets the `swmm_step(...)` call alone and `SWMM_LOG` the
+# exchange-log append, so `SWMM_SOLVE + SWMM_LOG <= SWMM_STEP` per rank and the four-child
+# identity above is unchanged. `DIAG` is the solver's capture-work timer, a top-level category
+# that is never open while another category is and is subtracted in the `Other` residual. It
+# is nonzero on rank 0 only for the SWMM-side captures, so under the per-column `max(Rank)` it
+# reports the slowest rank's capture cost beside its parent `Simulation`, never summed with
+# the other categories' maxima. All three are present-if-emitted like every name here: a solver
+# built without the diagnostic timers writes none of them.
 PERF_VARS: list[str] = [
     "Compute",
     "MPI",
     "IO",
     "Resize",
+    "DIAG",
     "SWMM",
     "SWMM_XFER",
     "SWMM_MPI",
     "SWMM_STEP",
     "SWMM_OTHER",
+    "SWMM_SOLVE",
+    "SWMM_LOG",
     "Other",
     "Simulation",
     "Init",
@@ -135,10 +148,13 @@ PERF_VARS_ORDERED: list[str] = [
     "SWMM_MPI",
     "SWMM_STEP",
     "SWMM_OTHER",
+    "SWMM_SOLVE",
+    "SWMM_LOG",
     "MPI",
     "Simulation",
     "IO",
     "Resize",
+    "DIAG",
     "Other",
     "Init",
 ]
@@ -307,30 +323,76 @@ def _capture_binary_provenance(sub: "TRITONSWMM_analysis") -> dict | None:
 
 
 def _systems_run_by(analysis) -> list:
-    """Every system a run of ``analysis`` executes: the primary's, or each sensitivity target's.
+    """Every system a run of ``analysis`` executes: the primary's, or each sensitivity target's and its members'.
 
     A sensitivity analysis runs the systems of ``sensitivity.unique_system_targets`` rather
     than the primary's alone, because a ``system.*`` overlay column can switch a model on, or
-    name another template, for one row. The run-entry checks share this one enumeration so
-    they cannot disagree about which systems a run reads. A module function rather than a
-    method so the checks can be exercised on a stand-in analysis object.
+    name another template, for one row. A member whose own row config differs from its target's
+    runs on its own system (``member_systems``), so those are enumerated too, each system once.
+    The run-entry checks share this one enumeration so they cannot disagree about which systems
+    a run reads. A module function rather than a method so the checks can be exercised on a
+    stand-in analysis object.
     """
     if analysis.cfg_analysis.toggle_sensitivity_analysis:
-        return [target.system for target in analysis.sensitivity.unique_system_targets]
+        systems: list = []
+        for target in analysis.sensitivity.unique_system_targets:
+            for system in (target.system, *getattr(target, "member_systems", {}).values()):
+                if not any(system is seen for seen in systems):
+                    systems.append(system)
+        return systems
     return [analysis._system]
+
+
+def _analysis_system_pairs_run_by(analysis) -> list:
+    """Every ``(cfg_analysis, system)`` pair a run of ``analysis`` executes.
+
+    The primary's pair, or, under ``toggle_sensitivity_analysis``, each member's own analysis config and
+    system: a matrix overlay such as ``analysis.manhole_table`` sets a field on a member while the master's
+    ``cfg_analysis`` carries none, so a check that reads an analysis field judges the members and never the
+    master. A module function so the checks can be exercised on a stand-in analysis object.
+    """
+    if analysis.cfg_analysis.toggle_sensitivity_analysis:
+        return [(member.cfg_analysis, member._system) for member in analysis.sensitivity.members.values()]
+    return [(analysis.cfg_analysis, analysis._system)]
 
 
 def _coupled_system_configs(analysis) -> list:
     """The ``cfg_system`` of every system of ``analysis`` that runs the coupled model on a template."""
-    return [
-        system.cfg_system
-        for system in _systems_run_by(analysis)
-        if system.cfg_system.toggle_tritonswmm_model and system.cfg_system.SWMM_hydraulics is not None
-    ]
+    return [system.cfg_system for system in _systems_run_by(analysis) if system.cfg_system.toggle_tritonswmm_model]
 
 
 #: How many incomplete sim names the resume banner prints before it collapses the rest into a count.
 _RESUME_BANNER_MAX_NAMED_SIMS = 20
+
+#: First sentence of the message ``snakemake --cleanup-metadata`` prints, with exit 1, when a requested
+#: record has no metadata. The wording is Snakemake's; it is matched as a substring of the output.
+_CLEANUP_METADATA_ABSENT_MESSAGE = (
+    "Failed to clean up metadata for the following files because the metadata was not present."
+)
+#: A traceback or an ``...Error`` line marks a real failure, except the bare ``WorkflowError:`` header line
+#: that Snakemake prints immediately before this very message.
+_CLEANUP_METADATA_REAL_FAILURE = re.compile(
+    r"^(Traceback \(most recent call last\)|(?!WorkflowError:\s*$)\w*Error\b)", re.MULTILINE
+)
+
+
+def _files_with_absent_cleanup_metadata(output: str) -> list[str] | None:
+    """Return the files Snakemake reported as having no metadata, or ``None`` if the output is anything else.
+
+    ``snakemake --cleanup-metadata`` exits 1 when a requested record was never written, and that is the
+    state the cleanup wants, so the message is a success. The output is forgiven only when it holds that
+    message and no traceback or ``...Error`` line (the bare ``WorkflowError:`` header Snakemake prints
+    before the message is not one); a different failure, or this message beside one, returns ``None`` and
+    the caller raises. Snakemake prints the message, two prose sentences, a ``Files:`` label and then one
+    path per line, so the files are the non-empty lines after the ``Files:`` line.
+    """
+    if _CLEANUP_METADATA_ABSENT_MESSAGE not in output or _CLEANUP_METADATA_REAL_FAILURE.search(output):
+        return None
+    after = output.split(_CLEANUP_METADATA_ABSENT_MESSAGE, 1)[1].splitlines()
+    labels = [i for i, line in enumerate(after) if line.strip() == "Files:"]
+    if not labels:
+        return []
+    return [line.strip() for line in after[labels[0] + 1 :] if line.strip()]
 
 
 class TRITONSWMM_analysis:
@@ -887,16 +949,62 @@ class TRITONSWMM_analysis:
                 orphans.append(f"plots/sensitivity/benchmarking/{ind_var}_vs_total.svg")
         return orphans
 
+    def _unlock_stale_snakemake_locks_when_no_driver_is_live(
+        self, *, dry_run: bool, verbose: bool, override_live_driver: str | None = None
+    ) -> list[str]:
+        """Remove stale Snakemake lock files when no live driver holds this analysis directory.
+
+        A driver killed mid-run leaves ``.snakemake/locks/*.lock``, and the lock check inside the
+        workflow builder refuses a batch submit over them ("stdin is not a TTY"). This asks the same
+        orchestrator-liveness gate the driver claim uses, and unlocks only when it reports no live or
+        indeterminate driver; otherwise the locks stay and the claim that follows refuses with its own
+        message. Never touches a tree on ``dry_run``. ``override_live_driver`` is the operator's
+        assertion that one named sentinel is dead, and it is passed to the gate so the assertion is
+        honoured here as it is by the claim.
+
+        Not established: a driver that claims the directory between this check and the claim is not
+        seen here; its locks would be removed, and Snakemake's own lock then re-forms on its next start.
+
+        Returns the names of the lock files removed (empty when nothing was unlocked).
+        """
+        if dry_run:
+            return []
+        locks_dir = self.analysis_paths.analysis_dir / ".snakemake" / "locks"
+        lock_files = sorted(locks_dir.glob("*.lock")) if locks_dir.exists() else []
+        if not lock_files:
+            return []
+        gate_err = self._workflow_builder._orchestrator_liveness_gate(
+            analysis_dir=self.analysis_paths.analysis_dir,
+            exclude_driver_id=override_live_driver,
+            phase_label="submit",
+        )
+        if gate_err is not None:
+            return []
+        names = [f.name for f in lock_files]
+        for lock_file in lock_files:
+            # EXEMPT-DU: lock-file-cleanup
+            lock_file.unlink(missing_ok=True)
+        print(
+            f"[Snakemake] No live driver holds {self.analysis_paths.analysis_dir}; unlocked {len(names)} stale "
+            f"lock file(s) in {locks_dir}: {', '.join(names)}",
+            flush=True,
+        )
+        return names
+
     def _invoke_snakemake_cleanup_metadata(self, orphan_paths: list[str]) -> None:
         """Subprocess-invoke ``snakemake --cleanup-metadata`` against orphan paths.
 
         Snakemake's ``cleanup_metadata`` is idempotent (no-op without error on
         non-existent records), so passing paths that have no record on disk is
         safe — the cost is one subprocess call per ``analysis.run()`` when the
-        gate fires.
+        gate fires. Snakemake nevertheless exits 1 with "the metadata was not
+        present" for such a record; that exact message is treated as success and
+        a warning names the files. Any other output with a non-zero exit is a
+        failure.
 
-        Raises ``WorkflowError`` on non-zero subprocess exit, capturing the
-        last 50 lines of combined stdout+stderr in the ``stderr`` field.
+        Raises ``WorkflowError`` on non-zero subprocess exit that is not that
+        message, capturing the last 50 lines of combined stdout+stderr in the
+        ``stderr`` field.
         """
         import subprocess
 
@@ -920,6 +1028,19 @@ class TRITONSWMM_analysis:
             # there is no metadata to interpret without a Snakefile, but
             # there is also no harm in skipping cleanup in that case.
             if "No Snakefile found" in combined:
+                return
+            # Snakemake exits 1 when a requested record has no metadata, which is the
+            # state this cleanup is trying to reach; it says so itself ("If this is
+            # expected, there is nothing to do"). Only that message is forgiven: the
+            # same text beside a traceback or an error line is still a failure.
+            absent_files = _files_with_absent_cleanup_metadata(combined)
+            if absent_files is not None:
+                print(
+                    "[cleanup-stale-metadata] WARNING: snakemake --cleanup-metadata found no metadata to "
+                    f"clean for {len(absent_files)} file(s), which is expected for a record that was never "
+                    "written; continuing. Files: " + ", ".join(absent_files),
+                    flush=True,
+                )
                 return
             raise WorkflowError(
                 phase="cleanup_stale_metadata",
@@ -1026,7 +1147,7 @@ class TRITONSWMM_analysis:
 
         - System config covers paths, toggle dependencies, and model selection
         - Analysis config covers weather data, run-mode consistency, and HPC settings
-        - Data consistency covers event alignment, storm tide data, and units
+        - Data consistency covers event alignment, water-level boundary data, and units
 
         Returns
         -------
@@ -2802,27 +2923,27 @@ class TRITONSWMM_analysis:
             "This is a launch RECEIPT, not an execution verdict (Gotcha 69): read the log.",
         )
 
-    def _inflow_check_templates(self) -> list[Path]:
-        """Every distinct SWMM template a SWMM run of this invocation will read, and no other.
+    def _inflow_check_models(self) -> list:
+        """Every distinct SWMM model a SWMM run of this invocation will read, as ``(label, text)`` pairs, and no other.
 
-        A system's ``SWMM_hydraulics`` is read when its coupled model is on, and its
-        ``SWMM_full`` when its standalone SWMM model is on. A sensitivity analysis reads the
-        systems of ``self.sensitivity.unique_system_targets`` rather than the primary's alone,
-        because a ``system.*`` overlay column can switch either model on, or name another
-        template, for one row; the primary's templates are included exactly when some target
-        resolves to the primary system.
+        A system's hydraulics role (derived from ``SWMM_model``) is read when its coupled model is on, and its
+        full role when its standalone SWMM model is on. A sensitivity analysis reads the systems of
+        ``self.sensitivity.unique_system_targets`` rather than the primary's alone, because a ``system.*``
+        overlay column can switch either model on, or name another model, for one row; the primary's models
+        are included exactly when some target resolves to the primary system.
         """
-        templates: list[Path] = []
+        from .scenario import swmm_role_inp
+
+        models: list = []
         for system in _systems_run_by(self):
             cfg = system.cfg_system
-            if cfg.toggle_tritonswmm_model and cfg.SWMM_hydraulics is not None:
-                templates.append(Path(cfg.SWMM_hydraulics))
-            if cfg.toggle_swmm_model and cfg.SWMM_full is not None:
-                templates.append(Path(cfg.SWMM_full))
-        distinct: list[Path] = []
-        for path in templates:
-            if path not in distinct:
-                distinct.append(path)
+            for on, role in ((cfg.toggle_tritonswmm_model, "hydraulics"), (cfg.toggle_swmm_model, "full")):
+                if on:
+                    models.append((Path(cfg.SWMM_model), swmm_role_inp(cfg, role, self.cfg_analysis)))
+        distinct: list = []
+        for label, text in models:
+            if not any(label == lab and text == tx for lab, tx in distinct):
+                distinct.append((label, text))
         return distinct
 
     def _refuse_undefined_inflow_nodes(self) -> None:
@@ -2834,47 +2955,33 @@ class TRITONSWMM_analysis:
         """
         from .scenario import undefined_inflow_nodes
 
-        for template in self._inflow_check_templates():
-            undefined = undefined_inflow_nodes(template)
+        for label, text in self._inflow_check_models():
+            undefined = undefined_inflow_nodes(text)
             if undefined:
                 raise ConfigurationError(
-                    field="SWMM_hydraulics / SWMM_full",
+                    field="SWMM_model",
                     message=(
-                        f"SWMM template {template} has inflow lines naming node(s) that no "
+                        f"SWMM model {label} has inflow lines naming node(s) that no "
                         f"[JUNCTIONS], [OUTFALLS], [STORAGE] or [DIVIDERS] line defines: {undefined}. "
                         "SWMM would stop on this line with ERROR 209 (undefined object); SWMM's "
                         "report labels this section [INFLOW]."
                     ),
-                    config_path=template,
+                    config_path=label,
                 )
 
     def _refuse_invalid_coupling_declaration(self) -> None:
         """Refuse, before any job is submitted, a coupled system whose coupling declaration is invalid.
 
-        Three refusals, checked per coupled system in this order: a TRITON cfg template that
-        already sets ``swmm_coupling_nodes``, which the toolkit writes itself, so two sources
-        of one declaration would disagree silently; the one-node-per-DEM-cell option under a
+        Two refusals, checked per coupled system in this order: the one-node-per-DEM-cell option under a
         declared mode, where the option would silently remove declared nodes; and a
         coupling-node file whose names are undefined, repeated, uncoordinated, absent or not
         junctions. The solver repeats the file checks at startup, but only after the job has
         queued. Runs before the empty-candidate and grid checks, so an empty file is refused
         here and named as an empty file.
         """
-        from .scenario import coupling_node_file_problems, triton_cfg_sets_coupling_nodes
+        from .scenario import coupling_node_file_problems
 
         for cfg in _coupled_system_configs(self):
-            cfg_template = Path(cfg.triton_swmm_configuration_template)
-            if triton_cfg_sets_coupling_nodes(cfg_template):
-                raise ConfigurationError(
-                    field="swmm_coupling_mode",
-                    message=(
-                        f"TRITON cfg template {cfg_template} sets swmm_coupling_nodes, which the toolkit "
-                        "writes itself for every coupled scenario. Remove that line from the template and "
-                        "declare coupling nodes with system_config.swmm_coupling_mode (and "
-                        "swmm_coupling_nodes_file for a list)."
-                    ),
-                    config_path=cfg_template,
-                )
             mode = cfg.swmm_coupling_mode
             if mode != "legacy" and self.cfg_analysis.one_coupled_inflow_node_per_dem_cell:
                 raise ConfigurationError(
@@ -2888,7 +2995,7 @@ class TRITONSWMM_analysis:
                     ),
                     config_path=getattr(self, "analysis_config_yaml", None),
                 )
-            causes = coupling_node_file_problems(cfg)
+            causes = coupling_node_file_problems(cfg, self.cfg_analysis)
             if causes:
                 path = cfg.swmm_coupling_nodes_file
                 raise ConfigurationError(
@@ -2915,12 +3022,13 @@ class TRITONSWMM_analysis:
             coupling_candidate_junction_coordinates,
             keyless_inflows_read,
             require_triton_couples_the_listed_nodes,
+            swmm_role_inp,
         )
 
         environment = self.cfg_analysis.execution_environment
         for cfg in _coupled_system_configs(self):
-            template = Path(cfg.SWMM_hydraulics)
-            listed = [name for name, _x, _y in coupling_candidate_junction_coordinates(cfg)]
+            template = swmm_role_inp(cfg, "hydraulics", self.cfg_analysis)
+            listed = [name for name, _x, _y in coupling_candidate_junction_coordinates(cfg, self.cfg_analysis)]
             if any("$" in n for n in listed) or any("$" in n for n in keyless_inflows_read(template)):
                 continue
             require_triton_couples_the_listed_nodes(
@@ -2931,6 +3039,52 @@ class TRITONSWMM_analysis:
                 software_directory=cfg.TRITONSWMM_software_directory,
                 branch_key=cfg.TRITONSWMM_branch_key,
                 recorded_sha=cfg.TRITONSWMM_branch_key if environment == "container" else None,
+            )
+
+    def _refuse_manhole_table_mismatch(self) -> None:
+        """Refuse, before any job is submitted, a manhole table that does not fit the coupling nodes.
+
+        Judged for every ``(analysis config, coupled system)`` pair the run executes
+        (``_analysis_system_pairs_run_by``) that sets ``manhole_table``, each judged on its own: members that share a
+        system differ in what the candidate set and the relaxation read. Each is judged against the candidate junctions
+        the system's coupling declaration names, by ``scenario.require_valid_manhole_table``, the rule
+        scenario preparation applies to the nodes it writes. A template naming a placeholder node (a ``$``
+        in the name) is left to preparation, which judges the filled file, because a placeholder is a
+        candidate whose filled name is unknown. Under the coupling mode that takes every inflow node of the model,
+        with ``one_coupled_inflow_node_per_dem_cell``, the candidates are a superset of the written set, so only
+        the rules the superset decides are applied here: the table's own form and the rows that name no
+        candidate. The missing-row rule is left to preparation.
+        """
+        from .scenario import (
+            ManholeTableContext,
+            coupling_candidate_junction_coordinates,
+            keyless_inflows_read,
+            require_valid_manhole_table,
+            swmm_role_inp,
+        )
+        from .swmm_utils import crown_rim_outfalls
+
+        for cfg_analysis, system in _analysis_system_pairs_run_by(self):
+            cfg = system.cfg_system
+            table = cfg_analysis.manhole_table
+            if table is None or not cfg.toggle_tritonswmm_model:
+                continue
+            template = swmm_role_inp(cfg, "hydraulics", cfg_analysis)
+            listed = [name for name, _x, _y in coupling_candidate_junction_coordinates(cfg, cfg_analysis)]
+            if any("$" in n for n in listed) or any("$" in n for n in keyless_inflows_read(template)):
+                continue
+            superset = cfg.swmm_coupling_mode == "legacy" and bool(cfg_analysis.one_coupled_inflow_node_per_dem_cell)
+            require_valid_manhole_table(
+                table,
+                listed,
+                cfg_analysis.manhole_table_fill_with_constants or superset,
+                ManholeTableContext(
+                    table=Path(table),
+                    model=str(cfg.SWMM_model),
+                    diameter_constant=cfg_analysis.manhole_diameter,
+                    loss_constant=cfg_analysis.manhole_loss_coefficient,
+                    crown_rim_nodes=crown_rim_outfalls(cfg_analysis),
+                ),
             )
 
     def _refuse_coupled_system_with_no_coupling_candidate(self) -> None:
@@ -2950,13 +3104,13 @@ class TRITONSWMM_analysis:
         }
         for cfg in _coupled_system_configs(self):
             mode = cfg.swmm_coupling_mode
-            if mode not in causes or coupling_candidates(cfg):
+            if mode not in causes or coupling_candidates(cfg, cfg_analysis=self.cfg_analysis):
                 continue
-            template = Path(cfg.SWMM_hydraulics)
+            template = Path(cfg.SWMM_model)
             raise ConfigurationError(
                 field="swmm_coupling_mode",
                 message=(
-                    f"SWMM template {template} declares no coupling node: {causes[mode]}. For a "
+                    f"SWMM model {template} declares no coupling node: {causes[mode]}. For a "
                     "surface-only run, turn off toggle_tritonswmm_model and run the TRITON-only "
                     "model (toggle_triton_model)."
                 ),
@@ -2981,9 +3135,9 @@ class TRITONSWMM_analysis:
 
         for system in _systems_run_by(self):
             cfg = system.cfg_system
-            if not (cfg.toggle_tritonswmm_model and cfg.SWMM_hydraulics is not None):
+            if not cfg.toggle_tritonswmm_model:
                 continue
-            nodes = coupling_candidate_junction_coordinates(cfg)
+            nodes = coupling_candidate_junction_coordinates(cfg, self.cfg_analysis)
             if not nodes:
                 continue
             header = None
@@ -3000,13 +3154,13 @@ class TRITONSWMM_analysis:
             if not outside:
                 continue
             xll, yll, cell = header["xllcorner"], header["yllcorner"], header["cellsize"]
-            template = Path(cfg.SWMM_hydraulics)
+            template = Path(cfg.SWMM_model)
             listed = "; ".join(f"{name} ({x}, {y})" for name, x, y in outside)
             field = "swmm_coupling_nodes_file" if cfg.swmm_coupling_mode == "list" else "swmm_coupling_mode"
             raise ConfigurationError(
                 field=field,
                 message=(
-                    f"SWMM template {template}: {len(outside)} coupling node(s) lie outside the TRITON grid "
+                    f"SWMM model {template}: {len(outside)} coupling node(s) lie outside the TRITON grid "
                     f"(x {xll} to {xll + header['ncols'] * cell}, y {yll} to {yll + header['nrows'] * cell}): "
                     f"{listed}. TRITON-SWMM would stop on each at startup "
                     f'("Node_swmm {outside[0][0]} is out of bounds"). List only the nodes inside the domain in a '
@@ -3245,6 +3399,7 @@ class TRITONSWMM_analysis:
             overwrite_system_inputs=translate_mode("fresh" if from_scratch else "resume")["overwrite_system_inputs"]
         )
         self._refuse_coupling_the_triton_build_would_not_read()
+        self._refuse_manhole_table_mismatch()
 
         # _test/ deletion offer: if a leftover smoke-test subtree from a
         # prior analysis.test() exists, offer to delete it before the real run.
@@ -3723,7 +3878,7 @@ class TRITONSWMM_analysis:
         # points at the short weather. An in-memory
         # setattr would be discarded at that reload. Scenario-prep
         # regenerates the SWMM .inp window from the sliced weather automatically
-        # (swmm_utils.create_swmm_inp_from_template), so no separate .inp-edit pass is needed.
+        # (swmm_utils._swmm_fill_values), so no separate .inp-edit pass is needed.
         test_subs = self._build_test_analyses(
             reps,
             n_reporting_timesteps=n_reporting_timesteps,
@@ -3846,7 +4001,7 @@ class TRITONSWMM_analysis:
         prepare-scenario runner reloads points at the short weather (an
         in-memory setattr would be silently discarded at that reload).
         Scenario-prep regenerates the SWMM .inp window from the sliced weather
-        (``swmm_utils.create_swmm_inp_from_template``), so no .inp-edit pass is needed.
+        (``swmm_utils._swmm_fill_values``), so no .inp-edit pass is needed.
         ``analysis_dir`` and ``experiment_cfg_yaml`` are ALSO carried through the overlay:
         ``analysis_config.validate_analysis_requirements`` requires both when
         ``is_experiment_member`` is True,
@@ -4596,6 +4751,7 @@ class TRITONSWMM_analysis:
         self._refuse_coupled_system_with_no_coupling_candidate()
         self._refuse_coupling_nodes_outside_triton_grid(overwrite_system_inputs=overwrite_system_inputs)
         self._refuse_coupling_the_triton_build_would_not_read()
+        self._refuse_manhole_table_mismatch()
 
         # Login-node preflight: refuse any analysis path a compute node cannot see.
         # Refuse BEFORE anything is stamped, written or
@@ -4645,6 +4801,14 @@ class TRITONSWMM_analysis:
         # self.sensitivity.submit_workflow, which owns the primary-keyed claim on this
         # same analysis_dir. A claim taken here would run first, so that later claim
         # would find this frame's live sentinel and refuse the run.
+        # Stale Snakemake locks from a killed driver would stop the lock check inside the
+        # builder with "stdin is not a TTY (batch submission)". Unlock them here, and only
+        # while no live driver holds the directory. This runs BEFORE the claim below: the
+        # claim writes this driver's own sentinel, which the gate would read as a live driver.
+        self._unlock_stale_snakemake_locks_when_no_driver_is_live(
+            dry_run=dry_run, verbose=verbose, override_live_driver=override_live_driver
+        )
+
         _driver_id = None
         _eff_mode = self.cfg_analysis.multi_sim_run_method
         if not self.cfg_analysis.toggle_sensitivity_analysis:

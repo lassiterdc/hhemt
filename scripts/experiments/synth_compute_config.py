@@ -53,7 +53,7 @@ _GENERATED = Path(__file__).parent / "_generated"  # gitignored (D3)
 
 # 3.5 m native (identity, no resample); enlarged grid for non-degenerate 2-3 GPU decomp (D4).
 # Compound coastal-pluvial event + longer runtime (2026-06-15): a triangular rain burst +
-# a base tide sinusoid with a co-peaking triangular surge, then a long drainage tail. Shared
+# a base boundary-level sinusoid with a co-peaking triangular pulse, then a long drainage tail. Shared
 # by clean AND resume (via _params_for_resolution) so the two cases are forcing-identical;
 # only their per-sim WALLTIME differs (clean = full alloc; resume = 1-min floor -> kills ->
 # hotstart-resume). sim_duration is sized so the per-sim wallclock crosses the 1-min floor so
@@ -66,10 +66,10 @@ _EXPERIMENT_PARAMS = dataclasses.replace(
     sim_duration_min=1440,  # 24 h event — TUNE: smallest sim_duration whose FASTEST
     # GPU config's clean SLURM Elapsed is ~2-4 min (> the 1-min
     # walltime floor so resume kills fire), measured in step C4.
-    rainfall_peak_min=120,  # rain + surge peak at 2 h
+    rainfall_peak_min=120,  # rain + boundary pulse peak at 2 h
     rainfall_duration_min=720,  # rain over 0..12 h (rise to 2 h, fall to 12 h), then dry
     rainfall_peak_mm_per_hr=100.0,
-    stormsurge_peak_m=1.0,  # +1 m surge on the base tide, co-peaking with the rain
+    bc_level_peak_m=1.0,  # +1 m pulse on the base boundary level, co-peaking with the rain
     reporting_timestep_s=600.0,  # 10-min dumps -> ~288 over 48 h (manageable output)
     compound_event=True,
 )
@@ -334,16 +334,18 @@ def _build_case(
         hpc_system_config_yaml=hpc_cfg,
         additional_analysis_configs={
             "multi_sim_run_method": _MULTI_SIM_RUN_METHOD,
-            # Opt-in per-scenario SWMM node/link timeseries consolidation. ON for this
+            # Per-scenario SWMM node/link timeseries consolidation. ON for this
             # experiment because the clean-vs-resume over-time MAX-ABSOLUTE-difference
             # figure reads tritonswmm/swmm_{node,link}_timeseries from the consolidated
             # master tree, and the per-config resume vlines read the durable replay_t
-            # stamped alongside it. The toolkit-wide default stays False
-            # (config/analysis.py) — this is the EXPERIMENT's value for an
-            # experiment-policy knob, expressed here beside the other policy literals
+            # stamped alongside it. The toolkit has no default for this key and for
+            # timeseries_keep_triton_gridded (config/analysis.py refuses a config that omits
+            # either) -- both are the EXPERIMENT's values for experiment-policy knobs,
+            # expressed here beside the other policy literals
             # rather than injected from the estate (the estate carries environment and
             # secrets — the real account — not experiment policy).
             "toggle_consolidate_timeseries": True,
+            "timeseries_keep_triton_gridded": None,  # keep every gridded TRITON series variable
             # batch_job REQUIRED fields (default None -> raise at load if omitted). The retired
             # hpc_account / hpc_login_node / hpc_max_simultaneous_sims / hpc_gpus_per_node keys
             # moved to hpc_system_config_synth_uva.yaml (default_account / login_node /

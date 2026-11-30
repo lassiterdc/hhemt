@@ -196,6 +196,12 @@ def test_no_phantom_swmm_keys_in_cf_variable_map() -> None:
         "unit_discharge_y_at_time_of_max_unit_discharge",
         "time_of_max_unit_discharge",
         "final_surface_flood_volume",
+        # Observation-point variables: TRITON text files, not SWMM report columns.
+        "point_flood_depth",
+        "point_unit_discharge_x",
+        "point_unit_discharge_y",
+        "max_point_flood_depth",
+        "time_of_max_point_flood_depth",
         # The coupled node store's coupling outputs, computed from the solver's exchange side-file rather than read
         # from any report column.
         "is_coupling_node",
@@ -208,6 +214,19 @@ def test_no_phantom_swmm_keys_in_cf_variable_map() -> None:
         "coupling_exchange_time_of_peak_to_network",
         "coupling_exchange_time_of_peak_to_surface",
         "coupling_exchange_duration_to_surface",
+        # The coupling-diagnostics per-node path-3 account, computed from the solver's swmm_node_path3.bin.
+        "path3_volume_pos",
+        "path3_volume_neg",
+        "nonconverged_steps",
+        "path3_records_unattached_after_last_report",
+        # The coupled node store's open-water outfall outputs: the flag from the analysis's list, the stage and
+        # discharge computed from the solver's outfall_stage.bin.
+        "is_open_water_outfall",
+        "outfall_stage_m",
+        "outfall_discharge_m3s",
+        # The coupled node store's per-node manhole values, read back from the scenario's manhole_table.txt.
+        "manhole_diameter",
+        "manhole_loss_coefficient",
         # The stored numeric variables the report column registries above do not name. SWMM node and
         # link time series, with the `_last` / `_max` reductions `summarize_swmm_simulation_results` derives.
         "depth",

@@ -220,6 +220,9 @@ _CF_VARIABLE_MAP: dict[str, dict[str, str | None]] = {
         "flag_values": np.array([0, 1], dtype="int8"),
         "flag_meanings": "not_coupled coupled",
     },
+    # The per-node manhole values of a run that sets `manhole_table`, read back from the scenario's `manhole_table.txt`.
+    "manhole_diameter": _cf("Manhole diameter the solver used at the coupling node", "m"),
+    "manhole_loss_coefficient": _cf("Manhole loss coefficient the solver used at the coupling node", "1"),
     "coupling_exchange_flow": _cf(
         "Exchange flow between the street surface and the sewer at the coupling node", "m3 s-1"
     ),
@@ -246,6 +249,41 @@ _CF_VARIABLE_MAP: dict[str, dict[str, str | None]] = {
     ),
     "coupling_exchange_duration_to_surface": _cf(
         "Time during which water ran from the sewer onto the street at the coupling node", "s", cell_methods="time: sum"
+    ),
+    # The open-water outfalls of an analysis that sets `swmm_open_water_outfalls`: the flag on every listed outfall, and
+    # for a driven-stage one the stage TRITON set and the flow of its conduit toward the open water, decoded from the
+    # solver's `outfall_stage.bin` (`coupling_diagnostics.read_outfall_stage`) and attached to the coupled node store by
+    # `_attach_open_water_outfall_outputs`. The flag carries no CF `flag_values`: the map entries of the other
+    # variables may not (`test_cf_variable_map_is_sound`), and its two meanings are in the comment of the coupled mode.
+    "is_open_water_outfall": _cf("Whether the node is an open-water outfall the analysis lists", "1"),
+    "outfall_stage_m": _cf("Water-surface elevation TRITON set as the stage of the driven open-water outfall", "m"),
+    "outfall_discharge_m3s": _cf(
+        "Flow of the driven open-water outfall's conduit toward the open water, negative for backflow into the sewer",
+        "m3 s-1",
+    ),
+    # The coupling-diagnostics per-node path-3 account (`coupling_diagnostics.read_swmm_node_path3`), one value per
+    # report interval, attached to the coupled node store by `_attach_coupling_node_diagnostics`.
+    "path3_volume_pos": _cf(
+        "Positive part of the signed path-3 flooding volume booked at the node over the report interval",
+        "m3",
+        cell_methods="time: sum",
+    ),
+    "path3_volume_neg": _cf(
+        "Negative part of the signed path-3 flooding volume booked at the node over the report interval",
+        "m3",
+        cell_methods="time: sum",
+    ),
+    "nonconverged_steps": _cf(
+        "SWMM routing steps in the report interval that ended with the node not converged",
+        "1",
+        cell_methods="time: sum",
+    ),
+    # How many of the solver's print-interval records ended after the last report time and were left unattached by
+    # `_attach_coupling_node_diagnostics`: a per-event scalar, so a data variable
+    # (consolidation deletes an attribute whose value differs between events).
+    "path3_records_unattached_after_last_report": _cf(
+        "Number of per-node path-3 print-interval records that ended after the last report time and were not attached",
+        "1",
     ),
     # SWMM node report columns (Node Inflow Summary and Node Flooding Summary), read as SWMM printed them
     "max_lateral_inflow": _cf(
@@ -902,6 +940,29 @@ _CF_PERFORMANCE_VARIABLES: dict[str, dict[str, str | None]] = {
         "units": "s",
         "cell_methods": None,
     },
+    "SWMM_SOLVE": {
+        "standard_name": None,
+        # A child of SWMM_STEP, not of SWMM: the bracket is the `swmm_step(...)` call alone, so
+        # SWMM_SOLVE + SWMM_LOG <= SWMM_STEP, and, like SWMM_STEP, it is nonzero on rank 0 only.
+        "long_name": "Rank-0 serial SWMM solve alone, nested inside SWMM_STEP",
+        "units": "s",
+        "cell_methods": None,
+    },
+    "SWMM_LOG": {
+        "standard_name": None,
+        "long_name": "Rank-0 exchange-log append alone, nested inside SWMM_STEP",
+        "units": "s",
+        "cell_methods": None,
+    },
+    "DIAG": {
+        "standard_name": None,
+        # Capture work only. The solver never opens it while another category is open and
+        # subtracts it in the `Other` residual, so it is a sibling of Compute and IO under
+        # Simulation. Rank-asymmetric: the SWMM-side captures run on rank 0.
+        "long_name": "Diagnostic-capture work, slowest rank for this column",
+        "units": "s",
+        "cell_methods": None,
+    },
     "Other": {
         "standard_name": None,
         "long_name": "Simulation residual, derived so the simulation level closes",
@@ -1013,6 +1074,12 @@ _CF_PERFORMANCE_VARIABLES: dict[str, dict[str, str | None]] = {
 # and not the domain. `n_ranks` carries the extent as an ordinary variable instead.
 _PERF_SUMMARY_CELL_METHODS = "time: sum Rank: maximum"
 
+# The per-rank performance summary's reduction (DR-19): every column summed over `timestep` and NOT reduced over `Rank`,
+# which the store keeps as a full axis. Only the `time` pair is stated, because nothing is collapsed over `Rank`, and
+# the pair is admitted by CF-1.13 section 7.3.4's standard-name class for the reason `_PERF_SUMMARY_CELL_METHODS`
+# gives: the time axis the sum removed is absent from the artifact.
+_PERF_SUMMARY_BY_RANK_CELL_METHODS = "time: sum"
+
 
 # The performance SUMMARY's variable descriptions: the timeseries entries above plus the
 # reduction. DERIVED rather than a second literal dict, so `long_name` and `units` cannot
@@ -1088,7 +1155,7 @@ _RANK_ATTRIBUTION_SUFFIX = ", slowest rank for this column"
 #: is_live` compares the measured fired-set against this. Edit it only together with a deliberate
 #: change to which parents carry an attribution -- never to make a failing test pass.
 _RANK_ATTRIBUTED_COLUMNS: frozenset[str] = frozenset(
-    {"Compute", "MPI", "IO", "Resize", "SWMM", "SWMM_XFER", "SWMM_MPI"}
+    {"Compute", "MPI", "IO", "Resize", "DIAG", "SWMM", "SWMM_XFER", "SWMM_MPI"}
 )
 
 
@@ -1191,6 +1258,20 @@ _CF_PERFORMANCE_RANK_AXIS_VARIABLES: dict[str, dict[str, str | None]] = {
 }
 
 
+# The per-rank performance summary's variable descriptions (DR-19), DERIVED from the series entries as the summary's
+# are, so `units` cannot drift between the artifacts that share it. The parent `long_name` ends in the slowest-rank
+# attribution that is true of `max(dim="Rank")` and false of a per-rank value, so it is stripped through
+# `_perf_quantity_phrase` and the per-rank form is stated in its place.
+_CF_PERFORMANCE_SUMMARY_BY_RANK_VARIABLES: dict[str, dict[str, str | None]] = {
+    _name: {
+        **_entry,
+        "long_name": f"{_perf_quantity_phrase(_entry['long_name'])}, summed over the reported timesteps for each rank",
+        "cell_methods": _PERF_SUMMARY_BY_RANK_CELL_METHODS,
+    }
+    for _name, _entry in _CF_PERFORMANCE_VARIABLES.items()
+}
+
+
 # The two SWMM link-mode overrides of `max_velocity` are byte-identical to the base entry. Until the
 # TRITON tier stopped writing a variable of that name the base described a grid-cell flood velocity and
 # these overrides were load-bearing (they differed in `long_name`); the base now describes the conduit, so
@@ -1209,6 +1290,11 @@ _CF_VARIABLE_OVERRIDES_BY_MODE: dict[str, dict[str, dict[str, str | None]]] = {
     # the summary entries below without any mode remapping at that site.
     "tritonswmm_performance": {**_CF_PERFORMANCE_SUMMARY_VARIABLES, **_CF_PERFORMANCE_RANK_AXIS_VARIABLES},
     "triton_only_performance": {**_CF_PERFORMANCE_SUMMARY_VARIABLES, **_CF_PERFORMANCE_RANK_AXIS_VARIABLES},
+    # The per-rank performance summary (DR-19) is stamped with the summary's mode and `_by_rank`. These are
+    # write-path-only and consolidation-path-only modes, like the `_tseries` modes below: neither is a
+    # `_MODE_CONFIG` key, because the group is written through `_consolidate_performance_by_rank`.
+    "tritonswmm_performance_by_rank": _CF_PERFORMANCE_SUMMARY_BY_RANK_VARIABLES,
+    "triton_only_performance_by_rank": _CF_PERFORMANCE_SUMMARY_BY_RANK_VARIABLES,
     # The `_tseries` modes are write-path-only: they are passed by
     # `_export_performance_tseries` and are NOT `_MODE_CONFIG` keys, because `_MODE_CONFIG` names the
     # summary stores; the per-rank series is consolidated through `_TIMESERIES_MODE_CONFIG` instead.
@@ -1240,6 +1326,24 @@ _CF_VARIABLE_OVERRIDES_BY_MODE: dict[str, dict[str, dict[str, str | None]]] = {
                 (
                     "coupling_exchange_volume_net",
                     "Positive when more water went from the street surface into the sewer than came back out of it.",
+                ),
+                (
+                    "is_open_water_outfall",
+                    "1 at each outfall named in swmm_open_water_outfalls, whichever representation it takes (a driven "
+                    "stage or a crown-height rim), and 0 at every other node.",
+                ),
+                (
+                    "outfall_stage_m",
+                    "The stage TRITON sets before each SWMM step: the water-surface elevation of the cell that holds "
+                    "the outfall, or the outfall's invert where the cell is below the solver's wet threshold. Each "
+                    "value is the mean over the report interval ending at its time; the interval is stated in "
+                    "cell_methods. NaN at nodes that are not driven outfalls.",
+                ),
+                (
+                    "outfall_discharge_m3s",
+                    "Positive when the sewer discharges to the open water, negative when the stage pushes water into "
+                    "the sewer. Each value is the mean over the report interval ending at its time; the interval is "
+                    "stated in cell_methods. NaN at nodes that are not driven outfalls.",
                 ),
             )
         },
@@ -1643,6 +1747,22 @@ _QUANTITY_PROVENANCE: dict[str, dict[str, str]] = {
         "operation_expr": "id in coupling_nodes",
         "reduced_coordinate": "none",
     },
+    **{
+        _name: {
+            "spatial_representation": "point (node)",
+            "source_variables": "manhole_table.txt",
+            "operation": _operation,
+            "operation_expr": _name,
+            "reduced_coordinate": "none",
+        }
+        for _name, _operation in (
+            ("manhole_diameter", "the diameter in meters on the node's line of the scenario's manhole table"),
+            (
+                "manhole_loss_coefficient",
+                "the dimensionless loss coefficient on the node's line of the scenario's manhole table",
+            ),
+        )
+    },
     "coupling_exchange_flow": {
         "spatial_representation": "point (node)",
         "source_variables": "exchange side-file, exchange_q per solver step",
@@ -1690,6 +1810,72 @@ _QUANTITY_PROVENANCE: dict[str, dict[str, str]] = {
                 "coupling_exchange_duration_to_surface",
                 "total length of the steps whose flow is negative",
                 "sum_k dt_k [q_k < 0]",
+            ),
+        )
+    },
+    # Open-water outfalls: the flag from the analysis's list, the stage and discharge from `outfall_stage.bin`
+    "is_open_water_outfall": {
+        "spatial_representation": "point (node)",
+        "source_variables": "analysis swmm_open_water_outfalls",
+        "operation": "1 where the node's name is a listed open-water outfall (SWMM's case fold), else 0",
+        "operation_expr": "id in swmm_open_water_outfalls",
+        "reduced_coordinate": "none",
+    },
+    **{
+        _name: {
+            "spatial_representation": "point (node)",
+            "source_variables": "outfall_stage.bin, one record per SWMM step",
+            "operation": _operation,
+            "operation_expr": _expr,
+            "reduced_coordinate": "none (time series)",
+        }
+        for _name, _operation, _expr in (
+            (
+                "outfall_stage_m",
+                "time-weighted mean over each report interval of the stage TRITON set at the driven outfall, in m",
+                "(1/R) sum_k s_k |(t_k-1, t_k] ∩ (τ-R, τ]|",
+            ),
+            (
+                "outfall_discharge_m3s",
+                "volume-conserving mean over each report interval of the flow of the driven outfall's conduit toward "
+                "the open water, in m3/s",
+                "(1/R) sum_k q_k |(t_k-1, t_k] ∩ (τ-R, τ]|",
+            ),
+        )
+    },
+    "path3_records_unattached_after_last_report": {
+        "spatial_representation": "whole domain (scalar)",
+        "source_variables": "swmm_node_path3.bin record end times against the SWMM report times",
+        "operation": "count of the print-interval records ending later than the last report time",
+        "operation_expr": "sum_k [t_k > t_last_report]",
+        "reduced_coordinate": "none",
+    },
+    # Coupling-diagnostics per-node path-3 account, decoded from the solver's swmm_node_path3.bin
+    **{
+        _name: {
+            "spatial_representation": "point (node)",
+            "source_variables": "swmm_node_path3.bin, per print interval and non-outfall node",
+            "operation": _operation,
+            "operation_expr": _expr,
+            "reduced_coordinate": "solver step",
+        }
+        for _name, _operation, _expr in (
+            (
+                "path3_volume_pos",
+                "sum over the interval's steps of the positive part of the signed path-3 volume the node booked, "
+                "converted from ft3 to m3",
+                "sum_k max(V3_k, 0)",
+            ),
+            (
+                "path3_volume_neg",
+                "sum over the interval's steps of the negative part of the signed path-3 volume the node booked, "
+                "converted from ft3 to m3",
+                "sum_k min(V3_k, 0)",
+            ),
+            (
+                "nonconverged_steps",
+                "count of the interval's routing steps on which the node was left non-converged after the last trial",
+                "sum_k [node not converged at step k]",
             ),
         )
     },
@@ -2218,6 +2404,75 @@ def _swmm_inventory_provenance_entries() -> dict[str, dict[str, str]]:
 _QUANTITY_PROVENANCE.update(_swmm_inventory_provenance_entries())
 
 
+# Observation-point variables. TRITON prints H, QX and QY at the points of the system's observation file;
+# the toolkit stores them per scenario beside the gridded series and consolidates them into the
+# `{family}/triton_observation/{timeseries,summary}` groups of the analysis tree. A point is a grid cell, so the
+# values carry the gridded variables' meaning (depth in m, unit discharge in m2/s) at one cell.
+_CF_VARIABLE_MAP.update(
+    {
+        "point_flood_depth": _cf(
+            "Flood depth at an observation point (the printed cell's depth)",
+            "m",
+            standard_name="flood_water_thickness",
+        ),
+        "point_unit_discharge_x": _cf(
+            "Unit discharge in x at an observation point (flow rate per meter of flow width)", "m2 s-1"
+        ),
+        "point_unit_discharge_y": _cf(
+            "Unit discharge in y at an observation point (flow rate per meter of flow width)", "m2 s-1"
+        ),
+        "max_point_flood_depth": _cf(
+            "Maximum flood depth at an observation point (over the printed rows)",
+            "m",
+            standard_name="flood_water_thickness",
+            cell_methods="time: maximum",
+        ),
+        "time_of_max_point_flood_depth": _cf(
+            "Time of maximum flood depth at an observation point (row label since simulation start)", "s"
+        ),
+    }
+)
+_QUANTITY_PROVENANCE.update(
+    {
+        "point_flood_depth": {
+            "spatial_representation": "grid cell",
+            "source_variables": "TRITON H_at_Xsec.txt",
+            "operation": "raw model output at the point's cell (timeseries, no reduction)",
+            "operation_expr": "h(point, t)",
+            "reduced_coordinate": "none",
+        },
+        "point_unit_discharge_x": {
+            "spatial_representation": "grid cell",
+            "source_variables": "TRITON QX_at_Xsec.txt",
+            "operation": "raw model output at the point's cell (timeseries, no reduction)",
+            "operation_expr": "q_x(point, t)",
+            "reduced_coordinate": "none",
+        },
+        "point_unit_discharge_y": {
+            "spatial_representation": "grid cell",
+            "source_variables": "TRITON QY_at_Xsec.txt",
+            "operation": "raw model output at the point's cell (timeseries, no reduction)",
+            "operation_expr": "q_y(point, t)",
+            "reduced_coordinate": "none",
+        },
+        "max_point_flood_depth": {
+            "spatial_representation": "grid cell",
+            "source_variables": "point_flood_depth",
+            "operation": "maximum over the printed rows of the depth at the point's cell; a maximum over prints only",
+            "operation_expr": "max_t h(point, t)",
+            "reduced_coordinate": "elapsed_s",
+        },
+        "time_of_max_point_flood_depth": {
+            "spatial_representation": "grid cell",
+            "source_variables": "point_flood_depth",
+            "operation": "label (seconds since simulation start) of the row at which the depth is largest",
+            "operation_expr": "argmax_t h(point, t)",
+            "reduced_coordinate": "elapsed_s",
+        },
+    }
+)
+
+
 # Computed-quantity provenance for the THIRTEEN performance columns.
 #
 # WHY THIS IS A SEPARATE TABLE AND NOT THIRTEEN MORE ENTRIES IN `_QUANTITY_PROVENANCE`.
@@ -2372,6 +2627,41 @@ _PERF_QUANTITY_PROVENANCE: dict[str, dict[str, str]] = {
             "solver derives per rank so the coupling level closes, not a measured bracket"
         ),
         "operation_expr": "max_r Σ_t SWMM_OTHER",
+        "reduced_coordinate": "timestep (summed), Rank (maximum, retained as a size-one dimension)",
+    },
+    "SWMM_SOLVE": {
+        "spatial_representation": "whole domain (scalar)",
+        "source_variables": (
+            "SWMM_SOLVE per-rank cumulative timer, the `swmm_step` call alone, nested inside SWMM_STEP"
+        ),
+        "operation": (
+            "sum over reported timesteps per rank, then maximum over ranks; nonzero on rank 0 "
+            "only, so the maximum is rank 0's own value exactly rather than an upper bound over a spread"
+        ),
+        "operation_expr": "Σ_t SWMM_SOLVE (rank 0)",
+        "reduced_coordinate": "timestep (summed), Rank (maximum, retained as a size-one dimension)",
+    },
+    "SWMM_LOG": {
+        "spatial_representation": "whole domain (scalar)",
+        "source_variables": (
+            "SWMM_LOG per-rank cumulative timer, the exchange-replay side-file append alone, nested inside SWMM_STEP"
+        ),
+        "operation": (
+            "sum over reported timesteps per rank, then maximum over ranks; nonzero on rank 0 "
+            "only, so the maximum is rank 0's own value exactly rather than an upper bound over a spread"
+        ),
+        "operation_expr": "Σ_t SWMM_LOG (rank 0)",
+        "reduced_coordinate": "timestep (summed), Rank (maximum, retained as a size-one dimension)",
+    },
+    "DIAG": {
+        "spatial_representation": "whole domain (scalar)",
+        "source_variables": "DIAG per-rank cumulative timer (capture work, never open while another category is)",
+        "operation": (
+            "sum over reported timesteps per rank, then maximum over ranks; slowest rank for "
+            "this column. It is rank-asymmetric because the SWMM-side captures run on rank 0, so "
+            "it is read beside its parent Simulation and never summed with another column's maximum"
+        ),
+        "operation_expr": "max_r Σ_t DIAG",
         "reduced_coordinate": "timestep (summed), Rank (maximum, retained as a size-one dimension)",
     },
     "Other": {
@@ -2845,6 +3135,16 @@ _COORD_ATTRS: dict[str, dict[str, str]] = {
         "long_name": "Storm event index",
         "cf_role": "timeseries_id",
     },
+    # Observation points: the identity of a point is its position in the system's `observation_points` file.
+    "obs_point": {
+        "long_name": "Observation point index, in the row order of the system's observation_points file",
+        "cf_role": "timeseries_id",
+    },
+    "obs_point_id": {"long_name": "Observation point identifier from the observation_points file"},
+    "obs_x": {"long_name": "Observation point x coordinate in the system's horizontal CRS", "units": "m", "axis": "X"},
+    "obs_y": {"long_name": "Observation point y coordinate in the system's horizontal CRS", "units": "m", "axis": "Y"},
+    "obs_row": {"long_name": "Row of the processed-DEM cell TRITON assigns the point (0 is the top row)", "units": "1"},
+    "obs_col": {"long_name": "Column of the processed-DEM cell TRITON assigns the point (0 is the left)", "units": "1"},
 }
 
 
@@ -2863,6 +3163,8 @@ _COORD_ATTRS: dict[str, dict[str, str]] = {
 _ANALYSIS_FIELD_UNITS: dict[str, str] = {
     "n_mpi_procs": "1",
     "n_omp_threads": "1",
+    "swmm_threads": "1",
+    "water_level_boundary_outfall_max_distance_m": "m",
     "n_gpus": "1",
     "n_nodes": "1",
     "hpc_total_nodes": "1",
@@ -2892,7 +3194,18 @@ _ANALYSIS_FIELD_UNITS: dict[str, str] = {
     "manhole_loss_coefficient": "1",
     "hydraulic_timestep_s": "s",
     "TRITON_reporting_timestep_s": "s",
+    "TRITON_observation_interval_s": "s",
     "open_boundaries": "1",
+    "TRITON_courant_number": "1",
+    "TRITON_hextra_m": "m",
+    "TRITON_initial_depth_raster_datum_offset": "m",
+    "TRITON_initial_depth_nodata_fill": "m",
+    "TRITON_domain_decomposition_check_factor": "1",
+    "TRITON_progress_print_iterations": "1",
+    "swmm_coupling_interval": "1",
+    # A count of TRITON steps (0 or 1) by which the exchange reads SWMM behind, so dimensionless like the interval.
+    "swmm_coupling_lag": "1",
+    "swmm_report_step_s": "s",
 }
 
 
@@ -2922,6 +3235,29 @@ def stamp_parameter_units(ds: xr.Dataset, resolve_field=lambda column: column) -
 #: Coordinate attributes that differ from `_COORD_ATTRS` under one mode. The runoff-model store counts its
 #: `timestep` axis in hours (SWMM's hydrology output is read in hours), every other store in minutes.
 _COORD_ATTRS_BY_MODE: dict[str, dict[str, dict[str, str]]] = {
+    # The observation series' time axis, in seconds since the simulation start, on the per-scenario store
+    # (`point_elapsed_s`) and on the consolidated group (`elapsed_s`). An uninterrupted file labels its periodic rows
+    # k * interval; a resumed file labels the rows after its restart restart_time + j * interval.
+    "observation_series": {
+        "point_elapsed_s": {
+            "long_name": (
+                "Label of an observation row: the period time k * interval, or after a resume the restart time "
+                "plus j * interval (seconds since simulation start)"
+            ),
+            "units": "s",
+            "axis": "T",
+        },
+    },
+    "observation_timeseries": {
+        "elapsed_s": {
+            "long_name": (
+                "Label of an observation row: the period time k * interval, or after a resume the restart time "
+                "plus j * interval (seconds since simulation start)"
+            ),
+            "units": "s",
+            "axis": "T",
+        },
+    },
     "hydrology_inflow_summary": {
         "timestep": {"long_name": "Model timestep (hours since simulation start)", "units": "h", "axis": "T"},
     },

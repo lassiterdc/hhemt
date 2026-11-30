@@ -15,6 +15,7 @@ imported and called without constructing the class.
 import functools
 import gc
 import json
+import math
 import os
 import sys
 import time
@@ -105,7 +106,12 @@ from hhemt.utils import (
 # directory, not inside it. A future FILE-level reclaim under `out_triton/` would need an
 # explicit carve-out that this one does not. Cite this block by name, not by line number:
 # the prior citation of it in run_simulation.py went stale by 168 lines.
-_CLEAR_RAW_DELETE_SUBDIRS: frozenset[str] = frozenset({"H", "QX", "QY", "MH", "bin", "cfg", "performance"})
+#
+# `series/` holds TRITON's observation-point text files (`H_at_Xsec.txt`, `QX_at_Xsec.txt`, `QY_at_Xsec.txt`). Their
+# rows are read into the per-scenario series store (`_export_observation_series`) before this reclaim runs, so once the
+# store holds the point series the raw text is redundant, as `H/`, `QX/` and `QY/` are once the gridded store holds
+# theirs. It is a directory, so the `child.is_dir()` guard above reaches it.
+_CLEAR_RAW_DELETE_SUBDIRS: frozenset[str] = frozenset({"H", "QX", "QY", "MH", "bin", "cfg", "performance", "series"})
 
 # FILE-suffix allowlist for the post-processing reclaim INSIDE `out_tritonswmm/swmm/`.
 # Same shape rationale as _CLEAR_RAW_DELETE_SUBDIRS above and for the same reason: an
@@ -125,6 +131,280 @@ _CLEAR_RAW_DELETE_SUBDIRS: frozenset[str] = frozenset({"H", "QX", "QY", "MH", "b
 # its reclaim is owned by _reclaim_exchange_replay_sidefiles under the
 # multi_allocation_in_progress guard. Do not fold the two.
 _RECLAIM_COUPLED_SWMM_SUFFIXES: frozenset[str] = frozenset({".out"})
+
+# The coupling-diagnostics capture files the coupled solver writes beside its normal outputs (the solver's
+# capture-file format names every file and its layout; `coupling_diagnostics.py` decodes them). Each is ingested into
+# one per-scenario store under `processed/coupling_diagnostics/`, a subdirectory on purpose: the scenario-directory
+# removal test looks for zarr/nc stores directly under `processed/` and these stores are covered by the consolidated
+# tree's `tritonswmm/coupling_diagnostics/{name}` group, so they must not block the removal.
+COUPLING_DIAGNOSTICS_DIRNAME = "coupling_diagnostics"
+#: Variables of the coupled node store the T1b per-node path-3 account adds. Each carries `date_time`, so the
+#: consolidated `timeseries` group picks them up beside `coupling_exchange_flow`, and the per-scenario summary drops
+#: them (see `summarize_swmm_simulation_results`).
+COUPLING_NODE_DIAGNOSTIC_VARIABLES: tuple[str, ...] = ("path3_volume_pos", "path3_volume_neg", "nonconverged_steps")
+#: Variables of the coupled node store that record the manhole values the solver read: the diameter in meters and the
+#: loss coefficient, on ``node_id`` alone. Present only when the analysis sets ``manhole_table``.
+MANHOLE_TABLE_NODE_VARIABLES: tuple[str, ...] = ("manhole_diameter", "manhole_loss_coefficient")
+#: Variables of the coupled node store a driven-stage open-water outfall adds on ``(date_time, node_id)``: the stage
+#: TRITON set at the outfall and the flow of its conduit toward the open water, each the mean over the report interval
+#: and NaN at every node that is not a driven outfall. Each carries ``date_time``, so the consolidated ``timeseries``
+#: group picks them up, and the per-scenario summary drops them (see ``summarize_swmm_simulation_results``).
+OPEN_WATER_OUTFALL_NODE_VARIABLES: tuple[str, ...] = ("outfall_stage_m", "outfall_discharge_m3s")
+#: The flag the coupled node store carries on ``node_id`` when ``swmm_open_water_outfalls`` lists any outfall: 1 at each
+#: listed outfall, whichever representation it takes, else 0.
+OPEN_WATER_OUTFALL_FLAG = "is_open_water_outfall"
+#: The scalar integer the coupled node store carries whenever the per-node path-3 capture is attached: how many of the
+#: solver's print-interval records ended after the last report time and were left unattached (0 when none). A data
+#: variable and not a dataset attribute, because the count differs by event and consolidation's
+#: ``combine_attrs="drop_conflicts"`` deletes an attribute whose value differs between events.
+PATH3_UNATTACHED_VARIABLE = "path3_records_unattached_after_last_report"
+#: The capture the solver writes for the driven outfalls and the name list beside it that fixes its width.
+OUTFALL_STAGE_FILE = "outfall_stage.bin"
+OUTFALL_STAGE_NODES_FILE = "outfall_stage.nodes"
+
+
+def read_written_manhole_table(table_file: Path, coupling_nodes: list[str]) -> tuple[np.ndarray, np.ndarray]:
+    """Decode the ``manhole_table.txt`` a scenario was prepared with into its two value columns.
+
+    The file lists every coupling node as ``{name} {diameter} {loss}`` (scenario preparation writes it complete,
+    the constants on any node the user's table left out), so the values returned are the ones the solver read.
+
+    Parameters
+    ----------
+    table_file
+        The scenario's ``manhole_table.txt``.
+    coupling_nodes
+        The names of the scenario's ``coupling_nodes.txt``, in file order.
+
+    Returns
+    -------
+    tuple[np.ndarray, np.ndarray]
+        The diameter in meters and the loss coefficient of each coupling node, both in ``coupling_nodes`` order.
+
+    Raises
+    ------
+    ProcessingError
+        If the file is absent, a line is not a name and two finite numbers, a name repeats, a name is no coupling
+        node, or a coupling node has no line. A value is never guessed for a node: the store would then record a
+        manhole size the solver did not use.
+    """
+    if not table_file.is_file():
+        raise ProcessingError(
+            "attach the manhole table values",
+            table_file,
+            "the analysis sets manhole_table and the scenario holds no manhole_table.txt; scenario preparation "
+            "writes it beside coupling_nodes.txt",
+        )
+    known = set(coupling_nodes)
+    values: dict[str, tuple[float, float]] = {}
+    for number, line in enumerate(table_file.read_text().splitlines(), start=1):
+        if not line.strip():
+            continue
+        tokens = line.split()
+        try:
+            parsed = [float(t) for t in tokens[1:]]
+        except ValueError:
+            parsed = []
+        if len(tokens) != 3 or len(parsed) != 2 or not all(np.isfinite(parsed)):
+            raise ProcessingError(
+                "attach the manhole table values",
+                table_file,
+                f"line {number} is not a node name followed by a finite diameter and a finite loss "
+                f"coefficient: {line!r}",
+            )
+        name = tokens[0]
+        if name not in known:
+            raise ProcessingError(
+                "attach the manhole table values",
+                table_file,
+                f"line {number} names {name!r}, which is not a line of coupling_nodes.txt",
+            )
+        if name in values:
+            raise ProcessingError(
+                "attach the manhole table values", table_file, f"line {number} repeats the node {name!r}"
+            )
+        values[name] = (parsed[0], parsed[1])
+    absent = [n for n in coupling_nodes if n not in values]
+    if absent:
+        raise ProcessingError(
+            "attach the manhole table values",
+            table_file,
+            f"{len(absent)} coupling node(s) have no line: {absent[:5]}",
+        )
+    return (
+        np.array([values[n][0] for n in coupling_nodes], dtype="float64"),
+        np.array([values[n][1] for n in coupling_nodes], dtype="float64"),
+    )
+
+
+class CouplingCapture:
+    """One capture file the solver writes when the toolkit asks for it, and how it is ingested.
+
+    ``name`` is the store name and the consolidated group name; ``raw_file`` is the solver's file name (found by name
+    under the coupled output directory, because the solver's sub-directory for it is not part of the interface);
+    ``sidecar`` names the node or link list written beside a binary whose width it fixes; ``reader`` is the
+    ``coupling_diagnostics`` function that decodes it; ``trigger`` is ``"captures"`` (the four lines
+    ``toggle_coupling_diagnostics`` writes), ``"links"`` (``swmm_diagnostic_links``) or ``"path3_step"``
+    (``swmm_diagnostic_node_path3_per_step``, a raw-only capture that is checked and never
+    ingested); ``record_dim`` is the
+    dimension of the decoded store that counts records, so an empty capture is recognisable without reading values.
+    """
+
+    __slots__ = ("name", "raw_file", "reader", "record_dim", "sidecar", "trigger")
+
+    def __init__(
+        self, name: str, raw_file: str, reader: str, trigger: str, record_dim: str, sidecar: str | None = None
+    ):
+        self.name = name
+        self.raw_file = raw_file
+        self.reader = reader
+        self.trigger = trigger
+        self.record_dim = record_dim
+        self.sidecar = sidecar
+
+
+COUPLING_CAPTURES: tuple[CouplingCapture, ...] = (
+    CouplingCapture("swmm_step", "swmm_step_diag.bin", "read_swmm_step_diag", "captures", "swmm_step"),
+    CouplingCapture(
+        "swmm_node_path3",
+        "swmm_node_path3.bin",
+        "read_swmm_node_path3",
+        "captures",
+        "timestep",
+        sidecar="swmm_node_diag.nodes",
+    ),
+    CouplingCapture("edge_flux", "edge_flux.bin", "read_edge_flux", "captures", "step"),
+    CouplingCapture("domain_balance", "domain_balance.csv", "read_domain_balance", "captures", "timestep"),
+    CouplingCapture("wet_cells", "wet_cells.csv", "read_wet_cells", "captures", "timestep"),
+    CouplingCapture("dt_limiter", "dt_limiter.bin", "read_dt_limiter", "captures", "step"),
+    CouplingCapture(
+        "swmm_link_flow",
+        "swmm_link_flow_diag.bin",
+        "read_swmm_link_flow_diag",
+        "links",
+        "swmm_step",
+        sidecar="swmm_link_flow_diag.links",
+    ),
+)
+
+
+#: Capture files the solver writes that the toolkit only CHECKS for and never ingests. ``swmm_node_path3_step.bin``
+#: holds a record per step and node (gigabytes per event), is read lazily from the solver output, and stays out of
+#: ``COUPLING_CAPTURES`` on purpose: an entry there would be decoded into a per-scenario store, consolidated into the
+#: tree and counted by the ``coupling diagnostics captured`` check, copying the whole file three times.
+COUPLING_RAW_ONLY_CAPTURES: tuple[CouplingCapture, ...] = (
+    CouplingCapture(
+        "swmm_node_path3_step",
+        "swmm_node_path3_step.bin",
+        "read_swmm_node_path3_step",
+        "path3_step",
+        "swmm_step",
+        sidecar="swmm_node_diag.nodes",
+    ),
+)
+
+
+def expected_coupling_raw_captures(cfg_analysis) -> tuple[CouplingCapture, ...]:
+    """The raw-only captures an analysis config asks the solver for (``swmm_diagnostic_node_path3_per_step``).
+
+    Read with ``getattr`` and a falsy default, like ``expected_coupling_captures``, so a stand-in config asks for none.
+    """
+    if not getattr(cfg_analysis, "swmm_diagnostic_node_path3_per_step", False):
+        return ()
+    return COUPLING_RAW_ONLY_CAPTURES
+
+
+def expected_coupling_captures(cfg_analysis) -> tuple[CouplingCapture, ...]:
+    """The captures an analysis config asks the solver for, in ``COUPLING_CAPTURES`` order.
+
+    Read with ``getattr`` and a falsy default, deliberately: several tests drive the processing code with a stand-in
+    config that predates the fields. A real config always carries them. A config that sets neither field expects
+    nothing, which is every run made before the captures existed.
+    """
+    captures_on = bool(getattr(cfg_analysis, "toggle_coupling_diagnostics", False))
+    links_on = getattr(cfg_analysis, "swmm_diagnostic_links", None) is not None
+    return tuple(
+        c for c in COUPLING_CAPTURES if (captures_on and c.trigger == "captures") or (links_on and c.trigger == "links")
+    )
+
+
+def coupling_capture_store_path(scen_paths, name: str, out_type: str) -> Path:
+    """Where one capture's per-scenario store lives: ``processed/coupling_diagnostics/{name}.{out_type}``.
+
+    Derived from the coupled node store's path, which sits in the scenario's ``processed/`` folder, so no new
+    ``ScenarioPaths`` field is needed. ``out_type`` is ``target_processed_output_type`` (``zarr`` or ``nc``).
+
+    Raises
+    ------
+    ProcessingError
+        If the scenario has no coupled node store path, which means the coupled model is off and no capture is
+        ever written.
+    """
+    node_store = getattr(scen_paths, "output_tritonswmm_node_time_series", None)
+    if node_store is None:
+        raise ProcessingError(
+            "locate a coupling-diagnostics store",
+            None,
+            "the scenario has no coupled node store path, so the coupled model is off and no capture is written",
+        )
+    return Path(node_store).parent / COUPLING_DIAGNOSTICS_DIRNAME / f"{name}.{out_type}"
+
+
+#: The folder of ``processed/`` that holds the per-rank performance summary store of a scenario. A subfolder and not a
+#: sibling of the summary store, because ``_remove_cleared_scenario_directories`` holds a scenario's directory while
+#: any ``*.zarr`` or ``*.nc`` file sits directly under ``processed/``, and the store here is carried by the
+#: consolidated tree's ``{family}/performance/summary_by_rank`` group (DR-19) as the coupling captures are.
+PERFORMANCE_BY_RANK_DIRNAME = "performance_summary_by_rank"
+
+
+def performance_summary_by_rank_store_path(summary_store: Path) -> Path:
+    """Where a scenario's per-rank performance summary lives, from its performance summary store's path.
+
+    ``processed/{stem}.{ext}`` maps to ``processed/performance_summary_by_rank/{stem}_by_rank.{ext}``, so no
+    ``ScenarioPaths`` field is needed and the coupled and TRITON-only models, whose summary stems differ, get two
+    different names (DR-19).
+    """
+    store = Path(summary_store)
+    return store.parent / PERFORMANCE_BY_RANK_DIRNAME / f"{store.stem}_by_rank{store.suffix}"
+
+
+def performance_summary_by_rank(ds_tseries: xr.Dataset) -> xr.Dataset:
+    """Every column of the per-rank performance series summed over ``timestep``, keeping ``Rank`` (DR-19).
+
+    ``skipna=False`` for the reason the inline reduction of ``_export_performance_summary`` gives for the time
+    sum of the maximum-over-ranks summary: a column that only some allocations emitted reads NaN and never a finite,
+    understated total. The one function serves the per-scenario export and the consolidation's read of a scenario
+    whose per-rank store was never written, so the two cannot differ.
+    """
+    return ds_tseries.sum(dim="timestep", skipna=False)
+
+
+def _write_performance_summary_by_rank(
+    proc, ds: xr.Dataset, fname_out: Path, compression_level: int, verbose: bool, mode: str
+) -> None:
+    """Write the per-rank performance summary of ``ds``, dims ``(event_iloc, Rank)``, through ``proc``.
+
+    ``proc`` is the scenario's post-processing object (it supplies ``_write_output`` and the model log). ``mode`` is
+    the summary's own mode; the store is stamped with ``f"{mode}_by_rank"``, whose descriptors carry ``cell_methods``
+    ``"time: sum"``. A module function and not a method, so the export's callers that stand in for ``proc`` need no
+    second member.
+    """
+    start_time = time.time()
+    fname_out.parent.mkdir(parents=True, exist_ok=True)
+    by_rank = performance_summary_by_rank(ds)
+    by_rank.attrs["units"] = "seconds"
+    by_rank.attrs["notes"] = (
+        "Per-rank cumulative cost: every performance column summed over the reported timesteps, one value per "
+        "rank. It is the per-rank record beside the maximum-over-ranks summary, whose 'max' discards which rank "
+        "paid. On a hotstart-resumed member the values are CUMULATIVE across every allocation, as in that "
+        "summary. A column this member emitted for only SOME of its reporting steps reads NaN here, never a "
+        "partial sum (the time reduction runs with skipna=False). The Rank axis is the union across the "
+        "member's allocations, so a rank absent from an allocation is NaN for the steps it did not exist in."
+    )
+    proc._write_output(by_rank, fname_out, compression_level, verbose, mode=f"{mode}_by_rank")
+    elapsed_s = time.time() - start_time
+    proc.log.add_sim_processing_entry(fname_out, get_file_size_MiB(fname_out), elapsed_s, True)
+
 
 # Content-addressed truncation boundary for out_tritonswmm/**/swmm/hydraulics.rpt.
 #
@@ -619,6 +899,12 @@ class TRITONSWMM_sim_post_processing:
                 )
         print(f"Processing run results for scenario {scen.event_iloc}", flush=True)
 
+        # The coupling-diagnostics capture files are ingested FIRST, before any export that can reclaim raw output
+        # and before the SWMM node store attaches the per-node path-3 account from the ingested store. A toggle that
+        # is on while its file is absent is refused here (rule 1 of the capture design), not later.
+        if model_type == "tritonswmm" and which in {"TRITON", "SWMM", "both"}:
+            self._export_coupling_diagnostics(comp_level=compression_level, verbose=verbose)
+
         # Performance time series processing: model_type determines which performance files to process
         # Performance files only exist for TRITON models (not SWMM-only)
         if which in {"TRITON", "both"}:
@@ -961,6 +1247,8 @@ class TRITONSWMM_sim_post_processing:
         verify_present: bool,
     ):
         start_time = time.time()
+        by_rank_out = performance_summary_by_rank_store_path(fname_out)
+        by_rank_written = self._already_written(by_rank_out) and self._summary_usable(by_rank_out)
         # KEYWORD-ONLY WITH NO DEFAULT, deliberately: `fname_out` is a PARAMETER, so this
         # function cannot self-identify its artifact class, and a default in EITHER
         # direction relocates the hazard instead of closing it. Omission is a TypeError at
@@ -980,7 +1268,18 @@ class TRITONSWMM_sim_post_processing:
             # __bool__ would silently block.
             if log_field is not None:
                 log_field.set(True)
+            if not by_rank_written:
+                # The summary was written before the per-rank summary existed (or by a run that stopped between the
+                # two); the series it reduces is passed in, so the per-rank store is written on this pass too.
+                _write_performance_summary_by_rank(self, ds, by_rank_out, compression_level, verbose, mode)
             return
+
+        # The per-rank summary is written for every TRITON-bearing model and has no option (DR-19): under
+        # `remove_after_processing` naming `timeseries` the per-rank series exists nowhere once it is cleared, and
+        # this store is then the only per-rank record. Written before the maximum-over-ranks summary, which is
+        # unchanged.
+        if not by_rank_written:
+            _write_performance_summary_by_rank(self, ds, by_rank_out, compression_level, verbose, mode)
 
         # `skipna=False` ON THE TIME SUM IS THE WHOLE OF THE FIX, and its ASYMMETRY with the
         # Rank max is load-bearing rather than an oversight.
@@ -1185,6 +1484,69 @@ class TRITONSWMM_sim_post_processing:
         log_field.set(True)
         return
 
+    @staticmethod
+    def _store_holds_observation_series(store: Path) -> bool:
+        """Whether the per-scenario gridded store at ``store`` already carries the observation variables."""
+        if Path(store).suffix == ".zarr":
+            import zarr
+
+            group = zarr.open_group(str(store), mode="r")
+            return all(name in group for name in OBSERVATION_SERIES_FILES)
+        with xr.open_dataset(store, engine="h5netcdf") as ds:
+            return all(name in ds.data_vars for name in OBSERVATION_SERIES_FILES)
+
+    def _export_observation_series(self, model_type: Literal["tritonswmm", "triton"], fname_out: Path) -> None:
+        """Write this scenario's observation-point series into its gridded series store as three more variables.
+
+        Applies only when the system config sets ``observation_points``. The text files TRITON wrote under
+        ``{out_dir}/series/`` become ``point_flood_depth``, ``point_unit_discharge_x`` and ``point_unit_discharge_y`` on
+        ``(point_elapsed_s, obs_point)``, whose time label is ``k * interval`` for an uninterrupted file and, after a
+        resume, the restart time plus ``j * interval`` (``nominal_observation_times``), in the EXISTING per-scenario
+        store of the same model: no new kind of store is created, and the consolidation reads them from here into the
+        analysis tree. The point identity (id, x, y, and the DEM row and column by TRITON's own formula) comes from
+        the system's point file, whose row order is the column order of the text files.
+
+        Idempotent: a store that already holds the variables is left alone, so the skip pass of a scenario already
+        written returns here without touching the raw text, which ``clear_raw`` may have removed. A store that is
+        absent (deleted after its slice was consolidated) is skipped for the same reason. A store that lacks the
+        variables with no ``series/`` directory beside it was written for a run that did not print observations, and
+        that is refused by name rather than read as an empty series.
+        """
+        points_file = getattr(self._system.cfg_system, "observation_points", None)
+        store = Path(fname_out)
+        if points_file is None or not store.exists() or self._store_holds_observation_series(store):
+            return
+        from hhemt.system import read_triton_grid_header
+        from hhemt.triton_cfg import observation_cell, parse_observation_points
+        from hhemt.utils import append_zarr, deferred_consolidation
+
+        out_dir = self.scen_paths.out_triton if model_type == "triton" else self.scen_paths.out_tritonswmm
+        series_dir = Path(out_dir) / OBSERVATION_SERIES_DIR if out_dir is not None else None
+        if series_dir is None or not series_dir.is_dir():
+            raise ProcessingError(
+                "write the observation series",
+                store,
+                f"the system config sets observation_points but {store.name} holds no point series and "
+                f"{series_dir} does not exist, so this scenario's run did not print observations; re-run the "
+                "scenario with the points set",
+            )
+        points, problems = parse_observation_points(Path(points_file).read_text(encoding="utf-8-sig"))
+        if problems:
+            raise ProcessingError("write the observation series", Path(points_file), "; ".join(problems))
+        header = read_triton_grid_header(self._system.sys_paths.dem_processed)
+        cells = [observation_cell(p, header) for p in points]
+        cfg = self._analysis.cfg_analysis
+        interval_s = float(cfg.TRITON_observation_interval_s or cfg.TRITON_reporting_timestep_s)
+        start, end = self._scenario._resolve_event_window()
+        duration_s = (pd.Timestamp(end) - pd.Timestamp(start)).total_seconds()
+        ds = build_observation_dataset(series_dir, points, cells, interval_s=interval_s, duration_s=duration_s)
+        apply_cf_attributes(ds, "observation_series")
+        if store.suffix == ".zarr":
+            with deferred_consolidation(store):
+                append_zarr(ds, store, group=None, consolidate=False, mode="a")
+        else:
+            ds.to_netcdf(store, mode="a", engine="h5netcdf")
+
     @_deferred_log_writes
     def _export_TRITONSWMM_TRITON_outputs(
         self,
@@ -1215,6 +1577,8 @@ class TRITONSWMM_sim_post_processing:
             # value-based __bool__ would silently block.
             if self.log.TRITON_timeseries_written is not None:
                 self.log.TRITON_timeseries_written.set(True)
+            # The observation series join the store BEFORE the raw reclaim below removes their text files.
+            self._export_observation_series("tritonswmm", fname_out)
             if self._should_clear_raw_for_model(resolved_clear_raw, "tritonswmm"):
                 self._clear_raw_outputs("tritonswmm")
             return
@@ -1242,6 +1606,7 @@ class TRITONSWMM_sim_post_processing:
             verbose=verbose,
             override_clear_raw=override_clear_raw,
         )
+        self._export_observation_series("tritonswmm", fname_out)
 
         # Consolidated metadata belongs to a zarr STORE. Under nc the writer published a
         # NetCDF file at fname_out, and zarr.consolidate_metadata would raise on it.
@@ -1295,6 +1660,8 @@ class TRITONSWMM_sim_post_processing:
             # value-based __bool__ would silently block.
             if self.log.TRITON_timeseries_written is not None:
                 self.log.TRITON_timeseries_written.set(True)
+            # The observation series join the store BEFORE the raw reclaim below removes their text files.
+            self._export_observation_series("triton", fname_out)
             if self._should_clear_raw_for_model(resolved_clear_raw, "triton"):
                 self._clear_raw_outputs("triton")
             return
@@ -1325,6 +1692,7 @@ class TRITONSWMM_sim_post_processing:
             verbose=verbose,
             override_clear_raw=override_clear_raw,
         )
+        self._export_observation_series("triton", fname_out)
 
         # Consolidated metadata belongs to a zarr STORE. Under nc the writer published a
         # NetCDF file at fname_out, and zarr.consolidate_metadata would raise on it.
@@ -1839,19 +2207,24 @@ class TRITONSWMM_sim_post_processing:
         solver's exchange side-file is decoded and added as ``coupling_exchange_flow`` on
         ``(date_time, node_id)`` (the mean over each report interval, NaN at uncoupled nodes) plus the
         eight per-node statistics of ``coupling_exchange.STATISTIC_NAMES`` on ``node_id`` (NaN at
-        uncoupled nodes).
+        uncoupled nodes). When the analysis sets ``manhole_table``, the scenario's ``manhole_table.txt`` is
+        decoded and added as ``manhole_diameter`` (meters) and ``manhole_loss_coefficient`` (dimensionless) on
+        ``node_id``, the values the solver read at each coupling node and NaN at uncoupled nodes; with no table
+        neither variable is added. When the analysis lists open-water outfalls, ``_attach_open_water_outfall_outputs``
+        adds the flag ``is_open_water_outfall`` and, for a driven outfall, its stage and discharge.
 
         Raises
         ------
         ProcessingError
-            If a listed coupling node is missing from the SWMM output, or the flux is requested and the
+            If a listed coupling node is missing from the SWMM output, the table file is absent or unreadable
+            (see ``read_written_manhole_table``), an open-water outfall input is missing or unreadable (see
+            ``_attach_open_water_outfall_outputs``), or the flux is requested and the
             side-file is absent. A store is never written with the flux variable silently missing:
             ``_clear_raw_outputs`` reclaims the side-file once the node store is written, so a missing
             file means the reclaim ran too early or the run did not couple.
         """
         from hhemt.coupling_exchange import exchange_statistics, read_exchange_sidefile, to_reporting_intervals
-        from hhemt.scenario import coupling_nodes_file_for
-        from hhemt.swmm_output_parser import RPT_DATETIME_FORMAT, read_rpt_starting_date
+        from hhemt.scenario import coupling_nodes_file_for, manhole_table_file_for
 
         nodes_file = coupling_nodes_file_for(f_inp)
         names = [line.strip() for line in nodes_file.read_text().splitlines() if line.strip()]
@@ -1868,6 +2241,14 @@ class TRITONSWMM_sim_post_processing:
         flag = np.zeros(len(node_ids), dtype="int8")
         flag[slots] = 1
         ds_nodes["is_coupling_node"] = ("node_id", flag)
+        if getattr(getattr(self._analysis, "cfg_analysis", None), "manhole_table", None) is not None:
+            diameters, losses = read_written_manhole_table(manhole_table_file_for(f_inp), names)
+            for variable, column in zip(MANHOLE_TABLE_NODE_VARIABLES, (diameters, losses), strict=True):
+                full = np.full(len(node_ids), np.nan)
+                full[slots] = column
+                ds_nodes[variable] = ("node_id", full)
+        ds_nodes = self._attach_coupling_node_diagnostics(ds_nodes)
+        ds_nodes = self._attach_open_water_outfall_outputs(ds_nodes, f_inp)
         if not self._coupling_exchange_flow_on():
             return ds_nodes
 
@@ -1879,12 +2260,7 @@ class TRITONSWMM_sim_post_processing:
                 f"found {len(sidefiles)} exchange side-file(s) where exactly one is required; "
                 "_reclaim_exchange_replay_sidefiles deletes it, and it must not run before the node store is written",
             )
-        rpt_file = self.scen_paths.swmm_hydraulics_rpt
-        starting = read_rpt_starting_date(rpt_file)
-        if starting is None:
-            raise ProcessingError("attach coupling exchange flow", rpt_file, "the report has no Starting Date line")
-        start = pd.to_datetime(starting, format=RPT_DATETIME_FORMAT)
-        report_times_s = (pd.to_datetime(ds_nodes["date_time"].values) - start).total_seconds().to_numpy()
+        report_times_s = self._report_times_seconds(ds_nodes, "attach coupling exchange flow")
         series = read_exchange_sidefile(sidefiles[0], nodes_file)
         intervals = to_reporting_intervals(series, report_times_s)
         flow = np.full((len(report_times_s), len(node_ids)), np.nan)
@@ -1899,6 +2275,352 @@ class TRITONSWMM_sim_post_processing:
             column = np.full(len(node_ids), np.nan)
             column[slots] = values
             ds_nodes[name] = ("node_id", column)
+        return ds_nodes
+
+    def _attach_open_water_outfall_outputs(self, ds_nodes: xr.Dataset, f_inp: Path) -> xr.Dataset:
+        """Put the open-water outfall flag, and a driven outfall's stage and discharge, on the coupled node dataset.
+
+        Nothing is added when the analysis lists no open-water outfall (``swmm_open_water_outfalls``). Otherwise
+        ``is_open_water_outfall`` (int8 on ``node_id``) is 1 at each listed outfall, whichever representation it takes,
+        and 0 elsewhere. Under ``driven_stage`` the solver's ``outfall_stage.bin`` is decoded as well and added as
+        ``outfall_stage_m`` (the stage TRITON set, m) and ``outfall_discharge_m3s`` (the flow of the outfall's conduit
+        toward the open water, m3/s, negative for backflow) on ``(date_time, node_id)``: the time-weighted mean over
+        each report interval, NaN at every node that is not a driven outfall. Names are matched the way SWMM matches
+        them, upper-casing ASCII letters only, because the solver reads the list through SWMM's case fold and the
+        spelling it writes back is not pinned here.
+
+        Raises
+        ------
+        ProcessingError
+            If a listed outfall is absent from the SWMM node output, the scenario holds no ``driven_outfalls.txt``, the
+            capture or its name list is absent beside it, the capture names other outfalls than the scenario's list, or
+            the capture does not cover the report intervals. A store is never written with the series silently missing.
+        """
+        from hhemt.coupling_diagnostics import outfall_stage_interval_means, read_outfall_stage
+        from hhemt.scenario import _swmm_fold, driven_outfalls_file_for
+        from hhemt.swmm_utils import driven_stage_outfalls, open_water_outfalls
+
+        cfg_analysis = getattr(self._analysis, "cfg_analysis", None)
+        listed = open_water_outfalls(cfg_analysis)
+        if not listed:
+            return ds_nodes
+        node_ids = [str(n) for n in ds_nodes["node_id"].values]
+        position = {_swmm_fold(n): i for i, n in enumerate(node_ids)}
+        absent = [n for n in listed if _swmm_fold(n) not in position]
+        if absent:
+            raise ProcessingError(
+                "attach open-water outfall outputs",
+                f_inp,
+                f"{len(absent)} listed open-water outfall(s) are absent from the SWMM node output: {absent[:5]}",
+            )
+        flag = np.zeros(len(node_ids), dtype="int8")
+        flag[[position[_swmm_fold(n)] for n in listed]] = 1
+        ds_nodes[OPEN_WATER_OUTFALL_FLAG] = ("node_id", flag)
+        if not driven_stage_outfalls(cfg_analysis):
+            return ds_nodes
+
+        driven_file = driven_outfalls_file_for(f_inp)
+        if not driven_file.is_file():
+            raise ProcessingError(
+                "attach open-water outfall outputs",
+                driven_file,
+                "the analysis lists driven_stage open-water outfalls and the scenario holds no driven_outfalls.txt; "
+                "scenario preparation writes it beside coupling_nodes.txt",
+            )
+        driven = [line.strip() for line in driven_file.read_text().splitlines() if line.strip()]
+        raw = self._find_capture_file(OUTFALL_STAGE_FILE)
+        if raw is None:
+            raise ProcessingError(
+                "attach open-water outfall outputs",
+                self.scen_paths.out_tritonswmm,
+                f"the analysis lists driven_stage open-water outfalls and the run wrote no {OUTFALL_STAGE_FILE}. "
+                "Check that the solver at the pinned commit reads swmm_driven_outfalls; a solver that predates it "
+                "ignores the line without error.",
+            )
+        sidecar = raw.parent / OUTFALL_STAGE_NODES_FILE
+        if not sidecar.is_file():
+            raise ProcessingError(
+                "attach open-water outfall outputs",
+                raw,
+                f"the name list {OUTFALL_STAGE_NODES_FILE} that fixes the file's width is absent beside it",
+            )
+        ds_stage = read_outfall_stage(raw, sidecar)
+        recorded = [str(n) for n in ds_stage["node_id"].values]
+        if [_swmm_fold(n) for n in recorded] != [_swmm_fold(n) for n in driven]:
+            raise ProcessingError(
+                "attach open-water outfall outputs",
+                raw,
+                f"the capture names the outfalls {recorded} and the scenario's driven_outfalls.txt lists {driven}",
+            )
+        slots = np.array([position[_swmm_fold(n)] for n in driven], dtype=int)
+        report_times_s = self._report_times_seconds(ds_nodes, "attach open-water outfall outputs")
+        means = outfall_stage_interval_means(ds_stage, report_times_s)
+        ds_stage.close()
+        for variable, values in zip(
+            OPEN_WATER_OUTFALL_NODE_VARIABLES, (means.stage_m, means.discharge_m3s), strict=True
+        ):
+            full = np.full((len(report_times_s), len(node_ids)), np.nan)
+            full[:, slots] = values
+            ds_nodes[variable] = xr.DataArray(
+                full,
+                dims=("date_time", "node_id"),
+                coords={"date_time": ds_nodes["date_time"], "node_id": ds_nodes["node_id"]},
+                attrs={"cell_methods": means.cell_methods},
+            )
+        return ds_nodes
+
+    def _report_times_seconds(self, ds_nodes: xr.Dataset, operation: str) -> np.ndarray:
+        """The node store's report times as seconds since the SWMM report's ``Starting Date``.
+
+        Raises
+        ------
+        ProcessingError
+            If the coupled report has no ``Starting Date`` line.
+        """
+        from hhemt.swmm_output_parser import RPT_DATETIME_FORMAT, read_rpt_starting_date
+
+        rpt_file = self.scen_paths.swmm_hydraulics_rpt
+        starting = read_rpt_starting_date(rpt_file)
+        if starting is None:
+            raise ProcessingError(operation, rpt_file, "the report has no Starting Date line")
+        start = pd.to_datetime(starting, format=RPT_DATETIME_FORMAT)
+        return (pd.to_datetime(ds_nodes["date_time"].values) - start).total_seconds().to_numpy()
+
+    def _coupling_captures_expected(self) -> tuple[CouplingCapture, ...]:
+        """The captures this analysis asks the solver for (empty for a stand-in config that sets no field)."""
+        return expected_coupling_captures(getattr(self._analysis, "cfg_analysis", None))
+
+    def _coupling_capture_store(self, capture: CouplingCapture) -> Path:
+        """The per-scenario store of ``capture`` for this analysis's processed output type."""
+        return coupling_capture_store_path(
+            self.scen_paths, capture.name, self._analysis.cfg_analysis.target_processed_output_type
+        )
+
+    def _find_capture_file(self, file_name: str) -> Path | None:
+        """The one file called ``file_name`` under the coupled output directory, or None when there is none.
+
+        Searched by name below ``out_tritonswmm`` the way the exchange side-file is (``**/swmm/*_exchange_replay.bin``),
+        because the solver's sub-directory for a capture is not part of the interface the toolkit pins.
+
+        Raises
+        ------
+        ProcessingError
+            If more than one file carries the name: two candidates cannot be told apart by anything the toolkit
+            knows, and choosing one would ingest a file the run may not have written.
+        """
+        out_dir = self.scen_paths.out_tritonswmm
+        if out_dir is None or not Path(out_dir).exists():
+            return None
+        found = sorted(Path(out_dir).glob(f"**/{file_name}"))
+        if len(found) > 1:
+            raise ProcessingError(
+                "locate a coupling-diagnostics capture file",
+                out_dir,
+                f"found {len(found)} files named {file_name} where one is required: {[str(p) for p in found[:3]]}",
+            )
+        return found[0] if found else None
+
+    def _export_coupling_diagnostics(self, *, comp_level: int = 5, verbose: bool = False) -> None:
+        """Ingest every capture file the analysis asked for into its per-scenario store.
+
+        Each capture is decoded by its ``coupling_diagnostics`` reader and written through ``_write_output`` to
+        ``processed/coupling_diagnostics/{name}.{type}``. A capture whose store is already recorded written in the
+        model log is left alone, so a re-run and a reprocess after the raw file was reclaimed are idempotent.
+
+        Raises
+        ------
+        ProcessingError
+            If a capture is expected, its store is not written and its raw file (or the sidecar beside it) is
+            absent: a toggle that is on with its file missing means the solver pin predates the key, the key is
+            misspelt, or the run did not write it, and a store is never written silently without it. Also if a
+            reader refuses the file.
+        """
+        import hhemt.coupling_diagnostics as decoders
+
+        for raw_only in expected_coupling_raw_captures(getattr(self._analysis, "cfg_analysis", None)):
+            raw = self._find_capture_file(raw_only.raw_file)
+            if raw is None:
+                raise ProcessingError(
+                    f"check the {raw_only.name} coupling diagnostic",
+                    self.scen_paths.out_tritonswmm,
+                    f"the analysis asks for {raw_only.raw_file} (swmm_diagnostic_node_path3_per_step) and the run "
+                    "wrote none. Check that the solver at the pinned commit reads the key; a solver that predates "
+                    "it ignores the line without error.",
+                )
+            sidecar = raw.parent / raw_only.sidecar
+            if not sidecar.is_file():
+                raise ProcessingError(
+                    f"check the {raw_only.name} coupling diagnostic",
+                    raw,
+                    f"the name list {raw_only.sidecar} that fixes the file's width is absent beside it",
+                )
+            # Presence is not enough: a solver at another pin can write a different layout under this name, and a
+            # cut-short write leaves a partial record. The lazy reader validates the header (magic, version, value
+            # width, node count against the name list) and the whole-record length through a read-only memory map, so
+            # opening it copies nothing; the Dataset is dropped at once because the file is never ingested.
+            ds = getattr(decoders, raw_only.reader)(raw, sidecar)
+            ds.close()
+            del ds
+
+        for capture in self._coupling_captures_expected():
+            store = self._coupling_capture_store(capture)
+            if store.exists() and self._already_written(store):
+                if verbose:
+                    print(f"{store.name} already written. Not overwriting.")
+                continue
+            start_time = time.time()
+            raw = self._find_capture_file(capture.raw_file)
+            if raw is None:
+                raise ProcessingError(
+                    f"ingest the {capture.name} coupling diagnostic",
+                    self.scen_paths.out_tritonswmm,
+                    f"the analysis asks for {capture.raw_file} (toggle_coupling_diagnostics or swmm_diagnostic_links) "
+                    "and the run wrote none. Check that the solver at the pinned commit reads the key; a solver "
+                    "that predates it ignores the line without error.",
+                )
+            read = getattr(decoders, capture.reader)
+            if capture.sidecar is None:
+                ds = read(raw)
+            else:
+                sidecar = raw.parent / capture.sidecar
+                if not sidecar.is_file():
+                    raise ProcessingError(
+                        f"ingest the {capture.name} coupling diagnostic",
+                        raw,
+                        f"the name list {capture.sidecar} that fixes the file's width is absent beside it",
+                    )
+                ds = read(raw, sidecar)
+            store.parent.mkdir(parents=True, exist_ok=True)
+            self._write_output(ds, store, comp_level, verbose, mode="tritonswmm_coupling_diagnostics")
+            self.log.add_sim_processing_entry(store, get_file_size_MiB(store), time.time() - start_time, True)
+            del ds
+            gc.collect()
+
+    def _attach_coupling_node_diagnostics(self, ds_nodes: xr.Dataset) -> xr.Dataset:
+        """Put the per-node path-3 account of the ingested ``swmm_node_path3`` store onto the coupled node dataset.
+
+        Adds ``path3_volume_pos``, ``path3_volume_neg`` (m3) and ``nonconverged_steps`` (count) on
+        ``(date_time, node_id)``: one value per report interval and per non-outfall node, NaN at the outfalls the
+        solver does not record. The capture is one record per PRINT interval; a record is added into the report
+        interval that contains its end (``(tau - R, tau]``), so with the report step equal to the print interval
+        each record lands on its own row and with a coarser report step several are summed. A report interval
+        that no record ends in stays NaN. All three quantities are additive, so the sum is the interval's value.
+
+        The coupled SWMM output can hold one report period fewer than the event length, so the solver's final
+        print-interval record then ends one report step after the last report time and no report interval
+        contains it. Such a record (ending no more than one report step, the difference of the last two report
+        times, after the last report time) is left unattached: a warning names the count and the first end time, and
+        the scalar integer data variable ``path3_records_unattached_after_last_report`` holds the count (0 when every
+        record landed), so a reader can see that the final interval is missing instead of reading it as zero. It is a
+        data variable and not an attribute because the count differs by event, and consolidation deletes an attribute
+        whose value differs between events; it is present whenever the per-node capture is attached, so a mixed
+        analysis consolidates to one value per ``event_iloc``.
+
+        The capture must start at the first report row: a first record ending later than the first report time (plus
+        1e-6 s) is refused, and one ending at or before it is accepted. This narrows but does not close the case of a
+        capture shifted late by whole print intervals: when the report step is two or more print intervals the
+        shifted first record still ends inside the first report row and is not seen.
+
+        Nothing is attached when the analysis does not ask for the per-node capture. Nothing is attached either, with
+        a warning that names both intervals, when the first record ends after the first report time and the print
+        interval (the median difference of the record end times, from at least two records) is coarser than the
+        report step: a record then covers several report rows and cannot be allotted to one, so the member is
+        processed without the per-node account instead of failing after its other outputs are written.
+
+        Raises
+        ------
+        ProcessingError
+            If a recorded node is absent from the SWMM output, the first record ends after the first report time, or
+            a record ends more than one report step after the last report time.
+        """
+        if not any(c.name == "swmm_node_path3" for c in self._coupling_captures_expected()):
+            return ds_nodes
+        capture = next(c for c in COUPLING_CAPTURES if c.name == "swmm_node_path3")
+        store = self._coupling_capture_store(capture)
+        if not store.exists():
+            raise ProcessingError(
+                "attach the coupling per-node path-3 account",
+                store,
+                "the swmm_node_path3 store is absent; it is written by _export_coupling_diagnostics, which "
+                "write_timeseries_outputs runs before the node store",
+            )
+        node_ids = [str(n) for n in ds_nodes["node_id"].values]
+        position = {n: i for i, n in enumerate(node_ids)}
+        with self._open(store) as ds_diag:
+            names = [str(n) for n in ds_diag["node_id"].values]
+            missing = sorted(set(names) - set(position))
+            if missing:
+                raise ProcessingError(
+                    "attach the coupling per-node path-3 account",
+                    store,
+                    f"{len(missing)} recorded node(s) are absent from the SWMM node output: {missing[:5]}",
+                )
+            slots = np.array([position[n] for n in names], dtype=int)
+            report_times_s = self._report_times_seconds(ds_nodes, "attach the coupling per-node path-3 account")
+            t_end = np.asarray(ds_diag["time_s"].values, dtype="float64")
+            row = np.searchsorted(report_times_s, t_end - 1e-6, side="left")
+            beyond = np.flatnonzero(row >= len(report_times_s))
+            if t_end.size and t_end[0] - report_times_s[0] > 1e-6:
+                # A capture whose print interval is coarser than the report step cannot be aligned to the report
+                # rows: its first record legitimately ends one print interval in, after the first (finer) report
+                # time. That is a property of the run's configuration, not a shifted capture, so the member is
+                # processed without the per-node account. Needs two records to measure the print interval; a lone
+                # late record cannot be told from a shifted capture and is still refused below.
+                print_interval_s = float(np.median(np.diff(t_end))) if t_end.size > 1 else None
+                report_interval_s = (
+                    float(np.median(np.diff(report_times_s))) if len(report_times_s) > 1 else float(report_times_s[0])
+                )
+                if print_interval_s is not None and print_interval_s - report_interval_s > 1e-6:
+                    member = getattr(getattr(self, "_scenario", None), "event_iloc", None)
+                    warnings.warn(
+                        f"The per-node path-3 account is not attached for member {member!r} ({store}): the capture's "
+                        f"print interval is {print_interval_s} s and the SWMM report step is {report_interval_s} s, "
+                        "and a record cannot be split across finer report rows. The variables "
+                        f"{', '.join(COUPLING_NODE_DIAGNOSTIC_VARIABLES)} and {PATH3_UNATTACHED_VARIABLE} are absent "
+                        "from this member's node dataset; every other output is written.",
+                        stacklevel=2,
+                    )
+                    return ds_nodes
+                raise ProcessingError(
+                    "attach the coupling per-node path-3 account",
+                    store,
+                    f"the first print-interval record ends at {t_end[0]} s, after the first report time "
+                    f"{report_times_s[0]} s; the capture must start at the first report row",
+                )
+            # With a single report time there is no step to measure, so every record past it stays a refusal.
+            report_step_s = float(report_times_s[-1] - report_times_s[-2]) if len(report_times_s) > 1 else 0.0
+            stray = beyond[t_end[beyond] - report_times_s[-1] > report_step_s + 1e-6] if beyond.size else beyond
+            if stray.size:
+                raise ProcessingError(
+                    "attach the coupling per-node path-3 account",
+                    store,
+                    f"{stray.size} print-interval record(s) end after the last report time "
+                    f"{report_times_s[-1]} s (first at {t_end[stray[0]]} s)",
+                )
+            keep = np.ones(t_end.size, dtype=bool)
+            keep[beyond] = False
+            if beyond.size:
+                warnings.warn(
+                    f"{beyond.size} print-interval record(s) of the per-node path-3 capture end within one report "
+                    f"step ({report_step_s} s) after the last report time {report_times_s[-1]} s (first at "
+                    f"{t_end[beyond[0]]} s) and have no report interval to land in; they are not attached.",
+                    stacklevel=2,
+                )
+            ds_nodes[PATH3_UNATTACHED_VARIABLE] = ((), np.int64(beyond.size))
+            row = row[keep]
+            hit = np.zeros(len(report_times_s), dtype=bool)
+            hit[row] = True
+            for name in COUPLING_NODE_DIAGNOSTIC_VARIABLES:
+                added = np.zeros((len(report_times_s), len(names)))
+                np.add.at(added, row, np.asarray(ds_diag[name].values, dtype="float64")[keep])
+                full = np.full((len(report_times_s), len(node_ids)), np.nan)
+                full[:, slots] = np.where(hit[:, None], added, np.nan)
+                ds_nodes[name] = xr.DataArray(
+                    full,
+                    dims=("date_time", "node_id"),
+                    coords={"date_time": ds_nodes["date_time"], "node_id": ds_nodes["node_id"]},
+                    attrs={k: v for k, v in ds_diag[name].attrs.items() if k in ("units", "long_name")},
+                )
         return ds_nodes
 
     def _reclaim_exchange_replay_sidefiles(self) -> None:
@@ -2518,13 +3240,16 @@ class TRITONSWMM_sim_post_processing:
         "swmm": (
             "output_swmm_only_node_time_series",
             "output_swmm_only_link_time_series",
+            # The system series store has no summary store of its own: its reductions are the `system_*` variables
+            # of the node summary, so this model holds three series stores against two summary stores.
+            "output_swmm_only_system_time_series",
         ),
     }
 
     @staticmethod
     def _attr_is_swmm_side(attr: str) -> bool:
-        """True for the SWMM node/link artifacts; False for TRITON gridded + performance."""
-        return ("_node_" in attr) or ("_link_" in attr)
+        """True for the SWMM node/link/system artifacts; False for TRITON gridded + performance."""
+        return ("_node_" in attr) or ("_link_" in attr) or ("_system_" in attr)
 
     @staticmethod
     def _reclaim_classes(policy) -> tuple[str, ...]:
@@ -2557,10 +3282,9 @@ class TRITONSWMM_sim_post_processing:
     ) -> tuple[str, ...]:
         """ScenarioPaths attr names of the per-scenario time-series stores the ``timeseries`` class names.
 
-        This is the NAME set of the class, independent of whether the process runner applies it. It exists
-        separately from ``_reclaim_attrs`` because that method applies D24 (b) and returns nothing for the class
-        under either value of the consolidation toggle, which would make the disjointness guard in
-        tests/test_synth_remove_after_processing.py pass against an empty set. The guard reads this set instead.
+        This is the NAME set of the class, independent of whether the process runner applies it. The disjointness
+        guard in tests/test_synth_remove_after_processing.py reads this set, so it asserts against the class's
+        names and not against whatever one arm of ``_reclaim_attrs`` returns.
         """
         cls = TRITONSWMM_sim_post_processing
         attrs = cls._TIMESERIES_ATTRS_BY_MODEL.get(model_type, ())
@@ -2585,19 +3309,21 @@ class TRITONSWMM_sim_post_processing:
         ``consolidation_on`` is an ARGUMENT and is never read from a scenario or a config here: the caller
         resolves ``cfg_analysis.toggle_consolidate_timeseries`` and passes it.
 
-        D24 (b): the ``timeseries`` class is not applied by the process runner under either value.
-        With consolidation on it is DISCHARGED by the consolidation's verified clearing, which deletes the
+        D24 (b): under the default policy the ``timeseries`` class is not applied by the process runner under either
+        value. With consolidation on it is DISCHARGED by the consolidation's verified clearing, which deletes the
         per-scenario series only after the read-back, so a runner that deleted them first would leave the
-        consolidation nothing to copy. With consolidation off the per-scenario series ARE the processed
-        output and exist nowhere else, so the class is a no-op with a logged reason. The set returned is
-        therefore empty for the ``timeseries`` class either way, and the argument is what a caller states
-        about which of the two arms it is on; the name set itself is ``_timeseries_drop_names``.
+        consolidation nothing to copy. With consolidation off the per-scenario series ARE the processed output, so
+        the class is a no-op with a logged reason, UNLESS the user names ``timeseries`` in a
+        ``remove_after_processing`` list with ``clear_raw`` covering every enabled model: that explicit election is
+        the one arm that deletes them, and it is applied by ``_reclaim_paths`` through ``timeseries_discard_arm``,
+        not here. The set returned here is empty for the ``timeseries`` class either way, and the argument is what a
+        caller states about which of the two arms it is on; the name set itself is ``_timeseries_drop_names``.
         Resolving these names to concrete Paths needs self.scen_paths and is _reclaim_paths' job.
         """
         cls = TRITONSWMM_sim_post_processing
         if "timeseries" not in cls._reclaim_classes(policy):
             return ()
-        # Both arms of D24 (b) apply nothing; `consolidation_on` selects only which reason the caller logs.
+        # Both consolidation arms apply nothing here; `consolidation_on` selects only which reason the caller logs.
         _ = consolidation_on
         return ()
 
@@ -2607,6 +3333,7 @@ class TRITONSWMM_sim_post_processing:
         *,
         policy,
         consolidation_on: bool,
+        discard_timeseries: bool = False,
         which: Literal["TRITON", "SWMM", "both"] = "both",
     ) -> list[tuple[str, Path]]:
         """Resolve the drop set to ``(artifact_class, path)`` pairs for this scenario.
@@ -2614,9 +3341,14 @@ class TRITONSWMM_sim_post_processing:
         The class travels WITH the path rather than being re-derived from the filename at
         deletion time, so the per-class log record cannot drift from what was actually
         removed. Classes: ``timeseries_triton``, ``timeseries_swmm``, ``raw_swmm_binaries``.
+        ``discard_timeseries`` is the one arm that applies the ``timeseries`` class here
+        (``timeseries_discard_arm``); ``_reclaim_attrs`` stays the D24 (b) answer.
         """
         out: list[tuple[str, Path]] = []
-        for attr in self._reclaim_attrs(model_type, policy=policy, consolidation_on=consolidation_on, which=which):
+        attrs = self._reclaim_attrs(model_type, policy=policy, consolidation_on=consolidation_on, which=which)
+        if discard_timeseries and "timeseries" in self._reclaim_classes(policy):
+            attrs = self._timeseries_drop_names(model_type, which=which)
+        for attr in attrs:
             p = getattr(self.scen_paths, attr, None)
             if p is None:
                 continue
@@ -2638,6 +3370,21 @@ class TRITONSWMM_sim_post_processing:
         if verbose:
             print(f"[reclaim] removing {path}", flush=True)
         delete_and_account([path], scope_dir=scenario_dir, scope="scenario")
+
+    def _remove_series_stores(self, stores: list[Path], verbose: bool) -> None:
+        """Delete series stores with their completion flag, parts and NetCDF intermediate, through one tool call.
+
+        Reuses the consolidation's ``_delete_cleared_stores`` so the list of companions exists once: a flag left
+        beside a deleted store would assert a completion the directory no longer shows.
+        """
+        from types import SimpleNamespace
+
+        from hhemt.processing_analysis import TRITONSWMM_analysis_post_processing as _PA
+
+        if verbose:
+            for store in stores:
+                print(f"[reclaim] removing {store} and its completion flag, parts and intermediate", flush=True)
+        _PA._delete_cleared_stores(SimpleNamespace(scen_paths=self.scen_paths), stores)
 
     @staticmethod
     def _capture_landed(path) -> bool:
@@ -2847,13 +3594,44 @@ class TRITONSWMM_sim_post_processing:
         if not classes:
             return
 
-        # D24 (b): the `timeseries` class is never applied here. Resolved from the persisted config (the
-        # runner is a subprocess) and passed down as an argument, so the static helpers never read it.
-        consolidation_on = bool(getattr(self._analysis.cfg_analysis, "toggle_consolidate_timeseries", False))
-        _clearing = getattr(self._analysis.cfg_analysis, "toggle_clear_scenario_timeseries_after_consolidation", None)
+        # D24 (b): the `timeseries` class is not applied here under the default policy. Resolved from the persisted
+        # config (the runner is a subprocess) and passed down as arguments, so the static helpers never read it.
+        # One arm applies it: consolidation off, `clear_raw` covering every enabled model and the class NAMED in a
+        # `remove_after_processing` list (`timeseries_discard_arm`). The caller of this method has verified the
+        # summaries (log, existence, openability) before it runs, so the series are deleted only after that check.
+        cfg = self._analysis.cfg_analysis
+        consolidation_on = bool(getattr(cfg, "toggle_consolidate_timeseries", False))
+        _clearing = getattr(cfg, "toggle_clear_scenario_timeseries_after_consolidation", None)
         clearing_on = consolidation_on if _clearing is None else bool(_clearing)
+        _enabled = getattr(self._analysis, "_get_enabled_model_types", None)
+        enabled_models = list(_enabled()) if callable(_enabled) else [model_type]
+        # With observation points set the consolidation reads the per-scenario gridded store even with
+        # consolidation off (the observation groups are unconditional), so that store is kept until then.
+        cfg_system = getattr(getattr(self._analysis, "_system", None), "cfg_system", None)
+        observation_kept = getattr(cfg_system, "observation_points", None) is not None
+        discard_timeseries = timeseries_discard_arm(cfg, enabled_models)
+        if discard_timeseries and observation_kept:
+            print(
+                f"[reclaim] scenario {self._scenario.event_iloc} model {model_type}: 'timeseries' is named with "
+                "consolidation off, but observation_points is set -- declining that class here. The observation "
+                "groups of the consolidation read the per-scenario gridded store, which is kept until they are "
+                "consolidated.",
+                flush=True,
+            )
+            classes = tuple(c for c in classes if c != "timeseries")
+            if not classes:
+                return
+            discard_timeseries = False
         if "timeseries" in classes:
-            if consolidation_on and not clearing_on:
+            if discard_timeseries:
+                print(
+                    f"[reclaim] scenario {self._scenario.event_iloc} model {model_type}: 'timeseries' is named in "
+                    "a remove_after_processing list with toggle_consolidate_timeseries off and clear_raw covering "
+                    "every enabled model -- the per-scenario series are deleted now that the summaries are "
+                    "verified, and no consolidated copy is written.",
+                    flush=True,
+                )
+            elif consolidation_on and not clearing_on:
                 print(
                     f"[reclaim] scenario {self._scenario.event_iloc} model {model_type}: 'timeseries' is elected "
                     "but toggle_clear_scenario_timeseries_after_consolidation is off -- declining that class. The "
@@ -2872,7 +3650,9 @@ class TRITONSWMM_sim_post_processing:
                 print(
                     f"[reclaim] scenario {self._scenario.event_iloc} model {model_type}: 'timeseries' is elected "
                     "but toggle_consolidate_timeseries is off -- declining that class. With no consolidated "
-                    "copy the per-scenario series are the processed output and exist nowhere else.",
+                    "copy the per-scenario series are the processed output and exist nowhere else. Name "
+                    "'timeseries' in a remove_after_processing list, with clear_raw covering every enabled "
+                    "model, to delete them.",
                     flush=True,
                 )
 
@@ -2907,13 +3687,27 @@ class TRITONSWMM_sim_post_processing:
 
         effective_policy = list(classes)
         removed: set[str] = set()
+        series_stores: list[Path] = []
         for klass, path in self._reclaim_paths(
-            model_type, policy=effective_policy, consolidation_on=consolidation_on, which=which
+            model_type,
+            policy=effective_policy,
+            consolidation_on=consolidation_on,
+            discard_timeseries=discard_timeseries,
+            which=which,
         ):
+            if discard_timeseries and klass.startswith("timeseries_"):
+                # A series store goes with its completion flag, parts and intermediate (below), so it is not
+                # deleted here path by path.
+                series_stores.append(path)
+                if path.exists():
+                    removed.add(klass)
+                continue
             if not path.exists():
                 continue
             self._remove_reclaimed(path, self.scen_paths.sim_folder, verbose)
             removed.add(klass)
+        if series_stores:
+            self._remove_series_stores(series_stores, verbose)
 
         # Per-scenario disclosure ground truth, written by the ACTOR. analysis_validation's
         # CheckResult docstring (its `instrument` field) forbids deriving a provenance claim from
@@ -2942,6 +3736,27 @@ class TRITONSWMM_sim_post_processing:
         node_ok = self.log.SWMM_node_summary_written and bool(self.log.SWMM_node_summary_written.get())
         link_ok = self.log.SWMM_link_summary_written and bool(self.log.SWMM_link_summary_written.get())
         return node_ok and link_ok
+
+
+def timeseries_discard_arm(cfg_analysis, enabled_models) -> bool:
+    """True iff the process runner DELETES the per-scenario series stores of the ``timeseries`` class.
+
+    The arm is: consolidation off, ``clear_raw`` covering every enabled model, and ``remove_after_processing`` given as
+    a LIST that names ``timeseries``. The election is read from the VALUE: the persisted config cannot tell an
+    omitted field from a stated one, and the blanket ``all`` is the default, so only a list is an explicit election.
+    The default policy with consolidation off therefore keeps the series (D24 (b)): they are then the processed
+    output, and a user who wants them gone says so by naming the class. A config without a field is read as the
+    keeping value of that field.
+    """
+    if bool(getattr(cfg_analysis, "toggle_consolidate_timeseries", True)):
+        return False
+    remove = getattr(cfg_analysis, "remove_after_processing", "none")
+    if not isinstance(remove, (list, tuple)) or "timeseries" not in remove:
+        return False
+    clear_raw = getattr(cfg_analysis, "clear_raw", "none")
+    if clear_raw == "none":
+        return False
+    return clear_raw == "all" or set(enabled_models) <= set(clear_raw)
 
 
 def reclaim_scenario_scoped_classes(scen, classes, *, verbose: bool = False) -> dict[str, bool]:
@@ -3005,7 +3820,7 @@ def reclaim_scenario_scoped_classes(scen, classes, *, verbose: bool = False) -> 
     if "prep_inputs" in classes:
         for _p in (
             scen.scen_paths.dir_weather_datfiles,
-            scen.scen_paths.extbc_tseries.parent,
+            scen.scen_paths.extbc_dir,
             scen.scen_paths.weather_timeseries,
         ):
             if _p is not None and Path(_p).exists():
@@ -4116,8 +4931,18 @@ def summarize_swmm_simulation_results(ds, event_iloc, tstep_dimname="date_time")
     # `_last` partner, so a generic pair would enter its compared set for every water-quality member.
     quality_series = [v for v in ("pollutant_conc", "link_pollutant_conc") if v in ds.data_vars]
     # The exchange flux gets no generic `_max`/`_last` pair for the same reason, and its summary is the eight
-    # static statistics written beside it, which carry no time dimension and pass through unchanged.
-    ds = ds.drop_vars([v for v in ("coupling_exchange_flow",) if v in ds.data_vars])
+    # static statistics written beside it, which carry no time dimension and pass through unchanged. The three
+    # per-interval path-3 account series of the coupling diagnostics are dropped likewise: a maximum or a last value
+    # of a per-interval volume or count would be a named summary no one asked for, and the series themselves are
+    # consolidated through the `timeseries` group.
+    # The two interval series a driven open-water outfall adds are dropped on the same ground.
+    ds = ds.drop_vars(
+        [
+            v
+            for v in ("coupling_exchange_flow", *COUPLING_NODE_DIAGNOSTIC_VARIABLES, *OPEN_WATER_OUTFALL_NODE_VARIABLES)
+            if v in ds.data_vars
+        ]
+    )
     lst_time_variant_vars = []
     for var in ds.data_vars:
         if var not in quality_series and tstep_dimname in ds[var].coords:
@@ -4297,6 +5122,208 @@ def _streaming_argmax_with_companions(
         result[f"{cv}_at_argmax"] = np.where(no_data_mask, np.nan, companion_at_argmax[cv]).astype(np.float64)
 
     return result
+
+
+#: The directory under a model's output folder in which TRITON writes the observation-point text files.
+OBSERVATION_SERIES_DIR = "series"
+
+#: Per-scenario observation variable -> (the file TRITON writes for it, the prefix of that file's header columns).
+#: TRITON writes one global text file per printed variable (rank 0 gathers every rank's points), and the toolkit holds
+#: ``print_option`` at ``huv``, so all three exist for a run that set ``observation_points``.
+OBSERVATION_SERIES_FILES: dict[str, tuple[str, str]] = {
+    "point_flood_depth": ("H_at_Xsec.txt", "H"),
+    "point_unit_discharge_x": ("QX_at_Xsec.txt", "QX"),
+    "point_unit_discharge_y": ("QY_at_Xsec.txt", "QY"),
+}
+
+#: The per-scenario dimension of the observation series' time axis. The nominal time of each row, in seconds.
+OBSERVATION_TIME_DIM = "point_elapsed_s"
+
+
+def read_observation_series_file(path: Path, prefix: str, n_points: int) -> tuple[np.ndarray, np.ndarray]:
+    """The rows of one TRITON observation text file as ``(simtime, values)``, in file order, resume duplicates kept.
+
+    Line 1 is the header, ``Time(s),{prefix}_at_Point_1,...,{prefix}_at_Point_N``, which TRITON writes at a clean
+    start and does not rewrite on a resume. It must name exactly ``n_points`` points: a different count means the
+    file was written for another point set, and the refusal names the file and both counts. Every data row is
+    ``simtime,v1,...,vN``. ``values`` has shape ``(rows, n_points)``, and ``(0, n_points)`` when the file holds a
+    header and no data row (which the caller refuses with the scenario's expectations).
+    """
+    path = Path(path)
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        raise ProcessingError("read an observation series", path, f"{path.name} does not exist") from None
+    if not lines:
+        raise ProcessingError("read an observation series", path, f"{path.name} is empty; it must start with a header")
+    header = [cell.strip() for cell in lines[0].split(",")]
+    if header[0] != "Time(s)":
+        raise ProcessingError(
+            "read an observation series",
+            path,
+            f"line 1 of {path.name} is not TRITON's header (it must start with 'Time(s)', not {header[0]!r})",
+        )
+    if len(header) - 1 != n_points:
+        raise ProcessingError(
+            "read an observation series",
+            path,
+            f"{path.name} has {len(header) - 1} point column(s) in its header and the scenario's point file lists "
+            f"{n_points}; the file was written for another point set",
+        )
+    expected = [f"{prefix}_at_Point_{i}" for i in range(1, n_points + 1)]
+    if header[1:] != expected:
+        raise ProcessingError(
+            "read an observation series",
+            path,
+            f"the header of {path.name} names {header[1:]} where {expected} are expected",
+        )
+    times: list[float] = []
+    rows: list[list[float]] = []
+    for number, line in enumerate(lines[1:], start=2):
+        if not line.strip():
+            continue
+        cells = line.split(",")
+        if len(cells) != n_points + 1:
+            raise ProcessingError(
+                "read an observation series",
+                path,
+                f"line {number} of {path.name} has {len(cells)} field(s) where {n_points + 1} are expected "
+                "(simtime and one value per point); a write may have been cut off",
+            )
+        try:
+            numbers = [float(c) for c in cells]
+        except ValueError:
+            raise ProcessingError(
+                "read an observation series", path, f"line {number} of {path.name} holds a value that is not a number"
+            ) from None
+        times.append(numbers[0])
+        rows.append(numbers[1:])
+    return np.asarray(times, dtype="float64"), np.asarray(rows, dtype="float64").reshape(len(rows), n_points)
+
+
+def nominal_observation_times(
+    simtimes: np.ndarray, interval_s: float, duration_s: float, source: str
+) -> tuple[np.ndarray, np.ndarray]:
+    """``(rows kept, label of each)`` for the raw rows of one observation file, under one rule for every file.
+
+    TRITON writes the initial state, then one row per period at the first step at or after the period's time (its
+    recorded ``simtime`` is that step's actual time), then one row at the end. A resumed run re-bases its schedule at
+    the checkpoint time, so a ``simtime`` that goes BACKWARDS in file order is a restart: every earlier row at or
+    after the restart time is superseded, whether or not the resumed rows repeat those ``simtime`` values.
+
+    Labels. The initial row is 0 and each following periodic row of an uninterrupted file is ``k * interval``. After a
+    restart at ``R`` the restart's own row is labelled ``R`` itself, and each later periodic row ``R + j * interval``,
+    unless the restart time equals the ``simtime`` of a row it superseded: the checkpoint was then one of the
+    observation rows, and the restart row takes that row's label so the grid continues. The final row keeps its actual
+    time; when the remaining time is a whole number of periods the final write lands on the last period and the two
+    are one row.
+
+    A row count other than the restart row, ``floor((duration - R) / interval)`` periodic rows and the final row is
+    refused with the counts named, because a missing period would otherwise shift every later row onto the wrong label.
+    """
+    if simtimes.size == 0:
+        raise ProcessingError(
+            "read an observation series",
+            source,
+            f"{source} holds a header and no data row; TRITON writes one at the start",
+        )
+    live: list[list[float]] = []  # [simtime, file position, label]
+    segment = 0
+    for position, time_s in enumerate(simtimes.tolist()):
+        if live and time_s == live[-1][0]:
+            live[-1][1] = position
+        elif live and time_s < live[-1][0]:
+            equal = [row for row in live if row[0] == time_s]
+            base = equal[0][2] if equal else time_s
+            live = [row for row in live if row[0] < time_s]
+            live.append([time_s, position, base])
+            segment = len(live) - 1
+        else:
+            live.append([time_s, position, live[-1][2] + interval_s if live else 0.0])
+    start_s = live[segment][0]
+    remaining = duration_s - start_s
+    periods = int(math.floor(remaining / interval_s + 1e-9))
+    whole = abs(periods * interval_s - remaining) <= 1e-6
+    n_rows = len(live)
+    after = n_rows - segment - 1
+    if after == periods + 1:
+        final = True
+    elif after == periods and whole:
+        final = False
+    else:
+        expected = segment + 1 + periods + 1
+        raise ProcessingError(
+            "read an observation series",
+            source,
+            f"{source} holds {n_rows} distinct row(s) after removing resume duplicates; a {duration_s} s simulation "
+            f"written every {interval_s} s holds {expected} (the rows before the last restart, the restart row, "
+            f"{periods} periodic row(s) and the final row)"
+            + (f" or {expected - 1} when the final row falls on the last period" if whole else ""),
+        )
+    if abs(live[0][0]) > 1e-6:
+        raise ProcessingError(
+            "read an observation series", source, f"the first row of {source} is at simtime {live[0][0]} s, not 0 s"
+        )
+    labels = [row[2] for row in live[: segment + 1]]
+    labels += [live[segment][2] + interval_s * j for j in range(1, periods + 1)]
+    if final:
+        labels.append(live[-1][0])
+    nominal = np.asarray(labels, dtype="float64")
+    if nominal.size > 1 and not np.all(np.diff(nominal) > 0):
+        raise ProcessingError(
+            "read an observation series",
+            source,
+            f"the final row of {source} (simtime {live[-1][0]} s) does not come after the last label "
+            f"{labels[-2] if final else labels[-1]} s",
+        )
+    return np.asarray([row[1] for row in live], dtype="int64"), nominal
+
+
+def build_observation_dataset(
+    series_dir: Path,
+    points: Sequence,
+    cells: Sequence[tuple[int, int]],
+    *,
+    interval_s: float,
+    duration_s: float,
+) -> xr.Dataset:
+    """One scenario's observation series as a Dataset on ``(point_elapsed_s, obs_point)``.
+
+    ``points`` are the system's ``ObservationPoint`` rows in file order and ``cells`` the ``(row, col)`` of each on the
+    processed DEM; the order is the identity of a column of the text files, which carry no names. The three variables
+    must agree on their row times, since TRITON writes them in one pass.
+    """
+    series_dir = Path(series_dir)
+    n_points = len(points)
+    variables: dict[str, np.ndarray] = {}
+    axis: np.ndarray | None = None
+    axis_source = ""
+    for name, (file_name, prefix) in OBSERVATION_SERIES_FILES.items():
+        path = series_dir / file_name
+        simtimes, values = read_observation_series_file(path, prefix, n_points)
+        kept, nominal = nominal_observation_times(simtimes, interval_s, duration_s, str(path))
+        if axis is None:
+            axis, axis_source = nominal, file_name
+        elif not np.array_equal(axis, nominal):
+            raise ProcessingError(
+                "read an observation series",
+                path,
+                f"{file_name} and {axis_source} do not hold the same row times after removing resume duplicates",
+            )
+        variables[name] = values[kept]
+    assert axis is not None
+    return xr.Dataset(
+        {name: ((OBSERVATION_TIME_DIM, "obs_point"), arr) for name, arr in variables.items()},
+        coords={
+            OBSERVATION_TIME_DIM: axis,
+            "obs_point": np.arange(n_points, dtype="int64"),
+            "obs_point_id": ("obs_point", np.asarray([p.id for p in points], dtype=str)),
+            "obs_x": ("obs_point", np.asarray([p.x for p in points], dtype="float64")),
+            "obs_y": ("obs_point", np.asarray([p.y for p in points], dtype="float64")),
+            "obs_row": ("obs_point", np.asarray([c[0] for c in cells], dtype="int64")),
+            "obs_col": ("obs_point", np.asarray([c[1] for c in cells], dtype="int64")),
+        },
+    )
 
 
 def summarize_triton_simulation_results(

@@ -8,6 +8,7 @@ differ, and stamps provenance and resume evidence on the tree root.
 
 import re
 import time
+import warnings
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -263,7 +264,19 @@ class TRITONSWMM_analysis_post_processing:
         "triton_only_triton_ts": "output_triton_only_timeseries",
         "tritonswmm_performance_ts": "output_tritonswmm_performance_timeseries",
         "triton_only_performance_ts": "output_triton_only_performance_timeseries",
+        # The observation-point series ride in the gridded store of the same model, as three more variables on their own
+        # dimensions, so these four modes read the gridded store's path attribute and no store of their own exists.
+        # The `summary` group is derived from the series slice (the maximum depth and its time per point), so it needs
+        # no per-scenario summary stem.
+        "tritonswmm_observation_ts": "output_tritonswmm_triton_timeseries",
+        "triton_only_observation_ts": "output_triton_only_timeseries",
     }
+
+    # The observation modes: consolidated whenever the system config sets `observation_points`, whatever
+    # `toggle_consolidate_timeseries` says, because the developer's ruling is that the points "must ultimately end up
+    # consolidated in the main analysis level / experiment level .zarr".
+    _OBSERVATION_SERIES_MODES = frozenset({"tritonswmm_observation_ts", "triton_only_observation_ts"})
+    _OBSERVATION_MODES = _OBSERVATION_SERIES_MODES
 
     _TIMESERIES_MODE_TO_TREE_PATH = {
         "tritonswmm_swmm_node_ts": "tritonswmm/swmm_node/timeseries",
@@ -275,6 +288,8 @@ class TRITONSWMM_analysis_post_processing:
         "triton_only_triton_ts": "triton_only/triton/timeseries",
         "tritonswmm_performance_ts": "tritonswmm/performance/timeseries",
         "triton_only_performance_ts": "triton_only/performance/timeseries",
+        "tritonswmm_observation_ts": "tritonswmm/triton_observation/timeseries",
+        "triton_only_observation_ts": "triton_only/triton_observation/timeseries",
     }
 
     # Mode -> the model whose per-scenario log records that mode's clearing. A model has one log of its own
@@ -291,6 +306,8 @@ class TRITONSWMM_analysis_post_processing:
         "triton_only_triton_ts": "triton",
         "tritonswmm_performance_ts": "tritonswmm",
         "triton_only_performance_ts": "triton",
+        "tritonswmm_observation_ts": "tritonswmm",
+        "triton_only_observation_ts": "triton",
     }
 
     # Mode -> (the log bool that records the store's clearing as done, the log list that records it as pending).
@@ -331,11 +348,30 @@ class TRITONSWMM_analysis_post_processing:
             "consolidated_performance_timeseries_cleared",
             "consolidated_performance_timeseries_clearing_pending",
         ),
+        # The observation series group and its summary group are cut from ONE store and cleared together, so one pair
+        # of fields serves both and the pending list names the variables of both groups.
+        "tritonswmm_observation_ts": (
+            "consolidated_observation_timeseries_cleared",
+            "consolidated_observation_timeseries_clearing_pending",
+        ),
+        "triton_only_observation_ts": (
+            "consolidated_observation_timeseries_cleared",
+            "consolidated_observation_timeseries_clearing_pending",
+        ),
     }
 
     # Bytes one write chunk of a series group, and one read-back block, is sized to. 32 MB is the developer-
     # facing chunk the shape fixes; a Norfolk gridded step is 537 x 551 float32 = 1.18 MB, so the block is 27 steps.
     _TIMESERIES_BLOCK_BYTES = 32_000_000
+
+    # Bytes of a series slice the read-back evaluates in one pass. A scenario's own gridded store is chunked deep in
+    # time and narrow in space (Norfolk: 70 steps by 68 by 68), while a block of the consolidated group is shallow in
+    # time and spans the whole domain (3 steps), so evaluating the lazy expected slice one block at a time
+    # re-decompresses every source chunk once per block that overlaps it (about 23 reads of each, measured on the
+    # R2a member). One pass over a span holds the span in memory (about this many bytes) and reads each source chunk
+    # once per span it touches, and not once per block. 1 GiB holds one Norfolk source chunk row (about 835 MB of one
+    # variable), so a chunk straddling a span edge is read twice at most.
+    _TIMESERIES_VERIFY_SPAN_BYTES = 1_073_741_824
 
     # The two per-scenario hydrology capture stems (`processed/{stem}.zarr`) and the run-level report figures that
     # become data variables of `swmm_subcatchment_hydro/summary` (the capture stores them as attributes, which the
@@ -347,6 +383,11 @@ class TRITONSWMM_analysis_post_processing:
     def __init__(self, analysis: "TRITONSWMM_analysis") -> None:
         self._analysis = analysis
 
+    def _observation_points_set(self) -> bool:
+        """Whether the system config names an observation-point file (the observation groups are then unconditional)."""
+        cfg_system = getattr(getattr(self._analysis, "_system", None), "cfg_system", None)
+        return getattr(cfg_system, "observation_points", None) is not None
+
     # 2: the SWMM node/link time series left the datatree for analysis_timeseries.zarr (elapsed_s axis), the
     # coupling-node flag is always present in a coupled node store, and the flux and clearing toggles join the
     # fingerprint. Every tree consolidated at version 1 rebuilds once.
@@ -357,7 +398,16 @@ class TRITONSWMM_analysis_post_processing:
     # `swmm_subcatchment_hydro` summary), so every tree consolidated at version 3 rebuilds once and the next
     # consolidation appends the new groups from the per-scenario stores still on disk; a scenario whose stores were
     # already removed has no source for them and is refused by name.
-    CONSOLIDATION_VERSION = 4
+    # 5: an analysis whose system config sets `observation_points` holds `{family}/triton_observation/timeseries` and
+    # `{family}/triton_observation/summary` groups. A tree consolidated at version 4 holds none, because no scenario
+    # of it had observation points, so the bump records that the group set changed and no group is added to such a tree.
+    # 6: the experiment master carries every data group of a member tree, so the seven `coupling_diagnostics`
+    # captures and any group added later reach experiment_datatree.zarr (the master had copied only `summary` and
+    # `timeseries` groups by name), and every TRITON-bearing family holds a `performance/summary_by_rank` group (the
+    # performance columns summed over `timestep`, dims `(event_iloc, Rank)`, beside the maximum-over-ranks
+    # `performance/summary`). Every tree consolidated at version 5 rebuilds once; a member whose per-scenario
+    # capture stores were removed and whose tree is gone has no source and is refused by name, as at version 4.
+    CONSOLIDATION_VERSION = 6
 
     def _consolidation_inputs_fingerprint(self) -> str:
         """Hash of every input that determines the SHAPE of the consolidated tree.
@@ -410,12 +460,44 @@ class TRITONSWMM_analysis_post_processing:
                     False,
                 )
             ),
+            "observation_points_set": self._observation_points_set(),
             "scenario_ids": sorted(
                 compute_event_id_slug(self._analysis._retrieve_weather_indexer_using_integer_index(ei))
                 for ei in self._analysis.df_sims.index
             ),
         }
+        # The coupling-diagnostics group joins the payload ONLY when the analysis departs from the defaults, so an
+        # analysis that never sets these fields keeps the fingerprint it had before they existed and its stamped
+        # tree is not rebuilt once for nothing.
+        diagnostics = self._coupling_diagnostics_fingerprint()
+        if diagnostics:
+            payload["coupling_diagnostics"] = diagnostics
         return hashlib.sha1(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+    def _coupling_diagnostics_fingerprint(self) -> dict:
+        """The config values that gate the coupling-diagnostics groups and attributes of the tree, non-defaults only.
+
+        The captures gate which ``tritonswmm/coupling_diagnostics/*`` groups land; the two T3 values are stamped on
+        the root as attributes, so a change to either changes the tree.
+        """
+        cfg = self._analysis.cfg_analysis
+        out: dict = {}
+        captures = [c.name for c in self._coupling_captures()]
+        if captures:
+            out["captures"] = captures
+        if getattr(cfg, "swmm_coupling_interval", 1) != 1:
+            out["swmm_coupling_interval"] = int(cfg.swmm_coupling_interval)
+        if getattr(cfg, "swmm_coupling_lag", 0) != 0:
+            out["swmm_coupling_lag"] = int(cfg.swmm_coupling_lag)
+        return out
+
+    def _coupling_captures(self) -> tuple:
+        """The coupling-diagnostics captures this analysis asks for, none when the coupled model is not enabled."""
+        from hhemt.process_simulation import expected_coupling_captures
+
+        if "tritonswmm" not in set(self._analysis._get_enabled_model_types()):
+            return ()
+        return expected_coupling_captures(self._analysis.cfg_analysis)
 
     def _timeseries_keep_for_fingerprint(self) -> dict[str, list[str]]:
         """The RESOLVED keep-lists, per kind and enabled family, sorted so a reordered list does not rebuild.
@@ -560,14 +642,21 @@ class TRITONSWMM_analysis_post_processing:
         # exactly as the summary path does, which the master's member-ensure loop already tolerates under
         # allow_incomplete=True.
 
-        tree_dict["/"] = xr.Dataset(
-            attrs={
-                "analysis_id": str(self._analysis.cfg_analysis.analysis_id),
-                "output_creation_date": current_datetime_string(),
-                "consolidation_version": self.CONSOLIDATION_VERSION,
-                "consolidation_inputs_fingerprint": _inputs_fingerprint,
-            }
-        )
+        root_attrs = {
+            "analysis_id": str(self._analysis.cfg_analysis.analysis_id),
+            "output_creation_date": current_datetime_string(),
+            "consolidation_version": self.CONSOLIDATION_VERSION,
+            "consolidation_inputs_fingerprint": _inputs_fingerprint,
+        }
+        # T3 of the coupling diagnostics: the two coupling-schedule values the run used, so a reader of the tree can
+        # tell a baseline from a counterfactual without opening the config. Stamped only for a coupled analysis,
+        # which is the only one the keys act on.
+        if "tritonswmm" in set(self._analysis._get_enabled_model_types()):
+            root_attrs["swmm_coupling_interval"] = int(
+                getattr(self._analysis.cfg_analysis, "swmm_coupling_interval", 1)
+            )
+            root_attrs["swmm_coupling_lag"] = int(getattr(self._analysis.cfg_analysis, "swmm_coupling_lag", 0))
+        tree_dict["/"] = xr.Dataset(attrs=root_attrs)
         tree = xr.DataTree.from_dict(tree_dict)
         apply_global_attributes(tree, analysis_id=str(self._analysis.cfg_analysis.analysis_id))
 
@@ -580,7 +669,9 @@ class TRITONSWMM_analysis_post_processing:
         # different `long_name`. This is the only production call threading
         # `emitted_attrs` into the analysis/member-tier crate; the experiment tier's own
         # call is in sensitivity_analysis.py.
-        _emitted_vars, _emitted_attrs = emitted_vars_and_attrs(_ds for _p, _ds in tree_dict.items() if _p != "/")
+        _emitted_vars, _emitted_attrs = emitted_vars_and_attrs(
+            [_ds for _p, _ds in tree_dict.items() if _p != "/"] + self._observation_crate_datasets()
+        )
         _core_json, _graph_json = emit_provenance(
             self._analysis, emitted_vars=_emitted_vars, emitted_attrs=_emitted_attrs
         )
@@ -754,9 +845,269 @@ class TRITONSWMM_analysis_post_processing:
             if getattr(self._analysis.cfg_analysis, "toggle_consolidate_timeseries", False):
                 self.consolidate_timeseries(verbose=verbose)
                 self.consolidate_hydrology(verbose=verbose, compression_level=compression_level)
+            elif self._observation_points_set():
+                # The observation groups are unconditional: the developer's ruling is that observation points end up
+                # consolidated in the analysis-level zarr, and the toggle names the gridded and SWMM series.
+                self.consolidate_timeseries(verbose=verbose, observation_only=True)
+            self._consolidate_coupling_diagnostics(Path(store), compression_level=compression_level, verbose=verbose)
+            self._consolidate_performance_by_rank(Path(store), compression_level=compression_level, verbose=verbose)
             if clear:
                 self._clear_summary_stores(Path(store), drop_flag=self._exclude_coupling_flag())
             update_zarr_root_attrs(store, dict(tree.attrs))
+
+    # ------------------------------------------------------------------------------------------------
+    # The coupling-diagnostics groups
+    # ------------------------------------------------------------------------------------------------
+
+    #: Tree path of the per-capture groups: ``tritonswmm/coupling_diagnostics/{name}``.
+    _COUPLING_DIAGNOSTICS_GROUP = "tritonswmm/coupling_diagnostics"
+    #: Longest chunk along a capture's own (non-event) dimension; a per-step capture has millions of rows.
+    _COUPLING_DIAGNOSTICS_CHUNK = 1 << 20
+    #: Bytes above which one chunk of a coupling-diagnostics capture is split further. Half the 2 GiB the Blosc codec
+    #: accepts, so a chunk of the widest variable plus the codec's own header and shuffle buffer stays under it.
+    _COUPLING_DIAGNOSTICS_CHUNK_BYTES = 1 << 30
+
+    def _consolidate_coupling_diagnostics(
+        self, store: Path, *, compression_level: int = 5, verbose: bool = False
+    ) -> list[str]:
+        """Write one group per requested capture, each holding every scenario's store on ``event_iloc``.
+
+        Must be called inside ``deferred_consolidation(store)``. A group is rewritten whole from the per-scenario
+        stores when every scenario still holds its own. When some scenario's store is gone (its directory was
+        removed after an earlier consolidation) and the group already exists in the tree, the group is left as it is:
+        it was written while every store existed and the removed scenario's slice is only there. A scenario store
+        that is missing with no group to fall back on is refused.
+
+        The captures are ragged across scenarios (a longer event writes more steps), so the scenarios are joined on
+        the union of their step or interval index and the shorter ones are padded with NaN. Returns the groups
+        written.
+
+        Raises
+        ------
+        FileNotFoundError
+            If a scenario's store is absent and the tree holds no group for the capture.
+        """
+        from hhemt.process_simulation import coupling_capture_store_path
+
+        written: list[str] = []
+        out_type = self._analysis.cfg_analysis.target_processed_output_type
+        engine = self._open_engine()
+        for capture in self._coupling_captures():
+            group = f"{self._COUPLING_DIAGNOSTICS_GROUP}/{capture.name}"
+            event_ilocs = [int(i) for i in self._analysis.df_sims.index]
+            paths = {
+                ei: coupling_capture_store_path(
+                    TRITONSWMM_scenario(ei, self._analysis).scen_paths, capture.name, out_type
+                )
+                for ei in event_ilocs
+            }
+            absent = [self._event_slug(ei) for ei, path in paths.items() if not path.exists()]
+            if absent:
+                if self._timeseries_group_state(store, group) is not None:
+                    if verbose:
+                        print(f"{group}: scenario store(s) {absent} are gone and the group exists; leaving it.")
+                    continue
+                raise FileNotFoundError(
+                    f"coupling-diagnostics store {capture.name} is absent for scenario(s) {absent}; "
+                    "reprocess them (hhemt reprocess) before consolidating"
+                )
+            pieces = []
+            for ei, path in paths.items():
+                open_kwargs = {"chunks": None, "engine": engine, "decode_timedelta": False}
+                if engine == "zarr":
+                    open_kwargs["consolidated"] = zarr_store_has_index(path)
+                with xr.open_dataset(path, **open_kwargs) as piece:
+                    piece = piece.load()
+                # An outer join needs every dimension indexed; a flat list dimension such as ``nonconverged_entry``
+                # of the step capture has no coordinate and xarray refuses to align two sizes of it.
+                piece = piece.assign_coords({d: np.arange(piece.sizes[d]) for d in piece.dims if d not in piece.coords})
+                piece = piece.expand_dims(event_iloc=[ei]).assign_coords(
+                    event_id=("event_iloc", [self._event_slug(ei)])
+                )
+                pieces.append(piece)
+            ds = xr.concat(pieces, dim="event_iloc", join="outer", data_vars="all", coords="different", compat="equals")
+            ds.attrs = {"capture": capture.name, "source_file": capture.raw_file}
+            chunks = {
+                d: (1 if d == "event_iloc" else min(int(ds.sizes[d]), self._COUPLING_DIAGNOSTICS_CHUNK))
+                for d in ds.dims
+            }
+            # A variable over two long dimensions (the link-flow capture: 1,153,321 steps by 1,145 links) would take
+            # a 4.8 GB chunk, which the Blosc codec refuses above 2 GiB ("Codec does not support buffers of >
+            # 2147483647 bytes"). The longest dimension of the variable with the largest chunk is halved until that
+            # chunk fits, so a capture whose chunks already fit keeps the shape it has always had.
+            while True:
+                worst = max(
+                    ds.data_vars.values(),
+                    key=lambda v: v.dtype.itemsize * int(np.prod([chunks[d] for d in v.dims], dtype="float64")),
+                    default=None,
+                )
+                if worst is None:
+                    break
+                if worst.dtype.itemsize * int(np.prod([chunks[d] for d in worst.dims], dtype="float64")) <= (
+                    self._COUPLING_DIAGNOSTICS_CHUNK_BYTES
+                ):
+                    break
+                longest = max((d for d in worst.dims if d != "event_iloc"), key=lambda d: chunks[d])
+                if chunks[longest] <= 1:
+                    break
+                chunks[longest] = -(-chunks[longest] // 2)
+            prepared = ds.chunk(chunks)
+            # A variable keeps the chunk shape its own scenario store wrote it with, and one that does not depend on
+            # the event (the ``simtime`` coordinate) keeps it unchanged through the join. A dimension longer than
+            # ``_COUPLING_DIAGNOSTICS_CHUNK`` is cut into several dask chunks here, and ``to_zarr`` refuses to write
+            # them under an encoded chunk that spans two of them (measured: 1,153,321 rows against 1,048,576).
+            for variable in prepared.variables.values():
+                variable.encoding.pop("chunks", None)
+                variable.encoding.pop("preferred_chunks", None)
+            # The caller's block already holds this store open, and a block opened on a held store leaves the one
+            # index rebuild to the outer block; stating the block here keeps the `consolidate=False` write inside
+            # its own, which is what the write discipline checks.
+            with deferred_consolidation(store):
+                append_zarr(
+                    prepared,
+                    store,
+                    group=group,
+                    consolidate=False,
+                    mode="w",
+                    encoding=return_dic_zarr_encodings(prepared, compression_level),
+                )
+            written.append(group)
+        return written
+
+    # ------------------------------------------------------------------------------------------------
+    # The per-rank performance summary groups
+    # ------------------------------------------------------------------------------------------------
+
+    #: Mode -> (the group, the per-scenario performance summary path attribute whose store names the per-rank store,
+    #: the per-scenario performance series path attribute). The group is `{family}/performance/summary_by_rank`, beside
+    #: the family's `performance/summary` (DR-19). Not a `_MODE_CONFIG` key and not a `_MODE_TO_TREE_PATH` value: its
+    #: per-scenario store is never cleared by the summary clearing record and the group is never append-only.
+    _PERFORMANCE_BY_RANK_GROUPS = {
+        "tritonswmm_performance": (
+            "tritonswmm/performance/summary_by_rank",
+            "output_tritonswmm_performance_summary",
+            "output_tritonswmm_performance_timeseries",
+        ),
+        "triton_only_performance": (
+            "triton_only/performance/summary_by_rank",
+            "output_triton_only_performance_summary",
+            "output_triton_only_performance_timeseries",
+        ),
+    }
+
+    def _event_performance_by_rank(self, scen, mode: str, summary_attr: str, series_attr: str) -> xr.Dataset | None:
+        """One scenario's per-rank performance summary, or None when the scenario holds no source for it.
+
+        The source is the scenario's own per-rank store when its processing log records the write as returned, else
+        the scenario's per-rank performance series store reduced by ``performance_summary_by_rank`` (a scenario
+        processed before the per-rank store existed), else none. A scenario whose directory was removed holds none.
+        """
+        from hhemt.process_simulation import performance_summary_by_rank, performance_summary_by_rank_store_path
+        from hhemt.scenario_records import event_is_removed
+
+        summary_path = getattr(scen.scen_paths, summary_attr)
+        if summary_path is None or event_is_removed(
+            self._analysis.analysis_paths.analysis_dir, self._event_slug(int(scen.event_iloc))
+        ):
+            return None
+        outputs = scen.get_log(self._mode_model(mode)).processing_log.outputs
+        engine = self._open_engine()
+
+        def recorded(path) -> bool:
+            if path is None or not Path(path).exists():
+                return False
+            entry = outputs.get(Path(path).name)
+            return entry is not None and bool(entry.success)
+
+        def load(path) -> xr.Dataset:
+            open_kwargs = {"chunks": None, "engine": engine, "decode_timedelta": False}
+            if engine == "zarr":
+                open_kwargs["consolidated"] = zarr_store_has_index(path)
+            with xr.open_dataset(path, **open_kwargs) as opened:
+                return opened.load()
+
+        by_rank_path = performance_summary_by_rank_store_path(summary_path)
+        if recorded(by_rank_path):
+            return load(by_rank_path)
+        series_path = getattr(scen.scen_paths, series_attr)
+        if recorded(series_path):
+            return performance_summary_by_rank(load(series_path))
+        return None
+
+    def _consolidate_performance_by_rank(
+        self, store: Path, *, compression_level: int = 5, verbose: bool = False
+    ) -> list[str]:
+        """Write each TRITON-bearing family's ``performance/summary_by_rank`` group, every scenario on ``event_iloc``.
+
+        Must be called inside ``deferred_consolidation(store)``. The group is rewritten whole when every scenario
+        holds a source for it (``_event_performance_by_rank``). When some scenario holds none and the group already
+        exists, the group is left as it is: it was written while every source existed and a removed scenario's slice
+        is only there. When some scenario holds none and the group does not exist, the group is not written and the
+        scenarios are named in a warning, because a group with rows for some events only would pass for the whole
+        analysis. Dims are ``(event_iloc, Rank)``; ``Rank`` is the union over the scenarios and a scenario with fewer
+        ranks is NaN at the others. Returns the groups written.
+        """
+        from hhemt.process_simulation import NAME_SET_UNKNOWN, PERF_COLUMN_SET_COORD
+
+        event_ilocs = [int(i) for i in self._analysis.df_sims.index]
+        first = TRITONSWMM_scenario(event_ilocs[0], self._analysis)
+        written: list[str] = []
+        for mode, (group, summary_attr, series_attr) in self._PERFORMANCE_BY_RANK_GROUPS.items():
+            if getattr(first.scen_paths, summary_attr, None) is None:
+                continue
+            scens = {ei: TRITONSWMM_scenario(ei, self._analysis) for ei in event_ilocs}
+            pieces = {
+                ei: self._event_performance_by_rank(scens[ei], mode, summary_attr, series_attr) for ei in event_ilocs
+            }
+            absent = [self._event_slug(ei) for ei, piece in pieces.items() if piece is None]
+            if absent:
+                if self._timeseries_group_state(store, group) is not None:
+                    if verbose:
+                        print(f"{group}: scenario source(s) {absent} are gone and the group exists; leaving it.")
+                else:
+                    warnings.warn(
+                        f"{group} was not written: scenario(s) {absent} hold neither a per-rank performance summary "
+                        "store nor a per-rank performance series store to build it from. Reprocess them "
+                        "(hhemt reprocess) and consolidate again.",
+                        UserWarning,
+                        stacklevel=2,
+                    )
+                continue
+            lst_ds = []
+            for ei in event_ilocs:
+                piece = pieces[ei].assign_coords(event_iloc=[ei])
+                # The producing-stamp and column-set coordinates are normalized exactly as `_retrieve_combined_output`
+                # normalizes them, so a store written before either existed joins a stamped one.
+                if "hhemt_producing_sha" not in piece.coords:
+                    piece = piece.assign_coords(hhemt_producing_sha=("event_iloc", ["unknown"]))
+                if "hhemt_producing_version" not in piece.coords:
+                    piece = piece.assign_coords(hhemt_producing_version=("event_iloc", ["unknown"]))
+                lst_ds.append(piece)
+            if any(PERF_COLUMN_SET_COORD in d.coords for d in lst_ds):
+                lst_ds = [
+                    d
+                    if PERF_COLUMN_SET_COORD in d.coords
+                    else d.assign_coords({PERF_COLUMN_SET_COORD: ("event_iloc", [NAME_SET_UNKNOWN])})
+                    for d in lst_ds
+                ]
+            ds = xr.concat(lst_ds, dim="event_iloc", combine_attrs="drop_conflicts", join="outer")
+            ds = ds.assign_coords(event_id=("event_iloc", [self._event_slug(ei) for ei in event_ilocs]))
+            apply_cf_attributes(ds, f"{mode}_by_rank")
+            prepared = ds.chunk({d: max(int(ds.sizes[d]), 1) for d in ds.dims})
+            for variable in prepared.variables.values():
+                variable.encoding.pop("chunks", None)
+                variable.encoding.pop("preferred_chunks", None)
+            with deferred_consolidation(store):
+                append_zarr(
+                    prepared,
+                    store,
+                    group=group,
+                    consolidate=False,
+                    mode="w",
+                    encoding=return_dic_zarr_encodings(prepared, compression_level),
+                )
+            written.append(group)
+        return written
 
     # ------------------------------------------------------------------------------------------------
     # The `summary` branches: group writes, the per-scenario clearing record, and the branch read
@@ -1611,15 +1962,25 @@ class TRITONSWMM_analysis_post_processing:
                 )
         return True
 
-    def _timeseries_axis(self) -> tuple[dict[int, "pd.Timestamp"], float, np.ndarray]:
-        """Each event's simulation start, the reporting step, and the ``elapsed_s`` axis shared by every event.
+    _COUPLED_SWMM_SERIES_MODES = frozenset({"tritonswmm_swmm_node_ts", "tritonswmm_swmm_link_ts"})
 
-        The axis runs from one reporting step to the longest simulation duration among ALL events in ``df_sims``
+    def _coupled_swmm_report_step_s(self) -> float:
+        """The report step of the coupled SWMM model: ``swmm_report_step_s``, else the TRITON reporting step."""
+        cfg = self._analysis.cfg_analysis
+        independent = getattr(cfg, "swmm_report_step_s", None)
+        return float(independent if independent is not None else cfg.TRITON_reporting_timestep_s)
+
+    def _timeseries_axis(self, step_s: float | None = None) -> tuple[dict[int, "pd.Timestamp"], float, np.ndarray]:
+        """Each event's simulation start, the step, and the ``elapsed_s`` axis shared by every event.
+
+        The axis runs from one step to the longest simulation duration among ALL events in ``df_sims``
         (each duration is the analysis's own event window, ``_resolve_event_window``, not the length of whatever
         series happens to be on disk), and it is fixed here, before the first append. An append whose
-        non-append dimension differs from the store's raises, so every scenario is reindexed to this axis.
+        non-append dimension differs from the store's raises, so every scenario is reindexed to this axis. The step
+        is the TRITON reporting step unless ``step_s`` names another, which the coupled SWMM series take when
+        ``swmm_report_step_s`` gives them their own time coordinate.
         """
-        step = float(self._analysis.cfg_analysis.TRITON_reporting_timestep_s)
+        step = float(self._analysis.cfg_analysis.TRITON_reporting_timestep_s if step_s is None else step_s)
         starts: dict[int, pd.Timestamp] = {}
         longest_s = 0.0
         from hhemt.scenario_records import event_is_removed
@@ -1647,7 +2008,11 @@ class TRITONSWMM_analysis_post_processing:
     def _stored_axis_extent_s(self) -> float:
         """The longest ``elapsed_s`` stored in any ``timeseries`` group of the tree; refuses when there is none."""
         store = self._analysis.analysis_paths.analysis_datatree_zarr
-        for group in self._TIMESERIES_MODE_TO_TREE_PATH.values():
+        for ts_mode, group in self._TIMESERIES_MODE_TO_TREE_PATH.items():
+            # The observation groups sit on their own axis (the observation interval, with each event's end), and the
+            # observation summary has none, so neither names the extent of the reporting-step axis.
+            if ts_mode in self._OBSERVATION_MODES:
+                continue
             if self._timeseries_group_state(store, group) is not None:
                 stored = xr.open_zarr(store, group=group, consolidated=zarr_store_has_index(store), chunks=None)
                 return float(np.asarray(stored["elapsed_s"].values).max())
@@ -1691,6 +2056,8 @@ class TRITONSWMM_analysis_post_processing:
         derived from the scenario's own ``coupling_nodes.txt``. The SWMM-only node store has no coupling and
         therefore no flag: nothing is kept for it beyond the time-variant variables and nothing is derived.
         """
+        if ts_mode in self._OBSERVATION_SERIES_MODES:
+            return self._observation_timeseries_slice(scen, ts_mode, event_iloc, start, step, axis)
         if ts_mode.endswith("_triton_ts"):
             return self._gridded_timeseries_slice(scen, ts_mode, event_iloc, start, step, axis)
         if ts_mode.endswith("_performance_ts"):
@@ -1811,6 +2178,207 @@ class TRITONSWMM_analysis_post_processing:
             event_start_datetime=("event_iloc", np.array([start.to_datetime64()], dtype="datetime64[ns]")),
         )
 
+    def _observation_crate_datasets(self) -> list[xr.Dataset]:
+        """A stamped stand-in carrying the observation variable names, for the RO-Crate's emitted-variable set.
+
+        The observation groups are appended to the store after the in-memory tree is assembled, so the crate, which
+        advertises only the variables of that tree, would otherwise never name them. Empty unless the system config
+        sets ``observation_points``, which is when the groups are written.
+        """
+        if not self._observation_points_set():
+            return []
+        names = (
+            "point_flood_depth",
+            "point_unit_discharge_x",
+            "point_unit_discharge_y",
+            "max_point_flood_depth",
+            "time_of_max_point_flood_depth",
+        )
+        ds = xr.Dataset({name: ("obs_point", np.zeros(1)) for name in names})
+        return [apply_cf_attributes(ds, "observation_timeseries")]
+
+    def _observation_interval_s(self) -> float:
+        """Seconds between TRITON's observation writes: the configured interval, else the reporting step."""
+        cfg = self._analysis.cfg_analysis
+        return float(cfg.TRITON_observation_interval_s or cfg.TRITON_reporting_timestep_s)
+
+    def _observation_axis(self, store: Path, group: str) -> np.ndarray:
+        """The ``elapsed_s`` axis of the observation series group, fixed before its first append.
+
+        The union of the instant 0, every multiple of the observation interval up to the longest event window, each
+        event's own end (TRITON's last write is at the simulation's end, not at a period) and every label a scenario's
+        own series store carries (``observation_axis_values``). A scenario that was never interrupted carries only the
+        first three kinds, so its labels are the shared grid exactly; a resumed scenario adds its restart time and the
+        times that follow it. An append whose non-append dimension differs from the store's raises, so a group that
+        already exists keeps the axis it was created with, and an event that does not fit it is refused by name where
+        its slice is placed.
+        """
+        if self._timeseries_group_state(store, group) is not None:
+            stored = xr.open_zarr(store, group=group, consolidated=zarr_store_has_index(store), chunks=None)
+            return np.asarray(stored["elapsed_s"].values)
+        from hhemt.process_simulation import OBSERVATION_TIME_DIM
+        from hhemt.scenario_records import event_is_removed
+
+        interval = self._observation_interval_s()
+        durations, label_sets = [], []
+        for event_iloc in self._analysis.df_sims.index:
+            if event_is_removed(self._analysis.analysis_paths.analysis_dir, self._event_slug(int(event_iloc))):
+                continue
+            scen = TRITONSWMM_scenario(event_iloc, self._analysis)
+            start, end = scen._resolve_event_window()
+            durations.append((pd.Timestamp(end) - pd.Timestamp(start)).total_seconds())
+            path = getattr(scen.scen_paths, self._TIMESERIES_MODE_CONFIG[self._observation_mode_of_group(group)])
+            if path is not None and Path(path).exists():
+                open_kwargs = {"engine": self._open_engine(), "decode_timedelta": False}
+                if open_kwargs["engine"] == "zarr":
+                    open_kwargs["consolidated"] = zarr_store_has_index(path)
+                with xr.open_dataset(path, **open_kwargs) as full:
+                    if OBSERVATION_TIME_DIM in full.coords:
+                        label_sets.append(np.asarray(full[OBSERVATION_TIME_DIM].values, dtype="float64"))
+        if not durations:
+            raise ProcessingError(
+                "fix the observation elapsed_s axis",
+                store,
+                "no scenario of the analysis has a directory to read its window from",
+            )
+        return observation_axis_values(interval, durations, label_sets)
+
+    def _observation_mode_of_group(self, group: str) -> str:
+        """The observation series mode whose tree path is ``group``."""
+        return next(m for m in self._OBSERVATION_SERIES_MODES if self._TIMESERIES_MODE_TO_TREE_PATH[m] == group)
+
+    def _observation_timeseries_slice(
+        self,
+        scen: TRITONSWMM_scenario,
+        ts_mode: str,
+        event_iloc: int,
+        start: "pd.Timestamp",
+        interval: float,
+        axis: np.ndarray,
+    ) -> xr.Dataset:
+        """One scenario's observation series on the group's ``elapsed_s`` axis, NaN where the event wrote no row.
+
+        Reads the three ``point_*`` variables the processing step wrote into the scenario's gridded store. Each
+        row's nominal time (``point_elapsed_s``) must be on the axis; one that is not (an event longer than the
+        axis the group was created with) is refused naming the event, before anything is written.
+        """
+        from hhemt.process_simulation import OBSERVATION_SERIES_FILES, OBSERVATION_TIME_DIM
+
+        path = getattr(scen.scen_paths, self._TIMESERIES_MODE_CONFIG[ts_mode])
+        open_kwargs = {"chunks": {}, "engine": self._open_engine(), "decode_timedelta": False}
+        if open_kwargs["engine"] == "zarr":
+            open_kwargs["consolidated"] = zarr_store_has_index(path)
+        full = xr.open_dataset(path, **open_kwargs)
+        slug = self._event_slug(event_iloc)
+        names = list(OBSERVATION_SERIES_FILES)
+        missing = [n for n in names if n not in full.data_vars]
+        if missing:
+            raise ProcessingError(
+                "consolidate the observation series",
+                path,
+                f"scenario {slug} (event_iloc {event_iloc}) has no {missing} in its gridded store; the observation "
+                "series are written when the scenario is processed with observation_points set in the system config",
+            )
+        ds = full[names].load()
+        seconds = np.asarray(ds[OBSERVATION_TIME_DIM].values, dtype="float64")
+        position = np.searchsorted(axis, seconds)
+        fits = position < len(axis)
+        fits[fits] = np.isclose(np.asarray(axis, dtype="float64")[position[fits]], seconds[fits], rtol=0, atol=1e-6)
+        if not fits.all():
+            raise ProcessingError(
+                "place a scenario's observation series on the shared elapsed_s axis",
+                path,
+                f"scenario {slug} (event_iloc {event_iloc}) has observation row time(s) {seconds[~fits].tolist()} s "
+                f"that are not on the group's axis (interval {interval} s, last instant {axis[-1]} s); the group was "
+                "created with a shorter event window or without this scenario's resume labels",
+            )
+        ds = ds.assign_coords(elapsed_s=(OBSERVATION_TIME_DIM, axis[position]))
+        ds = ds.swap_dims({OBSERVATION_TIME_DIM: "elapsed_s"})
+        ds = ds.drop_vars(OBSERVATION_TIME_DIM).reindex(elapsed_s=axis)
+        for variable in ds.variables.values():
+            variable.encoding = {}
+        apply_cf_attributes(ds, "observation_timeseries")
+        ds = ds.expand_dims(event_iloc=[int(event_iloc)])
+        return ds.assign_coords(
+            event_id=("event_iloc", [slug]),
+            event_start_datetime=("event_iloc", np.array([start.to_datetime64()], dtype="datetime64[ns]")),
+        )
+
+    @staticmethod
+    def _observation_summary_group(group: str) -> str:
+        """The ``summary`` group cut beside an observation ``timeseries`` group."""
+        return group.rsplit("/", 1)[0] + "/summary"
+
+    def _observation_summary_from_slice(self, series: xr.Dataset) -> xr.Dataset:
+        """The per-point summary of one event's series slice: the maximum depth and the time at which it occurred.
+
+        Computed from the slice already in memory, so the summary is written in the same pass as its series. A point
+        whose depth is NaN at every row has NaN for both; a tie in depth takes the earliest row; the time is the row's
+        nominal time in seconds since the simulation start.
+        """
+        depth = series["point_flood_depth"].isel(event_iloc=0)
+        values = np.asarray(depth.values, dtype="float64")
+        times = np.asarray(depth["elapsed_s"].values, dtype="float64")
+        observed = ~np.isnan(values).all(axis=0)
+        row = np.where(np.isnan(values), -np.inf, values).argmax(axis=0)
+        point = np.arange(values.shape[1])
+        peak = np.where(observed, values[row, point], np.nan)
+        when = np.where(observed, times[row], np.nan)
+        keep = {"event_iloc", "obs_point"}
+        coords = {c: series.coords[c] for c in series.coords if set(series.coords[c].dims) <= keep}
+        ds = xr.Dataset(
+            {
+                "max_point_flood_depth": (("event_iloc", "obs_point"), peak[None, :]),
+                "time_of_max_point_flood_depth": (("event_iloc", "obs_point"), when[None, :]),
+            },
+            coords=coords,
+        )
+        return apply_cf_attributes(ds, "observation_summary")
+
+    def _write_observation_summary(self, store: Path, group: str, series: xr.Dataset, event_iloc: int) -> list[str]:
+        """Write the event's summary beside its series group, read it back, and return the variables it holds.
+
+        Follows the series path: a new group is created, an event not yet in it is appended along ``event_iloc``,
+        and an event already in it is rewritten in place unless the stored slice already equals the computed one.
+        """
+        summary_group = self._observation_summary_group(group)
+        state = self._timeseries_group_state(store, summary_group)
+        ds = self._widen_event_strings(
+            self._join_series_outer(store, summary_group, self._observation_summary_from_slice(series)), summary_group
+        )
+        if state is not None:
+            ds = self._fit_strings(store, summary_group, ds)
+        present = state is not None and event_iloc in state[1]
+        if not (present and self._stored_slice_equals(store, summary_group, ds, event_iloc)):
+            if state is not None:
+                self._ensure_series_variables(store, summary_group, ds)
+            # The caller's block already holds this store open, and a block opened on a held store leaves the one
+            # index rebuild to the outer block; stating the block here keeps each `consolidate=False` write
+            # inside its own, which is what the write discipline checks.
+            with deferred_consolidation(store):
+                if present:
+                    at = state[1].index(event_iloc)
+                    append_zarr(
+                        ds.drop_vars([c for c in ds.coords if "event_iloc" not in ds[c].dims]),
+                        store,
+                        group=summary_group,
+                        consolidate=False,
+                        mode="r+",
+                        region={"event_iloc": slice(at, at + 1)},
+                    )
+                elif state is not None:
+                    append_zarr(ds, store, group=summary_group, consolidate=False, mode="a", append_dim="event_iloc")
+                else:
+                    append_zarr(ds, store, group=summary_group, consolidate=False, mode="a")
+            if not self._stored_slice_equals(store, summary_group, ds, event_iloc):
+                raise ProcessingError(
+                    "read back the consolidated observation summary",
+                    store,
+                    f"the summary of scenario {self._event_slug(event_iloc)} (event_iloc {event_iloc}) in "
+                    f"{summary_group} does not equal the data it was written from; its own store was kept",
+                )
+        return sorted(ds.data_vars)
+
     def _rank_axis(self) -> np.ndarray:
         """The ``Rank`` axis of the performance groups: ``0`` up to the largest rank count the compute config admits.
 
@@ -1905,8 +2473,13 @@ class TRITONSWMM_analysis_post_processing:
         """Read the event's slice back from the store and compare it NaN-aware with ``expected``, every data variable.
 
         The comparison is of VALUES read from disk, BLOCK BY BLOCK along ``elapsed_s`` (blocks of about
-        ``_TIMESERIES_BLOCK_BYTES``), so a gridded slice of about 1 GB is compared with a few blocks resident and
-        never as a whole; a SWMM slice is one block. Shape metadata and chunk presence do not qualify: an append
+        ``_TIMESERIES_BLOCK_BYTES``), so no array larger than one block is ever realized with ``.values`` and a
+        gridded slice of about 1 GB is never compared as a whole; a SWMM slice is one block. The LAZY expected side is
+        evaluated once per SPAN of blocks (``_TIMESERIES_VERIFY_SPAN_BYTES``) and held persisted while its blocks are
+        compared, rather than recomputed from the scenario's own store for each block: its source chunks are deeper in
+        time than a block, and a per-block recomputation re-reads each of them once per block that touches it (about
+        23 times on the Norfolk R2a member, whose consolidation then did not finish in four hours). Resident memory is
+        therefore about one span, not one block. Shape metadata and chunk presence do not qualify: an append
         persists the new shape before its chunks, and chunk presence is inexact where empty chunks are not written.
         """
         stored = xr.open_zarr(store, group=group, consolidated=zarr_store_has_index(store), chunks=None)
@@ -1924,7 +2497,7 @@ class TRITONSWMM_analysis_post_processing:
         if "event_id" in expected.coords and "event_id" in read.coords:
             if [str(v) for v in read["event_id"].values] != [str(v) for v in expected["event_id"].values]:
                 return False
-        block_bytes = TRITONSWMM_analysis_post_processing._TIMESERIES_BLOCK_BYTES
+        cls = TRITONSWMM_analysis_post_processing
         for name in expected.data_vars:
             want = expected[name]
             got = read[name]
@@ -1935,14 +2508,37 @@ class TRITONSWMM_analysis_post_processing:
             if "elapsed_s" in got.dims:
                 n = got.sizes["elapsed_s"]
                 per_step = got.dtype.itemsize * max(1, got.size // max(1, n))
-                width = max(1, block_bytes // per_step)
-                blocks = [{"elapsed_s": slice(i, min(i + width, n))} for i in range(0, n, width)]
+                width = max(1, cls._TIMESERIES_BLOCK_BYTES // per_step)
+                span = max(width, cls._TIMESERIES_VERIFY_SPAN_BYTES // per_step)
+                spans = [slice(i, min(i + span, n)) for i in range(0, n, span)]
             else:
-                blocks = [{}]
-            for block in blocks:
-                a, b = np.asarray(got.isel(block).values), np.asarray(want.isel(block).values)
-                if not TRITONSWMM_analysis_post_processing._arrays_equal(a, b):
-                    return False
+                width, spans = 0, [None]
+            for piece in spans:
+                if piece is None:
+                    got_piece, want_piece, length = got, want, 0
+                else:
+                    got_piece, want_piece = got.isel(elapsed_s=piece), want.isel(elapsed_s=piece)
+                    length = want_piece.sizes["elapsed_s"]
+                    if want_piece.chunks is not None:
+                        # Evaluated once for the whole span: each block's slice of it is then a lookup, where the
+                        # lazy graph would re-read the scenario's own store for every block.
+                        want_piece = want_piece.copy(data=want_piece.data.persist())
+                    # The stored side is read once per span too, as dask chunks of its own stored shape: a master
+                    # written by an earlier toolkit stores a gridded group as (1, 61, 107, 219), so reading it two
+                    # steps at a time decompresses a whole 61-step chunk per block.
+                    stored_chunks = got.encoding.get("chunks")
+                    if stored_chunks and len(stored_chunks) == got.ndim:
+                        got_piece = got_piece.chunk(dict(zip(got.dims, stored_chunks, strict=True)))
+                        got_piece = got_piece.copy(data=got_piece.data.persist())
+                blocks = (
+                    [{}]
+                    if piece is None
+                    else [{"elapsed_s": slice(i, min(i + width, length))} for i in range(0, length, width)]
+                )
+                for block in blocks:
+                    a, b = np.asarray(got_piece.isel(block).values), np.asarray(want_piece.isel(block).values)
+                    if not cls._arrays_equal(a, b):
+                        return False
         return True
 
     #: Coordinates a series group stores beside its data variables, which are labels of a slice and never a variable
@@ -2156,7 +2752,7 @@ class TRITONSWMM_analysis_post_processing:
             return "rewrite", ds, state[1].index(event_iloc)
         return ("append" if state is not None else "create"), ds, None
 
-    def consolidate_timeseries(self, verbose: bool = False) -> Path:
+    def consolidate_timeseries(self, verbose: bool = False, *, observation_only: bool = False) -> Path:
         """Append each scenario's SWMM node, SWMM link and gridded TRITON series to the ``timeseries`` branches.
 
         Every model family that writes series is consolidated the same way: the coupled model's three stores,
@@ -2173,18 +2769,28 @@ class TRITONSWMM_analysis_post_processing:
         consolidation rebuild (``_write_summary_branches`` rewrites ``summary`` groups only) and no reprocess
         delete (``delete_reprocess_zarr_runner`` keeps every ``timeseries`` branch) removes or rewrites one,
         because with clearing on it holds the only copy.
+
+        The observation-point groups (``{family}/triton_observation/timeseries`` and ``/summary``) are appended when
+        the system config sets ``observation_points``, on their own ``elapsed_s`` axis, and they are read from the
+        gridded store of the same model, so they are appended BEFORE that store's clearing deletes it. With
+        ``observation_only`` set (the ``toggle_consolidate_timeseries`` toggle is off) nothing but the observation
+        groups is appended and no store is cleared: the gridded series is then the processed output and exists
+        nowhere else.
         """
         store = self._analysis.analysis_paths.analysis_datatree_zarr
         if store is None:
             raise ValueError("analysis_datatree_zarr path is not configured on AnalysisPaths.")
-        clear = bool(
-            getattr(self._analysis.cfg_analysis, "toggle_clear_scenario_timeseries_after_consolidation", False)
+        clear = (
+            bool(getattr(self._analysis.cfg_analysis, "toggle_clear_scenario_timeseries_after_consolidation", False))
+            and not observation_only
         )
         first = TRITONSWMM_scenario(self._analysis.df_sims.index[0], self._analysis)
+        observations = self._observation_points_set()
         modes = [
             (ts_mode, self._TIMESERIES_MODE_TO_TREE_PATH[ts_mode])
             for ts_mode, attr in self._TIMESERIES_MODE_CONFIG.items()
             if getattr(first.scen_paths, attr) is not None
+            and (observations if ts_mode in self._OBSERVATION_MODES else not observation_only)
         ]
         if not modes:
             return store
@@ -2195,6 +2801,14 @@ class TRITONSWMM_analysis_post_processing:
             # Data-loss guard first, so a removed scenario absent from the tree is named before any axis is derived.
             self._event_removed_and_in_tree(store, int(event_iloc), [g for _m, g in modes])
         starts, step, axis = self._timeseries_axis()
+        swmm_step = self._coupled_swmm_report_step_s()
+        swmm_axis = axis if swmm_step == step else self._timeseries_axis(step_s=swmm_step)[2]
+        observation_step = self._observation_interval_s()
+        observation_axes = {
+            ts_mode: self._observation_axis(store, group)
+            for ts_mode, group in modes
+            if ts_mode in self._OBSERVATION_SERIES_MODES
+        }
         with deferred_consolidation(store):
             for event_iloc in self._analysis.df_sims.index:
                 event_iloc = int(event_iloc)
@@ -2215,8 +2829,14 @@ class TRITONSWMM_analysis_post_processing:
                             continue
                         if pending:
                             pending_field.clear()
+                        if ts_mode in self._OBSERVATION_SERIES_MODES:
+                            mode_step, mode_axis = observation_step, observation_axes[ts_mode]
+                        elif ts_mode in self._COUPLED_SWMM_SERIES_MODES:
+                            mode_step, mode_axis = swmm_step, swmm_axis
+                        else:
+                            mode_step, mode_axis = step, axis
                         action, ds, position = self._plan_timeseries_write(
-                            scen, ts_mode, group, event_iloc, starts[event_iloc], step, axis, cleared_already
+                            scen, ts_mode, group, event_iloc, starts[event_iloc], mode_step, mode_axis, cleared_already
                         )
                         if action in ("rewrite", "append"):
                             self._ensure_series_variables(store, group, ds)
@@ -2243,6 +2863,8 @@ class TRITONSWMM_analysis_post_processing:
                             )
                         if ds is not None:
                             verified[ts_mode] = sorted(ds.data_vars)
+                            if ts_mode in self._OBSERVATION_SERIES_MODES:
+                                verified[ts_mode] += self._write_observation_summary(store, group, ds, event_iloc)
                     if clear and verified:
                         self._clear_scenario_timeseries(scen, log, verified)
         return store
@@ -2274,10 +2896,8 @@ class TRITONSWMM_analysis_post_processing:
         from hhemt.utils import _recover_and_clear_publish_temps, chapters_dir_for, unified_flag_for
 
         doomed: list[Path] = []
-        for store in stores:
-            if store is None:
-                continue
-            store = Path(store)
+        # The observation groups and the gridded group are cut from ONE store, so the same path arrives once per mode.
+        for store in dict.fromkeys(Path(st) for st in stores if st is not None):
             _recover_and_clear_publish_temps(
                 store, store.with_name(store.name + ".aside"), store.with_name(store.name + ".tmp")
             )
@@ -2327,14 +2947,21 @@ class TRITONSWMM_analysis_post_processing:
         """
         store = self._analysis.analysis_paths.analysis_datatree_zarr
         state = self._timeseries_group_state(store, group)
-        missing = sorted(set(names) - set(state[0])) if state is not None else list(names)
-        if state is None or event_iloc not in state[1] or missing:
+        held = set(state[0]) if state is not None else set()
+        events_held = state is not None and event_iloc in state[1]
+        if ts_mode in self._OBSERVATION_SERIES_MODES:
+            # The pending list names the variables of the series group AND of the summary group cut beside it.
+            summary_state = self._timeseries_group_state(store, self._observation_summary_group(group))
+            held |= set(summary_state[0]) if summary_state is not None else set()
+            events_held = events_held and summary_state is not None and event_iloc in summary_state[1]
+        missing = sorted(set(names) - held)
+        if not events_held or missing:
             raise ProcessingError(
                 "finish a recorded clearing of a time-series store",
                 store,
                 f"scenario {self._event_slug(event_iloc)} (event_iloc {event_iloc}) records its {ts_mode} store as "
                 f"being cleared, but {group} does not hold its slice with every recorded variable "
-                f"(missing {missing}, event present: {state is not None and event_iloc in state[1]}); nothing was "
+                f"(missing {missing}, event present: {events_held}); nothing was "
                 "deleted or marked done",
             )
         self._delete_cleared_stores(scen, [getattr(scen.scen_paths, self._TIMESERIES_MODE_CONFIG[ts_mode])])
@@ -3196,6 +3823,21 @@ class TRITONSWMM_analysis_post_processing:
 #: so the mapping this module hands it carries exactly the keys it reads and no others; a wider
 #: mapping would be silently truncated there and a narrower one would publish a `None`.
 _CRATE_DESCRIPTOR_KEYS: tuple[str, ...] = ("long_name", "units", "standard_name", "cell_methods")
+
+
+def observation_axis_values(interval_s: float, durations_s, label_sets) -> np.ndarray:
+    """The shared ``elapsed_s`` axis of an observation series group.
+
+    The union of the instant 0, every multiple of ``interval_s`` up to the longest duration, each duration (an event's
+    own end) and every label in ``label_sets`` (the ``point_elapsed_s`` of each scenario's own store, which only a
+    resumed scenario makes differ from the grid). Rounded to micro-seconds so equal labels merge, and integer when every
+    value is whole, as the reporting-step axes are.
+    """
+    durations = np.asarray(list(durations_s), dtype="float64")
+    periods = int(np.floor(durations.max() / interval_s + 1e-9))
+    parts = [interval_s * np.arange(0, periods + 1), durations, *[np.asarray(x, dtype="float64") for x in label_sets]]
+    values = np.unique(np.round(np.concatenate(parts), 6))
+    return values.astype("int64") if np.all(values == np.rint(values)) else values
 
 
 def emitted_vars_and_attrs(node_datasets) -> tuple[set[str], dict[str, dict[str, str | None]]]:

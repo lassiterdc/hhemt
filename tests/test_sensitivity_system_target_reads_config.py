@@ -68,7 +68,7 @@ def _system_cfg_dict(tmp_path, system_directory, software_directory, target_dem_
     ``target_dem_resolution`` is a parameter because it is the dedup key's first element: a
     row that differs from the master in it cannot take the reuse branch.
     """
-    for rel in ("wshed.shp", "dem.tif", "template.cfg", "swmm/hydraulics.inp"):
+    for rel in ("wshed.shp", "dem.tif", "swmm/model.inp"):
         fp = tmp_path / rel
         fp.parent.mkdir(parents=True, exist_ok=True)
         fp.write_bytes(b"")
@@ -79,8 +79,7 @@ def _system_cfg_dict(tmp_path, system_directory, software_directory, target_dem_
         "DEM_fullres": str(tmp_path / "dem.tif"),
         "TRITONSWMM_software_directory": None if software_directory is None else str(software_directory),
         "TRITONSWMM_git_URL": "https://example.invalid/triton.git",
-        "triton_swmm_configuration_template": str(tmp_path / "template.cfg"),
-        "SWMM_hydraulics": str(tmp_path / "swmm" / "hydraulics.inp"),
+        "SWMM_model": str(tmp_path / "swmm" / "model.inp"),
         "toggle_use_swmm_for_hydrology": False,
         "toggle_use_constant_mannings": True,
         "constant_mannings": 0.03,
@@ -102,6 +101,22 @@ def _write_system_yaml(tmp_path, name, system_directory, software_directory, tar
     return dst
 
 
+def _with_assign_gpu_target(system):
+    """Give a stub primary the ``assign_gpu_target`` interface of ``TRITONSWMM_system``.
+
+    Like the real method it sets ``gpu_hardware``, ``gpu_compilation_backend`` and
+    ``additional_modules``; it carries no ``sys_paths`` because these stubs read none.
+    """
+
+    def assign_gpu_target(gpu_hardware, gpu_compilation_backend, additional_modules):
+        system.gpu_hardware = gpu_hardware
+        system.gpu_compilation_backend = gpu_compilation_backend
+        system.additional_modules = additional_modules
+
+    system.assign_gpu_target = assign_gpu_target
+    return system
+
+
 def _orchestrator_stub(tmp_path, master_cfg):
     """A duck-typed stand-in exposing exactly the attributes the builder reads.
 
@@ -114,10 +129,12 @@ def _orchestrator_stub(tmp_path, master_cfg):
     pair never decides a comparison here and the config alone decides the reuse branch.
     """
     return SimpleNamespace(
-        _system=SimpleNamespace(
-            cfg_system=master_cfg,
-            gpu_hardware=None,
-            gpu_compilation_backend=None,
+        _system=_with_assign_gpu_target(
+            SimpleNamespace(
+                cfg_system=master_cfg,
+                gpu_hardware=None,
+                gpu_compilation_backend=None,
+            )
         ),
         experiment=SimpleNamespace(
             cfg_analysis=SimpleNamespace(

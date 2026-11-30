@@ -25,6 +25,7 @@ from hhemt.scenario_records import ScenarioRemovedError
 from hhemt.subprocess_utils import run_subprocess_with_tee
 from hhemt.swmm_full_model import SWMMFullModelBuilder
 from hhemt.swmm_runoff_modeling import SWMMRunoffModeler, refuse_non_cms_flow_units, refuse_us_flow_units
+from hhemt.triton_cfg import OBSERVATION_FILE_NAME, render_triton_cfg, triton_cfg_settings, triton_input_settings
 
 lock = threading.Lock()
 
@@ -34,7 +35,7 @@ def _assert_scenario_forcing_window_agreement(scenario) -> None:
 
     Raises ProcessingError naming the disagreeing pair. Skips silently when an
     artifact a given toggle never produces is absent (SWMM-only runs have no
-    TRITON cfg; toggle_storm_tide_boundary=False produces no extbc file).
+    TRITON cfg; toggle_external_boundaries=False produces no extbc file).
     """
 
     def _data_rows(path) -> int:
@@ -48,9 +49,17 @@ def _assert_scenario_forcing_window_agreement(scenario) -> None:
 
     observed: dict[str, int] = {}
 
-    extbc = scenario.scen_paths.extbc_tseries
-    if extbc is not None and Path(extbc).exists():
-        observed["extbc/tseries.txt"] = _data_rows(extbc)
+    # A weather-sourced level file has one row per weather step, so it agrees with the rain files and the window.
+    # A level file read from the SWMM model has the model series' own steps and is held to the window by the
+    # coverage check that wrote it, so it takes no part in the row-count agreement.
+    extbc_dir = scenario.scen_paths.extbc_dir
+    if (
+        scenario._analysis.cfg_analysis.water_level_boundary_series_source == "weather_time_series"
+        and extbc_dir is not None
+        and Path(extbc_dir).exists()
+    ):
+        for extbc in sorted(Path(extbc_dir).glob("tseries_*.txt")):
+            observed[f"extbc/{extbc.name}"] = _data_rows(extbc)
 
     dat_dir = scenario.scen_paths.dir_weather_datfiles
     if dat_dir is not None and Path(dat_dir).exists():
@@ -120,11 +129,11 @@ def _assert_scenario_forcing_window_agreement(scenario) -> None:
 def _forcing_variables(cfg_analysis, cfg_system) -> list[str]:
     """The variables whose completeness the solvers actually require -- RULE (1).
 
-    The gage columns resolved through subcatchment_raingage_mapping, plus the storm-tide
-    datavar. NOT weather_time_series_spatial_mean_rainfall_datavar: no forcing writer
+    The gage columns resolved through subcatchment_raingage_mapping, plus the weather variables the
+    water-level boundary maps its outfalls to. NOT weather_time_series_spatial_mean_rainfall_datavar: no forcing writer
     reads it (its only consumer is the hydrology panel), so checking it would fail a
     simulation because a figure's input is short. NOT every timestep-carrying variable:
-    tide_m / surge_m are read by nothing and would false-fail a valid run.
+    the other weather variables are read by nothing and would false-fail a valid run.
 
     Toggle-derived, because the set must match which writers actually run.
     """
@@ -135,8 +144,11 @@ def _forcing_variables(cfg_analysis, cfg_system) -> list[str]:
         col = cfg_system.subcatchment_raingage_mapping_gage_id_colname
         df = pd.read_csv(cfg_system.subcatchment_raingage_mapping)
         out.extend(str(g) for g in df[col].unique())
-    if cfg_analysis.toggle_storm_tide_boundary and cfg_analysis.weather_time_series_storm_tide_datavar:
-        out.append(cfg_analysis.weather_time_series_storm_tide_datavar)
+    if (
+        cfg_analysis.toggle_external_boundaries
+        and cfg_analysis.water_level_boundary_series_source == "weather_time_series"
+    ):
+        out.extend(dict.fromkeys((cfg_analysis.water_level_boundary_outfall_variables or {}).values()))
     return out
 
 
@@ -189,7 +201,7 @@ def _assert_forcing_complete(ds, time_dim, event_indexers, weather_path, forcing
 def _weather_step_seconds(ds, time_dim) -> float:
     """The weather axis interval, with a UNIFORMITY ASSERTION rather than a mode.
 
-    swmm_utils.create_swmm_inp_from_template takes `.mode()` of the coordinate diff, which
+    swmm_utils._swmm_fill_values takes `.mode()` of the coordinate diff, which
     silently tolerates a non-uniform axis and misdescribes the interval to SWMM while the
     .dat rows carry true stamps. The equality guard in
     `_assert_scenario_forcing_window_agreement` consumes this quantity, so taking a mode
@@ -503,6 +515,9 @@ SWMM_NODE_RIM_FROM_DEM_CONTAINER_SHAS = frozenset(
         # ORNL triton-swmm head: ``git show faba223212408f04b7a3dbf6580adedf4a4e6b13:src/config_utils.h``
         # carries ``argsd("swmm_node_rim_from_dem"`` (line 535), the content test this set admits by.
         "faba223212408f04b7a3dbf6580adedf4a4e6b13",
+        # The head of ``develop`` on the fork, the synthetic tier's pin: ``git show deefa6e6:src/config_utils.h``
+        # carries ``argsd("swmm_node_rim_from_dem"`` (line 594), the content test this set admits by.
+        "deefa6e6fcb26184a60eb8242dc82dcc3cab9618",
     }
 )
 
@@ -533,8 +548,22 @@ SWMM_QUALITY_SNAPSHOT_SHAS = frozenset(
         # `git show faba223212408f04b7a3dbf6580adedf4a4e6b13:external/swmm/src/solver/snapshot.c | grep -c oldQual`
         # -> 7.
         "faba223212408f04b7a3dbf6580adedf4a4e6b13",
+        # The head of ``develop`` on the fork, the synthetic tier's pin: its snapshot.c carries the same state,
+        # ``git show deefa6e6:external/swmm/src/solver/snapshot.c | grep -o oldQual | wc -l`` -> 7.
+        "deefa6e6fcb26184a60eb8242dc82dcc3cab9618",
     }
 )
+
+
+def swmm_node_rim_key_is_written(cfg_analysis) -> bool:
+    """Whether the TRITON cfg carries ``swmm_node_rim_from_dem=1``.
+
+    True when ``swmm_node_rim_from_dem`` is on and the processed DEM is the one chosen: TRITON then sets every coupled
+    node's rim from the grid it loads. With ``dem_rim_resolution: full`` the toolkit writes every coupling node's SWMM
+    depth from the full-resolution DEM and writes no key, because TRITON would overwrite those rims from the
+    processed grid.
+    """
+    return bool(cfg_analysis.swmm_node_rim_from_dem) and getattr(cfg_analysis, "dem_rim_resolution", None) != "full"
 
 
 def append_swmm_node_rim_from_dem(cfg_content: str, enabled: bool) -> str:
@@ -582,6 +611,87 @@ def set_swmm_coupling_nodes(cfg_content: str, nodes_file) -> str:
     return f'{text}{separator}{SWMM_COUPLING_NODES_KEY}="{nodes_file}"\n'
 
 
+#: The coupled-cfg key naming the file that gives each coupling node its manhole diameter and loss coefficient.
+SWMM_MANHOLE_TABLE_KEY = "swmm_manhole_table"
+
+#: How a TRITON build reads ``swmm_manhole_table``, as the text appears in its ``src/config_utils.h``. A build
+#: whose file does not carry it ignores the table and runs every coupling node at the constants.
+SWMM_MANHOLE_TABLE_READ = 'argsd("swmm_manhole_table"'
+
+
+def manhole_table_file_for(hydraulics_inp) -> Path:
+    """Where a scenario's manhole table is written: beside its ``coupling_nodes.txt``."""
+    return Path(hydraulics_inp).parent / "manhole_table.txt"
+
+
+def set_swmm_manhole_table(cfg_content: str, table_file) -> str:
+    """Return ``cfg_content`` with exactly one active ``swmm_manhole_table="{table_file}"`` line, appended.
+
+    Built like ``set_swmm_coupling_nodes``: an active line already present is removed first (a line whose
+    first non-blank text matches ``swmm_manhole_table\\s*=``; a ``#`` line is a comment and is kept), so a
+    re-prepared scenario's cfg is byte-identical to the first one and a template value never replaces the
+    table the toolkit wrote.
+    """
+    import re
+
+    pattern = re.compile(rf"{SWMM_MANHOLE_TABLE_KEY}\s*=")
+    kept = [line for line in cfg_content.splitlines() if not pattern.match(line.lstrip())]
+    text = "\n".join(kept)
+    separator = "\n" if text else ""
+    return f'{text}{separator}{SWMM_MANHOLE_TABLE_KEY}="{table_file}"\n'
+
+
+#: The coupled-cfg key naming the file of open-water outfalls whose stage TRITON sets (``driven_stage``).
+SWMM_DRIVEN_OUTFALLS_KEY = "swmm_driven_outfalls"
+
+#: How a TRITON build reads ``swmm_driven_outfalls``, as the text appears in its ``src/config_utils.h``. A build
+#: whose file does not carry it ignores the line and runs each listed outfall as the model's own outfall.
+SWMM_DRIVEN_OUTFALLS_READ = 'argsd("swmm_driven_outfalls"'
+
+#: The coupled-cfg key naming the file of coupling nodes the DEM-rim route leaves at SWMM's crown-raised depth.
+SWMM_DEM_RIM_EXEMPT_KEY = "swmm_dem_rim_exempt_nodes"
+
+#: How a TRITON build reads ``swmm_dem_rim_exempt_nodes`` (``src/config_utils.h``). A build whose file does not
+#: carry it overrides the rim of a ``crown_rim`` node from the DEM, or refuses a cell at or below its invert.
+SWMM_DEM_RIM_EXEMPT_READ = 'argsd("swmm_dem_rim_exempt_nodes"'
+
+
+def driven_outfalls_file_for(hydraulics_inp) -> Path:
+    """Where a scenario's driven-outfall list is written: beside its ``coupling_nodes.txt``."""
+    return Path(hydraulics_inp).parent / "driven_outfalls.txt"
+
+
+def dem_rim_exempt_nodes_file_for(hydraulics_inp) -> Path:
+    """Where a scenario's DEM-rim exemption list is written: beside its ``coupling_nodes.txt``."""
+    return Path(hydraulics_inp).parent / "dem_rim_exempt_nodes.txt"
+
+
+def _set_swmm_path_key(cfg_content: str, key: str, file) -> str:
+    """Return ``cfg_content`` with exactly one active ``{key}="{file}"`` line, appended.
+
+    The shared body of ``set_swmm_driven_outfalls`` and ``set_swmm_dem_rim_exempt_nodes``, built like
+    ``set_swmm_manhole_table``: an active line already present (first non-blank text matching ``{key}\\s*=``; a ``#``
+    line is a comment and is kept) is removed first, so a re-prepared scenario's cfg is byte-identical to the first.
+    """
+    import re
+
+    pattern = re.compile(rf"{key}\s*=")
+    kept = [line for line in cfg_content.splitlines() if not pattern.match(line.lstrip())]
+    text = "\n".join(kept)
+    separator = "\n" if text else ""
+    return f'{text}{separator}{key}="{file}"\n'
+
+
+def set_swmm_driven_outfalls(cfg_content: str, outfalls_file) -> str:
+    """``cfg_content`` with exactly one active ``swmm_driven_outfalls="{outfalls_file}"`` line, appended."""
+    return _set_swmm_path_key(cfg_content, SWMM_DRIVEN_OUTFALLS_KEY, outfalls_file)
+
+
+def set_swmm_dem_rim_exempt_nodes(cfg_content: str, nodes_file) -> str:
+    """``cfg_content`` with exactly one active ``swmm_dem_rim_exempt_nodes="{nodes_file}"`` line, appended."""
+    return _set_swmm_path_key(cfg_content, SWMM_DEM_RIM_EXEMPT_KEY, nodes_file)
+
+
 #: How a TRITON build reads ``swmm_coupling_nodes``, as the text appears in its ``src/config_utils.h``.
 #: A build whose file carries it couples exactly the nodes the toolkit lists. A build whose file
 #: does not ignores the list and couples the nodes its own ``[INFLOWS]`` read names instead.
@@ -595,6 +705,12 @@ SWMM_COUPLING_NODES_CONTAINER_SHAS = frozenset(
         "a146fb6ed7c22790fb9a15ff854c446db4519ad2",
         "bd18215972c348020d53b3a8a1a64ee6266cae28",
         "bb13ea28603d50879f8d85cd041c17f440fbdb2b",
+        # The head of ORNL's ``triton-swmm`` branch (measured with ``git ls-remote``), whose ``src/config_utils.h``
+        # carries ``argsd("swmm_coupling_nodes"``.
+        "faba223212408f04b7a3dbf6580adedf4a4e6b13",
+        # The head of ``develop`` on the fork, the synthetic tier's pin: ``git show deefa6e6:src/config_utils.h``
+        # carries ``argsd("swmm_coupling_nodes"`` (line 595).
+        "deefa6e6fcb26184a60eb8242dc82dcc3cab9618",
     }
 )
 
@@ -602,7 +718,8 @@ SWMM_COUPLING_NODES_CONTAINER_SHAS = frozenset(
 #: ``src/swmm_triton.h`` from the one carrying ``line.find("INFLOWS")`` through the next one
 #: carrying ``infile.close()``, each ending in a newline, carriage returns kept (the file's lines
 #: end in CRLF). Byte-identical at 15eb18a5, b3820a44,
-#: a38338b0, 031ea42b and the head of ORNL's ``triton-swmm`` branch, a57ce39.
+#: a38338b0, 031ea42b and a57ce39, a head ORNL's ``triton-swmm`` branch carried earlier (the current head,
+#: faba2232, reads the key).
 #: ``keyless_inflows_read`` re-implements that block, so a key-less build whose block hashes
 #: otherwise is refused as unrecognized rather than compared against a rule it does not follow.
 KEYLESS_INFLOWS_READ_SHA256 = "e86ed6c13b7813b0e82c0133007f18418a76f4c09fb8d0bd3fe205c5c44324aa"
@@ -661,22 +778,107 @@ def set_hhemt_output_folder(cfg_text: str, folder: str) -> tuple[str, list[str]]
     return "".join(kept), removed
 
 
-def print_output_folder_notice(event_iloc, template, folder: str, removed: list[str]) -> None:
-    """Print, once per cfg built, that a template's ``output_folder`` was replaced, when it differed.
+def require_triton_reading_key(
+    *,
+    field: str,
+    setting: str,
+    consequence: str,
+    remedy: str,
+    read_text: str,
+    execution_environment: str,
+    software_directory,
+    branch_key,
+    recorded_sha,
+    required_sha: str | None,
+    container_shas: frozenset,
+) -> None:
+    """Refuse a configured setting unless the TRITON build the run uses reads the cfg key that carries it.
 
-    Nothing is printed when no line was removed or every removed value already named
-    ``folder``. The first differing value is named; when several lines were removed, all
-    their values are listed.
+    TRITON reads only the cfg keys it asks for, so a build that does not read the key ignores
+    the line the toolkit writes and runs without the setting, with no error. This raises
+    ``ConfigurationError`` instead, naming ``field``, the build's commit and what was required.
+    ``setting`` is the clause that states the configuration ("swmm_node_rim_from_dem is True"),
+    ``consequence`` what an ignoring build would do, and ``remedy`` what the user can change.
+
+    Native mode: the clone in ``software_directory`` passes when its ``src/config_utils.h``
+    carries ``read_text``, or, when ``required_sha`` is given, when it has ``required_sha`` as an
+    ancestor of its HEAD (``git merge-base --is-ancestor``). A missing clone, or a ``required_sha``
+    the clone's objects do not contain, is "cannot be resolved" and refuses too. With no
+    ``required_sha`` only the content test can pass. Container mode: there is no host clone, so
+    the commit recorded from the image (``recorded_sha``, the system log's ``triton_head_sha``)
+    must be present, must equal ``branch_key``, and must be a member of ``container_shas``; an
+    empty ``container_shas`` therefore refuses every container run.
     """
-    differing = [value for value in removed if value != folder]
-    if not differing:
+    import subprocess
+
+    if execution_environment == "container":
+        if recorded_sha and branch_key and str(recorded_sha) == str(branch_key) and str(recorded_sha) in container_shas:
+            return
+        recorded = str(recorded_sha) if recorded_sha else "(no TRITON commit recorded for the image)"
+        known = (
+            f"one of the commits known to read the key: {sorted(container_shas)}"
+            if container_shas
+            else "a commit known to read the key, and no container image is known to"
+        )
+        tail = (
+            f"Build the image at a listed commit, or {remedy}."
+            if container_shas
+            else f"Use a native build, or {remedy}."
+        )
+        raise ConfigurationError(
+            field=field,
+            message=(
+                f"{setting}, but the container's TRITON build cannot be shown "
+                f"to read it: the recorded image commit is {recorded}, the configured "
+                f"TRITONSWMM_branch_key is {branch_key!r}, and the option needs the two to be equal "
+                f"and {known}. An older "
+                f"build would ignore the key and {consequence}. {tail}"
+            ),
+        )
+    d = Path(software_directory) if software_directory is not None else None
+    # A clone that READS the key is accepted by content first: ancestry alone refuses a
+    # curated commit, which is a new tree that reads the key without descending from it.
+    cfg_utils = d / "src" / "config_utils.h" if d is not None else None
+    if cfg_utils is not None and cfg_utils.is_file():
+        if read_text in cfg_utils.read_text(errors="replace"):
+            return
+    head = None
+    verdict = None
+    if d is not None and (d / ".git").exists():
+        r = subprocess.run(
+            ["git", "-C", str(d), "rev-parse", "--verify", "HEAD^{commit}"], capture_output=True, text=True
+        )
+        head = r.stdout.strip() if r.returncode == 0 else None
+        if head is not None and required_sha is not None:
+            verdict = subprocess.run(
+                ["git", "-C", str(d), "merge-base", "--is-ancestor", required_sha, "HEAD"],
+                capture_output=True,
+                text=True,
+            ).returncode
+    if verdict == 0:
         return
-    value = repr(differing[0]) if len(removed) == 1 else repr(removed)
-    print(
-        f"[Scenario {event_iloc}] TRITON cfg template {template} sets output_folder={value}; "
-        f'hhemt replaced it with "{folder}". output_folder is managed by hhemt (out_tritonswmm for '
-        "TRITON-SWMM, out_triton for TRITON-only) and is not a user setting.",
-        flush=True,
+    if required_sha is None:
+        reason = (
+            f"its src/config_utils.h does not carry {read_text}, and no commit is recorded as the first to "
+            "read the key. Move TRITONSWMM_branch_key to a commit whose src/config_utils.h carries it and rebuild, "
+            f"or {remedy}."
+        )
+    else:
+        if verdict == 1:
+            why = "it does not descend from"
+        else:
+            why = "whether it descends from it cannot be resolved (no clone, or the clone lacks)"
+        reason = (
+            f"{why} the required commit "
+            f"{required_sha}, the first that reads the key. An older build would ignore the key "
+            f"and {consequence}. Move TRITONSWMM_branch_key to a commit at or after it and "
+            f"rebuild, or {remedy}."
+        )
+    raise ConfigurationError(
+        field=field,
+        message=(
+            f"{setting}, but the TRITON build at {d} (commit {head or 'unresolved'}) is not known to read it: {reason}"
+        ),
     )
 
 
@@ -691,72 +893,117 @@ def require_dem_rim_capable_triton(
 ) -> None:
     """Refuse ``swmm_node_rim_from_dem`` unless the TRITON build the run uses reads the key.
 
-    TRITON reads only the cfg keys it asks for, so a build older than ``required_sha`` would
-    ignore the line and run with SWMM's rims while the configuration says DEM rims, with no
-    error. This raises ``ConfigurationError`` instead, naming the field, the build's commit
-    and what was required.
-
-    Native mode: the clone in ``software_directory`` passes when its ``src/config_utils.h``
-    carries ``SWMM_NODE_RIM_FROM_DEM_READ``, or when it has ``required_sha`` as an ancestor of
-    its HEAD (``git merge-base --is-ancestor``). A missing clone, or a ``required_sha`` the
-    clone's objects do not contain, is "cannot be resolved" and refuses too. Container mode:
-    there is no host clone, so the commit recorded from the image (``recorded_sha``, the
-    system log's ``triton_head_sha``) must be present, must equal ``branch_key``, and must be
-    a member of ``container_shas``.
+    ``require_triton_reading_key`` for the DEM-rim key: a build older than ``required_sha`` would
+    ignore the line and run with SWMM's rims while the configuration says DEM rims.
     """
-    import subprocess
+    require_triton_reading_key(
+        field="swmm_node_rim_from_dem",
+        setting="swmm_node_rim_from_dem is True",
+        consequence="run with SWMM's rims",
+        remedy="set swmm_node_rim_from_dem to False",
+        read_text=SWMM_NODE_RIM_FROM_DEM_READ,
+        execution_environment=execution_environment,
+        software_directory=software_directory,
+        branch_key=branch_key,
+        recorded_sha=recorded_sha,
+        required_sha=required_sha,
+        container_shas=container_shas,
+    )
 
-    field = "swmm_node_rim_from_dem"
-    if execution_environment == "container":
-        if recorded_sha and branch_key and str(recorded_sha) == str(branch_key) and str(recorded_sha) in container_shas:
-            return
-        recorded = str(recorded_sha) if recorded_sha else "(no TRITON commit recorded for the image)"
-        raise ConfigurationError(
-            field=field,
-            message=(
-                f"swmm_node_rim_from_dem is True, but the container's TRITON build cannot be shown "
-                f"to read it: the recorded image commit is {recorded}, the configured "
-                f"TRITONSWMM_branch_key is {branch_key!r}, and the option needs the two to be equal "
-                f"and one of the commits known to read the key: {sorted(container_shas)}. An older "
-                "build would ignore the key and run with SWMM's rims. Build the image at a listed "
-                "commit, or set swmm_node_rim_from_dem to False."
-            ),
-        )
-    d = Path(software_directory) if software_directory is not None else None
-    # A clone that READS the key is accepted by content first: ancestry alone refuses a
-    # curated commit, which is a new tree that reads the key without descending from it.
-    cfg_utils = d / "src" / "config_utils.h" if d is not None else None
-    if cfg_utils is not None and cfg_utils.is_file():
-        if SWMM_NODE_RIM_FROM_DEM_READ in cfg_utils.read_text(errors="replace"):
-            return
-    head = None
-    verdict = None
-    if d is not None and (d / ".git").exists():
-        r = subprocess.run(
-            ["git", "-C", str(d), "rev-parse", "--verify", "HEAD^{commit}"], capture_output=True, text=True
-        )
-        head = r.stdout.strip() if r.returncode == 0 else None
-        if head is not None:
-            verdict = subprocess.run(
-                ["git", "-C", str(d), "merge-base", "--is-ancestor", required_sha, "HEAD"],
-                capture_output=True,
-                text=True,
-            ).returncode
-    if verdict == 0:
-        return
-    if verdict == 1:
-        why = "it does not descend from"
-    else:
-        why = "whether it descends from it cannot be resolved (no clone, or the clone lacks)"
-    raise ConfigurationError(
+
+def require_manhole_table_capable_triton(
+    *,
+    execution_environment: str,
+    software_directory,
+    branch_key,
+    recorded_sha,
+    field: str = "manhole_table",
+    setting: str = "manhole_table is set",
+    remedy: str = "unset manhole_table",
+) -> None:
+    """Refuse ``manhole_table`` unless the TRITON build the run uses reads ``swmm_manhole_table``.
+
+    A build that ignores the key runs every coupling node at the constants while the configuration
+    names a table, with no error. A native clone passes when its ``src/config_utils.h`` carries
+    ``SWMM_MANHOLE_TABLE_READ``. No container image carries the key, so a container run is refused.
+    ``field``, ``setting`` and ``remedy`` name the configuration that needs the table when it is not
+    ``manhole_table`` itself (a ``crown_rim`` open-water outfall list writes a row for each listed node).
+    """
+    require_triton_reading_key(
         field=field,
-        message=(
-            f"swmm_node_rim_from_dem is True, but the TRITON build at {d} (commit "
-            f"{head or 'unresolved'}) is not known to read it: {why} the required commit "
-            f"{required_sha}, the first that reads the key. An older build would ignore the key "
-            "and run with SWMM's rims. Move TRITONSWMM_branch_key to a commit at or after it and "
-            "rebuild, or set swmm_node_rim_from_dem to False."
-        ),
+        setting=setting,
+        consequence="run every coupling node at the constants manhole_diameter and manhole_loss_coefficient",
+        remedy=remedy,
+        read_text=SWMM_MANHOLE_TABLE_READ,
+        execution_environment=execution_environment,
+        software_directory=software_directory,
+        branch_key=branch_key,
+        recorded_sha=recorded_sha,
+        required_sha=None,
+        container_shas=frozenset(),
+    )
+
+
+def require_driven_outfalls_capable_triton(
+    *, execution_environment: str, software_directory, branch_key, recorded_sha
+) -> None:
+    """Refuse the ``driven_stage`` open-water representation unless the TRITON build reads ``swmm_driven_outfalls``.
+
+    A build that ignores the key runs each listed outfall as the model's own outfall, with no stage from TRITON,
+    while the configuration names a driven stage, with no error. A native clone passes when its
+    ``src/config_utils.h`` carries ``SWMM_DRIVEN_OUTFALLS_READ``. No container image carries the key, so a container
+    run is refused.
+    """
+    require_triton_reading_key(
+        field="swmm_open_water_outfalls",
+        setting="swmm_open_water_outfalls lists outfalls under open_water_outfall_representation driven_stage",
+        consequence="run each listed outfall as the model's own outfall, with no stage from TRITON",
+        remedy="empty swmm_open_water_outfalls or use crown_rim",
+        read_text=SWMM_DRIVEN_OUTFALLS_READ,
+        execution_environment=execution_environment,
+        software_directory=software_directory,
+        branch_key=branch_key,
+        recorded_sha=recorded_sha,
+        required_sha=None,
+        container_shas=frozenset(),
+    )
+
+
+def require_dem_rim_exempt_capable_triton(
+    *, execution_environment: str, software_directory, branch_key, recorded_sha, swmm_fallback: bool = False
+) -> None:
+    """Refuse an exemption under the DEM-rim key unless the build reads ``swmm_dem_rim_exempt_nodes``.
+
+    A build that ignores the key overrides each listed node's rim from the DEM (or refuses a cell at or below its
+    invert), while the configuration names SWMM's depth: for a ``crown_rim`` list, the crown of the outlet conduit;
+    with ``swmm_fallback``, the depth SWMM assigns each node whose DEM rim fell short. A native clone passes when its
+    ``src/config_utils.h`` carries ``SWMM_DEM_RIM_EXEMPT_READ``; a container run is refused.
+    """
+    if swmm_fallback:
+        field = "swmm_node_rim_swmm_fallback"
+        setting = "swmm_node_rim_swmm_fallback is True and a coupled node's DEM rim is below SWMM's depth"
+        consequence = "take each such node's rim from the DEM, which the check found too low, instead of SWMM's depth"
+        remedy = "set swmm_node_rim_swmm_fallback to False, or use a TRITON build that reads swmm_dem_rim_exempt_nodes"
+    else:
+        field = "swmm_open_water_outfalls"
+        setting = (
+            "swmm_open_water_outfalls lists outfalls under open_water_outfall_representation crown_rim "
+            "while swmm_node_rim_from_dem is True"
+        )
+        consequence = "take each listed node's rim from the DEM instead of the crown of its outlet conduit"
+        remedy = "set swmm_node_rim_from_dem to False, empty swmm_open_water_outfalls or use driven_stage"
+    require_triton_reading_key(
+        field=field,
+        setting=setting,
+        consequence=consequence,
+        remedy=remedy,
+        read_text=SWMM_DEM_RIM_EXEMPT_READ,
+        execution_environment=execution_environment,
+        software_directory=software_directory,
+        branch_key=branch_key,
+        recorded_sha=recorded_sha,
+        required_sha=None,
+        container_shas=frozenset(),
     )
 
 
@@ -837,6 +1084,38 @@ def triton_coupling_read(*, execution_environment, software_directory, branch_ke
 _C_SPACE = " \t\n\v\f\r"
 
 
+class InpText(str):
+    """SWMM model TEXT, passed where a reader takes the path of a model.
+
+    The runnable-model design derives the role models in memory from ``SWMM_model``, so the
+    run-entry readers below take either a path or this type. Its ``str`` value is the model text.
+    """
+
+
+def _inp_label(source) -> str:
+    """How a message names ``source``: the path, or a note that the text is a derived role model."""
+    return "SWMM_model (derived role model)" if isinstance(source, InpText) else str(source)
+
+
+def _inp_text(source, *, errors: str = "strict") -> str:
+    """The text of ``source`` as bytes decode, line endings untouched."""
+    if isinstance(source, InpText):
+        return str(source)
+    with open(source, encoding="utf-8", errors=errors, newline="") as fh:
+        return fh.read()
+
+
+def swmm_role_inp(cfg_system, role: str, cfg_analysis=None) -> InpText:
+    """The derived ``role`` model of ``cfg_system.SWMM_model`` as readable text.
+
+    ``cfg_analysis`` adds the outfalls an external-boundary water_level record converts to the converted set. The
+    series rows stay inline: this text is read for its nodes and links and is written nowhere.
+    """
+    from hhemt.swmm_utils import swmm_role_text
+
+    return InpText(swmm_role_text(cfg_system, role, cfg_analysis, externalize=False))
+
+
 def keyless_inflows_read(inp_path) -> list[str]:
     """The node names a TRITON build that does not read ``swmm_coupling_nodes`` couples, in order.
 
@@ -847,8 +1126,7 @@ def keyless_inflows_read(inp_path) -> list[str]:
     a node with a FLOW line and a pollutant line is read twice. Lines are split on newline only,
     as ``std::getline`` does, and a final newline opens no empty line.
     """
-    with open(inp_path, encoding="utf-8", errors="replace", newline="") as fh:
-        text = fh.read()
+    text = _inp_text(inp_path, errors="replace")
     lines = text.split("\n")
     if text.endswith("\n"):
         lines.pop()
@@ -917,7 +1195,8 @@ def require_triton_couples_the_listed_nodes(
         field="TRITONSWMM_branch_key",
         message=(
             f"The TRITON build ({branch_key}) does not read swmm_coupling_nodes, so it couples the nodes "
-            f"named in the [INFLOWS] section of {hydraulics_inp}, reading each once per line, instead of the "
+            f"named in the [INFLOWS] section of {_inp_label(hydraulics_inp)}, reading each once per line, instead "
+            f"of the "
             f"toolkit's coupling list. Listed by the toolkit and not read that many times by the build: "
             f"{toolkit_only}. Read by the build and not listed that many times: {solver_only}. Move "
             "TRITONSWMM_branch_key to a commit that reads swmm_coupling_nodes, or make the two agree."
@@ -986,6 +1265,126 @@ if TYPE_CHECKING:
     from .analysis import TRITONSWMM_analysis
 
 
+def check_dem_rim_against_swmm_depth(scenario, rim_key: bool) -> list[str]:
+    """Judge each coupled node's DEM rim against SWMM's crown floor; return the nodes left at SWMM's depth.
+
+    With ``rim_key`` False nothing is read and ``[]`` is returned, so a configuration that does not write
+    ``swmm_node_rim_from_dem=1`` is unchanged. Otherwise every node of ``coupling_nodes.txt`` that the solver's
+    DEM-rim loop would set (the ``crown_rim`` outfalls are exempt already) is judged by
+    ``swmm_utils.dem_rim_findings`` against the DEM the solver loads. With none failing the result is ``[]``.
+    Failing nodes stop preparation with a ``ConfigurationError`` naming each, unless
+    ``swmm_node_rim_swmm_fallback`` is set: then the nodes are added to ``dem_rim_exempt_nodes.txt``, the solver
+    keeps SWMM's depth for them, and ``dem_rim_swmm_fallback.json`` records the numbers. Runs before any cfg
+    write, so a refusal leaves the scenario's cfg as it was.
+    """
+    if not rim_key or not getattr(scenario._system.cfg_system, "toggle_tritonswmm_model", True):
+        return []
+    import json
+
+    from hhemt.exceptions import ConfigurationError
+    from hhemt.swmm_utils import _read_model_text, crown_rim_outfalls, dem_rim_findings, processed_dem_grid
+
+    hydraulics_inp = scenario.scen_paths.swmm_hydraulics_inp
+    nodes_file = coupling_nodes_file_for(hydraulics_inp)
+    if not nodes_file.is_file():
+        return []
+    cfg_analysis = scenario._analysis.cfg_analysis
+    crown = {_swmm_fold(n) for n in crown_rim_outfalls(cfg_analysis)}
+    names = [n.strip() for n in nodes_file.read_text().splitlines() if n.strip() and _swmm_fold(n.strip()) not in crown]
+    rds_dem, _provisional = processed_dem_grid(scenario._system.cfg_system)
+    findings = dem_rim_findings(_read_model_text(hydraulics_inp), names, rds_dem)
+    exempt_file = dem_rim_exempt_nodes_file_for(hydraulics_inp)
+    record = exempt_file.parent / "dem_rim_swmm_fallback.json"
+    if not findings:
+        # An earlier prepare of this scenario may have overridden nodes: drop its record and the exemption entries it
+        # added, so no record claims an override this prepare did not make. Crown_rim entries are left as written.
+        if record.is_file():
+            import json
+
+            stale = {_swmm_fold(n["name"]) for n in json.loads(record.read_text()).get("nodes", [])}
+            # EXEMPT-DU: transient-intermediate
+            record.unlink()
+            if exempt_file.is_file():
+                kept = [
+                    n for n in exempt_file.read_text().splitlines() if n.strip() and _swmm_fold(n.strip()) not in stale
+                ]
+                if kept:
+                    exempt_file.write_text("".join(f"{n}\n" for n in kept))
+                else:
+                    # EXEMPT-DU: transient-intermediate
+                    exempt_file.unlink()
+        return []
+
+    def row(f) -> str:
+        numbers = ", ".join(
+            f"{label} {value:.4f} m"
+            for label, value in (
+                ("invert", f.invert_m),
+                ("SWMM depth", f.swmm_depth_m),
+                ("DEM cell", f.cell_m),
+                ("DEM rim", f.dem_rim_m),
+                ("shortfall", f.shortfall_m),
+            )
+            if value is not None
+        )
+        return f"{f.name}: {f.reason} ({numbers})"
+
+    if not getattr(cfg_analysis, "swmm_node_rim_swmm_fallback", False):
+        raise ConfigurationError(
+            field="swmm_node_rim_from_dem",
+            message=(
+                f"swmm_node_rim_from_dem is true but the DEM rim of {len(findings)} coupled node(s) is not at or "
+                "above the depth SWMM assigns (the node's MaxDepth raised to the crown of its highest conduit), "
+                "so the solver would set a rim shallower than the node's own pipe or refuse the cell:\n    - "
+                + "\n    - ".join(row(f) for f in findings)
+            ),
+            fix_hint=(
+                "1) set swmm_node_rim_swmm_fallback to true, which keeps SWMM's depth for these nodes and records "
+                "them; 2) set swmm_node_rim_from_dem to false; or 3) amend the DEM and/or the node properties "
+                "(invert, MaxDepth, conduit offsets and sizes) and prepare again"
+            ),
+        )
+    require_dem_rim_exempt_capable_triton(
+        execution_environment=cfg_analysis.execution_environment,
+        software_directory=scenario._system.cfg_system.TRITONSWMM_software_directory,
+        branch_key=scenario._system.cfg_system.TRITONSWMM_branch_key,
+        recorded_sha=scenario._system.log.triton_head_sha.get(),
+        swmm_fallback=True,
+    )
+    kept = [n.strip() for n in exempt_file.read_text().splitlines() if n.strip()] if exempt_file.is_file() else []
+    present = {_swmm_fold(n) for n in kept}
+    overridden = [f.name for f in findings]
+    exempt_file.write_text("".join(f"{n}\n" for n in [*kept, *(n for n in overridden if _swmm_fold(n) not in present)]))
+    record.write_text(
+        json.dumps(
+            {
+                "override": "swmm_node_rim_swmm_fallback",
+                "meaning": "these nodes keep the depth SWMM assigns; the solver does not set their rim from the DEM",
+                "nodes": [
+                    {
+                        "name": f.name,
+                        "invert_m": f.invert_m,
+                        "swmm_depth_m": f.swmm_depth_m,
+                        "dem_cell_elevation_m": f.cell_m,
+                        "dem_rim_m": f.dem_rim_m,
+                        "shortfall_m": f.shortfall_m,
+                        "reason": f.reason,
+                    }
+                    for f in findings
+                ],
+            },
+            indent=2,
+        )
+        + "\n"
+    )
+    warnings.warn(
+        f"swmm_node_rim_swmm_fallback keeps SWMM's depth, not the DEM rim, for {len(findings)} coupled node(s) of "
+        f"{hydraulics_inp.parent}: {', '.join(overridden)} (numbers in {record.name})",
+        stacklevel=2,
+    )
+    return overridden
+
+
 class TRITONSWMM_scenario:
     log: TRITONSWMM_scenario_log
 
@@ -1048,7 +1447,7 @@ class TRITONSWMM_scenario:
             swmm_full_rpt_file=(out_swmm / "full.rpt" if out_swmm else None),  # full swmm RPT
             swmm_full_out_file=(out_swmm / "full.out" if out_swmm else None),  # full swmm binary output file
             # external boundary conditions
-            extbc_tseries=sim_folder / "extbc" / "tseries.txt",
+            extbc_dir=sim_folder / "extbc",
             extbc_loc=sim_folder / "extbc" / "loc.extbc",
             # inflow hydrographs
             hyg_timeseries=sim_folder / "strmflow" / "tseries.hyg",
@@ -1309,7 +1708,7 @@ class TRITONSWMM_scenario:
             raise ScenarioRemovedError(self.event_id, "_create_directories")
         """Create all required directories for the scenario."""
         self.scen_paths.dir_weather_datfiles.mkdir(parents=True, exist_ok=True)
-        self.scen_paths.extbc_tseries.parent.mkdir(parents=True, exist_ok=True)
+        self.scen_paths.extbc_dir.mkdir(parents=True, exist_ok=True)
         self.scen_paths.hyg_timeseries.parent.mkdir(parents=True, exist_ok=True)
 
         # Centralized logs directory
@@ -1376,7 +1775,7 @@ class TRITONSWMM_scenario:
         skipped the hydrograph build.
 
         The fallback is the SAME NUMBER, not a substitute for it. Every
-        per-scenario `.inp` is filled by `swmm_utils.create_swmm_inp_from_template`,
+        per-scenario `.inp` is filled by `swmm_utils._swmm_fill_values`,
         which sets START_DATE/START_TIME/END_DATE/END_TIME once
         from one `first_tstep`/`last_tstep` pair, so `hydraulics.inp` -- written
         unconditionally -- carries an identical simulation window by construction.
@@ -1390,6 +1789,22 @@ class TRITONSWMM_scenario:
         return Path(self.scen_paths.swmm_hydraulics_inp)
 
     def _generate_TRITON_SWMM_cfg(self):
+        """Write the coupled TRITON-SWMM cfg for this scenario, after judging the TRITON build and the DEM rim for it.
+
+        Does nothing, and judges nothing, for a system that runs no TRITON model at all (``toggle_triton_model`` and
+        ``toggle_tritonswmm_model`` both False, the standalone-SWMM system): such a bundle has no TRITON checkout
+        because nothing builds a solver for it, so the guards below that read that build (``driven_stage`` outfalls,
+        the manhole table, the DEM-rim keys) would refuse a system that never runs the solver, and every prepare job
+        of the bundle failed that way. A TRITON-only system keeps this cfg and every guard, because its cfg bytes must
+        not move, and a system that does not say it runs no TRITON model keeps them too.
+        """
+        if not getattr(self._system.cfg_system, "toggle_tritonswmm_model", True) and not getattr(
+            self._system.cfg_system, "toggle_triton_model", True
+        ):
+            return
+        # Judged first: a node whose DEM rim is too low stops preparation before any cfg line is written.
+        rim_key = swmm_node_rim_key_is_written(self._analysis.cfg_analysis)
+        fallback_nodes = check_dem_rim_against_swmm_depth(self, rim_key)
         use_constant_mannings = self._system.cfg_system.toggle_use_constant_mannings
         dem_processed = self._system.sys_paths.dem_processed
         manhole_diameter = self._analysis.cfg_analysis.manhole_diameter
@@ -1400,7 +1815,6 @@ class TRITONSWMM_scenario:
         hydraulic_timestep_s = self._analysis.cfg_analysis.hydraulic_timestep_s
         TRITON_reporting_timestep_s = self._analysis.cfg_analysis.TRITON_reporting_timestep_s
         open_boundaries = self._analysis.cfg_analysis.open_boundaries
-        triton_swmm_configuration_template = self._system.cfg_system.triton_swmm_configuration_template
 
         if use_constant_mannings:
             const_man_toggle = ""
@@ -1424,6 +1838,15 @@ class TRITONSWMM_scenario:
 
         sim_id_str = self.sim_id_str
 
+        # Observation points and initial-condition rasters, checked against the processed DEM. The location file
+        # goes beside the cfg, which is the scenario's sim_folder (`triton_swmm_cfg=sim_folder / "TRITONSWMM.cfg"`).
+        input_settings = triton_input_settings(
+            self._system.cfg_system,
+            self._analysis.cfg_analysis,
+            dem_path=dem_processed,
+            observation_file=self.scen_paths.triton_swmm_cfg.parent / OBSERVATION_FILE_NAME,
+        )
+
         mapping = dict(
             CASE_DESC=sim_id_str,
             DEM=dem_processed,
@@ -1445,17 +1868,21 @@ class TRITONSWMM_scenario:
             TSTEP_S=hydraulic_timestep_s,
             REPORTING_TSTEP_S=TRITON_reporting_timestep_s,
             OPEN_BOUNDARIES=open_boundaries,
+            TIME_SERIES_FLAG=input_settings["TIME_SERIES_FLAG"],
+            OBSERVATION_LOC_FILE=input_settings["OBSERVATION_LOC_FILE"],
+            **triton_cfg_settings(self._analysis.cfg_analysis, self._analysis.cfg_hpc_system),
+            PRINT_OBSERVATION=input_settings["PRINT_OBSERVATION"],
+            H_INFILE=input_settings["H_INFILE"],
+            QX_INFILE=input_settings["QX_INFILE"],
+            QY_INFILE=input_settings["QY_INFILE"],
         )
-        utils.create_from_template(triton_swmm_configuration_template, mapping, self.scen_paths.triton_swmm_cfg)
+        self.scen_paths.triton_swmm_cfg.parent.mkdir(parents=True, exist_ok=True)
+        cfg_content = render_triton_cfg(mapping, coupled=True)
+        self.scen_paths.triton_swmm_cfg.write_text(cfg_content)
 
-        # Post-process: hhemt owns the coupled output folder, whatever the template sets.
-        cfg_content = self.scen_paths.triton_swmm_cfg.read_text()
+        # Post-process: hhemt owns the coupled output folder.
         cfg_as_written = cfg_content
-        cfg_content, removed_folders = set_hhemt_output_folder(cfg_content, "out_tritonswmm")
-        if removed_folders:
-            print_output_folder_notice(
-                self.event_iloc, triton_swmm_configuration_template, "out_tritonswmm", removed_folders
-            )
+        cfg_content, _removed_folders = set_hhemt_output_folder(cfg_content, "out_tritonswmm")
         # The coupled set, declared to TRITON by naming the list preparation wrote. Always
         # written, so TRITON never derives the set from [INFLOWS] itself. Placed before the
         # optional arm-selector lines below, so each of those stays a pure suffix of the cfg.
@@ -1490,9 +1917,7 @@ class TRITONSWMM_scenario:
         # system has none of, so refusing it over the option would stop a run the option does
         # not touch. The line is still appended below whatever the system, so the cfg bytes do
         # not depend on this check; a system that does not say it is uncoupled keeps the check.
-        if self._analysis.cfg_analysis.swmm_node_rim_from_dem and getattr(
-            self._system.cfg_system, "toggle_tritonswmm_model", True
-        ):
+        if rim_key and getattr(self._system.cfg_system, "toggle_tritonswmm_model", True):
             cfg_system = self._system.cfg_system
             require_dem_rim_capable_triton(
                 execution_environment=self._analysis.cfg_analysis.execution_environment,
@@ -1500,7 +1925,67 @@ class TRITONSWMM_scenario:
                 branch_key=cfg_system.TRITONSWMM_branch_key,
                 recorded_sha=self._system.log.triton_head_sha.get(),
             )
-        cfg_content = append_swmm_node_rim_from_dem(cfg_content, self._analysis.cfg_analysis.swmm_node_rim_from_dem)
+        cfg_content = append_swmm_node_rim_from_dem(cfg_content, rim_key)
+        # The per-node manhole table, on the same coupled surface and guarded the same way: a build that
+        # does not read the key would run every coupling node at the constants while the configuration
+        # names a table. With no table nothing is written, so the cfg bytes are the no-table bytes.
+        # The read is tolerant for the same reason as in the table writer: the cfg stand-ins of
+        # tests/test_scenario_boundary_guards.py carry no table field.
+        # A crown_rim open-water outfall list also needs the table: the toolkit writes a row for each listed node,
+        # so the build must read the key even when the analysis sets no manhole_table of its own.
+        from hhemt.swmm_utils import crown_rim_outfalls, driven_stage_outfalls
+
+        cfg_analysis_ow = self._analysis.cfg_analysis
+        crown_rim_listed = crown_rim_outfalls(cfg_analysis_ow)
+        driven_listed = driven_stage_outfalls(cfg_analysis_ow)
+        if getattr(cfg_analysis_ow, "manhole_table", None) is not None or crown_rim_listed:
+            cfg_system = self._system.cfg_system
+            own_table = getattr(cfg_analysis_ow, "manhole_table", None) is not None
+            require_manhole_table_capable_triton(
+                execution_environment=cfg_analysis_ow.execution_environment,
+                software_directory=cfg_system.TRITONSWMM_software_directory,
+                branch_key=cfg_system.TRITONSWMM_branch_key,
+                recorded_sha=self._system.log.triton_head_sha.get(),
+                **(
+                    {}
+                    if own_table
+                    else {
+                        "field": "swmm_open_water_outfalls",
+                        "setting": (
+                            "swmm_open_water_outfalls lists outfalls under open_water_outfall_representation "
+                            "crown_rim, which writes a manhole-table row for each"
+                        ),
+                        "remedy": "empty swmm_open_water_outfalls or use driven_stage",
+                    }
+                ),
+            )
+            cfg_content = set_swmm_manhole_table(
+                cfg_content, manhole_table_file_for(self.scen_paths.swmm_hydraulics_inp)
+            )
+        # The open-water outfall keys, on the same coupled surface and guarded the same way. With no listed
+        # outfall nothing is written, so the cfg bytes are the bytes of an analysis that never had the list.
+        if driven_listed:
+            cfg_system = self._system.cfg_system
+            require_driven_outfalls_capable_triton(
+                execution_environment=cfg_analysis_ow.execution_environment,
+                software_directory=cfg_system.TRITONSWMM_software_directory,
+                branch_key=cfg_system.TRITONSWMM_branch_key,
+                recorded_sha=self._system.log.triton_head_sha.get(),
+            )
+            cfg_content = set_swmm_driven_outfalls(
+                cfg_content, driven_outfalls_file_for(self.scen_paths.swmm_hydraulics_inp)
+            )
+        if (crown_rim_listed or fallback_nodes) and rim_key:
+            cfg_system = self._system.cfg_system
+            require_dem_rim_exempt_capable_triton(
+                execution_environment=cfg_analysis_ow.execution_environment,
+                software_directory=cfg_system.TRITONSWMM_software_directory,
+                branch_key=cfg_system.TRITONSWMM_branch_key,
+                recorded_sha=self._system.log.triton_head_sha.get(),
+            )
+            cfg_content = set_swmm_dem_rim_exempt_nodes(
+                cfg_content, dem_rim_exempt_nodes_file_for(self.scen_paths.swmm_hydraulics_inp)
+            )
         # The coupling-node list this scenario wrote, judged against the filled hydraulics.inp
         # the solver reads: run entry judged the template, which a placeholder can leave open.
         # Judged only for a coupled system, because only prepare_scenario's coupled branch writes
@@ -1546,7 +2031,6 @@ class TRITONSWMM_scenario:
         hydraulic_timestep_s = self._analysis.cfg_analysis.hydraulic_timestep_s
         TRITON_reporting_timestep_s = self._analysis.cfg_analysis.TRITON_reporting_timestep_s
         open_boundaries = self._analysis.cfg_analysis.open_boundaries
-        triton_swmm_configuration_template = self._system.cfg_system.triton_swmm_configuration_template
 
         if use_constant_mannings:
             const_man_toggle = ""
@@ -1571,6 +2055,15 @@ class TRITONSWMM_scenario:
 
         sim_id_str = self.sim_id_str
 
+        # Observation points and initial-condition rasters: the same inputs, checks and location file as the
+        # coupled cfg (both cfgs sit in the scenario's sim_folder, so the file is written to one path).
+        input_settings = triton_input_settings(
+            self._system.cfg_system,
+            self._analysis.cfg_analysis,
+            dem_path=dem_processed,
+            observation_file=self.scen_paths.triton_cfg.parent / OBSERVATION_FILE_NAME,
+        )
+
         # TRITON-only mapping - SWMM is commented out
         mapping = dict(
             CASE_DESC=f"{sim_id_str}_triton_only",
@@ -1593,24 +2086,21 @@ class TRITONSWMM_scenario:
             TSTEP_S=hydraulic_timestep_s,
             REPORTING_TSTEP_S=TRITON_reporting_timestep_s,
             OPEN_BOUNDARIES=open_boundaries,
+            TIME_SERIES_FLAG=input_settings["TIME_SERIES_FLAG"],
+            OBSERVATION_LOC_FILE=input_settings["OBSERVATION_LOC_FILE"],
+            **triton_cfg_settings(self._analysis.cfg_analysis, self._analysis.cfg_hpc_system),
+            PRINT_OBSERVATION=input_settings["PRINT_OBSERVATION"],
+            H_INFILE=input_settings["H_INFILE"],
+            QX_INFILE=input_settings["QX_INFILE"],
+            QY_INFILE=input_settings["QY_INFILE"],
         )
 
-        # Create CFG from template
-        utils.create_from_template(triton_swmm_configuration_template, mapping, self.scen_paths.triton_cfg)
+        # Render the cfg (inp_filename commented out for TRITON-only), then add output_folder
+        self.scen_paths.triton_cfg.parent.mkdir(parents=True, exist_ok=True)
+        cfg_content = render_triton_cfg(mapping, coupled=False)
 
-        # Post-process to comment out inp_filename line and add output_folder
-        cfg_content = self.scen_paths.triton_cfg.read_text()
-        cfg_content = cfg_content.replace(
-            'inp_filename="#DISABLED_FOR_TRITON_ONLY"',
-            '#inp_filename=""  # TRITON-only mode (no SWMM coupling)',
-        )
-
-        # hhemt owns the TRITON-only output folder, whatever the template sets.
-        cfg_content, removed_folders = set_hhemt_output_folder(cfg_content, "out_triton")
-        if removed_folders:
-            print_output_folder_notice(
-                self.event_iloc, triton_swmm_configuration_template, "out_triton", removed_folders
-            )
+        # hhemt owns the TRITON-only output folder.
+        cfg_content, _removed_folders = set_hhemt_output_folder(cfg_content, "out_triton")
 
         self.scen_paths.triton_cfg.write_text(cfg_content)
 
@@ -1918,34 +2408,21 @@ class TRITONSWMM_scenario:
         self._runoff_modeler.write_swmm_waterlevel_dat_files()
 
         # Create SWMM hydraulics model - direct TRITON-SWMM input
-        self._input_generator.create_hydraulics_model_from_template(
-            self._system.cfg_system.SWMM_hydraulics,
-            self.scen_paths.swmm_hydraulics_inp,
-        )
+        self._input_generator.create_hydraulics_model(self.scen_paths.swmm_hydraulics_inp)
         self.log.inp_hydraulics_model_created_successfully.set(True)
         refuse_non_cms_flow_units([self.scen_paths.swmm_hydraulics_inp])
 
         # Optional: Full SWMM model (standalone SWMM execution)
         if self._system.cfg_system.toggle_swmm_model:
-            self._full_model_builder.create_full_model_from_template(
-                self._system.cfg_system.SWMM_full,
-                self.scen_paths.swmm_full_inp,
-            )
+            self._full_model_builder.create_full_model(self.scen_paths.swmm_full_inp)
             # Checked here, before the hydrology model runs below, so a standalone model in
             # the wrong unit fails at preparation rather than after its own SWMM run.
             refuse_non_cms_flow_units([self.scen_paths.swmm_full_inp])
-            # Update THREADS parameter to match n_omp_threads configuration
-            self._input_generator.update_swmm_threads_in_inp_file(self.scen_paths.swmm_full_inp)
             self.log.inp_full_model_created_successfully.set(True)
 
         # SWMM hydrology for runoff generation
         if self._system.cfg_system.toggle_use_swmm_for_hydrology:
-            self._runoff_modeler.create_hydrology_model_from_template(
-                self._system.cfg_system.SWMM_hydrology,
-                self.scen_paths.swmm_hydro_inp,
-            )
-            # Update THREADS parameter to match n_omp_threads configuration
-            self._input_generator.update_swmm_threads_in_inp_file(self.scen_paths.swmm_hydro_inp)
+            self._runoff_modeler.create_hydrology_model(self.scen_paths.swmm_hydro_inp)
             # The hydrographs come from this model, so its unit is checked too.
             refuse_us_flow_units([self.scen_paths.swmm_hydro_inp])
             self._runoff_modeler.run_swmm_hydro_model(
@@ -1998,7 +2475,8 @@ class TRITONSWMM_scenario:
 
     def _verify_native_build_or_skip_in_container(self) -> None:
         """Native mode: raise CompilationError if the backend build required by
-        self.backend is not compiled. Container mode: no-op.
+        self.backend is not compiled. Container mode: no-op. A standalone-SWMM
+        system (only ``toggle_swmm_model``) requires the SWMM build and no TRITON build.
 
         Mirrors setup_workflow.py's container compile-skip (_native_compile). In
         container mode setup skips the on-cluster compile (the SIF carries the
@@ -2010,10 +2488,16 @@ class TRITONSWMM_scenario:
             return
 
         # Validate backend is available. The compilation marker depends on
-        # whether the coupled TRITONSWMM model is enabled — TRITON-only mode
-        # compiles into build_triton_cpu/ (no swmm5 target) and must not be
-        # gated on the TRITONSWMM-coupled markers.
-        is_tritonswmm = self._system.cfg_system.toggle_tritonswmm_model
+        # which model the system runs — TRITON-only mode compiles into
+        # build_triton_cpu/ (no swmm5 target) and must not be gated on the
+        # TRITONSWMM-coupled markers, and a standalone-SWMM system compiles only
+        # the SWMM build, so it must not be gated on either TRITON build.
+        cfg_sys = self._system.cfg_system
+        if cfg_sys.toggle_swmm_model and not cfg_sys.toggle_tritonswmm_model and not cfg_sys.toggle_triton_model:
+            self._verify_swmm_only_build()
+            return
+
+        is_tritonswmm = cfg_sys.toggle_tritonswmm_model
         model_label = "tritonswmm" if is_tritonswmm else "triton_only"
         if self.backend == "gpu":
             gpu_ok = (
@@ -2065,6 +2549,55 @@ class TRITONSWMM_scenario:
                     logfile=_log,
                     return_code=1,
                 )
+
+    def _verify_swmm_only_build(self) -> None:
+        """Native mode, standalone-SWMM system: raise unless the SWMM build is compiled.
+
+        A system that runs only standalone SWMM compiles the SWMM build alone (setup's
+        ``--compile-swmm``), so demanding a TRITON-only or coupled build here refused
+        every scenario of such a system with "No triton_only CPU build is present".
+        Standalone SWMM has no GPU backend, so ``self.backend`` does not change the
+        requirement, and a failed gate always names ``backend="cpu"`` like ``compile_SWMM``.
+
+        Raises
+        ------
+        ConfigurationError
+            No SWMM compilation log exists, so no build was attempted here (CLI exit 2).
+        CompilationError
+            A SWMM compilation log exists but does not record a successful build (exit 3).
+        """
+        if self._system.compilation_swmm_successful:
+            return
+        swmm_build_dir = self._system.sys_paths.SWMM_build_dir
+        if swmm_build_dir is None:
+            raise ConfigurationError(
+                field="SWMM_software_directory",
+                message=(
+                    "The SWMM software directory is not configured, so there is no SWMM build "
+                    "to find. Set SWMM_software_directory in the system config to the SWMM "
+                    "source checkout, then run the setup phase with --compile-swmm; or set "
+                    "execution_environment='container' if the binary is supplied by a SIF."
+                ),
+                config_path=self._system.system_config_yaml,
+            )
+        logfile = swmm_build_dir / "compilation.log"
+        if not logfile.exists():
+            raise ConfigurationError(
+                field="SWMM_software_directory",
+                message=(
+                    f"No SWMM build is present: expected a compilation log at {logfile}, "
+                    "which does not exist. No build was attempted here (this is not a "
+                    "compile failure). Run the setup phase with --compile-swmm, or set "
+                    "execution_environment='container' if the binary is supplied by a SIF."
+                ),
+                config_path=self._system.system_config_yaml,
+            )
+        raise CompilationError(
+            model_type="swmm",
+            backend="cpu",
+            logfile=logfile,
+            return_code=1,
+        )
 
     def _link_native_builds_into_sim(self) -> None:
         """Native mode: symlink the compiled build folders into the sim dir,
@@ -2428,7 +2961,7 @@ def undefined_inflow_nodes(inp_path) -> list[str]:
     ``$`` is an unfilled template placeholder whose value is not known until preparation: it is
     skipped and named in one warning. Names are returned in file order, one per undefined line.
     """
-    lines = Path(inp_path).read_text().splitlines()
+    lines = _inp_text(inp_path).splitlines()
     parsed = _swmm_inp_section_lines(lines)
     defined = {_swmm_fold(tokens[0]) for _idx, section, tokens in parsed if section != "INFLOW"}
     undefined: list[str] = []
@@ -2444,7 +2977,7 @@ def undefined_inflow_nodes(inp_path) -> list[str]:
             undefined.append(name)
     if placeholders:
         warnings.warn(
-            f"{inp_path}: inflow lines naming an unfilled template placeholder were not checked "
+            f"{_inp_label(inp_path)}: inflow lines naming an unfilled template placeholder were not checked "
             f"for an undefined node: {placeholders}",
             stacklevel=2,
         )
@@ -2625,7 +3158,7 @@ def _read_coupling_sections(inp_path) -> _CouplingSections:
     pollutants: set = set()
     elevations: dict = {}
     current: str | None = None
-    for line in Path(inp_path).read_text().splitlines():
+    for line in (_inp_text(inp_path) if isinstance(inp_path, InpText) else Path(inp_path).read_text()).splitlines():
         tokens = _swmm_tokens(line)
         if not tokens:
             continue
@@ -2694,14 +3227,14 @@ def read_coupling_node_file(path) -> list[str]:
     return names
 
 
-def coupling_candidates(cfg_system, inp_path=None) -> list[str]:
+def coupling_candidates(cfg_system, inp_path=None, cfg_analysis=None) -> list[str]:
     """The coupling candidates ``cfg_system`` declares for its hydraulics model.
 
     ``list``: the names in ``swmm_coupling_nodes_file``, in file order. ``all_junctions``:
     every ``[JUNCTIONS]`` node with a ``[COORDINATES]`` row, in file order. ``legacy``: the
     nodes carrying a FLOW ``[INFLOWS]`` line by SWMM's rule.
 
-    The model read is ``inp_path`` when given, else the ``SWMM_hydraulics`` template: run
+    The model read is ``inp_path`` when given, else the hydraulics role derived from ``SWMM_model``: run
     entry judges the template, and scenario preparation passes the scenario's filled
     ``hydraulics.inp``, whose placeholders have been replaced by real values.
 
@@ -2712,7 +3245,9 @@ def coupling_candidates(cfg_system, inp_path=None) -> list[str]:
     mode = cfg_system.swmm_coupling_mode
     if mode == "list":
         return read_coupling_node_file(cfg_system.swmm_coupling_nodes_file)
-    sections = _read_coupling_sections(cfg_system.SWMM_hydraulics if inp_path is None else inp_path)
+    sections = _read_coupling_sections(
+        swmm_role_inp(cfg_system, "hydraulics", cfg_analysis) if inp_path is None else inp_path
+    )
     if mode == "all_junctions":
         return [
             name
@@ -2722,7 +3257,7 @@ def coupling_candidates(cfg_system, inp_path=None) -> list[str]:
     return _legacy_flow_inflow_nodes(sections)
 
 
-def coupling_node_file_problems(cfg_system) -> list[str]:
+def coupling_node_file_problems(cfg_system, cfg_analysis=None) -> list[str]:
     """Every reason ``cfg_system``'s coupling-node file is refused, one cause per failing case.
 
     Returns ``[]`` when the file is valid or the mode is not ``list``. The causes, in order:
@@ -2733,7 +3268,7 @@ def coupling_node_file_problems(cfg_system) -> list[str]:
     """
     if cfg_system.swmm_coupling_mode != "list":
         return []
-    template = cfg_system.SWMM_hydraulics
+    template = swmm_role_inp(cfg_system, "hydraulics", cfg_analysis)
     names = read_coupling_node_file(cfg_system.swmm_coupling_nodes_file)
     if not names:
         return [
@@ -2744,7 +3279,7 @@ def coupling_node_file_problems(cfg_system) -> list[str]:
     causes: list[str] = []
     undefined = [n for n in names if _swmm_fold(n) not in sections.folded_names]
     if undefined:
-        causes.append(f"it names nodes that no node section of {template} defines: {', '.join(undefined)}")
+        causes.append(f"it names nodes that no node section of {_inp_label(template)} defines: {', '.join(undefined)}")
     by_fold: dict = {}
     for n in names:
         by_fold.setdefault(_swmm_fold(n), []).append(n)
@@ -2754,7 +3289,7 @@ def coupling_node_file_problems(cfg_system) -> list[str]:
     defined = [n for n in dict.fromkeys(names) if _swmm_fold(n) in sections.folded_names]
     uncoordinated = [n for n in defined if _swmm_fold(n) not in sections.coordinates]
     if uncoordinated:
-        causes.append(f"it names nodes with no [COORDINATES] row in {template}: {', '.join(uncoordinated)}")
+        causes.append(f"it names nodes with no [COORDINATES] row in {_inp_label(template)}: {', '.join(uncoordinated)}")
     seen_folds: set = set()
     for n in defined:
         folded = _swmm_fold(n)
@@ -2767,7 +3302,7 @@ def coupling_node_file_problems(cfg_system) -> list[str]:
     return causes
 
 
-def coupling_candidate_junction_coordinates(cfg_system) -> list[tuple[str, str, str]]:
+def coupling_candidate_junction_coordinates(cfg_system, cfg_analysis=None) -> list[tuple[str, str, str]]:
     """``(name, x, y)`` for every candidate the toolkit could write to the coupling list.
 
     The candidates of `coupling_candidates` that are junctions with a ``[COORDINATES]`` row,
@@ -2775,9 +3310,9 @@ def coupling_candidate_junction_coordinates(cfg_system) -> list[tuple[str, str, 
     list, so it is not returned; a ``legacy`` placeholder name defines no junction and is not
     returned either.
     """
-    sections = _read_coupling_sections(cfg_system.SWMM_hydraulics)
+    sections = _read_coupling_sections(swmm_role_inp(cfg_system, "hydraulics", cfg_analysis))
     out = []
-    for name in coupling_candidates(cfg_system):
+    for name in coupling_candidates(cfg_system, cfg_analysis=cfg_analysis):
         folded = _swmm_fold(name)
         spelled = sections.folded_names.get(folded)
         if spelled is None or sections.node_types[spelled] != "JUNCTION" or folded not in sections.coordinates:
@@ -2785,6 +3320,228 @@ def coupling_candidate_junction_coordinates(cfg_system) -> list[tuple[str, str, 
         x, y = sections.coordinates[folded]
         out.append((name, x, y))
     return out
+
+
+#: The header of a manhole table: the coupling node a row describes, then the two values TRITON reads for it.
+MANHOLE_TABLE_COLUMNS = ("node_id", "manhole_diameter_m", "manhole_loss_coefficient")
+
+#: How many names of coupling nodes without a row the missing-row error lists before it counts the rest.
+_MANHOLE_TABLE_MAX_NAMED_NODES = 10
+
+
+@dataclass(frozen=True)
+class ManholeTableRow:
+    """One data row of a manhole table, as written in the file.
+
+    ``line`` is the row's line number in the file and the three cells are the text between the commas, with
+    surrounding whitespace stripped. ``extra_cells`` counts the cells past the third, which the table does not
+    define. The values are text so that an empty cell, a word, and a number outside the allowed range can each
+    be named in the error that refuses the row.
+    """
+
+    line: int
+    node_id: str
+    diameter: str
+    loss: str
+    extra_cells: int = 0
+
+
+@dataclass(frozen=True)
+class ManholeTableContext:
+    """What the refusals of a manhole table name: the file, the SWMM model, and the two constants a fill would use.
+
+    ``crown_rim_nodes`` are the coupling nodes whose row the toolkit writes itself (the open-water outfalls of the
+    ``crown_rim`` representation): the table may not name them, and the missing-row rule does not ask for them.
+    """
+
+    table: Path
+    model: str
+    diameter_constant: float
+    loss_constant: float
+    crown_rim_nodes: tuple[str, ...] = ()
+
+
+def read_manhole_table(path) -> list[ManholeTableRow]:
+    """The data rows of the manhole table at ``path``, in file order.
+
+    The file is a CSV whose first non-blank row is exactly ``MANHOLE_TABLE_COLUMNS``. Blank rows are skipped. A
+    row with fewer than three cells keeps the missing cells empty and a row with more reports the surplus, so
+    ``manhole_table_problems`` names every defect of a row. Raises ``ConfigurationError`` naming the field and
+    the file when the file cannot be read or its header differs.
+    """
+    import csv
+
+    table = Path(path)
+    try:
+        with open(table, newline="", encoding="utf-8-sig") as fh:
+            reader = csv.reader(fh)
+            header = None
+            rows: list[ManholeTableRow] = []
+            for cells in reader:
+                cells = [c.strip() for c in cells]
+                if not any(cells):
+                    continue
+                if header is None:
+                    header = tuple(cells)
+                    if header != MANHOLE_TABLE_COLUMNS:
+                        raise ConfigurationError(
+                            field="manhole_table",
+                            message=(
+                                f"manhole_table {table} must start with the header "
+                                f"{','.join(MANHOLE_TABLE_COLUMNS)}; its first row is {','.join(header)}."
+                            ),
+                            config_path=table,
+                        )
+                    continue
+                padded = cells + [""] * (len(MANHOLE_TABLE_COLUMNS) - len(cells))
+                rows.append(
+                    ManholeTableRow(
+                        line=reader.line_num,
+                        node_id=padded[0],
+                        diameter=padded[1],
+                        loss=padded[2],
+                        extra_cells=max(0, len(cells) - len(MANHOLE_TABLE_COLUMNS)),
+                    )
+                )
+    except (OSError, UnicodeDecodeError, csv.Error) as exc:
+        raise ConfigurationError(
+            field="manhole_table", message=f"manhole_table {table} cannot be read: {exc}", config_path=table
+        ) from exc
+    if header is None:
+        raise ConfigurationError(
+            field="manhole_table",
+            message=f"manhole_table {table} is empty; its first row must be {','.join(MANHOLE_TABLE_COLUMNS)}.",
+            config_path=table,
+        )
+    return rows
+
+
+def _manhole_value(text: str) -> float | None:
+    """``text`` as a float, or None when it is not a number."""
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+
+def manhole_table_problems(rows, coupling_nodes, fill_with_constant: bool, context: ManholeTableContext) -> list[str]:
+    """Every reason a manhole table is refused for these coupling nodes, one entry per defect.
+
+    The rules, checked on the rows as written: a row has exactly the three cells and neither value is empty;
+    a diameter is finite and above zero; a loss coefficient is finite and not negative; no node name repeats
+    once SWMM's case fold is applied; **every row names a coupling node, whatever ``fill_with_constant``
+    says**, because a misspelt name would otherwise leave its node at the constants without a word; and every
+    coupling node has a row unless ``fill_with_constant`` is True. ``coupling_nodes`` are the names compared,
+    in the order the missing-row message lists them. Returns ``[]`` when the table is valid.
+    """
+    import math
+
+    problems: list[str] = []
+    for row in rows:
+        where = f"line {row.line}" + (f" ({row.node_id})" if row.node_id else "")
+        if row.extra_cells:
+            problems.append(
+                f"{where} has {row.extra_cells} cell(s) past the {len(MANHOLE_TABLE_COLUMNS)} the header names"
+            )
+        if not row.node_id:
+            problems.append(f"{where} has an empty node_id")
+        for column, text, valid, rule in (
+            ("manhole_diameter_m", row.diameter, lambda v: v > 0, "finite and above zero"),
+            ("manhole_loss_coefficient", row.loss, lambda v: v >= 0, "finite and not negative"),
+        ):
+            if text == "":
+                problems.append(f"{where} has an empty {column}; a row needs both values")
+                continue
+            value = _manhole_value(text)
+            if value is None or not math.isfinite(value) or not valid(value):
+                problems.append(f"{where} has {column} {text!r}, which must be a number that is {rule}")
+    by_fold: dict[str, list[str]] = {}
+    for row in rows:
+        if row.node_id:
+            by_fold.setdefault(_swmm_fold(row.node_id), []).append(row.node_id)
+    repeated = [name for group in by_fold.values() if len(group) > 1 for name in group]
+    if repeated:
+        problems.append(f"it names a node more than once after SWMM's case fold: {', '.join(repeated)}")
+    coupled_folds = {_swmm_fold(n) for n in coupling_nodes}
+    crown_folds = {_swmm_fold(n) for n in context.crown_rim_nodes}
+    named_crown = [name for fold, group in by_fold.items() if fold in crown_folds for name in group[:1]]
+    if named_crown:
+        problems.append(
+            f"it has row(s) for open-water outfall(s) {', '.join(named_crown)}, listed in swmm_open_water_outfalls "
+            "under crown_rim, whose diameter and loss the toolkit writes itself from the outlet conduit"
+        )
+    unknown = [
+        name
+        for fold, group in by_fold.items()
+        for name in group[:1]
+        if fold not in coupled_folds and fold not in crown_folds
+    ]
+    if unknown:
+        problems.append(
+            f"it has {len(unknown)} row(s) naming no coupling node of {context.model}: {', '.join(unknown)}. "
+            "A name that is no coupling node would leave its intended node at the constants, so such a row "
+            "is refused whether or not manhole_table_fill_with_constants is True"
+        )
+    if not fill_with_constant:
+        missing = [n for n in coupling_nodes if _swmm_fold(n) not in by_fold and _swmm_fold(n) not in crown_folds]
+        if missing:
+            named = ", ".join(missing[:_MANHOLE_TABLE_MAX_NAMED_NODES])
+            more = (
+                f", and {len(missing) - _MANHOLE_TABLE_MAX_NAMED_NODES} more"
+                if len(missing) > _MANHOLE_TABLE_MAX_NAMED_NODES
+                else ""
+            )
+            problems.append(
+                f"it gives a diameter and a loss coefficient for {len(coupling_nodes) - len(missing)} of the "
+                f"{len(coupling_nodes)} coupling nodes of {context.model}; {len(missing)} coupling node(s) have "
+                f"no row: {named}{more}. Every coupling node needs a row. To give the nodes without a row the "
+                f"constant manhole_diameter ({context.diameter_constant} m) and the constant "
+                f"manhole_loss_coefficient ({context.loss_constant}), set "
+                "analysis_config.manhole_table_fill_with_constants: true"
+            )
+    return problems
+
+
+def require_valid_manhole_table(path, coupling_nodes, fill_with_constant: bool, context: ManholeTableContext):
+    """Read the manhole table at ``path`` and refuse it unless it fits ``coupling_nodes``; return its rows.
+
+    Raises ``ConfigurationError(field="manhole_table")`` naming the file and every defect
+    ``manhole_table_problems`` reports. The one function both the run-entry check and scenario preparation
+    call, so the two cannot apply different rules.
+    """
+    rows = read_manhole_table(path)
+    problems = manhole_table_problems(rows, coupling_nodes, fill_with_constant, context)
+    if problems:
+        raise ConfigurationError(
+            field="manhole_table",
+            message=f"manhole_table {context.table} is refused:\n    - " + "\n    - ".join(problems),
+            config_path=Path(path),
+        )
+    return rows
+
+
+def manhole_table_text(rows, coupling_nodes, diameter_constant: float, loss_constant: float, fixed=None) -> str:
+    """The table file TRITON reads: one ``{name} {diameter} {loss}`` line per coupling node, in node order.
+
+    ``rows`` are the rows of a table already judged by ``manhole_table_problems`` against ``coupling_nodes``. A
+    node with a row takes the row's two values and a node without one takes the two constants, so the file
+    is always complete. ``fixed`` maps a node name to the ``(diameter, loss)`` the toolkit writes for it (a
+    ``crown_rim`` open-water outfall) and takes precedence over a row and over the constants. Each value is
+    written with ``repr`` of the float, which the solver reads back as the same double.
+    """
+    by_fold = {_swmm_fold(row.node_id): row for row in rows}
+    fixed_by_fold = {_swmm_fold(k): v for k, v in (fixed or {}).items()}
+    lines = []
+    for name in coupling_nodes:
+        key = _swmm_fold(name)
+        if key in fixed_by_fold:
+            diameter, loss = (float(v) for v in fixed_by_fold[key])
+        else:
+            row = by_fold.get(key)
+            diameter = float(row.diameter) if row is not None else float(diameter_constant)
+            loss = float(row.loss) if row is not None else float(loss_constant)
+        lines.append(f"{name} {diameter!r} {loss!r}\n")
+    return "".join(lines)
 
 
 def nodes_outside_triton_grid(nodes, header: dict) -> list[tuple[str, str, str]]:
@@ -2809,18 +3566,6 @@ def nodes_outside_triton_grid(nodes, header: dict) -> list[tuple[str, str, str]]
         if not (0 <= col < ncols and 0 <= row < nrows):
             outside.append((name, x, y))
     return outside
-
-
-def triton_cfg_sets_coupling_nodes(cfg_template) -> bool:
-    """Whether a TRITON cfg template already sets ``swmm_coupling_nodes``.
-
-    A template sets the key when a line's first non-blank text matches
-    ``swmm_coupling_nodes\\s*=``; a line starting ``#`` is a comment and does not count.
-    """
-    import re
-
-    pattern = re.compile(r"swmm_coupling_nodes\s*=")
-    return any(pattern.match(line.lstrip()) for line in Path(cfg_template).read_text().splitlines())
 
 
 #: The node section of every SWMM node type, and the column swmmio names its elevation.
@@ -2908,6 +3653,8 @@ def inp_link_table(model) -> pd.DataFrame:
 def return_df_of_nodes_grouped_by_DEM_gridcell(f_inp, dem_processed, verbose=False):
     """One row per SWMM node with the DEM cell nearest it, plus the outfall names.
 
+    Nodes named ``hhemt_dummy_*`` (the dummy chain) are skipped.
+
     Returns ``(df_node_locs, lst_outfalls)``: ``df_node_locs`` has ``node_key``,
     ``dem_x_coord`` and ``dem_y_coord``, so a caller groups nodes by cell; ``lst_outfalls`` is
     the ``[OUTFALLS]`` names. Nodes come from all four node sections and coordinates from
@@ -2930,7 +3677,13 @@ def return_df_of_nodes_grouped_by_DEM_gridcell(f_inp, dem_processed, verbose=Fal
     d_node_locs = dict(node_key=[], dem_x_coord=[], dem_y_coord=[])
     lst_outfalls = list(nodes.index[nodes["NodeType"] == "OUTFALL"])
     lst_out_of_bounds_nodes = []
+    from hhemt.swmm_runnable import DUMMY_NODE_PREFIX
+
     for node_id, node_type in nodes["NodeType"].items():
+        # The dummy chain the toolkit adds when no outfall remains has no [COORDINATES] rows by design, and
+        # carries no runoff, so it takes no part in the grouping.
+        if str(node_id).startswith(DUMMY_NODE_PREFIX):
+            continue
         if node_id not in coords.index:
             section = {"JUNCTION": "[JUNCTIONS]", "OUTFALL": "[OUTFALLS]", "STORAGE": "[STORAGE]"}.get(
                 node_type, "[DIVIDERS]"

@@ -16,6 +16,10 @@ resolution record it writes is the whole reason this harness exists.
                     status sidecar recording, among other things, the resolved
                     hhemt.__file__ of BOTH the pytest session and a sibling
                     process that did not load the repo-root conftest.
+  --complement      On a Rivanna compute node, after the array has ended: append ONE
+                    chunk (`covers: "complement"`) carrying the manifest's
+                    `declared_complement` to an existing run's manifest, then run it
+                    through the chunk path under the suite role `complement`.
 
 Why the two resolutions. The toolkit's repo-root conftest prepends its own src to
 sys.path BEFORE it imports hhemt to check the resolution, so inside pytest the
@@ -50,6 +54,17 @@ import tempfile
 import time
 from datetime import UTC, datetime
 from pathlib import Path
+
+#: The suite role a chunk's pytest process runs under, handed over in this variable. `tests/fixtures/
+#: _triton_source_cache.py::_SUITE_ROLE_ENV` is the tests-side statement of the name (`src/hhemt/**` may not import
+#: `tests/**`). `chunk` is every array and tail chunk; `complement` is the one chunk whose manifest `covers` is
+#: `complement`.
+SUITE_ROLE_ENV = "HHEMT_SUITE_ROLE"
+CHUNK_ROLE = "chunk"
+COMPLEMENT_ROLE = "complement"
+
+#: The manifest chunk `covers` value of the complement chunk (the others are absent/"array" and "tail").
+COMPLEMENT_COVERS = "complement"
 
 #: xunit1 is required: xunit2 (the pytest default) omits the `file` attribute, and
 #: without it a junit entry cannot be mapped back to a collected node id.
@@ -677,18 +692,66 @@ def _tier_args(select_tier: str) -> list[str]:
     return [] if select_tier == "all" else ["-m", select_tier]
 
 
+def _read_select_files(list_path: Path) -> tuple[list[str], str]:
+    """(sorted unique paths, sha256 of the list file's bytes) for a `--select-files` list.
+
+    The list is newline-separated repository-relative test-file paths; blank lines are ignored. The digest is of
+    the file's bytes as given, so it names exactly the input the operator holds.
+    """
+    if not list_path.is_file():
+        raise SystemExit(f"refusing to plan: --select-files {list_path} is not a file")
+    raw = list_path.read_bytes()
+    paths = sorted({ln.strip() for ln in raw.decode("utf-8").splitlines() if ln.strip()})
+    if not paths:
+        raise SystemExit(f"refusing to plan: --select-files {list_path} lists no test files")
+    return paths, hashlib.sha256(raw).hexdigest()
+
+
+def _validate_select_files(repo: Path, list_path: Path, paths: list[str], select_tier: str) -> None:
+    """Refuse a selection that would silently drop a test or break the tail, before anything is collected.
+
+    Every path must be a file tracked in the toolkit tree under test whose name matches `test_*.py`: a silently
+    dropped path would be a test that never ran. The selection keeps the full-suite shape, so the file holding each
+    tail node id must be listed (the tail runs as the harness's last chunk), unless the tail is opted out with an
+    empty `HHEMT_SUITE_TAIL_NODE_IDS_FILE`.
+    """
+    if select_tier != "all":
+        raise SystemExit(
+            f"refusing to plan: --select-files and --select-tier {select_tier} are both given; a plan covers a "
+            "tier or a file list, not both. Drop one of the two flags."
+        )
+    tracked = set(_git(repo, "ls-files").splitlines())
+    for path in paths:
+        if path not in tracked or not fnmatch.fnmatchcase(Path(path).name, "test_*.py"):
+            raise SystemExit(
+                f"refusing to plan: {path} in {list_path} is not a tracked test file of {repo}; remove it or correct it"
+            )
+    from hhemt.suite import policy as _policy
+
+    tail_ids, _source = _policy.tail_node_ids()
+    listed = set(paths)
+    for tail_file in sorted({n.split("::", 1)[0] for n in tail_ids}):
+        if tail_file not in listed:
+            ids = [n for n in tail_ids if n.split("::", 1)[0] == tail_file]
+            raise SystemExit(
+                f"refusing to plan: {list_path} does not list {tail_file}, which holds the tail node ids {ids}; "
+                f"add {tail_file} to {list_path}"
+            )
+
+
 # --------------------------------------------------------------------------
 # drive mode
 # --------------------------------------------------------------------------
 def collect(
-    repo: Path, python: str, select_tier: str = "all"
+    repo: Path, python: str, select_tier: str = "all", select_files: list[str] | None = None
 ) -> tuple[list[str], dict[str, list[str]], dict[str, list[str]], list[str]]:
     """Return (node ids, fixture closures, per-test marks, declared complement).
 
     ``select_tier`` ``"compile_tier"`` adds ``-m compile_tier`` to the collection, so the plan covers only the
-    solver-bearing tier; the closures, marks and declared complement are then filtered to the collected node
-    ids (the collect-time plugin may see tests that pytest's own marker deselection drops afterwards). At the
-    default ``"all"`` the collection command is unchanged.
+    solver-bearing tier; ``select_files`` passes the listed test files to pytest in place of the tier marker, so
+    the plan covers exactly those files. The closures, marks and declared complement are then filtered to the
+    collected node ids (the collect-time plugin may see tests that pytest's own marker deselection drops afterwards).
+    At the default ``"all"`` with no file list the collection command is unchanged.
 
     The DECLARED COMPLEMENT is the set of node ids whose DECLARED skipif reasons include
     a STRUCTURAL_SKIP_REASONS member -- every gate, not the one that wins at runtime.
@@ -708,7 +771,15 @@ def collect(
     _harness = str(Path(__file__).resolve().parent)
     env["PYTHONPATH"] = f"{_harness}{os.pathsep}{env['PYTHONPATH']}" if env.get("PYTHONPATH") else _harness
     proc = subprocess.run(
-        [*_pytest_cmd(python), "--collect-only", "-q", "-p", "_runner", *(_tier_args(select_tier))],
+        [
+            *_pytest_cmd(python),
+            "--collect-only",
+            "-q",
+            "-p",
+            "_runner",
+            *(_tier_args(select_tier)),
+            *(select_files or []),
+        ],
         cwd=repo,
         capture_output=True,
         text=True,
@@ -737,7 +808,7 @@ def collect(
     from hhemt.suite.aggregate import STRUCTURAL_SKIP_REASONS
 
     declared_complement = sorted(n for n, rs in reasons.items() if any(r in STRUCTURAL_SKIP_REASONS for r in rs))
-    if select_tier != "all":
+    if select_tier != "all" or select_files:
         keep = set(node_ids)
         closures = {n: v for n, v in closures.items() if n in keep}
         marks = {n: v for n, v in marks.items() if n in keep}
@@ -989,6 +1060,14 @@ def kept_whole_lines(manifest: dict) -> list[str]:
 
 def plan(args: argparse.Namespace) -> int:
     repo = Path(args.toolkit).resolve()
+    # A FILE-LIST SELECTION is read and validated first, before the warm and before any collection: a refused list
+    # must cost nothing, and a path dropped silently would be a test that never ran.
+    select_files: list[str] | None = None
+    select_files_sha256 = ""
+    if getattr(args, "select_files", None):
+        list_path = Path(args.select_files)
+        select_files, select_files_sha256 = _read_select_files(list_path)
+        _validate_select_files(repo, list_path, select_files, getattr(args, "select_tier", "all") or "all")
     sha, dirty = _sha_and_dirty(repo)
     if dirty and not args.allow_dirty:
         raise SystemExit(f"refusing to submit: {repo} is dirty; pass --allow-dirty to override")
@@ -1044,7 +1123,9 @@ def plan(args: argparse.Namespace) -> int:
         )
 
     select_tier = getattr(args, "select_tier", "all") or "all"
-    node_ids, closures, marks, declared_complement = collect(repo, args.python, select_tier)
+    # The file list is passed by keyword and only when given, so a plan without one calls `collect` as it always did.
+    collect_kw = {} if select_files is None else {"select_files": select_files}
+    node_ids, closures, marks, declared_complement = collect(repo, args.python, select_tier, **collect_kw)
     compile_precondition = _compile_precondition(args, node_ids, marks)
     # LAZY, and load-bearing. This module is loaded as a pytest PLUGIN in the child
     # (`-p _runner`), and a plugin module is imported BEFORE the toolkit's repo-root
@@ -1077,6 +1158,9 @@ def plan(args: argparse.Namespace) -> int:
     manifest["tail_source"] = tail_source
     manifest["warm"] = warm_provenance
     manifest["select_tier"] = select_tier
+    if select_files is not None:
+        manifest["select_files"] = select_files
+        manifest["select_files_sha256"] = select_files_sha256
     if int(getattr(args, "chunk_workers", 1) or 1) < 1:
         raise SystemExit("--chunk-workers must be at least 1")
     manifest["chunk_workers"] = int(getattr(args, "chunk_workers", 1) or 1)
@@ -1636,7 +1720,14 @@ def run_chunk(args: argparse.Namespace) -> int:
     # rate limit whose threshold is unknown and whose 403 is sticky for at least 20s.
     # Warm and local are unmarked and keep today's rebuild behaviour; that is a decision,
     # and it makes the ad-hoc local session a second unsupervised rebuild site.
-    env["HHEMT_SUITE_ROLE"] = "chunk"
+    #
+    # The role is DERIVED from the manifest chunk's `covers` field: the complement chunk
+    # (one job, `workers: 1`, submitted after the array has ended) runs as `complement`,
+    # which the tier-provisioning gate does not refuse, and every other chunk (array and
+    # tail) runs as `chunk`. The same value is what `tests/utils_for_testing.py::
+    # in_suite_array_chunk` reads to decline the run-proof tests inside an array chunk.
+    own_chunk = next((c for c in manifest.get("chunks") or [] if c["chunk_id"] == cid), None)
+    env[SUITE_ROLE_ENV] = COMPLEMENT_ROLE if (own_chunk or {}).get("covers") == COMPLEMENT_COVERS else CHUNK_ROLE
     env["PYTHONUNBUFFERED"] = "1"
     # THE LEVER THE README NAMES AND THE HARNESS DID NOT PULL. rerun.sh:242 and :389 unset
     # HHEMT_TEST_RUNS_ROOT_OVERRIDE, and a repo-wide grep finds no site that ever set it --
@@ -1687,8 +1778,9 @@ def run_chunk(args: argparse.Namespace) -> int:
     sibling = _sibling_resolution(repo, args.python)
 
     basetemp = _chunk_basetemp(manifest["run_id"], cid)
-    # A chunk that carries its own `workers` (the tail: 1) runs at that; every other chunk at the manifest's.
-    own_workers = next((c.get("workers") for c in manifest.get("chunks") or [] if c["chunk_id"] == cid), None)
+    # A chunk that carries its own `workers` (the tail, the complement: 1) runs at that; every other chunk at the
+    # manifest's.
+    own_workers = (own_chunk or {}).get("workers")
     cmd = _chunk_pytest_cmd(
         args.python, junit, basetemp, node_ids, int(own_workers or manifest.get("chunk_workers") or 1)
     )
@@ -1820,6 +1912,49 @@ def run_chunk(args: argparse.Namespace) -> int:
     return rc
 
 
+def complement(args: argparse.Namespace) -> int:
+    """Append the complement chunk to an existing run's manifest, then run it as that chunk.
+
+    The chunk carries the manifest's `declared_complement` (the plan-time node ids that hold a structural gate),
+    `kind: "cheap"`, `workers: 1` and `covers: "complement"`. It takes the next chunk id, so `chunk_count` rises by
+    one in the manifest and in the run directory's `chunk_count` file, and `run_chunk` then writes the path-keyed
+    conformance record and every per-chunk artifact for it. A run holds at most one complement chunk: a second append
+    would double-count it in `chunk_count` and in the conformance roster, so a run that has one is refused.
+    """
+    run_dir = Path(args.run_dir).resolve()
+    manifest_path = run_dir / "manifest.json"
+    if not manifest_path.is_file():
+        raise SystemExit(f"refusing --complement: {run_dir} has no manifest.json; --run-dir must name a planned run.")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    held = next((c for c in manifest["chunks"] if c.get("covers") == COMPLEMENT_COVERS), None)
+    if held is not None:
+        rid, held_id = manifest["run_id"], held["chunk_id"]
+        raise SystemExit(
+            f"run {rid} already has its complement chunk {held_id}; "
+            f"re-run it with `rerun.sh uva --run-id {rid} --chunk {held_id}`"
+        )
+    declared = list(manifest.get("declared_complement") or [])
+    if not declared:
+        # An empty chunk would hand pytest no node ids, and pytest then collects the whole suite.
+        raise SystemExit(
+            f"refusing --complement: run {manifest['run_id']} declares an empty complement, "
+            "so there is nothing to append."
+        )
+    cid = manifest["chunk_count"]
+    manifest["chunks"].append(
+        {"chunk_id": cid, "covers": COMPLEMENT_COVERS, "kind": "cheap", "node_ids": declared, "workers": 1}
+    )
+    manifest["chunk_count"] = cid + 1
+    (run_dir / "chunks").mkdir(exist_ok=True)
+    (run_dir / "chunks" / f"{cid:02d}.txt").write_text("\n".join(declared) + "\n", encoding="utf-8")
+    manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    (run_dir / "chunk_count").write_text(f"{cid + 1}\n", encoding="utf-8")
+    print(f"complement_chunk={cid}")
+    print(f"chunk_count={cid + 1}")
+    args.chunk = cid
+    return run_chunk(args)
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument(
@@ -1863,6 +1998,14 @@ def build_parser() -> argparse.ArgumentParser:
         default="all",
         help="which tests the plan covers: the whole suite (default) or only the solver-bearing `compile_tier` "
         "tests; recorded in the manifest, and a run that is not `all` can never report scope=union",
+    )
+    p.add_argument(
+        "--select-files",
+        default=None,
+        help="path of a file of newline-separated repository-relative test-file paths; the plan then covers exactly "
+        "those files. Every path must be a tracked `test_*.py` file, the file holding the tail node ids must be "
+        "listed, and the flag cannot be combined with --select-tier. Recorded in the manifest, and a run that "
+        "carries it can never report scope=union or be ledgered (it reports scope=selection)",
     )
     p.add_argument(
         "--chunk-workers",
@@ -1920,6 +2063,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="build a run from the prior run's failed+unevaluated tests; NOT a suite result",
     )
     p.add_argument(
+        "--complement",
+        action="store_true",
+        help="append the run's complement chunk (covers=complement) to --run-dir's manifest and run it; "
+        "one per run, on a compute node after the array has ended",
+    )
+    p.add_argument(
         "--from-run",
         default="",
         help="triage source run id; default is the newest non-triage run carrying a summary.json",
@@ -1932,6 +2081,10 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.triage:
         return triage(args)
+    if args.complement:
+        if not args.run_dir:
+            raise SystemExit("--complement requires --run-dir")
+        return complement(args)
     if args.chunk is not None:
         if not args.run_dir:
             raise SystemExit("--chunk requires --run-dir")

@@ -288,39 +288,26 @@ class TRITONSWMM_system:
                 config_path=self.system_config_yaml,
             )
 
-        gpu_suffix = f"_{self.gpu_hardware}" if self.gpu_compilation_backend and self.gpu_hardware else ""
         # Initialize paths with backend split
         self.sys_paths = SysPaths(
             dem_processed=system_dir / f"elevation_{self.cfg_system.target_dem_resolution:.2f}m.dem",
             mannings_processed=system_dir / f"mannings_{self.cfg_system.target_dem_resolution:.2f}m.dem",
             # TRITON-SWMM build dirs (coupled model)
             TRITONSWMM_build_dir_cpu=tritonswmm_dir / "build_tritonswmm_cpu",
-            TRITONSWMM_build_dir_gpu=(
-                tritonswmm_dir / f"build_tritonswmm_gpu{gpu_suffix}" if self.gpu_compilation_backend else None
-            ),
             # TRITON-only build dirs (no SWMM coupling)
             TRITON_build_dir_cpu=tritonswmm_dir / "build_triton_cpu",
-            TRITON_build_dir_gpu=(
-                tritonswmm_dir / f"build_triton_gpu{gpu_suffix}" if self.gpu_compilation_backend else None
-            ),
             # SWMM standalone build dir
             SWMM_build_dir=(swmm_dir if (self.cfg_system.toggle_swmm_model and swmm_dir) else None),
             # Compilation artifacts (shared across build types)
             compilation_script_cpu=system_dir / "compile_cpu.sh",
-            compilation_script_gpu=(
-                system_dir / f"compile_gpu{gpu_suffix}.sh" if self.gpu_compilation_backend else None
-            ),
             compilation_logfile_cpu=(tritonswmm_dir / "build_tritonswmm_cpu" / "compilation.log"),
-            compilation_logfile_gpu=(
-                tritonswmm_dir / f"build_tritonswmm_gpu{gpu_suffix}" / "compilation.log"
-                if self.gpu_compilation_backend
-                else None
-            ),
+            **self._gpu_sys_path_entries(),
             # Backwards compatibility aliases (point to TRITON-SWMM CPU versions)
             TRITON_build_dir=tritonswmm_dir / "build_tritonswmm_cpu",
             compilation_logfile=tritonswmm_dir / "build_tritonswmm_cpu" / "compilation.log",
             compilation_script=system_dir / "compile_cpu.sh",
             system_datatree_zarr=system_dir / "system_datatree.zarr",
+            swmm_model_series_dir=system_dir / "swmm_model_series",
         )
 
         # Initialize system log
@@ -359,6 +346,48 @@ class TRITONSWMM_system:
             from hhemt.version_migration.state import stamp_new_target
 
             stamp_new_target(self.cfg_system.system_directory, LAYOUT_VERSION, mode="construction")
+
+    def _gpu_sys_path_entries(self) -> dict[str, Path | None]:
+        """The ``SysPaths`` fields that depend on the GPU pair, derived from the current pair.
+
+        One source of the GPU path rule, shared by ``__init__`` and
+        :meth:`assign_gpu_target`. Every entry is ``None`` when no
+        ``gpu_compilation_backend`` is set; otherwise the build directories, compile script
+        and log carry a ``_{gpu_hardware}`` suffix when the hardware is known.
+        """
+        system_dir = self.cfg_system.system_directory
+        tritonswmm_dir = self.cfg_system.TRITONSWMM_software_directory
+        assert tritonswmm_dir is not None  # __init__ refuses None before it reaches here
+        gpu_suffix = f"_{self.gpu_hardware}" if self.gpu_compilation_backend and self.gpu_hardware else ""
+        has_gpu = bool(self.gpu_compilation_backend)
+        return {
+            "TRITONSWMM_build_dir_gpu": tritonswmm_dir / f"build_tritonswmm_gpu{gpu_suffix}" if has_gpu else None,
+            "TRITON_build_dir_gpu": tritonswmm_dir / f"build_triton_gpu{gpu_suffix}" if has_gpu else None,
+            "compilation_script_gpu": system_dir / f"compile_gpu{gpu_suffix}.sh" if has_gpu else None,
+            "compilation_logfile_gpu": (
+                tritonswmm_dir / f"build_tritonswmm_gpu{gpu_suffix}" / "compilation.log" if has_gpu else None
+            ),
+        }
+
+    def assign_gpu_target(
+        self,
+        gpu_hardware: str | None,
+        gpu_compilation_backend: Literal["HIP", "CUDA"] | None,
+        additional_modules: str | None,
+    ) -> None:
+        """Assign the GPU pair and modules to this system AND recompute its GPU ``sys_paths``.
+
+        ``sys_paths`` is derived at construction, so assigning ``gpu_compilation_backend``
+        afterwards by plain attribute leaves ``TRITONSWMM_build_dir_gpu`` at ``None`` and the
+        compile then dereferences it (``AttributeError`` at ``build_dir.parent``). The
+        sensitivity driver, which injects the primary ensemble partition's pair onto the
+        system the analysis constructed, calls this instead.
+        """
+        self.gpu_hardware = gpu_hardware
+        self.gpu_compilation_backend = gpu_compilation_backend
+        self.additional_modules = additional_modules
+        for name, value in self._gpu_sys_path_entries().items():
+            setattr(self.sys_paths, name, value)
 
     @property
     def analysis(self) -> "TRITONSWMM_analysis":
@@ -578,24 +607,12 @@ class TRITONSWMM_system:
     def _write_raster(self, fpath_raster, rds, raster_metadata=None):
         """Stream-write a rioxarray DataArray to an ESRI ASCII raster file.
 
-        Row-streamed implementation: iterates the DataArray in row-blocks,
-        formats each block via vectorized numpy string ops, and appends
-        directly to the file handle. Avoids the prior to_dataframe -> pivot
-        -> to_csv pipeline that materialized the full grid ~13x in memory
-        and was vulnerable to a pivot-induced row-doubling failure when
-        coarsen_georaster produced near-identity y-coordinates.
-
-        Output format (preserved from prior implementation):
-          - 6 header lines (when raster_metadata provided) of "key value\n"
-          - nrows data rows, each ncols space-separated fixed-point floats
-          - target_decimal_places = 5
-          - field width = len(str(int(max_abs))) + target_decimal_places + 1
-          - line terminator = single "\n"; no trailing blank line
-          - NODATA value rendered through the same numeric formatter
+        Orders the rows north to south and the columns west to east, then hands the array to
+        `write_triton_ascii_grid`, the one writer of the header-less form TRITON reads. The DEM
+        takes the six-line header and the Manning's raster takes none.
         """
         # Squeeze band dim if present (rxr.open_rasterio yields (1, ny, nx)).
         arr = rds.values[0] if rds.ndim == 3 else rds.values
-        nrows, ncols = arr.shape
 
         # Sort row order: y DESCENDING (north -> south, ESRI ASCII convention).
         y_vals = np.asarray(rds.y.values)
@@ -603,46 +620,7 @@ class TRITONSWMM_system:
         row_order = np.argsort(y_vals)[::-1]
         col_order = np.argsort(x_vals)
         arr = arr[row_order][:, col_order]
-
-        # Compute field width from the full array (matches prior longest_num).
-        target_decimal_places = 5
-        max_abs = float(np.nanmax(np.abs(arr))) if arr.size else 0.0
-        longest_num = len(str(int(max_abs))) + target_decimal_places + 1
-
-        # Write to a temp file in the same directory, then atomically replace the
-        # target via Path.replace() (POSIX rename — atomic on GPFS/NFS).  This
-        # eliminates the doubled-row corruption that occurred when two setup_target_*
-        # jobs sharing a DEM resolution ran concurrently: the old two-phase open
-        # (header in "w", data in "a") meant both jobs appended their data rows to
-        # the same file, producing 2× the expected row count.
-        row_block_size = _ROW_BLOCK_SIZE
-        fmt = f"{{:.{target_decimal_places}f}}"
-        fpath_raster = Path(fpath_raster)
-        tmp_fd, tmp_path_str = tempfile.mkstemp(dir=fpath_raster.parent, suffix=".dem.tmp")
-        try:
-            with open(tmp_fd, "w") as f:
-                if raster_metadata is not None:
-                    for key in raster_metadata:
-                        f.write(key + str(raster_metadata[key]) + "\n")
-                for start in range(0, nrows, row_block_size):
-                    stop = min(start + row_block_size, nrows)
-                    block = arr[start:stop]
-                    # Vectorized format-and-pad: per cell, "{:.5f}".format(v).ljust(longest_num, "0").
-                    # Preserve prior right-pad-with-"0" convention for byte-stability with the
-                    # existing 1.1m ground-truth artifact; see follow-up idea for cleanup.
-                    lines = []
-                    for row in block:
-                        cells = [fmt.format(v).ljust(longest_num, "0") for v in row]
-                        lines.append(" ".join(cells))
-                    f.write("\n".join(lines) + "\n")
-            Path(tmp_path_str).replace(fpath_raster)
-        except Exception:
-            try:
-                # EXEMPT-DU: system-dir
-                Path(tmp_path_str).unlink(missing_ok=True)
-            except Exception:
-                pass
-            raise
+        write_triton_ascii_grid(fpath_raster, arr, raster_metadata)
 
     def _sync_compilation_log_field(
         self,
@@ -1197,6 +1175,17 @@ class TRITONSWMM_system:
             "",
         ]
 
+    def _extra_c_flags_fragment(self) -> str:
+        """The text appended after ``-fopenmp`` in the coupled compile's ``-DCMAKE_C_FLAGS`` argument.
+
+        Empty when ``TRITONSWMM_extra_c_flags`` is empty, so the rendered compile script of a system that
+        leaves the field unset is byte-identical to one rendered before the field existed. Otherwise one
+        space and the flags (the field validator has stripped them and refused a single quote or a control
+        character, the two things that would break the single-quoted argument they are spliced into).
+        """
+        flags = self.cfg_system.TRITONSWMM_extra_c_flags
+        return f" {flags}" if flags else ""
+
     def _libstdcpp_linker_flag_fragment(self) -> str:
         # Container mode (M-7): the SIF base ships gcc-13 (GLIBCXX_3.4.32), so the
         # single libstdc++ is current by construction — the exact-soname patch is
@@ -1484,6 +1473,12 @@ class TRITONSWMM_system:
 
         # Build cmake flags - use TRITON_IGNORE_MACHINE_FILES to bypass machine-specific defaults
         # This gives us full control over compilation settings regardless of the HPC system
+        # TRITONSWMM_extra_c_flags: empty by default, so the three C-flag sites below render
+        # byte-identically to a tree without the field; otherwise a leading space plus the flags,
+        # appended inside the single-quoted -DCMAKE_C_FLAGS argument after -fopenmp. The TRITON-only
+        # compile (the C-flag site of _compile_triton_only_backend) is deliberately not edited: its
+        # CMakeLists declares `project(triton CXX)` and builds no C library without TRITON_ENABLE_SWMM.
+        extra_c_flags = self._extra_c_flags_fragment()
         if backend == "cpu":
             # CPU: Enable OpenMP, disable GPU backends
             # -fopenmp ensures OpenMP runtime is linked (SWMM's CMakeLists.txt uses it)
@@ -1493,7 +1488,7 @@ class TRITONSWMM_system:
                 "-DKokkos_ENABLE_HIP=OFF "
                 "-DKokkos_ENABLE_CUDA=OFF "
                 "-DCMAKE_CXX_FLAGS='-O3 -fopenmp' "
-                "-DCMAKE_C_FLAGS='-fopenmp' "
+                f"-DCMAKE_C_FLAGS='-fopenmp{extra_c_flags}' "
                 "-DCMAKE_SHARED_LINKER_FLAGS='-fopenmp' "
                 "-DCMAKE_EXE_LINKER_FLAGS='-fopenmp' "
                 + '-DCMAKE_CXX_STANDARD_LIBRARIES="'
@@ -1517,7 +1512,7 @@ class TRITONSWMM_system:
                     '-DCMAKE_CXX_COMPILER="$MPICXX" '
                     '-DCMAKE_C_COMPILER="$MPICC" '
                     "-DCMAKE_CXX_FLAGS='-O3' "
-                    "-DCMAKE_C_FLAGS='-fopenmp' "
+                    f"-DCMAKE_C_FLAGS='-fopenmp{extra_c_flags}' "
                     "-DCMAKE_SHARED_LINKER_FLAGS='-fopenmp' "
                     "-DCMAKE_EXE_LINKER_FLAGS='-fopenmp' "
                     + '-DCMAKE_CXX_STANDARD_LIBRARIES="'
@@ -1530,7 +1525,7 @@ class TRITONSWMM_system:
                     f"{cmake_backend_flag} "
                     "-DKokkos_ENABLE_OPENMP=OFF "
                     "-DCMAKE_CXX_FLAGS='-O3' "
-                    "-DCMAKE_C_FLAGS='-fopenmp' "
+                    f"-DCMAKE_C_FLAGS='-fopenmp{extra_c_flags}' "
                     "-DCMAKE_SHARED_LINKER_FLAGS='-fopenmp' "
                     "-DCMAKE_EXE_LINKER_FLAGS='-fopenmp' "
                     + '-DCMAKE_CXX_STANDARD_LIBRARIES="'
@@ -2556,6 +2551,74 @@ def triton_grid_header(rds) -> dict:
         "yllcorner": rds.y.values.min() - og_avg_gridsize / 2,  # adjusted from center to corner
         "cellsize": og_avg_gridsize,
     }
+
+
+def write_triton_ascii_grid(fpath_raster, arr, raster_metadata=None) -> None:
+    """Stream-write a 2-D array, north row first, as the ESRI ASCII text TRITON reads.
+
+    TRITON reads its grids with a reader that takes no header: the column count is the number of single-space
+    tokens on the first line and the row count is the number of lines, and a token with no decimal point is read
+    as an integer. So every value is written fixed-point with a decimal point, single spaces between values and a
+    newline after each row. `_write_raster` (the DEM and the Manning's raster) and the initial-condition rasters
+    of `triton_cfg` both call this function, so the three files cannot drift into different forms.
+
+    Row-streamed: formats each block of rows via vectorized numpy string ops and appends it to the file handle.
+    This avoids the prior to_dataframe -> pivot -> to_csv pipeline that materialized the full grid ~13x in
+    memory and was vulnerable to a pivot-induced row-doubling failure when coarsen_georaster produced
+    near-identity y-coordinates.
+
+    Output format (preserved from prior implementation):
+      - 6 header lines (when raster_metadata provided) of "key value\n"
+      - nrows data rows, each ncols space-separated fixed-point floats
+      - target_decimal_places = 5
+      - field width = len(str(int(max_abs))) + target_decimal_places + 1
+      - line terminator = single "\n"; no trailing blank line
+      - NODATA value rendered through the same numeric formatter
+
+    `arr` is already ordered north to south and west to east, and holds no NaN. Values are written to five
+    decimal places, so a finer value is rounded.
+    """
+    nrows, ncols = arr.shape
+
+    # Compute field width from the full array (matches prior longest_num).
+    target_decimal_places = 5
+    max_abs = float(np.nanmax(np.abs(arr))) if arr.size else 0.0
+    longest_num = len(str(int(max_abs))) + target_decimal_places + 1
+
+    # Write to a temp file in the same directory, then atomically replace the
+    # target via Path.replace() (POSIX rename — atomic on GPFS/NFS).  This
+    # eliminates the doubled-row corruption that occurred when two setup_target_*
+    # jobs sharing a DEM resolution ran concurrently: the old two-phase open
+    # (header in "w", data in "a") meant both jobs appended their data rows to
+    # the same file, producing 2× the expected row count.
+    row_block_size = _ROW_BLOCK_SIZE
+    fmt = f"{{:.{target_decimal_places}f}}"
+    fpath_raster = Path(fpath_raster)
+    tmp_fd, tmp_path_str = tempfile.mkstemp(dir=fpath_raster.parent, suffix=".dem.tmp")
+    try:
+        with open(tmp_fd, "w") as f:
+            if raster_metadata is not None:
+                for key in raster_metadata:
+                    f.write(key + str(raster_metadata[key]) + "\n")
+            for start in range(0, nrows, row_block_size):
+                stop = min(start + row_block_size, nrows)
+                block = arr[start:stop]
+                # Vectorized format-and-pad: per cell, "{:.5f}".format(v).ljust(longest_num, "0").
+                # Preserve prior right-pad-with-"0" convention for byte-stability with the
+                # existing 1.1m ground-truth artifact; see follow-up idea for cleanup.
+                lines = []
+                for row in block:
+                    cells = [fmt.format(v).ljust(longest_num, "0") for v in row]
+                    lines.append(" ".join(cells))
+                f.write("\n".join(lines) + "\n")
+        Path(tmp_path_str).replace(fpath_raster)
+    except Exception:
+        try:
+            # EXEMPT-DU: system-dir
+            Path(tmp_path_str).unlink(missing_ok=True)
+        except Exception:
+            pass
+        raise
 
 
 def read_triton_grid_header(fpath_raster) -> dict:

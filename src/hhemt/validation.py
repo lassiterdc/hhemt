@@ -46,6 +46,9 @@ class ValidationIssue:
         message: What went wrong
         current_value: Current field value (optional)
         fix_hint: How to fix the issue (actionable guidance)
+        config_line: The YAML to paste into the configuration to fix the issue (optional), rendered last as ``Write:``
+        layer_edit: A fix that edits a boundary layer rather than a configuration (optional), rendered last as
+            ``Edit:``
     """
 
     level: IssueLevel
@@ -53,6 +56,8 @@ class ValidationIssue:
     message: str
     current_value: Any | None = None
     fix_hint: str | None = None
+    config_line: str | None = None
+    layer_edit: str | None = None
 
     def __str__(self) -> str:
         """Format issue for display."""
@@ -64,6 +69,11 @@ class ValidationIssue:
             lines.append(f"  Current value: {self.current_value}")
         if self.fix_hint:
             lines.append(f"  Fix: {self.fix_hint}")
+        if self.config_line:
+            lines.append("  Write:")
+            lines.extend(f"    {line}" for line in self.config_line.splitlines())
+        if self.layer_edit:
+            lines.append(f"  Edit: {self.layer_edit}")
         return "\n".join(lines)
 
 
@@ -102,6 +112,8 @@ class ValidationResult:
         message: str,
         current_value: Any | None = None,
         fix_hint: str | None = None,
+        config_line: str | None = None,
+        layer_edit: str | None = None,
     ):
         """Add an error-level issue."""
         self.errors.append(
@@ -111,6 +123,8 @@ class ValidationResult:
                 message=message,
                 current_value=current_value,
                 fix_hint=fix_hint,
+                config_line=config_line,
+                layer_edit=layer_edit,
             )
         )
 
@@ -120,6 +134,8 @@ class ValidationResult:
         message: str,
         current_value: Any | None = None,
         fix_hint: str | None = None,
+        config_line: str | None = None,
+        layer_edit: str | None = None,
     ):
         """Add a warning-level issue."""
         self.warnings.append(
@@ -129,6 +145,8 @@ class ValidationResult:
                 message=message,
                 current_value=current_value,
                 fix_hint=fix_hint,
+                config_line=config_line,
+                layer_edit=layer_edit,
             )
         )
 
@@ -211,6 +229,9 @@ def validate_system_config(cfg: system_config) -> ValidationResult:
     # Model selection sanity (section 3: Model selection sanity)
     _validate_model_selection(cfg, result)
 
+    # The observation-point file's own format (whether each point lies on the DEM waits for scenario preparation)
+    _validate_observation_points_file(cfg, result)
+
     return result
 
 
@@ -220,9 +241,8 @@ def _validate_system_paths(cfg: system_config, result: ValidationResult):
         "system_directory": cfg.system_directory,
         "watershed_gis_polygon": cfg.watershed_gis_polygon,
         "DEM_fullres": cfg.DEM_fullres,
-        "SWMM_hydraulics": cfg.SWMM_hydraulics,
+        "SWMM_model": cfg.SWMM_model,
         "TRITONSWMM_software_directory": cfg.TRITONSWMM_software_directory,
-        "triton_swmm_configuration_template": cfg.triton_swmm_configuration_template,
     }
 
     for field_name, path_val in required_paths.items():
@@ -341,13 +361,6 @@ def _validate_toggle_dependencies_system(cfg: system_config, result: ValidationR
 
     # Hydrology dependency
     if cfg.toggle_use_swmm_for_hydrology:
-        if cfg.SWMM_hydrology is None:
-            result.add_error(
-                field="system.SWMM_hydrology",
-                message="Required when toggle_use_swmm_for_hydrology=True",
-                current_value=None,
-                fix_hint="Set SWMM_hydrology path or set toggle_use_swmm_for_hydrology=False",
-            )
         if cfg.subcatchment_raingage_mapping is None:
             result.add_error(
                 field="system.subcatchment_raingage_mapping",
@@ -356,15 +369,128 @@ def _validate_toggle_dependencies_system(cfg: system_config, result: ValidationR
                 fix_hint="Set subcatchment_raingage_mapping path",
             )
 
-    # Standalone SWMM dependency
-    if cfg.toggle_swmm_model:
-        if cfg.SWMM_full is None:
-            result.add_error(
-                field="system.SWMM_full",
-                message="Required when toggle_swmm_model=True",
-                current_value=None,
-                fix_hint="Set SWMM_full path or set toggle_swmm_model=False",
-            )
+    # The SWMM model the three roles derive from: no placeholders, listed outfalls usable, gauges mapped.
+    from hhemt.swmm_utils import swmm_model_problems
+
+    for _field, _message, _fix_hint in swmm_model_problems(cfg):
+        result.add_error(field=_field, message=_message, current_value=str(cfg.SWMM_model), fix_hint=_fix_hint)
+
+
+def _validate_observation_points_file(cfg: system_config, result: ValidationResult):
+    """Refuse an observation-point file that is not an ``id,x,y`` CSV of unique ids and finite coordinates."""
+    from hhemt.triton_cfg import observation_point_problems
+
+    for _field, _message, _fix_hint in observation_point_problems(cfg):
+        result.add_error(field=_field, message=_message, current_value=str(cfg.observation_points), fix_hint=_fix_hint)
+
+
+def _validate_swmm_threads(cfg_system: system_config, cfg_analysis: analysis_config, result: ValidationResult):
+    """V24 and V25: ``swmm_threads`` fits the run mode's OpenMP count and the base model's link count.
+
+    V24 refuses ``swmm_threads`` above ``omp_thread_count(cfg_analysis)``, because SWMM never runs more threads
+    than the OpenMP count the run mode sets. V25 refuses ``swmm_threads`` above 1 when the base model's links
+    are fewer than ``4 * swmm_threads``, because SWMM falls back to one thread below four links per thread
+    (``project.c``). With the default of 1 neither fires.
+    """
+    from hhemt.run_simulation import omp_thread_count
+
+    threads = cfg_analysis.swmm_threads
+    if threads <= 1:
+        return
+    available = omp_thread_count(cfg_analysis)
+    if threads > available:
+        result.add_error(
+            field="analysis.swmm_threads",
+            message=(
+                f"swmm_threads={threads} exceeds the {available} OpenMP thread(s) run_mode={cfg_analysis.run_mode!r} "
+                "gives a run, and SWMM never uses more threads than that"
+            ),
+            current_value=threads,
+            fix_hint=(
+                f"Lower swmm_threads to at most {available}, or use run_mode openmp, hybrid or gpu with "
+                f"n_omp_threads >= {threads}"
+            ),
+            config_line=f"swmm_threads: {available}",
+        )
+    swmm_model = getattr(cfg_system, "SWMM_model", None)
+    if swmm_model is None or not Path(swmm_model).exists():
+        return
+    from hhemt.swmm_runnable import link_count
+    from hhemt.swmm_utils import _read_model_text
+
+    n_links = link_count(_read_model_text(Path(swmm_model)))
+    if n_links < 4 * threads:
+        result.add_error(
+            field="analysis.swmm_threads",
+            message=(
+                f"swmm_threads={threads} needs at least {4 * threads} links in SWMM_model and it has {n_links}; "
+                "SWMM runs one thread when a model has fewer than four links per thread"
+            ),
+            current_value=threads,
+            fix_hint="Set swmm_threads to 1, or to at most the model's link count divided by 4",
+            config_line="swmm_threads: 1",
+        )
+
+
+def _validate_observation_interval(cfg_system: system_config, cfg_analysis: analysis_config, result: ValidationResult):
+    """Refuse an observation interval when the system lists no observation points.
+
+    The two live in different configs (the points belong to the system, the cadence to the analysis), so only the
+    pair can be judged. TRITON would write nothing for an interval alone, and silently ignoring it would let a
+    user believe a series was being recorded.
+    """
+    # getattr: stand-in configs of existing tests predate these fields, and the real models always carry them.
+    interval = getattr(cfg_analysis, "TRITON_observation_interval_s", None)
+    if interval is not None and getattr(cfg_system, "observation_points", None) is None:
+        result.add_error(
+            field="analysis.TRITON_observation_interval_s",
+            message="Set without observation_points on the system config, so TRITON records no observation series",
+            current_value=interval,
+            fix_hint="Set observation_points in the system config, or unset TRITON_observation_interval_s",
+        )
+
+
+def _validate_timeseries_discard_observation_points(
+    cfg_system: system_config, cfg_analysis: analysis_config, result: ValidationResult
+):
+    """Refuse the series discard election together with observation points.
+
+    With ``toggle_consolidate_timeseries`` off, ``clear_raw`` covering every enabled model and
+    ``remove_after_processing`` a list naming ``timeseries``, the process runner deletes the per-scenario series
+    stores. The observation groups of the consolidation are unconditional and read the per-scenario gridded store,
+    and no step clears it afterwards, so the two cannot both hold: the discard would remove what the observation
+    groups read, or the run would leave a series artifact against the election. The predicate is the runner's own
+    (``process_simulation.timeseries_discard_arm``), so the refusal and the deletion cannot drift. The points belong
+    to the system config and the election to the analysis, so only the pair can be judged.
+    """
+    from hhemt.process_simulation import timeseries_discard_arm
+
+    if getattr(cfg_system, "observation_points", None) is None:
+        return
+    enabled = [
+        model
+        for model, toggle in (
+            ("triton", "toggle_triton_model"),
+            ("tritonswmm", "toggle_tritonswmm_model"),
+            ("swmm", "toggle_swmm_model"),
+        )
+        if getattr(cfg_system, toggle, False)
+    ]
+    if timeseries_discard_arm(cfg_analysis, enabled):
+        result.add_error(
+            field="analysis.remove_after_processing",
+            message=(
+                "observation_points (system config) is set together with toggle_consolidate_timeseries=False, "
+                "clear_raw covering every enabled model and a remove_after_processing list that names timeseries: "
+                "the series discard would delete the per-scenario gridded store the observation groups read, and "
+                "no step clears that store afterwards"
+            ),
+            current_value=getattr(cfg_analysis, "remove_after_processing", None),
+            fix_hint=(
+                "Set toggle_consolidate_timeseries=True, or drop timeseries from remove_after_processing, "
+                "or unset observation_points in the system config"
+            ),
+        )
 
 
 def _validate_toggle_exclusions_system(cfg: system_config, result: ValidationResult):
@@ -377,26 +503,6 @@ def _validate_toggle_exclusions_system(cfg: system_config, result: ValidationRes
                 message="Landuse-derived manning's inputs are ignored when constant mannings is enabled",
                 current_value=str(cfg.landuse_lookup_file),
                 fix_hint="Remove landuse_lookup_file or set toggle_use_constant_mannings=False",
-            )
-
-    # If SWMM hydrology disabled, hydrology fields should not be set
-    if not cfg.toggle_use_swmm_for_hydrology:
-        if cfg.SWMM_hydrology is not None:
-            result.add_warning(
-                field="system.SWMM_hydrology",
-                message="Hydrology-specific inputs are ignored when toggle_use_swmm_for_hydrology=False",
-                current_value=str(cfg.SWMM_hydrology),
-                fix_hint="Remove SWMM_hydrology or set toggle_use_swmm_for_hydrology=True",
-            )
-
-    # If SWMM model disabled, SWMM full model should not be set
-    if not cfg.toggle_swmm_model:
-        if cfg.SWMM_full is not None:
-            result.add_warning(
-                field="system.SWMM_full",
-                message="Standalone SWMM inputs are ignored when toggle_swmm_model=False",
-                current_value=str(cfg.SWMM_full),
-                fix_hint="Remove SWMM_full or set toggle_swmm_model=True",
             )
 
 
@@ -448,6 +554,18 @@ def validate_analysis_config(cfg: analysis_config, cfg_hpc_system: Any | None = 
 
     # HPC sanity checks (section 5)
     _validate_hpc_configuration(cfg, result, cfg_hpc_system=cfg_hpc_system)
+
+    # A GPU-aware MPI is a property of a GPU run: on any other run mode the setting would be ignored.
+    if cfg_hpc_system is not None and cfg_hpc_system.gpu_aware_mpi and cfg.run_mode != "gpu":
+        result.add_error(
+            field="hpc_system.gpu_aware_mpi",
+            message=(
+                f"gpu_aware_mpi is true in the HPC system config but analysis run_mode is {cfg.run_mode!r}; "
+                "it would be ignored"
+            ),
+            current_value=True,
+            fix_hint="Set gpu_aware_mpi: false in the HPC system config, or run_mode: gpu in the analysis config",
+        )
 
     return result
 
@@ -637,14 +755,14 @@ def _validate_toggle_dependencies_analysis(cfg: analysis_config, result: Validat
                 fix_hint="Set sensitivity_analysis path or set toggle_sensitivity_analysis=False",
             )
 
-    # Storm tide boundary requires boundary data
-    if cfg.toggle_storm_tide_boundary:
-        if cfg.storm_tide_boundary_line_gis is None:
+    # External boundaries require the boundary layer
+    if cfg.toggle_external_boundaries:
+        if cfg.external_boundary_gis is None:
             result.add_error(
-                field="analysis.storm_tide_boundary_line_gis",
-                message="Required when toggle_storm_tide_boundary=True",
+                field="analysis.external_boundary_gis",
+                message="Required when toggle_external_boundaries=True",
                 current_value=None,
-                fix_hint="Set storm_tide_boundary_line_gis path or set toggle_storm_tide_boundary=False",
+                fix_hint="Set external_boundary_gis path or set toggle_external_boundaries=False",
             )
 
 
@@ -695,10 +813,211 @@ def _validate_sensitivity_file_readable(cfg_analysis: analysis_config, result: V
         )
 
 
+def _validate_rows_do_not_diverge_on_setup_shared_fields(
+    df,
+    cfg_analysis: analysis_config,
+    effective_by_member: dict[str, system_config],
+    result: ValidationResult,
+    cfg_hpc_system=None,
+):
+    """Refuse rows of one compile target that differ in a field the target's one setup reads from its first row.
+
+    ``effective_by_member`` holds the effective system config of every row: the master for a row with no overlay, the
+    master with the row's ``system.*`` overlay otherwise, and the loaded config of a row's ``system_config_yaml``
+    (``_load_yaml_row_system_configs``), so a YAML row is compared with a master or overlay row of its target and not
+    only with another YAML. Rows are grouped as the builder groups
+    them (``_SYSTEM_COMPILE_KEY_FIELDS`` plus the GPU hardware and backend the row's ensemble partition resolves to with
+    ``resolve_gpu_target`` and ``cfg_hpc_system``, ``None`` meaning no hardware), so two rows the builder puts on one
+    target are compared whatever their partition names are.
+
+    A field outside ``_SYSTEM_COMPILE_KEY_FIELDS`` and outside ``_SYSTEM_SETUP_SHARED_FIELDS`` reaches each member
+    through its own system (``_UniqueSystemTarget.member_systems``) and is not refused. A field in
+    ``_SYSTEM_SETUP_SHARED_FIELDS`` is read once per target from the target's first row, so a different value on a
+    later row would be discarded without a word: that is the case this refuses, naming the field and both rows.
+    """
+    from hhemt.config.hpc_system import resolve_gpu_target
+    from hhemt.sensitivity_analysis import (
+        _SYSTEM_SETUP_SHARED_FIELDS,
+        _resolve_row_ensemble_partition,
+        _system_compile_key,
+    )
+
+    primary_partition = getattr(cfg_analysis, "hpc_ensemble_partition", None)
+    first_of_group: dict[tuple, tuple[str, dict]] = {}
+    for member_id, row in df.iterrows():
+        member_id_str = str(member_id)
+        cfg = effective_by_member.get(member_id_str)
+        if cfg is None:
+            continue
+        partition = _resolve_row_ensemble_partition(row, primary_partition)
+        key = (*_system_compile_key(cfg), *resolve_gpu_target(cfg_hpc_system, partition))
+        dump = cfg.model_dump()
+        if key not in first_of_group:
+            first_of_group[key] = (member_id_str, dump)
+            continue
+        first_member, first_dump = first_of_group[key]
+        diverging = [name for name in sorted(_SYSTEM_SETUP_SHARED_FIELDS) if dump.get(name) != first_dump.get(name)]
+        if diverging:
+            detail = "; ".join(
+                f"system.{name} is {dump.get(name)!r} here and {first_dump.get(name)!r} on member_id={first_member}"
+                for name in diverging
+            )
+            result.add_error(
+                field=f"sensitivity_analysis.row[{member_id_str}]",
+                message=(
+                    f"member_id={member_id_str} shares a compile target with member_id={first_member} but differs in "
+                    f"{len(diverging)} field(s) that are read once per compile target, from the first row, so this "
+                    f"row's value would be discarded: {detail}."
+                ),
+                current_value=", ".join(diverging),
+                fix_hint=(
+                    "Give the field the same value on both rows, or differentiate a compile-key field "
+                    "(target_dem_resolution, TRITONSWMM_extra_c_flags, TRITONSWMM_git_URL, TRITONSWMM_branch_key, "
+                    "TRITONSWMM_software_directory) so the rows build separately."
+                ),
+            )
+
+
+def _validate_distinct_checkouts_have_distinct_build_directories(
+    df,
+    cfg_analysis: analysis_config,
+    effective_by_member: dict[str, system_config],
+    result: ValidationResult,
+    cfg_hpc_system=None,
+):
+    """Refuse two rows that name different checkouts but build in one directory.
+
+    A build directory is ``TRITONSWMM_software_directory`` plus ``build_tritonswmm_cpu``, or
+    ``build_tritonswmm_gpu`` with the hardware suffix, as ``TRITONSWMM_system`` derives it from the row's resolved
+    hardware. Two rows whose ``TRITONSWMM_git_URL`` or ``TRITONSWMM_branch_key`` differ build as two targets, and
+    would compile one after the other into the same directory, so the second target would run the first's binary
+    or overwrite it. Rows with no software directory are not compared (the constructor refuses them).
+    """
+    from hhemt.config.hpc_system import resolve_gpu_target
+    from hhemt.sensitivity_analysis import _resolve_row_ensemble_partition
+
+    primary_partition = getattr(cfg_analysis, "hpc_ensemble_partition", None)
+    first_at: dict[Path, tuple[str, tuple]] = {}
+    for member_id, row in df.iterrows():
+        member_id_str = str(member_id)
+        cfg = effective_by_member.get(member_id_str)
+        if cfg is None or cfg.TRITONSWMM_software_directory is None:
+            continue
+        hardware, backend = resolve_gpu_target(cfg_hpc_system, _resolve_row_ensemble_partition(row, primary_partition))
+        build_name = "build_tritonswmm_cpu"
+        if backend:
+            build_name = f"build_tritonswmm_gpu_{hardware}" if hardware else "build_tritonswmm_gpu"
+        build_dir = Path(cfg.TRITONSWMM_software_directory) / build_name
+        checkout = (cfg.TRITONSWMM_git_URL, cfg.TRITONSWMM_branch_key)
+        if build_dir not in first_at:
+            first_at[build_dir] = (member_id_str, checkout)
+            continue
+        first_member, first_checkout = first_at[build_dir]
+        if checkout != first_checkout:
+            result.add_error(
+                field=f"sensitivity_analysis.row[{member_id_str}]",
+                message=(
+                    f"rows {first_member} and {member_id_str} name different checkouts but one software directory "
+                    f"({cfg.TRITONSWMM_software_directory}): TRITONSWMM_git_URL/TRITONSWMM_branch_key are "
+                    f"{first_checkout!r} and {checkout!r}, and both would build in {build_dir}."
+                ),
+                current_value=str(cfg.TRITONSWMM_software_directory),
+                fix_hint=(
+                    "Give each checkout its own system.TRITONSWMM_software_directory, or give the rows the same "
+                    "system.TRITONSWMM_git_URL and system.TRITONSWMM_branch_key."
+                ),
+            )
+
+
+def _load_yaml_row_system_configs(df) -> dict[str, system_config]:
+    """The loaded system config of every row that names a readable ``system_config_yaml``, by member id.
+
+    The setup-shared comparison (``_validate_rows_do_not_diverge_on_setup_shared_fields``) needs a config for every row
+    of a compile target, and a YAML row's config is the file's. A cell that is empty, is not a path, names a missing
+    file or fails the loader gives no entry here: the YAML-loading loop of ``_validate_per_member_system_configs``
+    reports each of those by name, and a row with no config cannot be compared. Each file is read once.
+    """
+    import pandas as pd
+
+    from hhemt.config.loaders import load_system_config
+
+    if "system_config_yaml" not in df.columns:
+        return {}
+    loaded_by_path: dict[Path, system_config | None] = {}
+    by_member: dict[str, system_config] = {}
+    for member_id, raw_path in df["system_config_yaml"].items():
+        if pd.isna(raw_path) or str(raw_path).strip() == "":
+            continue
+        try:
+            yaml_path = Path(raw_path).resolve()
+        except (TypeError, ValueError):
+            continue
+        if yaml_path not in loaded_by_path:
+            try:
+                loaded_by_path[yaml_path] = load_system_config(yaml_path) if yaml_path.is_file() else None
+            except Exception:
+                loaded_by_path[yaml_path] = None
+        loaded = loaded_by_path[yaml_path]
+        if loaded is not None:
+            by_member[str(member_id)] = loaded
+    return by_member
+
+
+def _validate_members_timeseries_discard_observation_points(
+    df, cfg_system: system_config, cfg_analysis: analysis_config, system_by_member: dict, result: ValidationResult
+) -> None:
+    """Run the series-discard / observation-points refusal once per sensitivity member.
+
+    A member's configs are built by plain ``model_validate`` and never pass ``preflight_validate``, so a row whose
+    swept cells make the refused combination would otherwise run. The system side is the row's effective system
+    config (``system_by_member``) and the analysis side is the master's config with the row's overlay merged the way
+    ``sensitivity_analysis._create_members`` builds a member (``_member_analysis_overlay_cells``). The check itself is
+    ``_validate_timeseries_discard_observation_points``, called with the member's configs. When the master's own
+    pair is already refused the members are not repeated: every member would carry the same error.
+    """
+    import pydantic
+
+    from hhemt.config.analysis import analysis_config as _analysis_config
+    from hhemt.exceptions import ConfigurationError
+    from hhemt.sensitivity_analysis import (
+        _is_analysis_overlay_column,
+        _is_hpc_overlay_column,
+        _member_analysis_overlay_cells,
+    )
+
+    master = ValidationResult(context="master")
+    _validate_timeseries_discard_observation_points(cfg_system, cfg_analysis, master)
+    if master.errors or not callable(getattr(cfg_analysis, "model_dump", None)):
+        # (A stand-in config of an existing test has no model_dump: the real model always has it.)
+        return
+    overlay_columns = [c for c in df.columns if _is_hpc_overlay_column(c) or _is_analysis_overlay_column(c)]
+    for member_id, row in df.iterrows():
+        member_id_str = str(member_id)
+        member_system = system_by_member.get(member_id_str)
+        if member_system is None:
+            continue
+        try:
+            overlay = _member_analysis_overlay_cells(row[overlay_columns])
+            member_analysis = _analysis_config.model_validate({**cfg_analysis.model_dump(), **overlay})
+        except (ConfigurationError, pydantic.ValidationError):
+            # A cell that does not form a config is reported by the member's own validators, not here.
+            continue
+        member = ValidationResult(context=f"member {member_id_str}")
+        _validate_timeseries_discard_observation_points(member_system, member_analysis, member)
+        for issue in member.errors:
+            result.add_error(
+                field=f"sensitivity_analysis.row[{member_id_str}]",
+                message=f"member_id={member_id_str}: {issue.message}",
+                current_value=issue.current_value,
+                fix_hint=f"{issue.fix_hint}; or change the member row's cells",
+            )
+
+
 def _validate_per_member_system_configs(
     cfg_system: system_config,
     cfg_analysis: analysis_config,
     result: ValidationResult,
+    cfg_hpc_system=None,
 ):
     """Validate per-member system configs declared in the sensitivity CSV.
 
@@ -712,16 +1031,21 @@ def _validate_per_member_system_configs(
        the same model-type toggles as the master ``cfg_system``. The Snakefile
        is generated against the master's enabled model; a mismatch would
        silently route the wrong runner script.
-    4. **Canonical-YAML correctness (post-dedup)** — YAMLs whose
-       compile-relevant tuple ``(target_dem_resolution, gpu_hardware,
-       gpu_compilation_backend)`` matches must agree on every other
-       ``cfg_system`` field. The dedup picks one canonical YAML
-       lexicographically; divergent non-key fields would silently disappear.
+    4. **Canonical-YAML correctness (post-dedup)** — YAMLs whose compile key
+       (``sensitivity_analysis._SYSTEM_COMPILE_KEY_FIELDS``) matches must agree on every other
+       ``cfg_system`` field.
+    5. **Setup-shared divergence of rows** — every row (the master, the master with ``system.*`` overlay columns, or a
+       row's ``system_config_yaml``) that shares a compile key with another must agree with it on every field in
+       ``sensitivity_analysis._SYSTEM_SETUP_SHARED_FIELDS`` (see
+       :func:`_validate_rows_do_not_diverge_on_setup_shared_fields`). This check runs on overlay-only matrices.
+    6. **One build directory per checkout** — rows that name different ``TRITONSWMM_git_URL`` or
+       ``TRITONSWMM_branch_key`` must not share a build directory (see
+       :func:`_validate_distinct_checkouts_have_distinct_build_directories`).
 
-    Skipped silently when the gate conditions don't apply (no sensitivity
-    analysis, no CSV path, missing CSV file, no ``system_config_yaml`` column,
-    or unreadable CSV). An unreadable CSV is reported by
-    ``_validate_sensitivity_file_readable``, and the other upstream issues by their own validators.
+    Everything is skipped silently when no sensitivity analysis, no CSV path, a missing CSV file or an unreadable CSV
+    makes the matrix unavailable; an unreadable CSV is reported by ``_validate_sensitivity_file_readable``, and the
+    other upstream issues by their own validators. Checks 1-4 also need the ``system_config_yaml`` column, and the
+    ``system.*`` overlay rows are checked (the overlay value validates, and check 5 runs) with or without it.
     """
     import pandas as pd
 
@@ -744,11 +1068,15 @@ def _validate_per_member_system_configs(
 
     # Phase 1 gates fire regardless of system_config_yaml column presence.
     from hhemt.sensitivity_analysis import (
+        _SYSTEM_COMPILE_KEY_FIELDS,
         _is_system_overlay_column,
         _strip_system_prefix,
     )
 
     overlay_columns_present = sorted(c for c in df.columns if c.startswith("system.") and _is_system_overlay_column(c))
+    # The effective system config of every row that names no system_config_yaml, for the setup-shared divergence check
+    # below: the master's own config for a row with no overlay, the master with the overlay for a row with one.
+    effective_by_member: dict[str, system_config] = {}
     for member_id, row in df.iterrows():
         member_id_str = str(member_id)
         yaml_cell = row.get("system_config_yaml") if "system_config_yaml" in df.columns else None
@@ -770,7 +1098,7 @@ def _validate_per_member_system_configs(
             import pydantic
 
             try:
-                system_config.model_validate(
+                effective_by_member[member_id_str] = system_config.model_validate(
                     {
                         **cfg_system.model_dump(),
                         **overlay_cells,
@@ -786,6 +1114,8 @@ def _validate_per_member_system_configs(
                     current_value=None,
                     fix_hint="Correct the overlay-column value(s).",
                 )
+        elif not yaml_specified:
+            effective_by_member[member_id_str] = cfg_system
 
     if "gpu_hardware_override" in df.columns:
         result.add_error(
@@ -797,6 +1127,16 @@ def _validate_per_member_system_configs(
             current_value=None,
             fix_hint="Rename the column to `system.gpu_hardware`.",
         )
+
+    # Every row is compared on the setup-shared fields, YAML rows included: a YAML row that shares a target with a
+    # master or overlay row would otherwise have its setup-shared values discarded in favour of the first row's,
+    # unreported. The checkout check below keeps its own population (rows with no YAML).
+    system_by_member = {**effective_by_member, **_load_yaml_row_system_configs(df)}
+    _validate_rows_do_not_diverge_on_setup_shared_fields(df, cfg_analysis, system_by_member, result, cfg_hpc_system)
+    _validate_members_timeseries_discard_observation_points(df, cfg_system, cfg_analysis, system_by_member, result)
+    _validate_distinct_checkouts_have_distinct_build_directories(
+        df, cfg_analysis, effective_by_member, result, cfg_hpc_system
+    )
 
     if "system_config_yaml" not in df.columns:
         return
@@ -874,15 +1214,15 @@ def _validate_per_member_system_configs(
     # Phase-4 (4c): gpu_hardware/gpu_compilation_backend were retired off system_config
     # (now partition-axis-derived), so they are no longer per-sub-YAML consistency
     # dimensions here — the compile-dedup gpu pairing lives in
-    # sensitivity_analysis._build_unique_system_targets. The remaining system_config
-    # dedup dimension is target_dem_resolution.
+    # sensitivity_analysis._build_unique_system_targets. The remaining dedup dimensions are
+    # the system_config fields in sensitivity_analysis._SYSTEM_COMPILE_KEY_FIELDS, the same
+    # ones the builder keys on.
+    from hhemt.sensitivity_analysis import _system_compile_key
+
     groups: dict[tuple, list[tuple[Path, system_config]]] = {}
     for path, loaded in loaded_by_path.items():
-        key = (loaded.target_dem_resolution,)
-        groups.setdefault(key, []).append((path, loaded))
-    dedup_key_fields = {
-        "target_dem_resolution",
-    }
+        groups.setdefault(_system_compile_key(loaded), []).append((path, loaded))
+    dedup_key_fields = set(_SYSTEM_COMPILE_KEY_FIELDS)
     for entries in groups.values():
         if len(entries) < 2:
             continue
@@ -1201,9 +1541,11 @@ def validate_data_consistency(
 
     Checks:
     - Event identifier alignment (weather timeseries vs event summary)
-    - Storm tide variable existence when toggle enabled
-    - Units validation (rainfall_units, storm tide units)
+    - Rainfall variable existence in the weather file
+    - Units validation (rainfall_units)
     - CSV column existence
+    - Coupling-diagnostics settings against the coupled model, the SWMM model's ROUTING_STEP, the links file and
+      the execution environment
 
     Args:
         cfg_system: System configuration
@@ -1217,11 +1559,20 @@ def validate_data_consistency(
     # Event alignment checks
     _validate_event_alignment(cfg_analysis, result)
 
-    # Storm tide data checks
-    _validate_storm_tide_data(cfg_analysis, result)
+    # Water-level boundary data checks
+    _validate_water_level_boundary_data(cfg_analysis, result)
 
     # Units validation
     _validate_units(cfg_analysis, result)
+
+    # The coupling-diagnostics group: each setting acts on the coupled model only and is a silent no-op without it,
+    # and two of the three read a file (the SWMM model, the links list). Called from here and not from
+    # ``preflight_validate`` itself because these are the checks that need BOTH configs and a data file, and the
+    # partition-caps test of ``preflight_validate`` derives its list of silenced validators from the direct callees
+    # of ``preflight_validate``, so a new direct callee obliges an edit to that test's tuple.
+    _validate_coupling_diagnostics(cfg_system, cfg_analysis, result)
+    _validate_swmm_report_step(cfg_system, cfg_analysis, result)
+    _validate_extra_c_flags(cfg_system, cfg_analysis, result)
 
     return result
 
@@ -1298,10 +1649,10 @@ def _validate_selected_event_forcing_extent(
     the window they declared.
 
     Takes BOTH configs and is called from `preflight_validate`, not from
-    `_validate_storm_tide_data`. It lived inside the latter only because that is where
+    `_validate_water_level_boundary_data`. It lived inside the latter only because that is where
     the NetCDF happened to already be open, which is a coincidence of implementation
     rather than a statement about what the check IS; threading `cfg_system` through a
-    storm-tide validator to reach a whole-analysis check would preserve that
+    water-level boundary validator to reach a whole-analysis check would preserve that
     coincidence in the type signature.
 
     Checks RULE (1) -- the variables the forcing WRITERS consume -- via the same
@@ -1440,17 +1791,11 @@ def _validate_selected_event_forcing_extent(
         )
 
 
-def _validate_storm_tide_data(cfg: analysis_config, result: ValidationResult):
-    """Validate storm tide configuration when toggle enabled.
+def _validate_water_level_boundary_data(cfg: analysis_config, result: ValidationResult):
+    """Validate that the rainfall variable the report panels read exists in the weather NetCDF.
 
-    When toggle_storm_tide_boundary=True, validates:
-    - Boundary line GIS file exists
-    - Storm tide data variable name is specified
-    - Storm tide units are specified
-
-    Note: Checking if the variable actually exists in the dataset requires
-    loading the NetCDF, which is expensive. That verification happens at
-    runtime in the Analysis class.
+    The water-level boundary has its own pass, ``_validate_external_boundaries``, because its checks need the system
+    config, the boundary layer and the SWMM model as well as the weather file.
     """
     # Check spatial-mean rainfall datavar exists in the weather NetCDF.
     # Renderers (per_sim_peak_flood_depth / per_sim_conduit_flow event-hydrology
@@ -1475,63 +1820,190 @@ def _validate_storm_tide_data(cfg: analysis_config, result: ValidationResult):
                         current_value=rain_name,
                         fix_hint=(f"Set weather_time_series_spatial_mean_rainfall_datavar to one of: {avail}"),
                     )
-                if (
-                    cfg.toggle_storm_tide_boundary
-                    and cfg.weather_time_series_storm_tide_datavar is not None
-                    and cfg.weather_time_series_storm_tide_datavar not in ds.data_vars
-                ):
-                    result.add_error(
-                        field="analysis.weather_time_series_storm_tide_datavar",
-                        message=(
-                            f"Storm tide data variable "
-                            f"'{cfg.weather_time_series_storm_tide_datavar}' "
-                            f"not found in weather_timeseries NetCDF. Available: {avail}"
-                        ),
-                        current_value=cfg.weather_time_series_storm_tide_datavar,
-                        fix_hint=f"Set weather_time_series_storm_tide_datavar to one of: {avail}",
-                    )
         except Exception:
             # NetCDF open failures are caught by other checks; don't surface here.
             pass
 
-    if cfg.toggle_storm_tide_boundary:
-        # Boundary GIS file already checked in toggle dependencies
-        # Check storm tide data variable name
-        if (
-            cfg.weather_time_series_storm_tide_datavar is None
-            or cfg.weather_time_series_storm_tide_datavar.strip() == ""
-        ):
-            result.add_error(
-                field="analysis.weather_time_series_storm_tide_datavar",
-                message="Storm tide data variable name required when toggle_storm_tide_boundary=True",
-                current_value=cfg.weather_time_series_storm_tide_datavar,
-                fix_hint="Set weather_time_series_storm_tide_datavar (e.g., 'surge_height', 'water_level')",
-            )
 
-        # Check storm tide units
-        if cfg.storm_tide_units is None or cfg.storm_tide_units.strip() == "":
-            result.add_error(
-                field="analysis.storm_tide_units",
-                message="Storm tide units required when toggle_storm_tide_boundary=True",
-                current_value=cfg.storm_tide_units,
-                fix_hint="Set storm_tide_units (e.g., 'meters', 'feet')",
-            )
+def _add_boundary_problems(result: ValidationResult, problems, *, warnings: bool = False) -> None:
+    """Turn each boundary ``Problem`` into one issue carrying its ``Write:`` and ``Edit:`` blocks."""
+    add = result.add_warning if warnings else result.add_error
+    for p in problems:
+        add(
+            field=p.field,
+            message=p.message,
+            current_value=p.current_value,
+            fix_hint=p.fix_hint,
+            config_line=p.config_line,
+            layer_edit=p.layer_edit,
+        )
 
+
+def _validate_external_boundaries(
+    cfg_system: system_config, cfg_analysis: analysis_config, result: ValidationResult
+) -> None:
+    """V1 to V23: the external-boundary layer, the outfall decisions, the per-outfall water level and the DEM depths.
+
+    One pass, every offender of each kind in one issue. The pass reads the layer, the SWMM model, the weather file
+    and the DEM; a missing input becomes its own issue and the checks that do not need it still run. It prints the
+    distance of each matched outfall to its record's line, the snapped endpoints of each record, and the notice of
+    ``dem_rim_resolution: full``.
+    """
+    from hhemt import water_level_boundary as wlb
+    from hhemt.swmm_utils import converted_outfalls, node_depth_problems
+
+    report = wlb.preflight_problems(cfg_system, cfg_analysis)
+    _add_boundary_problems(result, report.problems)
+    _add_boundary_problems(result, report.warnings, warnings=True)
+    for line in report.lines:
+        print(f"[external boundaries] {line}", flush=True)
+    _validate_open_water_outfalls(cfg_system, cfg_analysis, result)
+
+    converted = converted_outfalls(cfg_system, cfg_analysis)
+    if not converted or not Path(cfg_system.SWMM_model).is_file():
+        return
+    if cfg_system.toggle_tritonswmm_model:
+        _validate_converted_outfalls_are_coupled(cfg_system, cfg_analysis, converted, result)
+    if cfg_analysis.dem_rim_resolution is not None and Path(cfg_system.DEM_fullres).is_file():
+        problems, provisional = node_depth_problems(cfg_system, cfg_analysis)
+        if provisional:
+            problems = [
+                wlb.Problem(
+                    p.code,
+                    p.field,
+                    p.message + " (provisional: judged on the grid setup will write, built in memory)",
+                    p.current_value,
+                    p.fix_hint,
+                    p.config_line,
+                    p.layer_edit,
+                )
+                for p in problems
+            ]
+        _add_boundary_problems(result, problems)
+
+
+def _validate_open_water_outfalls(
+    cfg_system: system_config, cfg_analysis: analysis_config, result: ValidationResult
+) -> None:
+    """Every rule of ``swmm_open_water_outfalls`` that run entry can judge, one issue per kind with each offender named.
+
+    The rules are ``swmm_utils.open_water_outfall_problems``, the function scenario preparation asks again against
+    the scenario's exact coupling nodes. A ``driven_stage`` outfall is also asked to lie inside the TRITON grid and
+    to have a ``[COORDINATES]`` row, because the solver reads the DEM cell that holds it and refuses a node it
+    cannot place. Called from ``_validate_external_boundaries``, so it adds no direct callee to
+    ``preflight_validate``.
+    """
+    from hhemt import water_level_boundary as wlb
+    from hhemt.swmm_utils import driven_stage_outfalls, open_water_outfall_problems
+
+    if not getattr(cfg_analysis, "swmm_open_water_outfalls", None):
+        return
+    problems = open_water_outfall_problems(cfg_system, cfg_analysis)
+    _add_boundary_problems(result, problems)
+    driven = driven_stage_outfalls(cfg_analysis)
+    if (
+        problems
+        or not driven
+        or not getattr(cfg_system, "toggle_tritonswmm_model", True)  # an uncoupled system reads no TRITON grid
+        or not Path(cfg_system.SWMM_model).is_file()
+        or not Path(cfg_system.DEM_fullres).is_file()
+    ):
+        return
+    from hhemt.scenario import _swmm_fold, nodes_outside_triton_grid
+    from hhemt.swmm_runnable import _parse
+    from hhemt.swmm_utils import _read_model_text, processed_dem_grid
+    from hhemt.system import triton_grid_header
+
+    coordinates = wlb.model_coordinates(_parse(_read_model_text(Path(cfg_system.SWMM_model))))
+    unplaced = [n for n in driven if _swmm_fold(n) not in coordinates]
+    if unplaced:
+        result.add_error(
+            field="analysis.swmm_open_water_outfalls",
+            message=f"driven_stage outfall(s) {unplaced} have no [COORDINATES] row in SWMM_model, so TRITON cannot "
+            "place them on its grid",
+            current_value=list(driven),
+            fix_hint="Give each listed outfall a [COORDINATES] row",
+        )
+    grid, _provisional = processed_dem_grid(cfg_system)
+    outside = nodes_outside_triton_grid(
+        [(n, *coordinates[_swmm_fold(n)]) for n in driven if _swmm_fold(n) in coordinates], triton_grid_header(grid)
+    )
+    if outside:
+        result.add_error(
+            field="analysis.swmm_open_water_outfalls",
+            message="driven_stage outfall(s) "
+            + "; ".join(f"{name} ({x}, {y})" for name, x, y in outside)
+            + " lie outside the TRITON grid",
+            current_value=list(driven),
+            fix_hint="Move the node into the DEM extent, or remove it from swmm_open_water_outfalls",
+        )
+
+
+def _validate_converted_outfalls_are_coupled(
+    cfg_system: system_config, cfg_analysis: analysis_config, converted: tuple[str, ...], result: ValidationResult
+) -> None:
+    """V8: each converted outfall is a coupling candidate under ``swmm_coupling_mode`` and inside the TRITON grid."""
+    from hhemt import water_level_boundary as wlb
+    from hhemt.exceptions import ConfigurationError, ProcessingError
+    from hhemt.scenario import (
+        _swmm_fold,
+        coupling_candidate_junction_coordinates,
+        coupling_candidates,
+        nodes_outside_triton_grid,
+    )
+    from hhemt.swmm_utils import processed_dem_grid
+
+    mode = cfg_system.swmm_coupling_mode
+    matched = set(wlb.matched_outfall_names(wlb.boundary_records_for(cfg_analysis, cfg_system)[0]))
+    try:
+        candidates = {_swmm_fold(n) for n in coupling_candidates(cfg_system, cfg_analysis=cfg_analysis)}
+        junctions = coupling_candidate_junction_coordinates(cfg_system, cfg_analysis)
+    except (ConfigurationError, ProcessingError, OSError):
+        return  # the checks that name the cause (V4, V9, V13) report it
+    from hhemt.swmm_utils import crown_rim_outfalls
+
+    crown_f = {_swmm_fold(n) for n in crown_rim_outfalls(cfg_analysis)}
+    if mode == "legacy":
+        refused = [n for n in converted if n in matched or _swmm_fold(n) in crown_f]
+        how = "swmm_coupling_mode is legacy, which couples the nodes that carry a FLOW inflow, and a matched outfall carries none"  # noqa: E501
+        fix = "Set swmm_coupling_mode to all_junctions, or list the outfall in swmm_outfalls_to_keep"
     else:
-        # If toggle disabled, warn if storm tide fields are set
-        if cfg.weather_time_series_storm_tide_datavar is not None:
-            result.add_warning(
-                field="analysis.weather_time_series_storm_tide_datavar",
-                message="Storm tide variable specified but toggle_storm_tide_boundary=False",
-                current_value=cfg.weather_time_series_storm_tide_datavar,
-                fix_hint="Remove weather_time_series_storm_tide_datavar or set toggle_storm_tide_boundary=True",
-            )
+        refused = [n for n in converted if _swmm_fold(n) not in candidates]
+        how = (
+            "it is not named in swmm_coupling_nodes_file"
+            if mode == "list"
+            else "it has no [COORDINATES] row in SWMM_model, so it is not a junction with a coordinate"
+        )
+        fix = "Name it in swmm_coupling_nodes_file" if mode == "list" else "Give it a [COORDINATES] row"
+    if refused:
+        result.add_error(
+            field="system.swmm_coupling_mode",
+            message=f"converted outfall(s) {refused} are not coupling candidates: {how}",
+            current_value=mode,
+            fix_hint=fix,
+        )
+    if not junctions:
+        return
+    grid, _provisional = processed_dem_grid(cfg_system)
+    from hhemt.system import triton_grid_header
+
+    outside = nodes_outside_triton_grid(
+        [(name, x, y) for name, x, y in junctions if name in converted], triton_grid_header(grid)
+    )
+    if outside:
+        result.add_error(
+            field="system.swmm_outfalls_to_couple",
+            message="converted outfall(s) "
+            + "; ".join(f"{name} ({x}, {y})" for name, x, y in outside)
+            + " lie outside the TRITON grid",
+            fix_hint="Move the node into the DEM extent, or keep the outfall in swmm_outfalls_to_keep",
+        )
 
 
 def _validate_units(cfg: analysis_config, result: ValidationResult):
     """Validate unit specifications are explicit and valid.
 
-    Checks rainfall_units and storm tide units when applicable.
+    Checks rainfall_units and water-level boundary units when applicable.
     """
     # Rainfall units validation
     if cfg.rainfall_units is None or cfg.rainfall_units.strip() == "":
@@ -1559,7 +2031,7 @@ def _validate_units(cfg: analysis_config, result: ValidationResult):
                 fix_hint=f"Consider using one of: {', '.join(valid_rainfall_units)}",
             )
 
-    # Storm tide units already checked in _validate_storm_tide_data()
+    # The water-level units of the external boundary are checked in _validate_external_boundaries.
 
 
 # ============================================================================
@@ -2218,6 +2690,155 @@ def _validate_coupling_exchange_flow(
         )
 
 
+def _validate_coupling_diagnostics(cfg_system: system_config, cfg_analysis: analysis_config, result: ValidationResult):
+    """Refuse a coupling-diagnostics or coupling-step setting on a system whose coupled model is off, and a links file
+    that does not exist.
+
+    The captures and the T3 keys (``swmm_coupling_interval``, ``swmm_coupling_lag``) act on the SWMM coupling block,
+    which a TRITON-only or SWMM-only system never runs, and the toolkit writes their cfg lines into the coupled cfg
+    only. Left unrefused, the setting would be a silent no-op and the run would finish without the files or the
+    changed coupling the analysis was configured to produce. A ``swmm_diagnostic_links`` value other than ``ALL``
+    names a file the solver reads from its own working directory; a missing file makes the solver record no link
+    and say nothing, so it is refused here, where the run has not yet spent an allocation.
+
+    Read with ``getattr``: ``preflight_validate`` also receives stand-in configs that predate the fields, and an
+    absent field is the default, which no check applies to.
+    """
+    settings = {
+        "toggle_coupling_diagnostics": bool(getattr(cfg_analysis, "toggle_coupling_diagnostics", False)),
+        "swmm_diagnostic_links": getattr(cfg_analysis, "swmm_diagnostic_links", None) is not None,
+        "swmm_diagnostic_node_path3_per_step": bool(
+            getattr(cfg_analysis, "swmm_diagnostic_node_path3_per_step", False)
+        ),
+        "swmm_coupling_interval": getattr(cfg_analysis, "swmm_coupling_interval", 1) != 1,
+        "swmm_coupling_lag": getattr(cfg_analysis, "swmm_coupling_lag", 0) != 0,
+    }
+    if not getattr(cfg_system, "toggle_tritonswmm_model", True):
+        for name, is_set in settings.items():
+            if is_set:
+                result.add_error(
+                    field=f"analysis.{name}",
+                    message=f"{name} requires the coupled model: toggle_tritonswmm_model is False",
+                    current_value=getattr(cfg_analysis, name),
+                    fix_hint=f"Set toggle_tritonswmm_model=True in the system config, or return {name} to its default",
+                )
+    links = getattr(cfg_analysis, "swmm_diagnostic_links", None)
+    if links is not None and links != "ALL" and not Path(links).is_file():
+        result.add_error(
+            field="analysis.swmm_diagnostic_links",
+            message=f"swmm_diagnostic_links names a file that does not exist: {links}",
+            current_value=links,
+            fix_hint="Correct the path to an existing file of link names, or set swmm_diagnostic_links to ALL",
+        )
+
+
+def _routing_step_s(inp_path: Path) -> float | None:
+    """The ``ROUTING_STEP`` of a SWMM ``.inp`` in seconds: the model's own, else SWMM's default of 20.
+
+    Read the way SWMM reads the option (``project.c``, case ``ROUTE_STEP``): the key matches by case-insensitive
+    prefix; a value that parses as a number is SECONDS and any other is ``h:mm:ss`` or ``h:mm``; the last declaring
+    line of an ``[OPTIONS]`` section wins. A bare ``45`` is therefore 45 seconds, where ``REPORT_STEP`` would read it
+    as hours. Returns None when the file cannot be read or the value is in neither form, so the caller skips a
+    judgement it cannot make and leaves the model's own load to report the defect.
+    """
+    try:
+        lines = Path(inp_path).read_text(errors="replace").splitlines()
+    except OSError:
+        return None
+    in_options = False
+    value = None
+    for line in lines:
+        stripped = line.split(";", 1)[0].strip()
+        if not stripped:
+            continue
+        if stripped.startswith("["):
+            in_options = stripped.upper().startswith("[OPTION")
+            continue
+        tokens = stripped.split()
+        if in_options and len(tokens) > 1 and tokens[0].upper().startswith("ROUTING_STEP"):
+            value = tokens[1]
+    if value is None:
+        return 20.0
+    try:
+        return float(value)
+    except ValueError:
+        pass
+    parts = value.split(":")
+    try:
+        numbers = [float(p) for p in parts]
+    except ValueError:
+        return None
+    if len(numbers) == 3:
+        return numbers[0] * 3600.0 + numbers[1] * 60.0 + numbers[2]
+    if len(numbers) == 2:
+        return numbers[0] * 3600.0 + numbers[1] * 60.0
+    return None
+
+
+def _validate_swmm_report_step(cfg_system: system_config, cfg_analysis: analysis_config, result: ValidationResult):
+    """Refuse ``swmm_report_step_s`` on a system whose coupled model is off, or below the model's ROUTING_STEP.
+
+    SWMM stops at validation with an error when its report step is below its routing step, which for a coupled run
+    is after the allocation has started. The field is the report step of the COUPLED model, so with that model off it
+    could only be a silent no-op. An unset field is never judged: the default is today's reporting step, which this
+    check has never refused.
+    """
+    step = getattr(cfg_analysis, "swmm_report_step_s", None)
+    if step is None:
+        return
+    if not getattr(cfg_system, "toggle_tritonswmm_model", True):
+        result.add_error(
+            field="analysis.swmm_report_step_s",
+            message="swmm_report_step_s requires the coupled model: toggle_tritonswmm_model is False",
+            current_value=step,
+            fix_hint="Set toggle_tritonswmm_model=True in the system config, or leave swmm_report_step_s unset",
+        )
+        return
+    model = getattr(cfg_system, "SWMM_model", None)
+    if model is None:
+        return
+    routing = _routing_step_s(Path(model))
+    if routing is not None and step < routing:
+        result.add_error(
+            field="analysis.swmm_report_step_s",
+            message=(
+                f"swmm_report_step_s is {step} s, below the ROUTING_STEP of {model}, {routing:g} s; SWMM stops "
+                "with an error when its report step is below its routing step"
+            ),
+            current_value=step,
+            fix_hint=f"Set swmm_report_step_s to at least {routing:g}, or lower the ROUTING_STEP of the model",
+        )
+
+
+def _validate_extra_c_flags(cfg_system: system_config, cfg_analysis: analysis_config, result: ValidationResult):
+    """Refuse ``TRITONSWMM_extra_c_flags`` under a container run, and on a system whose coupled model is off.
+
+    A container run compiles nothing (the image carries the binary), and the TRITON-SWMM compile that takes the
+    flags does not run when the coupled model is off. A non-empty value in either case is a flag the solver was never
+    built with, recorded in the bundle as if it had been, so a reader would believe the build was optimised.
+    """
+    flags = getattr(cfg_system, "TRITONSWMM_extra_c_flags", "")
+    if not flags:
+        return
+    if getattr(cfg_analysis, "execution_environment", "native") == "container":
+        result.add_error(
+            field="system.TRITONSWMM_extra_c_flags",
+            message=(
+                "TRITONSWMM_extra_c_flags is set but execution_environment is 'container': the image supplies "
+                "the binary and nothing is compiled, so the flags would never reach the solver"
+            ),
+            current_value=flags,
+            fix_hint="Leave TRITONSWMM_extra_c_flags empty under a container run, or use execution_environment: native",
+        )
+    if not getattr(cfg_system, "toggle_tritonswmm_model", True):
+        result.add_error(
+            field="system.TRITONSWMM_extra_c_flags",
+            message="TRITONSWMM_extra_c_flags requires the coupled model: toggle_tritonswmm_model is False",
+            current_value=flags,
+            fix_hint="Set toggle_tritonswmm_model=True, or leave TRITONSWMM_extra_c_flags empty",
+        )
+
+
 def _validate_timeseries_keep(cfg_system: system_config, cfg_analysis: analysis_config, result: ValidationResult):
     """Refuse an unknown set name, or a listed variable outside the domain of every enabled model family.
 
@@ -2376,8 +2997,8 @@ def preflight_validate(
     # here at the preflight_validate level rather than from inside
     # _validate_toggle_dependencies_analysis (which lacks cfg_system).
     _validate_sensitivity_file_readable(cfg_analysis, result)
-    _validate_per_member_system_configs(cfg_system, cfg_analysis, result)
-    # Re-parented here from _validate_storm_tide_data: this is a whole-analysis
+    _validate_per_member_system_configs(cfg_system, cfg_analysis, result, cfg_hpc_system)
+    # Re-parented here from _validate_water_level_boundary_data: this is a whole-analysis
     # check and needs BOTH configs to resolve the rule-(1) forcing variable set.
     _validate_selected_event_forcing_extent(cfg_analysis, cfg_system, result)
     # Same placement rationale: a whole-analysis config check that must be reachable
@@ -2419,11 +3040,20 @@ def preflight_validate(
     _validate_coupling_exchange_flow(cfg_system, cfg_analysis, result)
     _validate_clear_scenario_timeseries(cfg_analysis, result)
     _validate_timeseries_keep(cfg_system, cfg_analysis, result)
+    _validate_observation_interval(cfg_system, cfg_analysis, result)
+    _validate_timeseries_discard_observation_points(cfg_system, cfg_analysis, result)
+    _validate_swmm_threads(cfg_system, cfg_analysis, result)
+    _validate_external_boundaries(cfg_system, cfg_analysis, result)
 
     return result
 
 
 _NODE_LOCAL_ACK_ENV = "HHEMT_ALLOW_NODE_LOCAL_CONFIGS"
+
+
+#: Config fields typed ``str`` whose value, other than the literal ``ALL``, is a file path. They are not ``Path``
+#: fields because a bundle's path policy (``bundle/_path_policy.py``) would then have to carry them.
+_PATH_VALUED_STR_FIELDS = ("swmm_diagnostic_links",)
 
 
 def _iter_config_paths(cfg) -> list[tuple[str, Path]]:
@@ -2442,6 +3072,10 @@ def _iter_config_paths(cfg) -> list[tuple[str, Path]]:
         value = getattr(cfg, name, None)
         if isinstance(value, Path):
             out.append((name, value))
+        elif name in _PATH_VALUED_STR_FIELDS and isinstance(value, str) and value != "ALL":
+            # A str field that names a file (the solver reads it by path) is invisible to the Path test above, so a
+            # file kept on a node-local filesystem would pass the guard and be unreadable on the compute node.
+            out.append((name, Path(value)))
         elif isinstance(value, list | tuple):
             out.extend((f"{name}[{i}]", v) for i, v in enumerate(value) if isinstance(v, Path))
     return out

@@ -17,14 +17,18 @@ allocation's queue time, and parse a checkpoint's reporting step from its filena
 import logging
 import math
 import os
+import re
 import subprocess
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
+import numpy as np
 import pandas as pd
 
 from hhemt.config.hpc_system import resolve_container_spec, system_directory_bind
+from hhemt.coupling_exchange import EXCHANGE_LOG_MAGIC_V2
 from hhemt.exceptions import ConfigurationError, SimulationError
 from hhemt.resource_management import _parse_slurm_allocated_gpus
 from hhemt.scenario import TRITONSWMM_scenario, compute_event_id_slug
@@ -34,6 +38,7 @@ from hhemt.swmm_markers import (
     SWMM_ERROR_MARKER,
     producer_check,
 )
+from hhemt.triton_cfg import triton_cfg_settings
 from hhemt.utils import read_text_file_as_list_of_strings
 
 if TYPE_CHECKING:
@@ -447,31 +452,245 @@ def failed_write_resume_message(f_step: int, n_step: int, failed_replay: bool) -
     )
 
 
-#: The sentence PMIx 5.0.x prints when its shared-memory data store (``gds/shmem2``) cannot
-#: allocate, and the one the detector below matches. The same text names the remedy, which is
-#: why the toolkit matches on it rather than on a return code: a failed MPI launch exits
-#: with a generic nonzero status that says nothing about which component failed.
-PMIX_GDS_FAILURE_TEXT = "Disabling gds/shmem2 via PMIX_MCA_gds=hash"
+#: The solver's refusal when the exchange-replay side-file ends before the checkpoint a coupled resume
+#: asked for (``position_exchange_log`` in the solver's ``swmm_triton.h``). It prints two lines, the
+#: break falling before the first figure, and it prints both times with the default stream precision
+#: (six significant digits, so a million seconds reads ``1.0368e+06``). Builds 3a832f7 and b3820a44 word
+#: the first half ``replayed up to {cum} s`` and later builds ``reached t={cum} s``, so the pattern
+#: anchors on the line's own tail, ``{cum} s but checkpoint_id requires {Y} s``, and takes both figures
+#: from it whatever the wording before the first one. Deliberately NOT keyed on the sentence that
+#: follows, "Re-run this coupled simulation from a clean start": the solver's missing-side-file and
+#: bad-header refusals end with it too, and neither carries a time to decide on.
+_EXCHANGE_REPLAY_REFUSAL_MARKER = "Exchange-replay side-file is incomplete for this checkpoint"
+_EXCHANGE_REPLAY_REFUSAL_RE = re.compile(r"\s(?:t=)?([0-9][^\s]*) s but checkpoint_id requires ([0-9][^\s]*) s")
+
+
+def parse_exchange_replay_refusal(text: str) -> tuple[float, float] | None:
+    """The ``(reached_s, required_s)`` times of the solver's incomplete-side-file refusal, or None.
+
+    ``reached_s`` is how far the side-file's records run and ``required_s`` is the simulated time of
+    the checkpoint the resume asked for. Returns None for any text that is not this refusal, and for
+    a refusal whose figures do not parse: a coverage time that cannot be read is not evidence to
+    rearrange a checkpoint directory on.
+    """
+    marker_at = text.find(_EXCHANGE_REPLAY_REFUSAL_MARKER)
+    match = _EXCHANGE_REPLAY_REFUSAL_RE.search(text, marker_at) if marker_at >= 0 else None
+    if match is None:
+        return None
+    try:
+        return float(match.group(1)), float(match.group(2))
+    except ValueError:
+        return None
+
+
+#: The solver's own ``EPS`` for the exchange-replay coverage test (``swmm_triton.h`` line 3109 at the
+#: pinned build). Its refusal is ``cum < up_to_time - EPS`` (line 3243), so a checkpoint at ``t`` is
+#: accepted exactly when ``t <= cum + EPS``. The picker copies the tolerance; it does not choose one.
+_EXCHANGE_REPLAY_EPS_S = 1e-6
+
+#: Bytes one block of side-file records copies while the coverage is summed: the memory use is this and
+#: not the file's size, which grows with the simulated length.
+_EXCHANGE_REPLAY_COVERAGE_BLOCK_BYTES = 32 * 1024 * 1024
+
+
+def exchange_replay_coverage_s(path: Path | str) -> float | None:
+    """How far the exchange-replay side-file's whole records run, in simulated seconds, or None.
+
+    The coverage is the sum of ``dt`` over the whole records, accumulated one record at a time in the
+    file's value width (``float32`` for width 4, ``float64`` for width 8). That is how the solver's
+    ``position_exchange_log`` accumulates ``cum`` in ``value_t`` (``swmm_triton.h`` lines 3103 to 3224
+    at ``7ef072f4``), so the figure is the solver's own and a pairwise or widened sum would differ from
+    it at rounding level. A trailing partial record is not counted.
+
+    Returns None, and the resume picker then behaves as it did before this reader existed, for a path
+    that is not a readable file, a header shorter than 12 bytes, a magic that is not
+    ``EXCHANGE_LOG_MAGIC_V2``, a value width other than 4 or 8, or a negative node count. A layout the
+    toolkit does not know is never guessed at.
+    """
+    path = Path(path)
+    try:
+        size = path.stat().st_size
+        if size < 12:
+            return None
+        magic, num_nodes, value_width = (int(v) for v in np.fromfile(path, dtype="<i4", count=3))
+    except OSError:
+        return None
+    if magic != EXCHANGE_LOG_MAGIC_V2 or value_width not in (4, 8) or num_nodes < 0:
+        return None
+    dtype = np.dtype("<f4") if value_width == 4 else np.dtype("<f8")
+    n_records = (size - 12) // (value_width * (1 + num_nodes))
+    if n_records == 0:
+        return 0.0
+    records = np.memmap(path, dtype=dtype, mode="r", offset=12, shape=(n_records, 1 + num_nodes))
+    block_records = max(1, _EXCHANGE_REPLAY_COVERAGE_BLOCK_BYTES // (value_width * (1 + num_nodes)))
+    cum = dtype.type(0)
+    for start in range(0, n_records, block_records):
+        dts = np.array(records[start : start + block_records, 0], dtype=dtype)
+        dts[0] = dtype.type(cum + dts[0])  # carry the running sum in value_t into this block
+        cum = np.cumsum(dts, dtype=dtype)[-1]  # cumsum adds one element at a time, as the solver does
+    del records
+    return float(cum)
+
+
+@dataclass(frozen=True)
+class ExchangeReplayFallback:
+    """What ``TRITONSWMM_run.fall_back_from_exchange_replay_refusal`` did to the checkpoint tree.
+
+    ``action`` is ``"stepped_back"`` (the uncovered checkpoint cfgs in ``renamed`` were set aside and
+    ``chosen_step`` is the newest covered checkpoint) or ``"fresh_start"`` (no checkpoint was covered, so
+    the whole output directory moved to ``aside_dir`` and ``chosen_step`` is None). ``message`` is the
+    one-sentence record for the runner log: which checkpoint was chosen and why.
+    """
+
+    action: Literal["stepped_back", "fresh_start"]
+    reached_s: float
+    required_s: float
+    resumed_step: int
+    chosen_step: int | None
+    renamed: tuple[Path, ...]
+    aside_dir: Path | None
+    message: str
+
+
+def _checkpoint_time_s(cfg: Path) -> float | None:
+    """The simulated time a checkpoint cfg restarts from: its ``sim_start_time=`` line, or None."""
+    for raw in cfg.read_text(errors="replace").splitlines():
+        line = raw.strip()
+        if line.startswith("sim_start_time="):
+            try:
+                return float(line.split("=", 1)[1])
+            except ValueError:
+                return None
+    return None
+
+
+def _unused_aside_path(path: Path, suffix: str) -> Path:
+    """``path`` with ``suffix`` appended, numbered ``-2``, ``-3`` ... until no such path exists.
+
+    ``Path.rename`` onto an existing name replaces it silently on POSIX, so a second set-aside in the
+    same minute would destroy the first one's data.
+    """
+    candidate = path.with_name(path.name + suffix)
+    n = 2
+    while candidate.exists():
+        candidate = path.with_name(f"{path.name}{suffix}-{n}")
+        n += 1
+    return candidate
+
+
+#: The text both known PMIx ``gds/shmem2`` startup failures print, and the one the detector below matches:
+#: ``PMIX_ERR_FILE_OPEN_FAILURE in file gds_shmem2.c at line ...`` (a job-private ``/tmp`` the store's backing
+#: file cannot be opened in) and ``OUT-OF-RESOURCE in file gds_shmem2.c at line ...`` (a segment that cannot
+#: allocate). The toolkit matches on the text rather than on a return code: a failed MPI launch exits with a
+#: generic nonzero status that says nothing about which component failed.
+PMIX_GDS_FAILURE_TEXT = "in file gds_shmem2.c"
+
+
+def omp_thread_count(cfg_analysis) -> int:
+    """The OpenMP thread count a run launches with, by run mode (1.h.2, DR-36).
+
+    ``openmp``, ``hybrid`` and ``gpu`` runs use ``n_omp_threads``; ``serial`` and ``mpi`` runs use 1. The launch
+    environment (``OMP_NUM_THREADS``) and the ``swmm_threads`` check (V24) both call this one function, so the
+    two cannot disagree about what a run mode allows.
+    """
+    if cfg_analysis.run_mode in ("openmp", "hybrid", "gpu"):
+        return int(cfg_analysis.n_omp_threads or 1)
+    return 1
+
+
+def triton_launch_env(cfg_analysis, cfg_hpc_system, run_mode: str, *, cray: bool = False) -> tuple[dict, dict]:
+    """The environment the TRITON launch adds for the TRITON settings that are config fields.
+
+    Returns ``(env, settings)``: ``env`` maps each exported variable to its value (a field left at its default
+    exports nothing, except the MPI NIC policy, which keeps the toolkit's BLOCK for MPI and hybrid runs), and
+    ``settings`` is the cfg-side record. A GPU-aware MPI on a run that uses no GPU is refused earlier, when the two
+    configs are validated (``validation.validate_analysis_config``). A run with no HPC system config (a local run)
+    launches as one whose HPC config holds its defaults: no machine variable is exported.
+    """
+    env: dict[str, str] = {}
+    if cfg_hpc_system is None:
+        gpu_aware_mpi, nic, hsa_xnack, cuda_managed_force_device_alloc, pmix_gds = False, None, None, None, None
+    else:
+        gpu_aware_mpi = cfg_hpc_system.gpu_aware_mpi
+        nic = cfg_hpc_system.mpich_ofi_nic_policy
+        hsa_xnack = cfg_hpc_system.hsa_xnack
+        cuda_managed_force_device_alloc = cfg_hpc_system.cuda_managed_force_device_alloc
+        pmix_gds = cfg_hpc_system.pmix_gds
+    if gpu_aware_mpi and cray:
+        env["MPICH_GPU_SUPPORT_ENABLED"] = "1"
+    if nic is not None:
+        env["MPICH_OFI_NIC_POLICY"] = nic
+    elif run_mode in ("mpi", "hybrid"):
+        env["MPICH_OFI_NIC_POLICY"] = "BLOCK"
+    for name, value in (
+        ("HSA_XNACK", hsa_xnack),
+        ("CUDA_MANAGED_FORCE_DEVICE_ALLOC", cuda_managed_force_device_alloc),
+    ):
+        if value is not None:
+            env[name] = "1" if value else "0"
+    if pmix_gds is not None:
+        env["PMIX_MCA_gds"] = pmix_gds
+    for name, flag in (
+        ("KOKKOS_PRINT_CONFIGURATION", cfg_analysis.TRITON_kokkos_print_configuration),
+        ("KOKKOS_DISABLE_WARNINGS", cfg_analysis.TRITON_kokkos_disable_warnings),
+        ("KOKKOS_TUNE_INTERNALS", cfg_analysis.TRITON_kokkos_tune_internals),
+    ):
+        if flag:
+            env[name] = "1"
+    for name, value in (
+        ("KOKKOS_TOOLS_LIBS", cfg_analysis.TRITON_kokkos_tools_libs),
+        ("KOKKOS_TOOLS_ARGS", cfg_analysis.TRITON_kokkos_tools_args),
+    ):
+        if value is not None:
+            env[name] = value
+    env.update(cfg_analysis.TRITON_extra_env)
+    return env, triton_cfg_settings(cfg_analysis, cfg_hpc_system)
+
+
+def _pmix_cause(matched_line: str) -> str:
+    """The cause sentence for the matched ``gds/shmem2`` failure line, naming only what that line shows."""
+    if "PMIX_ERR_FILE_OPEN_FAILURE" in matched_line:
+        return (
+            "PMIx could not open the backing file of its shared-memory data store (gds/shmem2), which\n"
+            "         happens on a cluster whose job-private /tmp holds no file it can open."
+        )
+    if "OUT-OF-RESOURCE" in matched_line:
+        return (
+            "PMIx could not allocate the shared-memory segment of its data store (gds/shmem2),\n"
+            "         which the matched line reports as OUT-OF-RESOURCE."
+        )
+    return "PMIx could not start its shared-memory data store (gds/shmem2), as the matched line reports."
 
 
 class PMIxSharedMemoryError(SimulationError):
-    """A solver launch failed because PMIx's ``gds/shmem2`` store could not allocate.
+    """A solver launch failed because PMIx's ``gds/shmem2`` store could not start.
 
     Raised by ``raise_if_pmix_gds_failure`` when a failed solver's log carries
-    ``PMIX_GDS_FAILURE_TEXT``. The toolkit does not set ``PMIX_MCA_gds`` itself: no recorded
-    hhemt run has hit this failure, so the export would be an unmeasured change to every MPI
-    launch. The remedy is the user's to apply, and the message names it.
+    ``PMIX_GDS_FAILURE_TEXT``. Rivanna has hit the ``PMIX_ERR_FILE_OPEN_FAILURE`` form: a job-private ``/tmp``
+    leaves the store's backing file unopenable, and the ranks die at startup. The ``OUT-OF-RESOURCE`` form
+    is a segment that cannot allocate. The message states the cause the matched line shows and no other.
+    The toolkit exports ``PMIX_MCA_gds=hash`` only when the HPC system config sets ``pmix_gds: hash``, so a
+    profile that omits the field launches unchanged and meets this error. The message names the log, the
+    matched line, the cause and the edit that fixes it.
+
+    Attributes
+    ----------
+    matched_line : str
+        The solver-log line that carried ``PMIX_GDS_FAILURE_TEXT``, stripped.
     """
 
-    def __init__(self, event_iloc: int, model_type: str, logfile: Path | None = None):
+    def __init__(self, event_iloc: int, model_type: str, logfile: Path | None, matched_line: str):
         super().__init__(event_iloc, model_type, logfile)
+        self.matched_line = matched_line
         self.args = (
             f"{self.args[0]}\n"
-            "  Cause: PMIx could not allocate its shared-memory data store (gds/shmem2), and the\n"
-            f"         solver log says so ('{PMIX_GDS_FAILURE_TEXT}').\n"
-            "  Remedy: export PMIX_MCA_gds=hash in the job environment and rerun, or raise\n"
-            "          PMIX_MCA_gds_shmem2_segment_size_multiplier. See\n"
-            "          docs/how-to/diagnosing-a-failed-run.md, 'The solver log names gds/shmem2'.",
+            f"  Matched log line: {matched_line}\n"
+            f"  Cause: {_pmix_cause(matched_line)}\n"
+            "  Fix: add 'pmix_gds: hash' to the HPC system config passed as --hpc-system-config, then rerun.\n"
+            "       'hash' makes PMIx use a store that needs no shared-memory file or segment. The\n"
+            "       analysis must pin a toolkit that contains the pmix_gds field (set hhemt_sha to a\n"
+            "       commit that reads it); an older toolkit rejects the key as unknown.\n"
+            "  See: docs/how-to/diagnosing-a-failed-run.md, 'The solver log names gds/shmem2'.",
         )
 
 
@@ -481,14 +700,15 @@ def raise_if_pmix_gds_failure(logfile: Path | None, *, event_iloc: int, model_ty
     Call it for a solver that already failed. It returns silently when the log is missing,
     unreadable or free of the text, so a failure with any other cause keeps its own handling.
     The log is streamed line by line and the scan stops at the first match, because a solver
-    log can be large.
+    log can be large. The error carries that matched line.
     """
     if logfile is None or not logfile.is_file():
         return
     try:
         with open(logfile, errors="replace") as handle:
-            if any(PMIX_GDS_FAILURE_TEXT in line for line in handle):
-                raise PMIxSharedMemoryError(event_iloc, model_type, logfile)
+            for line in handle:
+                if PMIX_GDS_FAILURE_TEXT in line:
+                    raise PMIxSharedMemoryError(event_iloc, model_type, logfile, line.strip())
     except OSError:
         return
 
@@ -942,7 +1162,19 @@ class TRITONSWMM_run:
     ) -> Path | None:
         """Find latest hotstart CFG file for resuming incomplete TRITON/TRITON-SWMM simulation.
 
-        Returns None if no hotstart files found (simulation never started or CFGs cleared).
+        Returns None if no hotstart files found (simulation never started or CFGs cleared), and for a
+        coupled run also when its exchange-replay side-file covers no checkpoint (the next launch then
+        starts clean).
+
+        For ``tritonswmm`` the picker reads the exchange-replay side-file's coverage
+        (``exchange_replay_coverage_s``) and walks the complete checkpoints newest first, returning the
+        first the solver would accept: the first whose ``sim_start_time`` ``t`` satisfies
+        ``t <= coverage + 1e-6``. That tolerance is the solver's own ``EPS`` in ``swmm_triton.h``; its
+        acceptance rule is the negation of the refusal ``cum < up_to_time - EPS``, so the tolerance is
+        copied and not chosen. A cfg whose ``sim_start_time`` cannot be read is not provably uncovered
+        and is accepted, as the refusal fallback does. Where coverage is unknown (``None``: no
+        side-file, or one in a layout this toolkit does not read, or more than one side-file) and for
+        ``triton`` the newest complete cfg is returned, whatever a side-file holds.
 
         Parameters
         ----------
@@ -952,12 +1184,23 @@ class TRITONSWMM_run:
         Returns
         -------
         Path | None
-            Path to latest complete CFG checkpoint, or None if not available
+            Path to the newest complete CFG checkpoint the side-file covers, or None if not available
         """
         complete = self._complete_hotstart_cfgs(model_type)
         if not complete:
             return None
-        return complete[-1][1]
+        if model_type != "tritonswmm":
+            return complete[-1][1]
+        out_dir = self._scenario.scen_paths.out_tritonswmm
+        side_files = sorted(out_dir.glob("**/swmm/*_exchange_replay.bin")) if out_dir is not None else []
+        coverage_s = exchange_replay_coverage_s(side_files[0]) if len(side_files) == 1 else None
+        if coverage_s is None:
+            return complete[-1][1]
+        for _, cfg in reversed(complete):
+            t = _checkpoint_time_s(cfg)
+            if t is None or t <= coverage_s + _EXCHANGE_REPLAY_EPS_S:
+                return cfg
+        return None
 
     def _complete_hotstart_cfgs(self, model_type: Literal["triton", "tritonswmm"]) -> list[tuple[int, Path]]:
         """Every COMPLETE ``config_NNNN.cfg`` checkpoint, as ``(reporting_step, path)`` oldest first.
@@ -1202,6 +1445,133 @@ class TRITONSWMM_run:
         # the analysis scope once PER cfg file inside this loop.
         delete_and_account(to_remove, scope_dir=scenario_dir, scope="scenario")
         return len(to_remove)
+
+    def fall_back_from_exchange_replay_refusal(
+        self,
+        model_logfile: Path,
+        *,
+        resumed_step: int,
+        model_type: Literal["triton", "tritonswmm", "swmm"] = "tritonswmm",
+        stamp: str | None = None,
+    ) -> ExchangeReplayFallback | None:
+        """Repair the checkpoint tree after the solver refused a resume over a short exchange-replay side-file.
+
+        THE PROBLEM. A coupled simulation killed at its wall limit or by a node loss can leave a
+        checkpoint ``config_N.cfg`` whose exchange-replay side-file stops short of it. A resume
+        launched at N then makes the solver abort with ``Exchange-replay side-file is incomplete for
+        this checkpoint: reached t=X s but checkpoint_id requires Y s``. The resume picker reads the
+        side-file's own coverage before it launches (``exchange_replay_coverage_s``) and skips every
+        checkpoint it does not cover, so this refusal reaches the log only for a side-file whose bytes
+        and the solver's verdict disagree, or one in a layout the picker does not read (it then picks
+        the newest complete cfg whatever the side-file holds and every retry repeats the abort until
+        the failure budget is spent). This method is the backstop for those cases. The refusal is the
+        solver's and is not changed; this is the toolkit's side of it.
+
+        THE RULE, applied to the model log of a resume that just ran (the log is opened ``"w"`` on
+        every exec, so its text is this attempt's alone):
+
+        - Not this refusal, a launch that did not resume (``resumed_step`` 0), a model without the
+          side-file (anything but ``tritonswmm``), or an unreadable log: return None and touch nothing.
+        - Otherwise the side-file reaches ``X``. A checkpoint is UNCOVERED when its ``sim_start_time=``
+          is past ``X`` (the solver prints ``X`` to six significant digits, so the comparison allows
+          half a unit of the sixth), and the cfg the refused launch used is uncovered whatever its
+          time says. Checkpoint times rise with the step, so everything from the lowest uncovered step
+          up is set aside by renaming ``config_N.cfg`` to ``config_N.cfg.stale-resume-{HHMM}``; the
+          picker's ``*.cfg`` glob no longer sees them and the next attempt resumes from the newest
+          covered checkpoint.
+        - When no checkpoint is covered, the whole ``out_tritonswmm`` directory is renamed to
+          ``out_tritonswmm.stale-resume-{HHMM}`` and an empty one is created in its place (the
+          scenario constructor makes the same empty directory), so the next attempt starts at step 0.
+
+        Nothing is deleted. A name already taken, by a repair earlier in the same minute, gets a
+        ``-2``, ``-3`` ... tail rather than being overwritten.
+
+        Deliberately NOT done here: the SWMM state snapshots (``*_state_cp{K}.snapshot``) of the set-aside
+        checkpoints are left in place, because the deterministic solver rewrites the same state when the resumed
+        run reaches them again and ``_pick_resume_cfg_past_unusable_snapshot`` already leaves snapshots above its
+        step-back target; the cfg files are not rewritten, the side-file is not read, and
+        the retry is not launched in-process. The caller returns the attempt as failed as it always
+        did, so the failure budget counts it as it counted it before and the existing retry re-launches
+        from the repaired tree. Not established: that one refusal is the only repair a tree needs.
+        A checkpoint inside the rounding of ``X`` that the solver in fact rejects is caught by the
+        refusal of the next attempt, which sets it aside in turn; each round removes at least the
+        cfg it resumed from, so the sequence ends.
+        """
+        if model_type != "tritonswmm" or resumed_step <= 0:
+            return None
+        try:
+            text = Path(model_logfile).read_text(errors="replace")
+        except OSError:
+            return None
+        parsed = parse_exchange_replay_refusal(text)
+        if parsed is None:
+            return None
+        reached_s, required_s = parsed
+
+        cfg_dir = self._hotstart_cfg_dir(model_type)
+        out_dir = self._scenario.scen_paths.out_tritonswmm
+        if cfg_dir is None or out_dir is None or not cfg_dir.is_dir():
+            return None
+
+        suffix = f".stale-resume-{stamp or time.strftime('%H%M')}"
+        tolerance_s = max(1e-6, 0.5 * 10 ** (math.floor(math.log10(reached_s)) - 5)) if reached_s > 0 else 1e-6
+        checkpoints: list[tuple[int, Path, float | None]] = []
+        for f_cfg in cfg_dir.glob("*.cfg"):
+            try:
+                step = return_the_reporting_step_from_a_cfg(f_cfg)
+            except (ValueError, IndexError):
+                continue  # unparseable name: leave it alone rather than guess
+            checkpoints.append((step, f_cfg, _checkpoint_time_s(f_cfg)))
+        checkpoints.sort(key=lambda c: c[0])
+
+        first_uncovered = min(
+            [resumed_step, *(step for step, _, t in checkpoints if t is not None and t > reached_s + tolerance_s)]
+        )
+        covered = [c for c in checkpoints if c[0] < first_uncovered]
+        uncovered = [c for c in checkpoints if c[0] >= first_uncovered]
+        times = f"the side-file reaches t={reached_s:.10g} s but the checkpoint requires t={required_s:.10g} s"
+
+        if covered:
+            renamed = []
+            for _, f_cfg, _ in uncovered:
+                aside = _unused_aside_path(f_cfg, suffix)
+                f_cfg.rename(aside)
+                renamed.append(aside)
+            chosen_step, _, chosen_t = covered[-1]
+            at = f" (t={chosen_t:.10g} s)" if chosen_t is not None else ""
+            return ExchangeReplayFallback(
+                action="stepped_back",
+                reached_s=reached_s,
+                required_s=required_s,
+                resumed_step=resumed_step,
+                chosen_step=chosen_step,
+                renamed=tuple(renamed),
+                aside_dir=None,
+                message=(
+                    f"Exchange-replay side-file refusal resuming from checkpoint {resumed_step}: {times}. "
+                    f"Set aside {len(renamed)} checkpoint cfg(s) the side-file does not cover "
+                    f"({', '.join(c[1].name for c in uncovered)}, renamed with the {suffix} suffix); "
+                    f"the next resume starts from checkpoint {chosen_step}{at}, the newest it covers."
+                ),
+            )
+
+        aside_dir = _unused_aside_path(out_dir, suffix)
+        out_dir.rename(aside_dir)
+        out_dir.mkdir()
+        return ExchangeReplayFallback(
+            action="fresh_start",
+            reached_s=reached_s,
+            required_s=required_s,
+            resumed_step=resumed_step,
+            chosen_step=None,
+            renamed=(),
+            aside_dir=aside_dir,
+            message=(
+                f"Exchange-replay side-file refusal resuming from checkpoint {resumed_step}: {times}, and no "
+                f"checkpoint is covered. Renamed {out_dir.name} to {aside_dir.name}; the next attempt starts "
+                "fresh from step 0."
+            ),
+        )
 
     def wait_with_deterministic_checkpoint_kill(
         self,
@@ -1602,7 +1972,7 @@ class TRITONSWMM_run:
         # OpenMP configuration
         # ----------------------------
         if run_mode in ("openmp", "hybrid"):
-            env["OMP_NUM_THREADS"] = str(n_omp_threads)
+            env["OMP_NUM_THREADS"] = str(omp_thread_count(self._analysis.cfg_analysis))
             env["OMP_PROC_BIND"] = "true"
             env["OMP_PLACES"] = "cores"
         else:
@@ -1649,9 +2019,24 @@ class TRITONSWMM_run:
                 gpu_list = ",".join(str(i) for i in range(n_gpus))  # type: ignore
                 env["HIP_VISIBLE_DEVICES"] = gpu_list
                 env["CUDA_VISIBLE_DEVICES"] = gpu_list
-            env["OMP_NUM_THREADS"] = str(n_omp_threads)  # optional: threads per GPU
+            env["OMP_NUM_THREADS"] = str(omp_thread_count(self._analysis.cfg_analysis))  # threads per GPU
             env["OMP_PROC_BIND"] = "true"
             env["OMP_PLACES"] = "cores"
+        # ----------------------------
+        # TRITON settings that are config fields
+        # ----------------------------
+        if model_type != "swmm":
+            _triton_env, _launch_settings = triton_launch_env(
+                self._analysis.cfg_analysis,
+                self._analysis.cfg_hpc_system,
+                run_mode,
+                cray=bool(cspec is not None and cspec.cray_mpich_abi_module),
+            )
+            env.update(_triton_env)
+            self._scenario.get_log(model_type).triton_launch_settings.set(
+                {"cfg": _launch_settings, "env": dict(_triton_env)}
+            )
+
         # ----------------------------
         # Build command
         # ----------------------------

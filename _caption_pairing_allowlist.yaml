@@ -390,7 +390,14 @@ unpaired_allowlist:
       exemption expires on the next change to this renderer.
   - renderer: errors_and_warnings
     caption: src/hhemt/report_templates/captions/errors_and_warnings.rst
-    renderer_sha256: 9416c1b58049f211aaa34a9343cd4378577cd2874638de271d6e1d267cde327e
+    renderer_sha256: 2808af30e9f9a088cae81f3c630463075a9fa549a2ebd44ff2b5ce167d581359
+    justification_2026_11_17_coupling_diagnostics: >-
+      Re-read 2026-11-17 against this renderer's diff. The only hunk adds one _CHECK_VOCABULARY row for the
+      aggregate-level check 'coupling diagnostics captured', which validate_analysis now runs. The caption is five
+      lines: it says the page lists the validation results of the checks run once the workflow completed and names
+      the sources; it names no individual check, so the new row falsifies, weakens and leaves ambiguous none of its
+      sentences, and there is no caption edit to make. Digest recorded at the post-change renderer, so this
+      exemption expires on the next change to the renderer.
     justification_2026_11_02_develop_integration: >-
       Merge of origin/develop (fa98781e) into this run: against develop's version of this renderer the merged diff is that one vocabulary entry is added for the consolidated-metadata check.
       Caption RE-READ in full by a reviewer who is not the author and reads true (scratch 2026-11-01_2248_hhemt-specialist_build-reviewer.md, Resume Round 8, Part 2).
@@ -1145,7 +1152,15 @@ unpaired_allowlist:
       change to this file rather than on arrival.
   - renderer: system_overview
     caption: src/hhemt/report_templates/captions/system_map.rst
-    renderer_sha256: 60a87a64e9499de9b8b271dc94c9868eb52c9738360489a2be63b644e9bcef40
+    renderer_sha256: be986652391ba65718e8dd233fa328d8d93b8e2a1ce56b289b60003d47f8828d
+    justification_2026_11_20_present_dem_resolution: >-
+      Re-read 2026-11-20 against this renderer's diff (git diff HEAD -- src/hhemt/report_renderers/system_overview.py). The diff adds one helper, _system_holding_present_dem, and makes the renderer read the DEM and Manning's raster of the system whose rasters exist on disk (the master's own pair when it exists, otherwise the finest resolution the run executes), so a sensitivity bundle whose master config names a resolution no row processed no longer fails on a missing file; the Manning's panel title already carried the resolution it draws and now names the resolution actually drawn. The caption was read in full. It names the TRITON DEM and Manning's n panels, the color-range and over-color treatment and the CRS from system_config.crs.horizontal_epsg, and names no resolution, so no clause is falsified, weakened or left ambiguous and there is no caption edit to make. Digest recorded at the post-change renderer content, so this exemption expires on the next change to the renderer.
+    justification_2026_11_17_shared_dummy_helper: >-
+      Re-read 2026-11-17 against this renderer's diff since the last stamp (git diff HEAD -- src/hhemt/report_renderers/system_overview.py). The diff deletes the renderer's own _without_injected_dummy_chain and imports the same function from swmm_runnable (without_injected_dummy_chain), so the DEM-resolution table can share it; the function body is unchanged and the nine call sites are unchanged, and the DUMMY_NODE_PREFIX import this file no longer needs is removed. The caption was read in full again: it names the TRITON DEM and Manning's n panels, the color-range and over-color treatment and the CRS, and names no junction, outfall, conduit or node. No displayed text moved, no clause is falsified, weakened or left ambiguous, and there is no caption edit to make. Digest recorded at the post-change renderer content, so this exemption expires on the next change to the renderer.
+    justification_2026_11_17_dummy_chain: >-
+      Re-read 2026-11-17 against this renderer's diff (git diff HEAD -- src/hhemt/report_renderers/system_overview.py). The diff adds one helper, _without_injected_dummy_chain, and applies it where the hydraulics panel takes its junction, outfall and conduit frames (the matplotlib panel, the Plotly panel and the panel element counts); it drops the rows whose name starts with DUMMY_NODE_PREFIX, the solver scaffold the toolkit injects into a derived model that couples no outfall and that has no coordinates, and it adds one import line. The caption was read in full. It names the TRITON DEM and Manning's n panels, the color-range and over-color treatment and the CRS from system_config.crs.horizontal_epsg, and names no junction, outfall, conduit or node. For a model without the injected chain the helper returns the frames unchanged, so no displayed text moved; for a model with it the renderer used to raise KeyError and now draws the real nodes. No clause is falsified, weakened or left ambiguous and there is no caption edit to make. Digest recorded at the post-change renderer content, so this exemption expires on the next change to the renderer.
+    justification_2026_11_15_boundary_names: >-
+      Re-read 2026-11-15 against this renderer's diff. The diff changes the config attributes the renderer reads for the boundary line, the provenance value and the boundary legend and tooltip text. The caption (read in full) names the TRITON DEM and Manning's n panels, the color-range and over-color treatment and the CRS, and names no boundary legend, so no clause is falsified, weakened or left ambiguous and there is no caption edit to make. Digest recorded at the post-change renderer content, so this exemption expires on the next change to the renderer.
     justification_2026_11_09_1e3_removed_scenarios_system_overview: >-
       (Includes the later hunk that reaches the member enumeration through the helper all_members_for_reading_of and one import line; no displayed text moved.) Re-read 2026-11-09 against this renderer's diff (git diff HEAD -- src/hhemt/report_renderers/system_overview.py, 35 lines). The hunks make the member enumeration cover removed members and add a fallback in the INP resolver: when no scenario directory holds a prepared SWMM input, the renderer reads the copies the directory removal kept beside the records. The caption was read in full. It names the TRITON DEM and Manning's n panels, the color-range and over-color treatment, and the CRS from system_config.crs.horizontal_epsg; it makes no claim about which file a SWMM panel's input comes from, and the panels drawn are the same, so no clause is falsified, weakened or left ambiguous and there is no caption edit to make. PAIRING discharge on a re-read; the digest expires on the next change to this renderer.
     justification_2026_11_04_develop_merge: >-
@@ -1302,7 +1317,11 @@ unpaired_allowlist:
 
   - renderer: per_sim_peak_flood_depth
     caption: src/hhemt/report_templates/captions/per_sim_peak_flood_depth.rst
-    renderer_sha256: 1effb1547cad8dff7f58c9f7981091c75844de536b4b968490ecdf6a4f03f1c9
+    renderer_sha256: 72e14b0ba45259ff7fbb0925f5058887c7f1c701c892dbffc1cbcd609114e28e
+    justification_2026_11_15_per_outfall_levels: >-
+      Re-read 2026-11-15 against this renderer's diff. The diff changes which config fields the renderer reads for the boundary water level and plots the level in meters, one line per weather variable of the outfall map; no panel, label or unit of the figure moves. The caption (read in full) names the Flood Drivers panel with its boundary-condition water level and names no attribute, so no clause is falsified, weakened or left ambiguous and there is no caption edit to make. Digest recorded at the post-change renderer content, so this exemption expires on the next change to the renderer.
+    justification_2026_11_15_boundary_names: >-
+      Re-read 2026-11-15 against this renderer's diff. The diff changes the two config attributes the renderer reads for the boundary water-level units; no plotted quantity, panel, label or unit moves. The caption (read in full) describes peak flood depth, water surface elevation, the watershed clip and the Flood Drivers panel with its boundary-condition water level, and names no attribute, so no clause is falsified, weakened or left ambiguous and there is no caption edit to make. Digest recorded at the post-change renderer content, so this exemption expires on the next change to the renderer.
     justification_2026_10_18: >-
       Re-read 2026-10-18 (general watershed wording). Two caption sentences were
       false of this renderer and were rewritten: the per-cell maximum is taken by the
@@ -1602,7 +1621,11 @@ unpaired_allowlist:
       renderer.
   - renderer: per_sim_conduit_flow
     caption: src/hhemt/report_templates/captions/per_sim_conduit_flow.rst
-    renderer_sha256: b3dbe7ea36acbb260ff8c10bcf428e5d81f8ddd5a0cbfd49d1011e818b2c1057
+    renderer_sha256: 34cb09dbf112b2c3d4a1ed05afd1835601325db17f86dcb4c74600411ad3dd6a
+    justification_2026_11_15_per_outfall_levels: >-
+      Re-read 2026-11-15 against this renderer's diff. The diff changes which config fields the renderer reads for the boundary water level and plots the level in meters, one line per weather variable of the outfall map; no panel, label or unit of the figure moves. The caption (read in full) names the Flood Drivers panel with its boundary-condition water level and names no attribute, so no clause is falsified, weakened or left ambiguous and there is no caption edit to make. Digest recorded at the post-change renderer content, so this exemption expires on the next change to the renderer.
+    justification_2026_11_15_boundary_names: >-
+      Re-read 2026-11-15 against this renderer's diff. The diff changes the two config attributes the renderer reads for the boundary water-level units; no plotted quantity, panel, label or unit moves. The caption (read in full) names the max / full flow and peak flow panels, the watershed overlay and the Flood Drivers panel with its boundary-condition water level, and names no attribute, so no clause is falsified, weakened or left ambiguous and there is no caption edit to make. Digest recorded at the post-change renderer content, so this exemption expires on the next change to the renderer.
     justification_2026_11_10_chunk_1e10: >-
       Re-read 2026-11-10 against this renderer's diff. The diff adds `event_hydraulics_inp`, which answers the conduit geometry file for a removed scenario from the .inp kept beside the removal records and for a live scenario exactly as before, and drops the two run-object constructions that raised for a removed scenario. The caption (read in full) describes the max/full-flow and peak-flow panels, colormaps and bounds, the watershed overlay and the Flood Drivers panel; it names no source of the geometry file, and every analysis shares one network, so what the figure shows is unchanged. No clause is falsified, weakened or left ambiguous, so there is no caption edit to make. Digest recorded at the post-change renderer content.
     justification_2026_11_02_develop_merge: >-

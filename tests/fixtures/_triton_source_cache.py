@@ -52,7 +52,39 @@ from hhemt.cache import paths as cache_paths
 #: Never record one without the other — record TRITON_SOURCE_DESCRIPTOR.
 TRITON_GIT_URL = "https://github.com/lassiterdc/triton.git"
 
-#: The fork's `main` (github.com/lassiterdc/triton.git), at "fix(swmm): refuse SWMM file paths
+#: THE LIVE PIN: the head of `develop` on the fork, `deefa6e6` (the solver carrying the per-step coupling
+#: captures, the per-node manhole table and the coupling interval and lag), read 2026-11-16 with
+#: `git ls-remote https://github.com/lassiterdc/triton.git refs/heads/develop`, which `TRITON_GIT_URL` above names.
+#: It descends from ORNL's `triton-swmm` head `faba2232` (`git merge-base faba2232 deefa6e6` -> `faba2232`; `git
+#: rev-list --count faba2232..deefa6e6` -> 10), so the same URL serves both. The move FROM `faba2232` changes 12
+#: files under `src` and `external` (`git diff --stat faba2232 deefa6e6 -- src external`) and adds test and
+#: documentation files elsewhere; `git ls-tree` returns the same `external/kokkos` (dc1bf738) and
+#: `external/yaml-cpp` (a83cd315) gitlinks at both, and the `external/swmm` tree moves (6c5a47f9 -> aea4b7a4), as
+#: its solver changes live inside it. Every new cfg key defaults off or inert, so a default-config run builds and
+#: behaves as at `faba2232`; what is owed is one rebuild of the tier's TRITON build cache on Rivanna.
+#: THIS MOVE OWES A REGISTRATION AND MAKES IT: `model_defects.SHA_TRITON_CUSTOM_DIAGNOSTICS_PIN` is a
+#: `known_absent_in` member of every `REGISTRY` entry and a member of the three sets in `scenario.py`.
+#: THE PREVIOUS PIN, `faba2232`, remains registered (`model_defects.SHA_ORNL_COUPLING_DECLARATION_PIN`) and
+#: remains a member of those sets, because recorded runs name it; it is also the baseline the solver's
+#: neutrality suite compares against.
+#: THE PRECEDING MOVE'S RECORD, RETAINED AND NO LONGER LIVE (bb13ea28 -> faba2232). Its `NO REGISTRATION IS OWED`
+#: sentence describes that move only.
+#: ORNL's `triton-swmm` head `faba2232` (DR-37, package 1j: the tier builds the solver the toolkit is
+#: pinned to elsewhere, `model_defects.SHA_ORNL_COUPLING_DECLARATION_PIN`). The sha is served by
+#: `TRITON_GIT_URL` above: GitHub's compare of `lassiterdc/triton` `faba2232...main` reports `ahead`
+#: with `behind_by` 0, so `faba2232` is an ancestor of the fork's `main`. The move FROM `bb13ea28` is a
+#: change of tests and ignore rules only, measured 2026-11-15 in a depth-1 fetch of both commits from that
+#: URL: `git diff --stat bb13ea28 faba2232 -- src external/swmm/src` -> empty;
+#: `git diff --stat bb13ea28 faba2232 -- . ':!test'` -> `.gitignore` alone (7 deletions); and
+#: `git ls-tree` returns the same `external/kokkos` (dc1bf738), `external/yaml-cpp` (a83cd315) and
+#: `external/swmm` tree (6c5a47f9) at both. Solver behaviour and the synthetic goldens therefore do not
+#: change, and what is owed is one rebuild of the tier's TRITON build cache on Rivanna. NO REGISTRATION IS
+#: OWED BY THIS MOVE: `faba2232` is already a `known_absent_in` member of every `REGISTRY` entry
+#: (`tests/test_triton_pin_faba2232.py`) and a member of the three sets in `scenario.py`.
+#: THE PREVIOUS PIN, `bb13ea28`, remains registered (`SHA_MAIN_SWMM_PATH_REFUSAL_PIN`) and remains a
+#: member of those sets, because recorded runs name it.
+#: THE PRECEDING MOVE'S RECORD, RETAINED AND NO LONGER LIVE (bd18215 -> bb13ea28). The fork's `main`
+#: (github.com/lassiterdc/triton.git), at "fix(swmm): refuse SWMM file paths
 #: longer than MAXFNAME before swmm_open" (`bb13ea28`; `git merge-base --is-ancestor bd18215
 #: bb13ea28` -> rc 0, a plain FORWARD move of two commits on one lineage). `git diff --stat
 #: bd18215 bb13ea28` -> 2 files: `external/swmm/src/solver/massbal.c` (7a59d18, the flooding-debug
@@ -60,7 +92,7 @@ TRITON_GIT_URL = "https://github.com/lassiterdc/triton.git"
 #: an input, report or binary-output path over 259 characters before swmm_open). The snapshot is
 #: unchanged (`git diff bd18215 bb13ea28 -- external/swmm/src/solver/snapshot.c` -> empty;
 #: SNAPSHOT_VERSION 7 at both), so a resume across the two pins is not refused, and
-#: `scenario.SWMM_QUALITY_SNAPSHOT_SHAS` lists this pin beside bd18215. The vendored SWMM is still
+#: `scenario.SWMM_QUALITY_SNAPSHOT_SHAS` lists that pin beside bd18215. The vendored SWMM is still
 #: `VERSION 5.2.3`. THE PREVIOUS PIN, bd18215 ("carry water-quality state across a snapshot
 #: resume"), remains registered and remains a member of that set.
 #: THE PRECEDING MOVE'S RECORD, RETAINED AND NO LONGER LIVE (320b3313 -> a146fb6, the pin
@@ -109,7 +141,8 @@ TRITON_GIT_URL = "https://github.com/lassiterdc/triton.git"
 #: every `REGISTRY` entry's `known_absent_in` set reds with `pin-indeterminate`, and a commit
 #: that adds the sha without moving this constant leaves the guard asserting the OLD pin.
 #: Neither half is independently green.
-#: Measured 2026-10-26 against this pin, not inherited:
+#: Measured 2026-10-26 against the PREVIOUS pin `bb13ea28`, retained as the method's record (the probes
+#: for `faba2232` are in `model_defects.SHA_ORNL_COUPLING_DECLARATION_PIN`'s comment):
 #:   * `git merge-base --is-ancestor a38338b0 bb13ea28` -> rc 0
 #:   * `git merge-base --is-ancestor 3a832f7d bb13ea28` -> rc 0
 #:   * `git merge-base --is-ancestor 9db367dd bb13ea28` -> rc 0
@@ -131,8 +164,9 @@ TRITON_GIT_URL = "https://github.com/lassiterdc/triton.git"
 #: IMPORTS both constants rather than restating them, so that coupling is satisfied by
 #: construction and this is ONE edit in THIS file -- but it is NOT one edit in the tree. The
 #: deciding command is a tracked literal census over the FULL 40-character sha,
-#: `grep -rlF {sha} tests src`. At this pin it puts the live sha in six files; the five
-#: besides this one are:
+#: `grep -rlF {sha} tests src`. At the previous pin `bb13ea28` it put the live sha in six files; the five
+#: besides this one are listed next, and the move to `faba2232` edited the three TEST literals among them
+#: (the registry and set members for `faba2232` already existed):
 #:   * `src/hhemt/model_defects.py` (ADD beside, do not move);
 #:   * `src/hhemt/scenario.py::SWMM_QUALITY_SNAPSHOT_SHAS`, the set A3 and A2 key on, which is
 #:     NOT covered by the live-pin guard, so a later pin that carries the fix is added there by hand;
@@ -142,9 +176,13 @@ TRITON_GIT_URL = "https://github.com/lassiterdc/triton.git"
 #:   * `tests/test_wp2b_resume_mechanism_review.py::_SHA_CURRENT_PIN`, asserted
 #:     `== TRITON_PIN`, so a miss is also a LOUD red;
 #:   * `tests/test_known_solver_defects.py::_PIN`.
+#: The move from `faba2232` to `deefa6e6` edited the same three TEST literals, ADDED a member beside the others in
+#: `src/hhemt/model_defects.py` and in each of the three `scenario.py` sets (a new sha is a new member, never a
+#: moved one), and re-pointed the two lines of `test_data/norfolk_coastal_flooding/template_system_config.yaml`
+#: that name the clone URL and the branch key.
 #: A short-prefix search also matches docstrings that merely mention the pin, which are not
 #: coupled literals a move must update.
-TRITON_PIN = "bb13ea28603d50879f8d85cd041c17f440fbdb2b"
+TRITON_PIN = "deefa6e6fcb26184a60eb8242dc82dcc3cab9618"
 
 #: The ONE form every version RECORD prints, so a URL cannot be omitted beside a pin.
 #: Consumed by `model_version_lines()` and by the estate's per-chunk provenance stamp.

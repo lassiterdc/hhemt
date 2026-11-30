@@ -507,7 +507,8 @@ def test_the_masters_reprocess_delete_keeps_every_member_timeseries_branch_and_t
     unified = tmp_path / "sensitivity_datatree.zarr"
     write_datatree_zarr(xr.DataTree.from_dict({"/": xr.Dataset(attrs={"a": 1})}), unified)
     series_before = _digest(master.store / "member_1" / SERIES)
-    assert zarr_root_attrs(master.store).get("consolidation_version") == 4
+    stamped = zarr_root_attrs(master.store).get("consolidation_version")
+    assert stamped == pa.TRITONSWMM_analysis_post_processing.CONSOLIDATION_VERSION
     assert delete_reprocess_zarr_runner.main(["--analysis-dir", str(tmp_path)]) == 0
     assert not unified.exists()
     assert "consolidation_version" not in zarr_root_attrs(master.store)
@@ -553,7 +554,7 @@ def _members_for(tmp_path: Path, monkeypatch, master_yaml: dict, sweep: dict) ->
 
     monkeypatch.setattr(sa.anlysis, "TRITONSWMM_analysis", fake_analysis)
     master = SimpleNamespace(
-        unique_system_targets=[SimpleNamespace(analysis_ids=["0"], system="sys")],
+        unique_system_targets=[SimpleNamespace(analysis_ids=["0"], system="sys", member_systems={})],
         df_setup=pd.DataFrame({f"analysis.{k}": [v] for k, v in sweep.items()}, index=pd.Index(["0"])),
         member_prefix="member_",
         members_dir=tmp_path / "members",

@@ -15,7 +15,6 @@ multi-target run end to end is not covered by this file.
 import json
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import MagicMock
 
 import pandas as pd
 import pytest
@@ -57,7 +56,7 @@ def _write_row_system_yaml(tmp_path: Path, dst: Path, *, target_dem_resolution: 
     and ``TRITONSWMM_software_directory`` is ``toolkit_owned_output``, so its absence on disk
     is not checked and no build directory has to exist.
     """
-    for rel in ("row_wshed.shp", "row_dem.tif", "row_template.cfg", "row_swmm/hydraulics.inp"):
+    for rel in ("row_wshed.shp", "row_dem.tif", "row_swmm/model.inp"):
         fp = tmp_path / rel
         fp.parent.mkdir(parents=True, exist_ok=True)
         if not fp.exists():
@@ -69,8 +68,7 @@ def _write_row_system_yaml(tmp_path: Path, dst: Path, *, target_dem_resolution: 
         "DEM_fullres": str(tmp_path / "row_dem.tif"),
         "TRITONSWMM_software_directory": str(tmp_path / "software"),
         "TRITONSWMM_git_URL": "https://example.invalid/triton.git",
-        "triton_swmm_configuration_template": str(tmp_path / "row_template.cfg"),
-        "SWMM_hydraulics": str(tmp_path / "row_swmm" / "hydraulics.inp"),
+        "SWMM_model": str(tmp_path / "row_swmm" / "model.inp"),
         "toggle_use_swmm_for_hydrology": False,
         "toggle_use_constant_mannings": True,
         "constant_mannings": 0.03,
@@ -84,12 +82,29 @@ def _write_row_system_yaml(tmp_path: Path, dst: Path, *, target_dem_resolution: 
     return dst
 
 
+def _with_assign_gpu_target(system):
+    """Give a stub primary the ``assign_gpu_target`` interface of ``TRITONSWMM_system``.
+
+    Like the real method it sets ``gpu_hardware``, ``gpu_compilation_backend`` and
+    ``additional_modules``; it carries no ``sys_paths`` because these stubs read none.
+    """
+
+    def assign_gpu_target(gpu_hardware, gpu_compilation_backend, additional_modules):
+        system.gpu_hardware = gpu_hardware
+        system.gpu_compilation_backend = gpu_compilation_backend
+        system.additional_modules = additional_modules
+
+    system.assign_gpu_target = assign_gpu_target
+    return system
+
+
 def _make_stub_system(target_dem_resolution: float, gpu_hardware, gpu_compilation_backend, system_config_yaml: Path):
     """Build a stub TRITONSWMM_system with just the attrs the dedup logic reads."""
     _fields = {
         "target_dem_resolution": target_dem_resolution,
         "gpu_hardware": gpu_hardware,
         "gpu_compilation_backend": gpu_compilation_backend,
+        "TRITONSWMM_extra_c_flags": "",
     }
     cfg_system = SimpleNamespace(**_fields)
     # Faithful model_dump/model_dump_json shim so the YAML write
@@ -99,7 +114,7 @@ def _make_stub_system(target_dem_resolution: float, gpu_hardware, gpu_compilatio
     # over the stub's own fields gives discriminating equality for the short-circuit.
     cfg_system.model_dump = lambda **_kwargs: dict(_fields)
     cfg_system.model_dump_json = lambda **_kwargs: json.dumps(_fields, sort_keys=True)
-    return SimpleNamespace(cfg_system=cfg_system, system_config_yaml=system_config_yaml)
+    return _with_assign_gpu_target(SimpleNamespace(cfg_system=cfg_system, system_config_yaml=system_config_yaml))
 
 
 def _make_member_instance_for_unit_test(monkeypatch, yaml_to_attrs: dict[Path, tuple], tmp_path: Path):
@@ -211,6 +226,11 @@ def test_build_unique_system_targets_dedups_by_compile_tuple(monkeypatch, tmp_pa
     assert collapsed.system_config_yaml.is_file()
 
 
+def _dump_with(dump, name, row_cfg):
+    """A ``model_dump`` stand-in that adds ``name`` with the value ``row_cfg`` carries to the stub's own fields."""
+    return lambda **kwargs: {**dump(), name: row_cfg.model_dump(**kwargs)[name]}
+
+
 def test_build_unique_system_targets_falls_back_to_master_on_null(monkeypatch, tmp_path):
     """A null cell uses the master system's YAML and participates in dedup."""
     master_yaml = (tmp_path / "master_cfg_system.yaml").resolve()
@@ -228,6 +248,11 @@ def test_build_unique_system_targets_falls_back_to_master_on_null(monkeypatch, t
     }
     instance = _make_member_instance_for_unit_test(monkeypatch, yaml_to_attrs, tmp_path)
     instance._system = _make_stub_system(10.0, None, None, master_yaml)
+    # The row's YAML is a real config, so its compile key carries the checkout fields; the stub master carries the same
+    # values, or the two would differ in the key only because the stub omits them.
+    _row_cfg = load_system_config(yaml_d)
+    for _name in ("TRITONSWMM_git_URL", "TRITONSWMM_branch_key", "TRITONSWMM_software_directory"):
+        instance._system.cfg_system.model_dump = _dump_with(instance._system.cfg_system.model_dump, _name, _row_cfg)
 
     df = pd.DataFrame(
         {
@@ -351,50 +376,6 @@ def test_create_members_assigns_system_per_target(monkeypatch, tmp_path):
     assert system_of_member["member_2"] is sys_c
 
 
-def test_compile_and_preprocess_all_targets_iterates_unique_targets():
-    """Calls process_system_level_inputs and compile_TRITON_SWMM once per target."""
-    instance = TRITONSWMM_sensitivity_analysis.__new__(TRITONSWMM_sensitivity_analysis)
-    sys_a = MagicMock()
-    sys_c = MagicMock()
-    instance.unique_system_targets = [
-        _UniqueSystemTarget(0, Path("/fake/A.yaml"), sys_a, ["0", "1"]),
-        _UniqueSystemTarget(1, Path("/fake/C.yaml"), sys_c, ["2"]),
-    ]
-    instance._update_experiment_log = MagicMock()
-
-    instance.compile_and_preprocess_all_targets(
-        overwrite_system_inputs=True,
-        recompile_if_already_done_successfully=False,
-        verbose=False,
-    )
-
-    sys_a.process_system_level_inputs.assert_called_once_with(overwrite_outputs_if_already_created=True, verbose=False)
-    sys_a.compile_TRITON_SWMM.assert_called_once_with(recompile_if_already_done_successfully=False, verbose=False)
-    sys_c.process_system_level_inputs.assert_called_once_with(overwrite_outputs_if_already_created=True, verbose=False)
-    sys_c.compile_TRITON_SWMM.assert_called_once_with(recompile_if_already_done_successfully=False, verbose=False)
-    instance._update_experiment_log.assert_called_once()
-
-
-def test_compile_TRITON_SWMM_for_sensitivity_analysis_iterates_unique_targets():
-    """Invokes compile_TRITON_SWMM on each target's system, not on self._system."""
-    instance = TRITONSWMM_sensitivity_analysis.__new__(TRITONSWMM_sensitivity_analysis)
-    sys_a = MagicMock()
-    sys_c = MagicMock()
-    instance._system = MagicMock()  # must NOT be called
-    instance.unique_system_targets = [
-        _UniqueSystemTarget(0, Path("/fake/A.yaml"), sys_a, ["0", "1"]),
-        _UniqueSystemTarget(1, Path("/fake/C.yaml"), sys_c, ["2"]),
-    ]
-    instance._update_experiment_log = MagicMock()
-
-    instance.compile_TRITON_SWMM_for_sensitivity_analysis(verbose=False, recompile_if_already_done_successfully=True)
-
-    sys_a.compile_TRITON_SWMM.assert_called_once_with(recompile_if_already_done_successfully=True, verbose=False)
-    sys_c.compile_TRITON_SWMM.assert_called_once_with(recompile_if_already_done_successfully=True, verbose=False)
-    instance._system.compile_TRITON_SWMM.assert_not_called()
-    instance._update_experiment_log.assert_called_once()
-
-
 def test_attributes_varied_filters_system_config_yaml():
     """`analysis_independent_vars` excludes `system_config_yaml` defensively.
 
@@ -480,9 +461,7 @@ def _minimal_system_dict(tmp_path: Path) -> dict:
         "system_directory": "/tmp/triton_swmm_test/system",
         "watershed_gis_polygon": str(_touch(tmp_path / "inputs" / "watershed.geojson")),
         "DEM_fullres": str(_touch(tmp_path / "inputs" / "dem.tif")),
-        "SWMM_hydraulics": str(_touch(tmp_path / "inputs" / "swmm_hydraulics.inp")),
-        "SWMM_hydrology": str(_touch(tmp_path / "inputs" / "swmm_hydrology.inp")),
-        "SWMM_full": str(_touch(tmp_path / "inputs" / "swmm_full.inp")),
+        "SWMM_model": str(_touch(tmp_path / "inputs" / "swmm_model.inp")),
         "landuse_lookup_file": str(_touch(tmp_path / "inputs" / "landuse_lookup.csv")),
         "landuse_raster": str(_touch(tmp_path / "inputs" / "landuse.tif")),
         "landuse_lookup_class_id_colname": "landuse_class_id",
@@ -492,7 +471,6 @@ def _minimal_system_dict(tmp_path: Path) -> dict:
         "TRITONSWMM_software_directory": "/tmp/triton_swmm_test/tritonswmm_software",
         "TRITONSWMM_git_URL": "https://code.ornl.gov/hydro/triton.git",
         "TRITONSWMM_branch_key": "15eb18a5d25afe5da295cb4b559a62669dbe5bc3",
-        "triton_swmm_configuration_template": str(_touch(tmp_path / "inputs" / "tritonswmm.cfg")),
         "toggle_use_swmm_for_hydrology": True,
         "toggle_use_constant_mannings": False,
         "toggle_triton_model": True,
@@ -704,6 +682,10 @@ def test_preflight_invokes_per_member_validator(tmp_path, monkeypatch):
     # absorb new kwargs so the monkeypatched stubs stay forward-compatible.
     monkeypatch.setattr(vmod, "validate_analysis_config", lambda cfg, **_kw: ValidationResult())
     monkeypatch.setattr(vmod, "validate_data_consistency", lambda cs, ca, **_kw: ValidationResult())
+    # The thread-count and external-boundary validators read analysis fields this stub does not carry and have no
+    # part in the per-member wiring point, so they are silenced the way the two validators above are.
+    for name in ("_validate_swmm_threads", "_validate_external_boundaries"):
+        monkeypatch.setattr(vmod, name, lambda *a, **k: None)
     result = vmod.preflight_validate(cfg_system, cfg_analysis_stub)
     assert not result.is_valid
     assert any(

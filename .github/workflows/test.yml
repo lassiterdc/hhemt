@@ -77,11 +77,18 @@ jobs:
         # conftest before parsing options only when it sits on a path argument (`testpaths` is read too late).
         #
         # The wall-clock file is written even when pytest fails, so a red shard still reports its duration.
+        # The memory-budget measurement tests are deselected here and run in memory-budget.yml, whose job is not a
+        # required status context: their tracemalloc peaks depend on which test ran just before them in the same xdist
+        # worker. The fan-in's unsharded collection carries the same --deselect lines so the partition check still holds.
         mkdir -p ci-shard
         start="$(date +%s)"
         status=0
         pytest tests -n auto --dist loadgroup \
           -m "not slow and not compile_tier and not requires_snakemake_subprocess" \
+          --deselect "tests/test_consolidation_linear_work_review.py::test_resident_memory_of_the_verification_grows_with_the_span_and_not_with_the_slice" \
+          --deselect "tests/test_review_1j3_memory_budget_review.py" \
+          --deselect "tests/test_experiment_consolidation_memory_review.py::test_the_peak_of_copying_n_members_one_after_another_does_not_grow_with_n" \
+          --deselect "tests/test_experiment_consolidation_memory_review.py::test_building_the_master_tree_for_moved_members_holds_summaries_and_never_the_series" \
           --ci-shard "${SHARD}/${SHARD_COUNT}" \
           --ci-shard-record ci-shard/nodeids.txt \
           --junitxml=ci-shard/junit.xml -o junit_family=xunit1 || status=$?
@@ -138,7 +145,11 @@ jobs:
         # Same expression, same `tests` argument as a shard, no `--ci-shard` and no xdist: the node ids it
         # prints are the reference the shards' recorded ids must partition.
         pytest tests --collect-only -q \
-          -m "not slow and not compile_tier and not requires_snakemake_subprocess" > unsharded-collection.txt
+          -m "not slow and not compile_tier and not requires_snakemake_subprocess" \
+          --deselect "tests/test_consolidation_linear_work_review.py::test_resident_memory_of_the_verification_grows_with_the_span_and_not_with_the_slice" \
+          --deselect "tests/test_review_1j3_memory_budget_review.py" \
+          --deselect "tests/test_experiment_consolidation_memory_review.py::test_the_peak_of_copying_n_members_one_after_another_does_not_grow_with_n" \
+          --deselect "tests/test_experiment_consolidation_memory_review.py::test_building_the_master_tree_for_moved_members_holds_summaries_and_never_the_series" > unsharded-collection.txt
     - name: Download every shard's artifacts
       if: always()
       uses: actions/download-artifact@v6

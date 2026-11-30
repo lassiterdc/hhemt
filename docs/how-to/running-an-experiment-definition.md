@@ -45,7 +45,7 @@ inputs:
     destinations:
       uva: /scratch/$USER/my_experiment/weather/forcing.nc # the per-cluster path that staging tools read
 toolkit_pin:
-  version: "1.0.0"                      # PyPI version: the durable, installable identifier
+  version: "0.2.1"                      # PyPI version: the durable, installable identifier
 container:
   sha256_source: ro-crate              # the SIF digest's authoritative home is the RO-Crate
 ```
@@ -72,7 +72,7 @@ Compile the solver for the partition that the experiment targets before the firs
 
 | `--mode` | Behaviour |
 |----------|-----------|
-| `resume`, the default | Continue from the last checkpoint and keep completed simulations. |
+| `resume`, the default | Continue from the newest usable checkpoint and keep completed simulations. |
 | `fresh` | Delete the whole analysis directory first and rebuild everything. The wipe guard applies. |
 
 The parser refuses any other value with exit 2, and `hhemt run-experiment --help` lists the accepted values.

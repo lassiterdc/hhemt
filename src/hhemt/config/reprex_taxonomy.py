@@ -67,6 +67,7 @@ _FIELD_BUCKET: dict[str, Bucket] = {
     "run_mode": "hpc",
     "n_mpi_procs": "hpc",
     "n_omp_threads": "hpc",
+    "swmm_threads": "hpc",
     "n_gpus": "hpc",
     "n_nodes": "hpc",
     "multi_sim_run_method": "hpc",
@@ -121,17 +122,37 @@ _FIELD_BUCKET: dict[str, Bucket] = {
     "flood_velocity_min_depth_m": "experiment",
     "force_rerun": "experiment",
     "hydraulic_timestep_s": "experiment",
+    "TRITON_courant_number": "experiment",
+    "TRITON_hextra_m": "experiment",
+    "TRITON_fixed_timestep": "experiment",
+    "TRITON_domain_decomposition": "experiment",
+    "TRITON_domain_decomposition_check_factor": "experiment",
+    "TRITON_observation_interval_s": "experiment",  # a per-analysis output cadence, beside TRITON_reporting_timestep_s
+    "TRITON_initial_depth_raster_kind": "experiment",  # what the user's depth raster holds: part of the initial state
+    "TRITON_initial_depth_raster_units": "experiment",
+    "TRITON_initial_depth_raster_datum_offset": "experiment",
+    "TRITON_initial_depth_nodata_fill": "experiment",
+    "TRITON_progress_print_iterations": "hpc",
+    "TRITON_kokkos_print_configuration": "hpc",
+    "TRITON_kokkos_disable_warnings": "hpc",
+    "TRITON_kokkos_tune_internals": "hpc",
+    "TRITON_kokkos_tools_libs": "hpc",
+    "TRITON_kokkos_tools_args": "hpc",
+    "TRITON_extra_env": "hpc",
     "is_experiment_member": "experiment",
     "landuse_lookup_class_id_colname": "experiment",
     "landuse_lookup_mannings_colname": "experiment",
     "manhole_diameter": "experiment",
     "manhole_loss_coefficient": "experiment",
+    # "manhole_table" is a Path field: its bucket, "experiment", comes from its bundle path policy.
+    "manhole_table_fill_with_constants": "experiment",
     # "experiment": it decides which manholes exchange water with the surface, so it is part
     # of what was modelled and a reproducer keeps it.
     "one_coupled_inflow_node_per_dem_cell": "experiment",
     # "experiment": it decides where each coupled manhole's rim sits, so it is part of what was
     # modelled and a reproducer keeps it.
     "swmm_node_rim_from_dem": "experiment",
+    "swmm_node_rim_swmm_fallback": "experiment",
     "ncols": "experiment",
     "nrows": "experiment",
     "open_boundaries": "experiment",
@@ -149,13 +170,30 @@ _FIELD_BUCKET: dict[str, Bucket] = {
     # which artifacts the reproduction can be checked against.
     "remove_after_processing": "experiment",
     "report": "experiment",
-    "storm_tide_units": "experiment",
+    # The external-boundary layer's columns and the per-outfall water-level settings decide WHICH water level every
+    # boundary segment carries, so each one is an experiment field by the RULE above.
+    "external_boundary_type_attribute": "experiment",
+    "external_boundary_value_attribute": "experiment",
+    "water_level_boundary_outfall_attribute": "experiment",
+    "water_level_boundary_series_source": "experiment",
+    "water_level_boundary_outfall_variables": "experiment",
+    "water_level_boundary_variable_units": "experiment",
+    "water_level_boundary_variable_datum_offsets": "experiment",
+    "water_level_boundary_unequal_outfall_series": "experiment",
+    "water_level_boundary_outfall_max_distance_m": "experiment",
+    "swmm_outfalls_to_keep": "experiment",
+    # "experiment": the list and its representation decide what an open-water outfall does with the water it
+    # exchanges with the surface, so they are part of what was modelled and a reproducer keeps them.
+    "swmm_open_water_outfalls": "experiment",
+    "open_water_outfall_representation": "experiment",
+    "dem_rim_resolution": "experiment",
     "subcatchment_raingage_mapping_gage_id_colname": "experiment",
     "swmm_coupling_mode": "experiment",
+    "swmm_outfalls_to_couple": "experiment",
     "target_dem_resolution": "experiment",
     "target_processed_output_type": "experiment",
     "toggle_sensitivity_analysis": "experiment",
-    "toggle_storm_tide_boundary": "experiment",
+    "toggle_external_boundaries": "experiment",
     "toggle_swmm_model": "experiment",
     "toggle_triton_model": "experiment",
     "toggle_tritonswmm_model": "experiment",
@@ -163,7 +201,6 @@ _FIELD_BUCKET: dict[str, Bucket] = {
     "toggle_use_swmm_for_hydrology": "experiment",
     "weather_event_indices": "experiment",
     "weather_time_series_spatial_mean_rainfall_datavar": "experiment",
-    "weather_time_series_storm_tide_datavar": "experiment",
     "weather_time_series_timestep_dimension_name": "experiment",
     # Both added per the RULE above: neither is an HPC-execution field, so both are
     # "experiment". `resume_interruption_schedule` is the multi-resume
@@ -176,6 +213,18 @@ _FIELD_BUCKET: dict[str, Bucket] = {
     # Gates WHAT LANDS in the coupled node time-series store (the exchange flux series and its eight
     # statistics), so it is an experiment field by the RULE above, like its sibling directly above.
     "toggle_coupling_exchange_flow": "experiment",
+    # The coupling-diagnostics group. Each is "experiment" by the RULE above and none is an HPC-execution field:
+    # the toggle and the links decide WHICH capture files exist, the interval and the lag change what SWMM receives
+    # and when (a hydraulics-changing arm by design), the report step decides the time coordinate of the SWMM series,
+    # and the extra C flags decide how the coupled solver was built. A reproducer keeps every one of them, because
+    # dropping one changes the files or the numbers the reproduction is checked against.
+    "toggle_coupling_diagnostics": "experiment",
+    "swmm_diagnostic_links": "experiment",
+    "swmm_diagnostic_node_path3_per_step": "experiment",
+    "swmm_coupling_interval": "experiment",
+    "swmm_coupling_lag": "experiment",
+    "swmm_report_step_s": "experiment",
+    "TRITONSWMM_extra_c_flags": "experiment",
     # Gates whether the per-scenario time-series stores survive the consolidation, so it decides WHAT LANDS on disk.
     "toggle_clear_scenario_timeseries_after_consolidation": "experiment",
     # The three keep-lists decide which time-series variables survive on disk and in the consolidated store.

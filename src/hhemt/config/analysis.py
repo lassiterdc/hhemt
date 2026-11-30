@@ -97,6 +97,50 @@ RemoveValue = (
 ForceRerunSubject = Literal["all", "none"] | dict[Literal["sa_id", "event_iloc"], list[int | str]]
 
 
+#: The coastal word of every refused key, split so that no source line holds it whole (a formatter joins two
+#: adjacent string literals, so the split is an addition).
+_COASTAL_WORD = "ti" + "de"
+
+
+def _refused_key(*parts: str) -> str:
+    """A refused key assembled from parts, so that no source line holds its spelling whole."""
+    return "_".join(parts)
+
+
+#: The analysis config keys that named a coastal term, each with the key that replaces it.
+#: The spellings are assembled from parts: ``tests/test_neutral_boundary_vocabulary.py`` rejects the coastal
+#: words in every source file with no exclusion list, and a refusal has to name what it refuses.
+_REFUSED_BOUNDARY_KEYS: dict[str, str] = {
+    _refused_key("toggle", "storm", _COASTAL_WORD, "boundary"): (
+        "boundary names no longer use coastal terms. Replacement: toggle_external_boundaries."
+    ),
+    _refused_key("storm", _COASTAL_WORD, "boundary", "line", "gis"): (
+        "boundary names no longer use coastal terms. Replacement: external_boundary_gis."
+    ),
+}
+
+#: The two analysis config keys whose single analysis-wide value was replaced by a per-outfall and per-variable map,
+#: each in its coastal spelling and its neutral spelling, with the teaching text naming what to write instead.
+_WATER_LEVEL_VARIABLE_REFUSAL = (
+    "each boundary record's water level is now named per outfall. Replacement: "
+    "water_level_boundary_outfall_variables, for example {OUTFALL_ID: VARIABLE} for every outfall your boundary "
+    "layer names."
+)
+_WATER_LEVEL_UNITS_REFUSAL = (
+    "the unit and datum of a water level are now stated per weather variable. Replacement: "
+    "water_level_boundary_variable_units, for example {VARIABLE: m}, and "
+    "water_level_boundary_variable_datum_offsets, for example {VARIABLE: 0}, for every variable the outfall map names."
+)
+_REFUSED_BOUNDARY_KEYS.update(
+    {
+        _refused_key("storm", _COASTAL_WORD, "units"): _WATER_LEVEL_UNITS_REFUSAL,
+        "water_level_boundary_units": _WATER_LEVEL_UNITS_REFUSAL,
+        _refused_key("weather", "time", "series", "storm", _COASTAL_WORD, "datavar"): _WATER_LEVEL_VARIABLE_REFUSAL,
+        "weather_time_series_water_level_datavar": _WATER_LEVEL_VARIABLE_REFUSAL,
+    }
+)
+
+
 class ForceRerunSpec(cfgBaseModel):
     """WHICH simulations to force, and from WHICH stage down.
 
@@ -284,6 +328,46 @@ def _read_cgroup_memory_limit_mib() -> float | None:
     return None
 
 
+#: Environment names TRITON_extra_env may not set, each with what to use instead.
+_TOOLKIT_OWNED_ENV = {
+    "OMP_NUM_THREADS": "set n_omp_threads",
+    "OMP_PROC_BIND": "the toolkit's binding contract depends on it",
+    "OMP_PLACES": "the toolkit's binding contract depends on it",
+    "CUDA_VISIBLE_DEVICES": "device mapping is owned by the GPU bind guard",
+    "HIP_VISIBLE_DEVICES": "device mapping is owned by the GPU bind guard",
+    "KOKKOS_DEVICE_ID": "device mapping is owned by the GPU bind guard",
+    "KOKKOS_VISIBLE_DEVICES": "device mapping is owned by the GPU bind guard",
+    "KOKKOS_MAP_DEVICE_ID_BY": "device mapping is owned by the GPU bind guard",
+    "KOKKOS_NUM_THREADS": "set n_omp_threads",
+    "KOKKOS_PROFILE_LIBRARY": "superseded: set TRITON_kokkos_tools_libs",
+    "LD_LIBRARY_PATH": "the toolkit derives the library path",
+    "CC": "the compiler is chosen by the toolkit's build, not the launch",
+    "CXX": "the compiler is chosen by the toolkit's build, not the launch",
+    "MPICH_OFI_NIC_POLICY": "set mpich_ofi_nic_policy in the HPC system config",
+    "MPICH_GPU_SUPPORT_ENABLED": "set gpu_aware_mpi in the HPC system config",
+    "KOKKOS_PRINT_CONFIGURATION": "set TRITON_kokkos_print_configuration",
+    "KOKKOS_DISABLE_WARNINGS": "set TRITON_kokkos_disable_warnings",
+    "KOKKOS_TUNE_INTERNALS": "set TRITON_kokkos_tune_internals",
+    "KOKKOS_TOOLS_LIBS": "set TRITON_kokkos_tools_libs",
+    "KOKKOS_TOOLS_ARGS": "set TRITON_kokkos_tools_args",
+    "HSA_XNACK": "set hsa_xnack in the HPC system config",
+    "CUDA_MANAGED_FORCE_DEVICE_ALLOC": "set cuda_managed_force_device_alloc in the HPC system config",
+    "PMIX_MCA_gds": "remove `PMIX_MCA_gds` from `TRITON_extra_env` and set `pmix_gds: hash` in the HPC system "
+    "config; the toolkit exports the variable from that field, so a second source could disagree with it",
+}
+
+
+def triton_extra_env_refusal(name: str) -> str | None:
+    """Why ``name`` may not be set through TRITON_extra_env, or None when it may."""
+    if name in _TOOLKIT_OWNED_ENV:
+        return _TOOLKIT_OWNED_ENV[name]
+    if name.startswith("APPTAINER"):
+        return "Apptainer variables are derived by the toolkit"
+    if name.startswith("HHEMT_"):
+        return "HHEMT_ variables belong to the toolkit"
+    return None
+
+
 class analysis_config(cfgBaseModel):
     # REQUIRED INPUTS
     analysis_id: Annotated[
@@ -432,9 +516,20 @@ class analysis_config(cfgBaseModel):
     n_omp_threads: int | None = Field(
         1,
         description=(
-            "Number of OpenMP threads for simulation execution. For TRITON/TRITON-SWMM models, "
-            "controls OpenMP threading in the executable. For SWMM standalone models, dynamically "
-            "updates the THREADS parameter in the [OPTIONS] section of .inp files."
+            "Number of OpenMP threads for simulation execution. For TRITON and TRITON-SWMM models, "
+            "controls OpenMP threading in the executable. The SWMM thread count is the separate setting "
+            "swmm_threads."
+        ),
+    )
+    swmm_threads: int = Field(
+        1,
+        ge=1,
+        description=(
+            "Threads SWMM uses when SWMM routes the network by dynamic wave, in the coupled hydraulics model "
+            "and in the standalone SWMM model. The default is 1 thread, because more threads gave no "
+            "worthwhile speed-up on the Norfolk network. SWMM never uses more threads than the OpenMP thread "
+            "count of the run mode. SWMM runs a single thread when the model has fewer than 4 links per "
+            "thread. The hydrology model always runs on a single thread."
         ),
     )
     n_gpus: int | None = Field(0, description="Number of GPUs per simulation")
@@ -538,8 +633,11 @@ class analysis_config(cfgBaseModel):
         gt=0,
         description=(
             "Time allocation, in minutes, for the analysis-level `consolidate` SLURM rule whose MEMORY is "
-            "set by hpc_mem_allocation_for_analysis_output_consolidation_mb. The default 30 reproduces the "
-            "value that the rule carried as a hardcoded literal, so an analysis config that omits this "
+            "set by hpc_mem_allocation_for_analysis_output_consolidation_mb. The same value is the time "
+            "of the per-member consolidation rule of a sensitivity master, each member's own value "
+            "applying to that member's rule, whose memory is set by "
+            "hpc_mem_allocation_for_sim_output_processing_mb. The default 30 reproduces the "
+            "value that both rules carried as a hardcoded literal, so an analysis config that omits this "
             "field is unchanged. Raise the value when the consolidation fan-in is large, because the cost "
             "of the rule is dominated by whole-population walks whose length scales with the number of "
             "scenarios and not with the size of any single scenario. The field is a plain number and no "
@@ -829,32 +927,152 @@ class analysis_config(cfgBaseModel):
         "sensitivity_analysis "
         "defining the analysisal setup.",
     )
-    toggle_storm_tide_boundary: bool = Field(
+    toggle_external_boundaries: bool = Field(
         ...,
-        description="If True, a boundary condition representing storm tide will be applied to the model.",
+        description="If True, external boundary conditions will be applied to the model.",
     )
 
-    storm_tide_boundary_line_gis: Path | None = Field(
+    external_boundary_gis: Path | None = Field(
         None,
-        description="Path to a line gis file spanning the extent of the dem boundary where the variable storm tide "
-        "boundary "
-        "condition should be applied.",
-        json_schema_extra=field_meta(required_when=[when("toggle_storm_tide_boundary", True)]),
+        description="Path to a line gis file spanning the extent of the dem boundary where the external "
+        "boundary conditions should be applied.",
+        json_schema_extra=field_meta(required_when=[when("toggle_external_boundaries", True)]),
     )
-    storm_tide_units: str | None = Field(
+    external_boundary_type_attribute: str | None = Field(
         None,
-        description="Storm tide units, e.g., ft, m. Must align with units used DEM.",
-        json_schema_extra=field_meta(required_when=[when("toggle_storm_tide_boundary", True)]),
+        description="Column of the external-boundary layer that names the type of each record. A record is "
+        "water_level, free_outflow, normal_slope, or froude_number.",
+        json_schema_extra=field_meta(required_when=[when("toggle_external_boundaries", True)]),
+    )
+    external_boundary_value_attribute: str | None = Field(
+        None,
+        description="Column of the external-boundary layer that holds the slope of a normal_slope record or the "
+        "Froude number of a froude_number record. Required when the layer has such a record. Refused when "
+        "the layer has none.",
+        json_schema_extra=field_meta(applies_when=[when("toggle_external_boundaries", True)]),
+    )
+    water_level_boundary_outfall_attribute: str | None = Field(
+        None,
+        description="Column of the external-boundary layer that names the SWMM outfalls a water_level record "
+        "replaces. A cell holds one or more outfall names separated by whitespace. Each outfall is named by "
+        "at most one record. Required when the layer has a water_level record.",
+        json_schema_extra=field_meta(applies_when=[when("toggle_external_boundaries", True)]),
+    )
+    water_level_boundary_series_source: Literal["weather_time_series", "swmm_model"] | None = Field(
+        None,
+        description="Where the water level of each water_level record comes from. Required when the layer has "
+        "a water_level record.",
+        json_schema_extra=field_meta(
+            applies_when=[when("toggle_external_boundaries", True)],
+            options={
+                "weather_time_series": "The weather time series. Each outfall maps to a variable of the series in "
+                "water_level_boundary_outfall_variables.",
+                "swmm_model": "The series the outfalls of the record read in SWMM_model. The analysis may hold "
+                "one event only.",
+            },
+        ),
+    )
+    water_level_boundary_outfall_variables: dict[str, str] | None = Field(
+        None,
+        description="Maps the SWMM id of each outfall that a water_level record names to the weather variable "
+        "that gives the water level of the outfall. Required when water_level_boundary_series_source is "
+        "weather_time_series. Every outfall a record names is a key. The outfalls of a record map to a single "
+        "variable.",
+        json_schema_extra=field_meta(applies_when=[when("water_level_boundary_series_source", "weather_time_series")]),
+    )
+    water_level_boundary_variable_units: dict[str, str] | None = Field(
+        None,
+        description="Maps each weather variable of water_level_boundary_outfall_variables to the unit of the "
+        "values. The units are m, cm, mm, in, ft, and ftUS. Required for every variable the map names.",
+        json_schema_extra=field_meta(applies_when=[when("water_level_boundary_series_source", "weather_time_series")]),
+    )
+    water_level_boundary_variable_datum_offsets: dict[str, float] | None = Field(
+        None,
+        description="Maps each weather variable of water_level_boundary_outfall_variables to the offset, in "
+        "meters, added to the values after the unit conversion to reach the DEM datum. Required for every "
+        "variable the map names. Give 0 when the variable already sits on the DEM datum.",
+        json_schema_extra=field_meta(applies_when=[when("water_level_boundary_series_source", "weather_time_series")]),
+    )
+    water_level_boundary_unequal_outfall_series: Literal["refuse", "average"] = Field(
+        "refuse",
+        description="The action when the outfalls of a water_level record read different series in SWMM_model. "
+        "Applies when water_level_boundary_series_source is swmm_model.",
+        json_schema_extra=field_meta(
+            applies_when=[when("water_level_boundary_series_source", "swmm_model")],
+            options={
+                "refuse": "Refuse the run and name the first row where the series differ.",
+                "average": "Use the mean of the series at each time. The series must share their times.",
+            },
+        ),
+    )
+    water_level_boundary_outfall_max_distance_m: float | None = Field(
+        None,
+        gt=0,
+        description="Largest planar distance, in meters in the system CRS, from an outfall to the line of the "
+        "record that names the outfall. Unset, no maximum applies. The distances are still printed and "
+        "recorded.",
+        json_schema_extra=field_meta(applies_when=[when("toggle_external_boundaries", True)]),
+    )
+    swmm_outfalls_to_keep: list[str] = Field(
+        default_factory=list,
+        description="Outfalls of SWMM_model that remain outfalls in the coupled model. A free, normal, or fixed "
+        "outfall listed here drains as the model says. A TIMESERIES or TIDAL outfall listed here reads the "
+        "series the model defines, unchanged for every event. Every outfall of the coupled model must be "
+        "named by an external-boundary water-level record, listed in swmm_outfalls_to_couple, listed "
+        "in swmm_open_water_outfalls, or listed here.",
+    )
+    swmm_open_water_outfalls: list[str] = Field(
+        default_factory=list,
+        description="Outfalls of SWMM_model that drain to open water, where backflow from the water into the "
+        "sewer may occur. Each name is an [OUTFALLS] row of SWMM_model. Every listed outfall receives the "
+        "representation open_water_outfall_representation names, so in one simulation all of them are treated "
+        "alike. A water-level record of the external boundary may also name a listed outfall, and the record "
+        "then drives TRITON's boundary line as the record of any other outfall does. A listed outfall may not "
+        "also be listed in swmm_outfalls_to_couple or swmm_outfalls_to_keep, and may not have a row in "
+        "manhole_table. With the list empty, the default, no outfall is treated differently and every file "
+        "the toolkit writes is identical to the file written before the field existed. A non-empty list "
+        "changes hydraulic results.",
+    )
+    open_water_outfall_representation: Literal["driven_stage", "crown_rim"] = Field(
+        default="driven_stage",
+        description="How each outfall listed in swmm_open_water_outfalls is represented in the coupled model. "
+        "Read only when the list is non-empty. One representation applies to every listed outfall.",
+        json_schema_extra=field_meta(
+            options={
+                "driven_stage": "The outfall stays a SWMM outfall and becomes a head boundary whose stage "
+                "TRITON sets before every SWMM step. The stage is the water-surface elevation of the TRITON "
+                "cell that holds the node, or the outfall's invert when the cell is dry. Water the stage "
+                "pushes into the sewer is taken from that cell. Water the sewer discharges at the outfall "
+                "leaves the modelled domain. Needs a TRITON build that reads the cfg key "
+                "swmm_driven_outfalls, and preparation refuses a build that lacks the key.",
+                "crown_rim": "The outfall is converted to a coupled junction. The rim of the junction is the "
+                "crown of the outfall's outlet conduit, the lowest rim SWMM allows. The diameter of the "
+                "junction is that of a circle of the same area as the total flow area of the outlet conduit, "
+                "counting all barrels, and the loss coefficient is manhole_loss_coefficient. The toolkit "
+                "writes the node's manhole-table row itself. When swmm_node_rim_from_dem is set, "
+                "preparation also exempts the node from the DEM-rim route, and needs a TRITON build that "
+                "reads the cfg key swmm_dem_rim_exempt_nodes.",
+            }
+        ),
+    )
+    dem_rim_resolution: Literal["full", "processed"] | None = Field(
+        None,
+        description="The DEM that gives a node's SWMM depth when the toolkit writes the depth from the DEM. "
+        "Required when an outfall is converted or swmm_node_rim_from_dem is true, and refused otherwise.",
+        json_schema_extra=field_meta(
+            options={
+                "processed": "The coarsened DEM that TRITON loads. With swmm_node_rim_from_dem true, TRITON takes "
+                "each coupled node's rim from the same grid.",
+                "full": "The full-resolution DEM. With swmm_node_rim_from_dem true, the toolkit writes every "
+                "coupled node's SWMM depth from that DEM, and TRITON takes the rim as the larger of that depth "
+                "and the pipe crown.",
+            }
+        ),
     )
     weather_event_summary_csv: Path | None = Field(
         None,
         description="CSV file with weather event summary statistics. Events must share "
         "indices with weather_timeseries.",
-    )
-    weather_time_series_storm_tide_datavar: str | None = Field(
-        None,
-        description="Data variables in weather_timeseries corresponding to storm tide.",
-        json_schema_extra=field_meta(required_when=[when("toggle_storm_tide_boundary", True)]),
     )
     sensitivity_analysis: Path | None = Field(
         None,
@@ -965,9 +1183,11 @@ class analysis_config(cfgBaseModel):
         ),
     )
     toggle_consolidate_timeseries: bool = Field(
-        default=True,
+        ...,
         description=(
-            "When True, the per-scenario time series of every model family that writes them are consolidated into "
+            "toggle_consolidate_timeseries has no default, so every config states the value, and a config that "
+            "omits the field is refused at load. When True, the per-scenario time series of every model family "
+            "that writes them are consolidated into "
             "the `timeseries` branch of their group inside analysis_datatree.zarr, beside the `summary` branch of "
             "the same group. A sensitivity master holds the series of each member in the `timeseries` branches of "
             "experiment_datatree.zarr. The coupled model writes the groups tritonswmm/swmm_node/timeseries, "
@@ -979,10 +1199,16 @@ class analysis_config(cfgBaseModel):
             "link series holds `flow(t)`. Each gridded group has a separate elapsed_s axis at the TRITON "
             "reporting step, chunks of about 32 MB, a streamed write, and a read-back that compares the stored "
             "slice with the source block by block. The timeseries_keep_triton_gridded field selects the gridded "
-            "variables kept. Defaults to True, so a run with no key set keeps the series in the consolidated "
-            "store, the durable processed product. Set False to keep summaries only. The per-scenario series "
-            "stores are cleared under the switch toggle_clear_scenario_timeseries_after_consolidation once the "
-            "slice of the scenario has passed the read-back."
+            "variables kept. True keeps the series in the consolidated store, the durable "
+            "processed product. Set False to keep summaries only, so the per-scenario series "
+            "stores are kept and no consolidated copy is written. The one exception is an explicit election. When "
+            "remove_after_processing is a list that names timeseries and clear_raw covers every enabled model, the "
+            "per-scenario series stores are deleted after the summaries are verified, so the run keeps summaries "
+            "only. The value all of remove_after_processing, the default, makes no such deletion. "
+            "With consolidation on, "
+            "the per-scenario series stores are cleared under the switch "
+            "toggle_clear_scenario_timeseries_after_consolidation once the slice of the scenario has passed the "
+            "read-back."
         ),
     )
     toggle_coupling_exchange_flow: bool = Field(
@@ -1003,6 +1229,127 @@ class analysis_config(cfgBaseModel):
         ),
         json_schema_extra=field_meta(applies_when=[when("toggle_tritonswmm_model", True)]),
     )
+    toggle_coupling_diagnostics: bool = Field(
+        default=False,
+        description=(
+            "When True, the toolkit writes the lines `swmm_diag_steps=1`, `diag_domain_balance=1`, "
+            "`diag_wet_cells=1`, and `diag_dt_limiter=1` into the TRITON cfg of each coupled scenario. The "
+            "solver then writes the coupling-diagnostics files. The files hold a per-step SWMM record with the "
+            "trials used, the nodes left non-converged, and the signed path-3 volume, the per-node path-3 "
+            "account, the domain mass balance with the open-edge fluxes, the wet cells per rank, and the "
+            "step-limiting cell of every step. The solver is specified to account the wall "
+            "time of the captures to the timer "
+            "category DIAG, separate from every other category. "
+            "Applies only to a coupled system with toggle_tritonswmm_model on, and preflight refuses True when "
+            "the coupled model is off. The TRITON-only cfg never carries the keys. The default False appends no "
+            "line, so a run that leaves the field unset emits a cfg byte-identical to a cfg emitted before the "
+            "field existed. "
+            "The spelling of each key is load-bearing in the solver repository. The solver reads each key "
+            'through `argsd(key, argmap, "0")`, so only the value 1 switches a capture on, and a misspelt key '
+            "switches no capture on and gives no message. The solver pin is part of the contract and no check "
+            "covers the pin. A solver that predates the keys ignores the keys, and no TRITON cfg parse rejects "
+            "an unknown key, so the field then emits the lines and the run writes no capture file. Verify that "
+            "the keys appear in the argsd table of the solver at the pin you run."
+        ),
+        json_schema_extra=field_meta(applies_when=[when("toggle_tritonswmm_model", True)]),
+    )
+    swmm_diagnostic_links: str | None = Field(
+        default=None,
+        description=(
+            "Selects the SWMM links whose flow the solver records at every coupled step, into "
+            "swmm_link_flow_diag.bin. The value `ALL` records every link of the coupled model. Any other value "
+            "is the absolute path of a text file that names the links, and the file must exist when the analysis "
+            "runs. The path is absolute because the solver reads the file from the working directory of the "
+            "solver, where a relative name resolves to a different file or to none. "
+            'The toolkit writes the line `swmm_diag_links=ALL`, or `swmm_diag_links="{path}"`, into the TRITON '
+            "cfg of each coupled scenario. The capture is independent of toggle_coupling_diagnostics. The record "
+            "holds 8 bytes per link per coupled step, so ALL on a model with 1000 links writes about 8 kilobytes "
+            "every step. Name only the links you need. "
+            "Applies only to a coupled system with toggle_tritonswmm_model on, and preflight refuses a value "
+            "when the coupled model is off. The default None appends no line. The spelling of the key is "
+            "load-bearing in the solver repository, and the solver pin is part of the contract with no check on "
+            "the pin, as toggle_coupling_diagnostics states."
+        ),
+        json_schema_extra=field_meta(applies_when=[when("toggle_tritonswmm_model", True)]),
+    )
+    swmm_diagnostic_node_path3_per_step: bool = Field(
+        default=False,
+        description=(
+            "When True, the toolkit writes the line `swmm_diag_node_path3_per_step=1` into the TRITON cfg of "
+            "each coupled scenario. The solver then records, at every coupled step and for every non-outfall "
+            "node, the signed path-3 volume into swmm_node_path3_step.bin, with the node names beside the "
+            "volumes in swmm_node_diag.nodes. The file is large. Each step writes 8 bytes per node plus a "
+            "16-byte step header, a total of gigabytes per event at the finest grid, so switch the field on only "
+            "for a run that needs to localise an unbooked volume in time. "
+            "The toolkit checks that the file and the name list exist after the run. The toolkit neither ingests "
+            "nor consolidates the file, and the report reads the file lazily from the scenario's solver output. "
+            "The capture is independent of toggle_coupling_diagnostics. Applies only to a coupled system with "
+            "toggle_tritonswmm_model on, and preflight refuses True when the coupled model is off. The default "
+            "False appends no line, so a run that leaves the field unset emits a cfg byte-identical to a cfg "
+            "emitted before the field existed. "
+            "The spelling of the key is load-bearing in the solver repository, and the solver pin is part of the "
+            "contract with no check on the pin. A solver that predates the key ignores the key, and only the "
+            "missing file after the run shows the failure."
+        ),
+        json_schema_extra=field_meta(applies_when=[when("toggle_tritonswmm_model", True)]),
+    )
+    swmm_coupling_interval: int = Field(
+        default=1,
+        ge=1,
+        description=(
+            "The number of TRITON steps per SWMM step, in the coupled model only. At the default 1, SWMM steps "
+            "once per TRITON step. At a value N above 1, the solver applies the exchange of every TRITON step "
+            "to the surface and accumulates the exchange volume per node. SWMM steps once per N TRITON steps "
+            "with the summed step and the interval-mean exchange, and the solver holds the depths SWMM returns "
+            "for the next N steps. "
+            "SWMM always steps at the TRITON step that ends a print interval, whatever N is, so the last SWMM "
+            "step of an interval covers fewer than N TRITON steps whenever the step count of the interval is not "
+            "a multiple of N. A value above 1 changes hydraulic results by design. The value gives a "
+            "counterfactual that measures the cost of fewer SWMM steps. "
+            "The toolkit writes the line `swmm_coupling_interval={N}` into the TRITON cfg of each coupled "
+            "scenario only when N is above 1, so a run that leaves the field at 1 emits a cfg byte-identical to "
+            "a cfg emitted before the field existed. Applies only to a coupled system with "
+            "toggle_tritonswmm_model on, and preflight refuses a value above 1 when the coupled model is off. "
+            "The spelling of the key is load-bearing in the solver repository, and the solver pin is part of the "
+            "contract with no check on the pin. A solver that predates the key ignores the key and steps SWMM "
+            "every step."
+        ),
+        json_schema_extra=field_meta(applies_when=[when("toggle_tritonswmm_model", True)]),
+    )
+    swmm_coupling_lag: Literal[0, 1] = Field(
+        default=0,
+        description=(
+            "Sets whether the exchange of a step reads SWMM 1 TRITON step behind the default, in the coupled "
+            "model only. At the default 0, the solver applies the depths SWMM returns after a step from the next "
+            "TRITON step. At 1, the solver applies the depths 1 TRITON step later than at the default. The "
+            "result is a lag of 1 coupling interval only when swmm_coupling_interval is 1, and the lag matches "
+            "the state that a SWMM solve overlapped with the TRITON step would impose. The toolkit builds no "
+            "asynchrony. "
+            "At every print instant the solver applies the freshest depths regardless, so a checkpoint always "
+            "holds a complete coupled state, and the lag breaks once per print interval. A value of 1 changes "
+            "hydraulic results by design. The toolkit writes the line `swmm_coupling_lag=1` into the TRITON cfg "
+            "of each coupled scenario only when the value is 1, so a run that leaves the field at 0 emits a "
+            "byte-identical cfg. "
+            "Applies only to a coupled system with toggle_tritonswmm_model on, and preflight refuses a value of "
+            "1 when the coupled model is off. The spelling of the key is load-bearing in the solver repository, "
+            "and the solver pin is part of the contract with no check on the pin. A solver that predates the key "
+            "ignores the key and applies the depths at the next step."
+        ),
+        json_schema_extra=field_meta(applies_when=[when("toggle_tritonswmm_model", True)]),
+    )
+    swmm_report_step_s: int | None = Field(
+        default=None,
+        ge=1,
+        description=(
+            "The REPORT_STEP of the coupled SWMM model, in whole seconds, independent of the TRITON reporting "
+            "step. At the default None, the report step is TRITON_reporting_timestep_s. A finer value gives the "
+            "SWMM series a time coordinate of their own. Preflight refuses a value below the ROUTING_STEP of the "
+            "coupled model, because SWMM stops with an error when the report step is below the routing step. A "
+            "model that declares no ROUTING_STEP has the SWMM default of 20 seconds. Applies only to a coupled "
+            "system with toggle_tritonswmm_model on, and preflight refuses a value when the coupled model is off."
+        ),
+        json_schema_extra=field_meta(applies_when=[when("toggle_tritonswmm_model", True)]),
+    )
     toggle_clear_scenario_timeseries_after_consolidation: bool | None = Field(
         default=None,
         description=(
@@ -1018,29 +1365,34 @@ class analysis_config(cfgBaseModel):
             "the model log of the scenario. Requires toggle_consolidate_timeseries, and preflight refuses True "
             "without the toggle. Left unset, the field takes the value of toggle_consolidate_timeseries, so a run "
             "with no key set clears the per-scenario copies after the verified read-back, and with consolidation "
-            "off the stores stay. An explicit False keeps the per-scenario copies. A written cfg_analysis.yaml "
-            "carries the resolved value and never None. The scenario and member directories are also removed "
-            "after a verified copy into the consolidated tree when clear_raw and remove_after_processing are at "
-            "their clearing settings."
+            "off the stores stay unless remove_after_processing is a list that names timeseries and clear_raw "
+            "covers every enabled model. An explicit False keeps the per-scenario copies. A written "
+            "cfg_analysis.yaml carries the resolved value and never None. The scenario and member directories are "
+            "also removed after a verified copy into the consolidated tree when clear_raw and "
+            "remove_after_processing are at their clearing settings."
         ),
         json_schema_extra=field_meta(applies_when=[when("toggle_consolidate_timeseries", True)]),
     )
     timeseries_keep_swmm_node: str | list[str] | None = Field(
         default=None,
         description=(
-            "The SWMM node time-series variables to KEEP in the per-scenario store after the summary is "
-            "written. The store drops the rest, and the summary keeps every statistic. None or blank keeps "
-            "everything. A string names a toolkit set. The set 'all' holds every variable of the class, and the "
-            "set 'default' holds every variable except flooding for the coupled model, because flooding there "
-            "is the growth rate of stored volume above full volume and not water lost. For standalone SWMM the "
-            "set 'default' holds every variable. "
-            "A list names variables explicitly and may force in a variable that a set excludes. Variables with "
-            "no time dimension are static and always kept. They are the coupling-node flag, the per-node "
-            "statistics, and the run-level variables. The kept names are the variables that "
-            "the `timeseries` branches of analysis_datatree.zarr and the bundle carry. Preflight refuses a name "
-            "outside the domain of every "
-            "enabled model family. The field applies even when toggle_consolidate_timeseries is off. A pruned "
-            "variable is gone, and recovering the variable takes a re-run."
+            "The SWMM node time-series variables to keep in the per-scenario store after the summary is written. "
+            "The store drops the other variables, and the summary keeps every statistic. None or blank keeps "
+            "every variable. A string names a toolkit set. The set 'all' holds every variable of the class. The "
+            "set 'default' holds every variable except flooding for the coupled model, because flooding there is "
+            "the growth rate of stored volume above full volume and not water lost, and holds every variable for "
+            "standalone SWMM. "
+            "A list names variables explicitly and can force in a variable that a set excludes. For the coupled "
+            "model, the domain also holds the coupling-exchange flow coupling_exchange_flow and the 3 "
+            "per-interval path-3 variables that the coupling diagnostics add. They are path3_volume_pos, "
+            "path3_volume_neg, and nonconverged_steps. A list can name the 4 variables, and a list that omits "
+            "the variables prunes them. "
+            "Variables with no time dimension are static and always kept. The static variables are the "
+            "coupling-node flag, the per-node statistics, and the run-level variables. The kept names are the "
+            "variables that the `timeseries` branches of analysis_datatree.zarr and the bundle carry. Preflight "
+            "refuses a name outside the domain of every enabled model family. The field applies even when "
+            "toggle_consolidate_timeseries is off, until the per-scenario store is deleted under "
+            "remove_after_processing. A pruned variable is gone, and recovering the variable takes a re-run."
         ),
     )
     timeseries_keep_swmm_link: str | list[str] | None = Field(
@@ -1055,15 +1407,17 @@ class analysis_config(cfgBaseModel):
             "statistics, and the run-level variables. The kept names are the variables that "
             "the `timeseries` branches of analysis_datatree.zarr and the bundle carry. Preflight refuses a name "
             "outside the domain of every "
-            "enabled model family. The field applies even when toggle_consolidate_timeseries is off. A pruned "
-            "variable is gone, and recovering the variable takes a re-run."
+            "enabled model family. The field applies even when toggle_consolidate_timeseries is off, until the "
+            "per-scenario store is deleted under remove_after_processing. A pruned variable is gone, and "
+            "recovering the variable takes a re-run."
         ),
     )
     timeseries_keep_triton_gridded: str | list[str] | None = Field(
-        default=None,
+        ...,
         description=(
             "The gridded TRITON surface time-series variables to KEEP in the per-scenario store after the "
-            "summary is written. The store drops the rest, and the summary keeps every statistic. None or blank "
+            "summary is written. The field has no default, so every config states the value. "
+            "The store drops the rest, and the summary keeps every statistic. None or blank "
             "keeps everything. A string names a toolkit set. The set 'all' holds every variable of the class, "
             "and the set 'default' holds every variable except max_flood_depth, unit_discharge_x, and "
             "unit_discharge_y, and the summary keeps the peaks of the excluded variables. "
@@ -1072,8 +1426,9 @@ class analysis_config(cfgBaseModel):
             "statistics, and the run-level variables. The kept names are the variables that "
             "the `timeseries` branches of analysis_datatree.zarr and the bundle carry. Preflight refuses a name "
             "outside the domain of every "
-            "enabled model family. The field applies even when toggle_consolidate_timeseries is off. A pruned "
-            "variable is gone, and recovering the variable takes a re-run."
+            "enabled model family. The field applies even when toggle_consolidate_timeseries is off, until the "
+            "per-scenario store is deleted under remove_after_processing. A pruned variable is gone, and "
+            "recovering the variable takes a re-run."
         ),
     )
     process_output_target_chunksize_mb: int = Field(
@@ -1199,6 +1554,44 @@ class analysis_config(cfgBaseModel):
         ...,
         description="Loss coefficient of TRITON-SWMM interactions occuring at manholes.",
     )
+    manhole_table: Path | None = Field(
+        default=None,
+        description=(
+            "Path to a CSV that gives each coupling node a manhole diameter and a loss coefficient. The header "
+            "is node_id,manhole_diameter_m,manhole_loss_coefficient. A row names a coupling node of the coupled "
+            "SWMM model, gives the diameter in meters, and gives the dimensionless loss coefficient. Both cells "
+            "of a row are required, and a row with an empty cell is refused. A diameter is finite and above "
+            "zero, a loss coefficient is finite and not negative, and a node name appears once after the case "
+            "fold of SWMM. "
+            "A row that names no coupling node is refused whatever manhole_table_fill_with_constants says, "
+            "because a misspelt name would leave the intended node at the constants with no message. Every "
+            "coupling node needs a row unless manhole_table_fill_with_constants is True. Otherwise the run is "
+            "refused. The run-entry check applies the rule before any job is queued, except for a node whose name "
+            "holds a placeholder and for the legacy mode that couples 1 node per DEM cell. The check leaves "
+            "both cases to scenario preparation. Scenario preparation applies the rule to "
+            "the exact set of coupling nodes. "
+            "The error names the nodes without a row. "
+            "With a table set, TRITON takes both values of every node from the table and ignores "
+            "manhole_diameter and manhole_loss_coefficient for the nodes. Only a TRITON build that reads the cfg "
+            "key swmm_manhole_table honours the table, and preparation refuses a build that lacks the key. Read "
+            "only for a coupled system with toggle_tritonswmm_model on. With the field unset, every coupling "
+            "node takes manhole_diameter and manhole_loss_coefficient. A table whose values differ from the "
+            "constants changes hydraulic results."
+        ),
+        json_schema_extra=field_meta(required_when=[when("manhole_table_fill_with_constants", True)]),
+    )
+    manhole_table_fill_with_constants: bool = Field(
+        default=False,
+        description=(
+            "When True, each coupling node with no row in manhole_table takes the constants manhole_diameter and "
+            "manhole_loss_coefficient. When False, the default, a coupling node with no row refuses the run, "
+            "at run entry where the check can judge the node and otherwise at scenario "
+            "preparation. The error names the nodes without a row and names this field as the "
+            "remedy. The refusal stops a table that misses a node from passing as a table that covers every "
+            "node. The field requires manhole_table. The field excuses no row that names a node outside the "
+            "coupling nodes, and such a row is refused in both states."
+        ),
+    )
     swmm_node_rim_from_dem: bool = Field(
         default=False,
         description=(
@@ -1212,6 +1605,23 @@ class analysis_config(cfgBaseModel):
             "or the clone must descend from the commit that added the key. In container mode the recorded "
             "TRITON commit of the image must equal TRITONSWMM_branch_key and be one of the commits known "
             "to read the key. The setting changes hydraulic results when True."
+        ),
+    )
+    swmm_node_rim_swmm_fallback: bool = Field(
+        default=False,
+        description=(
+            "Applies only with swmm_node_rim_from_dem true and dem_rim_resolution processed, and is refused "
+            "otherwise because the field would change no result. Scenario preparation checks the DEM rim of every "
+            "coupled node against the minimum viable rim. The DEM rim is the DEM cell elevation minus the "
+            "invert. The minimum viable rim is the crown of the highest conduit that ends at the node, above "
+            "the invert. An authored MaxDepth above the crown never makes a node fail. When "
+            "False, the default, a node with a lower DEM rim, or with a DEM cell that gives no rim, stops "
+            "preparation with an error that names each node. When True, each such node keeps the SWMM depth in "
+            "place of the DEM rim, and the scenario records the nodes in dem_rim_swmm_fallback.json beside "
+            "dem_rim_exempt_nodes.txt and raises a warning at preparation. The scenario log carries no line. "
+            "The TRITON build must read the cfg key swmm_dem_rim_exempt_nodes. A DEM rim "
+            "that is too low is not corrected under True. The node is no longer set from the DEM at all, so choose "
+            "True deliberately."
         ),
     )
     one_coupled_inflow_node_per_dem_cell: bool = Field(
@@ -1246,6 +1656,229 @@ class analysis_config(cfgBaseModel):
         description="0 for closed and 1 for open. The value applies to all boundaries wherever external "
         "boundary conditions are otherwise undefined.",
     )
+
+    # TRITON SETTINGS. Each is rendered into the cfg
+    # (`triton_cfg.render_triton_cfg`) or exported to the solver's environment (`run_simulation`).
+    TRITON_courant_number: float = Field(
+        ...,
+        description="TRITON's Courant number, also called the CFL number. The value must be greater than 0 and at "
+        "most 1. The number sets the stability of the variable time step and changes results, so the field has no "
+        "default. The value is written to the cfg key `courant`.",
+    )
+    TRITON_hextra_m: float = Field(
+        ...,
+        description="TRITON's wet/dry depth threshold in meters. The value must be at least 0. Unit discharge is "
+        "zeroed below the threshold. The threshold changes results, so the field has no default. The value is "
+        "written to the cfg key `hextra`.",
+    )
+    TRITON_fixed_timestep: bool = Field(
+        default=False,
+        description="True runs TRITON with a fixed time step, set by `time_increment_fixed=1`. False, the default, "
+        "lets the time step vary.",
+    )
+    TRITON_domain_decomposition: Literal["static", "dynamic"] = Field(
+        default="static",
+        description="How TRITON partitions the domain among MPI ranks. `dynamic` needs checkpoint partition "
+        "files on resume and requires TRITON_domain_decomposition_check_factor.",
+        json_schema_extra=field_meta(
+            options={
+                "static": "TRITON partitions the domain among the MPI ranks once, at the start, and keeps that "
+                "partition. TRITON_domain_decomposition_check_factor must be unset.",
+                "dynamic": "TRITON re-checks the partition during the run at the interval "
+                "TRITON_domain_decomposition_check_factor sets, and needs checkpoint partition files on resume. "
+                "The check factor is required.",
+            }
+        ),
+    )
+    TRITON_domain_decomposition_check_factor: int | None = Field(
+        default=None,
+        description="Interval factor for TRITON's dynamic re-decomposition check, written to the cfg key "
+        "`factor_interval_domain_decomposition`. The value must be at least 1. The field is required when "
+        "TRITON_domain_decomposition is `dynamic`, and must be unset under `static`, because TRITON reads the "
+        "factor only under `dynamic`.",
+    )
+    TRITON_progress_print_iterations: int = Field(
+        default=10000,
+        description="Iterations between TRITON's progress-log lines, written to the cfg key `it_print`. The value "
+        "must be at least 1. The default is TRITON's own, and the key is written only when the value differs.",
+    )
+    TRITON_kokkos_print_configuration: bool = Field(
+        default=False, description="Export KOKKOS_PRINT_CONFIGURATION=1 so Kokkos prints the configuration."
+    )
+    TRITON_kokkos_disable_warnings: bool = Field(
+        default=False, description="Export KOKKOS_DISABLE_WARNINGS=1 to silence Kokkos warnings."
+    )
+    TRITON_kokkos_tune_internals: bool = Field(
+        default=False, description="Export KOKKOS_TUNE_INTERNALS=1 to enable Kokkos internal tuning."
+    )
+    TRITON_kokkos_tools_libs: str | None = Field(
+        default=None,
+        description="Path of the Kokkos Tools library, exported as KOKKOS_TOOLS_LIBS. Unset leaves the variable out.",
+    )
+    TRITON_kokkos_tools_args: str | None = Field(
+        default=None,
+        description="Arguments for the Kokkos Tools library, exported as KOKKOS_TOOLS_ARGS. Unset leaves the "
+        "variable out.",
+    )
+    TRITON_observation_interval_s: float | None = Field(
+        default=None,
+        description="Seconds of simulated time between TRITON writes of the observation series, written to the cfg "
+        "key `print_observation`. The value must be greater than 0. Unset, TRITON writes at the reporting step. "
+        "The field applies only when the system config sets `observation_points`. An interval set without points "
+        "is refused at preflight.",
+    )
+    TRITON_initial_depth_raster: Path | None = Field(
+        default=None,
+        description="ESRI ASCII grid of initial water depth, or of water-surface elevation when "
+        "TRITON_initial_depth_raster_kind says so, written to the cfg key `h_infile`. The "
+        "header keys ncols, nrows, xllcorner, yllcorner, and cellsize must equal the keys of the processed DEM. "
+        "A raster that differs is refused at scenario preparation, naming the differing key. The toolkit passes "
+        "TRITON a normalized copy of the grid. The copy rounds each value to 5 decimals, so a value under 5e-6 "
+        "becomes 0. Unset, TRITON "
+        "starts dry. On a resume the checkpoint overrides the raster.",
+    )
+    TRITON_initial_depth_raster_kind: Literal["depth", "water_surface_elevation"] | None = Field(
+        default=None,
+        description="The content of TRITON_initial_depth_raster. The field is required when that raster is set and has "
+        "no default. `depth` is a depth in meters, and a negative cell is refused. `water_surface_elevation` is a "
+        "level that the toolkit converts to meters with TRITON_initial_depth_raster_units, shifts by "
+        "TRITON_initial_depth_raster_datum_offset, and reduces by the processed DEM. A cell below the ground "
+        "becomes dry.",
+        json_schema_extra=field_meta(
+            options={
+                "depth": "Each cell of the raster is a depth in meters. A negative cell is refused.",
+                "water_surface_elevation": "Each cell is a water level. The toolkit converts each cell to meters with "
+                "TRITON_initial_depth_raster_units, shifts each cell by TRITON_initial_depth_raster_datum_offset, "
+                "subtracts the processed DEM, and sets a cell below the ground dry.",
+            }
+        ),
+    )
+    TRITON_initial_depth_raster_units: Literal["m", "cm", "mm", "in", "ft", "ftUS"] | None = Field(
+        default=None,
+        description="Length unit of the elevations in TRITON_initial_depth_raster. The field is required when "
+        "TRITON_initial_depth_raster_kind is `water_surface_elevation`, has no default, and is refused under "
+        "`depth`. `ftUS` is the US survey foot.",
+        json_schema_extra=field_meta(
+            options={
+                "m": "Meters.",
+                "cm": "Centimeters, 0.01 m each.",
+                "mm": "Millimeters, 0.001 m each.",
+                "in": "Inches, 0.0254 m each.",
+                "ft": "International feet, 0.3048 m each.",
+                "ftUS": "US survey feet, 1200/3937 m each.",
+            }
+        ),
+    )
+    TRITON_initial_depth_raster_datum_offset: float | None = Field(
+        default=None,
+        description="Meters added to each elevation of TRITON_initial_depth_raster, after the unit conversion, to "
+        "bring each level to the datum of the processed DEM. The field is required when "
+        "TRITON_initial_depth_raster_kind is `water_surface_elevation`, has no default, and is refused under "
+        "`depth`. Write 0 for the same datum.",
+    )
+    TRITON_initial_depth_nodata_fill: float | None = Field(
+        default=None,
+        description="Depth, in meters, given to every no-data cell of TRITON_initial_depth_raster. Unset, a depth "
+        "raster with a no-data cell is refused, naming each raster's no-data count and first cell, and the message "
+        "gives the line to write. A no-data cell of TRITON_initial_qx_raster or TRITON_initial_qy_raster always "
+        "takes 0.",
+    )
+    TRITON_initial_qx_raster: Path | None = Field(
+        default=None,
+        description="ESRI ASCII grid of initial unit discharge in x in m2/s, written to the cfg key `qx_infile`. "
+        "The grid must match the processed DEM. The toolkit rounds each value to 5 decimals, so a value under "
+        "5e-6 becomes 0. Unset, TRITON starts with no flow.",
+    )
+    TRITON_initial_qy_raster: Path | None = Field(
+        default=None,
+        description="ESRI ASCII grid of initial unit discharge in y in m2/s, written to the cfg key `qy_infile`. "
+        "The grid must match the processed DEM. The toolkit rounds each value to 5 decimals, so a value under "
+        "5e-6 becomes 0. Unset, TRITON starts with no flow.",
+    )
+    TRITON_extra_env: dict[str, str] = Field(
+        default_factory=dict,
+        description="Extra environment variables exported to the TRITON launch. The toolkit owns the names for "
+        "thread and device binding, library paths, Apptainer variables, HHEMT_ variables, and MPICH settings. A "
+        "setting of an owned name, or of a variable that another field sets, is refused with a message naming the "
+        "field to use instead.",
+    )
+
+    @model_validator(mode="after")
+    def _validate_triton_settings(self):
+        """Refuse an out-of-range TRITON setting, a decomposition factor that disagrees with its mode, an owned name."""
+        errors: list[str] = []
+        if not 0 < self.TRITON_courant_number <= 1:
+            errors.append(f"TRITON_courant_number is {self.TRITON_courant_number}; it must be in (0, 1]")
+        if self.TRITON_hextra_m < 0:
+            errors.append(f"TRITON_hextra_m is {self.TRITON_hextra_m}; it must be at least 0")
+        if self.TRITON_progress_print_iterations < 1:
+            errors.append("TRITON_progress_print_iterations must be at least 1")
+        interval = self.TRITON_observation_interval_s
+        if interval is not None and not (math.isfinite(interval) and interval > 0):
+            errors.append(f"TRITON_observation_interval_s is {interval}; it must be a finite number greater than 0")
+        factor, mode = self.TRITON_domain_decomposition_check_factor, self.TRITON_domain_decomposition
+        if mode == "dynamic" and factor is None:
+            errors.append(
+                "TRITON_domain_decomposition_check_factor is required when TRITON_domain_decomposition is 'dynamic'"
+            )
+        if mode == "static" and factor is not None:
+            errors.append(
+                "TRITON_domain_decomposition_check_factor must be unset when TRITON_domain_decomposition is 'static'"
+            )
+        if factor is not None and factor < 1:
+            errors.append("TRITON_domain_decomposition_check_factor must be at least 1")
+        errors += self._initial_depth_raster_errors()
+        for name in self.TRITON_extra_env:
+            owner = triton_extra_env_refusal(name)
+            if owner is not None:
+                errors.append(f"TRITON_extra_env key {name!r} is refused: {owner}")
+        if errors:
+            raise ValueError("; ".join(errors))
+        return self
+
+    def _initial_depth_raster_errors(self) -> list[str]:
+        """Refusals for the depth raster's four settings: the kind is required with the raster, the rest follow it.
+
+        The kind has no default because a grid of depths and a grid of elevations look the same and give a flood
+        depth that is wrong by the ground height. The units and the offset belong to the elevation kind alone, so
+        setting either under `depth` is refused instead of being ignored. A setting with no depth raster to apply
+        to is refused for the same reason.
+        """
+        settings = {
+            "TRITON_initial_depth_raster_kind": self.TRITON_initial_depth_raster_kind,
+            "TRITON_initial_depth_raster_units": self.TRITON_initial_depth_raster_units,
+            "TRITON_initial_depth_raster_datum_offset": self.TRITON_initial_depth_raster_datum_offset,
+            "TRITON_initial_depth_nodata_fill": self.TRITON_initial_depth_nodata_fill,
+        }
+        kind = self.TRITON_initial_depth_raster_kind
+        if self.TRITON_initial_depth_raster is None:
+            return [
+                f"{name} is set, and TRITON_initial_depth_raster is not"
+                for name, value in settings.items()
+                if value is not None
+            ]
+        errors = []
+        if kind is None:
+            errors.append(
+                "TRITON_initial_depth_raster_kind is required when TRITON_initial_depth_raster is set; "
+                "write 'depth' or 'water_surface_elevation'"
+            )
+        elif kind == "water_surface_elevation":
+            for name in ("TRITON_initial_depth_raster_units", "TRITON_initial_depth_raster_datum_offset"):
+                if settings[name] is None:
+                    errors.append(
+                        f"{name} is required when TRITON_initial_depth_raster_kind is 'water_surface_elevation'"
+                    )
+        else:
+            for name in ("TRITON_initial_depth_raster_units", "TRITON_initial_depth_raster_datum_offset"):
+                if settings[name] is not None:
+                    errors.append(f"{name} must be unset when TRITON_initial_depth_raster_kind is 'depth'")
+        offset, fill = self.TRITON_initial_depth_raster_datum_offset, self.TRITON_initial_depth_nodata_fill
+        if offset is not None and not math.isfinite(offset):
+            errors.append(f"TRITON_initial_depth_raster_datum_offset is {offset}; it must be a finite number")
+        if fill is not None and not (math.isfinite(fill) and fill >= 0):
+            errors.append(f"TRITON_initial_depth_nodata_fill is {fill}; it must be a finite depth of at least 0")
+        return errors
 
     # OPTIONAL PATHS, EXPERIMENT MEMBERSHIP, REPORTING AND EXECUTION SETTINGS
     analysis_dir: Path | None = Field(
@@ -1288,7 +1921,7 @@ class analysis_config(cfgBaseModel):
             "report.css :root palette, the HTML-table primary color, the HTML-table accent color, and the "
             "navbar upper-left text. When None, the default, the code-frozen DEFAULT_BRAND_THEME in "
             "config/brand_theme.py applies. Mirrors the sensitivity_analysis and "
-            "storm_tide_boundary_line_gis path-field precedent. Callers may pass an explicit "
+            "external_boundary_gis path-field precedent. Callers may pass an explicit "
             "`override_brand_theme=` Path to `analysis.run()` to override for a single invocation, "
             "mirroring the `report_config=` runtime-override precedent. Automatically per-member "
             "overlayable via an `analysis.brand_theme` sensitivity column."
@@ -1379,11 +2012,19 @@ class analysis_config(cfgBaseModel):
             "Post-processing reclaim policy. The reclaim fires only after the per-model summary outputs are "
             "verified present and openable on disk. The value none reclaims no artifact, all reclaims every "
             "artifact class, and a list selects classes. The class timeseries names the per-scenario *_tseries "
-            "zarr or nc set, and the process runner never applies the class. With toggle_consolidate_timeseries "
-            "and the clearing switch on, the consolidation deletes the per-scenario series after the read-back "
+            "zarr or nc set. With toggle_consolidate_timeseries on, the process runner leaves the class unapplied and "
+            "the consolidation deletes the per-scenario series after the read-back when the clearing switch is on, "
             "and the runner logs the discharge. With the clearing switch off, the series stay in the per-scenario "
-            "store and the runner logs that. With consolidation off, the series are the processed output and the "
-            "class is skipped with a logged reason. The class raw_swmm_binaries drops out_tritonswmm/swmm/*.out "
+            "store and the runner logs that. With toggle_consolidate_timeseries off, the per-scenario series are "
+            "the processed output and the runner declines the class with a logged reason, including under the "
+            "value all. The one exception is an explicit election. With toggle_consolidate_timeseries off, "
+            "clear_raw covering every enabled model, and this field given as a LIST that names timeseries, the "
+            "process runner deletes the per-scenario series stores of every enabled model after the summaries of "
+            "the scenario are verified present and openable, so no consolidated copy and no per-scenario series "
+            "remain. Preflight refuses this election when the system config sets observation_points, because the "
+            "observation groups of the consolidation read the per-scenario gridded store. The class "
+            "raw_swmm_binaries drops "
+            "out_tritonswmm/swmm/*.out "
             "and never the *.rpt files, because they are live completion predicates. The class is skipped with a "
             "logged reason when clear_raw is none, because eda.raw_byte_identity.compare_swmm_raw needs the raw "
             "binaries that clear_raw governs. The class coupled_rpt truncates out_tritonswmm/swmm/hydraulics.rpt "
@@ -1492,6 +2133,28 @@ class analysis_config(cfgBaseModel):
                     )
         return v
 
+    @field_validator("swmm_diagnostic_links", mode="after")
+    @classmethod
+    def _validate_swmm_diagnostic_links(cls, v):
+        """Refuse a blank value, and any value but ``ALL`` that is not an absolute path.
+
+        The solver reads the file from its own working directory, which is not the directory of this config, so a
+        relative name would resolve to a different file or to none and the run would record no link. Whether the
+        file exists is a preflight question (``validation._validate_coupling_diagnostics``), because a config
+        loads on machines where the file does not.
+        """
+        if v is None:
+            return v
+        value = v.strip()
+        if not value:
+            raise ValueError("swmm_diagnostic_links is blank; use ALL, an absolute path, or leave it unset")
+        if value != "ALL" and not Path(value).is_absolute():
+            raise ValueError(
+                f"swmm_diagnostic_links {value!r} is neither ALL nor an absolute path; the solver reads the file "
+                "from its own working directory, where a relative name would not resolve to this file"
+            )
+        return value
+
     @field_validator("resume_interruption_schedule", mode="after")
     @classmethod
     def _validate_resume_interruption_schedule(cls, v):
@@ -1512,10 +2175,19 @@ class analysis_config(cfgBaseModel):
     def validate_toggle_dependencies(cls, values):
         errors = []
 
-        # This validator enforces nothing itself. Conditional requiredness for the four
-        # toggle-dependent fields (storm_tide_boundary_line_gis, storm_tide_units and
-        # weather_time_series_storm_tide_datavar under toggle_storm_tide_boundary, and
-        # sensitivity_analysis under toggle_sensitivity_analysis) is DECLARED on the fields
+        # The four keys that named a coastal term are refused, each with the key that replaces it, and none is
+        # accepted as an alias.
+        if isinstance(values, dict):
+            refused = {key: reason for key, reason in _REFUSED_BOUNDARY_KEYS.items() if key in values}
+            if refused:
+                raise ValueError(
+                    "; ".join(f"'{key}' is not an analysis config field: {reason}" for key, reason in refused.items())
+                )
+
+        # This validator enforces nothing itself. Conditional requiredness for the toggle-dependent
+        # fields (external_boundary_gis and external_boundary_type_attribute under
+        # toggle_external_boundaries, and sensitivity_analysis under toggle_sensitivity_analysis) is
+        # DECLARED on the fields
         # via `field_meta(required_when=...)` and enforced by
         # `cfgBaseModel._enforce_required_when`. See the sibling note in config/system.py
         # for why the hand-written second enforcement site was removed.

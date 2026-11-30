@@ -88,7 +88,7 @@ def _cfg_dict(base: Path, system_directory: Path, dem_resolution: float, softwar
     them, and a real DEM/INP/template would make the test simulation-bearing for no gain.
     ``target_dem_resolution`` is a parameter because it is the dedup key's first element.
     """
-    for rel in ("wshed.shp", "dem.tif", "template.cfg", "swmm/hydraulics.inp"):
+    for rel in ("wshed.shp", "dem.tif", "swmm/model.inp"):
         fp = base / rel
         fp.parent.mkdir(parents=True, exist_ok=True)
         fp.write_bytes(b"")
@@ -99,8 +99,7 @@ def _cfg_dict(base: Path, system_directory: Path, dem_resolution: float, softwar
         "DEM_fullres": str(base / "dem.tif"),
         "TRITONSWMM_software_directory": str(software),
         "TRITONSWMM_git_URL": "https://example.invalid/triton.git",
-        "triton_swmm_configuration_template": str(base / "template.cfg"),
-        "SWMM_hydraulics": str(base / "swmm" / "hydraulics.inp"),
+        "SWMM_model": str(base / "swmm" / "model.inp"),
         "toggle_use_swmm_for_hydrology": False,
         "toggle_use_constant_mannings": True,
         "constant_mannings": 0.03,
@@ -118,6 +117,22 @@ def _write_yaml(base: Path, name: str, payload: dict) -> Path:
     return dst
 
 
+def _with_assign_gpu_target(system):
+    """Give a stub primary the ``assign_gpu_target`` interface of ``TRITONSWMM_system``.
+
+    Like the real method it sets ``gpu_hardware``, ``gpu_compilation_backend`` and
+    ``additional_modules``; it carries no ``sys_paths`` because these stubs read none.
+    """
+
+    def assign_gpu_target(gpu_hardware, gpu_compilation_backend, additional_modules):
+        system.gpu_hardware = gpu_hardware
+        system.gpu_compilation_backend = gpu_compilation_backend
+        system.additional_modules = additional_modules
+
+    system.assign_gpu_target = assign_gpu_target
+    return system
+
+
 def _stub(master_cfg, analysis_dir: Path) -> SimpleNamespace:
     """Duck-typed stand-in exposing exactly the attributes ``_build_unique_system_targets`` reads.
 
@@ -130,10 +145,12 @@ def _stub(master_cfg, analysis_dir: Path) -> SimpleNamespace:
     the reuse branch here.
     """
     return SimpleNamespace(
-        _system=SimpleNamespace(
-            cfg_system=master_cfg,
-            gpu_hardware=None,
-            gpu_compilation_backend=None,
+        _system=_with_assign_gpu_target(
+            SimpleNamespace(
+                cfg_system=master_cfg,
+                gpu_hardware=None,
+                gpu_compilation_backend=None,
+            )
         ),
         experiment=SimpleNamespace(
             cfg_analysis=SimpleNamespace(
