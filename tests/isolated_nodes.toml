@@ -1,3 +1,11 @@
+# Standing procedure (DR-8): differing outcomes in one determinism-rerun dispatch at
+# one commit with identical inputs confirm a varying node. Triage the red compare
+# job by landing its printed [[node]] entry through the ordinary gates:
+# group = "nonrequired", reason = "varies", evidence = the dispatch run URL.
+# D excludes the entry through --isolated-nodes exclude; memory-budget.yml keeps
+# running it in its own process. Admission still counts that job's source.
+# This moves, never deletes, the test; repair or deletion remains with its owner.
+
 [[node]]
 id = "tests/test_consolidation_linear_work_review.py::test_resident_memory_of_the_verification_grows_with_the_span_and_not_with_the_slice"
 group = "nonrequired"

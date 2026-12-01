@@ -50,10 +50,10 @@ def _workflow() -> dict:
 
 
 def _fan_in_and_shard_jobs() -> tuple[dict, dict[str, dict]]:
-    """The job named `build` (the fan-in) and every other job, by job id."""
+    """The fan-in and every required producer; diagnostic experiments are never required."""
     jobs = _workflow()["jobs"]
     assert "build" in jobs, f"no job `build` in {_WORKFLOW}: the fan-in must keep the job id the required check used"
-    return jobs["build"], {job_id: job for job_id, job in jobs.items() if job_id != "build"}
+    return jobs["build"], {job_id: job for job_id, job in jobs.items() if job_id not in {"build", "diagnostic"}}
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -168,8 +168,9 @@ def _commands_only(script: str) -> str:
 
 def _shard_job() -> dict:
     _, others = _fan_in_and_shard_jobs()
-    assert len(others) == 1, f"expected one shard job, found {sorted(others)}"
-    return next(iter(others.values()))
+    shards = {key: job for key, job in others.items() if key != "isolated-nodes"}
+    assert len(shards) == 1, f"expected one shard job, found {sorted(shards)}"
+    return next(iter(shards.values()))
 
 
 def _step_with(job: dict, needle: str, key: str) -> dict:
@@ -243,9 +244,10 @@ def test_recorded_ids_are_uploaded_downloaded_and_read_under_one_name_and_layout
     rendered = re.sub(
         r"\$\{\{\s*matrix\.([\w-]+)\s*\}\}",
         lambda m: str(matrix[m.group(1)][0]),
-        upload["with"]["name"],
+        upload["with"]["name"].replace("${{ inputs.run_label }}", ""),
     )
-    assert fnmatch.fnmatch(rendered, download["with"]["pattern"]), (rendered, download["with"]["pattern"])
+    pattern = download["with"]["pattern"].replace("${{ inputs.run_label }}", "")
+    assert fnmatch.fnmatch(rendered, pattern), (rendered, pattern)
     assert re.fullmatch(r"ci-shard-\d+-of-\d+", rendered), rendered
     assert download["with"]["path"] in script_run, f"the partition script never reads {download['with']['path']}"
 
