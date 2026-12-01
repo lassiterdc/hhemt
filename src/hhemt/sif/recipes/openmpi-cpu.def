@@ -102,12 +102,14 @@ From: ubuntu@sha256:4fbb8e6a8395de5a7550b33509421a2bafbc0aab6c06ba2cef9ebffbc709
     mkdir -p build && cd build
     test -x /opt/openmpi/bin/mpic++ && test -x /opt/openmpi/bin/mpicc || { \
         echo "FATAL: OpenMPI wrappers missing under /opt/openmpi/bin"; ls -la /opt/openmpi/bin; exit 1; }
+    # -DCMAKE_C_FLAGS='-O3' (developer ruling 2026-12-01): the vendored SWMM C library of the coupled build compiles optimised; CXX_FLAGS below covers C++ only.
     cmake -DTRITON_ENABLE_SWMM=ON -DTRITON_SWMM_FLOODING_DEBUG=ON \
           -DTRITON_IGNORE_MACHINE_FILES=ON \
           -DKokkos_ENABLE_OPENMP=ON -DKokkos_ENABLE_SERIAL=ON \
           -DCMAKE_CXX_COMPILER=/opt/openmpi/bin/mpic++ \
           -DCMAKE_C_COMPILER=/opt/openmpi/bin/mpicc \
           -DCMAKE_CXX_FLAGS='-O3' \
+          -DCMAKE_C_FLAGS='-O3' \
           -DCMAKE_SKIP_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH= \
           /opt/triton
     make -j"$(nproc)"

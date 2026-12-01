@@ -118,12 +118,14 @@ From: rocm/dev-ubuntu-24.04@sha256:8dcd5c10e095ff8ef20c7eb0fcf8f5a4f0df905a67ee7
     # libstdc++ reconciliation RETIRED (Q3 INVARIANT, M-7 dissolution): NO
     #   -L${CONDA_PREFIX}/lib -l:libstdc++.so.6 fragment -- one coherent
     #   container toolchain (container gcc-13 <-> matched libstdc++).
+    # -DCMAKE_C_FLAGS='-O3' (developer ruling 2026-12-01): the vendored SWMM C library of the coupled build compiles optimised; CXX_FLAGS below covers C++ only.
     cmake -DTRITON_ENABLE_SWMM=ON -DTRITON_SWMM_FLOODING_DEBUG=ON \
           -DTRITON_IGNORE_MACHINE_FILES=ON \
           -DTRITON_BACKEND=HIP \
           -DKokkos_ENABLE_HIP=ON -D{{ KOKKOS_ARCH }}=ON -DKokkos_ENABLE_OPENMP=OFF \
           -DCMAKE_CXX_COMPILER=/opt/mpich/bin/mpicxx -DCMAKE_C_COMPILER=/opt/mpich/bin/mpicc \
           -DCMAKE_CXX_FLAGS='-O3 -DTRITON_HIP_LAUNCHER' \
+          -DCMAKE_C_FLAGS='-O3' \
           -DCMAKE_SKIP_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH= \
           /opt/triton
     make -j"$(nproc)"
