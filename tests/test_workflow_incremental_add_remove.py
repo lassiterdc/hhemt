@@ -10,11 +10,14 @@ the Snakefile-generation surface (not an actual `snakemake --dry-run`) so
 that it runs reliably without an installed snakemake binary.
 """
 
+import copy
 import re
 
 import pytest
 
-_SIM_RULE_RE = re.compile(r"^rule (simulation_member_[A-Za-z0-9_]+):", re.MULTILINE)
+from hhemt.sensitivity_classes import build_class_table
+
+_SIM_RULE_RE = re.compile(r"^rule (simulation_[a-z][a-z0-9]*_member_[A-Za-z0-9_]+):", re.MULTILINE)
 
 
 def _sim_rule_names(snakefile_text: str) -> set[str]:
@@ -68,12 +71,22 @@ def test_add_new_member_id_adds_only_its_rules(synth_sensitivity_analysis):
 
     before = _sim_rule_names(_regenerate_master(sensitivity))
 
-    # Clone an existing member instance under a fresh member_id.
+    # Add a distinct swept compute configuration, not a shared DR-13 clone.
     donor_id = member_ids[0]
     donor = sensitivity.members[donor_id]
     new_id = "newrow"
     assert new_id not in sensitivity.members
-    sensitivity.members[new_id] = donor
+    added_member = copy.copy(donor)
+    added_member.cfg_analysis = donor.cfg_analysis.model_copy(
+        update={
+            "run_mode": "openmp",
+            "n_mpi_procs": 1,
+            "n_gpus": 0,
+            "n_omp_threads": max(member.cfg_analysis.n_omp_threads or 1 for member in sensitivity.members.values()) + 1,
+        }
+    )
+    sensitivity.members[new_id] = added_member
+    sensitivity.class_table = build_class_table(sensitivity.members, sensitivity.cfg_analysis)
     # The cached unique_system_targets (built once at __init__) does not know the
     # aliased member_id; register it on the donor's target so member_id_to_target_id
     # (workflow.py:6737-6739) resolves it. Source is correct — this is a fixture-

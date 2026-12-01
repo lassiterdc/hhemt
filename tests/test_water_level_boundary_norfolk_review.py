@@ -287,7 +287,9 @@ def test_the_release_entry_claims_match_the_code():
     from hhemt.version_migration.constants import LAYOUT_VERSION
 
     entry = (_REPO / "HISTORY.md").read_text()
-    assert "layout version 34" in entry and LAYOUT_VERSION == 34
+    # The v0.3.0 entry names the layout THAT RELEASE introduced; the code has since moved on, so the
+    # pin is that the release still claims 34 and the constant has not gone backwards past it.
+    assert "layout version 34" in entry and LAYOUT_VERSION >= 34
     assert analysis_config.model_fields["swmm_threads"].default == 1
     assert "swmm_outfalls_to_keep" in analysis_config.model_fields
     assert "swmm_outfalls_to_couple" in system_config.model_fields

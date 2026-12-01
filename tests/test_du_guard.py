@@ -92,7 +92,7 @@ def test_guard_halts_sims_and_names_only_sim_rule_classes(tmp_path, monkeypatch)
     monkeypatch.setattr(os, "statvfs", _fake_statvfs(1 * 10**9, calls))
     _drive(monkeypatch)
     b._wait_for_tmux_session_completion("sess", verbose=False, poll_interval_s=0)
-    assert cancels[0]["rule_classes"] == ("run_", "simulation_member_")
+    assert cancels[0]["rule_classes"] == ("run_", "simulation_")
     assert "process_" not in cancels[0]["rule_classes"]
     assert "consolidate_" not in cancels[0]["rule_classes"]
 

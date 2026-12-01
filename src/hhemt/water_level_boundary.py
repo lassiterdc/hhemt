@@ -29,6 +29,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from hhemt.config.analysis import adapter_listed
 from hhemt.exceptions import ProcessingError
 from hhemt.swmm_runnable import (
     WATER_LEVEL_SERIES_PREFIX,
@@ -1302,7 +1303,7 @@ def preflight_problems(cfg_system, cfg_analysis) -> PreflightReport:
 
     keep = list(cfg_analysis.swmm_outfalls_to_keep)
     open_water = open_water_outfalls(cfg_analysis)
-    coupled = bool(getattr(cfg_system, "toggle_tritonswmm_model", True))
+    coupled = adapter_listed(cfg_analysis, "tritonswmm")
     # V9 is asked of a coupled model only, because only a coupled model reads the disposition; V6 and V13 stay always.
     problems.extend(
         p

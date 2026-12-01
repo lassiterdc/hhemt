@@ -326,21 +326,29 @@ def test_no_rendered_message_names_an_unactionable_or_foreign_compile_flag() -> 
 
 
 def test_all_six_message_sites_route_through_the_one_formatter() -> None:
-    """Six calls: one skip notice and one refusal per model arm."""
-    calls = _formatter_calls()
-    assert len(calls) == 6, f"expected 6 _compile_tier_message call sites, found {len(calls)}"
+    """Two calls now: one skip notice and one refusal, each inside the provision loop.
 
-    seen: dict[tuple[str, bool], int] = {}
+    The three per-model arms this pinned were replaced by ``_provision``'s loop over the
+    enabled adapters, so the roles are one site each and the arm is the loop's ``key``
+    variable rather than a literal -- which is the point of the loop (DR-3: the core spells
+    no solver's name). The FORM of both roles is unchanged and still pinned: a literal
+    ``refused=`` at each site, so a third, unflagged call cannot appear silently.
+    """
+    calls = _formatter_calls()
+    assert len(calls) == 2, f"expected 2 _compile_tier_message call sites, found {len(calls)}"
+
+    seen: dict[bool, int] = {}
     for call in calls:
-        assert call.args and isinstance(call.args[0], ast.Constant), "model key must be a literal at the call site"
-        model_key = call.args[0].value
+        assert call.args, "the formatter takes an arm name"
+        assert not isinstance(call.args[0], ast.Constant), (
+            "the arm is the loop's key variable, not a literal; a literal here means the core "
+            "spells a solver's name again"
+        )
         refused_node = _keyword(call, "refused")
         assert isinstance(refused_node, ast.Constant), "`refused` must be passed as a literal at the call site"
-        key = (model_key, bool(refused_node.value))
-        seen[key] = seen.get(key, 0) + 1
+        seen[bool(refused_node.value)] = seen.get(bool(refused_node.value), 0) + 1
 
-    expected = {(model, refused): 1 for model in _MODEL_KEYS for refused in (False, True)}
-    assert seen == expected, f"call-site role coverage is wrong: {seen}"
+    assert seen == {False: 1, True: 1}, f"call-site role coverage is wrong: {seen}"
 
 
 def test_every_refusal_site_passes_the_resolved_gpu_target() -> None:
@@ -359,7 +367,7 @@ def test_every_refusal_site_passes_the_resolved_gpu_target() -> None:
     # refusal site exists and the test passes having examined nothing -- measured: it was one
     # of only 4 tests in this module that passed against pre-repair code, and it passed for
     # that reason rather than because the property held.
-    assert len(refusals) == 3, f"expected one refusal site per model arm, found {len(refusals)}"
+    assert len(refusals) == 1, f"expected the loop's one refusal site, found {len(refusals)}"
 
     for call in refusals:
         gpu_node = _keyword(call, "gpu_target")
@@ -389,7 +397,7 @@ def test_every_refusal_site_passes_the_resolved_hpc_config_presence() -> None:
         for call in _formatter_calls()
         if isinstance(_keyword(call, "refused"), ast.Constant) and _keyword(call, "refused").value is True
     ]
-    assert len(refusals) == 3, f"expected one refusal site per model arm, found {len(refusals)}"
+    assert len(refusals) == 1, f"expected the loop's one refusal site, found {len(refusals)}"
 
     for call in refusals:
         node = _keyword(call, "hpc_config_present")
@@ -479,9 +487,14 @@ def test_refusal_names_target_partition_only_for_a_gpu_target(model_key: str) ->
 
 
 def test_the_three_model_arms_do_not_share_a_compile_flag() -> None:
-    """One mapping pairs each label with its flag, so a copy-paste slip is a test failure."""
-    flags = [flag for _label, flag in sw._COMPILE_TARGETS.values()]
-    assert sorted(flags) == sorted({"--compile-triton-swmm", "--compile-triton-only", "--compile-swmm"})
+    """One mapping pairs each label with its flag, so a copy-paste slip is a test failure.
+
+    The mapping is built from the adapters (DR-3), and an arm answers to its registered key
+    AND to its tree family, so ``values()`` repeats each pair: the arms are its DISTINCT
+    pairs, and the flag set is pinned to the three the direct invocation accepts.
+    """
+    flags = sorted({flag for _label, flag in sw._COMPILE_TARGETS.values()})
+    assert flags == ["--compile-swmm", "--compile-triton-only", "--compile-triton-swmm"]
     for model_key in _MODEL_KEYS:
         _label, own_flag = sw._COMPILE_TARGETS[model_key]
         message = sw._compile_tier_message(model_key, refused=True, gpu_target=True)
@@ -507,29 +520,43 @@ def _native_skip_arms(tree: ast.Module) -> list[ast.If]:
 def test_each_native_skip_arm_still_refuses_with_return_1() -> None:
     """A unifying refactor must not drop a refusal; the refusal is the fail-closed half.
 
-    Each ``elif _native_compile:`` arm holds a nested ``if`` whose body ends in ``return 1``.
+    The three ``elif _native_compile:`` arms this pinned were replaced by ``_provision``'s
+    single loop, so the pin moves to the loop's own fail-closed shape: a ``try`` around the
+    provision call whose handler ends in ``return 1``, and a ``building`` branch that keeps a
+    FAILED REQUESTED COMPILE out of the absent-build refusal.
     """
-    arms = _native_skip_arms(_module_tree())
-    assert len(arms) == 3, f"expected 3 `elif _native_compile:` arms (one per model), found {len(arms)}"
-    for arm in arms:
-        guards = [stmt for stmt in arm.body if isinstance(stmt, ast.If)]
-        assert guards, f"arm at line {arm.lineno} carries no enabled-but-not-compiled guard"
-        assert any(
-            isinstance(guard.body[-1], ast.Return)
-            and isinstance(guard.body[-1].value, ast.Constant)
-            and guard.body[-1].value.value == 1
-            for guard in guards
-        ), f"arm at line {arm.lineno} no longer refuses with `return 1`"
+    tree = _module_tree()
+    provision = next(
+        (node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "_provision"),
+        None,
+    )
+    assert provision is not None, "_provision is gone; the compile lifecycle has moved again"
+    handlers = [handler for node in ast.walk(provision) if isinstance(node, ast.Try) for handler in node.handlers]
+    assert handlers, "_provision carries no try around the provision call"
+    assert any(
+        isinstance(handler.body[-1], ast.Return)
+        and isinstance(handler.body[-1].value, ast.Constant)
+        and handler.body[-1].value.value == 1
+        for handler in handlers
+    ), "_provision no longer refuses with `return 1`"
+    assert "building" in ast.unparse(provision), (
+        "_provision no longer separates a failed requested compile from an absent asserted build"
+    )
 
 
 def test_the_message_class_stays_reachable() -> None:
     """Pin BOTH reachability conjuncts, so a later edit cannot void the repair silently.
 
     Conjunct 1: ``_native_compile = not _exec_env_container`` -- container mode fires none of
-    the six (the SIF carries the binary). Conjunct 2: the early return is gated on
-    ``_tier_must_be_asserted``, which must still consult all three model toggles; if it
-    stopped doing so, a workflow-driven invocation would return before reaching the arms.
+    the messages (the SIF carries the binary). Conjunct 2: the early return is gated on
+    ``_tier_must_be_asserted``, which must still read the system's enabled adapter set; if it
+    stopped doing so, a workflow-driven invocation would return before reaching the loop. The
+    three model switches are GONE (layout 35): the set is the analysis's adapter list, which the
+    analysis hands to the system it constructs, so the pin asserts the chain reaches that list:
+    ``_enabled_keys`` -> ``system.enabled_adapter_keys``.
     """
+    from hhemt.adapters import registry as adapter_registry
+
     assignments: dict[str, str] = {}
     for node in ast.walk(_module_tree()):
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
@@ -540,5 +567,20 @@ def test_the_message_class_stays_reachable() -> None:
     tier = assignments.get("_tier_must_be_asserted")
     assert tier is not None, "_tier_must_be_asserted is gone; the early return's gate has moved"
     assert "_exec_env_container" in tier
-    for toggle in ("toggle_tritonswmm_model", "toggle_triton_model", "toggle_swmm_model"):
-        assert toggle in tier, f"{toggle} no longer reaches _tier_must_be_asserted: {tier}"
+    assert "_enabled_keys" in tier, f"the early return's gate no longer reads the enabled set: {tier}"
+
+    enabled_keys = next(
+        (
+            node
+            for node in ast.walk(_module_tree())
+            if isinstance(node, ast.FunctionDef) and node.name == "_enabled_keys"
+        ),
+        None,
+    )
+    assert enabled_keys is not None, "_enabled_keys is gone; the enablement read has moved"
+    assert "enabled_adapter_keys" in ast.unparse(enabled_keys), (
+        "the enabled set no longer reads the analysis's one adapter list"
+    )
+    assert not hasattr(adapter_registry, "MODEL_SWITCH_FIELDS"), (
+        "the retired per-model switch table is back: the selection is the analysis's adapter list"
+    )

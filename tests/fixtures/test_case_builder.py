@@ -361,9 +361,7 @@ class retrieve_synth_TRITON_SWMM_test_case:
         self,
         analysis_name: str,
         n_events: int = 1,
-        toggle_tritonswmm_model: bool = True,
-        toggle_triton_model: bool = True,
-        toggle_swmm_model: bool = True,
+        adapter_keys: tuple[str, ...] = ("triton", "tritonswmm", "swmm"),
         toggle_use_swmm_for_hydrology: bool = True,
         toggle_use_constant_mannings: bool = False,
         sensitivity_csv: Path | None = None,
@@ -545,9 +543,7 @@ class retrieve_synth_TRITON_SWMM_test_case:
 
         self._write_configs(
             n_events=n_events,
-            toggle_tritonswmm_model=toggle_tritonswmm_model,
-            toggle_triton_model=toggle_triton_model,
-            toggle_swmm_model=toggle_swmm_model,
+            adapter_keys=adapter_keys,
             toggle_use_swmm_for_hydrology=toggle_use_swmm_for_hydrology,
             toggle_use_constant_mannings=toggle_use_constant_mannings,
             sensitivity_csv=sensitivity_csv,
@@ -667,9 +663,6 @@ class retrieve_synth_TRITON_SWMM_test_case:
             "TRITONSWMM_git_URL": TRITON_GIT_URL,
             "TRITONSWMM_branch_key": TRITON_PIN,
             "SWMM_software_directory": str(self._software_root / "swmm"),
-            "toggle_tritonswmm_model": kwargs["toggle_tritonswmm_model"],
-            "toggle_triton_model": kwargs["toggle_triton_model"],
-            "toggle_swmm_model": kwargs["toggle_swmm_model"],
             "toggle_use_swmm_for_hydrology": kwargs["toggle_use_swmm_for_hydrology"],
             "toggle_use_constant_mannings": kwargs["toggle_use_constant_mannings"],
             "target_dem_resolution": float(params.cell_size_m),
@@ -695,6 +688,7 @@ class retrieve_synth_TRITON_SWMM_test_case:
 
         analysis_cfg = {
             "analysis_id": self.analysis_name,
+            "adapter_keys": list(kwargs["adapter_keys"]),
             "hhemt_sha": _tree_under_test_sha(),  # D3: computed from the tree under test
             "weather_event_indices": ["event_index"],
             "weather_timeseries": str(self.artifacts.weather),

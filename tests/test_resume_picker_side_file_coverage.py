@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, cast
 import numpy as np
 import pytest
 
+from hhemt.adapters import registry
 from hhemt.coupling_exchange import EXCHANGE_LOG_MAGIC_V1, EXCHANGE_LOG_MAGIC_V2
 from hhemt.run_simulation import TRITONSWMM_run, exchange_replay_coverage_s
 
@@ -97,7 +98,7 @@ def _side_file_path(out: Path) -> Path:
 
 
 def _picked(run: TRITONSWMM_run, model_type="tritonswmm") -> str | None:
-    cfg = run._retrieve_hotstart_file_for_incomplete_triton_or_tritonswmm_simulation(model_type)
+    cfg = registry.get(model_type).retrieve_hotstart_cfg(run)
     return None if cfg is None else cfg.name
 
 

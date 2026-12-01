@@ -20,4 +20,5 @@
 | [Reprex round-trip](reprex-roundtrip.md) | The emission of a reproducible-example bundle and the check that runs the bundle on another cluster |
 | [DOI round-trip for operators](doi-roundtrip-e2e.md) | The DOI minting for a reprex bundle and the fetch and run on another machine |
 | [Running a synthetic compute-sensitivity experiment](synthetic-compute-sensitivity-experiment.md) | A sweep of a generated synthetic experiment that measures compute sensitivity |
+| [Select a model](model-selection-procedure.md) | The comparison base, class table, 4 report pages, and accuracy versus cost |
 | [Run the exploratory analysis](running-eda.md) | The EDA notebook, the standalone figures, and the verdicts that the report reads |

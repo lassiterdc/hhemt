@@ -188,7 +188,7 @@ def test_every_generated_cfg_carries_exactly_one_active_output_folder_naming_the
     else:
         cfg = tmp_path / "sim" / "TRITON.cfg"
         cfg.parent.mkdir(parents=True, exist_ok=True)
-        scen._system.cfg_system.toggle_triton_model = True
+        scen._system.enabled_adapter_keys = ("triton",)
         scen.scen_paths.triton_cfg = cfg
         scen._generate_TRITON_cfg()
     lines = cfg.read_text().splitlines()

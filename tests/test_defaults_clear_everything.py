@@ -51,6 +51,8 @@ def _cfg_dict(tmp_path: Path, **over) -> dict:
     """
     base = {
         "analysis_id": "analysis_01",
+        # The model selection is the analysis's adapter list (layout 35, ADR-4).
+        "adapter_keys": ["tritonswmm"],
         "hhemt_sha": "0" * 40,  # schema-only; never compared to a running identity
         "weather_event_indices": ["event_id"],
         "weather_timeseries": str(_touch(tmp_path / "inputs" / "weather.nc")),

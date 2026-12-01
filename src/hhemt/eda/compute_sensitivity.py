@@ -230,22 +230,17 @@ def _partition(sub) -> str:
 
 
 def _model_arm(sub) -> str:
-    """The enabled model arm for one member, as an identity component.
+    """The enabled model selection for one member, as an identity component.
 
-    Mirrors `_run_mode` / `_partition`: a single string read off the sub's system
-    config. Falls back to the empty string so a sub with no resolvable toggle sorts
-    deterministically rather than raising inside a grouping loop.
+    Mirrors `_run_mode` / `_partition`: one string read off the member's analysis config. The
+    keys are joined with "+" in list order, so a member that runs two adapters sorts
+    deterministically and distinctly from one that runs either alone. Falls back to the empty
+    string so a sub with no resolvable selection sorts deterministically rather than raising
+    inside a grouping loop.
     """
-    _sys = getattr(sub, "_system", None)
-    _c = getattr(_sys, "cfg_system", None)
-    for _tok, _attr in (
-        ("tritonswmm", "toggle_tritonswmm_model"),
-        ("triton", "toggle_triton_model"),
-        ("swmm", "toggle_swmm_model"),
-    ):
-        if bool(getattr(_c, _attr, False)):
-            return _tok
-    return ""
+    _a = getattr(sub, "cfg_analysis", None)
+    _keys = getattr(_a, "enabled_adapter_keys", None)
+    return "+".join(_keys) if _keys else ""
 
 
 def _config_identity(sub) -> tuple:

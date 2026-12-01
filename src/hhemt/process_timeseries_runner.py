@@ -35,6 +35,7 @@ from pathlib import Path
 
 import psutil
 
+from hhemt.adapters import _swmm_family, _triton_family, registry
 from hhemt.log_utils import log_workflow_context
 from hhemt.status_flags import emit_runner_flag as _emit_runner_flag
 
@@ -98,8 +99,8 @@ def main():
         "--model-type",
         type=str,
         required=True,
-        choices=["triton", "tritonswmm", "swmm"],
-        help="Model type to process (triton=TRITON-only, tritonswmm=coupled, swmm=SWMM-only)",
+        choices=list(registry.keys()),
+        help="Model type to process (one of the registered adapter keys)",
     )
     parser.add_argument(
         "--which",
@@ -361,20 +362,20 @@ def main():
 
         # Performance time series verification (TRITON models only)
         if args.which == "TRITON" or args.which == "both":
-            if args.model_type in ("triton", "tritonswmm"):
+            if _triton_family.writes_triton_outputs(args.model_type):
                 if not model_log.performance_timeseries_written or not model_log.performance_timeseries_written.get():
                     logger.error(f"Performance timeseries not created for scenario {args.event_iloc}")
                     return 1
         # TRITON outputs verification (TRITON models only)
         if args.which == "TRITON" or args.which == "both":
-            if args.model_type in ("triton", "tritonswmm"):
+            if _triton_family.writes_triton_outputs(args.model_type):
                 if not model_log.TRITON_timeseries_written or not model_log.TRITON_timeseries_written.get():
                     logger.error(f"TRITON timeseries not created for scenario {args.event_iloc}")
                     return 1
 
         # SWMM outputs verification (SWMM models only)
         if args.which == "SWMM" or args.which == "both":
-            if args.model_type in ("swmm", "tritonswmm"):
+            if _swmm_family.writes_swmm_outputs(args.model_type):
                 node_ok = model_log.SWMM_node_timeseries_written and model_log.SWMM_node_timeseries_written.get()
                 link_ok = model_log.SWMM_link_timeseries_written and model_log.SWMM_link_timeseries_written.get()
                 if not (node_ok and link_ok):
@@ -398,12 +399,12 @@ def main():
         # Verify summary creation using log fields
         # (Now safe because each model has its own log - no race conditions!)
         if args.which == "TRITON" or args.which == "both":
-            if args.model_type in ("triton", "tritonswmm"):
+            if _triton_family.writes_triton_outputs(args.model_type):
                 if not model_log.TRITON_summary_written or not model_log.TRITON_summary_written.get():
                     logger.error(f"TRITON summary not created for scenario {args.event_iloc}")
                     return 1
         if args.which == "SWMM" or args.which == "both":
-            if args.model_type in ("swmm", "tritonswmm"):
+            if _swmm_family.writes_swmm_outputs(args.model_type):
                 node_ok = model_log.SWMM_node_summary_written and model_log.SWMM_node_summary_written.get()
                 link_ok = model_log.SWMM_link_summary_written and model_log.SWMM_link_summary_written.get()
                 if not (node_ok and link_ok):

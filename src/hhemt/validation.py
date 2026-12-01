@@ -24,9 +24,11 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
-from hhemt.config.analysis import analysis_config
+from hhemt.adapters import registry
+from hhemt.config.analysis import adapter_listed, analysis_config, enabled_keys
 from hhemt.config.system import system_config
 from hhemt.exceptions import ConfigurationError
+from hhemt.swmm_runnable import SECTION_ROLE_TABLE, SWMM_ROLES
 
 
 class IssueLevel(Enum):
@@ -225,9 +227,6 @@ def validate_system_config(cfg: system_config) -> ValidationResult:
 
     # Toggle exclusion checks (section 3: Toggle exclusion checks)
     _validate_toggle_exclusions_system(cfg, result)
-
-    # Model selection sanity (section 3: Model selection sanity)
-    _validate_model_selection(cfg, result)
 
     # The observation-point file's own format (whether each point lies on the DEM waits for scenario preparation)
     _validate_observation_points_file(cfg, result)
@@ -467,15 +466,7 @@ def _validate_timeseries_discard_observation_points(
 
     if getattr(cfg_system, "observation_points", None) is None:
         return
-    enabled = [
-        model
-        for model, toggle in (
-            ("triton", "toggle_triton_model"),
-            ("tritonswmm", "toggle_tritonswmm_model"),
-            ("swmm", "toggle_swmm_model"),
-        )
-        if getattr(cfg_system, toggle, False)
-    ]
+    enabled = list(enabled_keys(cfg_analysis))
     if timeseries_discard_arm(cfg_analysis, enabled):
         result.add_error(
             field="analysis.remove_after_processing",
@@ -506,19 +497,211 @@ def _validate_toggle_exclusions_system(cfg: system_config, result: ValidationRes
             )
 
 
-def _validate_model_selection(cfg: system_config, result: ValidationResult):
-    """Validate at least one model is enabled."""
-    if not (cfg.toggle_triton_model or cfg.toggle_tritonswmm_model or cfg.toggle_swmm_model):
+def _validate_model_selection(cfg: analysis_config, result: ValidationResult):
+    """Validate that the analysis lists at least one adapter, and only registered ones (ADR-4).
+
+    The selection moved off the system config at layout 35, so this check moved with it: an
+    empty list would run no model over any scenario and prepare every scenario for nothing.
+
+    A key the registry does not know is refused HERE, first of every check that resolves a key
+    into a descriptor or a tree family (``registry.family_for`` in ``_validate_timeseries_keep``
+    is one): those raise on an unregistered key, and the user would meet that raise rather than
+    a refusal naming their list. ``is_registered`` is pure table lookup, so the message is
+    produced without importing an adapter module.
+    """
+    # A stand-in config that states no list predates the field and is not judged; a config that
+    # states an EMPTY list is refused, because such a run prepares every scenario for nothing.
+    if getattr(cfg, "adapter_keys", None) is None:
+        return
+    listed = list(enabled_keys(cfg))
+    if not listed:
         result.add_error(
-            field="system.model_toggles",
-            message="At least one model must be enabled",
-            current_value={
-                "toggle_triton_model": cfg.toggle_triton_model,
-                "toggle_tritonswmm_model": cfg.toggle_tritonswmm_model,
-                "toggle_swmm_model": cfg.toggle_swmm_model,
-            },
-            fix_hint="Enable at least one model: toggle_triton_model, toggle_tritonswmm_model, or toggle_swmm_model",
+            field="analysis.adapter_keys",
+            message="At least one adapter must be listed",
+            current_value=listed,
+            fix_hint="List at least one adapter key in adapter_keys",
         )
+        return
+    unregistered = [key for key in listed if not registry.is_registered(key)]
+    if unregistered:
+        registered = ", ".join(registry.keys()) or "none"
+        result.add_error(
+            field="analysis.adapter_keys",
+            message=(
+                f"adapter_keys lists {', '.join(repr(key) for key in unregistered)}, which names no registered "
+                f"adapter. The registered keys are: {registered}."
+            ),
+            current_value=listed,
+            fix_hint=(
+                "List only registered adapter keys, or import the module that registers the key "
+                "(a test double is registered by the module HHEMT_TEST_ADAPTER_MODULES names)"
+            ),
+        )
+
+
+#: The scenario input each ``ScenarioInput`` member is carried by, as the system-config fields
+#: that produce it. The run-capability check reads this table rather than restating the inputs.
+_SCENARIO_INPUT_SOURCES: dict[str, tuple[str, ...]] = {
+    "swmm_network": ("SWMM_model",),
+    "surface_products": ("DEM_fullres", "watershed_gis_polygon"),
+}
+
+
+def _scenario_inputs_present(cfg_system: Any) -> frozenset[str]:
+    """The prepared scenario inputs ``cfg_system`` gives every scenario of its analysis.
+
+    The scenario set is the analysis's weather-events table, so every scenario carries the
+    same system-level inputs: the SWMM network the three roles derive from, and the surface
+    products a surface solver reads. An input is present when each field that produces it
+    names a path that exists.
+    """
+    present: set[str] = set()
+    for scenario_input, fields in _SCENARIO_INPUT_SOURCES.items():
+        paths = [getattr(cfg_system, field, None) for field in fields]
+        if paths and all(isinstance(path, Path) and path.is_file() for path in paths):
+            present.add(scenario_input)
+    return frozenset(present)
+
+
+def _validate_run_capability(cfg_system: Any, cfg_analysis: analysis_config, result: ValidationResult) -> None:
+    """Refuse a scenario a listed adapter's descriptor does not accept (ADR-4, DR-12).
+
+    Every listed adapter runs every scenario, so an adapter that reads an input the scenario
+    set does not carry can never complete its run: preflight refuses it here, naming the
+    adapter, the input and the system field that produces it, instead of letting the run fail
+    after the scenario has been prepared. An unregistered key is skipped -- the list-level
+    refusal in ``_validate_model_selection`` names it and this check cannot resolve it.
+    """
+    from hhemt.adapters import registry
+
+    # A stand-in config that states none of the scenario-input fields predates the run set and is
+    # not judged: preflight is also called with partial configs, and a refusal there would report
+    # a file the config never named.
+    stated_fields = [field for fields in _SCENARIO_INPUT_SOURCES.values() for field in fields]
+    if all(getattr(cfg_system, field, None) is None for field in stated_fields):
+        return
+
+    present = _scenario_inputs_present(cfg_system)
+    missing = frozenset(_SCENARIO_INPUT_SOURCES) - present
+    if not missing:
+        return
+    for key in enabled_keys(cfg_analysis):
+        if not registry.is_registered(key):
+            continue
+        descriptor = registry.descriptor(key)
+        unsupported = sorted(set(descriptor.accepted_scenario_inputs) & missing)
+        for scenario_input in unsupported:
+            sources = ", ".join(f"system.{field}" for field in _SCENARIO_INPUT_SOURCES[scenario_input])
+            result.add_error(
+                field=f"analysis.adapter_keys[{key}]",
+                message=(
+                    f"adapter {key!r} reads the {scenario_input} scenario input, which the scenario set does "
+                    f"not carry: {sources} names no existing file, so no scenario of this analysis can be "
+                    f"prepared for it. The scenario inputs present are: "
+                    f"{', '.join(sorted(present)) or 'none'}."
+                ),
+                current_value=list(cfg_analysis.adapter_keys or ()),
+                fix_hint=(f"Point {sources} at the prepared input, or drop {key!r} from adapter_keys"),
+            )
+
+
+def _stated_adapter_keys(cell: Any) -> list[str] | None:
+    """The adapter list a sensitivity cell states, or ``None`` when the cell states none.
+
+    A cell is written as a config value, so a list arrives as itself from an ``.xlsx`` row and
+    as its text form from a CSV: ``"['triton', 'swmm']"`` and ``"triton; swmm"`` both read as
+    the two keys. An unparseable cell returns ``None`` and is judged a change, because the
+    member it builds would carry a different list whatever the text meant.
+    """
+    import ast
+    import re
+
+    if isinstance(cell, list | tuple):
+        return [str(key) for key in cell]
+    if not isinstance(cell, str):
+        return None
+    text = cell.strip()
+    if not text:
+        return None
+    try:
+        parsed = ast.literal_eval(text)
+    except (ValueError, SyntaxError):
+        parsed = None
+    if isinstance(parsed, list | tuple):
+        return [str(key) for key in parsed]
+    parts = [part.strip() for part in re.split(r"[;,|]", text) if part.strip()]
+    return parts or None
+
+
+def _validate_sensitivity_rows_keep_the_list(cfg_analysis: analysis_config, result: ValidationResult) -> None:
+    """Refuse a sensitivity row that changes the adapter list (ADR-4, DR-12).
+
+    The list is one property of the analysis, not of a member: the run plan enumerates the
+    same keys over every member, and a row that overlays ``analysis.adapter_keys`` would build
+    a member whose rules, flags and consolidated store disagree with the plan the primary
+    emits. A row repeating the list verbatim is not a change and passes.
+    """
+    import pandas as pd
+
+    if not bool(getattr(cfg_analysis, "toggle_sensitivity_analysis", False)):
+        return
+    sensitivity_path = getattr(cfg_analysis, "sensitivity_analysis", None)
+    if sensitivity_path is None:
+        return
+    sensitivity_path = Path(sensitivity_path)
+    if not sensitivity_path.is_file():
+        return
+    try:
+        df = _read_sensitivity_file(sensitivity_path)
+    except Exception:  # noqa: BLE001 -- an unparseable file is reported by its own check
+        return
+    listed = list(enabled_keys(cfg_analysis))
+    for member_id, row in df.iterrows():
+        # The member is named by its `member_id` cell when the file carries one (production files are
+        # indexed by it too, but a hand-written CSV is not); the frame index is the fallback.
+        label = row.get("member_id") if "member_id" in df.columns else None
+        if label is None or (isinstance(label, float) and pd.isna(label)):
+            label = member_id
+        for column, value in row.items():
+            name = str(column)
+            if name not in ("adapter_keys", "analysis.adapter_keys"):
+                continue
+            if pd.isna(value):
+                continue
+            stated = _stated_adapter_keys(value)
+            if stated == listed:
+                continue
+            result.add_error(
+                field=f"sensitivity_analysis.row[{label}]",
+                message=(
+                    f"member_id={label} states {name} = {value!r}, but the analysis runs one list for "
+                    f"every member: {listed}. A row that changes the adapter list would plan rules the "
+                    f"primary's run plan does not enumerate."
+                ),
+                current_value=value,
+                fix_hint=(
+                    f"Drop the {name} column from the sensitivity file; the analysis's adapter_keys is the "
+                    f"one place the list is stated"
+                ),
+            )
+
+
+def report_adapter_list_change(analysis_dir: Path, adapter_keys: Any) -> str | None:
+    """Print, then record, a change of the adapter list since this analysis last ran (DR-12).
+
+    ADR-4 detects a change of the list between two runs of one analysis and prints it before
+    launch, so an operator who edits the list learns that the run set just changed before the
+    workflow is submitted rather than from a status report afterwards. The record lives under
+    ``_status/`` and is compare-and-written, so an unchanged list writes nothing and moves no
+    mtime. Returns the printed sentence, or ``None`` when the list is unchanged.
+    """
+    from hhemt.run_plan import adapter_list_change, record_adapter_keys
+
+    message = adapter_list_change(analysis_dir, adapter_keys)
+    if message is not None:
+        print(message, flush=True)
+    record_adapter_keys(analysis_dir, adapter_keys)
+    return message
 
 
 # ============================================================================
@@ -551,6 +734,9 @@ def validate_analysis_config(cfg: analysis_config, cfg_hpc_system: Any | None = 
 
     # Analysis toggle dependencies (section 4)
     _validate_toggle_dependencies_analysis(cfg, result)
+
+    # Model selection sanity: at least one adapter listed (ADR-4)
+    _validate_model_selection(cfg, result)
 
     # HPC sanity checks (section 5)
     _validate_hpc_configuration(cfg, result, cfg_hpc_system=cfg_hpc_system)
@@ -1143,11 +1329,6 @@ def _validate_per_member_system_configs(
 
     from hhemt.config.loaders import load_system_config
 
-    master_toggles = (
-        cfg_system.toggle_triton_model,
-        cfg_system.toggle_tritonswmm_model,
-        cfg_system.toggle_swmm_model,
-    )
     loaded_by_path: dict[Path, system_config] = {}
 
     for raw_path in df["system_config_yaml"]:
@@ -1184,28 +1365,10 @@ def _validate_per_member_system_configs(
             )
             continue
         loaded_by_path[yaml_path] = loaded
-        sub_toggles = (
-            loaded.toggle_triton_model,
-            loaded.toggle_tritonswmm_model,
-            loaded.toggle_swmm_model,
-        )
-        if sub_toggles != master_toggles:
-            result.add_error(
-                field="sensitivity_analysis.system_config_yaml",
-                message=(
-                    f"{yaml_path}: model toggles "
-                    f"(triton={sub_toggles[0]}, tritonswmm={sub_toggles[1]}, "
-                    f"swmm={sub_toggles[2]}) do not match master "
-                    f"(triton={master_toggles[0]}, tritonswmm={master_toggles[1]}, "
-                    f"swmm={master_toggles[2]}). Member system configs "
-                    "must enable the same model type as the master."
-                ),
-                current_value=str(yaml_path),
-                fix_hint=(
-                    "Align toggle_triton_model / toggle_tritonswmm_model / "
-                    "toggle_swmm_model with the master system config."
-                ),
-            )
+
+    # The member selection is not compared here any more: the model selection is ONE analysis-level
+    # list (ADR-4), so every member of an analysis runs the same adapters by construction, and a
+    # system config no longer carries a selection at all.
 
     # Post-dedup canonical-YAML correctness: group by compile-relevant tuple,
     # require agreement on every non-dedup-key cfg_system field within a group.
@@ -1862,7 +2025,7 @@ def _validate_external_boundaries(
     converted = converted_outfalls(cfg_system, cfg_analysis)
     if not converted or not Path(cfg_system.SWMM_model).is_file():
         return
-    if cfg_system.toggle_tritonswmm_model:
+    if adapter_listed(cfg_analysis, "tritonswmm"):
         _validate_converted_outfalls_are_coupled(cfg_system, cfg_analysis, converted, result)
     if cfg_analysis.dem_rim_resolution is not None and Path(cfg_system.DEM_fullres).is_file():
         problems, provisional = node_depth_problems(cfg_system, cfg_analysis)
@@ -1904,7 +2067,7 @@ def _validate_open_water_outfalls(
     if (
         problems
         or not driven
-        or not getattr(cfg_system, "toggle_tritonswmm_model", True)  # an uncoupled system reads no TRITON grid
+        or not adapter_listed(cfg_analysis, "tritonswmm")  # an uncoupled system reads no TRITON grid
         or not Path(cfg_system.SWMM_model).is_file()
         or not Path(cfg_system.DEM_fullres).is_file()
     ):
@@ -2676,17 +2839,17 @@ def _validate_coupling_exchange_flow(
     """Refuse ``toggle_coupling_exchange_flow`` on a system whose coupled model is off.
 
     The exchange flux is decoded from the side-file only TRITON-SWMM writes, so with the coupled
-    model off the toggle could never produce a variable; a silent no-op would let a run finish
-    without the series the analysis was configured to carry.
+    model off the analysis line could never produce a variable; a silent no-op would let a run
+    finish without the series the analysis was configured to carry.
     """
-    if cfg_analysis.toggle_coupling_exchange_flow and not cfg_system.toggle_tritonswmm_model:
+    if cfg_analysis.toggle_coupling_exchange_flow and not adapter_listed(cfg_analysis, "tritonswmm"):
         result.add_error(
             field="analysis.toggle_coupling_exchange_flow",
-            message="toggle_coupling_exchange_flow requires the coupled model: toggle_tritonswmm_model is False",
-            current_value=True,
-            fix_hint=(
-                "Set toggle_tritonswmm_model=True in the system config, or set toggle_coupling_exchange_flow=False"
+            message=(
+                "toggle_coupling_exchange_flow requires the coupled model: tritonswmm is not listed in adapter_keys"
             ),
+            current_value=True,
+            fix_hint="Add tritonswmm to adapter_keys, or set toggle_coupling_exchange_flow=False",
         )
 
 
@@ -2713,14 +2876,14 @@ def _validate_coupling_diagnostics(cfg_system: system_config, cfg_analysis: anal
         "swmm_coupling_interval": getattr(cfg_analysis, "swmm_coupling_interval", 1) != 1,
         "swmm_coupling_lag": getattr(cfg_analysis, "swmm_coupling_lag", 0) != 0,
     }
-    if not getattr(cfg_system, "toggle_tritonswmm_model", True):
+    if not adapter_listed(cfg_analysis, "tritonswmm"):
         for name, is_set in settings.items():
             if is_set:
                 result.add_error(
                     field=f"analysis.{name}",
-                    message=f"{name} requires the coupled model: toggle_tritonswmm_model is False",
+                    message=f"{name} requires the coupled model: tritonswmm is not listed in adapter_keys",
                     current_value=getattr(cfg_analysis, name),
-                    fix_hint=f"Set toggle_tritonswmm_model=True in the system config, or return {name} to its default",
+                    fix_hint=f"Add tritonswmm to adapter_keys, or return {name} to its default",
                 )
     links = getattr(cfg_analysis, "swmm_diagnostic_links", None)
     if links is not None and links != "ALL" and not Path(links).is_file():
@@ -2786,12 +2949,12 @@ def _validate_swmm_report_step(cfg_system: system_config, cfg_analysis: analysis
     step = getattr(cfg_analysis, "swmm_report_step_s", None)
     if step is None:
         return
-    if not getattr(cfg_system, "toggle_tritonswmm_model", True):
+    if not adapter_listed(cfg_analysis, "tritonswmm"):
         result.add_error(
             field="analysis.swmm_report_step_s",
-            message="swmm_report_step_s requires the coupled model: toggle_tritonswmm_model is False",
+            message="swmm_report_step_s requires the coupled model: tritonswmm is not listed in adapter_keys",
             current_value=step,
-            fix_hint="Set toggle_tritonswmm_model=True in the system config, or leave swmm_report_step_s unset",
+            fix_hint="Add tritonswmm to adapter_keys, or leave swmm_report_step_s unset",
         )
         return
     model = getattr(cfg_system, "SWMM_model", None)
@@ -2830,12 +2993,12 @@ def _validate_extra_c_flags(cfg_system: system_config, cfg_analysis: analysis_co
             current_value=flags,
             fix_hint="Leave TRITONSWMM_extra_c_flags empty under a container run, or use execution_environment: native",
         )
-    if not getattr(cfg_system, "toggle_tritonswmm_model", True):
+    if not adapter_listed(cfg_analysis, "tritonswmm"):
         result.add_error(
             field="system.TRITONSWMM_extra_c_flags",
-            message="TRITONSWMM_extra_c_flags requires the coupled model: toggle_tritonswmm_model is False",
+            message="TRITONSWMM_extra_c_flags requires the coupled model: tritonswmm is not listed in adapter_keys",
             current_value=flags,
-            fix_hint="Set toggle_tritonswmm_model=True, or leave TRITONSWMM_extra_c_flags empty",
+            fix_hint="Add tritonswmm to adapter_keys, or leave TRITONSWMM_extra_c_flags empty",
         )
 
 
@@ -2845,13 +3008,15 @@ def _validate_timeseries_keep(cfg_system: system_config, cfg_analysis: analysis_
     A name is admitted when ANY enabled family that writes the kind has it in its domain, because the fields are
     shared by every family of a run; the prune itself only ever removes variables that are in the domain.
     """
+    from hhemt.adapters import registry
     from hhemt.timeseries_selection import DOMAIN, FAMILIES_BY_KIND, SET_NAMES, keep_setting
 
-    enabled = {
-        "tritonswmm": cfg_system.toggle_tritonswmm_model,
-        "swmm_only": cfg_system.toggle_swmm_model,
-        "triton_only": cfg_system.toggle_triton_model,
-    }
+    # Every family a LISTED adapter belongs to is enabled; a family no listed adapter belongs to is
+    # simply not enabled (ADR-4). Read through the registry so the check names no family itself and
+    # tolerates any registered adapter, including a family this file has never heard of. An
+    # unregistered key is skipped: the list-level refusal has already named it, and resolving it
+    # here would raise instead of reporting.
+    enabled_families = {registry.family_for(key) for key in enabled_keys(cfg_analysis) if registry.is_registered(key)}
     for kind in FAMILIES_BY_KIND:
         value = keep_setting(cfg_analysis, kind)
         if (
@@ -2862,7 +3027,7 @@ def _validate_timeseries_keep(cfg_system: system_config, cfg_analysis: analysis_
             continue  # None, a blank string and an empty list all keep everything
         if isinstance(value, str):
             value = value.strip()
-        families = [f for f in FAMILIES_BY_KIND[kind] if enabled[f]]
+        families = [f for f in FAMILIES_BY_KIND[kind] if f in enabled_families]
         domain = sorted({v for f in families for v in DOMAIN[(kind, f)]})
         field = f"analysis.timeseries_keep_{kind}"
         if isinstance(value, str):
@@ -2941,6 +3106,53 @@ def _validate_resume_interruption_schedule(cfg: analysis_config, result: Validat
         )
 
 
+def _declared_role_section_findings(enabled: list[tuple[str, Any]]) -> list[str]:
+    """One line per SWMM section an adapter UNDER-declares for a role it reads (DR-8).
+
+    The rule is the table's own: a role model CARRIES every section whose cell for that role is
+    not ``D`` (the first character of a cell is its code, so "carried" is "not dropped"). An
+    adapter that reads a role -- i.e. declares at least one section of it -- must declare every
+    section that role carries; an adapter that reads no role owes nothing and is not checked,
+    which is what the seam's test double relies on for the roles it does not read.
+
+    ``enabled`` is a list of ``(key, descriptor)`` pairs so the caller decides enablement and a
+    test can drive the rule with any descriptor, without registering an adapter.
+    """
+    findings: list[str] = []
+    for key, descriptor in enabled:
+        for role in SWMM_ROLES:
+            declared = descriptor.translated_sections(role)
+            if not declared:
+                continue
+            carried = {name for name, cells in SECTION_ROLE_TABLE.items() if not cells[role].startswith("D")}
+            missing = sorted(carried - set(declared))
+            if missing:
+                findings.append(
+                    f"adapter {key!r} reads the {role!r} SWMM role but does not declare "
+                    f"{len(missing)} section(s) that role carries: {', '.join(missing)}"
+                )
+    return findings
+
+
+def _validate_declared_role_sections(cfg_analysis: analysis_config, result: ValidationResult) -> None:
+    """Every listed adapter must declare every section of every SWMM role it reads (DR-8).
+
+    An adapter that under-declares passes preflight and fails at run time, after the derived
+    role model has already dropped a section the solver needed, so the check belongs here. The
+    selection read is the analysis's adapter list, the one derivation.
+    """
+    enabled = [(key, registry.descriptor(key)) for key in enabled_keys(cfg_analysis) if registry.is_registered(key)]
+    for finding in _declared_role_section_findings(enabled):
+        result.add_error(
+            field="SWMM_model",
+            message=finding,
+            fix_hint=(
+                "declare the missing sections in the adapter's descriptor "
+                "(translated_swmm_sections), or stop reading that role"
+            ),
+        )
+
+
 def preflight_validate(
     cfg_system: system_config,
     cfg_analysis: analysis_config,
@@ -2997,6 +3209,8 @@ def preflight_validate(
     # here at the preflight_validate level rather than from inside
     # _validate_toggle_dependencies_analysis (which lacks cfg_system).
     _validate_sensitivity_file_readable(cfg_analysis, result)
+    # DR-12: the list is one property of the analysis, so a row that overlays it is refused here.
+    _validate_sensitivity_rows_keep_the_list(cfg_analysis, result)
     _validate_per_member_system_configs(cfg_system, cfg_analysis, result, cfg_hpc_system)
     # Re-parented here from _validate_water_level_boundary_data: this is a whole-analysis
     # check and needs BOTH configs to resolve the rule-(1) forcing variable set.
@@ -3004,6 +3218,12 @@ def preflight_validate(
     # Same placement rationale: a whole-analysis config check that must be reachable
     # from preflight, sharing its predicate with the consumer so the two cannot drift.
     _validate_event_window_columns(cfg_analysis, result)
+    # DR-12: every planned run must be one the scenario set can prepare for the adapter that
+    # runs it. A listed adapter reading an input the scenarios do not carry can never finish.
+    _validate_run_capability(cfg_system, cfg_analysis, result)
+    # DR-8: every enabled adapter must declare every SWMM section of every role it reads. An
+    # under-declaring adapter would otherwise pass preflight and lose a section at derive time.
+    _validate_declared_role_sections(cfg_analysis, result)
 
     # Per-(member_id, resource-column) partition-cap scan (reproducibility C8, ADR-10).
     # No-op unless cfg_hpc_system is supplied AND the sensitivity CSV is readable, so
@@ -3044,8 +3264,46 @@ def preflight_validate(
     _validate_timeseries_discard_observation_points(cfg_system, cfg_analysis, result)
     _validate_swmm_threads(cfg_system, cfg_analysis, result)
     _validate_external_boundaries(cfg_system, cfg_analysis, result)
-
+    if result.is_valid and cfg_analysis.toggle_sensitivity_analysis:
+        _print_sensitivity_plan(cfg_system, cfg_analysis)
     return result
+
+
+def _print_sensitivity_plan(cfg_system, cfg_analysis):
+    """Print the same class matrix the sensitivity driver persists, without constructing systems or compiling."""
+    from types import SimpleNamespace
+
+    import pandas as pd
+
+    from hhemt.sensitivity_analysis import (
+        _is_system_overlay_column,
+        _member_analysis_overlay_cells,
+        _strip_system_prefix,
+    )
+    from hhemt.sensitivity_classes import build_class_table
+
+    df = _read_sensitivity_file(cfg_analysis.sensitivity_analysis)
+    df = df.set_index("member_id")
+    yaml_systems = _load_yaml_row_system_configs(df)
+    members = {}
+    event_counts = {}
+    for mid, row in df.iterrows():
+        system_base = yaml_systems.get(str(mid), cfg_system)
+        system_overlay = {
+            _strip_system_prefix(name): value
+            for name, value in row.items()
+            if _is_system_overlay_column(name) and not pd.isna(value)
+        }
+        system = type(system_base).model_validate({**system_base.model_dump(), **system_overlay})
+        analysis = type(cfg_analysis).model_validate(
+            {
+                **cfg_analysis.model_dump(),
+                **_member_analysis_overlay_cells(row),
+            }
+        )
+        members[str(mid)] = SimpleNamespace(cfg_analysis=analysis, _system=SimpleNamespace(cfg_system=system))
+        event_counts[str(mid)] = len(pd.read_csv(analysis.weather_events_to_simulate))
+    build_class_table(members, cfg_analysis).print_plan(event_counts)
 
 
 _NODE_LOCAL_ACK_ENV = "HHEMT_ALLOW_NODE_LOCAL_CONFIGS"

@@ -18,6 +18,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from hhemt.adapters import registry
 from hhemt.run_simulation import TRITONSWMM_run
 
 # Every _make_run() gets a REAL temp sim_folder (the GPU-binding guard writes
@@ -101,9 +102,7 @@ def _get_launch_cmd(run: TRITONSWMM_run, execution_locus: str | None = None) -> 
     """Extract the launch command string from prepare_simulation_command."""
     # Patch out anything that touches the filesystem or logs
     with patch.object(run, "_analysis_level_model_logfile", return_value=Path("/fake/run.log")):
-        with patch.object(
-            run, "_retrieve_hotstart_file_for_incomplete_triton_or_tritonswmm_simulation", return_value=None
-        ):
+        with patch.object(registry.get("tritonswmm"), "retrieve_hotstart_cfg", return_value=None):
             result = run.prepare_simulation_command(
                 pickup_where_leftoff=False, verbose=False, execution_locus=execution_locus
             )
@@ -246,9 +245,7 @@ def test_cpu_preflight_raises_on_under_allocation():
     with patch.dict(os.environ, slurm_env, clear=False):
         with pytest.raises(RuntimeError, match="SLURM"):
             with patch.object(run, "_analysis_level_model_logfile", return_value=Path("/fake/run.log")):
-                with patch.object(
-                    run, "_retrieve_hotstart_file_for_incomplete_triton_or_tritonswmm_simulation", return_value=None
-                ):
+                with patch.object(registry.get("tritonswmm"), "retrieve_hotstart_cfg", return_value=None):
                     run.prepare_simulation_command(pickup_where_leftoff=False, verbose=False)
 
 
@@ -264,9 +261,7 @@ def test_cpu_preflight_passes_on_sufficient_allocation():
     }
     with patch.dict(os.environ, slurm_env, clear=False):
         with patch.object(run, "_analysis_level_model_logfile", return_value=Path("/fake/run.log")):
-            with patch.object(
-                run, "_retrieve_hotstart_file_for_incomplete_triton_or_tritonswmm_simulation", return_value=None
-            ):
+            with patch.object(registry.get("tritonswmm"), "retrieve_hotstart_cfg", return_value=None):
                 result = run.prepare_simulation_command(pickup_where_leftoff=False, verbose=False)
     assert result is not None
 
@@ -288,9 +283,7 @@ def test_gpu_preflight_raises_on_under_allocation():
     with patch.dict(os.environ, slurm_env, clear=False):
         with pytest.raises(RuntimeError, match="GPU"):
             with patch.object(run, "_analysis_level_model_logfile", return_value=Path("/fake/run.log")):
-                with patch.object(
-                    run, "_retrieve_hotstart_file_for_incomplete_triton_or_tritonswmm_simulation", return_value=None
-                ):
+                with patch.object(registry.get("tritonswmm"), "retrieve_hotstart_cfg", return_value=None):
                     run.prepare_simulation_command(pickup_where_leftoff=False, verbose=False)
 
 
@@ -305,9 +298,7 @@ def test_gpu_preflight_passes_on_sufficient_allocation():
     }
     with patch.dict(os.environ, slurm_env, clear=False):
         with patch.object(run, "_analysis_level_model_logfile", return_value=Path("/fake/run.log")):
-            with patch.object(
-                run, "_retrieve_hotstart_file_for_incomplete_triton_or_tritonswmm_simulation", return_value=None
-            ):
+            with patch.object(registry.get("tritonswmm"), "retrieve_hotstart_cfg", return_value=None):
                 result = run.prepare_simulation_command(pickup_where_leftoff=False, verbose=False)
     assert result is not None
 
@@ -326,9 +317,7 @@ def test_gpu_preflight_skips_when_no_gpu_vars(capsys):
     clean_env.update(slurm_env)
     with patch.dict(os.environ, clean_env, clear=True):
         with patch.object(run, "_analysis_level_model_logfile", return_value=Path("/fake/run.log")):
-            with patch.object(
-                run, "_retrieve_hotstart_file_for_incomplete_triton_or_tritonswmm_simulation", return_value=None
-            ):
+            with patch.object(registry.get("tritonswmm"), "retrieve_hotstart_cfg", return_value=None):
                 result = run.prepare_simulation_command(pickup_where_leftoff=False, verbose=False)
     assert result is not None
     assert "[GPU-PREFLIGHT]" in capsys.readouterr().out

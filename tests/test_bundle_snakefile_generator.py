@@ -413,7 +413,7 @@ def pure_triton_sensitivity_bundle(sensitivity_bundle: Path) -> Path:
     """A SINGLE-MODEL (pure-TRITON) sensitivity bundle whose conduit family is empty.
 
     Derived from the checked-in coupled fixture rather than added as a second checked-in
-    tree: the only differences that matter are the model toggles and the absence of the
+    tree: the only differences that matter are the model selection and the absence of the
     conduit artifacts, and expressing them here keeps the single-model-ness visible in the
     test instead of buried in a fixture directory.
 
@@ -424,12 +424,12 @@ def pure_triton_sensitivity_bundle(sensitivity_bundle: Path) -> Path:
     """
     import yaml as _yaml
 
-    sys_path = sensitivity_bundle / "cfg_system.yaml"
-    cfg_system = _yaml.safe_load(sys_path.read_text())
-    cfg_system["toggle_triton_model"] = True
-    cfg_system["toggle_tritonswmm_model"] = False
-    cfg_system["toggle_swmm_model"] = False
-    sys_path.write_text(_yaml.safe_dump(cfg_system))
+    # The selection is the ANALYSIS's adapter list (layout 35, ADR-4): this single-model arm
+    # lists `triton` and no adapter that accepts the SWMM network.
+    ana_path = sensitivity_bundle / "cfg_analysis.yaml"
+    cfg_analysis = _yaml.safe_load(ana_path.read_text())
+    cfg_analysis["adapter_keys"] = ["triton"]
+    ana_path.write_text(_yaml.safe_dump(cfg_analysis))
 
     for stale in sensitivity_bundle.rglob("*conduit*"):
         stale.unlink()

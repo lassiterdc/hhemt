@@ -63,9 +63,7 @@ def synth_member_two_row(tmp_path, monkeypatch):
     ).to_csv(csv_path, index=False)
     case = retrieve_synth_TRITON_SWMM_test_case(
         analysis_name="synth_sensitivity_csv_row_rerun",
-        toggle_tritonswmm_model=True,
-        toggle_triton_model=False,
-        toggle_swmm_model=False,
+        adapter_keys=["tritonswmm"],
         sensitivity_csv=csv_path,
         start_from_scratch=True,
     )
@@ -139,9 +137,7 @@ def test_empty_independent_vars_degenerate_case(tmp_path):
     pd.DataFrame({"member_id": ["0", "1"]}).to_csv(csv_path, index=False)
     case = retrieve_synth_TRITON_SWMM_test_case(
         analysis_name="synth_sensitivity_csv_row_rerun",
-        toggle_tritonswmm_model=True,
-        toggle_triton_model=False,
-        toggle_swmm_model=False,
+        adapter_keys=["tritonswmm"],
         sensitivity_csv=csv_path,
         start_from_scratch=True,
     )
@@ -188,8 +184,8 @@ def _chain_of_member(member_id: int) -> frozenset[str]:
     return frozenset(
         {
             f"prepare_member_{member_id}_evt_event_index_0",
-            f"simulation_member_{member_id}_evt_event_index_0",
-            f"process_member_{member_id}_evt_event_index_0",
+            f"simulation_tritonswmm_member_{member_id}_evt_event_index_0",
+            f"process_tritonswmm_member_{member_id}_evt_event_index_0",
             f"consolidate_member_{member_id}",
             "experiment_consolidation",
         }

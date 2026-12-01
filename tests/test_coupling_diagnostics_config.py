@@ -80,6 +80,8 @@ def _analysis(tmp_path, **over):
     (tmp_path / "weather.nc").touch()
     (tmp_path / "events.csv").touch()
     base = _minimum_valid_cfg_analysis_dict(tmp_path)
+    # The model selection is the analysis's adapter list (ADR-4).
+    base["adapter_keys"] = ["tritonswmm"]
     base["report"] = {"interactive": {"static_backend": "matplotlib"}}
     return analysis_config.model_validate({**base, **over})
 
@@ -398,7 +400,11 @@ def test_preflight_refuses_a_coupling_setting_only_when_the_coupled_model_is_off
     check = getattr(validation, "_validate_coupling_diagnostics", None)
     assert check is not None, "validation._validate_coupling_diagnostics does not exist"
     result = _result()
-    check(SimpleNamespace(toggle_tritonswmm_model=coupled), SimpleNamespace(**{**_real_defaults(), **over}), result)
+    check(
+        SimpleNamespace(),
+        SimpleNamespace(**{**_real_defaults(), "adapter_keys": ["tritonswmm"] if coupled else [], **over}),
+        result,
+    )
     assert bool(_errors(result, "toggle_coupling_diagnostics", "swmm_diagnostic_", "swmm_coupling_")) is refused
 
 
@@ -420,7 +426,9 @@ def test_preflight_refuses_a_links_file_that_does_not_exist_and_admits_all_and_a
     for value, refused in (("ALL", False), (str(existing), False), (str(tmp_path / "typo.txt"), True)):
         result = _result()
         validation._validate_coupling_diagnostics(
-            system, SimpleNamespace(**{**_real_defaults(), "swmm_diagnostic_links": value}), result
+            system,
+            SimpleNamespace(**{**_real_defaults(), "swmm_diagnostic_links": value}, adapter_keys=["tritonswmm"]),
+            result,
         )
         assert bool(_errors(result, "swmm_diagnostic_links")) is refused, value
 
@@ -464,9 +472,9 @@ def test_preflight_refuses_a_report_step_below_the_models_routing_step(tmp_path,
 
     check = getattr(validation, "_validate_swmm_report_step", None)
     assert check is not None, "validation._validate_swmm_report_step does not exist"
-    system = SimpleNamespace(toggle_tritonswmm_model=True, SWMM_model=_inp(tmp_path, options))
+    system = SimpleNamespace(SWMM_model=_inp(tmp_path, options))
     result = _result()
-    check(system, SimpleNamespace(swmm_report_step_s=step), result)
+    check(system, SimpleNamespace(swmm_report_step_s=step, adapter_keys=["tritonswmm"]), result)
     assert bool(_errors(result, "swmm_report_step_s")) is refused
 
 
@@ -486,14 +494,16 @@ def test_preflight_judges_the_report_step_only_when_it_is_set_and_refuses_it_wit
     """
     from hhemt import validation
 
-    big = SimpleNamespace(toggle_tritonswmm_model=True, SWMM_model=_inp(tmp_path, "ROUTING_STEP 1:00:00"))
+    big = SimpleNamespace(SWMM_model=_inp(tmp_path, "ROUTING_STEP 1:00:00"))
     unset = _result()
-    validation._validate_swmm_report_step(big, SimpleNamespace(swmm_report_step_s=None), unset)
+    validation._validate_swmm_report_step(
+        big, SimpleNamespace(swmm_report_step_s=None, adapter_keys=["tritonswmm"]), unset
+    )
     assert not unset.errors
     off = _result()
     validation._validate_swmm_report_step(
-        SimpleNamespace(toggle_tritonswmm_model=False, SWMM_model=big.SWMM_model),
-        SimpleNamespace(swmm_report_step_s=3600),
+        SimpleNamespace(SWMM_model=big.SWMM_model),
+        SimpleNamespace(swmm_report_step_s=3600, adapter_keys=[]),
         off,
     )
     assert _errors(off, "swmm_report_step_s")
@@ -530,8 +540,8 @@ def test_preflight_refuses_extra_c_flags_under_a_container_or_without_the_couple
     assert check is not None, "validation._validate_extra_c_flags does not exist"
     result = _result()
     check(
-        SimpleNamespace(toggle_tritonswmm_model=coupled, TRITONSWMM_extra_c_flags=flags),
-        SimpleNamespace(execution_environment=environment),
+        SimpleNamespace(TRITONSWMM_extra_c_flags=flags),
+        SimpleNamespace(execution_environment=environment, adapter_keys=["tritonswmm"] if coupled else []),
         result,
     )
     assert bool(_errors(result, "TRITONSWMM_extra_c_flags")) is refused

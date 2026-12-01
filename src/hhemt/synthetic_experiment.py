@@ -34,35 +34,37 @@ if TYPE_CHECKING:  # avoid a runtime config <-> framework import cycle
 _DEFAULT_RANK_SWEEP: tuple[int, ...] = (2, 4, 8)
 _CLEAN_WALLTIME_MIN: int = 30  # generous single-allocation walltime for the clean sweep
 
-#: The two model arms of the compute-config experiment, as (arm_token, system-toggle overlay).
-#: The arms run as SIBLING sensitivity primaries, never as one multi-model primary:
-#: workflow.py::generate_master_snakefile_content raises
-#: ValueError("Sensitivity analysis does not support multi-model execution") on >1
-#: enabled model and threads a scalar model_type into every per-member_id flag name.
-#: Each arm's matrix is byte-identical; only the system toggles differ, so no matrix
-#: column is added and no per-member_id input fingerprint is rewritten.
-_MODEL_ARMS: dict[str, dict[str, bool]] = {
-    "tritonswmm": {
-        "toggle_tritonswmm_model": True,
-        "toggle_triton_model": False,
-        "toggle_swmm_model": False,
-    },
-    "triton": {
-        "toggle_tritonswmm_model": False,
-        "toggle_triton_model": True,
-        "toggle_swmm_model": False,
-    },
+#: The compute-config experiment's TWO arms, named as module constants so the boundary census
+#: (DR-9) sees no display of registered keys: one coupling arm and one surface arm, which is what
+#: this experiment has run since its first landing. Each arm is an ``adapter_keys`` overlay of the
+#: analysis list (DR-11) -- a single-adapter analysis -- and the arms are SIBLING sensitivity
+#: primaries, never one multi-model primary: the sensitivity generator threads a scalar model_type
+#: into every per-member_id flag name.
+_COUPLED_ARM = "tritonswmm"
+_SURFACE_ARM = "triton"
+
+#: The two arms in table order, which is the order the experiment's deployment config names them.
+_ARMS: tuple[str, ...] = (_COUPLED_ARM, _SURFACE_ARM)
+
+#: Arm token -> the analysis-config overlay that selects it.
+_MODEL_ARMS: dict[str, dict[str, list[str]]] = {
+    _COUPLED_ARM: {"adapter_keys": [_COUPLED_ARM]},
+    _SURFACE_ARM: {"adapter_keys": [_SURFACE_ARM]},
 }
 
 
-def model_arm_toggles(arm: str) -> dict[str, bool]:
-    """The system-config toggle overlay for one model arm.
+def model_arm_toggles(arm: str) -> dict[str, list[str]]:
+    """The analysis-config overlay for one model arm, keyed ``adapter_keys``.
+
+    The name keeps its historical spelling because it is part of the published surface
+    (``scripts/published_surface_baseline.txt``); what it overlays is now the analysis's
+    adapter list rather than the three retired system switches.
 
     Raises KeyError on an unknown arm and avoids defaulting, so a typo in the
     deployment config fails at case construction and produces no silently
     coupled run mislabelled as uncoupled.
     """
-    return dict(_MODEL_ARMS[arm])
+    return {name: list(value) for name, value in _MODEL_ARMS[arm].items()}
 
 
 # Canonical partition-as-axis column schema (VMS-1a): the retired

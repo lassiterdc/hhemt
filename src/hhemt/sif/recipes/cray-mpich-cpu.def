@@ -138,11 +138,13 @@ From: ubuntu@sha256:4fbb8e6a8395de5a7550b33509421a2bafbc0aab6c06ba2cef9ebffbc709
     # naming a backend here is what would drag the HIP toolchain back in.
     # No libstdc++ reconciliation fragment: one coherent container toolchain (gcc-13 with its
     # matched libstdc++), so the -L${CONDA_PREFIX}/lib dance the NATIVE UVA build needs is moot.
+    # -DCMAKE_C_FLAGS='-O3' (2026-12-01; the developer asked for -O3 in the benchmarking builds, the container route was relayed by the COUPL session): the vendored SWMM C library of the coupled build compiles optimised; CXX_FLAGS below covers C++ only.
     cmake -DTRITON_ENABLE_SWMM=ON -DTRITON_SWMM_FLOODING_DEBUG=ON \
           -DTRITON_IGNORE_MACHINE_FILES=ON \
           -DKokkos_ENABLE_OPENMP=ON -DKokkos_ENABLE_SERIAL=ON \
           -DCMAKE_CXX_COMPILER=/opt/mpich/bin/mpicxx -DCMAKE_C_COMPILER=/opt/mpich/bin/mpicc \
           -DCMAKE_CXX_FLAGS='-O3' \
+          -DCMAKE_C_FLAGS='-O3' \
           -DCMAKE_SKIP_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH= \
           /opt/triton
     make -j"$(nproc)"

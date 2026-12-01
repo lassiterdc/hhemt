@@ -55,6 +55,7 @@ import subprocess
 import tempfile
 import time
 import zipfile
+from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -72,7 +73,7 @@ from hhemt.bundle._compatibility import (
 from hhemt.bundle._emit import _get_toolkit_git_sha
 from hhemt.exceptions import ConfigurationError, ProcessingError
 from hhemt.provenance import producing_stamp
-from hhemt.utils import ROOT_TREE_NAMES, open_store
+from hhemt.utils import ROOT_TREE_NAMES, CallTimeTable, open_store
 from hhemt.version_migration.constants import (
     BUNDLE_MANIFEST_FILENAME,
     COMBINED_BUNDLE_SCHEMA_VERSION,
@@ -1054,10 +1055,26 @@ def _write_combined_intercomparison(
 #: ``processing_analysis._MODE_TO_TREE_PATH`` writes it. The arm is taken from which group
 #: exists rather than from an analysis-id suffix: the suffix is a naming convention of the analysis
 #: id that may change, while the group path is written by the consolidation itself.
-_PERFORMANCE_GROUP_BY_ARM: dict[str, str] = {
-    "tritonswmm": "tritonswmm/performance/summary",
-    "triton": "triton_only/performance/summary",
-}
+#:
+#: Built from the adapters' declarations (DR-3): a TRITON-reading adapter writes a performance
+#: summary, and the group it writes is its registry family's, so an adapter of that family joins
+#: this table without an edit here.
+def _performance_group_by_arm() -> dict[str, str]:
+    """Model arm -> its performance group, coupled adapter first then registration order.
+
+    The base literal listed the coupled arm first, and ``_member_wallclock`` answers with the
+    FIRST arm whose group exists, so the order is behaviour. Read at call time
+    (``utils.CallTimeTable``), so an adapter registered after import is seen.
+    """
+    from hhemt.adapters import _triton_family, registry
+
+    declaring = [key for key in registry.keys() if _triton_family.declares(key)]
+    coupled = [key for key in declaring if registry.descriptor(key).is_coupled]
+    ordered = coupled + [key for key in declaring if key not in coupled]
+    return {key: f"{registry.family_for(key)}/performance/summary" for key in ordered}
+
+
+_PERFORMANCE_GROUP_BY_ARM: Mapping[str, str] = CallTimeTable(_performance_group_by_arm)
 
 
 def _solver_branch_key(root: Path) -> str:

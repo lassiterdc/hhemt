@@ -11,7 +11,10 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Mapping
 from pathlib import Path
+
+from hhemt.utils import CallTimeTable
 
 logger = logging.getLogger(__name__)
 
@@ -76,39 +79,56 @@ def summary_clearing_record(sim_folder: Path, model: str) -> dict | None:
 # DELIBERATE INDEPENDENT COPY, do not lift: tests/test_synth_remove_after_processing.py:45
 # hand-maintains this membership as the guard's independent ground truth. Its own :40-44
 # comment states why, and its guards compare it against the name set of PRODUCTION _timeseries_drop_names.
-_SUMMARY_STEMS_BY_MODEL: dict[str, tuple[str, ...]] = {
-    "tritonswmm": (
-        "TRITONSWMM_TRITON_summary",
-        "TRITONSWMM_SWMM_node_summary",
-        "TRITONSWMM_SWMM_link_summary",
-        "TRITONSWMM_perf_summary",
-    ),
-    "triton": (
-        "TRITON_only_summary",
-        "TRITON_only_perf_summary",
-    ),
-    "swmm": (
-        "SWMM_only_node_summary",
-        "SWMM_only_link_summary",
-    ),
-}
+def _summary_tables() -> tuple[dict[str, tuple[str, ...]], dict[str, tuple[str, ...]]]:
+    """The per-model summary stems and ``ScenarioPaths`` attributes, from the adapters (DR-3).
 
-_SUMMARY_ATTRS_BY_MODEL: dict[str, tuple[str, ...]] = {
-    "tritonswmm": (
-        "output_tritonswmm_triton_summary",
-        "output_tritonswmm_node_summary",
-        "output_tritonswmm_link_summary",
-        "output_tritonswmm_performance_summary",
-    ),
-    "triton": (
-        "output_triton_only_summary",
-        "output_triton_only_performance_summary",
-    ),
-    "swmm": (
-        "output_swmm_only_node_summary",
-        "output_swmm_only_link_summary",
-    ),
-}
+    Each adapter declares the summary stores it writes beside its key -- ``summary_stems`` and
+    the ``*_summary_attr`` fields of its family declaration -- so this table holds no key and
+    a model that adds a summary adds it there.
+
+    An adapter that DECLARED no family of a kind contributes no entry to it, and is never
+    routed into ``family_for``: the seam's test double writes a peak-depth group while
+    declaring no TRITON stores, and a core import with that double registered must not fail.
+    """
+    from hhemt.adapters import _swmm_family, _triton_family, registry
+
+    stems: dict[str, tuple[str, ...]] = {}
+    attrs: dict[str, tuple[str, ...]] = {}
+    for key in registry.keys():
+        reads_triton = _triton_family.declares(key)
+        reads_swmm = _swmm_family.declares(key)
+        if not (reads_triton or reads_swmm):
+            continue
+        names: list[str] = []
+        if reads_triton:
+            names.append(_triton_family.family_for(key).summary_attr)
+        if reads_swmm:
+            swmm_fam = _swmm_family.family_for(key)
+            names.extend([swmm_fam.node_summary_attr, swmm_fam.link_summary_attr])
+        if reads_triton:
+            triton_fam = _triton_family.family_for(key)
+            if triton_fam.performance_summary_attr is not None:
+                names.append(triton_fam.performance_summary_attr)
+            # A both-family adapter declares its stems whole on its TRITON side.
+            stems[key] = triton_fam.summary_stems
+        else:
+            stems[key] = _swmm_family.family_for(key).summary_stems
+        attrs[key] = tuple(names)
+    return stems, attrs
+
+
+def _summary_stems() -> dict[str, tuple[str, ...]]:
+    return _summary_tables()[0]
+
+
+def _summary_attrs() -> dict[str, tuple[str, ...]]:
+    return _summary_tables()[1]
+
+
+#: Read at CALL time (``utils.CallTimeTable``), so an adapter registered after this module was
+#: imported is seen and an adapter that declares neither family is skipped rather than refused.
+_SUMMARY_STEMS_BY_MODEL: Mapping[str, tuple[str, ...]] = CallTimeTable(_summary_stems)
+_SUMMARY_ATTRS_BY_MODEL: Mapping[str, tuple[str, ...]] = CallTimeTable(_summary_attrs)
 
 
 def summary_artifact_present(path: Path, out_type: str) -> bool:

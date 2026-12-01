@@ -34,7 +34,16 @@ import yaml
 from hhemt import constants as cnst
 from hhemt import du_sentinels, resume_events
 from hhemt import orchestrator_sentinels as _osent
-from hhemt.config.analysis import ClearRawValue, ForceRerunValue, analysis_config
+from hhemt.adapters import _swmm_family, _triton_family, registry
+from hhemt.adapters import base as adapter_base
+from hhemt.config.analysis import (
+    ClearRawValue,
+    ForceRerunValue,
+    analysis_config,
+    enabled_keys,
+    model_enabled,
+    ordered_adapter_keys,
+)
 from hhemt.config.hpc_system import resolve_gpu_target
 from hhemt.config.loaders import load_analysis_config, load_hpc_system_config
 from hhemt.config.report import REPORT_FORMAT_MARKER
@@ -55,6 +64,7 @@ from hhemt.process_simulation import (
 )
 from hhemt.processing_analysis import TRITONSWMM_analysis_post_processing
 from hhemt.resource_management import ResourceManager
+from hhemt.run_plan import run_plan
 from hhemt.scenario import TRITONSWMM_scenario
 from hhemt.snakemake_dry_run_report import (
     generate_dry_run_report_markdown,
@@ -64,16 +74,18 @@ from hhemt.snakemake_snakefile_parsing import (
     parse_regular_workflow_model_allocations,
     parse_sensitivity_analysis_workflow_model_allocations,
 )
-from hhemt.swmm_output_parser import (
-    retrieve_swmm_performance_stats_from_rpt,
-)
 from hhemt.utils import (
     clear_raw_for_next_snakefile,
     fast_rmtree,
-    parse_triton_log_file,
     select_regenerable_figures,
 )
-from hhemt.validation import ValidationResult, assert_configs_visible_cross_node, preflight_validate, running_identity
+from hhemt.validation import (
+    ValidationResult,
+    assert_configs_visible_cross_node,
+    preflight_validate,
+    report_adapter_list_change,
+    running_identity,
+)
 from hhemt.wipe_guard import assert_wipe_is_deliberate
 from hhemt.workflow import (
     SnakemakeDiagnostics,
@@ -229,7 +241,7 @@ __all__ = ["TRITONSWMM_analysis"]
 @dataclass
 class TestRepresentative:
     """One minimum-device representative of a unique
-    group of model-toggles x compilation-backend x partition x compute-config,
+    group of adapter selection x compilation-backend x partition x compute-config,
     selected by ``TRITONSWMM_analysis._select_test_representatives``.
     Compute-config is a group KEY, so every unique config is represented,
     and device count only breaks ties. ``source_analysis`` is the
@@ -243,14 +255,14 @@ class TestRepresentative:
     @property
     def axes(self) -> dict:
         """Name the declared axes this representative is SELECTED to exercise,
-        unpacked from ``key``, a tuple of model_toggles, backend, partition, and
+        unpacked from ``key``, a tuple of the enabled adapter keys, backend, partition, and
         compute_config. ``compilation_backend`` is "CUDA", "HIP", or None. A None
         backend on an ``n_gpus>=1`` rep is the diagnostic that the GPU-compile
         axis will not resolve, with ``hpc_system_config`` not threaded."""
-        model_toggles, backend, partition, compute_config = self.key
+        model_selection, backend, partition, compute_config = self.key
         run_mode, n_mpi_procs, n_omp_threads, n_gpus, n_nodes = compute_config
         return {
-            "model_toggles": model_toggles,
+            "model_selection": model_selection,
             "compilation_backend": backend,
             "partition": partition,
             "run_mode": run_mode,
@@ -358,7 +370,11 @@ def _analysis_system_pairs_run_by(analysis) -> list:
 
 def _coupled_system_configs(analysis) -> list:
     """The ``cfg_system`` of every system of ``analysis`` that runs the coupled model on a template."""
-    return [system.cfg_system for system in _systems_run_by(analysis) if system.cfg_system.toggle_tritonswmm_model]
+    return [
+        system.cfg_system
+        for system in _systems_run_by(analysis)
+        if any(model_enabled(system, key) and registry.descriptor(key).is_coupled for key in registry.keys())
+    ]
 
 
 #: How many incomplete sim names the resume banner prints before it collapses the rest into a count.
@@ -552,6 +568,11 @@ class TRITONSWMM_analysis:
         self.analysis_config_yaml = analysis_config_yaml
         cfg_analysis = load_analysis_config(analysis_config_yaml)
         self.cfg_analysis = cfg_analysis
+        # MODEL SELECTION (ADR-3, ADR-4): the one derivation, handed to the system so every
+        # system-level read (compile gating, the SWMM executable probe, the build dirs, the
+        # provision loop) sees the same list. A sensitivity member's analysis writes ITS member
+        # config's list, which is the list that member runs.
+        system.enabled_adapter_keys = enabled_keys(cfg_analysis)
         # Read by the simulation_directory mkdir below; separate from skip_log_update,
         # which governs the log writes and nothing else.
         self._skip_layout_state = skip_layout_state
@@ -764,13 +785,14 @@ class TRITONSWMM_analysis:
             return  # first run — no flags yet
 
         # Determine primary model type for counting c_run_* flags
-        cfg_sys = self._system.cfg_system
-        if cfg_sys.toggle_tritonswmm_model:
-            primary_model_type = "tritonswmm"
-        elif cfg_sys.toggle_triton_model:
-            primary_model_type = "triton"
-        else:
-            primary_model_type = "swmm"
+        enabled = self._get_enabled_model_types()
+        primary_model_type = min(
+            enabled,
+            key=lambda key: (
+                not registry.descriptor(key).is_coupled,
+                not registry.descriptor(key).accepts_input(adapter_base.ScenarioInput.SURFACE_PRODUCTS),
+            ),
+        )
 
         # Count completed sims from the canonical c_run completion-flag set — the
         # same per-(event) flags ``_all_sim_flags_present`` attests and that the
@@ -1904,13 +1926,15 @@ class TRITONSWMM_analysis:
         """
         if self.cfg_analysis.toggle_sensitivity_analysis:
             return self.sensitivity.scenarios_not_run
+        # The completion check reads the ONE run plan (ADR-4, DR-12): every listed adapter is
+        # planned for every scenario, so the plan's key list is what each scenario owes.
+        enabled_models = list(run_plan(self).adapter_keys)
         scens_not_run = []
         for event_iloc in self.df_sims.index:
             if self._event_is_removed(event_iloc):
                 continue  # a removed scenario was created, run, processed and cleared by precondition (D24 (e))
             scen = TRITONSWMM_scenario(event_iloc, self)
             # Check if all enabled models completed for this scenario
-            enabled_models = scen.run.model_types_enabled
             all_models_completed = all(scen.model_run_completed(model_type) for model_type in enabled_models)
             if not all_models_completed:
                 scens_not_run.append(str(scen.log.logfile.parent))
@@ -1939,11 +1963,11 @@ class TRITONSWMM_analysis:
             return self.sensitivity.classify_incomplete_sim_failures()
 
         results: dict[str, str] = {}
+        enabled_models = list(run_plan(self).adapter_keys)
         for event_iloc in self.df_sims.index:
             if self._event_is_removed(event_iloc):
                 continue  # a removed scenario was created, run, processed and cleared by precondition (D24 (e))
             scen = TRITONSWMM_scenario(event_iloc, self)
-            enabled_models = scen.run.model_types_enabled
             for model_type in enabled_models:
                 if not scen.model_run_completed(model_type):
                     key = f"{event_iloc}"
@@ -1979,11 +2003,12 @@ class TRITONSWMM_analysis:
     def _all_sims_run(self):
         if self.cfg_analysis.toggle_sensitivity_analysis:
             return self.sensitivity.all_sims_run
+        enabled_models = list(run_plan(self).adapter_keys)
         for event_iloc in self.df_sims.index:
             if self._event_is_removed(event_iloc):
                 continue  # a removed scenario was created, run, processed and cleared by precondition (D24 (e))
             scen = TRITONSWMM_scenario(event_iloc, self)
-            if not all(scen.model_run_completed(m) for m in scen.run.model_types_enabled):
+            if not all(scen.model_run_completed(m) for m in enabled_models):
                 return False
         return True
 
@@ -2006,16 +2031,12 @@ class TRITONSWMM_analysis:
             # log file, so concurrent model runs of one scenario never write the same
             # log; the same holds for the sibling rollups below.
             perf_ok = True
-            if self._system.cfg_system.toggle_tritonswmm_model:
-                log = scen.get_log("tritonswmm")
-                perf_ok = perf_ok and bool(
-                    log.performance_timeseries_written and log.performance_timeseries_written.get()
-                )
-            if self._system.cfg_system.toggle_triton_model:
-                log = scen.get_log("triton")
-                perf_ok = perf_ok and bool(
-                    log.performance_timeseries_written and log.performance_timeseries_written.get()
-                )
+            for key in self._get_enabled_model_types():
+                if registry.descriptor(key).performance_summary_path is not None:
+                    log = scen.get_log(key)
+                    perf_ok = perf_ok and bool(
+                        log.performance_timeseries_written and log.performance_timeseries_written.get()
+                    )
             if not perf_ok:
                 scens_not_processed.append(str(scen.scen_paths.sim_folder))
         return scens_not_processed
@@ -2036,12 +2057,12 @@ class TRITONSWMM_analysis:
                 continue  # a removed scenario was created, run, processed and cleared by precondition (D24 (e))
             scen = TRITONSWMM_scenario(event_iloc, self)
             triton_ok = True
-            if self._system.cfg_system.toggle_tritonswmm_model:
-                log = scen.get_log("tritonswmm")
-                triton_ok = triton_ok and (log.TRITON_timeseries_written and bool(log.TRITON_timeseries_written.get()))
-            if self._system.cfg_system.toggle_triton_model:
-                log = scen.get_log("triton")
-                triton_ok = triton_ok and (log.TRITON_timeseries_written and bool(log.TRITON_timeseries_written.get()))
+            for key in self._get_enabled_model_types():
+                if _triton_family.writes_triton_outputs(key):
+                    log = scen.get_log(key)
+                    triton_ok = triton_ok and (
+                        log.TRITON_timeseries_written and bool(log.TRITON_timeseries_written.get())
+                    )
             if not triton_ok:
                 scens_not_processed.append(str(scen.scen_paths.sim_folder))
         return scens_not_processed
@@ -2056,16 +2077,12 @@ class TRITONSWMM_analysis:
                 continue  # a removed scenario was created, run, processed and cleared by precondition (D24 (e))
             scen = TRITONSWMM_scenario(event_iloc, self)
             swmm_ok = True
-            if self._system.cfg_system.toggle_tritonswmm_model:
-                log = scen.get_log("tritonswmm")
-                node_ok = log.SWMM_node_timeseries_written and bool(log.SWMM_node_timeseries_written.get())
-                link_ok = log.SWMM_link_timeseries_written and bool(log.SWMM_link_timeseries_written.get())
-                swmm_ok = swmm_ok and (node_ok and link_ok)
-            if self._system.cfg_system.toggle_swmm_model:
-                log = scen.get_log("swmm")
-                node_ok = log.SWMM_node_timeseries_written and bool(log.SWMM_node_timeseries_written.get())
-                link_ok = log.SWMM_link_timeseries_written and bool(log.SWMM_link_timeseries_written.get())
-                swmm_ok = swmm_ok and (node_ok and link_ok)
+            for key in self._get_enabled_model_types():
+                if _swmm_family.writes_swmm_outputs(key):
+                    log = scen.get_log(key)
+                    node_ok = log.SWMM_node_timeseries_written and bool(log.SWMM_node_timeseries_written.get())
+                    link_ok = log.SWMM_link_timeseries_written and bool(log.SWMM_link_timeseries_written.get())
+                    swmm_ok = swmm_ok and (node_ok and link_ok)
             if not swmm_ok:
                 scens_not_processed.append(str(scen.scen_paths.sim_folder))
         return scens_not_processed
@@ -2081,12 +2098,15 @@ class TRITONSWMM_analysis:
         """Computed on read from primitive per-model raw_TRITON_outputs_cleared flags."""
         if self.cfg_analysis.toggle_sensitivity_analysis:
             return self.sensitivity.all_raw_TRITON_outputs_cleared
+        enabled_models = list(run_plan(self).adapter_keys)
         for event_iloc in self.df_sims.index:
             if self._event_is_removed(event_iloc):
                 continue  # a removed scenario was created, run, processed and cleared by precondition (D24 (e))
             scen = TRITONSWMM_scenario(event_iloc, self)
-            for model_type in scen.run.model_types_enabled:
-                if model_type in ("triton", "tritonswmm"):
+            for model_type in enabled_models:
+                # The adapter that READS a TRITON model is the one whose log records clearing
+                # its raw outputs; the question is the descriptor's, not a list of names (DR-3).
+                if _triton_family.writes_triton_outputs(model_type):
                     ml = scen.get_log(model_type)
                     if not bool(ml.raw_TRITON_outputs_cleared and ml.raw_TRITON_outputs_cleared.get()):
                         return False
@@ -2097,12 +2117,13 @@ class TRITONSWMM_analysis:
         """Computed on read from primitive per-model raw_SWMM_outputs_cleared flags."""
         if self.cfg_analysis.toggle_sensitivity_analysis:
             return self.sensitivity.all_raw_SWMM_outputs_cleared
+        enabled_models = list(run_plan(self).adapter_keys)
         for event_iloc in self.df_sims.index:
             if self._event_is_removed(event_iloc):
                 continue  # a removed scenario was created, run, processed and cleared by precondition (D24 (e))
             scen = TRITONSWMM_scenario(event_iloc, self)
-            for model_type in scen.run.model_types_enabled:
-                if model_type in ("swmm", "tritonswmm"):
+            for model_type in enabled_models:
+                if _swmm_family.writes_swmm_outputs(model_type):
                     ml = scen.get_log(model_type)
                     if not bool(ml.raw_SWMM_outputs_cleared and ml.raw_SWMM_outputs_cleared.get()):
                         return False
@@ -2388,22 +2409,16 @@ class TRITONSWMM_analysis:
 
     def _get_enabled_model_types(self) -> list[str]:
         """
-        Return enabled model types based on system toggles.
+        Return the enabled model types: the analysis's adapter list, the one derivation.
 
         Returns
         -------
         list[str]
-            Enabled model types: "triton", "tritonswmm", and/or "swmm"
+            The adapter keys this analysis lists, in the order the list states.
         """
-        cfg_sys = self._system.cfg_system
-        models = []
-        if cfg_sys.toggle_triton_model:
-            models.append("triton")
-        if cfg_sys.toggle_tritonswmm_model:
-            models.append("tritonswmm")
-        if cfg_sys.toggle_swmm_model:
-            models.append("swmm")
-        return models
+        if getattr(self.cfg_analysis, "is_experiment_member", False):
+            return list(run_plan(self).adapter_keys)
+        return ordered_adapter_keys(self.cfg_analysis)
 
     def _retrieve_snakemake_allocations(
         self,
@@ -2412,7 +2427,7 @@ class TRITONSWMM_analysis:
 
         Routing is strict and context-aware:
         - regular analysis: parse `run_<model>` rules from this analysis Snakefile
-        - sensitivity member: parse `simulation_member*_evt*` rules from the
+        - sensitivity member: parse `simulation_{key}_member_{member}_evt_{event}` rules from the
           parent/primary sensitivity Snakefile and select this member id
 
         Raises
@@ -2462,7 +2477,7 @@ class TRITONSWMM_analysis:
         *,
         override_clear_raw: ClearRawValue | None = None,
         verbose=False,
-        model_type: Literal["triton", "tritonswmm", "swmm"] = "tritonswmm",
+        model_type: str = "tritonswmm",
     ):
         """
         Run a single simulation for the specified scenario.
@@ -2500,7 +2515,7 @@ class TRITONSWMM_analysis:
             print("Log file:", flush=True)
             print(scen.log.print())
             raise ValueError("scenario_creation_complete must be 'success'")
-        valid_types = ("triton", "tritonswmm", "swmm")
+        valid_types = registry.keys()
         if model_type not in valid_types:
             raise ValueError(f"model_type must be one of {valid_types}, got {model_type}")
 
@@ -2522,12 +2537,16 @@ class TRITONSWMM_analysis:
         finalize_sim(proc, start_time, sim_logfile, lf)
 
         if process_outputs_after_sim_completion and run._scenario.model_run_completed(model_type):
-            if model_type == "triton":
-                outputs_to_process = "TRITON"
-            elif model_type == "swmm":
+            # Which outputs a completed run produced is the adapter's declared capability, not a
+            # key comparison: a coupled adapter produces both sets, a drainage-only adapter the
+            # SWMM set, a surface-only adapter the TRITON set (DR-4).
+            declared = registry.descriptor(model_type)
+            if declared.is_coupled:
+                outputs_to_process = which
+            elif declared.accepts_input(adapter_base.ScenarioInput.SWMM_NETWORK):
                 outputs_to_process = "SWMM"
             else:
-                outputs_to_process = which
+                outputs_to_process = "TRITON"
             self.process_sim_timeseries(
                 event_iloc,
                 outputs_to_process,
@@ -2546,6 +2565,10 @@ class TRITONSWMM_analysis:
         `apptainer exec {sif} {exe_in_sif}` (run_simulation.py), so no native build
         is required and demanding one here would wrongly fail a valid container run.
 
+        The per-model half is the adapter's: whether ITS build is present is what its
+        provision act answers, so this module names no key. The scenario log is printed
+        before the act's refusal is re-raised, which is what the inline branches did.
+
         Note: `_run_sim` is the LOCAL in-process launcher, called only by
         run_sims_in_sequence (which a sensitivity primary's run_all_sims calls per
         member), NOT the `batch_job` Snakefile path — that path dispatches
@@ -2554,21 +2577,12 @@ class TRITONSWMM_analysis:
         """
         if self.cfg_analysis.execution_environment == "container":
             return
-        if model_type == "triton":
-            if not self._system.compilation_triton_only_successful:
-                print("Log file:", flush=True)
-                print(scen.log.print())
-                raise ValueError("TRITON-only has not been compiled")
-        elif model_type == "tritonswmm":
-            if not self._system.compilation_successful:
-                print("Log file:", flush=True)
-                print(scen.log.print())
-                raise ValueError("TRITONSWMM has not been compiled")
-        elif model_type == "swmm":
-            if not self._system.compilation_swmm_successful:
-                print("Log file:", flush=True)
-                print(scen.log.print())
-                raise ValueError("SWMM has not been compiled")
+        try:
+            registry.get(model_type).provision(self._system)
+        except ValueError:
+            print("Log file:", flush=True)
+            print(scen.log.print())
+            raise
 
     def process_sim_timeseries(
         self,
@@ -2935,11 +2949,16 @@ class TRITONSWMM_analysis:
         from .scenario import swmm_role_inp
 
         models: list = []
+        # The base enumerated this check's systems with `_systems_run_by`, and it stays that way: the
+        # enumeration is what makes a sensitivity member's own overlaid template reach the check, and
+        # the role text is rendered against the analysis config the run was launched with.
         for system in _systems_run_by(self):
             cfg = system.cfg_system
-            for on, role in ((cfg.toggle_tritonswmm_model, "hydraulics"), (cfg.toggle_swmm_model, "full")):
-                if on:
-                    models.append((Path(cfg.SWMM_model), swmm_role_inp(cfg, role, self.cfg_analysis)))
+            for key in ordered_adapter_keys(self.cfg_analysis):
+                declared = registry.descriptor(key)
+                if model_enabled(system, key) and declared.accepts_input(adapter_base.ScenarioInput.SWMM_NETWORK):
+                    for role in declared.translated_swmm_sections:
+                        models.append((Path(cfg.SWMM_model), swmm_role_inp(cfg, role, self.cfg_analysis)))
         distinct: list = []
         for label, text in models:
             if not any(label == lab and text == tx for lab, tx in distinct):
@@ -3067,7 +3086,9 @@ class TRITONSWMM_analysis:
         for cfg_analysis, system in _analysis_system_pairs_run_by(self):
             cfg = system.cfg_system
             table = cfg_analysis.manhole_table
-            if table is None or not cfg.toggle_tritonswmm_model:
+            if table is None or not any(
+                model_enabled(system, key) and registry.descriptor(key).is_coupled for key in registry.keys()
+            ):
                 continue
             template = swmm_role_inp(cfg, "hydraulics", cfg_analysis)
             listed = [name for name, _x, _y in coupling_candidate_junction_coordinates(cfg, cfg_analysis)]
@@ -3111,8 +3132,8 @@ class TRITONSWMM_analysis:
                 field="swmm_coupling_mode",
                 message=(
                     f"SWMM model {template} declares no coupling node: {causes[mode]}. For a "
-                    "surface-only run, turn off toggle_tritonswmm_model and run the TRITON-only "
-                    "model (toggle_triton_model)."
+                    "surface-only run, drop tritonswmm from adapter_keys and run the TRITON-only "
+                    "model (list triton)."
                 ),
                 config_path=template,
             )
@@ -3135,7 +3156,7 @@ class TRITONSWMM_analysis:
 
         for system in _systems_run_by(self):
             cfg = system.cfg_system
-            if not cfg.toggle_tritonswmm_model:
+            if not any(model_enabled(system, key) and registry.descriptor(key).is_coupled for key in registry.keys()):
                 continue
             nodes = coupling_candidate_junction_coordinates(cfg, self.cfg_analysis)
             if not nodes:
@@ -3543,6 +3564,18 @@ class TRITONSWMM_analysis:
         except Exception:
             pass  # load-time emission is strictly non-blocking — never crash run()
 
+        # DR-12: a change of the adapter list since this analysis last ran is printed before
+        # launch, so an edited selection reaches the operator before submission rather than
+        # through a status report afterwards. It also records the list this run launches with.
+        # The ONE failure this guards is the record file: a read-only or full analysis tree must
+        # not turn a listing aid into a refused launch. Everything else -- an unregistered key
+        # that run_plan refuses, a bug in the sentence -- propagates, because preflight is where
+        # those are reported and a silent swallow would hide them.
+        try:
+            report_adapter_list_change(self.analysis_paths.analysis_dir, list(run_plan(self).adapter_keys))
+        except OSError:
+            pass
+
         # Pre-run brand-theme resolution (3-step, fail-fast): override_brand_theme, then
         # cfg_analysis.brand_theme, then DEFAULT_BRAND_THEME.
         from .config.brand_theme import DEFAULT_BRAND_THEME
@@ -3734,13 +3767,9 @@ class TRITONSWMM_analysis:
 
         # Select which OUTPUTS to process (TRITON / SWMM / both) from the enabled models.
 
-        swmm_used = False
-        triton_used = False
-        for model_used in self._get_enabled_model_types():
-            if "swmm" in model_used.lower():
-                swmm_used = True
-            if "triton" in model_used.lower():
-                triton_used = True
+        enabled_models = self._get_enabled_model_types()
+        swmm_used = any(_swmm_family.writes_swmm_outputs(key) for key in enabled_models)
+        triton_used = any(_triton_family.writes_triton_outputs(key) for key in enabled_models)
         if swmm_used and triton_used:
             which = "both"
         elif swmm_used and not triton_used:
@@ -3852,7 +3881,7 @@ class TRITONSWMM_analysis:
         """Run a strict, least-demanding subset of THIS analysis end-to-end.
 
         Builds one minimum-device representative per unique
-        group of enabled-model-toggles x compilation-backend x partition x compute-config
+        group of enabled-adapter selection x compilation-backend x partition x compute-config
         present in the analysis, materializes each under
         ``{analysis_dir}/_test/``, truncates the inputs to ~``n_reporting_timesteps``
         reporting frames, and runs the full run->process->consolidate->report
@@ -3912,7 +3941,7 @@ class TRITONSWMM_analysis:
 
     def _select_test_representatives(self) -> "list[TestRepresentative]":
         """Group candidate runs by
-        (model-toggles, compilation-backend, partition, compute-config) and pick the
+        (enabled-adapter selection, compilation-backend, partition, compute-config) and pick the
         minimum-device row per group (compute-config is a KEY, so every unique config
         is represented; device count only breaks ties). Branches on
         ``toggle_sensitivity_analysis``, because the ``sensitivity`` attribute exists
@@ -3935,12 +3964,7 @@ class TRITONSWMM_analysis:
                 # (config/hpc_system.py::resolve_gpu_target) -- unpack hardware-first, matching
                 # _build_unique_system_targets.
                 _hardware, backend = resolve_gpu_target(a.cfg_hpc_system, partition)
-            cfg_s = a._system.cfg_system
-            model_toggles = (
-                cfg_s.toggle_tritonswmm_model,
-                cfg_s.toggle_triton_model,
-                cfg_s.toggle_swmm_model,
-            )
+            model_selection = enabled_keys(cfg_a)
             compute_config = (
                 cfg_a.run_mode,
                 cfg_a.n_mpi_procs,
@@ -3948,7 +3972,7 @@ class TRITONSWMM_analysis:
                 cfg_a.n_gpus,
                 cfg_a.n_nodes,
             )
-            return (model_toggles, backend, partition, compute_config)
+            return (model_selection, backend, partition, compute_config)
 
         def _device_demand(a: "TRITONSWMM_analysis") -> tuple:
             # Ascending (n_nodes, n_gpus, n_mpi_procs, n_omp_threads), then the
@@ -4352,10 +4376,8 @@ class TRITONSWMM_analysis:
     def n_sims(self):
         """Number of individual model runs this analysis will dispatch.
 
-        ``n_scenarios`` multiplied by the number of enabled model types,
-        ``toggle_tritonswmm_model``, ``toggle_triton_model``, and
-        ``toggle_swmm_model``, so enabling a second model doubles this without
-        changing the scenario count.
+        ``n_scenarios`` multiplied by the number of adapter keys the analysis lists, so
+        listing a second model doubles this without changing the scenario count.
 
         Use this figure when sizing an allocation.
         """
@@ -4389,11 +4411,12 @@ class TRITONSWMM_analysis:
         failed: list[str] = []
         pending: list[str] = []
         for analysis in analyses:
+            planned_models = list(run_plan(analysis).adapter_keys)
             for event_iloc in analysis.df_sims.index:
                 if analysis._event_is_removed(event_iloc):
                     continue  # a removed scenario was created, run, processed and cleared by precondition (D24 (e))
                 scen = TRITONSWMM_scenario(event_iloc, analysis)
-                unfinished = [m for m in scen.run.model_types_enabled if not scen.model_run_completed(m)]
+                unfinished = [m for m in planned_models if not scen.model_run_completed(m)]
                 if not unfinished:
                     continue
                 classes = [scen.run._classify_model_log_failure(m) for m in unfinished]
@@ -4535,8 +4558,8 @@ class TRITONSWMM_analysis:
 
         # Check processing
         enabled_models = self._get_enabled_model_types()
-        triton_enabled = "triton" in enabled_models or "tritonswmm" in enabled_models
-        swmm_enabled = "swmm" in enabled_models or "tritonswmm" in enabled_models
+        triton_enabled = any(_triton_family.writes_triton_outputs(key) for key in enabled_models)
+        swmm_enabled = any(_swmm_family.writes_swmm_outputs(key) for key in enabled_models)
 
         triton_missing = len(self._TRITON_time_series_not_processed) if triton_enabled else 0
         swmm_missing = len(self._SWMM_time_series_not_processed) if swmm_enabled else 0
@@ -4560,13 +4583,13 @@ class TRITONSWMM_analysis:
             complete=proc_complete,
             progress=proc_progress,
             details={
-                "triton": (
+                _triton_family.STATUS_KEY: (
                     f"{'✓' if triton_proc_complete else '✗'} TRITON outputs processed: "
                     f"{triton_processed}/{triton_total}"
                     if triton_enabled
                     else "✓ TRITON outputs processed: n/a"
                 ),
-                "swmm": (
+                _swmm_family.STATUS_KEY: (
                     f"{'✓' if swmm_proc_complete else '✗'} SWMM outputs processed: {swmm_processed}/{swmm_total}"
                     if swmm_enabled
                     else "✓ SWMM outputs processed: n/a"
@@ -5449,7 +5472,7 @@ class TRITONSWMM_analysis:
         return expected
 
     def _all_sim_flags_present(self) -> bool:
-        """True iff every enabled sim's ``c_run_*`` completion flag exists.
+        """True iff every planned sim's completion flag exists.
 
         Used as the *flag-presence* component of the ``override_clear_raw``
         guard; the sentinel-presence component (in-flight detection) is
@@ -5457,10 +5480,12 @@ class TRITONSWMM_analysis:
 
         Enumeration contract
         --------------------
-        For a non-sensitivity analysis: for each enabled model_type (from
-        cfg_system's ``toggle_*_model`` fields) and each event_id in the
-        analysis's event set, expect
-        ``{_status}/c_run_{model_type}_evt-{event_id}_complete.flag``.
+        The pairs come from the ONE run plan (ADR-4, DR-12) and the flag name from
+        :meth:`RunPlan.all_sim_flags`, so this guard spells neither. It asks for every
+        adapter of the plan over EVERY scenario the analysis holds, removed scenarios
+        included: a removed scenario keeps its flag on disk until consolidation finishes
+        the removal, and this guard refusing on a missing one is the base reading D24 (g)
+        states.
 
         For a sensitivity primary analysis: returns False without enumerating
         the members' flags, so the guard refuses rather than admits a false
@@ -5472,19 +5497,6 @@ class TRITONSWMM_analysis:
         in-flight guard layered on top of this method at the
         :meth:`reprocess` call site.
         """
-        from hhemt.scenario import compute_event_id_slug
-
-        cfg_sys = self._system.cfg_system
-        enabled_models: list[str] = []
-        if cfg_sys.toggle_triton_model:
-            enabled_models.append("triton")
-        if cfg_sys.toggle_tritonswmm_model:
-            enabled_models.append("tritonswmm")
-        if cfg_sys.toggle_swmm_model:
-            enabled_models.append("swmm")
-        if not enabled_models:
-            return False  # No models enabled — nothing to attest.
-
         # Non-sensitivity path only; this method does not enumerate member flags (sensitivity
         # paths are handled by TRITONSWMM_sensitivity_analysis.reprocess).
         if getattr(self.cfg_analysis, "toggle_sensitivity_analysis", False):
@@ -5492,14 +5504,12 @@ class TRITONSWMM_analysis:
             # short-circuits rather than admitting a false-positive.
             return False
 
-        status_dir = self.analysis_paths.analysis_dir / "_status"
-        for i in range(len(self.df_sims)):
-            event_id = compute_event_id_slug(self._retrieve_weather_indexer_using_integer_index(i))
-            for model in enabled_models:
-                flag = status_dir / f"c_run_{model}_evt-{event_id}_complete.flag"
-                if not flag.exists():
-                    return False
-        return True
+        plan = run_plan(self)
+        if not plan.adapter_keys:
+            return False  # No models enabled — nothing to attest.
+
+        analysis_dir = self.analysis_paths.analysis_dir
+        return all((analysis_dir / flag).exists() for flag in plan.all_sim_flags())
 
     def _invalidate_downstream_flags(
         self,
@@ -6326,7 +6336,7 @@ class TRITONSWMM_analysis:
             ):
                 (status_dir / f"{stem}.flag").unlink(missing_ok=True)  # EXEMPT-DU: status-flag
                 (status_dir / f"{stem}.flag.json").unlink(missing_ok=True)  # EXEMPT-DU: status-flag
-            for model_type in ("triton", "tritonswmm", "swmm"):
+            for model_type in registry.keys():
                 for phase in ("c_run", "d_process"):
                     stem = f"{phase}_{model_type}_evt-{ev}_complete"
                     (status_dir / f"{stem}.flag").unlink(missing_ok=True)  # EXEMPT-DU: status-flag
@@ -6529,46 +6539,28 @@ class TRITONSWMM_analysis:
         from hhemt.exceptions import ConfigurationError
         from hhemt.scenario import TRITONSWMM_scenario, compute_event_id_slug
 
-        # triton/tritonswmm raw outputs are DIRECTORIES (paths.py::ScenarioPaths.out_triton
-        # and .out_tritonswmm). swmm raw outputs are FILES (ScenarioPaths.swmm_full_out_file,
-        # the .out binary, and .swmm_full_rpt_file, the .rpt) — there is NO
-        # ScenarioPaths.out_swmm. Branch the raw-source check on
-        # whether the family writes a dir or a file.
-        _raw_dir_attr = {
-            "triton": "out_triton",
-            "tritonswmm": "out_tritonswmm",
-        }
-
         def _raw_source_present(scen, model_type: str) -> bool:
-            """True iff the raw rebuild source for this model family is present.
-            Directory model for triton/tritonswmm; file model for swmm."""
-            if model_type in _raw_dir_attr:
-                raw_dir = getattr(scen.scen_paths, _raw_dir_attr[model_type], None)
-                if raw_dir is None or not raw_dir.exists() or not any(raw_dir.iterdir()):
+            """Whether this adapter's consumed raw rebuild source remains on disk."""
+            declared = registry.descriptor(model_type)
+            if declared.raw_binary_attr is not None:
+                binary = getattr(scen.scen_paths, declared.raw_binary_attr, None)
+                return binary is not None and binary.exists()
+            if declared.performance_summary_path is not None:
+                raw = getattr(scen.scen_paths, declared.output_dir, None)
+                if raw is None or not raw.exists() or not any(raw.iterdir()):
                     return False
-                # The summary aggregation consumes the per-checkpoint
-                # performance{N}.txt set under out_{model}/performance (the V0008
-                # groupby(level='Rank').diff() over the merged checkpoint set —
-                # process_simulation._export_performance_tseries ->
-                # _aggregate_perf_tseries, which raises if the performance dir is
-                # absent). A clear_raw'd-then-reprocess can strip
-                # performance/ while leaving the top-level raw H/QX/QY/MH dir
-                # non-empty, so check the actually-consumed subdir too — fail fast
-                # at the login node instead of deep in a SLURM rebuild.
-                perf_dir = raw_dir / "performance"
-                return perf_dir.exists() and any(perf_dir.iterdir())
-            if model_type == "swmm":
-                out_file = getattr(scen.scen_paths, "swmm_full_out_file", None)
-                return out_file is not None and out_file.exists()
+                performance = raw / "performance"
+                return performance.exists() and any(performance.iterdir())
             return False
 
         missing_sources: list[str] = []
         for member_event, model_type in sorted(p for p in reconciled if "/" in p[0]):
             member, evt = member_event.split("/", 1)
             sim = Path(self.analysis_paths.analysis_dir) / "members" / member / "sims" / evt
-            raw = sim / ("out_swmm" if model_type == "swmm" else f"out_{model_type}")
-            if model_type == "swmm":
-                present = (raw / "full.out").exists()
+            declared = registry.descriptor(model_type)
+            raw = sim / declared.output_dir
+            if declared.raw_binary_name is not None:
+                present = (raw / declared.raw_binary_name).exists()
             else:
                 present = (raw / "performance").is_dir() and any((raw / "performance").iterdir())
             if not present:
@@ -6630,9 +6622,9 @@ class TRITONSWMM_analysis:
         if dry_run:
             # A dry run previews the DAG and mutates nothing. This helper rewrites every
             # matched per-model log JSON AND, via its `TRITONSWMM_scenario(...)` loop,
-            # mkdir-sweeps `processed/`, `swmm/` and `out_swmm/` for every scenario
-            # (TRITONSWMM_scenario.__init__) -- two mutation classes, neither of them visible
-            # to the Snakemake planner.
+            # mkdir-sweeps `processed/`, `swmm/` and the enabled models' `out_*` directories
+            # for every scenario (TRITONSWMM_scenario.__init__) -- two mutation classes,
+            # neither of them visible to the Snakemake planner.
             return
 
         if spec.scope == "member":
@@ -6824,10 +6816,7 @@ class TRITONSWMM_analysis:
 
     @property
     def _df_snakemake_allocations(self) -> pd.DataFrame:
-        enabled_models_untyped = self._get_enabled_model_types()
-        enabled_models: list[Literal["triton", "tritonswmm", "swmm"]] = [
-            m for m in ("triton", "tritonswmm", "swmm") if m in enabled_models_untyped
-        ]
+        enabled_models = self._get_enabled_model_types()
 
         if self.cfg_analysis.toggle_sensitivity_analysis:
             snakefile_path = self.analysis_paths.analysis_dir / "Snakefile"
@@ -6841,7 +6830,7 @@ class TRITONSWMM_analysis:
             for member_id, analysis in self.sensitivity.members.items():
                 if member_id not in member_allocations:
                     # member set up on disk but absent from the Snakefile's
-                    # simulation_member_* rules (expected: its sim rule was replaced by a
+                    # simulation_{key}_member_* rules (expected: its sim rule was replaced by a
                     # wait rule, filtered out by reprocess, or it was added mid-study). Emit no
                     # allocation rows here; df_status's left-merge leaves NaN allocation
                     # columns which df_status annotates with the parse-error string.
@@ -6888,7 +6877,7 @@ class TRITONSWMM_analysis:
     def _get_performance_summary_row(
         self,
         event_iloc: int,
-        model_type: Literal["triton", "tritonswmm", "swmm"],
+        model_type: str,
     ) -> dict[str, float | str | None]:
         """
         Extract per-category timing totals from the performance summary dataset for one scenario.
@@ -6920,7 +6909,8 @@ class TRITONSWMM_analysis:
         null_row: dict[str, float | str | None] = {f"perf_{v}": None for v in PERF_VARS}
         null_row[PERF_COLUMN_SET_COORD] = None
 
-        if model_type == "swmm":
+        declared = registry.descriptor(model_type)
+        if declared.performance_summary_path is None:
             return null_row
 
         # Gate on log flag — performance summary only written when processing completes
@@ -6932,11 +6922,7 @@ class TRITONSWMM_analysis:
             return null_row
 
         proc = self._retrieve_sim_run_processing_object(event_iloc)
-        store = (
-            proc.scen_paths.output_tritonswmm_performance_summary
-            if model_type == "tritonswmm"
-            else proc.scen_paths.output_triton_only_performance_summary
-        )
+        store = getattr(proc.scen_paths, declared.performance_summary_path)
         ds = None
         if not Path(store).exists():
             # A kept scenario directory whose per-scenario summary stores were cleared after the verified copy into
@@ -6946,13 +6932,11 @@ class TRITONSWMM_analysis:
             from hhemt.summary_paths import summary_clearing_record
 
             if summary_clearing_record(Path(proc.scen_paths.sim_folder), model_type) is not None:
-                mode = "tritonswmm_performance" if model_type == "tritonswmm" else "triton_only_performance"
-                ds = self.process._retrieve_combined_output(mode, event_ilocs=[int(event_iloc)])
+                ds = self.process._retrieve_combined_output(
+                    declared.performance_summary_mode, event_ilocs=[int(event_iloc)]
+                )
         if ds is None:
-            if model_type == "tritonswmm":
-                ds = proc.TRITONSWMM_performance_summary
-            else:  # triton
-                ds = proc.TRITON_only_performance_summary
+            ds = getattr(proc, declared.performance_summary_reader)
         return {**_perf_row_from_dataset(ds), **_column_set_cell(ds)}
 
     @staticmethod
@@ -7082,7 +7066,7 @@ class TRITONSWMM_analysis:
                 missing_mask = df_status_joined[allocation_columns].isna().any(axis=1)
                 if missing_mask.any():
                     # Un-run members: present in sensitivity.df_status (full XLSX
-                    # definition) but absent from the parsed Snakefile's simulation_member_*
+                    # definition) but absent from the parsed Snakefile's simulation_{key}_member_*
                     # rules (expected: a sim rule replaced by a wait rule, reprocess
                     # filtering, or XLSX rows added mid-study). Surface them instead of
                     # raising, so a partly complete sweep still reports: annotate the
@@ -7090,14 +7074,11 @@ class TRITONSWMM_analysis:
                     if "snakemake_allocation_parse_error" not in df_status_joined.columns:
                         df_status_joined["snakemake_allocation_parse_error"] = None
                     df_status_joined.loc[missing_mask, "snakemake_allocation_parse_error"] = (
-                        "no simulation_member_* rule in Snakefile — member not run"
+                        "no simulation_{key}_member_* rule in Snakefile — member not run"
                     )
             return self._reorder_df_status_columns(df_status_joined)
 
-        enabled_models_untyped = self._get_enabled_model_types()
-        enabled_models: list[Literal["triton", "tritonswmm", "swmm"]] = [
-            m for m in ("triton", "tritonswmm", "swmm") if m in enabled_models_untyped
-        ]
+        enabled_models = self._get_enabled_model_types()
 
         rows: list[dict] = []
         for event_iloc in self.df_sims.index:
@@ -7212,126 +7193,10 @@ class TRITONSWMM_analysis:
             row["scenario_directory"] = scenario_dir
             row["disk_utilization_bytes"] = scenario_du
 
-            # Provide model-specific expected resources to downstream validators.
-            if model_type == "swmm":
-                row["run_mode"] = "serial" if self.cfg_analysis.n_omp_threads == 1 else "openmp"
-                row["n_mpi_procs"] = 1
-                row["n_omp_threads"] = self.cfg_analysis.n_omp_threads or 1
-                row["n_gpus"] = 0
-                row["backend_used"] = "cpu"
-            else:
-                row["run_mode"] = self.cfg_analysis.run_mode
-                row["n_mpi_procs"] = self.cfg_analysis.n_mpi_procs or 1
-                row["n_omp_threads"] = self.cfg_analysis.n_omp_threads or 1
-                row["n_gpus"] = (self.cfg_analysis.n_gpus or 0) if self.cfg_analysis.run_mode == "gpu" else 0
-                row["backend_used"] = scen.log.triton_backend_used.get()
-
-            # Populated UNCONDITIONALLY: n_nodes is a CONFIG property, and gating the
-            # column on $SLURM_JOB_ID meant the same test saw a different df_status
-            # inside an allocation than outside one -- a silently different system
-            # under test.
-            # No consumer depends on the column's absence; every other n_nodes read
-            # in the tree goes to cfg_analysis or a zarr attr, not this column.
-            row["n_nodes"] = 1 if model_type == "swmm" else self.cfg_analysis.n_nodes or 1
-
-            # Actual resources (model-dependent availability)
-            if model_type == "tritonswmm":
-                log_out_path = (scen.scen_paths.out_tritonswmm or scen.scen_paths.sim_folder) / "log.out"
-                log_data = parse_triton_log_file(log_out_path)
-                row["actual_nTasks"] = log_data["nTasks"]
-                row["actual_omp_threads"] = log_data["omp_threads_per_task"]
-                row["actual_gpus"] = log_data["gpus_per_task"]
-                row["actual_total_gpus"] = log_data["total_gpus"]
-                row["actual_gpu_backend"] = log_data["gpu_backend"]
-                row["actual_build_type"] = log_data["build_type"]
-                # OBSERVED device identity, distinct from the REQUESTED hardware the
-                # partition selector implies. None on a log predating the emission.
-                row["actual_cpu"] = log_data["cpu"]
-                row["actual_gpu"] = log_data["gpu"]
-                # MEASURED GPU binding (hhemt.gpu_bind_guard artifact), never TRITON's header:
-                # actual_total_gpus above is TRITON's MPI size restated (output.h "assuming 1
-                # GPU per task"), so it cannot see a short or shared step.
-                from hhemt.gpu_bind_guard import classify_from_signature, read_gpu_bind_artifact
-
-                _gb = read_gpu_bind_artifact(scen.scen_paths.sim_folder, model_type)
-                if _gb is not None:
-                    row["actual_distinct_gpus"] = _gb.get("distinct_devices")
-                    row["gpu_binding_verdict"] = _gb.get("verdict")
-                elif row["run_mode"] == "gpu" and (row["n_gpus"] or 0) >= 2:
-                    # Pre-guard row: retroactive classifier on the SLURM short-step signature.
-                    # Applicable only when the RECORDED launch form (the runner log's Command:
-                    # line, beside the model log) is the per_task form (--gpus-per-task=1);
-                    # the older single:1 form has a different signature and classifies None.
-                    from hhemt.gpu_bind_guard import find_runner_command_line
-
-                    _model_log = model_logfile_for(self, event_iloc, model_type)
-                    _cmd_line = find_runner_command_line(
-                        _model_log.parent,
-                        model_type=model_type,
-                        analysis_id=self.cfg_analysis.analysis_id,
-                        event_id=scen.event_id,
-                    )
-                    _per_task = bool(_cmd_line) and "--gpus-per-task=1" in _cmd_line
-                    row["actual_distinct_gpus"] = None
-                    row["gpu_binding_verdict"] = classify_from_signature(_model_log, launch_form_is_per_task=_per_task)
-                else:
-                    row["actual_distinct_gpus"] = None
-                    row["gpu_binding_verdict"] = None
-            elif model_type == "triton":
-                log_out_path = (scen.scen_paths.out_triton or scen.scen_paths.sim_folder) / "log.out"
-                log_data = parse_triton_log_file(log_out_path)
-                row["actual_nTasks"] = log_data["nTasks"]
-                row["actual_omp_threads"] = log_data["omp_threads_per_task"]
-                row["actual_gpus"] = log_data["gpus_per_task"]
-                row["actual_total_gpus"] = log_data["total_gpus"]
-                row["actual_gpu_backend"] = log_data["gpu_backend"]
-                row["actual_build_type"] = log_data["build_type"]
-                row["actual_cpu"] = log_data["cpu"]
-                row["actual_gpu"] = log_data["gpu"]
-                # MEASURED GPU binding (hhemt.gpu_bind_guard artifact), never TRITON's header:
-                # actual_total_gpus above is TRITON's MPI size restated (output.h "assuming 1
-                # GPU per task"), so it cannot see a short or shared step.
-                from hhemt.gpu_bind_guard import classify_from_signature, read_gpu_bind_artifact
-
-                _gb = read_gpu_bind_artifact(scen.scen_paths.sim_folder, model_type)
-                if _gb is not None:
-                    row["actual_distinct_gpus"] = _gb.get("distinct_devices")
-                    row["gpu_binding_verdict"] = _gb.get("verdict")
-                elif row["run_mode"] == "gpu" and (row["n_gpus"] or 0) >= 2:
-                    # Pre-guard row: retroactive classifier on the SLURM short-step signature.
-                    # Applicable only when the RECORDED launch form (the runner log's Command:
-                    # line, beside the model log) is the per_task form (--gpus-per-task=1);
-                    # the older single:1 form has a different signature and classifies None.
-                    from hhemt.gpu_bind_guard import find_runner_command_line
-
-                    _model_log = model_logfile_for(self, event_iloc, model_type)
-                    _cmd_line = find_runner_command_line(
-                        _model_log.parent,
-                        model_type=model_type,
-                        analysis_id=self.cfg_analysis.analysis_id,
-                        event_id=scen.event_id,
-                    )
-                    _per_task = bool(_cmd_line) and "--gpus-per-task=1" in _cmd_line
-                    row["actual_distinct_gpus"] = None
-                    row["gpu_binding_verdict"] = classify_from_signature(_model_log, launch_form_is_per_task=_per_task)
-                else:
-                    row["actual_distinct_gpus"] = None
-                    row["gpu_binding_verdict"] = None
-            else:  # swmm
-                swmm_report_data = retrieve_swmm_performance_stats_from_rpt(scen.scen_paths.swmm_full_rpt_file)
-                row["actual_nTasks"] = 1
-                row["actual_omp_threads"] = swmm_report_data.get("actual_omp_threads")
-                row["actual_gpus"] = None
-                row["actual_total_gpus"] = None
-                row["actual_gpu_backend"] = "none"
-                row["actual_distinct_gpus"] = None
-                row["gpu_binding_verdict"] = None
-                row["actual_build_type"] = "SWMM"
-                # SWMM writes no TRITON RUN INFO block, so device identity is not
-                # observed here. None says "not measured"; it does not say "no GPU"
-                # (actual_gpu_backend already carries that).
-                row["actual_cpu"] = None
-                row["actual_gpu"] = None
+            # The adapter owns expected resources and interpretation of its solver's log.
+            reader = registry.descriptor(model_type).resource_reader
+            if reader is not None:
+                row.update(reader(self, scen, event_iloc, model_type))
 
             # Performance breakdown from processed summary dataset
             row.update(self._get_performance_summary_row(event_iloc, model_type))
@@ -7576,7 +7441,7 @@ class TRITONSWMM_analysis:
         debug : bool, default=False
             Print detailed per-iteration diagnostics during the wait loop
         rule_classes : tuple of str, or None
-            Rule-token prefixes, such as ``("run_", "simulation_member_")``. When
+            Rule-token prefixes, such as ``("run_", "simulation_")``. When
             given, the selective arm runs instead. No SIGINT is sent. The pending jobs and the
             running jobs of the rule classes are scancelled. The tmux session of the driver
             is killed, and processing jobs are left running.

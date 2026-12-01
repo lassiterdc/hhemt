@@ -37,6 +37,11 @@ def _toggles_id(combo) -> str:
     return f"triton={int(triton)}-coupled={int(coupled)}-swmm={int(swmm)}"
 
 
+def _selection(triton: bool, coupled: bool, swmm: bool) -> tuple[str, ...]:
+    """The analysis's adapter list for a (triton, coupled, swmm) truth triple (ADR-4)."""
+    return tuple(key for key, on in (("triton", triton), ("tritonswmm", coupled), ("swmm", swmm)) if on)
+
+
 class _SwmmBuildSystem:
     """A system stub whose SWMM-build verdict is the REAL ``compilation_swmm_successful`` property.
 
@@ -49,9 +54,8 @@ class _SwmmBuildSystem:
 
     def __init__(self, swmm_build_dir: Path, toggles) -> None:
         triton, coupled, swmm = toggles
-        self.cfg_system = SimpleNamespace(
-            toggle_triton_model=triton, toggle_tritonswmm_model=coupled, toggle_swmm_model=swmm
-        )
+        # The model selection is the analysis's adapter list (ADR-4).
+        self.enabled_adapter_keys = _selection(triton, coupled, swmm)
         self.system_config_yaml = Path("system.yaml")
         self.log = SimpleNamespace(compilation_swmm_successful=None)
         self.sys_paths = SimpleNamespace(
@@ -81,7 +85,7 @@ def _flag_stub_scenario(toggles, backend: str, *, swmm_ok: bool, builds_ok: bool
     """A scenario whose build verdicts are plain facts: the SWMM build, and every TRITON build together."""
     triton, coupled, swmm = toggles
     system = SimpleNamespace(
-        cfg_system=SimpleNamespace(toggle_triton_model=triton, toggle_tritonswmm_model=coupled, toggle_swmm_model=swmm),
+        enabled_adapter_keys=_selection(triton, coupled, swmm),
         system_config_yaml=Path("system.yaml"),
         compilation_swmm_successful=swmm_ok,
         compilation_triton_only_cpu_successful=builds_ok,

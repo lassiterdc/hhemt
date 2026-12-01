@@ -37,6 +37,8 @@ import warnings
 from collections.abc import Collection
 from pathlib import Path
 
+from hhemt.adapters import _triton_family
+from hhemt.adapters import registry as _registry
 from hhemt.report_plot_ids import escape_label_braces, humanize_plot_id
 from hhemt.report_renderers._reporting_sets import get_reporting_set
 from hhemt.subprocess_utils import run_subprocess_with_tee
@@ -559,17 +561,22 @@ def _harvest_per_experiment_rule_specs(bundle_root: Path) -> tuple[RuleSpec, ...
 
     paired_dir = bundle_root / "paired_figures"
     specs: list[RuleSpec] = []
+    # The arms this campaign pairs come from the registry (DR-3): the coupled adapter leads a
+    # base, and the other TRITON-reading adapter is its counterpart. A base whose children
+    # carry NO model token (every pre-model-arm bundle, and every combine outside this
+    # campaign) has neither, and falling through to `continue` harvested ZERO figures for it
+    # silently. Such a base renders its single section alone, exactly as a coupled-only
+    # figure does.
+    _triton_arms = [key for key in _registry.keys() if _triton_family.writes_triton_outputs(key)]
+    _primary_arm = next(
+        (key for key in _triton_arms if _registry.descriptor(key).is_coupled),
+        _triton_arms[0] if _triton_arms else None,
+    )
+    _counterpart_arm = next((key for key in _triton_arms if key != _primary_arm), None)
     for base, arms in sorted(by_base.items()):
-        ts_eid = arms.get("tritonswmm")
-        tri_eid = arms.get("triton")
-        # tritonswmm is primary (top); a triton-only base uses triton. A base whose children
-        # carry NO model token (every pre-model-arm bundle, and every combine outside this
-        # campaign) has neither, and falling through to `continue` harvested ZERO figures for
-        # it silently. Such a base renders its single section alone, exactly as a coupled-only
-        # figure does.
-        primary_eid = (
-            ts_eid or tri_eid or next((arms[k] for k in sorted(arms) if k not in ("tritonswmm", "triton")), None)
-        )
+        ts_eid = arms.get(_primary_arm) if _primary_arm is not None else None
+        tri_eid = arms.get(_counterpart_arm) if _counterpart_arm is not None else None
+        primary_eid = ts_eid or tri_eid or next((arms[k] for k in sorted(arms) if k not in set(_triton_arms)), None)
         if primary_eid is None:
             warnings.warn(
                 f"Combined report: base experiment {base!r} contributed no harvestable "

@@ -22,6 +22,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
+from hhemt.adapters import _swmm_family, _triton_family, registry
+from hhemt.config.analysis import system_adapter_keys
 from hhemt.member_identity import resolve_member_id_column
 from hhemt.scenario_records import all_members_for_reading_of
 from hhemt.utils import open_store
@@ -33,6 +35,11 @@ if TYPE_CHECKING:
 def _count(n: int, noun: str) -> str:
     """`1 stage`, `3 stages`: the numeral beside its unit, in the number's own form."""
     return f"{n} {noun}" if n == 1 else f"{n} {noun}s"
+
+
+def _coupled_selected(analysis) -> bool:
+    """Whether a selected adapter declares the coupled input contract."""
+    return any(registry.descriptor(key).is_coupled for key in system_adapter_keys(analysis._system))
 
 
 logger = logging.getLogger(__name__)
@@ -153,9 +160,8 @@ def check_system_setup(analysis: TRITONSWMM_analysis) -> CheckResult:
     (``process_system_level_inputs`` runs in container mode too) and nothing downstream
     re-certifies them, so gating them would genuinely weaken this check.
     """
-    cfg_sys = analysis._system.cfg_system
-    issues: list[dict] = []
     sys = analysis._system
+    issues: list[dict] = []
 
     # Compilation checks apply to NATIVE mode only. In container mode setup skips
     # the on-cluster compile (setup_workflow.py _native_compile) — the SIF carries
@@ -164,12 +170,11 @@ def check_system_setup(analysis: TRITONSWMM_analysis) -> CheckResult:
     # issue here would force validation_report.json overall_passed:false on a valid
     # container run. The DEM/Mannings checks below still run in both modes.
     if analysis.cfg_analysis.execution_environment != "container":
-        if cfg_sys.toggle_tritonswmm_model and not sys.compilation_successful:
-            issues.append({"detail": "TRITON-SWMM compilation failed"})
-        if cfg_sys.toggle_triton_model and not sys.compilation_triton_only_successful:
-            issues.append({"detail": "TRITON-only compilation failed"})
-        if cfg_sys.toggle_swmm_model and not sys.compilation_swmm_successful:
-            issues.append({"detail": "SWMM compilation failed"})
+        declarations = [registry.descriptor(key) for key in system_adapter_keys(sys)]
+        # Keep the public diagnostic order (coupled first) independently of selection order.
+        for declared in sorted(declarations, key=lambda d: not d.is_coupled):
+            if declared.compilation_success_attr and not getattr(sys, declared.compilation_success_attr):
+                issues.append({"detail": f"{declared.compilation_label} compilation failed"})
 
     dem = sys.processed_dem_rds
     manning = sys.mannings_rds
@@ -191,12 +196,11 @@ def check_system_setup(analysis: TRITONSWMM_analysis) -> CheckResult:
     # ABSTAINS on the GPU compile term; name that in the artifact itself.
     if analysis.cfg_analysis.execution_environment != "container" and sys.gpu_compilation_backend:
         _abstained = [
-            _label
-            for _label, _toggled, _gpu_path in (
-                ("TRITON-SWMM", cfg_sys.toggle_tritonswmm_model, sys.sys_paths.compilation_logfile_gpu),
-                ("TRITON-only", cfg_sys.toggle_triton_model, sys.sys_paths.TRITON_build_dir_gpu),
+            declared.compilation_label
+            for declared in sorted(
+                (registry.descriptor(key) for key in system_adapter_keys(sys)), key=lambda d: not d.is_coupled
             )
-            if _toggled and _gpu_path is None
+            if declared.gpu_compile_path_attr and getattr(sys.sys_paths, declared.gpu_compile_path_attr) is None
         ]
         if _abstained:
             summary += (
@@ -387,9 +391,9 @@ def check_timeseries_processed(
     for member_id, sub in _iter_members_or_self(analysis):
         enabled = sub._get_enabled_model_types()
         if which == "TRITON":
-            enabled = [m for m in enabled if m in ("tritonswmm", "triton")]
+            enabled = [m for m in enabled if _triton_family.writes_triton_outputs(m)]
         elif which == "SWMM":
-            enabled = [m for m in enabled if m in ("tritonswmm", "swmm")]
+            enabled = [m for m in enabled if _swmm_family.writes_swmm_outputs(m)]
         recorded_member = getattr(sub, "is_recorded_member", False)
         if recorded_member:
             from hhemt.scenario_records import recorded_member_event_done
@@ -1333,7 +1337,7 @@ def check_known_resume_defects(analysis: TRITONSWMM_analysis, *, df_status=None)
             summary="Producing-TRITON sha unknown: known-resume-defect status N/A.",
             details=[],
         )
-    coupled = bool(getattr(analysis._system.cfg_system, "toggle_tritonswmm_model", False))
+    coupled = _coupled_selected(analysis)
     # `== "present"` COLLAPSES `"absent"` AND `"indeterminate"`, AND THE COLLAPSE IS A
     # RULING, NOT AN OVERSIGHT. `resolve` is three-valued (`model_defects.resolve` returns
     # `present` / `absent` / `indeterminate`), and the sibling check directly below --
@@ -1451,7 +1455,7 @@ def check_known_solver_defects(analysis: TRITONSWMM_analysis, *, df_status=None)
     from hhemt.swmm_runoff_modeling import _US_FLOW_UNITS, inp_flow_units
 
     _name = "Known solver defects"
-    if not bool(getattr(analysis._system.cfg_system, "toggle_tritonswmm_model", False)):
+    if not _coupled_selected(analysis):
         return CheckResult(
             name=_name,
             level="aggregate",
@@ -1631,7 +1635,7 @@ def check_coupled_resume_validity(analysis: TRITONSWMM_analysis, *, df_status=No
     # that applies to both model selections (TRITON-RESUME-EXTBC-GHOST-RING, trigger=
     # "resumed_any") -- an entry no code path read at all: `resolve_all` and
     # `resolve_for_tree_attrs` have zero consumers outside model_defects.py.
-    _coupled = bool(getattr(analysis._system.cfg_system, "toggle_tritonswmm_model", False))
+    _coupled = _coupled_selected(analysis)
     # MOVED from its former position below the registry resolution.
     # `_any_resumed` is the SELECTION half of the version x selection cross, so the record
     # has to be loaded before the predicate rather than after it. Moved, never duplicated:
@@ -1769,10 +1773,9 @@ def check_coupled_resume_validity(analysis: TRITONSWMM_analysis, *, df_status=No
 
     _candidate_models: set[str] = set()
     for _d, _v in _affected:
-        if _d.trigger == "resumed_coupled":
-            _candidate_models.add("tritonswmm")
-        elif _d.trigger in ("resumed_any", "always"):
-            _candidate_models.update(("tritonswmm", "triton"))
+        _candidate_models.update(
+            key for key in registry.keys() if _d.trigger in registry.descriptor(key).defect_triggers
+        )
     resume_candidates = df[df["model_type"].isin(_candidate_models) & (_n_resumes_col >= 1)]
 
     details: list[dict] = []
@@ -1887,7 +1890,9 @@ def check_coupled_resume_validity(analysis: TRITONSWMM_analysis, *, df_status=No
                 # log-path probe on the literal form: a row declaring model_type="triton"
                 # became EXAMINED only when a model_tritonswmm_*.log was present, proving the
                 # read ignored the row. Key the path on the row's own model_type.
-                _row_model = str(row.get("model_type") or "tritonswmm")
+                _row_model = str(
+                    row.get("model_type") or next(key for key in registry.keys() if registry.descriptor(key).is_coupled)
+                )
                 text = model_logfile_for(sub, int(row["event_iloc"]), _row_model).read_text(errors="replace")
             except Exception:
                 # Log gone (purged / cache-cleared): fall back to the durable consolidation-time
@@ -2138,7 +2143,8 @@ def check_resume_event_evidence(analysis: TRITONSWMM_analysis, *, df_status=None
     import pandas as pd
 
     _n = pd.to_numeric(df["n_resumes"], errors="coerce").fillna(0)
-    candidates = df[(_n >= 1) & df["model_type"].astype(str).isin(["triton", "tritonswmm"])]
+    checkpoint_keys = [key for key in registry.keys() if registry.descriptor(key).writes_checkpoints]
+    candidates = df[(_n >= 1) & df["model_type"].astype(str).isin(checkpoint_keys)]
     subs = {(str(k) if k is not None else None): v for k, v in _iter_members_or_self(analysis)}
     _id_col = resolve_member_id_column(getattr(candidates, "columns", []))
 
@@ -2239,9 +2245,10 @@ def check_resume_schedule_honored(analysis: TRITONSWMM_analysis, *, df_status=No
 
     import pandas as pd
 
-    cfg_sys = analysis._system.cfg_system
-    coupled_on = bool(getattr(cfg_sys, "toggle_tritonswmm_model", False))
-    triton_on = bool(getattr(cfg_sys, "toggle_triton_model", False))
+    selected = [registry.descriptor(key) for key in system_adapter_keys(analysis._system)]
+    coupled_on = any(declared.resume_schedule_evidence == "coupled_stamp" for declared in selected)
+    count_keys = [key for key in registry.keys() if registry.descriptor(key).resume_schedule_evidence == "count"]
+    triton_on = any(declared.resume_schedule_evidence == "count" for declared in selected)
     if not (coupled_on or triton_on):
         return CheckResult(
             name="Resume schedule honored",
@@ -2313,7 +2320,7 @@ def check_resume_schedule_honored(analysis: TRITONSWMM_analysis, *, df_status=No
                 df = None
         if df is not None and {"model_type", "n_resumes"}.issubset(getattr(df, "columns", [])):
             n_res = pd.to_numeric(df["n_resumes"], errors="coerce").fillna(0)
-            triton_resumed = df[(df["model_type"] == "triton") & (n_res >= 1)]
+            triton_resumed = df[df["model_type"].isin(count_keys) & (n_res >= 1)]
             subs = {(str(k) if k is not None else None): v for k, v in _iter_members_or_self(analysis)}
             _id_col = resolve_member_id_column(getattr(triton_resumed, "columns", []))
             for _, row in triton_resumed.iterrows():
@@ -2699,13 +2706,13 @@ def check_forcing_tail_influence(analysis) -> CheckResult:
             if not summaries:
                 from hhemt.summary_paths import summary_clearing_record
 
-                for _model, _mode, _stem in (
-                    ("tritonswmm", "tritonswmm_triton", "TRITONSWMM_TRITON_summary"),
-                    ("triton", "triton_only", "TRITON_only_summary"),
-                ):
+                for _model in sorted(registry.keys(), key=lambda key: not registry.descriptor(key).is_coupled):
+                    if not _triton_family.declares(_model):
+                        continue
+                    family = _triton_family.family_for(_model)
                     _record = summary_clearing_record(scen, _model)
-                    if _record is not None and _stem in _record["stems"]:
-                        cleared_mode = _mode
+                    if _record is not None and family.summary_stems and family.summary_stems[0] in _record["stems"]:
+                        cleared_mode = family.mode
                         break
             if not wx.exists() or (not summaries and cleared_mode is None):
                 indeterminate += 1
@@ -3086,7 +3093,12 @@ def check_coupling_diagnostics(analysis: TRITONSWMM_analysis) -> CheckResult:
         if not captures:
             continue
         try:
-            if "tritonswmm" not in set(sub._get_enabled_model_types()):
+            diagnostic_groups = [
+                declared.coupling_diagnostics_group
+                for key in sub._get_enabled_model_types()
+                if (declared := registry.descriptor(key)).coupling_diagnostics_group is not None
+            ]
+            if not diagnostic_groups:
                 continue
             sim_dir = _sims_dir_of(analysis, sub)
             event_ilocs = list(sub.df_sims.index)
@@ -3104,7 +3116,7 @@ def check_coupling_diagnostics(analysis: TRITONSWMM_analysis) -> CheckResult:
             problems: list[str] = []
             for capture in captures:
                 store = scenario_dir / "processed" / "coupling_diagnostics" / f"{capture.name}.{out_type}"
-                group = tree / "tritonswmm" / "coupling_diagnostics" / capture.name if tree is not None else None
+                groups = [tree / name / capture.name for name in diagnostic_groups] if tree is not None else []
                 if store.exists():
                     try:
                         import xarray as xr
@@ -3123,13 +3135,13 @@ def check_coupling_diagnostics(analysis: TRITONSWMM_analysis) -> CheckResult:
                         problems.append(f"{capture.name}: store holds no record on {capture.record_dim}")
                     else:
                         n_present += 1
-                elif not scenario_dir.is_dir() and group is not None and group.is_dir():
+                elif not scenario_dir.is_dir() and groups and all(group.is_dir() for group in groups):
                     n_present += 1  # the scenario directory was removed; the consolidated tree carries the capture
                 else:
                     problems.append(f"{capture.name}: no store at {store}")
             if tree is not None and tree.is_dir():
                 for capture in captures:
-                    if not (tree / "tritonswmm" / "coupling_diagnostics" / capture.name).is_dir():
+                    if not all((tree / name / capture.name).is_dir() for name in diagnostic_groups):
                         problems.append(f"{capture.name}: the consolidated tree has no group for it")
             measured += 1
             for text in problems:

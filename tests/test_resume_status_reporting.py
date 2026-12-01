@@ -64,13 +64,7 @@ def _resume_stub(tmp_path, *, sensitivity, nsims, hpc_restart_times_simulate=2):
     status_dir.mkdir(parents=True, exist_ok=True)
     stub = SimpleNamespace(
         analysis_paths=SimpleNamespace(analysis_dir=tmp_path),
-        _system=SimpleNamespace(
-            cfg_system=SimpleNamespace(
-                toggle_tritonswmm_model=True,
-                toggle_triton_model=False,
-                toggle_swmm_model=False,
-            )
-        ),
+        _get_enabled_model_types=lambda: ["tritonswmm"],
         cfg_analysis=SimpleNamespace(
             toggle_sensitivity_analysis=sensitivity,
             analysis_id="testA",

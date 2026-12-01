@@ -76,9 +76,7 @@ class Local_TestCases:
         return retrieve_synth_TRITON_SWMM_test_case(
             analysis_name="synth_all_models",
             n_events=1,
-            toggle_tritonswmm_model=True,
-            toggle_triton_model=True,
-            toggle_swmm_model=True,
+            adapter_keys=["triton", "tritonswmm", "swmm"],
             start_from_scratch=start_from_scratch,
         )
 
@@ -104,9 +102,7 @@ class Local_TestCases:
     def retrieve_synth_triton_only_test_case(start_from_scratch: bool = False):
         return retrieve_synth_TRITON_SWMM_test_case(
             analysis_name="synth_triton_only",
-            toggle_tritonswmm_model=False,
-            toggle_triton_model=True,
-            toggle_swmm_model=False,
+            adapter_keys=["triton"],
             start_from_scratch=start_from_scratch,
         )
 
@@ -114,9 +110,7 @@ class Local_TestCases:
     def retrieve_synth_swmm_only_test_case(start_from_scratch: bool = False):
         return retrieve_synth_TRITON_SWMM_test_case(
             analysis_name="synth_swmm_only",
-            toggle_tritonswmm_model=False,
-            toggle_triton_model=False,
-            toggle_swmm_model=True,
+            adapter_keys=["swmm"],
             start_from_scratch=start_from_scratch,
         )
 
@@ -126,9 +120,7 @@ class Local_TestCases:
     ):
         return retrieve_synth_TRITON_SWMM_test_case(
             analysis_name="synth_triton_and_tritonswmm",
-            toggle_tritonswmm_model=True,
-            toggle_triton_model=True,
-            toggle_swmm_model=False,
+            adapter_keys=["triton", "tritonswmm"],
             start_from_scratch=start_from_scratch,
         )
 
@@ -157,9 +149,7 @@ class Local_TestCases:
         return retrieve_synth_TRITON_SWMM_test_case(
             analysis_name="synth_sensitivity",
             hpc_system_config_yaml=hpc_system_config_yaml,
-            toggle_tritonswmm_model=True,
-            toggle_triton_model=False,
-            toggle_swmm_model=False,
+            adapter_keys=["tritonswmm"],
             sensitivity_csv=csv_path,
             start_from_scratch=start_from_scratch,
             skip_run=skip_run,
@@ -176,8 +166,7 @@ class Local_TestCases:
         )
         return retrieve_synth_TRITON_SWMM_test_case(
             analysis_name="synth_sensitivity_triton_only",
-            toggle_tritonswmm_model=False,
-            toggle_swmm_model=False,
+            adapter_keys=["triton"],
             sensitivity_csv=csv_path,
             start_from_scratch=start_from_scratch,
         )
@@ -192,8 +181,7 @@ class Local_TestCases:
         )
         return retrieve_synth_TRITON_SWMM_test_case(
             analysis_name="synth_sensitivity_swmm_only",
-            toggle_tritonswmm_model=False,
-            toggle_triton_model=False,
+            adapter_keys=["swmm"],
             sensitivity_csv=csv_path,
             start_from_scratch=start_from_scratch,
         )
@@ -213,9 +201,7 @@ class Local_TestCases:
         )
         return retrieve_synth_TRITON_SWMM_test_case(
             analysis_name="synth_sensitivity_with_system_overlay",
-            toggle_tritonswmm_model=True,
-            toggle_triton_model=False,
-            toggle_swmm_model=False,
+            adapter_keys=["tritonswmm"],
             sensitivity_csv=csv_path,
             start_from_scratch=start_from_scratch,
         )
@@ -240,9 +226,7 @@ class Local_TestCases:
         )
         return retrieve_synth_TRITON_SWMM_test_case(
             analysis_name="synth_sensitivity_mutex_violation",
-            toggle_tritonswmm_model=True,
-            toggle_triton_model=False,
-            toggle_swmm_model=False,
+            adapter_keys=["tritonswmm"],
             sensitivity_csv=csv_path,
             start_from_scratch=start_from_scratch,
         )
@@ -270,9 +254,7 @@ class Local_TestCases:
         )
         return retrieve_synth_TRITON_SWMM_test_case(
             analysis_name="synth_sensitivity_invalid_overlay",
-            toggle_tritonswmm_model=True,
-            toggle_triton_model=False,
-            toggle_swmm_model=False,
+            adapter_keys=["tritonswmm"],
             sensitivity_csv=csv_path,
             start_from_scratch=start_from_scratch,
         )
@@ -292,9 +274,7 @@ class Local_TestCases:
         )
         return retrieve_synth_TRITON_SWMM_test_case(
             analysis_name="synth_sensitivity_legacy_gpu_hw_override",
-            toggle_tritonswmm_model=True,
-            toggle_triton_model=False,
-            toggle_swmm_model=False,
+            adapter_keys=["tritonswmm"],
             sensitivity_csv=csv_path,
             start_from_scratch=start_from_scratch,
         )
@@ -314,9 +294,7 @@ class Local_TestCases:
         )
         return retrieve_synth_TRITON_SWMM_test_case(
             analysis_name="synth_sensitivity_typo_in_prefixed_column",
-            toggle_tritonswmm_model=True,
-            toggle_triton_model=False,
-            toggle_swmm_model=False,
+            adapter_keys=["tritonswmm"],
             sensitivity_csv=csv_path,
             start_from_scratch=start_from_scratch,
         )
@@ -347,9 +325,7 @@ class Local_TestCases:
         )
         return retrieve_synth_TRITON_SWMM_test_case(
             analysis_name="synth_sensitivity_with_partition_axis",
-            toggle_tritonswmm_model=True,
-            toggle_triton_model=False,
-            toggle_swmm_model=False,
+            adapter_keys=["tritonswmm"],
             sensitivity_csv=csv_path,
             hpc_system_config_yaml=(Path(__file__).parent / "hpc_system_config_test.yaml"),
             start_from_scratch=start_from_scratch,
@@ -385,9 +361,7 @@ class Local_TestCases:
         )
         return retrieve_synth_TRITON_SWMM_test_case(
             analysis_name="synth_sensitivity_multi_partition_fanout",
-            toggle_tritonswmm_model=True,
-            toggle_triton_model=False,
-            toggle_swmm_model=False,
+            adapter_keys=["tritonswmm"],
             sensitivity_csv=csv_path,
             hpc_system_config_yaml=(Path(__file__).parent / "hpc_system_config_multipartition.yaml"),
             start_from_scratch=start_from_scratch,
@@ -424,9 +398,7 @@ class Local_TestCases:
         )
         return retrieve_synth_TRITON_SWMM_test_case(
             analysis_name="synth_sensitivity_mixed_cpu_gpu_fanout",
-            toggle_tritonswmm_model=True,
-            toggle_triton_model=False,
-            toggle_swmm_model=False,
+            adapter_keys=["tritonswmm"],
             sensitivity_csv=csv_path,
             hpc_system_config_yaml=(Path(__file__).parent / "hpc_system_config_multipartition.yaml"),
             start_from_scratch=start_from_scratch,
@@ -452,9 +424,7 @@ class Local_TestCases:
         )
         return retrieve_synth_TRITON_SWMM_test_case(
             analysis_name="synth_sensitivity_hpc_gpu_hardware_rejected",
-            toggle_tritonswmm_model=True,
-            toggle_triton_model=False,
-            toggle_swmm_model=False,
+            adapter_keys=["tritonswmm"],
             sensitivity_csv=csv_path,
             hpc_system_config_yaml=(Path(__file__).parent / "hpc_system_config_multipartition.yaml"),
             start_from_scratch=start_from_scratch,
@@ -480,9 +450,7 @@ class Local_TestCases:
         )
         return retrieve_synth_TRITON_SWMM_test_case(
             analysis_name="synth_sensitivity_bare_name_column",
-            toggle_tritonswmm_model=True,
-            toggle_triton_model=False,
-            toggle_swmm_model=False,
+            adapter_keys=["tritonswmm"],
             sensitivity_csv=csv_path,
             start_from_scratch=start_from_scratch,
         )
@@ -501,9 +469,7 @@ class Local_TestCases:
         )
         return retrieve_synth_TRITON_SWMM_test_case(
             analysis_name="synth_sensitivity_all_analysis_prefixed",
-            toggle_tritonswmm_model=True,
-            toggle_triton_model=False,
-            toggle_swmm_model=False,
+            adapter_keys=["tritonswmm"],
             sensitivity_csv=csv_path,
             start_from_scratch=start_from_scratch,
         )
@@ -523,9 +489,7 @@ class Local_TestCases:
         )
         return retrieve_synth_TRITON_SWMM_test_case(
             analysis_name="synth_sensitivity_mixed_prefixed_columns",
-            toggle_tritonswmm_model=True,
-            toggle_triton_model=False,
-            toggle_swmm_model=False,
+            adapter_keys=["tritonswmm"],
             sensitivity_csv=csv_path,
             start_from_scratch=start_from_scratch,
         )

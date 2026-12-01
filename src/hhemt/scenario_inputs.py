@@ -82,8 +82,13 @@ class ScenarioInputGenerator:
         together in one warning; and a cell whose candidates are all of those types stops
         preparation with a named error. With ``one_coupled_inflow_node_per_dem_cell`` set
         (applied under ``legacy`` only), each cell keeps a single junction chosen by pipe size,
-        and every prepared scenario records each cell that had more than one candidate in
-        ``_status/inflow_node_selection.json``.
+        and every scenario prepared with the coupled model on records each cell that had more
+        than one candidate in ``_status/inflow_node_selection.json``.
+
+        Only the coupled model's own switch reaches this step: the ``tritonswmm`` adapter's
+        build-inputs act calls it under ``registry.model_switched_on``, so a TRITON-only or
+        SWMM-only scenario neither rewrites its hydraulics model nor writes the selection
+        record, which ``analysis_validation`` reads as NOT MEASURED when it is absent.
 
         Parameters
         ----------

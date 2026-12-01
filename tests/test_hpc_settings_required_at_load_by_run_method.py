@@ -41,6 +41,8 @@ def _config(tmp_path: Path, method: str) -> dict:
     """A complete analysis config for `method`, with all three settings present."""
     return {
         "analysis_id": "analysis_01",
+        # The model selection is the analysis's adapter list (layout 35, ADR-4).
+        "adapter_keys": ["tritonswmm"],
         "hhemt_sha": "0" * 40,
         "weather_event_indices": ["event_id"],
         "weather_timeseries": str(_touch(tmp_path / "inputs" / "weather.nc")),

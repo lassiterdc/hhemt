@@ -1,6 +1,6 @@
 case_name: "norfolk case study"
 res_identifier: "a4aace329b8c401a93e94ce2a761fe1b"
-resource_version: "2026-11-16T20:16:33.457544Z"
+resource_version: "2026-12-01T02:57:39.778915Z"
 description: "Norfolk, VA coastal compound-flood case study (DEM, weather, SWMM model inputs)."
 citation: "https://www.hydroshare.org/resource/a4aace329b8c401a93e94ce2a761fe1b/"
 host: "hydroshare"
@@ -8,7 +8,7 @@ manifest:
   data/contents/external/b_sub_ids_and_mrms_rain_col.csv: 2f51aaedfffc071e44e03385408cd0e12f0b8be6b6d7d4af303054211e07ab32
   data/contents/external/event_windows_observed.csv: 8d165e6fb924046963cc1dc523c69e8f237d59126bf16adb54747175b41fb704
   data/contents/external/fullres_dem_m.tif: 890733a3f2482b1b60666b3c3036e10f278e91530b30e9feaeca541d3c90c1da
-  data/contents/external/hague_model.inp: 26b763364db60e14e64647bac6d9c530c5e413a9710bccd7787a8585bfc81efb
+  data/contents/external/hague_model.inp: 28f9ae624e34a5ed6566254339c1cf141637c462ca5f1902219cc48ebc498ac4
   data/contents/external/hurricane_irene_event_index.csv: 4ba17518631aff41dd330f3741f5cfa44f68bd3cab42c536259252adf67c140b
   data/contents/external/landuse_clipped_to_triton_extent.tif: 252885bc76bd74dd06954c4062d831fe035bf349fd32a2f922e90237415d6743
   data/contents/external/landuse_lookup_tables.csv: 207697f4f8ff1b476f2052f086973b65f93ea784b904f7ed957fa74035310969

@@ -178,11 +178,12 @@ def test_rerun_triggers_sensitivity_add_remove(golden_extractor):
     """Sensitivity plan: adding a member row schedules only the added member; untouched members stay unscheduled.
 
     The real row's claim was that a rerun after adding one member row and removing another skips the untouched
-    members and runs the added one. The plan can assert the add half: with the sensitivity CSV given one cloned
-    row (its time kept, so the CSV is not itself a newer input) the plan adds exactly the new member's prepare,
-    simulation, process and consolidation jobs, its two plots and the experiment consolidation, and schedules no
-    existing member's. The remove half is not plannable: a plan over a CSV that dropped a member is refused with
-    a ConfigurationError naming ``cleanup_orphans`` (measured), so removal stays a property of the real run."""
+    members and runs the added one. The plan can assert the add half: with the sensitivity CSV given one
+    distinct swept configuration (its time kept, so the CSV is not itself a newer input) the plan adds exactly
+    the new member's prepare, simulation, process and consolidation jobs, its two plots and the experiment
+    consolidation, and schedules no existing member's. The remove half is not plannable: a plan over a CSV that
+    dropped a member is refused with a ConfigurationError naming ``cleanup_orphans`` (measured), so removal
+    stays a property of the real run."""
     root = golden_extractor("sensitivity")
     untouched = planned_jobs(root)
     assert untouched == _SENSITIVITY_REPORT_JOBS
@@ -195,14 +196,16 @@ def test_rerun_triggers_sensitivity_add_remove(golden_extractor):
     df = pd.read_csv(csv_path)
     added = df[df.member_id == 1].copy()
     added["member_id"] = 9
+    # An exact clone shares its donor's DR-13 class; vary a swept compute column so the new member runs.
+    added["analysis.n_omp_threads"] = df["analysis.n_omp_threads"].max() + 1
     pd.concat([df, added], ignore_index=True).to_csv(csv_path, index=False)
     os.utime(csv_path, (stamp, stamp))
 
     after = planned_jobs(root)
     assert after - untouched == {
         "prepare_member_9_evt_event_index_0",
-        "simulation_member_9_evt_event_index_0",
-        "process_member_9_evt_event_index_0",
+        "simulation_tritonswmm_member_9_evt_event_index_0",
+        "process_tritonswmm_member_9_evt_event_index_0",
         "consolidate_member_9",
         "experiment_consolidation",
         "plot_per_sim_per_member_conduit_flow[member_id=9,event_id=event_index.0]",

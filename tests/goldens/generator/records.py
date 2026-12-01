@@ -314,9 +314,6 @@ def system_config_dict(arms: tuple[str, ...] = MODELS) -> dict[str, Any]:
         "TRITONSWMM_software_directory": tok("_software", "triton"),
         "TRITONSWMM_git_URL": "https://github.com/lassiterdc/triton.git",
         "SWMM_software_directory": tok("_software", "swmm"),
-        "toggle_tritonswmm_model": "tritonswmm" in arms,
-        "toggle_triton_model": "triton" in arms,
-        "toggle_swmm_model": "swmm" in arms,
         "toggle_use_swmm_for_hydrology": True,
         "toggle_use_constant_mannings": True,
         "constant_mannings": 0.035,
@@ -327,9 +324,11 @@ def system_config_dict(arms: tuple[str, ...] = MODELS) -> dict[str, Any]:
     }
 
 
-def analysis_config_dict(analysis_id: str, *, sensitivity: bool) -> dict[str, Any]:
+def analysis_config_dict(analysis_id: str, *, sensitivity: bool, arms: tuple[str, ...] = MODELS) -> dict[str, Any]:
     cfg: dict[str, Any] = {
         "analysis_id": analysis_id,
+        # The model selection, on the analysis since layout 35 (ADR-3, ADR-4).
+        "adapter_keys": list(arms),
         "hhemt_sha": "0" * 40,
         "weather_event_indices": ["event_index"],
         "weather_timeseries": tok("inputs", "weather.nc"),

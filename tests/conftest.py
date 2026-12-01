@@ -1822,6 +1822,7 @@ def tritonswmm_cpu_compiled():
             )
         pytest.skip(swmm_mismatch, allow_module_level=False)
 
+    from hhemt.config.analysis import model_enabled
     from tests.fixtures.test_case_catalog import Local_TestCases
 
     synth_retrievers = (
@@ -1834,7 +1835,7 @@ def tritonswmm_cpu_compiled():
             backends=["cpu"],
             recompile_if_already_done_successfully=False,
         )
-        if case.analysis._system.cfg_system.toggle_swmm_model:
+        if model_enabled(case.analysis._system, "swmm"):
             case.analysis._system.compile_SWMM(
                 recompile_if_already_done_successfully=False,
             )

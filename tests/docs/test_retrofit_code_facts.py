@@ -617,10 +617,28 @@ def check_setup_flags(page_text: str, setup_flags: set[str], run_options: set[st
     return problems
 
 
+def _adapter_compile_flags() -> set[str]:
+    """The compile flags the ADAPTERS declare.
+
+    ``setup_workflow`` builds its parser from each adapter's ``COMPILE_FLAG`` (chunk 2b.1's
+    provision cutover), so no ``add_argument("--compile-…")`` literal survives in that module and
+    ``parser_flags`` alone can no longer see them. The flags are still real options, so the doc
+    check reads the declaration that mints them rather than the literal it used to find.
+    """
+    import importlib
+
+    from hhemt.adapters.registry import ADAPTER_MODULES
+
+    flags: set[str] = set()
+    for module_name in ADAPTER_MODULES.values():
+        flags.add(getattr(importlib.import_module(module_name), "COMPILE_FLAG", None) or "")
+    return {flag for flag in flags if flag}
+
+
 def test_compile_page_flags_exist(pages):
     from tests.docs.test_retrofit_cli_commands import command_tree
 
-    setup_flags = parser_flags(_read("src/hhemt/setup_workflow.py"))
+    setup_flags = parser_flags(_read("src/hhemt/setup_workflow.py")) | _adapter_compile_flags()
     run = command_tree().subcommands["run"].options
     page = pages["docs/how-to/compiling-the-solver.md"]
     assert {"--compile-triton-swmm", "--compile-triton-only", "--compile-swmm", "--recompile-if-already-done"} <= set(
@@ -639,12 +657,21 @@ def test_control_a_flag_the_parser_lacks_is_refused(pages):
     assert check_setup_flags(page.replace("`--mode`", "`--mod`", 1), setup_flags, run)
 
 
-def test_compile_page_toggles_are_system_config_fields(pages):
-    from hhemt.config.system import system_config
+def test_compile_page_names_adapters_not_the_retired_model_switches(pages):
+    """The page's table is keyed on ADAPTER KEYS (layout 35), never on the retired switches.
 
-    toggles = {s for s in spans(pages["docs/how-to/compiling-the-solver.md"]) if re.fullmatch(r"toggle_\w+", s)}
-    assert {"toggle_tritonswmm_model", "toggle_triton_model", "toggle_swmm_model"} <= toggles
-    assert toggles <= set(system_config.model_fields)
+    Before layout 35 the column was the system config's three per-model switches and this test
+    asserted they were system fields. The selection is now the analysis's ``adapter_keys`` list,
+    so the page must name the keys and none of the retired fields -- and every key it names must
+    be one the registry knows, or the table would name a model that cannot be selected.
+    """
+    from hhemt.adapters.registry import ADAPTER_MODULES
+
+    shown = spans(pages["docs/how-to/compiling-the-solver.md"])
+    retired = {s for s in shown if re.fullmatch(r"toggle_(triton|tritonswmm|swmm)_model", s)}
+    assert retired == set(), f"the page still names a retired model switch: {sorted(retired)}"
+    keys = {s for s in shown if s in ADAPTER_MODULES}
+    assert set(ADAPTER_MODULES) <= keys, f"the page must name every adapter key; it names {sorted(keys)}"
 
 
 def allowed_start_with(cli_src: str) -> set[str]:

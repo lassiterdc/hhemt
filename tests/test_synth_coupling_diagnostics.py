@@ -100,9 +100,7 @@ def _run_arm(runs_root: Path, name: str) -> SimpleNamespace:
     case = retrieve_synth_TRITON_SWMM_test_case(
         analysis_name=f"coupling_diag_{name}",
         n_events=1,
-        toggle_tritonswmm_model=True,
-        toggle_triton_model=False,
-        toggle_swmm_model=False,
+        adapter_keys=["tritonswmm"],
         start_from_scratch=True,
         runs_root_override=runs_root,
         additional_analysis_configs={**_UNIFORM_CONFIG, **_ARM_CONFIGS[name]},

@@ -810,6 +810,53 @@ class ScenarioStatusAppendixConfig(_HtmlTableStyleBase):
         return _HTML_TABLE_STYLE_TEMPLATE.format(**self.model_dump(exclude={"interactive", "hide_constant_columns"}))
 
 
+class ModelSelectionConfig(cfgBaseModel):
+    """The explicit comparison base; neither axis has an implicit default."""
+
+    base_adapter_key: str = Field(min_length=1)
+    base_member_id: str = Field(min_length=1)
+
+    @field_validator("base_member_id", mode="before")
+    @classmethod
+    def _member_as_string(cls, value):
+        return str(value) if isinstance(value, int) and not isinstance(value, bool) else value
+
+
+def validate_model_selection_base(cfg, class_table):
+    """Refuse an invalid comparison pair and return its resolved class head."""
+    selected = cfg.reporting_set or ()
+    if isinstance(selected, str):
+        selected = (selected,)
+    if "model_selection" not in selected:
+        return None
+    base = cfg.model_selection
+    if base is None:
+        raise ConfigurationError(
+            field="report.model_selection",
+            message="model_selection requires both base_adapter_key and base_member_id; neither has a default.",
+        )
+    if base.base_adapter_key not in class_table.adapter_keys:
+        raise ConfigurationError(
+            field="report.model_selection.base_adapter_key",
+            message=f"Base adapter {base.base_adapter_key!r} is not listed in the analysis adapter_keys.",
+        )
+    pair = next(
+        (p for p in class_table.pairs if p.member_id == base.base_member_id and p.adapter_key == base.base_adapter_key),
+        None,
+    )
+    if pair is None:
+        raise ConfigurationError(
+            field="report.model_selection.base_member_id",
+            message=f"Base member {base.base_member_id!r} is not in the sensitivity table.",
+        )
+    if pair.status == "skipped":
+        raise ConfigurationError(
+            field="report.model_selection",
+            message=f"Base ({pair.member_id}, {pair.adapter_key}) is skipped: {pair.reason}",
+        )
+    return pair
+
+
 class report_config(cfgBaseModel):
     figure_defaults: FigureDefaults = Field(default_factory=FigureDefaults)
     system_map: SystemMapConfig = Field(default_factory=SystemMapConfig)
@@ -817,6 +864,9 @@ class report_config(cfgBaseModel):
     per_analysis_summary: PerAnalysisSummaryConfig = Field(default_factory=PerAnalysisSummaryConfig)
     errors_and_warnings: ErrorsAndWarningsConfig = Field(default_factory=ErrorsAndWarningsConfig)
     scenario_status_appendix: ScenarioStatusAppendixConfig = Field(default_factory=ScenarioStatusAppendixConfig)
+    model_selection: ModelSelectionConfig | None = Field(
+        None, description="Required comparison base when reporting_set includes model_selection."
+    )
     sensitivity: SensitivityReportConfig | None = Field(
         None,
         description=(
@@ -1212,6 +1262,11 @@ def validate_active_reporting_set(
     )
 
     names = resolve_reporting_set_names(cfg.reporting_set, is_sensitivity=is_sensitivity)
+    if "model_selection" in names and cfg.model_selection is None:
+        raise ConfigurationError(
+            field="report.model_selection",
+            message="model_selection requires both base_adapter_key and base_member_id; neither has a default.",
+        )
     # S16 (D51): membership is not suitability. A set declares the analysis SHAPE it
     # applies to and the sensitivity AXES its figures plot against; a set fitting
     # neither is refused here, on the login node, before compute is committed.

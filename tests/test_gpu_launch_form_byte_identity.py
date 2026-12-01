@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from hhemt.adapters import registry
 from tests.test_srun_command_construction import (  # tests/__init__.py exists: rootdir import mode
     _get_launch_cmd,
     _make_run,
@@ -227,9 +228,7 @@ def _emit_with_env(key: str, monkeypatch, tmp_path):
 
     run, locus = _build(key, monkeypatch, tmp_path)
     with patch.object(run, "_analysis_level_model_logfile", return_value=tmp_path / "run.log"):
-        with patch.object(
-            run, "_retrieve_hotstart_file_for_incomplete_triton_or_tritonswmm_simulation", return_value=None
-        ):
+        with patch.object(registry.get("tritonswmm"), "retrieve_hotstart_cfg", return_value=None):
             _cmd, env, _log, _ = run.prepare_simulation_command(
                 pickup_where_leftoff=False, verbose=False, execution_locus=locus
             )

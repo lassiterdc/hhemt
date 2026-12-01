@@ -187,8 +187,8 @@ def test_snakemake_sensitivity_workflow_generation_and_write(
             "all",
             "experiment_consolidation",
             "prepare_member",
-            "simulation_member",
-            "process_member",
+            "simulation_tritonswmm_member",
+            "process_tritonswmm_member",
             "consolidate_",
             "plot_sensitivity_benchmarking",
         ],
@@ -435,7 +435,7 @@ def test_snakemake_sensitivity_workflow_execution(synth_sensitivity_analysis):
 
 # Property: reprocess(start_with="process") self-heals a summary deleted under a surviving
 # d_process flag at the default regenerate_existing=False, leaves healthy flag mtimes untouched,
-# and emits zero process_member_* rules on the second pass.
+# and emits zero process_tritonswmm_member_* rules on the second pass.
 def test_reprocess_process_self_heals_deleted_summary(
     golden_sensitivity_analysis_keeping_scenarios, golden_reprocess_env
 ):
@@ -455,7 +455,7 @@ def test_reprocess_process_self_heals_deleted_summary(
     - Healthy no-op: every OTHER ``d_process`` flag retains its
       pre-reprocess mtime (only the divergent pair was unlinked).
     - Steady state: a SECOND ``reprocess(start_with="process",
-      dry_run=True)`` emits ZERO ``process_member_*`` rules — asserted via a
+      dry_run=True)`` emits ZERO ``process_tritonswmm_member_*`` rules — asserted via a
       deterministic Snakefile.reprocess parse.
     """
     import shutil
@@ -550,15 +550,16 @@ def test_reprocess_process_self_heals_deleted_summary(
         assert f.stat().st_mtime == mtime, f"healthy d_process flag mtime changed unexpectedly (should be a no-op): {f}"
 
     # ── Assert (steady state): a SECOND process reprocess (dry-run)
-    # emits ZERO process_member_ rules — the gate's `not d_process_path.exists()` is
+    # emits ZERO process_tritonswmm_member_ rules — the gate's `not d_process_path.exists()` is
     # False for every event. Parse the generated Snakefile.reprocess
     # (deterministic; does not depend on snakemake dry-run stats formatting). ───
     analysis.reprocess(start_with="process", execution_mode="local", dry_run=True)
     snakefile = master_dir / "Snakefile.reprocess"
     assert snakefile.exists(), f"reprocess Snakefile not generated: {snakefile}"
     snakefile_text = snakefile.read_text()
-    assert "rule process_member_" not in snakefile_text, (
-        "steady-state second reprocess must emit zero process_member_ rules (all d_process flags now present)"
+    assert "rule process_tritonswmm_member_" not in snakefile_text, (
+        "steady-state second reprocess must emit zero process_tritonswmm_member_ rules "
+        "(all d_process flags now present)"
     )
 
 

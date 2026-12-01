@@ -28,6 +28,8 @@ from typing import Literal
 
 import yaml
 
+from hhemt.adapters import registry
+from hhemt.adapters.base import ScenarioInput
 from hhemt.report_plot_ids import LABEL_GLOBALS_BLOCK
 from hhemt.workflow import (
     RuleEmissionContext,
@@ -200,20 +202,19 @@ def _refuse_rule_shell(rule_block: str, stores: list[str]) -> str:
 
 
 def _bundle_arm_label(bundle_root: Path) -> str:
-    """The benchmarking arm label, read from the bundle's own cfg_system.yaml.
+    """The benchmarking arm label, read from the bundle's own cfg_analysis.yaml.
 
-    Reads the same REQUIRED `toggle_*_model` fields this module already reads for
-    `has_swmm_link_outputs` (see the predicate-evaluation comment below), so it inherits
-    that argued safety property: absence of those fields is impossible, which is what
-    makes reading them here admissible where reading an OPTIONAL cfg_analysis key would
-    not be. A missing cfg_system.yaml yields "", which the emitter turns into a dropped
-    label key rather than an empty facet value.
+    Reads the REQUIRED ``adapter_keys`` list, the analysis-level model selection since layout
+    35 (ADR-3, ADR-4), so absence of the field is impossible in a bundle this toolkit emits --
+    the same argued safety property the predicate evaluation below relies on. A missing
+    cfg_analysis.yaml yields "", which the emitter turns into a dropped label key rather than
+    an empty facet value.
     """
     from hhemt.report_renderers._model_arms import arm_label
 
-    _sys_path = bundle_root / "cfg_system.yaml"
-    _cfg = (yaml.safe_load(_sys_path.read_text()) if _sys_path.is_file() else {}) or {}
-    return arm_label([m for m in ("tritonswmm", "triton", "swmm") if _cfg.get(f"toggle_{m}_model")])
+    _ana_path = bundle_root / "cfg_analysis.yaml"
+    _cfg = (yaml.safe_load(_ana_path.read_text()) if _ana_path.is_file() else {}) or {}
+    return arm_label(list(_cfg.get("adapter_keys") or []))
 
 
 def _make_rule_emission_context(
@@ -308,7 +309,7 @@ def _harvest_rule_specs(
     #
     # ONLY a predicate whose backing field CANNOT be absent may be evaluated. That is the
     # whole rule, and it admits exactly one key today: has_swmm_link_outputs reads the
-    # toggle_*_model fields, which are REQUIRED, so absence is impossible.
+    # analysis's adapter list (``adapter_keys``), which is REQUIRED, so absence is impossible.
     #
     # Every other predicate reads an OPTIONAL cfg_analysis key — eda.enabled_plots,
     # clear_raw, independent_vars, n_members — and for those, absence is
@@ -320,11 +321,18 @@ def _harvest_rule_specs(
     # Unlisted keys therefore fail OPEN via the .get(..., True) default below, and the
     # on-disk glob plus _expand_wildcards_to_existing_files' omission handles those
     # families instead.
-    _sys_path = bundle_root / "cfg_system.yaml"
-    _cfg_system = yaml.safe_load(_sys_path.read_text()) if _sys_path.is_file() else {}
+    #
+    # has_swmm_link_outputs asks the DESCRIPTORS which listed adapters accept the SWMM
+    # network (DR-4), so this generator names no adapter key and the answer follows the
+    # registry when a fourth adapter lands.
+    _ana_path = bundle_root / "cfg_analysis.yaml"
+    _cfg_analysis = yaml.safe_load(_ana_path.read_text()) if _ana_path.is_file() else {}
+    _listed_keys = (_cfg_analysis or {}).get("adapter_keys") or []
     _predicate_inputs = {
-        "has_swmm_link_outputs": bool(
-            (_cfg_system or {}).get("toggle_tritonswmm_model") or (_cfg_system or {}).get("toggle_swmm_model")
+        "has_swmm_link_outputs": any(
+            ScenarioInput.SWMM_NETWORK.value in registry.descriptor(key).accepted_scenario_inputs
+            for key in _listed_keys
+            if registry.is_registered(key)
         ),
     }
 

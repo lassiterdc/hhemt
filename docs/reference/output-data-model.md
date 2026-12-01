@@ -13,7 +13,7 @@ Every variable carries CF-1.13 attributes. `src/hhemt/cf_conventions.py` is the 
 | Per-experiment | `experiment_datatree.zarr` | Hierarchical `xarray.DataTree`, always Zarr |
 | Per-system | `system_datatree.zarr` | Hierarchical `xarray.DataTree`, always Zarr, written only by an explicit call as [the per-system tier](#the-per-system-tier) describes |
 
-NetCDF is available for every model. With `target_processed_output_type: nc`, each per-scenario artifact that the output type governs is one NetCDF file under `sims/{event_id}/processed/` in place of a Zarr store. The enabled models make no difference, whether `toggle_triton_model`, `toggle_tritonswmm_model`, or `toggle_swmm_model`. The NetCDF artifacts follow.
+NetCDF is available for every model. With `target_processed_output_type: nc`, each per-scenario artifact that the output type governs is one NetCDF file under `sims/{event_id}/processed/` in place of a Zarr store. The enabled models make no difference, whether the analysis lists `triton`, `tritonswmm`, or `swmm`. The NetCDF artifacts follow.
 
 - The gridded TRITON timeseries and summaries.
 - The performance timeseries and summaries.

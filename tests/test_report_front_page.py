@@ -174,9 +174,8 @@ def _master_builder(cls, counting_fails: bool, n_events_per_member: int = 2):
         analysis_config_yaml=Path("a.yaml"),
         cfg_analysis=cfg_analysis,
     )
-    builder.system = SimpleNamespace(
-        cfg_system=SimpleNamespace(toggle_triton_model=False, toggle_tritonswmm_model=True, toggle_swmm_model=False)
-    )
+    # The single-model contract reads the selection off the system (ADR-4); the stub states it.
+    builder.system = SimpleNamespace(enabled_adapter_keys=("tritonswmm",), cfg_system=SimpleNamespace())
     builder._base_builder = SimpleNamespace(
         _get_conda_env_path=lambda: Path("env.yaml"), _get_config_args=lambda **k: ""
     )

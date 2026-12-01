@@ -7,7 +7,7 @@ Give individual coupling nodes their own manhole diameter and loss coefficient w
 ## Prerequisites
 
 - A working [installation](installation.md).
-- A coupled system with `toggle_tritonswmm_model` on, built from a [runnable SWMM model](using-a-runnable-swmm-model.md).
+- A coupled analysis, one that lists `tritonswmm`, built from a [runnable SWMM model](using-a-runnable-swmm-model.md).
 - A native TRITON build that reads the config key `swmm_manhole_table`. Scenario preparation refuses a build that ignores the key, and refuses container mode, because no image reads the key.
 
 ## Key references
