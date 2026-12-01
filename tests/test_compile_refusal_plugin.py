@@ -31,6 +31,7 @@ def test_d_style_session_refuses_compile_without_a_token(pytester, monkeypatch):
         "[tool.pytest-admission]\n"
         f"sinks = {json.dumps(admission['sinks'])}\n"
         'registry = "contracts.toml"\n'
+        'record = "admission_record.json"\n'
         "[tool.pytest-admission.relax]\n"
         f"env = {json.dumps(admission['relax']['env'])}\n"
         f"values = {json.dumps(admission['relax']['values'])}\n"
@@ -38,6 +39,7 @@ def test_d_style_session_refuses_compile_without_a_token(pytester, monkeypatch):
     (pytester.path / "contracts.toml").write_text(
         (_REPO / "tests" / "contracts.toml").read_text(encoding="utf-8"), encoding="utf-8"
     )
+    (pytester.path / "admission_record.json").write_text('{"unmarked_tests": 0}\n', encoding="utf-8")
     pytester.makepyfile(
         test_attempt="""
 import subprocess
