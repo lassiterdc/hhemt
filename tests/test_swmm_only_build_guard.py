@@ -31,6 +31,11 @@ _TRITON_ONLY = (True, False, False)
 _COUPLED = (False, True, False)
 
 
+def _selection(triton: bool, coupled: bool, swmm: bool) -> tuple[str, ...]:
+    """The analysis's adapter list for a (triton, coupled, swmm) truth triple (ADR-4)."""
+    return tuple(key for key, on in (("triton", triton), ("tritonswmm", coupled), ("swmm", swmm)) if on)
+
+
 def _scenario(toggles, backend, *, swmm_ok=False, swmm_log="absent", triton_only_ok=False, coupled_ok=False):
     """A scenario whose system answers the build questions from the given facts.
 
@@ -43,11 +48,7 @@ def _scenario(toggles, backend, *, swmm_ok=False, swmm_log="absent", triton_only
     swmm_build_dir = None if swmm_log == "absent" else Path(swmm_log).parent
     absent_log = Path("/nonexistent/compilation.log")
     system = SimpleNamespace(
-        cfg_system=SimpleNamespace(
-            toggle_triton_model=triton,
-            toggle_tritonswmm_model=tritonswmm,
-            toggle_swmm_model=swmm,
-        ),
+        enabled_adapter_keys=_selection(triton, tritonswmm, swmm),
         system_config_yaml=Path("system.yaml"),
         compilation_swmm_successful=swmm_ok,
         compilation_triton_only_cpu_successful=triton_only_ok,
@@ -144,6 +145,71 @@ def test_coupled_system_still_demands_the_coupled_build(backend):
 # --- The population: every function of src/hhemt that gates a TRITON build on the coupled toggle ----
 
 #: The properties of the system that report whether a TRITON build exists (the SWMM build is not one).
+#: The three retired per-model switches (layout 35). They may appear only in the migration package,
+#: which describes past layouts, and nowhere in the core.
+_RETIRED_SWITCHES = frozenset(
+    {
+        "toggle_triton_model",
+        "toggle_tritonswmm_model",
+        "toggle_swmm_model",
+    }
+)
+
+#: The packages that may still name a retired switch: the migrations describe past layouts.
+_EXEMPT_PACKAGES = ("version_migration",)
+
+
+def _switch_sites(source: str) -> set[str]:
+    """The retired switch names a module holds as an attribute or as a string constant."""
+    tree = ast.parse(source)
+    found = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)} & _RETIRED_SWITCHES
+    found |= {n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+    return found & _RETIRED_SWITCHES
+
+
+def test_no_core_module_names_a_retired_model_switch():
+    """Property: the model selection is ONE analysis list, so no core module names a retired switch.
+
+    Class: NEW CAPABILITY, the pin the census above became. Its population is every module of
+    ``src/hhemt`` outside ``version_migration/`` (which describes past layouts); the must-fire
+    control is the migration package, where the names MUST still appear -- if that control came back
+    empty the walk would be measuring nothing and this test would pass whatever the code does.
+    """
+    src = Path(__file__).resolve().parent.parent / "src" / "hhemt"
+    population: list[str] = []
+    offenders: dict[str, set[str]] = {}
+    for path in sorted(src.rglob("*.py")):
+        relative = path.relative_to(src)
+        if relative.parts[0] in _EXEMPT_PACKAGES:
+            continue
+        population.append(relative.as_posix())
+        sites = _switch_sites(path.read_text())
+        if sites:
+            offenders[relative.as_posix()] = sites
+    assert population, "the walk found no module to scan; a zero here would not be a measurement"
+    assert offenders == {}, f"core modules still name a retired model switch: {offenders}"
+
+    migration_names = set()
+    for path in sorted((src / "version_migration").rglob("*.py")):
+        migration_names |= _switch_sites(path.read_text())
+    assert migration_names == _RETIRED_SWITCHES, (
+        "the must-fire control failed: the migration package must still name all three retired "
+        f"switches, or this walk has nothing to catch; it named {sorted(migration_names)}"
+    )
+
+
+# ---------------------------------------------------------------------------------------------
+# The structural guard, rekeyed onto the adapter LISTING
+# ---------------------------------------------------------------------------------------------
+#
+# The base's census asked: does every function that gates a TRITON build on the coupled model also
+# decide on the SWMM model? The switches are gone (layout 35), the question is the same in the new
+# vocabulary, and this is the pin on replaced structure: a function that gates a TRITON build on
+# ``model_enabled(..., "tritonswmm")`` must also ask about ``model_enabled(..., "swmm")``, or it
+# cannot tell a standalone-SWMM analysis from a TRITON-only one -- the defect the scenario-level
+# tests above fix for ``scenario.py``. The census is structural, so a FOURTH read site added later
+# is caught here without anyone remembering this file.
+
 _TRITON_BUILD_PROPERTIES = frozenset(
     {
         "compilation_successful",
@@ -154,14 +220,25 @@ _TRITON_BUILD_PROPERTIES = frozenset(
         "compilation_triton_only_gpu_successful",
     }
 )
-_MODEL_TOGGLES = frozenset({"toggle_triton_model", "toggle_tritonswmm_model", "toggle_swmm_model"})
 
 
-def _toggles_in_decisions(function: ast.AST) -> set[str]:
-    """The model toggles a function reads inside a DECISION: an if/while/ternary test or a boolean operation.
+def _enablement_keys_asked(function: ast.AST) -> set[str]:
+    """The key literals a function passes to ``model_enabled``/``adapter_listed``, anywhere in its body."""
+    asked: set[str] = set()
+    for node in ast.walk(function):
+        if not isinstance(node, ast.Call):
+            continue
+        callee = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+        if callee in {"model_enabled", "adapter_listed"}:
+            asked |= {a.value for a in node.args if isinstance(a, ast.Constant) and isinstance(a.value, str)}
+    return asked
 
-    A toggle read that only feeds a log line, a return value or a list is a mention, not a decision,
-    so it cannot tell a standalone-SWMM system from a TRITON-only one.
+
+def _enablement_keys_decided(function: ast.AST) -> set[str]:
+    """The same literals, restricted to DECISIONS: an if/while/ternary test or a boolean operation.
+
+    A listing asked only to feed a log line, a return value or a list is a MENTION, not a decision,
+    so it cannot tell one kind of analysis from another.
     """
     decided: set[str] = set()
     for node in ast.walk(function):
@@ -171,124 +248,102 @@ def _toggles_in_decisions(function: ast.AST) -> set[str]:
             root = node
         else:
             continue
-        decided |= {n.attr for n in ast.walk(root) if isinstance(n, ast.Attribute)} & _MODEL_TOGGLES
+        for call in (n for n in ast.walk(root) if isinstance(n, ast.Call)):
+            callee = call.func.attr if isinstance(call.func, ast.Attribute) else getattr(call.func, "id", "")
+            if callee in {"model_enabled", "adapter_listed"}:
+                decided |= {a.value for a in call.args if isinstance(a, ast.Constant) and isinstance(a.value, str)}
     return decided
 
 
-def _toggle_and_build_readers(source: str) -> dict[str, set[str]]:
-    """Map each function that reads a TRITON build property AND the coupled toggle to the toggles it decides on.
+def _gate_census(source: str, *, prefix: str = "") -> dict[str, dict[str, set[str]]]:
+    """Map each function that reads a TRITON build property AND asks about ``tritonswmm``.
 
-    The unit is a function definition (qualified by its enclosing class), matched by attribute name
-    over the function's whole body, nested functions included.
+    The value holds the keys it ASKS about anywhere in its body (``asked``) and the keys it acts on in
+    a test (``decided``), so a caller can tell a mention from a decision.
     """
-    found: dict[str, set[str]] = {}
+    found: dict[str, dict[str, set[str]]] = {}
 
-    def visit(node: ast.AST, prefix: str) -> None:
+    def visit(node: ast.AST, qualifier: str) -> None:
         for child in ast.iter_child_nodes(node):
             if isinstance(child, ast.ClassDef):
-                visit(child, f"{prefix}{child.name}.")
+                visit(child, f"{qualifier}{child.name}.")
             elif isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                names = {n.attr for n in ast.walk(child) if isinstance(n, ast.Attribute)}
-                names |= {n.value for n in ast.walk(child) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
-                if names & _TRITON_BUILD_PROPERTIES and "toggle_tritonswmm_model" in names:
-                    found[f"{prefix}{child.name}"] = names & _MODEL_TOGGLES & _toggles_in_decisions(child)
-                visit(child, f"{prefix}{child.name}.")
+                attrs = {n.attr for n in ast.walk(child) if isinstance(n, ast.Attribute)}
+                asked = _enablement_keys_asked(child)
+                if attrs & _TRITON_BUILD_PROPERTIES and "tritonswmm" in asked:
+                    found[f"{prefix}{qualifier}{child.name}"] = {
+                        "asked": asked,
+                        "decided": _enablement_keys_decided(child),
+                    }
+                visit(child, f"{qualifier}{child.name}.")
 
     visit(ast.parse(source), "")
     return found
 
 
-def _census() -> dict[str, set[str]]:
-    """The reader map over every module of src/hhemt except the system module that defines the properties.
+def _project_gate_census() -> dict[str, dict[str, set[str]]]:
+    """The census over every module of ``src/hhemt`` outside ``config/`` and ``version_migration/``.
 
-    ``config/`` is excluded because it declares the toggles and reads no build status; the system
-    module is excluded because it is where the build properties are DEFINED, not gated on.
+    ``system.py`` is excluded because it DEFINES the build properties rather than gating on them;
+    ``config/`` declares the selection; ``version_migration/`` describes past layouts.
     """
-    population: dict[str, set[str]] = {}
+    population: dict[str, dict[str, set[str]]] = {}
     for path in sorted(_SRC.rglob("*.py")):
-        if path.name == "system.py" or "config" in path.relative_to(_SRC).parts[:1]:
+        relative = path.relative_to(_SRC)
+        if path.name == "system.py" or relative.parts[0] in {"config", "version_migration"}:
             continue
-        for qualified, toggles in _toggle_and_build_readers(path.read_text()).items():
-            population[f"{path.relative_to(_SRC).as_posix()}::{qualified}"] = toggles
+        population.update(_gate_census(path.read_text(), prefix=f"{relative.as_posix()}::"))
     return population
 
 
-#: The closed population as of this change; each member decides on the SWMM toggle (checked below).
-_DISPOSITIONS = frozenset(
-    {
-        "analysis_validation.py::check_system_setup",
-        "scenario.py::TRITONSWMM_scenario._verify_native_build_or_skip_in_container",
-        "scenario.py::TRITONSWMM_scenario._link_native_builds_into_sim",
-        "setup_workflow.py::main",
-    }
-)
+def test_no_function_gates_a_triton_build_on_the_coupled_listing_alone():
+    """Property: a function that gates a TRITON build on ``tritonswmm`` also DECIDES on ``swmm``.
 
-
-def test_no_function_gates_a_triton_build_on_the_coupled_toggle_alone():
-    """Property: for every function that reads both a TRITON build property and ``toggle_tritonswmm_model``,
-    it also DECIDES on ``toggle_swmm_model`` (an if/ternary test or boolean
-    operation), so it can tell a standalone-SWMM system from a TRITON-only one.
-
-    Class: NEW CAPABILITY. D = every function of src/hhemt (system module and config excluded) that
-    reads a TRITON build-status property and ``toggle_tritonswmm_model``; P = it reads
-    ``toggle_swmm_model`` too. The unit of D is the function definition and the matcher is the
-    attribute-name walk in ``_toggle_and_build_readers``. The plausible wrong implementation is a
-    one-site repair of ``scenario.py``: it would still turn the SWMM-only guard green and leave
-    another function choosing a TRITON build from the coupled toggle, which this test reds on.
-    Second correct implementation: moving the three-toggle choice into one helper that every site
-    calls (the helper reads all three toggles, the callers read none).
+    Class: NEW CAPABILITY, the base census carried to the listing. The base's defect was a guard
+    that chose which TRITON build a scenario needs from the coupled model alone, so a standalone-SWMM
+    analysis was asked for a TRITON build it never runs. The plausible wrong implementation is a
+    one-site repair of ``scenario.py``: it turns the scenario tests above green and leaves another
+    function choosing a TRITON build from the coupled listing. Why required: a fourth read site
+    added later must be caught without anyone remembering this file.
     """
-    population = _census()
-    assert "scenario.py::TRITONSWMM_scenario._verify_native_build_or_skip_in_container" in population, (
-        "the census must reach the function the change repaired; an empty or short population "
-        "would pass this test whatever the code does"
-    )
-    alone = sorted(site for site, toggles in population.items() if "toggle_swmm_model" not in toggles)
-    assert set(population) == _DISPOSITIONS, (
-        "a function now reads a TRITON build property and the coupled toggle, or one stopped: give it a row "
-        f"in _DISPOSITIONS; population is {sorted(population)}"
-    )
+    population = _project_gate_census()
+    assert population, "the census reached no function; a pass here would measure nothing"
+    alone = sorted(site for site, sets in population.items() if "swmm" not in sets["decided"])
     assert alone == [], (
-        f"functions that gate a TRITON build on the coupled toggle without reading the SWMM toggle: {alone}"
+        "functions that gate a TRITON build on the coupled listing without DECIDING on the standalone "
+        f"model's listing: {alone}"
     )
 
 
-def test_the_census_matcher_fires_on_the_defect_shape():
-    """Property: the census matcher reports the old guard's shape, so a zero from it is a measurement.
-
-    Class: NEW CAPABILITY (a must-fire control over the property under suspicion). The source below
-    is the old guard reduced: it picks a build from the coupled toggle alone. The matcher must list
-    it with the SWMM toggle absent; if it did not, the previous test's empty list would not mean
-    "no such function exists".
-    """
+def test_the_gate_census_fires_on_the_defect_shape():
+    """Must-fire control: the matcher reports the old guard's shape, so the empty list above is a measurement."""
     defect = (
         "class S:\n"
         "    def guard(self):\n"
-        "        is_c = self._system.cfg_system.toggle_tritonswmm_model\n"
-        "        sys = self._system\n"
-        "        return sys.compilation_cpu_successful if is_c else sys.compilation_triton_only_cpu_successful\n"
+        "        if model_enabled(self._system, 'tritonswmm'):\n"
+        "            return self._system.compilation_cpu_successful\n"
+        "        return self._system.compilation_triton_only_cpu_successful\n"
     )
-    assert _toggle_and_build_readers(defect) == {"S.guard": set()}
+    found = _gate_census(defect)
+    assert list(found) == ["S.guard"], found
+    assert "swmm" not in found["S.guard"]["decided"]
 
 
-def test_a_mention_of_the_swmm_toggle_is_not_a_decision_on_it():
-    """Property: a function that picks a TRITON build from the coupled toggle and only logs the SWMM toggle is flagged.
-
-    Class: NEW CAPABILITY, the differently-positioned violating input the reviewer measured: the old
-    guard's shape plus an unrelated read of ``toggle_swmm_model``. The earlier mention predicate
-    reported it clean; the decision predicate reports the SWMM toggle absent. The control is the same
-    function with the SWMM toggle in an ``if`` test, which must report it present.
-    """
+def test_a_mention_of_the_standalone_listing_is_not_a_decision_on_it():
+    """A listing asked only to feed a log or a return value is a mention; only a test is a decision."""
     mention = (
         "class S:\n"
         "    def guard(self):\n"
-        "        cfg = self._system.cfg_system\n"
-        "        print(cfg.toggle_swmm_model)\n"
-        "        sys = self._system\n"
-        "        c, t = sys.compilation_cpu_successful, sys.compilation_triton_only_successful\n"
-        "        ok = c if cfg.toggle_tritonswmm_model else t\n"
-        "        return ok\n"
+        "        log(model_enabled(self._system, 'swmm'))\n"
+        "        if model_enabled(self._system, 'tritonswmm'):\n"
+        "            return self._system.compilation_cpu_successful\n"
     )
-    decision = mention.replace("print(cfg.toggle_swmm_model)", "if cfg.toggle_swmm_model:\n            return None")
-    assert "toggle_swmm_model" not in _toggle_and_build_readers(mention)["S.guard"]
-    assert "toggle_swmm_model" in _toggle_and_build_readers(decision)["S.guard"]
+    decided = (
+        "class S:\n"
+        "    def guard(self):\n"
+        "        if model_enabled(self._system, 'tritonswmm') and not model_enabled(self._system, 'swmm'):\n"
+        "            return self._system.compilation_cpu_successful\n"
+    )
+    assert _gate_census(mention)["S.guard"]["asked"] >= {"tritonswmm", "swmm"}
+    assert "swmm" not in _gate_census(mention)["S.guard"]["decided"]
+    assert "swmm" in _gate_census(decided)["S.guard"]["decided"]

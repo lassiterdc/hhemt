@@ -343,9 +343,10 @@ def _inp(tmp_path: Path, *, junctions: str = _JUNCTIONS, coordinates: str = _COO
 
 def _system(inp: Path, *, mode="all_junctions", coupled=True):
     return SimpleNamespace(
+        # The enablement read is the analysis's adapter list (ADR-4): coupled means the coupled
+        # adapter, uncoupled the standalone model.
+        enabled_adapter_keys=("tritonswmm",) if coupled else ("swmm",),
         cfg_system=SimpleNamespace(
-            toggle_tritonswmm_model=coupled,
-            toggle_swmm_model=not coupled,
             SWMM_model=inp,
             swmm_outfalls_to_couple=[],
             swmm_coupling_mode=mode,

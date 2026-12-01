@@ -130,10 +130,9 @@ class system_config(cfgBaseModel):
             "chooses the candidates that the list is selected from. The default, all_junctions, couples "
             "every junction that has a [COORDINATES] row. The list choice takes the nodes named in "
             "swmm_coupling_nodes_file. The third choice selects every node that carries a FLOW [INFLOWS] "
-            "line."
+            "line. Applies only to a coupled system, one whose analysis lists the `tritonswmm` adapter."
         ),
         json_schema_extra=field_meta(
-            applies_when=[when("toggle_tritonswmm_model", True)],
             options={
                 "all_junctions": (
                     "The default. Every [JUNCTIONS] node of the hydraulics role of SWMM_model with a [COORDINATES] row."
@@ -213,11 +212,11 @@ class system_config(cfgBaseModel):
             "Optimisation flags such as `-O3` can change floating-point results, so compare the output with the "
             "output of a build without the flags before you trust a run that uses them. Applies only to a native "
             "build. Preflight refuses a non-empty value under the container execution environment, where the SIF "
-            "supplies the binary and no compile runs, and refuses a non-empty value when toggle_tritonswmm_model "
-            "is off. The toolkit splices the text into a single-quoted shell argument, so load refuses a single "
-            "quote or a line break."
+            "supplies the binary and no compile runs, and refuses a non-empty value when the analysis does not list "
+            "the `tritonswmm` adapter. The toolkit splices the text into a single-quoted shell argument, so load "
+            "refuses a single quote or a line break."
         ),
-        json_schema_extra=field_meta(applies_when=[when("toggle_tritonswmm_model", True)]),
+        json_schema_extra=field_meta(),
     )
     SWMM_git_URL: str = Field(
         "https://github.com/USEPA/Stormwater-Management-Model.git",
@@ -285,27 +284,10 @@ class system_config(cfgBaseModel):
         ...,
         description="Determines whether or not to use a constant manning's coefficient.",
     )
-    toggle_triton_model: bool = Field(
-        ...,
-        description=(
-            "Determines whether a TRITON-only model is enabled. The build is not performed here. In native "
-            "mode the setup rule asserts that an enabled model already has a successful build."
-        ),
-    )
-    toggle_tritonswmm_model: bool = Field(
-        ...,
-        description=(
-            "Determines whether a TRITON-SWMM coupled model is enabled. The build is not performed here. "
-            "In native mode the setup rule asserts that an enabled model already has a successful build."
-        ),
-    )
-    toggle_swmm_model: bool = Field(
-        ...,
-        description=(
-            "Determines whether a standalone SWMM model is enabled. The build is not performed here. In "
-            "native mode the setup rule asserts that an enabled model already has a successful build."
-        ),
-    )
+    # MODEL SELECTION MOVED (ADR-3, ADR-4, layout 35): which models run is the analysis's
+    # adapter list (`analysis_config.adapter_keys`), not a system field. The three
+    # `toggle_*_model` fields this block used to carry are gone; V0035 moves their values
+    # into each analysis's list.
     # PARAMETERS
     target_dem_resolution: float = Field(
         ...,

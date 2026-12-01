@@ -26,6 +26,7 @@ from unittest.mock import patch
 import pytest
 import yaml
 
+from hhemt.adapters import registry
 from tests.test_srun_command_construction import _make_run
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -138,9 +139,7 @@ def test_every_job_level_ompi_mca_pin_reaches_the_mpirun_process(key, tmp_path):
 
     run = _make_run("mpi", n_mpi_procs=2, n_omp_threads=1, in_slurm=False)
     with patch.object(run, "_analysis_level_model_logfile", return_value=Path("/fake/run.log")):
-        with patch.object(
-            run, "_retrieve_hotstart_file_for_incomplete_triton_or_tritonswmm_simulation", return_value=None
-        ):
+        with patch.object(registry.get("tritonswmm"), "retrieve_hotstart_cfg", return_value=None):
             cmd, env, _logfile, _ = run.prepare_simulation_command(pickup_where_leftoff=False, verbose=False)
     assert cmd[:2] == ["bash", "-lc"]
 

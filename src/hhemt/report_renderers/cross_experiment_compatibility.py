@@ -319,23 +319,25 @@ def _combine_provenance_rows(analysis_dir: Path) -> list[dict]:
     return rows
 
 
-#: The model-toggle fields ALONE. Kept separate from the expected-set below because
+#: The model-selection field ALONE. Kept separate from the expected-set below because
 #: `_divergence_message`'s first branch is keyed on it and renders "these experiments
-#: run different models, so their model settings differ" -- a sentence that is TRUE only for a toggle.
-_MODEL_TOGGLE_FIELDS = frozenset({"toggle_triton_model", "toggle_tritonswmm_model", "toggle_swmm_model"})
+#: run different models, so their model settings differ" -- a sentence that is TRUE only for
+#: the selection. Since layout 35 the selection is ONE analysis-level list (ADR-4), so the
+#: two model arms of one experiment differ in exactly this field.
+_MODEL_SELECTION_FIELDS = frozenset({"adapter_keys"})
 
 #: Identity fields whose divergence IS the combine's intended structure. The model
-#: toggles differ because the bundles are the two model arms of one experiment.
+#: selection differs because the bundles are the two model arms of one experiment.
 #: `sensitivity_analysis` differs because a cross-experiment combine PRESUPPOSES
 #: differently-scoped experiments -- two bundles that swept identical matrices would
 #: be a degenerate combine with nothing to compare. Unconditional rather than gated
 #: on clean-vs-resume roles: the divergence dict carries no role, only bundle NAMES
 #: and file paths, and keying correctness on a filename is a proxy instrument.
 #:
-#: This is a SUPERSET of `_MODEL_TOGGLE_FIELDS`, not a replacement. Every measured
-#: divergence carries `bucket=experiment, severity=warning` -- the toggles included --
+#: This is a SUPERSET of `_MODEL_SELECTION_FIELDS`, not a replacement. Every measured
+#: divergence carries `bucket=experiment, severity=warning` -- the selection included --
 #: so `_divergence_message` cannot be fixed by reordering its branches: that would
-#: route the toggle rows into the sensitivity-axis sentence. The two sets are what
+#: route the selection rows into the sensitivity-axis sentence. The two sets are what
 #: keep "is this expected" and "what do I say about it" independently correct.
 #: `TRITONSWMM_branch_key` is admitted UNCONDITIONALLY, and that is sound rather than
 #: permissive: the field is in `_EXPERIMENT_IDENTITY_FIELDS` and classifies BLOCKING by
@@ -344,14 +346,14 @@ _MODEL_TOGGLE_FIELDS = frozenset({"toggle_triton_model", "toggle_tritonswmm_mode
 #: render (`bundle/_combine.py:131`). An UNdeclared split therefore never reaches a
 #: renderer at all -- so the presence of this field here IS the declaration, and the
 #: renderer needs no access to the flag.
-_EXPECTED_IDENTITY_FIELDS = _MODEL_TOGGLE_FIELDS | frozenset({"sensitivity_analysis", "TRITONSWMM_branch_key"})
+_EXPECTED_IDENTITY_FIELDS = _MODEL_SELECTION_FIELDS | frozenset({"sensitivity_analysis", "TRITONSWMM_branch_key"})
 
 
 def _divergence_is_expected(d: dict) -> bool:
     """True when this divergence is the combine's intended structure, not a finding.
 
     ``check_bundle_compatibility`` compares bundles PAIRWISE, so a four-bundle combine
-    (two model arms x clean/resume) yields six pairs and the model-toggle fields differ in
+    (two model arms x clean/resume) yields six pairs and the model-selection field differs in
     the four cross-arm ones. ``_downgrade_paired_model_arms`` already admits those rows --
     it detects the collapse to fewer base experiments and downgrades them BLOCKING ->
     WARNING -- but that admission is invisible in the rendered table, so a reader sees
@@ -373,10 +375,10 @@ def _divergence_message(d: dict) -> str:
     field = str(d.get("field_name") or "")
     bucket = str(d.get("bucket") or "")
     severity = str(d.get("severity") or "")
-    # Keyed on the TOGGLE set, never on `_EXPECTED_IDENTITY_FIELDS`: the sentence below
-    # is true only of a model toggle, and every divergence -- toggles included -- carries
+    # Keyed on the SELECTION set, never on `_EXPECTED_IDENTITY_FIELDS`: the sentence below
+    # is true only of the model selection, and every divergence -- it included -- carries
     # bucket=experiment/severity=warning, so branch order cannot separate them.
-    if field in _MODEL_TOGGLE_FIELDS:
+    if field in _MODEL_SELECTION_FIELDS:
         return "Expected: these experiments run different models, so their model settings differ."
     if bucket == "hpc":
         return (

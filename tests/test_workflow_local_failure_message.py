@@ -254,6 +254,7 @@ def _resume_stub(tmp_path: Path, *, sensitivity: bool, nsims: int, **extra):
     status_dir.mkdir(parents=True, exist_ok=True)
     stub = SimpleNamespace(
         analysis_paths=SimpleNamespace(analysis_dir=tmp_path),
+        _get_enabled_model_types=lambda: ["tritonswmm"],
         _system=SimpleNamespace(
             cfg_system=SimpleNamespace(toggle_tritonswmm_model=True, toggle_triton_model=False, toggle_swmm_model=False)
         ),

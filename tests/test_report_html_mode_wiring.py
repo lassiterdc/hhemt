@@ -588,6 +588,9 @@ def _reprocess_builder(mode, tmp_path):
         toggle_sensitivity_analysis = False
         eda = eda_config()
         clear_raw = "none"
+        # The run plan reads the analysis's stated list (ADR-4), so the stand-in states the one
+        # the system selection below carries instead of falling through to __getattr__.
+        adapter_keys = ["tritonswmm"]
 
         def __getattr__(self, name):
             return 1
@@ -595,7 +598,13 @@ def _reprocess_builder(mode, tmp_path):
     builder = object.__new__(SnakemakeWorkflowBuilder)
     builder.analysis_paths = SimpleNamespace(analysis_dir=tmp_path, analysis_log_directory=tmp_path / "logs")
     builder.cfg_analysis = _Cfg()
-    builder.analysis = SimpleNamespace(df_sims=[], cfg_analysis=builder.cfg_analysis, _active_reporting_set=None)
+    builder.analysis = SimpleNamespace(
+        df_sims=[],
+        cfg_analysis=builder.cfg_analysis,
+        analysis_paths=builder.analysis_paths,
+        _retrieve_weather_indexer_using_integer_index=lambda event_iloc: {"event_id": event_iloc},
+        _active_reporting_set=None,
+    )
     builder.system = SimpleNamespace(
         cfg_system=SimpleNamespace(toggle_triton_model=False, toggle_tritonswmm_model=True, toggle_swmm_model=False)
     )

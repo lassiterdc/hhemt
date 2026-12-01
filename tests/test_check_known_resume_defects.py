@@ -68,16 +68,19 @@ _SHA_PRE_SNAPSHOT_FIX = "031ea42b063ce1083e3d965597cdb44da2e748ef"
 
 class _StubCfgSystem:
     def __init__(self, coupled: bool) -> None:
-        self.toggle_tritonswmm_model = coupled
+        self.coupled = coupled
 
 
 class _StubSystem:
+    """Carries the model selection the check reads (ADR-4: the analysis's adapter list)."""
+
     def __init__(self, coupled: bool) -> None:
         self.cfg_system = _StubCfgSystem(coupled)
+        self.enabled_adapter_keys = ("tritonswmm",) if coupled else ()
 
 
 class _StubAnalysis:
-    """The narrowest object the check reads: `_system.cfg_system.toggle_tritonswmm_model`."""
+    """The narrowest object the check reads: `_system.enabled_adapter_keys`."""
 
     def __init__(self, coupled: bool = True) -> None:
         self._system = _StubSystem(coupled)

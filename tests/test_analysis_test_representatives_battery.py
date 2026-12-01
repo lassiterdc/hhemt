@@ -25,6 +25,7 @@ with a group dropped, and a provenance pair with the two arms exchanged.
 from __future__ import annotations
 
 import inspect
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -40,13 +41,14 @@ from hhemt.analysis import (  # noqa: F401  (TestRepresentative: documents the t
     TRITONSWMM_analysis,
 )
 
-# (toggle_tritonswmm_model, toggle_triton_model, toggle_swmm_model), the order of the selector's group key.
+# The analysis's adapter list for each combination, which IS the selector's group key (ADR-4). The
+# old key was the three system switches; layout 35 moved the selection onto the analysis.
 TOGGLE_COMBINATIONS = {
-    "all_models": (True, True, True),
-    "coupled_and_triton": (True, True, False),
-    "coupled_only": (True, False, False),
-    "triton_only": (False, True, False),
-    "swmm_only": (False, False, True),
+    "all_models": ("triton", "tritonswmm", "swmm"),
+    "coupled_and_triton": ("triton", "tritonswmm"),
+    "coupled_only": ("tritonswmm",),
+    "triton_only": ("triton",),
+    "swmm_only": ("swmm",),
 }
 
 
@@ -67,14 +69,13 @@ CANDIDATE_ROWS = [
 def _member(toggles, row, tag, partition=None):
     row = dict(row)
     dem = row.pop("dem", 10.0)
-    tritonswmm, triton, swmm = toggles
-    cfg_system = SimpleNamespace(
-        toggle_tritonswmm_model=tritonswmm,
-        toggle_triton_model=triton,
-        toggle_swmm_model=swmm,
-        target_dem_resolution=dem,
+    cfg_system = SimpleNamespace(target_dem_resolution=dem)
+    cfg = SimpleNamespace(
+        hpc_ensemble_partition=partition,
+        toggle_sensitivity_analysis=False,
+        adapter_keys=list(toggles),
+        **row,
     )
-    cfg = SimpleNamespace(hpc_ensemble_partition=partition, toggle_sensitivity_analysis=False, **row)
     return SimpleNamespace(
         cfg_analysis=cfg, cfg_hpc_system=None, _system=SimpleNamespace(cfg_system=cfg_system), tag=tag
     )
@@ -211,7 +212,17 @@ def _member_like_config(golden_extractor):
     from hhemt.config.loaders import load_analysis_config
 
     root = golden_extractor("sensitivity")
-    cfg = load_analysis_config(root / "analysis_config.yaml")
+    # The extracted golden predates layout 35: its system config still carries the retired
+    # switches (refused by extra="forbid") and its analysis config lacks the selection.
+    system_cfg = root / "system_config.yaml"
+    if system_cfg.is_file():
+        text = system_cfg.read_text()
+        for retired in ("toggle_triton_model", "toggle_tritonswmm_model", "toggle_swmm_model"):
+            text = re.sub(rf"^{retired}: .*$", f"# {retired}: retired at layout 35", text, flags=re.M)
+        system_cfg.write_text(text)
+    ana_path = root / "analysis_config.yaml"
+    ana_path.write_text(ana_path.read_text() + "adapter_keys: [tritonswmm]\n")
+    cfg = load_analysis_config(ana_path)
     report = yaml.safe_load(REPORT_FIXTURE.read_text())
     member = analysis_config.model_validate({**cfg.model_dump(), "report": report})
     return root, member

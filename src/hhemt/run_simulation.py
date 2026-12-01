@@ -25,8 +25,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
 import numpy as np
-import pandas as pd
 
+from hhemt.adapters import base, registry
+from hhemt.config.analysis import system_adapter_keys
 from hhemt.config.hpc_system import resolve_container_spec, system_directory_bind
 from hhemt.coupling_exchange import EXCHANGE_LOG_MAGIC_V2
 from hhemt.exceptions import ConfigurationError, SimulationError
@@ -34,12 +35,11 @@ from hhemt.resource_management import _parse_slurm_allocated_gpus
 from hhemt.scenario import TRITONSWMM_scenario, compute_event_id_slug
 from hhemt.swmm_markers import (
     CONTAINER_SWMM_SOURCE_ROOT,
-    SWMM_COMPLETION_MARKER,
-    SWMM_ERROR_MARKER,
+    SWMM_COMPLETION_MARKER,  # noqa: F401 -- re-export: callers read it through this module
+    SWMM_ERROR_MARKER,  # noqa: F401 -- re-export: callers read it through this module
     producer_check,
 )
 from hhemt.triton_cfg import triton_cfg_settings
-from hhemt.utils import read_text_file_as_list_of_strings
 
 if TYPE_CHECKING:
     pass
@@ -95,17 +95,96 @@ def _warn_if_swmm_producer_drifted(
 
 
 # In-SIF default binary NAMES, used when a ContainerSpec does not pin an explicit
-# `exe_in_sif` entry for the model: prepare_simulation_command builds the in-SIF path as
-# /opt/hhemt/bin/{name}, where the `.def` build installs the binaries. Keyed by model_type.
-_DEFAULT_EXE_NAME = {
-    "triton": "triton_only.exe",
-    "tritonswmm": "triton.exe",
-    "swmm": "runswmm",
+# `exe_in_sif` entry for the model: the container closure builds the in-SIF path as
+# /opt/hhemt/bin/{name}, where the `.def` build installs the binaries.
+#
+# DERIVED FROM THE ADAPTER DESCRIPTORS, not typed here. A name that carries an adapter key is
+# generated from the registry (DR-3), and the name itself is a property of the solver's build:
+# each adapter declares `in_sif_executable` on the descriptor it returns. The table stays
+# module-level and keyed because `tests/test_default_exe_names_match_recipe_installs.py`
+# cross-checks it against what every shipped image recipe installs, which keeps the fallback
+# name and the recipe from drifting.
+_DEFAULT_EXE_NAME: dict[str, str] = {
+    key: registry.descriptor(key).in_sif_executable for key in registry.ADAPTER_MODULES
 }
 
 
+def container_executable(
+    run,
+    host_executable: Path | str | None,
+    *,
+    in_sif_key: str,
+    in_sif_default: str,
+    output_dir: Path | None,
+) -> str:
+    """The executable a launch description names, closed over the container when one is used.
+
+    The container host environment is the core's (DR-5), and so is this closure: it reads the
+    run's execution environment, resolves the per-architecture SIF and spells the
+    ``apptainer exec`` form. The ADAPTER supplies the three facts only it owns -- its key (for
+    a pinned ``exe_in_sif`` entry), its in-SIF fallback name, and the host output directory it
+    writes outside the analysis tree (``None`` for an adapter that writes none).
+    """
+    text = "" if host_executable is None else str(host_executable)
+    if run._analysis.cfg_analysis.execution_environment != "container":
+        return text
+    cspec = resolve_container_spec(run._analysis.cfg_hpc_system)
+    if cspec is None:
+        return text
+    exe_in_sif = cspec.exe_in_sif.get(in_sif_key) or f"/opt/hhemt/bin/{in_sif_default}"
+    # Per-arch SIF resolution (one image per GPU architecture): resolve THIS row's arch
+    # (gpu_hardware) from its (member) partition and pick the matching image by resolving its
+    # identity under container.sif_root -- there is no pointer map and no fallback. Key is
+    # gpu_hardware ("a100"/"a6000") -- the same namespace resolve_gpu_target[0] returns.
+    from hhemt.config.hpc_system import resolve_gpu_target
+    from hhemt.sif.identity import resolve_sif
+
+    resolve_gpu_target(run._analysis.cfg_hpc_system, run._analysis.cfg_analysis.hpc_ensemble_partition)
+    sif = resolve_sif(
+        cspec.sif_root, run._analysis._sif_identity_for(run._analysis.cfg_analysis.hpc_ensemble_partition)
+    )
+    gpu = f"{cspec.gpu_flag} " if (run._analysis.cfg_analysis.run_mode == "gpu" and cspec.gpu_flag) else ""
+    extra = (" ".join(cspec.extra_exec_args) + " ") if cspec.extra_exec_args else ""
+    # Why container runs once produced zero output: TRITON derives its output base dir from
+    # argv[0] two directory levels up (config_utils get_root_dir). In-SIF the exe is
+    # /opt/hhemt/bin/{exe} -> two-up = /opt/hhemt INSIDE the read-only SIF, so the relative
+    # output_folder write silently fails (native runs .../sims/<evt>/build/{exe} -> two-up =
+    # the writable sim dir). Bind the host scenario output dir onto the in-SIF
+    # {project_dir}/{out_dir} so output lands on the writable host fs. An adapter that writes
+    # no output directory of its own (the standalone SWMM model, whose exe writes the .rpt and
+    # .out it is handed) passes ``None`` and gets no bind.
+    #
+    # The dir is MODEL-KEYED and must stay so: _generate_TRITON_cfg writes
+    # output_folder="out_triton" while _generate_TRITON_SWMM_cfg writes
+    # output_folder="out_tritonswmm" (scenario.py). output_folder is the ONLY relative path in
+    # either generated cfg -- DEM/MANNINGS/HYDROGRAPH/HYDO_SRC_LOC/EXTBC are absolute and
+    # already inside the APPTAINER_BIND closure (cspec.binds + system_directory_bind +
+    # {analysis_dir}:{analysis_dir}), so this one keyed entry is the complete bind map.
+    out_bind = ""
+    if output_dir is not None:
+        proj_dir = "/".join(exe_in_sif.split("/")[:-2])  # two-up from in-SIF exe = TRITON project_dir
+        out_bind = f"-B {output_dir}:{proj_dir}/{output_dir.name} "
+    return f"apptainer exec {gpu}{extra}{out_bind}{sif} {exe_in_sif}"
+
+
+def record_hotstart_resume(run, model_type: str, cfg: Path, sim_start_reporting_tstep: int, *, verbose: bool) -> None:
+    """Count this resume on the model log and persist the reporting step it realized.
+
+    ``n_resumes`` is a first-class per-model-log field and is CUMULATIVE -- this increment is
+    its only writer -- so the resume-sensitivity predicates that read it are correct only
+    because nothing resets it. The realized step is persisted on the SAME log object, so the
+    b4b same-timestep-interruption experiment is answerable from the data forever.
+    """
+    model_log = run._scenario.get_log(model_type)
+    model_log.n_resumes.set((model_log.n_resumes.get() or 0) + 1)
+    prior_tsteps = list(model_log.resume_reporting_tsteps.get() or [])
+    model_log.resume_reporting_tsteps.set(prior_tsteps + [int(sim_start_reporting_tstep)])
+    if verbose:
+        print(f"Resuming {model_type} from hotstart: {cfg}", flush=True)
+
+
 def model_logfile_name(
-    model_type: Literal["triton", "tritonswmm", "swmm"],
+    model_type: str,
     event_id: str,
     analysis_id: str = "",
 ) -> str:
@@ -157,7 +236,7 @@ def _event_id_for(analysis, event_iloc: int) -> str:
     return compute_event_id_slug(indexer)
 
 
-def model_logfile_for(analysis, event_iloc: int, model_type: Literal["triton", "tritonswmm", "swmm"]) -> Path:
+def model_logfile_for(analysis, event_iloc: int, model_type: str) -> Path:
     """The analysis-level model runtime-log path for one (analysis, event, model).
 
     SINGLE SOURCE OF TRUTH for this naming convention. The PRODUCER
@@ -728,7 +807,8 @@ class TRITONSWMM_run:
         self._analysis = scenario._analysis
         self.weather_event_indexers = scenario.weather_event_indexers
         # The coupled snapshot step-back taken by the last prepare_simulation_command call, or
-        # None. Written by _pick_resume_cfg_past_unusable_snapshot, read by the runner.
+        # None. Written by adapters/tritonswmm.py's pick_resume_cfg_past_unusable_snapshot, read by
+        # the runner.
         self.stepback_record: dict | None = None
 
     @property
@@ -748,7 +828,7 @@ class TRITONSWMM_run:
                 return fallback
         return out_dir if out_dir is not None else fallback
 
-    def _analysis_level_model_logfile(self, model_type: Literal["triton", "tritonswmm", "swmm"]) -> Path:
+    def _analysis_level_model_logfile(self, model_type: str) -> Path:
         """Return the analysis-level model runtime-log path for this scenario.
 
         Thin delegate to the module-level ``model_logfile_for`` free function, which is
@@ -760,13 +840,20 @@ class TRITONSWMM_run:
         """
         return model_logfile_for(self._analysis, self._scenario.event_iloc, model_type)
 
-    def raw_triton_output_dir(self, model_type: Literal["triton", "tritonswmm"] = "tritonswmm"):
+    def _hotstart_cfg_dir(self, model_type: str) -> Path | None:
+        """Directory of this run's ``config_NNNN.cfg`` checkpoints for ``model_type``, or None.
+
+        The per-solver answer is the adapter's (it owns which output directory it writes), and
+        this delegate is the run-level read surface the kill watcher and the exchange-replay
+        fallback keep using. It compares no key.
+        """
+        return registry.get(model_type).hotstart_cfg_dir(self)
+
+    def raw_triton_output_dir(self, model_type: str = "tritonswmm"):
         """Directory containing raw TRITON binary output files (H, QX, QY, MH).
 
-        Parameters
-        ----------
-        model_type : Literal["triton", "tritonswmm"]
-            Which model's raw output directory to retrieve (default: "tritonswmm")
+        ``model_type`` names the adapter whose own per-scenario output directory holds them;
+        the adapter declares that directory (DR-6), so this method compares no key.
 
         Returns
         -------
@@ -775,19 +862,15 @@ class TRITONSWMM_run:
         """
         raw_type = self._analysis.cfg_analysis.TRITON_raw_output_type
 
-        if model_type == "triton":
-            base = self._scenario.scen_paths.out_triton
-        else:
-            base = self._scenario.scen_paths.out_tritonswmm
-
-        if base is None:
+        root = registry.get(model_type).output_dir(self)
+        if root is None:
             # Fallback for legacy directory structure
-            base = self._scenario.scen_paths.sim_folder / "output"
+            root = self._scenario.scen_paths.sim_folder / "output"
 
-        raw_dir = base / raw_type
+        raw_dir = root / raw_type
         if raw_dir.exists() and any(raw_dir.iterdir()):
             return raw_dir
-        return base
+        return root
 
     @property
     def sim_run_completed(self):
@@ -795,300 +878,96 @@ class TRITONSWMM_run:
         return self.model_run_completed("tritonswmm")
 
     def _coupled_swmm_report_finalized(self, model_type: str) -> bool:
-        """Return False when this scenario's per-model terminal artifact is missing or unfinalized.
+        """Whether this scenario's own terminal artifact for ``model_type`` is finalized.
 
-        Coupled completion is detected from the TRITON ``"Simulation ends"`` marker,
-        which does NOT prove the coupled SWMM report was written. A
-        resumed (or crashed / early-exited) coupled run can leave a 0-byte or
-        truncated ``out_tritonswmm/swmm/hydraulics.rpt``. This gate additionally
-        requires that rpt to be finalized and error-free (carry the terminal ``"Analysis ended on"``
-        marker and no SWMM ``ERROR`` line, via ``swmm_output_parser.rpt_is_complete``). Returning False here converts
-        a silent bad coupled output into a RETRIABLE failure, so the existing ``retries:``
-        + ``--pickup-where-leftoff`` machinery re-runs (and resumes) the sim.
-
-        ALL THREE model types are gated here, each on a STABLE per-scenario terminal
-        artifact: ``swmm`` on ``out_swmm/full.rpt`` (finalized AND error-free),
-        ``tritonswmm`` on ``out_tritonswmm/swmm/hydraulics.rpt``, and ``triton`` on its
-        run-log completion marker AND ``out_triton/performance.txt``. The prior claim that
-        non-``tritonswmm`` types are "unaffected (always True)" was ALREADY false when the
-        swmm and triton arms landed, so it is removed rather than amended. The triton
-        arm's second conjunct pairs the run log's marker with THIS scenario's own
-        ``out_triton/performance.txt`` -- see the in-body comment for what it still
-        discriminates now that the log is keyed on the same stable event identity the
-        scenario is, and for the reclaim-allowlist obligation it creates.
+        ``model_run_completed`` ANDs its verdict with this gate, so a completion marker alone can
+        never certify a run whose outputs are missing or truncated. Which artifact is decided by
+        the adapter's DESCRIPTOR, not by a key comparison: the standalone SWMM adapter (network
+        only) is judged on its report; the TRITON-only adapter (surface products only) on its log
+        marker AND this scenario's ``performance.txt``; a coupled adapter on the coupled SWMM
+        hydraulics report.
         """
-        if model_type == "swmm":
-            # A standalone SWMM run's own artifact, and BOTH conjuncts are load-bearing.
-            # The terminal marker alone is NOT sufficient: SWMM writes `Analysis ended
-            # on` at swmm_report() whether or not the analysis produced anything, so the
-            # measured 813-byte damaged rpt -- seven fatal `ERROR 361: could not open
-            # external file` and `Total elapsed time: < 1 sec` -- CARRIES it. Both facts
-            # come from ONE pass in rpt_status, which owns the trailer literal and the
-            # anchored error match; see its docstring for why the anchoring is safe.
-            rpt = self._scenario.scen_paths.swmm_full_rpt_file
-            if rpt is None:
+        descriptor = registry.descriptor(model_type)
+        if descriptor.is_coupled:
+            # Coupled completion is detected from the TRITON "Simulation ends" marker, which does
+            # NOT prove the coupled SWMM report was written. A resumed (or crashed / early-exited)
+            # coupled run can leave a 0-byte or truncated hydraulics.rpt; requiring it to be
+            # finalized and error-free converts a silent bad output into a RETRIABLE failure.
+            rpt = self._scenario.scen_paths.swmm_hydraulics_rpt
+            if rpt is None or not rpt.exists():
                 return False
-            from hhemt.swmm_output_parser import rpt_status
+            from hhemt.swmm_output_parser import rpt_is_complete
 
-            _st = rpt_status(rpt)
-            return _st.finalized and not _st.has_errors
-        if model_type == "triton":
-            # TRITON-only writes no rpt, so its terminal artifact is the run log's
-            # `Simulation ends` marker -- the same evidence the fallback scan below
-            # uses. Checking it HERE is what stops a stale True certifying a LATER
-            # failure: a scenario that ran successfully once and then crashed on a
-            # hotstart resume, a retry, or a force-rerun would otherwise return True
-            # from the cached field forever, with no dishonest marker involved.
-            _log = self._analysis_level_model_logfile(model_type)
-            if not _log.exists():
+            return rpt_is_complete(rpt)
+
+        if descriptor.accepts_input(base.ScenarioInput.SURFACE_PRODUCTS):
+            # TRITON-only writes no rpt, so its terminal artifact is the run log's `Simulation
+            # ends` marker -- the same evidence the fallback scan uses. Checking it HERE is what
+            # stops a stale True certifying a LATER failure: a scenario that ran successfully once
+            # and then crashed on a hotstart resume, a retry, or a force-rerun would otherwise
+            # return True from the cached field forever, with no dishonest marker involved.
+            log_file = self._analysis_level_model_logfile(model_type)
+            if not log_file.exists():
                 return False
-            if "Simulation ends" not in _log.read_text(errors="replace"):
+            if "Simulation ends" not in log_file.read_text(errors="replace"):
                 return False
-            # SECOND conjunct, and it is about ARTIFACT EVIDENCE, not about completion.
-            #
-            # `_log` is `{simlog_dir}/model_triton_evt-{event_id}.log` -- keyed on the
-            # event's STABLE IDENTITY, the SAME key as this scenario's directory and its
-            # sibling `log_{model_type}.json`. That is deliberate and it is what retired
-            # the cross-event hazard this conjunct was originally written for: an insert,
-            # removal or reorder in `weather_events_to_simulate` renumbers CSV row
-            # POSITIONS but cannot move an identity, so a marker left by one event can no
-            # longer be inherited by another. Nothing in the name needs an identity marker
-            # written into the file to say whose it is.
-            #
-            # What the conjunct still discriminates is therefore a marker and an ARTIFACT
-            # that disagree about the same event: the log carries `Simulation ends` while
-            # THIS scenario's `out_triton/performance.txt` is absent. That happens when a
-            # marker survived without the outputs it describes -- a file-level reclaim
-            # added under `out_triton/`, a failed rank-0 write (TRITON's `ofstream` is
-            # unchecked, so a full disk or a bad path prints `Simulation ends` anyway), or
-            # an `output_folder` / `scen_paths.out_triton` disagreement that routes the
-            # log and the artifacts into two different trees.
-            #
-            # BOTH conjuncts are load-bearing and neither replaces the other. The marker
-            # goes False when a LATER exec crashed -- run_simulation_runner opens this log
-            # "w" on every exec, so a crashed exec's log carries no marker -- which is the
-            # stale-cached-True case this arm was originally added for. The artifact goes
-            # False when the marker and this scenario's own outputs disagree. Dropping the
-            # marker in favour of the artifact alone would REGRESS the first case, because
-            # `performance.txt` persists from the earlier success. KEEPING the artifact
-            # conjunct is not a legacy remainder: the name now carries identity, and this
-            # is a cheap second statement that is still true whenever it is reached.
-            # Removing it would be a WEAKENED assertion, so it is not removed.
-            #
-            # This ANSWERS the standing objection recorded in the divergence-check comment
-            # below, which declined to actuate the identical check for two reasons. Reason
-            # (1) -- the check "sits only in the raw-marker FALLBACK ... so coverage would
-            # be partial by construction" -- is the strongest ARGUMENT FOR placing it HERE:
-            # this gate is reached from the `if completed:` branch AND from the fallback, so
-            # it closes exactly the coverage gap that comment named. Reason (2) -- that
-            # gating on an artifact "inverts the toolkit's log-based-truth principle" -- does
-            # not reach this conjunct: the conjunct does not doubt the log's VERDICT, it
-            # cross-checks the log against the artifact of the same event, and a
-            # disagreement between two of one event's own records is a fact the toolkit
-            # should act on rather than a principle it should defer to. That comment's
-            # block is narrowed to `tritonswmm`, so the two no longer contradict each other.
-            #
-            # `out_triton/performance.txt` is hereby a LIVE COMPLETION PREDICATE, not an
-            # output, and MUST NEVER be added to a reclaim allowlist. Why that survives the
-            # reclaim BY CONSTRUCTION is stated ONCE, beside the constant it depends on, in
-            # process_simulation.py's `_CLEAR_RAW_DELETE_SUBDIRS` comment block; do not
-            # restate the mechanism here or anywhere else.
-            _perf = self.performance_file(model_type=model_type)
-            if not _perf.exists():
+            # SECOND conjunct, and it is about ARTIFACT EVIDENCE, not about completion: the marker
+            # goes False when a LATER exec crashed, and the artifact goes False when a marker has
+            # outlived the outputs it describes. `out_triton/performance.txt` is hereby a LIVE
+            # COMPLETION PREDICATE, not an output, and MUST NEVER be added to a reclaim allowlist.
+            # Why that survives the reclaim BY CONSTRUCTION is stated ONCE, beside the constant it
+            # depends on, in process_simulation.py's `_CLEAR_RAW_DELETE_SUBDIRS` comment block.
+            perf_file = self.performance_file(model_type=model_type)
+            if not perf_file.exists():
                 logger.warning(
-                    "model_run_completed: the %s log at %s carries the completion marker "
-                    "but this scenario's %s is absent. Both are keyed on the SAME stable "
-                    "event identity, so this is not another event's marker: the marker "
-                    "survived without the outputs it describes. Reporting NOT complete so "
-                    "the simulation runs. Suspect an output_folder / scen_paths.out_triton "
-                    "disagreement, a file-level reclaim added under out_triton/, or a "
-                    "failed rank-0 write (TRITON's ofstream is unchecked, so a full disk or "
-                    "a bad path prints Simulation ends anyway).",
+                    "model_run_completed: the %s log at %s carries the completion marker but this "
+                    "scenario's %s is absent. Both are keyed on the SAME stable event identity, so "
+                    "this is not another event's marker: the marker survived without the outputs it "
+                    "describes. Reporting NOT complete so the simulation runs. Suspect an "
+                    "output_folder / scen_paths.out_triton disagreement, a file-level reclaim "
+                    "added under out_triton/, or a failed rank-0 write (TRITON's ofstream is "
+                    "unchecked, so a full disk or a bad path prints Simulation ends anyway).",
                     model_type,
-                    _log,
-                    _perf,
+                    log_file,
+                    perf_file,
                 )
                 return False
             return True
-        rpt = self._scenario.scen_paths.swmm_hydraulics_rpt
-        if rpt is None or not rpt.exists():
+
+        # Standalone SWMM: its own artifact, and BOTH conjuncts are load-bearing. The terminal
+        # marker alone is NOT sufficient -- SWMM writes `Analysis ended on` at swmm_report()
+        # whether or not the analysis produced anything -- and both facts come from ONE pass in
+        # rpt_status, which owns the trailer literal and the anchored error match.
+        rpt = self._scenario.scen_paths.swmm_full_rpt_file
+        if rpt is None:
             return False
-        from hhemt.swmm_output_parser import rpt_is_complete
+        from hhemt.swmm_output_parser import rpt_status
 
-        return rpt_is_complete(rpt)
+        status = rpt_status(rpt)
+        return status.finalized and not status.has_errors
 
-    def model_run_completed(self, model_type: Literal["triton", "tritonswmm", "swmm"]) -> bool:
-        """Check if a simulation completed for a specific model type.
+    def model_run_completed(self, model_type: str) -> bool:
+        """Whether this scenario's ``model_type`` run completed -- the adapter's verdict.
 
-        Authoritative source of truth: the per-model `TRITONSWMM_model_log` JSON
-        `simulation_completed` field, accessed via `scenario.get_log(model_type)`.
-        Falls back to the raw log-marker scan (`"Simulation ends"` for TRITON /
-        TRITON-SWMM, `"EPA SWMM completed"` for SWMM) when the model log JSON
-        does not yet exist or has not yet recorded a value — this preserves
-        first-run correctness for paths where the simulation has just emitted
-        its log but the log-field has not yet been written.
+        The per-solver evidence rule lives in the adapter's judge-completion act (DR-5): its model
+        log's POSITIVE ``simulation_completed`` field first, then that solver's raw log-marker rule,
+        each gated by the solver's own terminal artifact. This method is the scenario-level read
+        surface every caller keeps using (``analysis``, ``process_simulation``, the runners), and it
+        compares no key.
         """
-        # A removed scenario (analysis-level record pending or done, D24 (e)) has no directory to read: its
-        # verdict is the one captured at removal. The run gate's raw solver files are gone by design.
-        if getattr(self._scenario, "_removed", False):
-            from hhemt.scenario_records import recorded_run_completed
+        return registry.get(model_type).judge_completion(self) is base.CompletionVerdict.COMPLETE
 
-            return bool(recorded_run_completed(self._analysis, self._scenario.event_id, model_type))
-
-        # Primary: read post-processing-aware log field.
-        #
-        # ONLY a POSITIVE (True) record is authoritative. A False/None record means
-        # "not known to be complete" and MUST fall through to the raw-marker scan.
-        #
-        # Why (the sticky-False latch): run_simulation_runner.py WRITES this field
-        # with the value this method RETURNS. The prior `if completed is not None`
-        # form therefore latched: once any attempt recorded False, `bool(False) and
-        # ...` short-circuited (never even evaluating the rpt gate) and this method
-        # returned False FOREVER — so a later hotstart-resume that genuinely ran to
-        # t=end and finalized its coupled rpt was still reported incomplete, its
-        # retry re-resumed from the t=end checkpoint, replayed to `dt: -nan`, and the
-        # rule burned every retry. Empirically confirmed on Rivanna (synth_cc_resume: a
-        # step that ended COMPLETED 0:0, 144/144 cfgs written, hydraulics.rpt carrying
-        # "Analysis ended on" — recorded simulation_completed=False).
-        #
-        # The latch only bites when the runner SURVIVES a failed sim (a SLURM
-        # walltime kill reaps the runner before it can write False, which is why
-        # production hotstart-resume masked this). It equally broke `retries:` for
-        # any genuinely crashed (e.g. segfaulting) sim.
-        #
-        # Behavior delta is confined to the buggy branch:
-        #   True -> `bool(True) and rpt` === `rpt`   (unchanged)
-        #   None -> falls through to the raw scan     (unchanged)
-        #   False -> was: permanently False; now: re-derived from this run's markers
-        try:
-            model_log = self._scenario.get_log(model_type)
-            completed = model_log.simulation_completed.get()
-            if completed:
-                return self._coupled_swmm_report_finalized(model_type)
-        except (AttributeError, FileNotFoundError):
-            pass  # log not yet written — fall through to raw-file check
-
-        # Fallback: raw log-marker scan (first-run path)
-        log_file = self._analysis_level_model_logfile(model_type)
-        if not log_file.exists():
-            return False
-        log_content = log_file.read_text(errors="replace")
-        if model_type in ("triton", "tritonswmm"):
-            success = "Simulation ends" in log_content
-        else:  # swmm
-            # `... EPA SWMM completed in %.2f seconds.` is printed UNCONDITIONALLY by
-            # EPA SWMM's main.c:91 AFTER swmm_run returns -- it marks the BINARY
-            # reaching the end of main(), not the ANALYSIS succeeding. main.c:92 then
-            # appends ` There are errors.` on the SAME LINE when swmm_getError() > 0.
-            # Matching only the first clause therefore marks a run that aborted in
-            # under a second with fatal ERROR 361s as COMPLETE, which is how a
-            # false c_run_swmm flag was written for 123 scenarios and only surfaced
-            # days later as a segfault in the process rung. The discriminating text
-            # was always present in the captured output; the predicate stopped short
-            # of it. WARNINGS are NOT failures (main.c:93 is a separate branch), so
-            # only the errors clause disqualifies.
-            #
-            # Every line number in the comment above is a claim about THIRD-PARTY source,
-            # selected by `SWMM_tag_key`, and nothing else in this repository compared it
-            # against the program that was actually built. `_warn_if_swmm_producer_drifted`
-            # reads the source tree the image retains and warns when a literal has moved, so
-            # the silent failure -- every standalone SWMM run reading INCOMPLETE -- acquires a
-            # named cause. It deliberately does NOT change `success`: item 1b.3 asks for a
-            # warning, because a drifted marker is upstream's to fix and refusing here would
-            # fail runs whose log an operator can still read.
-            _warn_if_swmm_producer_drifted()
-            success = SWMM_COMPLETION_MARKER in log_content and SWMM_ERROR_MARKER not in log_content
-
-        # Divergence check — WARN, but deliberately NOT load-bearing. TRITONSWMM ONLY.
-        #
-        # The prior comment hypothesized a "raw-output-clearing race". That hypothesis is
-        # FALSIFIED: _clear_raw_outputs deletes only children that are DIRECTORIES, so a
-        # top-level `performance.txt` is unreachable by it -- see the canonical statement in
-        # process_simulation.py's `_CLEAR_RAW_DELETE_SUBDIRS` comment block, cited by NAME
-        # because the prior citation of it here was a line number and went stale by 168
-        # lines. So the only mechanism the comment named cannot produce the condition it
-        # detects. Every observed instance of this condition has been a DURABLE state (a
-        # completion marker that outlived the artifacts it describes), never a transient
-        # one: the log is truncated by `open(model_logfile, "w")` BEFORE Popen
-        # (run_simulation_runner.py), so during a sim `success` is False and this branch is
-        # unreachable; and every in-runner call sits after proc.wait().
-        #
-        # WHY THIS IS NOW TRITONSWMM-ONLY. The `triton` arm of
-        # `_coupled_swmm_report_finalized` ACTUATES this same condition -- marker present,
-        # this scenario's `performance.txt` absent -- and returns False, so for `triton` the
-        # message below would have become a LIE the moment that gate landed and both
-        # warnings would have fired back to back. `tritonswmm` is adjudicated on
-        # `out_tritonswmm/swmm/hydraulics.rpt` instead, a DIFFERENT artifact, so a coupled
-        # sim with no `performance.txt` is still diagnosed only here. Narrowed rather than
-        # deleted for exactly that reason.
-        #
-        # Reason (1) for not actuating THIS site still holds and is now the argument FOR the
-        # gate's placement: the check sits only in the raw-marker FALLBACK -- a positive
-        # `simulation_completed` returns at the `if completed:` branch above and never
-        # reaches here, so coverage here is partial by construction, whereas
-        # `_coupled_swmm_report_finalized` is reached from BOTH paths. Reason (2) -- that
-        # gating on an artifact inverts log-based truth -- is answered at the gate: the
-        # conjunct does not doubt the log's VERDICT, it cross-checks the log against the
-        # artifact of the SAME event, and a disagreement between two of one event's own
-        # records is actionable rather than a principle to defer to.
-        #
-        # The prior claim that "the durable fix is that model logs now live INSIDE
-        # analysis_dir (model_logfile_for), so the wipe that removes the outputs removes the
-        # marker too" is WITHDRAWN as incomplete. It closes the WIPE-SURVIVAL route only.
-        # SLOT REUSE is closed SEPARATELY, and it is closed in the NAME: this log, its
-        # `_walltime` ledger and its `_resume_events` ledger were once all keyed on the CSV
-        # ROW ORDINAL, so any non-append edit to `weather_events_to_simulate` renumbered
-        # the ordinals and a newly added event inherited records no wipe ever touched. The
-        # name now carries the event's stable identity slug (`evt-{event_id}`, the same key
-        # the scenario directory and the `_status/` flags use), so a position cannot be
-        # reused by a different event at all, and both ledgers derive from that one name.
-        if model_type == "tritonswmm" and success:
-            perf_file = self.performance_file(model_type=model_type)
-            if not perf_file.exists():
-                # The message asserts NO outcome, deliberately. This site does not read the
-                # artifact that decides one: the return below is
-                # `success and _coupled_swmm_report_finalized(...)`, whose coupled arm turns
-                # on `hydraulics.rpt`. A finalized, error-free rpt yields True (complete, and the
-                # process rules then fail on the missing performance/); an absent, unfinalized or
-                # error-carrying rpt yields False (incomplete, retried, and NO process rule runs). Naming the
-                # deciding artifact instead of predicting a verdict is what keeps this true
-                # under a later change to that arm -- committing to one outcome is how the
-                # sentence this replaces came to be wrong.
-                logger.warning(
-                    "model_run_completed: the %s log reports completion but this scenario's "
-                    "performance.txt is absent at %s -- a completion marker has outlived the "
-                    "outputs it describes (stale evidence from a prior campaign, a "
-                    "file-level reclaim under out_tritonswmm/, or a failed rank-0 write). "
-                    "Whether this run is nonetheless reported COMPLETE is decided by the "
-                    "coupled rpt gate, which reads out_tritonswmm/swmm/hydraulics.rpt and "
-                    "NOT performance.txt: with a finalized, error-free rpt it is reported "
-                    "complete and the downstream process_* rules will fail on the missing "
-                    "performance/ directory; with an absent, unfinalized or error-carrying rpt "
-                    "it is reported incomplete and retried, and no process_* rule runs.",
-                    model_type,
-                    perf_file,
-                )
-        return success and self._coupled_swmm_report_finalized(model_type)
-
-    def _classify_model_log_failure(self, model_type: Literal["triton", "tritonswmm", "swmm"]) -> str:
+    def _classify_model_log_failure(self, model_type: str) -> str:
         """Classify the failure mode of an incomplete simulation from its model log.
 
-        Reads the analysis-level model log and searches for known SLURM failure
-        markers. Intended to be called only when ``model_run_completed()`` returns
-        False for the same model_type.
-
-        Parameters
-        ----------
-        model_type : Literal["triton", "tritonswmm", "swmm"]
-            Which model's log to inspect.
+        Reads the analysis-level model log and searches for known SLURM failure markers. Intended
+        to be called only when ``model_run_completed()`` returns False for the same model_type.
 
         Returns
         -------
         str
-            One of:
-            - ``"timeout"`` — log contains ``DUE TO TIME LIMIT`` (SLURM wall-time kill)
-            - ``"unclassified"`` — log exists but no known failure marker found
-            - ``"no_log"`` — model log file does not exist
+            ``"timeout"`` (SLURM wall-time kill), ``"unclassified"`` (log exists, no known
+            marker) or ``"no_log"`` (the model log file does not exist).
         """
         log_file = self._analysis_level_model_logfile(model_type)
 
@@ -1111,12 +990,16 @@ class TRITONSWMM_run:
         """
         return self._triton_swmm_raw_output_directory / "performance"
 
-    def performance_file(self, model_type: Literal["triton", "tritonswmm", "swmm"]) -> Path:
+    def performance_file(self, model_type: str) -> Path:
         """Get performance.txt file for a specific model type.
+
+        The directory is the adapter's own declared per-scenario output directory (DR-6), so this
+        method compares no key. ``None`` (a switched-off model) falls back to the legacy
+        ``{sim_folder}/output`` location.
 
         Parameters
         ----------
-        model_type : Literal["triton", "tritonswmm", "swmm"]
+        model_type : str
             Which model's performance file to retrieve
 
         Returns
@@ -1124,16 +1007,7 @@ class TRITONSWMM_run:
         Path
             Path to performance.txt (may not exist)
         """
-        if model_type == "triton":
-            output_dir = self._scenario.scen_paths.out_triton
-        elif model_type == "tritonswmm":
-            output_dir = self._scenario.scen_paths.out_tritonswmm
-        elif model_type == "swmm":
-            # SWMM doesn't write performance.txt files
-            output_dir = self._scenario.scen_paths.out_swmm
-        else:
-            raise ValueError(f"model_type must be 'triton', 'tritonswmm', or 'swmm', got {model_type}")
-
+        output_dir = registry.get(model_type).output_dir(self)
         if output_dir is None:
             # Fallback for legacy structure
             output_dir = self._scenario.scen_paths.sim_folder / "output"
@@ -1144,314 +1018,17 @@ class TRITONSWMM_run:
     def model_types_enabled(self):
         """Return list of enabled model types for this scenario.
 
-        Returns:
-            List of strings: ['triton', 'tritonswmm', 'swmm']
+        Registration order -- DR-4's page order -- filtered by the analysis's adapter list, the
+        one derivation (ADR-4). This property names no key and reads no switch field itself.
         """
-        sys_cfg = self._scenario._system.cfg_system
-        enabled = []
-        if sys_cfg.toggle_triton_model:
-            enabled.append("triton")
-        if sys_cfg.toggle_tritonswmm_model:
-            enabled.append("tritonswmm")
-        if sys_cfg.toggle_swmm_model:
-            enabled.append("swmm")
-        return enabled
-
-    def _retrieve_hotstart_file_for_incomplete_triton_or_tritonswmm_simulation(
-        self, model_type: Literal["triton", "tritonswmm"]
-    ) -> Path | None:
-        """Find latest hotstart CFG file for resuming incomplete TRITON/TRITON-SWMM simulation.
-
-        Returns None if no hotstart files found (simulation never started or CFGs cleared), and for a
-        coupled run also when its exchange-replay side-file covers no checkpoint (the next launch then
-        starts clean).
-
-        For ``tritonswmm`` the picker reads the exchange-replay side-file's coverage
-        (``exchange_replay_coverage_s``) and walks the complete checkpoints newest first, returning the
-        first the solver would accept: the first whose ``sim_start_time`` ``t`` satisfies
-        ``t <= coverage + 1e-6``. That tolerance is the solver's own ``EPS`` in ``swmm_triton.h``; its
-        acceptance rule is the negation of the refusal ``cum < up_to_time - EPS``, so the tolerance is
-        copied and not chosen. A cfg whose ``sim_start_time`` cannot be read is not provably uncovered
-        and is accepted, as the refusal fallback does. Where coverage is unknown (``None``: no
-        side-file, or one in a layout this toolkit does not read, or more than one side-file) and for
-        ``triton`` the newest complete cfg is returned, whatever a side-file holds.
-
-        Parameters
-        ----------
-        model_type : Literal["triton", "tritonswmm"]
-            Which model's hotstart file to retrieve
-
-        Returns
-        -------
-        Path | None
-            Path to the newest complete CFG checkpoint the side-file covers, or None if not available
-        """
-        complete = self._complete_hotstart_cfgs(model_type)
-        if not complete:
-            return None
-        if model_type != "tritonswmm":
-            return complete[-1][1]
-        out_dir = self._scenario.scen_paths.out_tritonswmm
-        side_files = sorted(out_dir.glob("**/swmm/*_exchange_replay.bin")) if out_dir is not None else []
-        coverage_s = exchange_replay_coverage_s(side_files[0]) if len(side_files) == 1 else None
-        if coverage_s is None:
-            return complete[-1][1]
-        for _, cfg in reversed(complete):
-            t = _checkpoint_time_s(cfg)
-            if t is None or t <= coverage_s + _EXCHANGE_REPLAY_EPS_S:
-                return cfg
-        return None
-
-    def _complete_hotstart_cfgs(self, model_type: Literal["triton", "tritonswmm"]) -> list[tuple[int, Path]]:
-        """Every COMPLETE ``config_NNNN.cfg`` checkpoint, as ``(reporting_step, path)`` oldest first.
-
-        "Complete" is the modal-line-count rule the resume picker has always used: a cfg the
-        solver was killed while writing is shorter than its siblings. The
-        ``swmm_snapshot_failed_replay`` line, which the launch writes or removes
-        (``set_swmm_snapshot_failed_replay``), is not counted, so an opt-in or opt-out resume
-        does not split the set. Split out of
-        ``_retrieve_hotstart_file_for_incomplete_triton_or_tritonswmm_simulation`` (which
-        returns the last entry) because the snapshot step-back needs the earlier complete
-        checkpoints too, and a second copy of the rule would be a second place for it to
-        drift. Returns [] where that method returns None.
-        """
-        from hhemt.scenario import SWMM_SNAPSHOT_FAILED_REPLAY_KEY
-
-        if model_type == "triton":
-            output_dir = self._scenario.scen_paths.out_triton
-        else:
-            output_dir = self._scenario.scen_paths.out_tritonswmm
-
-        if output_dir is None:
-            return []
-
-        cfg_dir = output_dir / "cfg"
-        if not cfg_dir.exists():
-            return []
-
-        cfgs = list(cfg_dir.glob("*.cfg"))
-        if len(cfgs) == 0:
-            return []
-
-        # Find latest complete CFG checkpoint
-        dic_cfgs = {"step": [], "f_cfg": []}
-        for f_cfg in cfgs:
-            step = return_the_reporting_step_from_a_cfg(f_cfg)
-            dic_cfgs["step"].append(step)
-            dic_cfgs["f_cfg"].append(f_cfg)
-
-        df_cfgs = pd.DataFrame(dic_cfgs).set_index("step").sort_index()
-        df_cfgs["file_line_length"] = -1
-        for step, cfg in df_cfgs.iloc[::-1].iterrows():
-            file_as_list = read_text_file_as_list_of_strings(cfg["f_cfg"])
-            # The failed-write replay line is written by the toolkit into a RESUMED cfg and the
-            # solver copies it into every later one, so it is not counted: counting it would make
-            # cfgs from before and after an opt-in resume differ in length and the modal rule
-            # below would drop one group as "incomplete".
-            df_cfgs.loc[step, "file_line_length"] = len(
-                [line for line in file_as_list if not line.strip().startswith(f"{SWMM_SNAPSHOT_FAILED_REPLAY_KEY}=")]
-            )
-
-        typical_length = df_cfgs["file_line_length"][df_cfgs["file_line_length"] > 0].mode().iloc[0]
-        latest_complete = df_cfgs[df_cfgs["file_line_length"] == typical_length]
-        return [(int(step), Path(row["f_cfg"])) for step, row in latest_complete.iterrows()]
-
-    def _snapshot_path(self, checkpoint_id: int) -> Path:
-        """The coupled SWMM state snapshot the solver publishes for one checkpoint.
-
-        ``{out_tritonswmm}/swmm/{inp stem}_state_cp{K}.snapshot``, where the stem is the
-        hydraulics ``.inp`` filename up to its LAST ``"."`` and ``K`` is the same id as the
-        ``config_K.cfg`` written in that checkpoint block, unpadded. This mirrors the solver's
-        own naming (``snapshot_path_for`` in ``swmm_triton.h``). Check that naming in
-        code-expression form whenever the solver pin moves: a solver-side rename would
-        otherwise make every snapshot read as absent here, with no error.
-        """
-        stem = self._scenario.scen_paths.swmm_hydraulics_inp.name.rsplit(".", 1)[0]
-        return self._scenario.scen_paths.out_tritonswmm / "swmm" / f"{stem}_state_cp{checkpoint_id}.snapshot"
-
-    def _pick_resume_cfg_past_unusable_snapshot(self, newest_cfg: Path, *, verbose: bool = True) -> Path:
-        """Choose the hotstart cfg for a COUPLED resume, stepping back past an unusable snapshot.
-
-        THE PROBLEM. A coupled resume from ``config_N.cfg`` needs checkpoint N's SWMM state
-        snapshot. If the solver was killed while writing it, N has a ``.part`` or ``.killed``
-        marker and no published snapshot, and launching at N makes the solver abort -- every
-        retry, forever. An intact snapshot at an earlier checkpoint M is usually on disk, and
-        resuming from ``config_M.cfg`` loses only the work since M.
-
-        THE RULE, applied after the newest complete cfg N is known (it deletes nothing):
-
-        - GUARD. The step-back is only sound when the solver writes into the directory this
-          method reads snapshots from. Among cfg N's trimmed lines, the FIRST whose text
-          before its first ``=`` is exactly ``output_folder`` must have a right-hand side of
-          exactly ``out_tritonswmm`` or ``"out_tritonswmm"``. Anything else -- no such line,
-          a trailing comment, an absolute path, another name -- prints a warning naming the
-          line (or its absence) and returns N. Deliberately a two-form whitelist rather than a
-          port of the solver's parser: the solver erases only the ``#`` character of a
-          trailing comment, so a natural Python port strips the comment and accepts a value
-          the solver does not use.
-        - STEP 1. N's snapshot is published: return N.
-        - STEP 2. N's snapshot is not published and N has no ``.failed`` marker: let M be the
-          newest complete checkpoint below N with a published snapshot, and F the newest
-          checkpoint below N with a ``.failed`` marker that is above M (or any, when there is
-          no M). If F exists, return F: a failed snapshot write is a stop condition, never a
-          fall-back -- stepping past it would carry on beyond a writer that failed, often for a
-          cause such as a full disk that recurs at the next write -- and the solver launched at
-          F refuses with a clear error. When ``swmm_snapshot_failed_replay`` is True (the launch
-          writes it into F's cfg), F is still returned: the solver replays the SWMM exchange
-          history at F and continues (reason ``write-failed``), so the message says so. Else if M
-          exists, return M and record the step-back. Else return N.
-        - STEP 3. Otherwise (``.failed`` at N) return N, for the same reason: the solver
-          refuses at N, or, under ``swmm_snapshot_failed_replay=1``, replays there.
-
-        The step-back record ``{unusable_step, marker, reason, used_step}`` is left on
-        ``self.stepback_record`` and printed; the runner writes it into the ledger row of the
-        exec that resumes. ``marker`` is ``.killed``, ``.part`` or ``absent`` and ``reason`` is
-        ``killed-write`` for the first two and ``absent`` for the third.
-        """
-        n_step = return_the_reporting_step_from_a_cfg(newest_cfg)
-
-        output_folder_line = None
-        for raw in newest_cfg.read_text().splitlines():
-            line = raw.strip()
-            if "=" in line and line.split("=", 1)[0] == "output_folder":
-                output_folder_line = line
-                break
-        if output_folder_line is None or output_folder_line.split("=", 1)[1] not in (
-            "out_tritonswmm",
-            '"out_tritonswmm"',
-        ):
-            named = output_folder_line if output_folder_line is not None else "(no output_folder line)"
-            print(
-                f"WARNING: snapshot step-back REFUSED for {newest_cfg.name}: its output_folder line "
-                f'{named!r} is not exactly out_tritonswmm or "out_tritonswmm", so the snapshots '
-                "this toolkit can see may not be the ones the solver reads. Resuming from "
-                f"checkpoint {n_step} unchanged.",
-                flush=True,
-            )
-            return newest_cfg
-
-        s_n = self._snapshot_path(n_step)
-        if s_n.exists():
-            return newest_cfg
-        if Path(f"{s_n}.failed").exists():
-            return newest_cfg
-
-        complete = self._complete_hotstart_cfgs("tritonswmm")
-        published_below = [
-            (step, cfg) for step, cfg in complete if step < n_step and self._snapshot_path(step).exists()
-        ]
-        m = published_below[-1] if published_below else None
-
-        cfg_dir = newest_cfg.parent
-        failed_candidates = []
-        for f_cfg in cfg_dir.glob("*.cfg"):
-            step = return_the_reporting_step_from_a_cfg(f_cfg)
-            if step < n_step and (m is None or step > m[0]) and Path(f"{self._snapshot_path(step)}.failed").exists():
-                failed_candidates.append((step, f_cfg))
-        if failed_candidates:
-            f_step, f_cfg = max(failed_candidates)
-            if verbose:
-                print(
-                    failed_write_resume_message(
-                        f_step, n_step, bool(self._analysis.cfg_analysis.swmm_snapshot_failed_replay)
-                    ),
-                    flush=True,
-                )
-            return f_cfg
-        if m is None:
-            return newest_cfg
-
-        killed = Path(f"{s_n}.killed").exists()
-        part = Path(f"{s_n}.part").exists()
-        marker = ".killed" if killed else (".part" if part else "absent")
-        reason = "absent" if marker == "absent" else "killed-write"
-        self.stepback_record = {"unusable_step": n_step, "marker": marker, "reason": reason, "used_step": m[0]}
-        print(
-            f"Snapshot step-back: checkpoint {n_step} unusable (marker {marker}, reason {reason}); "
-            f"resuming from checkpoint {m[0]}.",
-            flush=True,
-        )
-        return m[1]
-
-    def _hotstart_cfg_dir(self, model_type: Literal["triton", "tritonswmm"]) -> Path | None:
-        """Directory of the ``config_NNNN.cfg`` hotstart checkpoints TRITON writes
-        at the ``print_interval`` (reporting) cadence, or None when the model has
-        no output dir. Mirrors the dir logic of
-        ``_retrieve_hotstart_file_for_incomplete_triton_or_tritonswmm_simulation``.
-        """
-        if model_type == "triton":
-            output_dir = self._scenario.scen_paths.out_triton
-        else:
-            output_dir = self._scenario.scen_paths.out_tritonswmm
-        if output_dir is None:
-            return None
-        return output_dir / "cfg"
-
-    def prune_hotstart_cfgs_above_step(
-        self,
-        model_type: Literal["triton", "tritonswmm"],
-        *,
-        target_step: int,
-    ) -> int:
-        """Delete every ``config_NNNN.cfg`` whose reporting step EXCEEDS ``target_step``,
-        so the resume picker is FORCED to select exactly ``target_step``.
-
-        Purpose: a deterministic same-timestep interruption. The multi-resume harness kills
-        on a POLL (``wait_with_deterministic_checkpoint_kill``, 2 s), so a fast config
-        (rank-8 OpenMP/Hybrid, GPU: sub-2 s reporting periods) writes several more
-        checkpoints between the threshold being met and the SIGTERM landing. The picker
-        (``_retrieve_hotstart_file_for_incomplete_triton_or_tritonswmm_simulation``)
-        returns ``latest_complete.iloc[-1]`` — the HIGHEST complete step — so that
-        overshoot became the realized resume boundary and it VARIED PER CONFIG. The b4b
-        hotstart-resume experiment is only valid if every config resumes at the SAME
-        reporting step, so this prune runs BEFORE the picker and removes the overshoot.
-
-        MUST be called before ``prepare_simulation_command`` (which invokes the picker
-        internally). Calling it after is a silent no-fix: the cfg is already chosen and
-        the launch command already built, so the sim still resumes from the overshoot
-        while the log reads correct.
-
-        Numbering contract (measured, not assumed): TRITON writes ``config_N.cfg``
-        1-based, contiguous, unpadded (``config_9.cfg`` / ``config_99.cfg`` /
-        ``config_1000.cfg``; a real 1080-step dir holds steps 1..1080 with zero gaps).
-        Because numbering is contiguous from 1, ``len(cfgs) == max(step)`` identically —
-        which is why deleting only the TOP preserves the count-based arming predicate in
-        ``wait_with_deterministic_checkpoint_kill`` EXACTLY. Do NOT extend this to delete
-        interior files: that would break the count/step identity the watcher relies on and
-        the kill would then fire one reporting step late per missing file.
-
-        Size-mutating, so the whole prune routes through ``du_sentinels.delete_and_account``
-        (the unified deletion tool) in ONE accounting call — NOT ``# EXEMPT-DU``: these cfgs
-        live inside the scenario scope and ARE DU-counted.
-
-        Returns the number of cfg files removed (0 when nothing was above ``target_step``).
-        """
-        from hhemt.du_sentinels import delete_and_account
-
-        cfg_dir = self._hotstart_cfg_dir(model_type)
-        if cfg_dir is None or not cfg_dir.exists():
-            return 0
-        scenario_dir = self._scenario.scen_paths.sim_folder
-        to_remove: list[Path] = []
-        for f_cfg in sorted(cfg_dir.glob("*.cfg")):
-            try:
-                step = return_the_reporting_step_from_a_cfg(f_cfg)
-            except (ValueError, IndexError):
-                continue  # unparseable name: leave it alone rather than guess
-            if step <= target_step:
-                continue
-            to_remove.append(f_cfg)
-        # ONE accounting call for the whole prune; the prior form restamped
-        # the analysis scope once PER cfg file inside this loop.
-        delete_and_account(to_remove, scope_dir=scenario_dir, scope="scenario")
-        return len(to_remove)
+        return list(system_adapter_keys(self._scenario._system))
 
     def fall_back_from_exchange_replay_refusal(
         self,
         model_logfile: Path,
         *,
         resumed_step: int,
-        model_type: Literal["triton", "tritonswmm", "swmm"] = "tritonswmm",
+        model_type: str = "tritonswmm",
         stamp: str | None = None,
     ) -> ExchangeReplayFallback | None:
         """Repair the checkpoint tree after the solver refused a resume over a short exchange-replay side-file.
@@ -1488,7 +1065,8 @@ class TRITONSWMM_run:
 
         Deliberately NOT done here: the SWMM state snapshots (``*_state_cp{K}.snapshot``) of the set-aside
         checkpoints are left in place, because the deterministic solver rewrites the same state when the resumed
-        run reaches them again and ``_pick_resume_cfg_past_unusable_snapshot`` already leaves snapshots above its
+        run reaches them again and ``adapters/tritonswmm.py``'s
+        ``pick_resume_cfg_past_unusable_snapshot`` already leaves snapshots above its
         step-back target; the cfg files are not rewritten, the side-file is not read, and
         the retry is not launched in-process. The caller returns the attempt as failed as it always
         did, so the failure budget counts it as it counted it before and the existing retry re-launches
@@ -1497,7 +1075,7 @@ class TRITONSWMM_run:
         refusal of the next attempt, which sets it aside in turn; each round removes at least the
         cfg it resumed from, so the sequence ends.
         """
-        if model_type != "tritonswmm" or resumed_step <= 0:
+        if not registry.descriptor(model_type).is_coupled or resumed_step <= 0:
             return None
         try:
             text = Path(model_logfile).read_text(errors="replace")
@@ -1577,7 +1155,7 @@ class TRITONSWMM_run:
         self,
         proc,
         *,
-        model_type: Literal["triton", "tritonswmm"],
+        model_type: str,  # The checkpoint-directory lookup resolves the key through the registry.
         n_checkpoints: int,
         poll_interval_s: float = 2.0,
     ) -> int:
@@ -1688,8 +1266,14 @@ class TRITONSWMM_run:
         execution_locus: str | None = None,
         debug: bool = False,
     ):
-        """
-        Prepare simulation command for specified model type.
+        """Prepare the simulation command for one adapter key.
+
+        DR-5's split: the adapter's compose-launch act returns a ``LaunchDescription`` -- the
+        executable (closed over the container when one is used), its arguments, its own
+        environment, the reporting step it starts at and its GPU-guard record key. This method
+        is the core assembly: the srun predicate, the OpenMP/MPI/GPU environment, the allocation
+        guards, the srun and mpirun forms, the container host environment, module loads and the
+        one library-path block.
 
         Parameters
         ----------
@@ -1698,27 +1282,23 @@ class TRITONSWMM_run:
         verbose : bool
             Print progress messages
         model_type : str
-            One of: "triton", "tritonswmm", "swmm"
+            A registered adapter key (``registry.keys()``)
         execution_locus : {"local", "slurm"} or None
             The driver-resolved execution locus. "slurm" makes the launch srun-wrapped even
             under a ``local`` dispatch label; None (legacy CLI,
             ``_create_subprocess_sim_run_launcher``) leaves ``multi_sim_run_method`` alone to
             decide. See the two-axis comment at the top of the body.
         debug : bool
-            The run's ``--debug`` flag. Today it does exactly one thing: on a COUPLED launch
-            that hands the solver the base cfg (a clean start), the base cfg carries
-            ``swmm_snapshot_keep_previous=1`` when True and does not when False, so the solver
-            keeps the previous run's snapshot files rather than removing them. A resume
-            from a ``config_NNNN.cfg`` and every non-coupled launch leave the base cfg alone.
+            The run's ``--debug`` flag. It reaches the adapter's compose-launch act, which owns
+            the only cfg line it changes (the coupled clean-start snapshot retention line).
 
         Returns
         -------
         tuple or None
             (cmd, env, logfile, sim_start_reporting_tstep) or None if already completed
         """
-        valid_types = ("triton", "tritonswmm", "swmm")
-        if model_type not in valid_types:
-            raise ValueError(f"model_type must be one of {valid_types}, got {model_type}")
+        adapter = registry.get(model_type)
+        descriptor = adapter.declare()
         # Reset per call, so a record left by an earlier call on this run object can never be
         # written into the ledger row of a launch that did not step back.
         self.stepback_record = None
@@ -1746,24 +1326,13 @@ class TRITONSWMM_run:
         # own two-axis resolver, which is the authority cited above.
         using_srun = multi_sim_run_method in {"1_job_many_srun_tasks", "batch_job"} or execution_locus == "slurm"
 
-        # ----------------------------
-        # Model-specific paths
-        # ----------------------------
-        # Select executable and CFG based on model type
-        if model_type == "triton":
-            exe = self._scenario.scen_paths.sim_triton_executable
-            cfg = self._scenario.scen_paths.triton_cfg
-            model_logfile = self._analysis_level_model_logfile("triton")
-        elif model_type == "tritonswmm":
-            exe = self._scenario.scen_paths.sim_tritonswmm_executable
-            cfg = self._scenario.scen_paths.triton_swmm_cfg
-            model_logfile = self._analysis_level_model_logfile("tritonswmm")
-        elif model_type == "swmm":
-            exe = self._scenario.scen_paths.sim_swmm_executable
-            cfg = None  # SWMM uses .inp file, not CFG
-            model_logfile = self._analysis_level_model_logfile("swmm")
-        else:
-            raise ValueError(f"Unknown model_type: {model_type}")
+        # DR-5: the descriptor's DECLARED parallel forms -- not run_mode -- gate the container
+        # closure, the allocation guards and srun. An adapter that declares only the serial form
+        # (the standalone SWMM model) is never srun-wrapped, runs no allocation guard, and takes
+        # the bind-only container host environment below. ``using_srun`` itself is left as the
+        # two-axis predicate resolved it, because the GPU environment block reads it and the
+        # standalone form's env must stay exactly what it was.
+        serial_only = set(descriptor.launch_capabilities.parallel_forms) == {base.ParallelForm.SERIAL.value}
 
         # compute config
         run_mode = self._analysis.cfg_analysis.run_mode
@@ -1771,179 +1340,55 @@ class TRITONSWMM_run:
         n_omp_threads = self._analysis.cfg_analysis.n_omp_threads
         n_gpus = self._analysis.cfg_analysis.n_gpus
         n_nodes_per_sim = self._analysis.cfg_analysis.n_nodes
+        model_logfile = self._analysis_level_model_logfile(model_type)
 
-        # Container mode: the SIF carries the pre-compiled binary (setup_workflow.py
-        # skips the on-cluster compile). Rewrite `exe` to
-        # `apptainer exec [gpu_flag] {sif} {in-SIF exe}`. The gpu_flag is applied
-        # ONLY on GPU sim rungs (derived here from run_mode) — NEVER on CPU/processing
-        # rungs, which is why no per-rung exec_args map is needed. Placed AFTER the
-        # compute-config resolution so `run_mode`/`n_gpus` are defined; inserting at
-        # the `exe` assignment site would NameError run_mode.
-        cspec = resolve_container_spec(self._analysis.cfg_hpc_system)
-        if self._analysis.cfg_analysis.execution_environment == "container" and cspec is not None:
-            exe_in_sif = cspec.exe_in_sif.get(model_type) or f"/opt/hhemt/bin/{_DEFAULT_EXE_NAME[model_type]}"
-            # Per-arch SIF resolution (one image per GPU architecture): resolve THIS
-            # row's arch (gpu_hardware) from its (member) partition and pick the
-            # matching image by resolving its identity under container.sif_root — there
-            # is no pointer map and no fallback. Key is gpu_hardware ("a100"/"a6000") —
-            # the same namespace resolve_gpu_target[0] returns.
-            from hhemt.config.hpc_system import resolve_gpu_target
+        # THE CONTAINER CLOSURE RUNS FIRST, where the base computed it: before the completed-run
+        # gate, before the forced-rerun prune and before the resume pick. It is the one step that
+        # can REFUSE a launch (a wheel install has no commit to derive the SIF identity from), and
+        # a refusal must leave the log and the checkpoint tree untouched -- including on a run the
+        # gate would have short-circuited. The adapter names the host binary and the output
+        # directory; the core owns the closure itself (DR-5).
+        executable = container_executable(
+            self,
+            adapter.host_executable(self),
+            in_sif_key=model_type,
+            in_sif_default=descriptor.in_sif_executable,
+            output_dir=adapter.container_output_dir(self),
+        )
 
-            _row_hw, _ = resolve_gpu_target(
-                self._analysis.cfg_hpc_system,
-                self._analysis.cfg_analysis.hpc_ensemble_partition,
-            )
-            from hhemt.sif.identity import resolve_sif
-
-            _sif = resolve_sif(
-                cspec.sif_root, self._analysis._sif_identity_for(self._analysis.cfg_analysis.hpc_ensemble_partition)
-            )
-            _gpu = f"{cspec.gpu_flag} " if (run_mode == "gpu" and cspec.gpu_flag) else ""
-            _extra = (" ".join(cspec.extra_exec_args) + " ") if cspec.extra_exec_args else ""
-            # Why container runs once produced zero output: TRITON derives its output
-            # base dir from argv[0] two directory levels up (config_utils get_root_dir).
-            # In-SIF the exe is /opt/hhemt/bin/{exe} -> two-up = /opt/hhemt INSIDE the
-            # read-only SIF, so the relative output_folder write silently fails (native
-            # runs .../sims/<evt>/build/{exe} -> two-up = the writable sim dir). Bind the
-            # host scenario out_tritonswmm dir onto the in-SIF {project_dir}/out_tritonswmm
-            # so output lands on the writable host fs. triton/tritonswmm only (SWMM writes
-            # via its own inp/rpt/out args). The host out_tritonswmm is created by prepare.
-            #
-            # The dir is MODEL-KEYED and must stay so: _generate_TRITON_cfg writes
-            # output_folder="out_triton" while _generate_TRITON_SWMM_cfg writes
-            # output_folder="out_tritonswmm" (scenario.py). Hardcoding out_tritonswmm
-            # here left the standalone rung's /opt/hhemt/out_triton unbound inside the
-            # read-only SIF -> `[ERROR] Error reading file: ` + Kokkos::Cuda finalize
-            # failure + exit 1 (observed on Rivanna). output_folder is
-            # the ONLY relative path in either generated cfg — DEM/MANNINGS/HYDROGRAPH/
-            # HYDO_SRC_LOC/EXTBC are absolute and already inside the APPTAINER_BIND
-            # closure (cspec.binds + system_directory_bind + {analysis_dir}:{analysis_dir}),
-            # so this one keyed entry is the complete bind map.
-            _out_bind = ""
-            if model_type != "swmm":
-                _host_out = (
-                    self._scenario.scen_paths.out_triton
-                    if model_type == "triton"
-                    else self._scenario.scen_paths.out_tritonswmm
-                )
-                _proj_dir = "/".join(exe_in_sif.split("/")[:-2])  # two-up from in-SIF exe = TRITON project_dir
-                _out_bind = f"-B {_host_out}:{_proj_dir}/{_host_out.name} "
-            exe = f"apptainer exec {_gpu}{_extra}{_out_bind}{_sif} {exe_in_sif}"
-            # `exe` now expands inside launch_cmd_str's `{exe} {cfg}` as
-            #   srun … apptainer exec --rocm -B {host_out}:/opt/hhemt/out_tritonswmm {sif} {exe} {cfg}
-
-        # Consult the POSITIVE force marker BEFORE the completion short-circuit.
-        # model_run_completed is three-path (log field -> per-arm artifact conjunct ->
-        # "Simulation ends" fallback) and every path returns True for a completed scenario,
-        # so nothing the invalidator clears can reach it; the marker is the ONE record
-        # written by the force and read here, and it is read FIRST. On the non-force path
-        # it is None/False and this block is a no-op -- every gate below is byte-identical.
-        # `is True`, not bool(): the marker is a POSITIVE record exactly as simulation_completed
-        # is ("ONLY a POSITIVE (True) record is authoritative", model_run_completed), and a
-        # truthiness read arms the branch on any non-bool a caller hands it -- measured: the
-        # MagicMock scenario in tests/test_in_rule_processing_markers.py reads True under
-        # bool() and the completed-sim short-circuit that test pins is skipped.
+        # Consult the POSITIVE force marker BEFORE the completion gate, exactly as before the
+        # launch cut: a forced run bypasses the gate and the adapter's compose-launch act then
+        # prunes the checkpoints the reset exists to discard. `is True`, not bool(): the marker
+        # is a POSITIVE record exactly as simulation_completed is, and a truthiness read arms
+        # the branch on any non-bool a caller hands it -- measured: the MagicMock scenario in
+        # tests/test_in_rule_processing_markers.py reads True under bool() and the
+        # completed-sim short-circuit that test pins is skipped.
         _force_pending = self._scenario.get_log(model_type).force_rerun_pending.get() is True
-        if _force_pending and model_type != "swmm":
-            # RESET THE RESUME POINT IN-TOOLKIT. A forced run that merely bypassed the gate
-            # would fall into the hotstart branch below and RESUME from the latest surviving
-            # checkpoint -- above the damage, so the ragged raw group is never rewritten.
-            # prune_hotstart_cfgs_above_step(target_step=0) removes every config_NNNN.cfg
-            # through ONE delete_and_account call scoped to this scenario (DU rules engaged
-            # and satisfied; cfg/ is never in the processing frame), its docstring mandates
-            # it precede the picker, and the picker then returns None so the solver starts
-            # at reporting step 0 and writes every timestep. performance/ is deliberately
-            # NOT pruned: a completed fresh run rewrites every performance{N}.txt by number,
-            # and the top-level performance.txt is a LIVE completion predicate that must
-            # never be touched. SWMM has no checkpoints, so a forced swmm arm bypasses the
-            # gate and simply re-runs. The marker is CONSUMED by the runner immediately after
-            # Popen returns, not here -- consuming it before the gate would make this
-            # branch unreachable, and consuming it at the terminal write would re-prune the
-            # fresh run's own checkpoints on every walltime-kill retry.
-            _n_pruned = self.prune_hotstart_cfgs_above_step(model_type, target_step=0)
-            if verbose:
-                print(
-                    f"force_rerun_pending set for {model_type}: bypassing the completion gate; "
-                    f"pruned {_n_pruned} hotstart checkpoint(s) so the solver starts at step 0",
-                    flush=True,
-                )
-        # Check if already completed (SKIPPED when the force marker is set -- see above)
+        # Check if already completed (SKIPPED when the force marker is set -- see above). The
+        # predicate is the adapter's judge-completion act, read through the scenario delegate
+        # every caller already uses.
         if not _force_pending and self._scenario.model_run_completed(model_type):
             if verbose:
                 print(f"{model_type} simulation already completed", flush=True)
             return None
 
-        # Try to resume from hotstart if requested
-        sim_start_reporting_tstep = 0
-        if pickup_where_leftoff and model_type != "swmm":
-            hotstart_cfg = self._retrieve_hotstart_file_for_incomplete_triton_or_tritonswmm_simulation(
-                model_type=model_type
-            )
-            # COUPLED SNAPSHOT STEP-BACK. Inside the hotstart branch and after the force branch,
-            # never ahead of it: a forced run has pruned every cfg, so there is nothing to step
-            # back from, and a step-back sited before the force branch would resume a run the
-            # force exists to restart. `_force_pending` is tested as well as relied on, so the
-            # ordering is not the only thing keeping the two apart.
-            if hotstart_cfg is not None and model_type == "tritonswmm" and not _force_pending:
-                hotstart_cfg = self._pick_resume_cfg_past_unusable_snapshot(hotstart_cfg, verbose=verbose)
-            if hotstart_cfg is not None:
-                cfg = hotstart_cfg
-                sim_start_reporting_tstep = return_the_reporting_step_from_a_cfg(hotstart_cfg)
-                # Track hotstart resumes as a first-class log field.
-                _ml = self._scenario.get_log(model_type)
-                _ml.n_resumes.set((_ml.n_resumes.get() or 0) + 1)
-                # Persist the REALIZED resume reporting-step (the cfg the picker chose)
-                # on the SAME _ml object, so the b4b same-timestep-interruption experiment is
-                # answerable from the data forever. Mirrors n_resumes' write path exactly.
-                _prior_tsteps = list(_ml.resume_reporting_tsteps.get() or [])
-                _ml.resume_reporting_tsteps.set(_prior_tsteps + [int(sim_start_reporting_tstep)])
-                if verbose:
-                    print(
-                        f"Resuming {model_type} from hotstart: {hotstart_cfg}",
-                        flush=True,
-                    )
-                # Coupled TRITON-SWMM hotstart-resume is now supported by pinned TRITON
-                # 3a832f7d (persist-and-replay of the SWMM exchange history), so the interim
-                # loud-failure guard that raised SimulationError here — plus its sibling
-                # check_coupled_hotstart_resume in analysis_validation.py — is removed.
-                # Post-fix, a resumed coupled sim whose replay silently failed to engage is
-                # caught retroactively by check_coupled_resume_validity's replay-marker arm.
-                # n_resumes (incremented above) remains the first-class resume record that
-                # arm reads.
+        description = adapter.compose_launch(
+            self,
+            pickup_where_leftoff=pickup_where_leftoff,
+            debug=debug,
+            verbose=verbose,
+            executable=executable,
+        )
+        exe = description.executable
+        launch_args = " ".join(description.arguments)
+        sim_start_reporting_tstep = description.sim_start_reporting_tstep
 
-        # CLEAN-START SNAPSHOT RETENTION. A coupled launch still holding the base cfg here is a
-        # clean start -- no hotstart cfg was chosen, whether because pickup is off, none exists,
-        # or the force branch pruned them -- and the solver's clean start disposes of the
-        # previous run's snapshot files according to this one cfg line. Written on EVERY such
-        # launch, set or removed, so the line always matches this invocation's flag rather than
-        # whichever run wrote it last; compare-and-write, so a matching file is not touched.
-        # The isinstance/exists conjunct keeps a scenario stand-in whose paths are not paths
-        # (several launch-form tests pass mocks) and a not-yet-generated base cfg out of the
-        # write; a real coupled launch reaches this with the generated base cfg on disk.
-        if (
-            model_type == "tritonswmm"
-            and isinstance(cfg, (str, Path))
-            and cfg == self._scenario.scen_paths.triton_swmm_cfg
-            and Path(cfg).exists()
-        ):
-            from hhemt.scenario import set_swmm_snapshot_keep_previous
-
-            set_swmm_snapshot_keep_previous(Path(cfg), bool(debug))
-
-        # FAILED-WRITE REPLAY OPT-IN. Written into the cfg THIS coupled launch passes to the
-        # solver -- the base cfg at a clean start, the chosen hotstart cfg at a resume -- on EVERY
-        # such launch, set or removed, so the line always matches this invocation's flag. A resume
-        # launches TRITON's own config_K.cfg, which copies the cfg of the launch that wrote it, so a
-        # key written only at preparation would never reach a resume of a run prepared without it.
-        if model_type == "tritonswmm" and isinstance(cfg, (str, Path)) and Path(cfg).exists():
-            from hhemt.scenario import set_swmm_snapshot_failed_replay
-
-            set_swmm_snapshot_failed_replay(Path(cfg), bool(self._analysis.cfg_analysis.swmm_snapshot_failed_replay))
+        cspec = resolve_container_spec(self._analysis.cfg_hpc_system)
 
         og_env = os.environ.copy()
         env = dict()
         # Always prepend ${CONDA_PREFIX}/lib so triton.exe finds the conda env's
-        # libstdc++.so.6 at runtime (libstdc++ ABI fix — matches the link-time
+        # libstdc++.so.6 at runtime (libstdc++ ABI fix -- matches the link-time
         # libstdc++ injected by system.py's compile script). Required because
         # gcc/12.4.0 module's libstdc++ maxes at GLIBCXX_3.4.30 but the conda
         # env's libgdal/libmuparser need GLIBCXX_3.4.31+.
@@ -2022,20 +1467,15 @@ class TRITONSWMM_run:
             env["OMP_NUM_THREADS"] = str(omp_thread_count(self._analysis.cfg_analysis))  # threads per GPU
             env["OMP_PROC_BIND"] = "true"
             env["OMP_PLACES"] = "cores"
+
         # ----------------------------
-        # TRITON settings that are config fields
+        # The adapter's own environment
         # ----------------------------
-        if model_type != "swmm":
-            _triton_env, _launch_settings = triton_launch_env(
-                self._analysis.cfg_analysis,
-                self._analysis.cfg_hpc_system,
-                run_mode,
-                cray=bool(cspec is not None and cspec.cray_mpich_abi_module),
-            )
-            env.update(_triton_env)
-            self._scenario.get_log(model_type).triton_launch_settings.set(
-                {"cfg": _launch_settings, "env": dict(_triton_env)}
-            )
+        # DR-5 gives the adapter's compose-launch act `triton_launch_env`; the core owns the
+        # generic OpenMP/MPI/GPU environment above. Merged at the same point in the export order
+        # the base wrote it, so native command bytes are unchanged. An adapter that declares no
+        # environment of its own (the standalone SWMM model) contributes nothing.
+        env.update(description.environment)
 
         # ----------------------------
         # Build command
@@ -2050,10 +1490,10 @@ class TRITONSWMM_run:
             module_load_cmd = f"module load {modules}; "
 
         # apptainer is module-only on some clusters (UVA Rivanna);
-        # the seam must `module load` it in container mode or `srun … apptainer exec`
+        # the seam must `module load` it in container mode or `srun ... apptainer exec`
         # dies with `execve(): apptainer: No such file or directory` (the ambient
         # /opt/apptainer/current/bin PATH entry is a dead stub). Prepend the apptainer
-        # module ahead of the build/runtime modules. Container-mode ONLY — native rows
+        # module ahead of the build/runtime modules. Container-mode ONLY -- native rows
         # never load it (native byte-identical).
         if (
             self._analysis.cfg_analysis.execution_environment == "container"
@@ -2063,127 +1503,82 @@ class TRITONSWMM_run:
             module_load_cmd = f"module load {cspec.apptainer_module}; {module_load_cmd}"
 
         # ----------------------------
-        # SWMM-specific command (no CFG, different structure)
+        # Container-mode host-side environment
         # ----------------------------
-        if model_type == "swmm":
-            # SWMM command: swmm5 input.inp report.rpt output.out
-            inp_file = self._scenario.scen_paths.swmm_full_inp
-            rpt_file = self._scenario.scen_paths.swmm_full_rpt_file
-            out_file = self._scenario.scen_paths.swmm_full_out_file
-
-            # SWMM is always CPU-only, no srun/mpirun needed
-            launch_cmd_str = f"{exe} {inp_file} {rpt_file} {out_file}"
-
-            # Build the full command
-            env_exports = []
-            for key, value in env.items():
-                escaped_value = value.replace('"', '\\"')
-                env_exports.append(f'export {key}="{escaped_value}"')
-            env_export_str = "; ".join(env_exports)
-
-            # Mirror the TRITON path's capability-guarded MPI-lib-first ordering
-            # (see the triton/triton-swmm full_cmd assembly below). SWMM is serial
-            # (no srun, no MPI) so the guard's mpicc test typically fails and the
-            # else-branch keeps the prior conda-first behavior; the uniform code
-            # path avoids a second ordering convention.
-            # Container host-env for the SWMM serial rung — bind-only (SWMM has
-            # no MPI/GPU, so NO cray-mpich-abi / APPTAINERENV_LD_LIBRARY_PATH / srun
-            # --mpi here). The in-container runswmm still needs analysis_dir bound to
-            # read/write under it. "" in native mode (byte-identical).
-            container_host_env_str = ""
-            if self._analysis.cfg_analysis.execution_environment == "container" and cspec is not None:
-                _adir = self._analysis.analysis_paths.analysis_dir
-                _binds = [
-                    *cspec.binds,
-                    *system_directory_bind(self._analysis._system.cfg_system.system_directory, cspec.binds),
-                    f"{_adir}:{_adir}",
-                ]
-                container_host_env_str = (
-                    f'export APPTAINER_BIND="{",".join(_binds)}${{APPTAINER_BIND:+,$APPTAINER_BIND}}"; '
-                )
-
-            _container_mode = self._analysis.cfg_analysis.execution_environment == "container"
-            # Derive the system/module MPI lib dir that actually holds the NEEDED
-            # libmpi.so.40 / libmpi_cxx.so.40 sonames. The prior prefix+"/lib"
-            # heuristic ($(dirname $(dirname mpicc))/lib) is WRONG on Debian/Ubuntu
-            # multiarch: /usr/bin/mpicc -> /usr/lib, which EXISTS but holds no libmpi
-            # (real libs live in /usr/lib/x86_64-linux-gnu/). Ask OpenMPI for its
-            # libdir (-showme:libdirs), resolve the dev symlink libmpi.so to its real
-            # .so.40.x file, and take that file's directory. Falls back to the prefix
-            # heuristic when -showme is unsupported; the final guard only prepends when
-            # libmpi.so.40 is actually present there (the falsifiable miss-detector).
-            _mpi_derive = (
-                "__MPI_LD=\"$(mpicc -showme:libdirs 2>/dev/null | awk '{print $1}')\"; "
-                '__MPI_LIB="$(cd "$__MPI_LD" 2>/dev/null && '
-                'dirname "$(readlink -f libmpi.so 2>/dev/null)" 2>/dev/null)"; '
-                '[ -e "$__MPI_LIB/libmpi.so.40" ] || '
-                '__MPI_LIB="$(dirname "$(dirname "$(command -v mpicc 2>/dev/null)")" 2>/dev/null)/lib"; '
-            )
-            if module_load_cmd:
-                # Container mode emits nothing: the in-container loader ignores host LD_LIBRARY_PATH
-                post_module_ld = (
-                    ""
-                    if _container_mode
-                    else (
-                        f"{_mpi_derive}"
-                        'if [ -n "$(command -v mpicc 2>/dev/null)" ] && [ -e "$__MPI_LIB/libmpi.so.40" ]; then '
-                        'export LD_LIBRARY_PATH="$__MPI_LIB:${CONDA_PREFIX}/lib:${LD_LIBRARY_PATH}"; '
-                        'else export LD_LIBRARY_PATH="${CONDA_PREFIX}/lib:${LD_LIBRARY_PATH}"; fi; '
-                    )
-                )
-            else:
-                # Local / no-module path: a triton.exe built with the system mpic++
-                # links the SYSTEM OpenMPI. The static ld_segments above prepend
-                # ${CONDA_PREFIX}/lib (needed for libstdc++ on HPC); on a local dev box
-                # that shadows the system libmpi while libmpi_cxx stays on system ->
-                # ABI split (ompi_mpi_errors_throw_exceptions undefined). Mirror the
-                # module branch's MPI-lib-first ordering so the system MPI dir precedes
-                # ${CONDA_PREFIX}/lib whenever a system mpicc resolves AND its real
-                # libmpi.so.40 dir is found; conda lib stays second so libstdc++ still
-                # wins. No-op when no mpicc / no real MPI dir (falls back to conda-first).
-                post_module_ld = (
-                    ""
-                    if _container_mode
-                    else (
-                        f"{_mpi_derive}"
-                        'if [ -n "$(command -v mpicc 2>/dev/null)" ] && [ -e "$__MPI_LIB/libmpi.so.40" ]; then '
-                        'export LD_LIBRARY_PATH="$__MPI_LIB:${LD_LIBRARY_PATH}"; fi; '
-                    )
-                )
-            full_cmd = f"{env_export_str}; {module_load_cmd}{container_host_env_str}{post_module_ld}{launch_cmd_str}"
-            cmd = [
-                "bash",
-                "-lc",
-                full_cmd,
+        # Apptainer does NOT import the host LD_LIBRARY_PATH. The host environment is the CORE's
+        # (DR-5); its content is decided by the descriptor. An adapter that declares only the
+        # serial form gets the BIND-ONLY environment: no Cray-MPICH ABI bind, no pre-exec
+        # modules, no APPTAINERENV_* exports, because it runs neither MPI nor a GPU. In-container
+        # it still needs analysis_dir bound to read and write under it. "" in native mode, so
+        # every native command stays byte-identical.
+        container_host_env_str = ""
+        if self._analysis.cfg_analysis.execution_environment == "container" and cspec is not None:
+            adir = self._analysis.analysis_paths.analysis_dir
+            binds = [
+                *cspec.binds,
+                *system_directory_bind(self._analysis._system.cfg_system.system_directory, cspec.binds),
+                f"{adir}:{adir}",
             ]
+            bind_export = f'export APPTAINER_BIND="{",".join(binds)}${{APPTAINER_BIND:+,$APPTAINER_BIND}}"'
+            if serial_only:
+                container_host_env_str = f"{bind_export}; "
+            else:
+                parts = []
+                # Pre-exec modules FIRST (Frontier production: OLCF apptainer-enable-mpi/-gpu
+                # + olcf-container-tools -- they bind the open-ended host MPI+ROCm+compiler-
+                # runtime closure so it need not be hand-enumerated into containlibs). They
+                # must precede cray-mpich-abi + the APPTAINERENV exports (validated by a
+                # probe job). Empty list => byte-identical to the prior emission.
+                for module_name in cspec.pre_exec_modules:
+                    parts.append(f"module load {module_name} 2>/dev/null")
+                if cspec.cray_mpich_abi_module:
+                    parts.append("module load cray-mpich-abi 2>/dev/null")
+                if cspec.apptainerenv_ld_library_path:
+                    # SHELL-TEMPLATE in double quotes so ${CRAY_MPICH_DIR} etc. expand at runtime.
+                    parts.append(f'export APPTAINERENV_LD_LIBRARY_PATH="{cspec.apptainerenv_ld_library_path}"')
+                if cspec.containlibs:
+                    parts.append(f'export APPTAINER_CONTAINLIBS="{",".join(cspec.containlibs)}"')
+                parts.append(bind_export)
+                container_host_env_str = "; ".join(parts) + "; "
 
-            # SWMM doesn't have checkpoint support, so pickup_where_leftoff doesn't apply
-            # Return immediately with the command
-            return cmd, env, model_logfile, 0
+        # Container mode (UVA host-OpenMPI): the OUTER srun carries --mpi={srun_mpi}
+        # (e.g. pmix) so the in-container OpenMPI wires up via SLURM PMIx. Frontier
+        # (srun_mpi=None) emits nothing (Cray-PALS path; no --mpi=pmix is ever emitted
+        # for it). Precomputed as a token (NOT an inline conditional in the implicit-
+        # concat srun tuple, which would be a syntax error); "" in native mode so the
+        # srun string stays byte-identical.
+        _mpi_flag = f"--mpi={cspec.srun_mpi} " if (cspec is not None and cspec.srun_mpi) else ""
 
         # ----------------------------
-        # TRITON/TRITON-SWMM command building
+        # CRITICAL VALIDATION: SLURM allocation matches the configuration
         # ----------------------------
-
-        # CRITICAL VALIDATION: Verify SLURM allocation matches configuration requirements
         # This prevents infinite hangs when SLURM allocates fewer CPUs than configured.
         # For multi-node jobs SLURM_CPUS_ON_NODE reflects only one node's CPUs; the
-        # correct total is SLURM_NTASKS × SLURM_CPUS_PER_TASK across all allocated nodes.
+        # correct total is SLURM_NTASKS x SLURM_CPUS_PER_TASK across all allocated nodes.
         #
         # NOTE: This check is only valid for batch_job mode where each SLURM job is
         # purpose-sized to one simulation. In 1_job_many_srun_tasks mode, SLURM_NTASKS
         # reflects the parent job's task count (e.g. 8 for --gres=gpu:8), NOT the
         # per-srun-step budget. Individual srun steps can use any portion of the full
-        # exclusive node allocation (SLURM_CPUS_ON_NODE × SLURM_JOB_NUM_NODES).
-        if using_srun and "SLURM_JOB_ID" in os.environ and multi_sim_run_method != "1_job_many_srun_tasks":
+        # exclusive node allocation (SLURM_CPUS_ON_NODE x SLURM_JOB_NUM_NODES).
+        #
+        # The serial-only guard is DR-5's: an adapter that declares no srun-capable form is
+        # never launched inside a step, so the step-shaped allocation it would be measured
+        # against describes nothing about it.
+        if (
+            using_srun
+            and not serial_only
+            and "SLURM_JOB_ID" in os.environ
+            and multi_sim_run_method != "1_job_many_srun_tasks"
+        ):
             slurm_cpus_on_node = int(os.environ.get("SLURM_CPUS_ON_NODE", 0))
             slurm_ntasks = int(os.environ.get("SLURM_NTASKS", 0))
             slurm_cpus_per_task = int(os.environ.get("SLURM_CPUS_PER_TASK", 1))
 
             # Calculate what we expect vs what SLURM allocated.
-            # Use NTASKS × CPUS_PER_TASK as the total — this is correct for both
-            # single-node (NTASKS × CPT == CPUS_ON_NODE) and multi-node jobs
-            # (NTASKS × CPT > CPUS_ON_NODE, spread across multiple nodes).
+            # Use NTASKS x CPUS_PER_TASK as the total -- this is correct for both
+            # single-node (NTASKS x CPT == CPUS_ON_NODE) and multi-node jobs
+            # (NTASKS x CPT > CPUS_ON_NODE, spread across multiple nodes).
             expected_cpus = n_mpi_procs * n_omp_threads if run_mode != "gpu" else n_gpus * n_omp_threads
             slurm_allocated = slurm_ntasks * slurm_cpus_per_task
 
@@ -2227,12 +1622,13 @@ class TRITONSWMM_run:
                     f"{error_msg}"
                 )
 
-        # NOTE: Same reasoning as CPU check above — in 1_job_many_srun_tasks mode,
+        # NOTE: Same reasoning as CPU check above -- in 1_job_many_srun_tasks mode,
         # SLURM_GPUS_ON_NODE/SLURM_JOB_GPUS reflect the parent job's per-node GPU count
         # (e.g. 8), not the total pool available to srun steps. A 2-node GPU sim requesting
         # 16 GPUs is valid against a 64-GPU pool even though the parent env reports 8.
         if (
             using_srun
+            and not serial_only
             and "SLURM_JOB_ID" in os.environ
             and run_mode == "gpu"
             and multi_sim_run_method != "1_job_many_srun_tasks"
@@ -2251,15 +1647,15 @@ class TRITONSWMM_run:
                     f"{'=' * 80}\n"
                 )
 
-        # Container mode (UVA host-OpenMPI): the OUTER srun carries --mpi={srun_mpi}
-        # (e.g. pmix) so the in-container OpenMPI wires up via SLURM PMIx. Frontier
-        # (srun_mpi=None) emits nothing (Cray-PALS path; no --mpi=pmix is ever emitted
-        # for it). Precomputed as a token (NOT an inline conditional in the implicit-
-        # concat srun tuple, which would be a syntax error); "" in native mode so the
-        # srun string stays byte-identical.
-        _mpi_flag = f"--mpi={cspec.srun_mpi} " if (cspec is not None and cspec.srun_mpi) else ""
-
-        if run_mode != "gpu":
+        # ----------------------------
+        # Launch form
+        # ----------------------------
+        if serial_only:
+            # DR-5: an adapter that declares only the serial form is never wrapped -- no srun,
+            # no mpirun, no guard. The standalone SWMM command is exactly its executable and
+            # its three paths.
+            launch_cmd_str = f"{exe} {launch_args}"
+        elif run_mode != "gpu":
             if using_srun:
                 launch_cmd_str = (
                     f"srun "
@@ -2280,10 +1676,10 @@ class TRITONSWMM_run:
                     # naturally. Prevents indefinite hangs when tasks are blocked at MPI_Init
                     # PMI_Barrier waiting for failed peers (observed as a 118-minute hang).
                     f"{_mpi_flag}"
-                    f"{exe} {cfg}"
+                    f"{exe} {launch_args}"
                 )
             elif run_mode in ("serial", "openmp"):
-                launch_cmd_str = f"{exe} {cfg}"
+                launch_cmd_str = f"{exe} {launch_args}"
             elif run_mode in ("mpi", "hybrid"):
                 # PRRTE sizes its slot pool from SLURM_TASKS_PER_NODE, never from the
                 # CPUs the step holds. Under the pytest harness's
@@ -2325,7 +1721,7 @@ class TRITONSWMM_run:
                     # SLURM_NTASKS=0 case the guard above deliberately tolerates.
                     # PRRTE keeps its own over-request refusal against this value.
                     env["SLURM_TASKS_PER_NODE"] = str(_cpu_budget or n_mpi_procs)
-                launch_cmd_str = f"mpirun -np {str(n_mpi_procs)} {exe} {cfg}"
+                launch_cmd_str = f"mpirun -np {str(n_mpi_procs)} {exe} {launch_args}"
         elif run_mode == "gpu":
             if using_srun:
                 # GPU-to-task binding depends on the batch allocation mode.
@@ -2386,13 +1782,13 @@ class TRITONSWMM_run:
                     # --ntasks-per-gpu=1 fails "_handle_ntasks_per_tres_step: ntasks_per_tres
                     # was specified, but there was ... no GPU specification". Because the
                     # parent carries NO --ntasks-per-gpu here, --gpus-per-task=1 does NOT
-                    # conflict (unlike the single-node else below) — mirror the Frontier
+                    # conflict (unlike the single-node else below) -- mirror the Frontier
                     # gpus form: explicit --ntasks + explicit per-rank GPU binding.
                     # Surfaced on UVA gpu-a100/a6000 g2 by a cross-hardware run
                     # (2026-07-18); the multi-node case (2026-07-01, job 16708076) is the
                     # same root cause. Single-node 1-GPU gres, 1_job_many_srun_tasks, and
                     # the local in-allocation path keep the --ntasks-per-gpu=1 form below
-                    # (the 2026-05-23 collision constraint is still binding there — their
+                    # (the 2026-05-23 collision constraint is still binding there -- their
                     # parent carries --ntasks-per-gpu).
                     gpu_bind_flag = "--gpus-per-task=1 "
                     ntasks_flag = f"--ntasks={n_gpus} "
@@ -2415,11 +1811,13 @@ class TRITONSWMM_run:
                     # The WHOLE block rides the SAME measured form as the --overlap drop: the
                     # local-in-allocation form of this branch stays byte-identical in launch
                     # string, filesystem AND env (no script write, no HHEMT_GB_* export).
-                    if multi_sim_run_method == "batch_job":
+                    # The record key is the DESCRIPTION's (DR-5): the adapter owns the name its
+                    # records are keyed by, and an adapter with no GPU form declares none.
+                    if description.gpu_guard_record_key is not None and multi_sim_run_method == "batch_job":
                         from hhemt.gpu_bind_guard import record_dir_for, write_guard_script
 
-                        _gb_dir = record_dir_for(self._scenario.scen_paths.sim_folder, model_type)
-                        _gb_script = write_guard_script(_gb_dir.parent / f"{model_type}.sh")
+                        _gb_dir = record_dir_for(self._scenario.scen_paths.sim_folder, description.gpu_guard_record_key)
+                        _gb_script = write_guard_script(_gb_dir.parent / f"{description.gpu_guard_record_key}.sh")
                         env["HHEMT_GB_EXPECTED_PER_NODE"] = str(math.ceil(n_gpus / max(1, n_nodes_per_sim)))
                         env["HHEMT_GB_NTASKS"] = str(n_gpus)
                         env["HHEMT_GB_RECORD_DIR"] = str(_gb_dir)
@@ -2446,102 +1844,77 @@ class TRITONSWMM_run:
                     f"{overlap_flag}"  # branch-conditional; see the gres multi-GPU branch above.
                     "--kill-on-bad-exit=1 "  # See note above on --kill-on-bad-exit=1.
                     f"{_mpi_flag}"
-                    f"{guard_prefix}{exe} {cfg}"
+                    f"{guard_prefix}{exe} {launch_args}"
                 )
             else:
-                launch_cmd_str = f"{exe} {cfg}"
+                launch_cmd_str = f"{exe} {launch_args}"
         else:
             raise ValueError(f"Unknown run_mode: {run_mode}")
 
-        # Build the full command with explicit environment variable exports.
+        # ----------------------------
+        # Build the full command
+        # ----------------------------
+        # Explicit environment variable exports, in `env` insertion order.
         env_exports = []
         for key, value in env.items():
             escaped_value = value.replace('"', '\\"')
             env_exports.append(f'export {key}="{escaped_value}"')
         env_export_str = "; ".join(env_exports)
+
         # Order LD_LIBRARY_PATH so the ACTIVE MPI module's lib dir precedes
         # ${CONDA_PREFIX}/lib, which precedes the prior LD_LIBRARY_PATH. Rationale:
         # triton.exe is compiled against the cluster MODULE OpenMPI (SLURM-PMI
         # integrated). Its baked RUNPATH lists ${CONDA_PREFIX}/lib FIRST, and the
-        # prior conda-only re-prepend re-asserted conda first — so under bare srun
+        # prior conda-only re-prepend re-asserted conda first -- so under bare srun
         # triton.exe loaded conda's OpenMPI (libmpi.so.40/libopen-pal.so.80), which
-        # cannot do SLURM PMI rank wireup → multi-GPU rank 1 dies ~49s. Putting the
+        # cannot do SLURM PMI rank wireup -> multi-GPU rank 1 dies ~49s. Putting the
         # module MPI lib dir first makes libmpi/libopen-pal resolve to the module
         # (PMI works); ${CONDA_PREFIX}/lib stays present so libstdc++ still resolves
         # to conda (GLIBCXX_3.4.31 for libgdal/libmuparser; module MPI dirs carry no
         # libstdc++). The MPI lib dir is derived generically from the resolved mpicc
-        # wrapper — never hardcoded. The guard (mpicc resolves AND the derived dir holds
-        # libmpi.so.40; the derivation is stated at the SWMM-path `_mpi_derive` comment)
-        # makes this a byte-identical no-op on hosts with no MPI compiler
+        # wrapper -- never hardcoded. The guard (mpicc resolves AND the derived dir holds
+        # libmpi.so.40) makes this a byte-identical no-op on hosts with no MPI compiler
         # wrapper (Frontier cray-mpich without mpicc, SWMM serial, local), so those
         # paths keep the prior conda-first behavior. Empirically confirmed by a live
         # 2-GPU salloc test on UVA Rivanna (2026-05-24): ldd flipped libmpi->module,
         # libstdc++->conda; the 2-rank srun ran 9.5+ min vs the prior 49s crash.
-        # --- container-mode host-side injector env (set OUTSIDE the apptainer wrap) ---
-        # Apptainer does NOT import the host LD_LIBRARY_PATH; the host Cray-MPICH ABI
-        # bind is realized by exporting APPTAINERENV_LD_LIBRARY_PATH (Apptainer PREPENDS
-        # it inside the container ahead of the SIF-baked /opt/mpich/lib). Emitted as a
-        # distinct segment so native stays byte-identical ("" in native mode).
-        container_host_env_str = ""
-        if self._analysis.cfg_analysis.execution_environment == "container" and cspec is not None:
-            parts = []
-            # Pre-exec modules FIRST (Frontier production: OLCF apptainer-enable-mpi/-gpu
-            # + olcf-container-tools — they bind the open-ended host MPI+ROCm+compiler-
-            # runtime closure so it need not be hand-enumerated into containlibs). They
-            # must precede cray-mpich-abi + the APPTAINERENV exports (validated by a
-            # probe job). Empty list => byte-identical to the prior emission.
-            for _m in cspec.pre_exec_modules:
-                parts.append(f"module load {_m} 2>/dev/null")
-            if cspec.cray_mpich_abi_module:
-                parts.append("module load cray-mpich-abi 2>/dev/null")
-            if cspec.apptainerenv_ld_library_path:
-                # SHELL-TEMPLATE in double quotes so ${CRAY_MPICH_DIR} etc. expand at runtime.
-                parts.append(f'export APPTAINERENV_LD_LIBRARY_PATH="{cspec.apptainerenv_ld_library_path}"')
-            if cspec.containlibs:
-                parts.append(f'export APPTAINER_CONTAINLIBS="{",".join(cspec.containlibs)}"')
-            _adir = self._analysis.analysis_paths.analysis_dir
-            _binds = [
-                *cspec.binds,
-                *system_directory_bind(self._analysis._system.cfg_system.system_directory, cspec.binds),
-                f"{_adir}:{_adir}",
-            ]
-            parts.append(f'export APPTAINER_BIND="{",".join(_binds)}${{APPTAINER_BIND:+,$APPTAINER_BIND}}"')
-            container_host_env_str = "; ".join(parts) + "; "
-
-        _container_mode = self._analysis.cfg_analysis.execution_environment == "container"
-        # See the SWMM-path comment above: NEEDED-soname-accurate MPI lib-dir
-        # derivation (multiarch-correct), reused for the module and local branches.
+        #
+        # THIS IS THE ONE LIBRARY-PATH BLOCK (AC-1.2d): the standalone SWMM byte sequence and
+        # the TRITON one were byte-identical copies, and a second copy is a second place for
+        # the ordering to drift. Container mode emits nothing: the in-container loader ignores
+        # host LD_LIBRARY_PATH.
         _mpi_derive = (
             "__MPI_LD=\"$(mpicc -showme:libdirs 2>/dev/null | awk '{print $1}')\"; "
-            '__MPI_LIB="$(cd "$__MPI_LD" 2>/dev/null && dirname "$(readlink -f libmpi.so 2>/dev/null)" 2>/dev/null)"; '
+            '__MPI_LIB="$(cd "$__MPI_LD" 2>/dev/null && '
+            'dirname "$(readlink -f libmpi.so 2>/dev/null)" 2>/dev/null)"; '
             '[ -e "$__MPI_LIB/libmpi.so.40" ] || '
             '__MPI_LIB="$(dirname "$(dirname "$(command -v mpicc 2>/dev/null)")" 2>/dev/null)/lib"; '
         )
-        if module_load_cmd:
-            # Container mode emits nothing: the in-container loader ignores host LD_LIBRARY_PATH
+        _container_mode = self._analysis.cfg_analysis.execution_environment == "container"
+        if _container_mode:
+            post_module_ld = ""
+        elif module_load_cmd:
+            # Module branch: the module MPI lib dir first, conda lib second.
             post_module_ld = (
-                ""
-                if _container_mode
-                else (
-                    f"{_mpi_derive}"
-                    'if [ -n "$(command -v mpicc 2>/dev/null)" ] && [ -e "$__MPI_LIB/libmpi.so.40" ]; then '
-                    'export LD_LIBRARY_PATH="$__MPI_LIB:${CONDA_PREFIX}/lib:${LD_LIBRARY_PATH}"; '
-                    'else export LD_LIBRARY_PATH="${CONDA_PREFIX}/lib:${LD_LIBRARY_PATH}"; fi; '
-                )
+                f"{_mpi_derive}"
+                'if [ -n "$(command -v mpicc 2>/dev/null)" ] && [ -e "$__MPI_LIB/libmpi.so.40" ]; then '
+                'export LD_LIBRARY_PATH="$__MPI_LIB:${CONDA_PREFIX}/lib:${LD_LIBRARY_PATH}"; '
+                'else export LD_LIBRARY_PATH="${CONDA_PREFIX}/lib:${LD_LIBRARY_PATH}"; fi; '
             )
         else:
-            # Local / no-module path — mirror the module branch's MPI-lib-first
-            # ordering for a system-mpic++-built triton.exe. Conda lib stays second
-            # (already first in the static ld_segments) so libstdc++ GLIBCXX_3.4.31
-            # still wins; system MPI wins for libmpi/libmpi_cxx. No-op when no mpicc.
+            # Local / no-module path: a triton.exe built with the system mpic++
+            # links the SYSTEM OpenMPI. The static ld_segments above prepend
+            # ${CONDA_PREFIX}/lib (needed for libstdc++ on HPC); on a local dev box
+            # that shadows the system libmpi while libmpi_cxx stays on system ->
+            # ABI split (ompi_mpi_errors_throw_exceptions undefined). Mirror the
+            # module branch's MPI-lib-first ordering so the system MPI dir precedes
+            # ${CONDA_PREFIX}/lib whenever a system mpicc resolves AND its real
+            # libmpi.so.40 dir is found; conda lib stays second so libstdc++ still
+            # wins. No-op when no mpicc / no real MPI dir (falls back to conda-first).
             post_module_ld = (
-                ""
-                if _container_mode
-                else (
-                    f"{_mpi_derive}"
-                    'if [ -n "$(command -v mpicc 2>/dev/null)" ] && [ -e "$__MPI_LIB/libmpi.so.40" ]; then '
-                    'export LD_LIBRARY_PATH="$__MPI_LIB:${LD_LIBRARY_PATH}"; fi; '
-                )
+                f"{_mpi_derive}"
+                'if [ -n "$(command -v mpicc 2>/dev/null)" ] && [ -e "$__MPI_LIB/libmpi.so.40" ]; then '
+                'export LD_LIBRARY_PATH="$__MPI_LIB:${LD_LIBRARY_PATH}"; fi; '
             )
         full_cmd = f"{env_export_str}; {module_load_cmd}{container_host_env_str}{post_module_ld}{launch_cmd_str}"
         cmd = [
@@ -2553,14 +1926,17 @@ class TRITONSWMM_run:
         # ----------------------------
         # Safety checks
         # ----------------------------
-        if run_mode in ("mpi", "hybrid") and n_mpi_procs < 1:  # type: ignore
-            raise ValueError("n_mpi_procs must be >= 1")
+        # The standalone (serial-only) form returned above its allocation guards in the base, so
+        # its compute-config safety checks never ran and must not start running now.
+        if not serial_only:
+            if run_mode in ("mpi", "hybrid") and n_mpi_procs < 1:  # type: ignore
+                raise ValueError("n_mpi_procs must be >= 1")
 
-        if run_mode in ("openmp", "hybrid") and n_omp_threads < 1:  # type: ignore
-            raise ValueError("n_omp_threads must be >= 1")
+            if run_mode in ("openmp", "hybrid") and n_omp_threads < 1:  # type: ignore
+                raise ValueError("n_omp_threads must be >= 1")
 
-        if run_mode == "gpu" and n_gpus < 1:  # type: ignore
-            raise ValueError("n_gpus must be >= 1")
+            if run_mode == "gpu" and n_gpus < 1:  # type: ignore
+                raise ValueError("n_gpus must be >= 1")
         return cmd, env, model_logfile, sim_start_reporting_tstep
 
     def _create_subprocess_sim_run_launcher(

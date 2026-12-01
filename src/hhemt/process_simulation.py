@@ -20,7 +20,7 @@ import os
 import sys
 import time
 import warnings
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Literal
 
@@ -28,7 +28,17 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-from hhemt.cf_conventions import apply_cf_attributes, stamp_timestep_coordinate, timeseries_variable_attrs
+from hhemt.adapters import _swmm_family, _triton_family, registry
+
+# The TRITON family's readers are DEFINED in ``adapters/_triton_family.py`` (DR-3) and
+# re-exported here, so a caller of this module -- and a test that patches one of these names
+# on it -- keeps the name it already had. The definition moved; the spelling did not.
+from hhemt.adapters._triton_family import (
+    CANONICAL_TRITON_VARS,
+    TRITON_RAW_VAR_BY_PREFIX,
+    load_triton_output_w_xarray,
+)
+from hhemt.cf_conventions import apply_cf_attributes, stamp_timestep_coordinate
 from hhemt.config.analysis import DEFAULT_FLOOD_VELOCITY_MIN_DEPTH_M, ClearRawValue
 from hhemt.exceptions import ProcessingError
 from hhemt.log import TRITONSWMM_model_log
@@ -41,6 +51,7 @@ from hhemt.swmm_output_parser import (
     return_system_time_series_results_from_outfile,
 )
 from hhemt.utils import (
+    CallTimeTable,
     _publish_flag_crash_safe,
     chapter_flag_for,
     chapter_store_for,
@@ -479,6 +490,69 @@ def require_coupled_swmm_binary_output(rpt_path: Path) -> Path:
     return out_path
 
 
+def _writes_triton(key: str) -> bool:
+    """Whether ``key`` names an adapter that reads a TRITON model.
+
+    A grammar-invalid or unregistered value is not an adapter at all, so it reads nothing.
+    This is what replaces every ``key in ("triton", "tritonswmm")`` in this module: the
+    question is the adapter's declaration (its descriptor's declared groups), not a list of
+    names written here (DR-3).
+    """
+    return registry.is_registered(key) and _triton_family.writes_triton_outputs(key)
+
+
+def _writes_swmm(key: str) -> bool:
+    """Whether ``key`` names an adapter that reads a SWMM model."""
+    return registry.is_registered(key) and _swmm_family.writes_swmm_outputs(key)
+
+
+def _is_coupled(key: str) -> bool:
+    """Whether ``key``'s adapter accepts both the SWMM network and the surface products.
+
+    ``Descriptor.is_coupled`` is DR-4's own derivation, so this is the seam's answer to
+    "does this model couple a surface solver to a drainage network?", not a comparison with
+    the one key that happens to couple today.
+    """
+    return registry.is_registered(key) and registry.descriptor(key).is_coupled
+
+
+def _timeseries_store_attrs() -> dict[tuple[str, str], str]:
+    """``(adapter key, store kind)`` -> the ``ScenarioPaths`` attribute holding that store.
+
+    Derived from the declarations, so the prune reads the same attribute names every other
+    reader does: a TRITON-reading adapter declares its gridded store, a SWMM-reading one its
+    node and link stores.
+    """
+    out: dict[tuple[str, str], str] = {}
+    for key in registry.keys():
+        # A key that DECLARED no family of a kind contributes no store for it, and is never
+        # routed into ``family_for`` (the seam's test double declares none and must not fail import).
+        if _triton_family.declares(key):
+            out[(key, "triton_gridded")] = _triton_family.family_for(key).series_attr
+        if _swmm_family.declares(key):
+            spec = _swmm_family.family_for(key)
+            out[(key, "swmm_node")] = spec.node_series_attr
+            out[(key, "swmm_link")] = spec.link_series_attr
+    return out
+
+
+def _timeseries_attrs_by_model() -> dict[str, tuple[str, ...]]:
+    """Every per-scenario time-series store hhemt writes, by adapter key.
+
+    The reclaim drop set: the paired complement of ``summary_paths``' summary attributes. It
+    is built from the adapters' own declarations -- a TRITON-reading adapter lists its stores
+    in ``_triton_family``, a SWMM-only one in ``_swmm_family`` -- so the set carries no key
+    written here, and an adapter that adds a store adds it beside its key (DR-3).
+    """
+    out: dict[str, tuple[str, ...]] = {}
+    for key in registry.keys():
+        if _triton_family.declares(key):
+            out[key] = _triton_family.family_for(key).series_attrs
+        elif _swmm_family.declares(key):
+            out[key] = _swmm_family.family_for(key).series_attrs
+    return out
+
+
 def _deferred_log_writes(method):
     """Run `method` inside `self.log.deferred_writes()` so every LogField.set() and
     add_sim_processing_entry() it performs collapses into ONE read-modify-write at exit.
@@ -513,7 +587,7 @@ class TRITONSWMM_sim_post_processing:
             self.log = model_log
             # Infer model type from log file name (log_triton.json -> "triton")
             log_name = model_log.logfile.stem  # "log_triton"
-            self._current_model_type: Literal["triton", "tritonswmm", "swmm"] = log_name.split("_")[1]  # type: ignore
+            self._current_model_type: str = log_name.split("_")[1]  # type: ignore
         else:
             # Default to the first enabled model log; write methods will switch to the
             # requested model_type explicitly.
@@ -522,13 +596,23 @@ class TRITONSWMM_sim_post_processing:
             self._current_model_type = default_model
         self.scen_paths = self._scenario.scen_paths
 
-    def _set_active_model_log(self, model_type: Literal["triton", "tritonswmm", "swmm"]) -> None:
+    def _set_active_model_log(self, model_type: str) -> None:
         """Set self.log to the appropriate model-specific log for this operation."""
         self._current_model_type = model_type
         if self._model_log_override is not None:
             self.log = self._model_log_override
         else:
             self.log = self._scenario.get_log(model_type)
+
+    def _any_model_completed(self, enabled_models, reads) -> bool:
+        """Whether any enabled adapter whose outputs ``reads`` selects completed this run.
+
+        The base asked whether a NAMED model was enabled and had completed; the adaptation
+        rule is the same predicate read through the seam: "the adapters that read the TRITON
+        outputs" and "the adapters that read the SWMM outputs" are declarations, and a
+        completed run is the scenario's own per-model-completion read.
+        """
+        return any(reads(key) and self._scenario.model_run_completed(key) for key in enabled_models)
 
     def _validate_path(self, path: Path | None, path_name: str) -> Path:
         """
@@ -598,7 +682,7 @@ class TRITONSWMM_sim_post_processing:
         df_outputs,
         rds_dem,
         fname_out: Path,
-        model_type: Literal["tritonswmm", "triton"],
+        model_type: str,
         raw_out_type,
         comp_level: int,
         *,
@@ -865,7 +949,7 @@ class TRITONSWMM_sim_post_processing:
     def write_timeseries_outputs(
         self,
         which: Literal["TRITON", "SWMM", "both"] = "both",
-        model_type: Literal["triton", "tritonswmm", "swmm"] | None = None,
+        model_type: str | None = None,
         *,
         override_clear_raw: ClearRawValue | None = None,
         verbose: bool = False,
@@ -881,56 +965,36 @@ class TRITONSWMM_sim_post_processing:
         scen = self._scenario
         enabled_models = self._run.model_types_enabled
 
-        if which in {"TRITON", "both"}:
-            triton_done = ("triton" in enabled_models and self._scenario.model_run_completed("triton")) or (
-                "tritonswmm" in enabled_models and self._scenario.model_run_completed("tritonswmm")
+        # Each arm's precondition asks the ENABLED ADAPTERS that write that arm, through the
+        # seam, whether one of them completed -- never a list of names written here (DR-3).
+        if which in {"TRITON", "both"} and not self._any_model_completed(enabled_models, _writes_triton):
+            raise RuntimeError(
+                f"TRITON simulation not completed. Check model log files in {self._scenario.scen_paths.logs_dir}"
             )
-            if not triton_done:
-                raise RuntimeError(
-                    f"TRITON simulation not completed. Check model log files in {self._scenario.scen_paths.logs_dir}"
-                )
-        if which in {"SWMM", "both"}:
-            swmm_done = ("swmm" in enabled_models and self._scenario.model_run_completed("swmm")) or (
-                "tritonswmm" in enabled_models and self._scenario.model_run_completed("tritonswmm")
+        if which in {"SWMM", "both"} and not self._any_model_completed(enabled_models, _writes_swmm):
+            raise RuntimeError(
+                f"SWMM simulation not completed. Check model log files in {self._scenario.scen_paths.logs_dir}"
             )
-            if not swmm_done:
-                raise RuntimeError(
-                    f"SWMM simulation not completed. Check model log files in {self._scenario.scen_paths.logs_dir}"
-                )
         print(f"Processing run results for scenario {scen.event_iloc}", flush=True)
 
         # The coupling-diagnostics capture files are ingested FIRST, before any export that can reclaim raw output
         # and before the SWMM node store attaches the per-node path-3 account from the ingested store. A toggle that
-        # is on while its file is absent is refused here (rule 1 of the capture design), not later.
-        if model_type == "tritonswmm" and which in {"TRITON", "SWMM", "both"}:
+        # is on while its file is absent is refused here (rule 1 of the capture design), not later. Only a COUPLED
+        # adapter writes those captures, which is what its descriptor declares.
+        if _is_coupled(model_type) and which in {"TRITON", "SWMM", "both"}:
             self._export_coupling_diagnostics(comp_level=compression_level, verbose=verbose)
 
-        # Performance time series processing: model_type determines which performance files to process
-        # Performance files only exist for TRITON models (not SWMM-only)
-        if which in {"TRITON", "both"}:
-            if model_type == "tritonswmm":
-                # Processing coupled TRITON-SWMM performance
-                self._export_TRITONSWMM_performance_tseries(
-                    comp_level=compression_level,
-                    verbose=verbose,
-                )
-            elif model_type == "triton":
-                # Processing TRITON-only performance
-                self._export_TRITON_only_performance_tseries(
-                    comp_level=compression_level,
-                    verbose=verbose,
-                )
+        # Performance time series processing: only a TRITON-reading adapter writes these files.
+        if which in {"TRITON", "both"} and _writes_triton(model_type):
+            getattr(self, _triton_family.family_for(model_type).performance_method)(
+                comp_level=compression_level,
+                verbose=verbose,
+            )
 
-        # TRITON outputs processing: model_type determines which outputs to process
+        # TRITON outputs processing: the adapter declares which reader exports its raw outputs.
         if (which == "both") or (which == "TRITON"):
-            if model_type == "triton":
-                self._export_TRITON_only_outputs(
-                    override_clear_raw=override_clear_raw,
-                    verbose=verbose,
-                    comp_level=compression_level,
-                )
-            elif model_type == "tritonswmm":
-                self._export_TRITONSWMM_TRITON_outputs(
+            if _writes_triton(model_type):
+                getattr(self, _triton_family.family_for(model_type).export_method)(
                     override_clear_raw=override_clear_raw,
                     verbose=verbose,
                     comp_level=compression_level,
@@ -940,32 +1004,20 @@ class TRITONSWMM_sim_post_processing:
                 f"Processed TRITON outputs for scenario {scen.event_iloc}",
                 flush=True,
             )
-        # SWMM outputs processing: model_type determines which SWMM outputs to process
+        # SWMM outputs processing: one reader, and the adapter declares the stores it fills.
         if (which == "both") or (which == "SWMM"):
-            if model_type == "tritonswmm":
+            if _writes_swmm(model_type):
                 self._export_SWMM_outputs(
-                    model="tritonswmm",
+                    model=model_type,
                     override_clear_raw=override_clear_raw,
                     verbose=verbose,
                     comp_level=compression_level,
                 )
+                note = _swmm_family.family_for(model_type).output_note
                 print(
-                    f"Processed TRITON-SWMM SWMM outputs for scenario {scen.event_iloc}",
+                    f"Processed {note} outputs for scenario {scen.event_iloc}",
                     flush=True,
                 )
-            elif model_type == "swmm":
-                self._export_SWMM_outputs(
-                    model="swmm",
-                    override_clear_raw=override_clear_raw,
-                    verbose=verbose,
-                    comp_level=compression_level,
-                )
-                print(
-                    f"Processed SWMM-only outputs for scenario {scen.event_iloc}",
-                    flush=True,
-                )
-
-        return
 
     def _create_subprocess_timeseries_processing_launcher(
         self,
@@ -1495,7 +1547,7 @@ class TRITONSWMM_sim_post_processing:
         with xr.open_dataset(store, engine="h5netcdf") as ds:
             return all(name in ds.data_vars for name in OBSERVATION_SERIES_FILES)
 
-    def _export_observation_series(self, model_type: Literal["tritonswmm", "triton"], fname_out: Path) -> None:
+    def _export_observation_series(self, model_type: str, fname_out: Path) -> None:
         """Write this scenario's observation-point series into its gridded series store as three more variables.
 
         Applies only when the system config sets ``observation_points``. The text files TRITON wrote under
@@ -1520,7 +1572,7 @@ class TRITONSWMM_sim_post_processing:
         from hhemt.triton_cfg import observation_cell, parse_observation_points
         from hhemt.utils import append_zarr, deferred_consolidation
 
-        out_dir = self.scen_paths.out_triton if model_type == "triton" else self.scen_paths.out_tritonswmm
+        out_dir = getattr(self.scen_paths, _triton_family.family_for(model_type).raw_out_dir_attr)
         series_dir = Path(out_dir) / OBSERVATION_SERIES_DIR if out_dir is not None else None
         if series_dir is None or not series_dir.is_dir():
             raise ProcessingError(
@@ -1729,17 +1781,15 @@ class TRITONSWMM_sim_post_processing:
         """
         enabled_models = self._run.model_types_enabled
 
-        # Process TRITON-only model outputs
-        if "triton" in enabled_models:
-            self._export_TRITON_only_outputs(
-                override_clear_raw=override_clear_raw,
-                verbose=verbose,
-                comp_level=comp_level,
-            )
-
-        # Process TRITON-SWMM coupled model TRITON outputs
-        if "tritonswmm" in enabled_models:
-            self._export_TRITONSWMM_TRITON_outputs(
+        # One pass per ENABLED TRITON-reading adapter, in registration order, each driving the
+        # reader its own declaration names (DR-3).
+        readers = [
+            _triton_family.family_for(key).export_method
+            for key in registry.keys()
+            if key in enabled_models and _writes_triton(key)
+        ]
+        for reader in readers:
+            getattr(self, reader)(
                 override_clear_raw=override_clear_raw,
                 verbose=verbose,
                 comp_level=comp_level,
@@ -1748,7 +1798,7 @@ class TRITONSWMM_sim_post_processing:
     @_deferred_log_writes
     def _export_SWMM_outputs(
         self,
-        model: Literal["swmm", "tritonswmm"],
+        model: str,
         *,
         override_clear_raw: ClearRawValue | None = None,
         verbose: bool = False,
@@ -1756,51 +1806,37 @@ class TRITONSWMM_sim_post_processing:
     ):
         resolved_clear_raw = self._resolve_clear_raw(override_clear_raw)
         start_time = time.time()
-        if model == "tritonswmm":
-            f_out_nodes = self._validate_path(
-                self.scen_paths.output_tritonswmm_node_time_series,
-                "output_tritonswmm_node_time_series",
-            )
-            f_out_links = self._validate_path(
-                self.scen_paths.output_tritonswmm_link_time_series,
-                "output_tritonswmm_link_time_series",
-            )
-
-            f_inp = self.scen_paths.swmm_hydraulics_inp
-            if self.scen_paths.swmm_hydraulics_rpt is None:
+        # What this adapter reads and writes is its SWMM-family declaration (DR-3): the four
+        # stores, the model file, the report and the binary output. The two arms the base
+        # spelled are one shape, so nothing here compares the key.
+        spec = _swmm_family.family_for(model)
+        f_out_nodes = self._validate_path(getattr(self.scen_paths, spec.node_series_attr), spec.node_series_attr)
+        f_out_links = self._validate_path(getattr(self.scen_paths, spec.link_series_attr), spec.link_series_attr)
+        f_inp = getattr(self.scen_paths, spec.inp_attr)
+        if spec.binary_attr is None:
+            rpt_path = getattr(self.scen_paths, spec.rpt_attr)
+            if rpt_path is None:
                 raise FileNotFoundError(
                     "Cannot find SWMM output file from TRITON-SWMM coupled run in "
-                    f"{self.scen_paths.swmm_hydraulics_rpt}. "
+                    f"{rpt_path}. "
                     "Ensure the TRITON-SWMM simulation completed successfully."
                 )
             # The coupled series are read from the binary output the solver writes beside the report (same stem,
             # `.out`); the report supplies the summary tables only. Refused HERE, before any store is written.
-            swmm_timeseries_result_file = require_coupled_swmm_binary_output(self.scen_paths.swmm_hydraulics_rpt)
-        else:  # model == "swmm" (standalone SWMM)
-            f_out_nodes = self._validate_path(
-                self.scen_paths.output_swmm_only_node_time_series,
-                "output_swmm_only_node_time_series",
-            )
-            f_out_links = self._validate_path(
-                self.scen_paths.output_swmm_only_link_time_series,
-                "output_swmm_only_link_time_series",
-            )
-
-            f_inp = self.scen_paths.swmm_full_inp
-            swmm_timeseries_result_file = self.scen_paths.swmm_full_out_file
+            swmm_timeseries_result_file = require_coupled_swmm_binary_output(rpt_path)
+        else:
+            swmm_timeseries_result_file = getattr(self.scen_paths, spec.binary_attr)
 
         nodes_already_written = self._swmm_node_outputs_processed(model)
         links_already_written = self._swmm_link_outputs_processed(model)
-        # The standalone SWMM model also stores its six system series (flood and water-balance quantities, D19). The
-        # coupled model writes no such store, so for it the system arm counts as written.
+        # The standalone SWMM model also stores its six system series (flood and water-balance quantities, D19). A
+        # model that declares no system store writes none, so for it the system arm counts as written.
         f_out_system = (
-            self._validate_path(
-                self.scen_paths.output_swmm_only_system_time_series, "output_swmm_only_system_time_series"
-            )
-            if model == "swmm"
+            self._validate_path(getattr(self.scen_paths, spec.system_series_attr), spec.system_series_attr)
+            if spec.system_series_attr is not None
             else None
         )
-        system_already_written = model != "swmm" or self._swmm_system_outputs_processed()
+        system_already_written = f_out_system is None or self._swmm_system_outputs_processed()
 
         if nodes_already_written and links_already_written and system_already_written:
             if verbose:
@@ -1814,7 +1850,7 @@ class TRITONSWMM_sim_post_processing:
             swmm_timeseries_result_file,
             family=model,
         )
-        if model == "tritonswmm" and "pollutant" in ds_nodes.dims:
+        if _is_coupled(model) and "pollutant" in ds_nodes.dims:
             # Identical text for every event, so it survives consolidation's drop_conflicts rule.
             ds_nodes.attrs["swmm_quality_limitation"] = SWMM_QUALITY_LIMITATION
             ds_links.attrs["swmm_quality_limitation"] = SWMM_QUALITY_LIMITATION
@@ -1822,10 +1858,10 @@ class TRITONSWMM_sim_post_processing:
             # S6 (links) as SWMM printed them, and the timeseries consolidation publishes them.
             ds_nodes = self._apply_quality_stats_rule(ds_nodes, model)
             ds_links = self._apply_quality_stats_rule(ds_links, model)
-        if model == "tritonswmm" and not nodes_already_written:
+        if _is_coupled(model) and not nodes_already_written:
             ds_nodes = self._attach_coupling_outputs(ds_nodes, f_inp)
-        node_mode = "tritonswmm_swmm_node" if model == "tritonswmm" else "swmm_only_node"
-        link_mode = "tritonswmm_swmm_link" if model == "tritonswmm" else "swmm_only_link"
+        node_mode = spec.node_mode
+        link_mode = spec.link_mode
         # WRITE NODES
         if nodes_already_written:
             if verbose:
@@ -2059,15 +2095,13 @@ class TRITONSWMM_sim_post_processing:
         field = getattr(self.log, f"consolidated_{kind}_timeseries_cleared", None)
         return bool(field is not None and field.get())
 
-    def _swmm_link_outputs_processed(self, model: Literal["swmm", "tritonswmm"]) -> bool:
+    def _swmm_link_outputs_processed(self, model: str) -> bool:
         if self._consolidated_timeseries_cleared("link"):
             # Cleared on purpose, after its slice was verified in the `timeseries` branch of analysis_datatree.zarr:
             # processed, never re-derived. Read for every family: the log is the model's own.
             return True
-        if model == "tritonswmm":
-            swmm_links = self._already_written(self.scen_paths.output_tritonswmm_link_time_series)
-        else:
-            swmm_links = self._already_written(self.scen_paths.output_swmm_only_link_time_series)
+        attr = _swmm_family.family_for(model).link_series_attr
+        swmm_links = self._already_written(getattr(self.scen_paths, attr))
         # With model-specific logs, just set the single field
         if self.log.SWMM_link_timeseries_written is not None:
             self.log.SWMM_link_timeseries_written.set(swmm_links)
@@ -2083,20 +2117,18 @@ class TRITONSWMM_sim_post_processing:
             return True
         return self._already_written(self.scen_paths.output_swmm_only_system_time_series)
 
-    def _swmm_node_outputs_processed(self, model: Literal["swmm", "tritonswmm"]) -> bool:
+    def _swmm_node_outputs_processed(self, model: str) -> bool:
         if self._consolidated_timeseries_cleared("node"):
             return True
-        if model == "tritonswmm":
-            swmm_nodes = self._already_written(self.scen_paths.output_tritonswmm_node_time_series)
-        else:
-            swmm_nodes = self._already_written(self.scen_paths.output_swmm_only_node_time_series)
+        attr = _swmm_family.family_for(model).node_series_attr
+        swmm_nodes = self._already_written(getattr(self.scen_paths, attr))
         # With model-specific logs, just set the single field
         if self.log.SWMM_node_timeseries_written is not None:
             self.log.SWMM_node_timeseries_written.set(swmm_nodes)
         return swmm_nodes
 
     @_deferred_log_writes
-    def _clear_raw_outputs(self, model_type: Literal["tritonswmm", "triton", "swmm"]) -> None:
+    def _clear_raw_outputs(self, model_type: str) -> None:
         """Delete raw model outputs for the named model type.
 
         Semantics:
@@ -2147,12 +2179,10 @@ class TRITONSWMM_sim_post_processing:
 
         from hhemt.du_sentinels import delete_and_account
 
-        _OUT_DIR_BY_MODEL = {
-            "tritonswmm": self.scen_paths.out_tritonswmm,
-            "triton": self.scen_paths.out_triton,
-        }
-        if model_type in _OUT_DIR_BY_MODEL:
-            out_dir = _OUT_DIR_BY_MODEL[model_type]
+        if _writes_triton(model_type):
+            # Every adapter that reads a TRITON model writes its raw output under the directory
+            # its family declares; the coupled one additionally holds SWMM's side-files.
+            out_dir = getattr(self.scen_paths, _triton_family.family_for(model_type).raw_out_dir_attr)
             if out_dir is None or not out_dir.exists():
                 return
             _targets = [c for c in out_dir.iterdir() if c.is_dir() and c.name in _CLEAR_RAW_DELETE_SUBDIRS]
@@ -2160,26 +2190,26 @@ class TRITONSWMM_sim_post_processing:
             # Reclaim the coupled-SWMM exchange-replay side-file: it is dead weight
             # once the FINAL allocation is done (this method is guarded against a
             # mid-multi-allocation invocation above) and grows unbounded in sim length if
-            # retained. tritonswmm only — a triton-only tree has no swmm/ subtree.
+            # retained. Coupled adapters only — a surface-only tree has no swmm/ subtree.
             # While the exchange flux is configured, the side-file is the only source of
             # `coupling_exchange_flow` and is read when the SWMM node store is written; `write_timeseries_outputs`
             # runs the TRITON export (which calls this method) BEFORE the SWMM export, so reclaiming here would
             # delete it unread. The call that ends `_export_SWMM_outputs` reclaims it once the store exists.
-            if model_type == "tritonswmm" and not (
-                self._coupling_exchange_flow_on() and not self._swmm_node_outputs_processed("tritonswmm")
+            if _is_coupled(model_type) and not (
+                self._coupling_exchange_flow_on() and not self._swmm_node_outputs_processed(model_type)
             ):
                 self._reclaim_exchange_replay_sidefiles()
             # Per-model log bookkeeping: model logs carry both
-            # raw_TRITON_outputs_cleared and raw_SWMM_outputs_cleared (for the
-            # coupled tritonswmm case). The cleanup has
+            # raw_TRITON_outputs_cleared and raw_SWMM_outputs_cleared (for the coupled case). The cleanup has
             # "completed per design" once it returns, even when the design
-            # intentionally preserves swmm/ + hydraulics.rpt under tritonswmm.
+            # intentionally preserves swmm/ + hydraulics.rpt under the coupled model.
             if getattr(self.log, "raw_TRITON_outputs_cleared", None):
                 self.log.raw_TRITON_outputs_cleared.set(True)
-            if model_type == "tritonswmm" and getattr(self.log, "raw_SWMM_outputs_cleared", None):
+            if _is_coupled(model_type) and getattr(self.log, "raw_SWMM_outputs_cleared", None):
                 self.log.raw_SWMM_outputs_cleared.set(True)
-        elif model_type == "swmm":
-            out_file = self.scen_paths.swmm_full_out_file
+        elif _writes_swmm(model_type):
+            spec = _swmm_family.family_for(model_type)
+            out_file = getattr(self.scen_paths, spec.binary_attr) if spec.binary_attr is not None else None
             if out_file is not None and Path(out_file).exists():
                 delete_and_account([Path(out_file)], scope_dir=self.scen_paths.sim_folder, scope="scenario")
             if getattr(self.log, "raw_SWMM_outputs_cleared", None):
@@ -2665,7 +2695,7 @@ class TRITONSWMM_sim_post_processing:
     @staticmethod
     def _should_clear_raw_for_model(
         resolved_clear_raw: ClearRawValue,
-        model_type: Literal["tritonswmm", "triton", "swmm"],
+        model_type: str,
     ) -> bool:
         """Decide whether ``_clear_raw_outputs(model_type)`` should fire."""
         if resolved_clear_raw == "none":
@@ -2684,7 +2714,7 @@ class TRITONSWMM_sim_post_processing:
     def write_summary_outputs(
         self,
         which: Literal["TRITON", "SWMM", "both"] = "both",
-        model_type: Literal["triton", "tritonswmm", "swmm"] | None = None,
+        model_type: str | None = None,
         *,
         verbose: bool = False,
         compression_level: int = 5,
@@ -2713,80 +2743,48 @@ class TRITONSWMM_sim_post_processing:
             )
         self._set_active_model_log(model_type)
 
-        # Performance summaries: use model_type to determine which to create
-        if (which == "TRITON" or which == "both") and model_type is not None:
-            if model_type == "tritonswmm":
-                perf_tseries_path = self.scen_paths.output_tritonswmm_performance_timeseries
-                if perf_tseries_path is not None and perf_tseries_path.exists():
-                    self._export_TRITONSWMM_performance_summary(
-                        verbose=verbose,
-                        compression_level=compression_level,
-                    )
-            elif model_type == "triton":
-                triton_perf_tseries_path = self.scen_paths.output_triton_only_performance_timeseries
-                if triton_perf_tseries_path is not None and triton_perf_tseries_path.exists():
-                    self._export_TRITON_only_performance_summary(
-                        verbose=verbose,
-                        compression_level=compression_level,
-                    )
+        # Performance summaries: only a TRITON-reading adapter writes performance files, and
+        # it declares the store and the reader that summarizes them.
+        if (which == "TRITON" or which == "both") and _writes_triton(model_type):
+            triton_fam = _triton_family.family_for(model_type)
+            perf_tseries_path = (
+                getattr(self.scen_paths, triton_fam.performance_attr) if triton_fam.performance_attr else None
+            )
+            if perf_tseries_path is not None and perf_tseries_path.exists():
+                getattr(self, triton_fam.performance_summary_method)(
+                    verbose=verbose,
+                    compression_level=compression_level,
+                )
 
         if (which == "both") or (which == "TRITON"):
-            # Create TRITON summary for the specified model type
-            if model_type == "triton":
+            # Create the TRITON summary this model writes.
+            if _writes_triton(model_type):
                 self._export_TRITON_summary(
-                    model_type="triton",
+                    model_type=model_type,
                     verbose=verbose,
                     comp_level=compression_level,
                 )
                 if verbose:
                     print(
-                        f"Created TRITON-only summary for scenario {scen.event_iloc}",
+                        f"Created {_triton_family.family_for(model_type).summary_note} summary "
+                        f"for scenario {scen.event_iloc}",
                         flush=True,
                     )
-            elif model_type == "tritonswmm":
-                self._export_TRITON_summary(
-                    model_type="tritonswmm",
-                    verbose=verbose,
-                    comp_level=compression_level,
-                )
-                if verbose:
-                    print(
-                        f"Created TRITON-SWMM TRITON summary for scenario {scen.event_iloc}",
-                        flush=True,
-                    )
-            elif model_type is None:
-                raise ValueError(
-                    "model_type parameter is required for TRITON summary generation. Must be 'triton' or 'tritonswmm'."
-                )
 
         if (which == "both") or (which == "SWMM"):
-            # Create SWMM summaries for the specified model type
-            if model_type == "tritonswmm":
+            # Create the SWMM summaries this model writes.
+            if _writes_swmm(model_type):
                 self._export_SWMM_summaries(
-                    model_type="tritonswmm",
+                    model_type=model_type,
                     verbose=verbose,
                     comp_level=compression_level,
                 )
                 if verbose:
+                    note = _swmm_family.family_for(model_type).summary_note
                     print(
-                        f"Created TRITON-SWMM SWMM summaries for scenario {scen.event_iloc}",
+                        f"Created {note} summaries for scenario {scen.event_iloc}",
                         flush=True,
                     )
-            elif model_type == "swmm":
-                self._export_SWMM_summaries(
-                    model_type="swmm",
-                    verbose=verbose,
-                    comp_level=compression_level,
-                )
-                if verbose:
-                    print(
-                        f"Created SWMM-only summaries for scenario {scen.event_iloc}",
-                        flush=True,
-                    )
-            elif model_type is None:
-                raise ValueError(
-                    "model_type parameter is required for SWMM summary generation. Must be 'tritonswmm' or 'swmm'."
-                )
 
         # A per-scenario summary store was just (re)written, so the record that the model's summary stores were cleared
         # no longer describes the stems whose store is back: the next consolidation reads the new store, rewrites that
@@ -2815,16 +2813,10 @@ class TRITONSWMM_sim_post_processing:
 
         return
 
-    # (model_type, kind) -> the ScenarioPaths attribute of that kind's per-scenario time-series store.
-    _TIMESERIES_STORE_ATTR: dict[tuple[str, str], str] = {
-        ("tritonswmm", "swmm_node"): "output_tritonswmm_node_time_series",
-        ("tritonswmm", "swmm_link"): "output_tritonswmm_link_time_series",
-        ("tritonswmm", "triton_gridded"): "output_tritonswmm_triton_timeseries",
-        ("swmm", "swmm_node"): "output_swmm_only_node_time_series",
-        ("swmm", "swmm_link"): "output_swmm_only_link_time_series",
-        ("triton", "triton_gridded"): "output_triton_only_timeseries",
-    }
-    _FAMILY_OF_MODEL = {"tritonswmm": "tritonswmm", "swmm": "swmm_only", "triton": "triton_only"}
+    # (model_type, kind) -> the ScenarioPaths attribute of that kind's per-scenario time-series
+    # store, derived from the adapters' declarations (DR-3). A TRITON-reading adapter declares
+    # its gridded store; a SWMM-reading one declares its node and link stores.
+    _TIMESERIES_STORE_ATTR: Mapping[tuple[str, str], str] = CallTimeTable(_timeseries_store_attrs)
 
     def _prune_timeseries_stores(self, model_type: str, which: str) -> None:
         """Delete the unkept time-series variables from this scenario's stores, once their summaries exist.
@@ -2840,11 +2832,11 @@ class TRITONSWMM_sim_post_processing:
         if cfg is None:
             return
         kinds = []
-        if which in ("TRITON", "both") and model_type in ("triton", "tritonswmm"):
+        if which in ("TRITON", "both") and _writes_triton(model_type):
             kinds.append("triton_gridded")
-        if which in ("SWMM", "both") and model_type in ("tritonswmm", "swmm"):
+        if which in ("SWMM", "both") and _writes_swmm(model_type):
             kinds.extend(["swmm_node", "swmm_link"])
-        family = self._FAMILY_OF_MODEL[model_type]
+        family = registry.family_for(model_type)
         for kind in kinds:
             value = keep_setting(cfg, kind)
             if (
@@ -2887,7 +2879,7 @@ class TRITONSWMM_sim_post_processing:
     @_deferred_log_writes
     def _export_TRITON_summary(
         self,
-        model_type: Literal["triton", "tritonswmm"] = "tritonswmm",
+        model_type: str = "tritonswmm",
         *,
         verbose: bool = False,
         comp_level: int = 5,
@@ -2897,18 +2889,15 @@ class TRITONSWMM_sim_post_processing:
 
         Parameters
         ----------
-        model_type : Literal["triton", "tritonswmm"]
-            Which model's TRITON outputs to summarize
+        model_type : str
+            Which registered adapter's TRITON outputs to summarize; its ``_triton_family``
+            declaration names the series store, the summary store and the write mode.
         """
-        # Get paths based on model type
-        if model_type == "triton":
-            timeseries_path = self.scen_paths.output_triton_only_timeseries
-            summary_path = self.scen_paths.output_triton_only_summary
-            path_name = "output_triton_only_summary"
-        else:  # tritonswmm
-            timeseries_path = self.scen_paths.output_tritonswmm_triton_timeseries
-            summary_path = self.scen_paths.output_tritonswmm_triton_summary
-            path_name = "output_tritonswmm_triton_summary"
+        # What this adapter writes is its declaration, not a branch on its name (DR-3).
+        _triton_spec = _triton_family.family_for(model_type)
+        timeseries_path = getattr(self.scen_paths, _triton_spec.series_attr)
+        summary_path = getattr(self.scen_paths, _triton_spec.summary_attr)
+        path_name = _triton_spec.summary_path_name
 
         fname_out = self._validate_path(summary_path, path_name)
 
@@ -2944,7 +2933,7 @@ class TRITONSWMM_sim_post_processing:
         # arrives here with the timeseries absent.
         if self._consolidated_timeseries_cleared("triton"):
             if timeseries_path is None or not timeseries_path.exists():
-                family = "tritonswmm" if model_type == "tritonswmm" else "triton_only"
+                family = registry.family_for(model_type)
                 raise ProcessingError(
                     "create the TRITON summary",
                     timeseries_path,
@@ -2983,7 +2972,7 @@ class TRITONSWMM_sim_post_processing:
         )
 
         # Write
-        triton_mode = "triton_only" if model_type == "triton" else "tritonswmm_triton"
+        triton_mode = _triton_spec.mode
         self._write_output(ds_summary, fname_out, comp_level, verbose, mode=triton_mode)
         elapsed_s = time.time() - start_time
         self.log.add_sim_processing_entry(fname_out, get_file_size_MiB(fname_out), elapsed_s, True)
@@ -2992,7 +2981,7 @@ class TRITONSWMM_sim_post_processing:
             self.log.TRITON_summary_written.set(True)
         return
 
-    def _quality_stats_status(self, model_type: Literal["swmm", "tritonswmm"]) -> str:
+    def _quality_stats_status(self, model_type: str) -> str:
         """Why this event's water-quality statistics are or are not trustworthy, as the status text.
 
         A coupled run that resumed from a SNAPSHOT at a build whose snapshot excludes SWMM's node and
@@ -3012,7 +3001,7 @@ class TRITONSWMM_sim_post_processing:
         from hhemt.run_simulation import model_logfile_for
         from hhemt.scenario import coupled_build_sha, snapshot_carries_quality_state
 
-        if model_type != "tritonswmm":
+        if not _is_coupled(model_type):
             return QUALITY_STATS_COMPUTED
         carried = snapshot_carries_quality_state(
             coupled_build_sha(
@@ -3050,7 +3039,7 @@ class TRITONSWMM_sim_post_processing:
         in ``_QUALITY_STATS_VARIABLES`` and the quality-continuity and runoff-quality tables become
         NaN; the concentration time series and the outfall volume (a hydraulic quantity) are kept.
         """
-        if model_type != "tritonswmm" or "pollutant" not in ds.dims:
+        if not _is_coupled(model_type) or "pollutant" not in ds.dims:
             return ds
         status = self._quality_stats_status(model_type)
         if status == QUALITY_STATS_WITHHELD:
@@ -3064,7 +3053,7 @@ class TRITONSWMM_sim_post_processing:
     @_deferred_log_writes
     def _export_SWMM_summaries(
         self,
-        model_type: Literal["swmm", "tritonswmm"] = "tritonswmm",
+        model_type: str = "tritonswmm",
         *,
         verbose: bool = False,
         comp_level: int = 5,
@@ -3074,26 +3063,20 @@ class TRITONSWMM_sim_post_processing:
 
         Parameters
         ----------
-        model_type : Literal["swmm", "tritonswmm"]
-            Which model's SWMM outputs to summarize
+        model_type : str
+            Which registered adapter's SWMM outputs to summarize; its ``_swmm_family``
+            declaration names the two series stores, the two summary stores and the modes.
         """
         start_time = time.time()
 
-        # Get paths based on model type
-        if model_type == "swmm":
-            node_timeseries_path = self.scen_paths.output_swmm_only_node_time_series
-            link_timeseries_path = self.scen_paths.output_swmm_only_link_time_series
-            node_summary_path = self.scen_paths.output_swmm_only_node_summary
-            link_summary_path = self.scen_paths.output_swmm_only_link_summary
-            node_path_name = "output_swmm_only_node_summary"
-            link_path_name = "output_swmm_only_link_summary"
-        else:  # tritonswmm
-            node_timeseries_path = self.scen_paths.output_tritonswmm_node_time_series
-            link_timeseries_path = self.scen_paths.output_tritonswmm_link_time_series
-            node_summary_path = self.scen_paths.output_tritonswmm_node_summary
-            link_summary_path = self.scen_paths.output_tritonswmm_link_summary
-            node_path_name = "output_tritonswmm_node_summary"
-            link_path_name = "output_tritonswmm_link_summary"
+        # What this adapter writes is its declaration, not a branch on its name (DR-3).
+        _swmm_spec = _swmm_family.family_for(model_type)
+        node_timeseries_path = getattr(self.scen_paths, _swmm_spec.node_series_attr)
+        link_timeseries_path = getattr(self.scen_paths, _swmm_spec.link_series_attr)
+        node_summary_path = getattr(self.scen_paths, _swmm_spec.node_summary_attr)
+        link_summary_path = getattr(self.scen_paths, _swmm_spec.link_summary_attr)
+        node_path_name = _swmm_spec.node_summary_attr
+        link_path_name = _swmm_spec.link_summary_attr
 
         f_out_nodes = self._validate_path(node_summary_path, node_path_name)
         f_out_links = self._validate_path(link_summary_path, link_path_name)
@@ -3131,7 +3114,11 @@ class TRITONSWMM_sim_post_processing:
         # Both checks (node and link) MUST sit below the already-written early-return, or
         # a re-fire on a post-processing-reclaimed scenario raises on an input the
         # function no longer needs.
-        system_timeseries_path = self.scen_paths.output_swmm_only_system_time_series if model_type == "swmm" else None
+        system_timeseries_path = (
+            getattr(self.scen_paths, _swmm_spec.system_series_attr)
+            if _swmm_spec.system_series_attr is not None
+            else None
+        )
         if (
             self._consolidated_timeseries_cleared("node")
             or self._consolidated_timeseries_cleared("link")
@@ -3174,8 +3161,8 @@ class TRITONSWMM_sim_post_processing:
         ds_nodes_full = self._open(node_timeseries_path)
         ds_links_full = self._open(link_timeseries_path)
 
-        node_mode = "swmm_only_node" if model_type == "swmm" else "tritonswmm_swmm_node"
-        link_mode = "swmm_only_link" if model_type == "swmm" else "tritonswmm_swmm_link"
+        node_mode = _swmm_spec.node_mode
+        link_mode = _swmm_spec.link_mode
         # Summarize nodes
         if not nodes_already_written:
             ds_nodes_summary = summarize_swmm_simulation_results(ds_nodes_full, self._scenario.event_iloc)
@@ -3218,33 +3205,15 @@ class TRITONSWMM_sim_post_processing:
 
         return
 
-    # Paired complement of summary_paths._SUMMARY_STEMS_BY_MODEL. ScenarioPaths declares
-    # eight *_summary attrs and eight matching *_timeseries / *_time_series siblings --
-    # one per (model, artifact family) -- and this HAND-MAINTAINED table lists the
-    # timeseries half, which is the reclaim drop set. It is not derived from the
-    # canonical table: a ninth summary family added there alone is simply not reclaimed
-    # until it is added here too (the safe direction -- the artifact is retained). The
-    # guards in tests/test_synth_remove_after_processing.py compare this table with the
-    # guard's own copy, not with the canonical table.
-    _TIMESERIES_ATTRS_BY_MODEL: dict[str, tuple[str, ...]] = {
-        "tritonswmm": (
-            "output_tritonswmm_triton_timeseries",
-            "output_tritonswmm_node_time_series",
-            "output_tritonswmm_link_time_series",
-            "output_tritonswmm_performance_timeseries",
-        ),
-        "triton": (
-            "output_triton_only_timeseries",
-            "output_triton_only_performance_timeseries",
-        ),
-        "swmm": (
-            "output_swmm_only_node_time_series",
-            "output_swmm_only_link_time_series",
-            # The system series store has no summary store of its own: its reductions are the `system_*` variables
-            # of the node summary, so this model holds three series stores against two summary stores.
-            "output_swmm_only_system_time_series",
-        ),
-    }
+    # Paired complement of summary_paths._SUMMARY_STEMS_BY_MODEL, DERIVED from the adapters'
+    # declarations (DR-3) rather than restated here. ScenarioPaths declares eight *_summary
+    # attrs and eight matching *_timeseries / *_time_series siblings -- one per (model,
+    # artifact family) -- and each adapter lists the timeseries half of its own in
+    # ``_triton_family`` (TRITON readers) or ``_swmm_family`` (SWMM-only readers), so a model
+    # that adds a store adds it beside its key and this table follows. A both-family adapter
+    # (tritonswmm) lists every store in its TritonFamily declaration, which is the table it
+    # is read from.
+    _TIMESERIES_ATTRS_BY_MODEL: Mapping[str, tuple[str, ...]] = CallTimeTable(_timeseries_attrs_by_model)
 
     @staticmethod
     def _attr_is_swmm_side(attr: str) -> bool:
@@ -3276,7 +3245,7 @@ class TRITONSWMM_sim_post_processing:
 
     @staticmethod
     def _timeseries_drop_names(
-        model_type: Literal["tritonswmm", "triton", "swmm"],
+        model_type: str,
         *,
         which: Literal["TRITON", "SWMM", "both"] = "both",
     ) -> tuple[str, ...]:
@@ -3296,7 +3265,7 @@ class TRITONSWMM_sim_post_processing:
 
     @staticmethod
     def _reclaim_attrs(
-        model_type: Literal["tritonswmm", "triton", "swmm"],
+        model_type: str,
         *,
         policy,
         consolidation_on: bool,
@@ -3329,7 +3298,7 @@ class TRITONSWMM_sim_post_processing:
 
     def _reclaim_paths(
         self,
-        model_type: Literal["tritonswmm", "triton", "swmm"],
+        model_type: str,
         *,
         policy,
         consolidation_on: bool,
@@ -3354,8 +3323,8 @@ class TRITONSWMM_sim_post_processing:
                 continue
             klass = "timeseries_swmm" if self._attr_is_swmm_side(attr) else "timeseries_triton"
             out.append((klass, Path(p)))
-        if model_type == "tritonswmm" and "raw_swmm_binaries" in self._reclaim_classes(policy):
-            out_dir = self.scen_paths.out_tritonswmm
+        if _is_coupled(model_type) and "raw_swmm_binaries" in self._reclaim_classes(policy):
+            out_dir = getattr(self.scen_paths, _triton_family.family_for(model_type).raw_out_dir_attr)
             if out_dir is not None and out_dir.exists():
                 for p in sorted(out_dir.glob("**/swmm/*")):
                     if p.is_file() and p.suffix in _RECLAIM_COUPLED_SWMM_SUFFIXES:
@@ -3558,7 +3527,7 @@ class TRITONSWMM_sim_post_processing:
     def remove_after_processing(
         self,
         *,
-        model_type: Literal["tritonswmm", "triton", "swmm"],
+        model_type: str,
         which: Literal["TRITON", "SWMM", "both"] = "both",
         verbose: bool = False,
     ) -> None:
@@ -3680,8 +3649,8 @@ class TRITONSWMM_sim_post_processing:
         # completion signal. It is also tritonswmm-only: no other model writes
         # out_tritonswmm/swmm/hydraulics.rpt.
         truncated_rpt = False
-        if "coupled_rpt" in classes and model_type == "tritonswmm":
-            rpt = self.scen_paths.swmm_hydraulics_rpt
+        if "coupled_rpt" in classes and _is_coupled(model_type):
+            rpt = getattr(self.scen_paths, _swmm_family.family_for(model_type).rpt_attr)
             if rpt is not None and rpt.exists():
                 truncated_rpt = self._truncate_coupled_rpt(rpt, verbose)
 
@@ -4551,27 +4520,6 @@ def parse_performance_file(filepath):
     return df_ranks, s_average
 
 
-#: Raw-file glob PREFIX -> canonical variable name, in the order return_fpath_wlevels
-#: builds the four per-variable Series. This is the single definition of that mapping:
-#: `return_fpath_wlevels` iterates it to build the frame and `triton_raw_frame_or_raise`
-#: inverts it to name a short variable by its PREFIX in the ragged message, so the two
-#: cannot disagree about which name goes with which file.
-#: IT LIVES HERE AND NOT IN eda/raw_byte_identity.py, and the direction is the reason:
-#: that module imports FROM this one (`from hhemt.process_simulation import ...`), and this
-#: module imports nothing from `hhemt.eda` -- measured, 0 occurrences -- so defining it
-#: there and importing it here would invert the dependency and cycle.
-TRITON_RAW_VAR_BY_PREFIX: dict[str, str] = {
-    "MH": "max_flood_depth",
-    "H": "flood_depth",
-    "QX": "unit_discharge_x",
-    "QY": "unit_discharge_y",
-}
-
-#: The four canonical variable names, in frame-column order. The required set for the
-#: processing path: `triton_raw_frame_or_raise` refuses a frame missing any of them.
-CANONICAL_TRITON_VARS: tuple[str, ...] = tuple(TRITON_RAW_VAR_BY_PREFIX.values())
-
-
 def return_filelist_by_tstep(fldr_out_triton: Path, fpattern_prefix, min_per_tstep, varname):
     lst_f_out = list(fldr_out_triton.glob(f"{fpattern_prefix}*"))
     if len(lst_f_out) == 0:
@@ -4808,74 +4756,6 @@ def publish_chapters_to_netcdf(chapters: Path, fname_out, *, scenario_dir: Path,
     from hhemt.du_sentinels import delete_and_account
 
     delete_and_account([chapters], scope_dir=scenario_dir, scope="scenario")
-
-
-def load_triton_output_w_xarray(rds_dem, f_triton_output, varname, raw_out_type):
-    """
-    Load one TRITON binary/ASCII output file into an xarray Dataset holding one (y, x) variable.
-
-    The array is built from numpy directly, without an intermediate pandas DataFrame.
-
-    Parameters
-    ----------
-    rds_dem : xr.DataArray
-        DEM raster with x and y coordinates
-    f_triton_output : Path
-        Path to TRITON output file (binary or ASCII)
-    varname : str
-        Name for the output variable
-    raw_out_type : str
-        Output format ("bin" or "asc")
-
-    Returns
-    -------
-    xr.Dataset
-        Dataset with single variable (varname) indexed by (y, x)
-
-    """
-    if raw_out_type == "asc":
-        # ASCII format: space-separated values
-        data_values = np.loadtxt(f_triton_output, dtype=np.float64)
-    elif raw_out_type == "bin":
-        # Binary format: first two values are dimensions, rest is data
-        data = np.fromfile(f_triton_output, dtype=np.float64)
-        y_dim = int(data[0])
-        x_dim = int(data[1])
-        data_values = data[2:]
-
-        # Validate data size
-        expected_size = y_dim * x_dim
-        if len(data_values) != expected_size:
-            raise ValueError(
-                f"Data size mismatch in {f_triton_output}: "
-                f"expected {expected_size} values (dimensions {y_dim}×{x_dim}), "
-                f"but found {len(data_values)} values"
-            )
-
-        # Reshape to 2D grid
-        data_values = data_values.reshape((y_dim, x_dim))
-    else:
-        raise ValueError(f"Unknown TRITON raw output type: '{raw_out_type}'. Expected 'bin' or 'asc'.")
-
-    # Direct numpy-to-xarray conversion (no pandas overhead)
-    ds_triton_output = xr.DataArray(
-        data_values,
-        dims=["y", "x"],
-        coords={
-            "y": rds_dem.y.values,
-            "x": rds_dem.x.values,
-        },
-        name=varname,
-        attrs={
-            # `units` first: the timeseries is written by `_streaming_chunked_zarr_write`, which does not call
-            # `apply_cf_attributes`, so this is the only place a timeseries variable gains its unit.
-            **timeseries_variable_attrs(varname),
-            "source_file": str(f_triton_output),
-            "format": raw_out_type,
-        },
-    ).to_dataset()
-
-    return ds_triton_output
 
 
 # %% SUMMARIZATION FUNCTIONS

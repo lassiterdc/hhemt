@@ -31,6 +31,9 @@ def _configs(shared: Path, **analysis_over):
     (shared / "weather.nc").touch()
     (shared / "events.csv").touch()
     base = _minimum_valid_cfg_analysis_dict(shared)
+    # The model selection is the analysis's adapter list (ADR-4); a caller's ``adapter_keys``
+    # overrides this default through ``analysis_over``.
+    base["adapter_keys"] = ["tritonswmm"]
     base["report"] = {"interactive": {"static_backend": "matplotlib"}}
     analysis = analysis_config.model_validate({**base, **analysis_over})
     system = system_config.model_validate(_minimal_system_config_dict(shared / "sys"))
@@ -130,13 +133,14 @@ def test_preflight_on_real_configs_refuses_each_coupling_setting_only_when_the_c
 
     _, analysis = _configs(
         tmp_path / "a",
+        # The model selection is the analysis's adapter list (ADR-4); this row's coupled model is
+        # the one the case varies.
+        adapter_keys=["tritonswmm"] if coupled else ["triton"],
         toggle_coupling_diagnostics=True,
         swmm_coupling_lag=1,
         swmm_report_step_s=30,
     )
     system_dict = _minimal_system_config_dict(tmp_path / "s")
-    system_dict["toggle_tritonswmm_model"] = coupled
-    system_dict["toggle_triton_model"] = not coupled
     system_dict["TRITONSWMM_extra_c_flags"] = "-O3"
     system = system_config.model_validate(system_dict)
 

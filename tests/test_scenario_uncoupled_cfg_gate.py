@@ -49,11 +49,8 @@ def _every_guard_is_reachable_config(cfg_analysis) -> None:
 
 
 def _uncoupled(scen, *, toggle_tritonswmm_model: bool):
-    """Mark the stand-in system as a standalone-SWMM system (or a coupled one) and return the scenario."""
-    cfg_system = scen._system.cfg_system
-    cfg_system.toggle_tritonswmm_model = toggle_tritonswmm_model
-    cfg_system.toggle_triton_model = False
-    cfg_system.toggle_swmm_model = True
+    """State the stand-in system's adapter list: the coupled adapter, or the standalone model (ADR-4)."""
+    scen._system.enabled_adapter_keys = ("tritonswmm",) if toggle_tritonswmm_model else ("swmm",)
     return scen
 
 

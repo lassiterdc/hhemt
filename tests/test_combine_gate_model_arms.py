@@ -54,13 +54,9 @@ def test_base_experiment_strips_model_token() -> None:
 
 
 def test_gate_admits_both_models_of_one_experiment() -> None:
-    # myexp_triton vs myexp_tritonswmm: only the paired model toggles block; 2 eids -> 1 base.
-    report = CompatibilityReport(
-        divergences=[
-            _toggle_div("toggle_triton_model", "myexp_triton", "myexp_tritonswmm"),
-            _toggle_div("toggle_tritonswmm_model", "myexp_triton", "myexp_tritonswmm"),
-        ]
-    )
+    # myexp_triton vs myexp_tritonswmm: the ONE model-selection field blocks (the analysis's
+    # adapter list, ADR-4); 2 eids -> 1 base.
+    report = CompatibilityReport(divergences=[_toggle_div("adapter_keys", "myexp_triton", "myexp_tritonswmm")])
     assert report.is_compatible is False  # BLOCKING pre-downgrade
     _downgrade_paired_model_arms(report, ["myexp_triton", "myexp_tritonswmm"])
     assert report.is_compatible is True
@@ -78,8 +74,7 @@ def test_gate_admits_four_way_clean_resume_x_models() -> None:
     ]
     report = CompatibilityReport(
         divergences=[
-            _toggle_div("toggle_triton_model", eids[0], eids[1]),
-            _toggle_div("toggle_tritonswmm_model", eids[0], eids[1]),
+            _toggle_div("adapter_keys", eids[0], eids[1]),
             _warning_div("sensitivity_analysis", eids[0], eids[2]),
         ]
     )
@@ -95,7 +90,7 @@ def test_gate_still_blocks_unrelated_single_arm_experiments() -> None:
     # all_blocking is not a subset of the paired toggles -> no downgrade -> still blocks.
     report = CompatibilityReport(
         divergences=[
-            _toggle_div("toggle_triton_model", "expA_triton", "expB_tritonswmm"),
+            _toggle_div("adapter_keys", "expA_triton", "expB_tritonswmm"),
             CompatibilityDivergence(
                 field_name="case_name",
                 bucket="experiment",
@@ -116,8 +111,8 @@ def test_gate_still_blocks_two_unrelated_model_only_diff() -> None:
     # paired toggles, but bases {expA, expB} do NOT collapse (2 == 2) -> no downgrade -> blocks.
     report = CompatibilityReport(
         divergences=[
-            _toggle_div("toggle_triton_model", "expA_triton", "expB_tritonswmm"),
-            _toggle_div("toggle_tritonswmm_model", "expA_triton", "expB_tritonswmm"),
+            _toggle_div("adapter_keys", "expA_triton", "expB_tritonswmm"),
+            _toggle_div("adapter_keys", "expA_triton", "expB_tritonswmm"),
         ]
     )
     _downgrade_paired_model_arms(report, ["expA_triton", "expB_tritonswmm"])

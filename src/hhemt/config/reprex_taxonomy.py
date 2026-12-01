@@ -194,9 +194,9 @@ _FIELD_BUCKET: dict[str, Bucket] = {
     "target_processed_output_type": "experiment",
     "toggle_sensitivity_analysis": "experiment",
     "toggle_external_boundaries": "experiment",
-    "toggle_swmm_model": "experiment",
-    "toggle_triton_model": "experiment",
-    "toggle_tritonswmm_model": "experiment",
+    # The analysis-level model selection (layout 35, ADR-3/ADR-4). It replaces the three
+    # per-model system switches, which are no longer config fields at all.
+    "adapter_keys": "experiment",
     "toggle_use_constant_mannings": "experiment",
     "toggle_use_swmm_for_hydrology": "experiment",
     "weather_event_indices": "experiment",

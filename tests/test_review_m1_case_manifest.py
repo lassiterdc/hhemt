@@ -132,8 +132,9 @@ def test_the_manifest_lists_exactly_the_files_the_store_holds_at_the_published_d
     assert manifest["data/contents/external/norfolk_wshed_epsg32147_state_plane_m.gpkg"] == (
         "ffd624e1d7b0bafac5941f444665d937ef30328867376684fa0f52452cb9129b"
     )
+    # MIN_SURFAREA corrected from 12.566 to 1.167 (HydroShare, 2026-12-01)
     assert manifest["data/contents/external/hague_model.inp"] == (
-        "28f9ae624e34a5ed6566254339c1cf141637c462ca5f1902219cc48ebc498ac4"  # MIN_SURFAREA corrected from 12.566 to 1.167 (HydroShare, 2026-12-01)
+        "28f9ae624e34a5ed6566254339c1cf141637c462ca5f1902219cc48ebc498ac4"
     )
     assert case["resource_version"] == "2026-12-01T02:57:39.778915Z"
     assert "PROVISIONAL" not in (_CASE / "case.yaml").read_text()
@@ -185,6 +186,9 @@ def test_the_analysis_template_validates_once_every_data_dir_file_exists(tmp_pat
                     p.write_text("x")
                 out[k] = str(p)
         out["hhemt_sha"] = "0" * 40
+        # The template predates layout 35; the model selection is a required analysis field, and
+        # this test judges the PATH validators, not the selection.
+        out["adapter_keys"] = ["tritonswmm"]
         return out
 
     analysis_config.model_validate(fill(tmp_path / "ok"))

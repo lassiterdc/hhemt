@@ -16,6 +16,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
+from hhemt.adapters import _swmm_family, _triton_family, base, registry
 from hhemt.cf_conventions import (
     apply_cf_attributes,
     apply_global_attributes,
@@ -76,6 +77,33 @@ VARIABLE_SET_COORD: str = "variable_set_across_members"
 #: be. ``test_the_performance_mode_names_are_real_mode_config_keys`` fails if either name
 #: stops being a live mode, which is the drift this mirror could otherwise suffer silently.
 _PERFORMANCE_MODES: frozenset[str] = frozenset({"tritonswmm_performance", "triton_only_performance"})
+
+
+def _coupled_enabled(enabled_models) -> bool:
+    """Whether any enabled adapter couples a surface solver to a drainage network.
+
+    ``Descriptor.is_coupled`` is DR-4's own derivation, so this asks the seam rather than
+    comparing a model name with a literal (DR-3, chunk 2.3's boundary rule).
+    """
+    return any(registry.is_registered(key) and registry.descriptor(key).is_coupled for key in enabled_models)
+
+
+def _tree_families() -> tuple[str, ...]:
+    """Every consolidated-tree family a registered adapter declares: coupled first, then registration order.
+
+    The base's literals listed ``tritonswmm`` first, and ``assert_summary_branch_layout`` names
+    the first family that hits, so the order is behaviour. An adapter that declared no family
+    contributes none.
+    """
+    declaring = [key for key in registry.keys() if _triton_family.declares(key) or _swmm_family.declares(key)]
+    coupled = [key for key in declaring if registry.descriptor(key).is_coupled]
+    ordered = coupled + [key for key in declaring if key not in coupled]
+    out: list[str] = []
+    for key in ordered:
+        family = registry.family_for(key)
+        if family not in out:
+            out.append(family)
+    return tuple(out)
 
 
 def _heterogeneity_cause(mode: str) -> str:
@@ -495,7 +523,7 @@ class TRITONSWMM_analysis_post_processing:
         """The coupling-diagnostics captures this analysis asks for, none when the coupled model is not enabled."""
         from hhemt.process_simulation import expected_coupling_captures
 
-        if "tritonswmm" not in set(self._analysis._get_enabled_model_types()):
+        if not _coupled_enabled(self._analysis._get_enabled_model_types()):
             return ()
         return expected_coupling_captures(self._analysis.cfg_analysis)
 
@@ -508,8 +536,7 @@ class TRITONSWMM_analysis_post_processing:
         from hhemt.timeseries_selection import FAMILIES_BY_KIND, keep_setting, resolve_keep
 
         enabled = set(self._analysis._get_enabled_model_types())
-        family_of = {"tritonswmm": "tritonswmm", "swmm": "swmm_only", "triton": "triton_only"}
-        families = {family_of[m] for m in enabled if m in family_of}
+        families = {registry.family_for(m) for m in enabled if registry.is_registered(m)}
         out: dict[str, list[str]] = {}
         for kind, kind_families in FAMILIES_BY_KIND.items():
             value = keep_setting(self._analysis.cfg_analysis, kind)
@@ -622,7 +649,12 @@ class TRITONSWMM_analysis_post_processing:
 
         start_time = time.time()
         tree_dict: dict[str, xr.Dataset] = {}
+        from hhemt.run_plan import run_plan
+
+        planned_families = {registry.family_for(key) for key in run_plan(self._analysis).adapter_keys}
         for mode, tree_path in self._MODE_TO_TREE_PATH.items():
+            if tree_path.split("/", 1)[0] not in planned_families:
+                continue
             scen_path_attr = self._MODE_CONFIG[mode][0]
             first_scen = TRITONSWMM_scenario(self._analysis.df_sims.index[0], self._analysis)
             if getattr(first_scen.scen_paths, scen_path_attr) is None:
@@ -651,7 +683,7 @@ class TRITONSWMM_analysis_post_processing:
         # T3 of the coupling diagnostics: the two coupling-schedule values the run used, so a reader of the tree can
         # tell a baseline from a counterfactual without opening the config. Stamped only for a coupled analysis,
         # which is the only one the keys act on.
-        if "tritonswmm" in set(self._analysis._get_enabled_model_types()):
+        if _coupled_enabled(self._analysis._get_enabled_model_types()):
             root_attrs["swmm_coupling_interval"] = int(
                 getattr(self._analysis.cfg_analysis, "swmm_coupling_interval", 1)
             )
@@ -1165,7 +1197,16 @@ class TRITONSWMM_analysis_post_processing:
                 rows = df_status[df_status["event_iloc"] == event_iloc]
                 captured["df_status_rows"] = rows.drop(columns=["event_iloc"], errors="ignore").to_dict("records")
             rpt = scen.scen_paths.swmm_full_rpt_file
-            if enabled == ["swmm"] and rpt is not None and Path(rpt).exists():
+            # A scenario whose ONLY model is a standalone SWMM reader: it reads a SWMM model and
+            # no TRITON one, which is what the report's own total elapsed is evidence of.
+            only = enabled[0] if len(enabled) == 1 else None
+            if (
+                only is not None
+                and not _triton_family.writes_triton_outputs(only)
+                and _swmm_family.writes_swmm_outputs(only)
+                and rpt is not None
+                and Path(rpt).exists()
+            ):
                 from hhemt.swmm_output_parser import parse_total_elapsed
 
                 captured["swmm_total_elapsed"] = parse_total_elapsed(Path(rpt))
@@ -1864,7 +1905,7 @@ class TRITONSWMM_analysis_post_processing:
         import json
 
         found: list[str] = []
-        for family in ("tritonswmm", "triton_only", "swmm_only"):
+        for family in _tree_families():
             for kind in ("triton", "swmm_node", "swmm_link", "performance"):
                 group = Path(store) / family / kind
                 if not group.is_dir():
@@ -1892,7 +1933,7 @@ class TRITONSWMM_analysis_post_processing:
         """
         from hhemt.version_migration.constants import LAYOUT_VERSION
 
-        for family in ("tritonswmm", "triton_only", "swmm_only"):
+        for family in _tree_families():
             if family not in tree.children:
                 continue
             for kind, node in tree[family].children.items():
@@ -2785,11 +2826,14 @@ class TRITONSWMM_analysis_post_processing:
             and not observation_only
         )
         first = TRITONSWMM_scenario(self._analysis.df_sims.index[0], self._analysis)
+        from hhemt.run_plan import run_plan
+
         observations = self._observation_points_set()
         modes = [
             (ts_mode, self._TIMESERIES_MODE_TO_TREE_PATH[ts_mode])
             for ts_mode, attr in self._TIMESERIES_MODE_CONFIG.items()
             if getattr(first.scen_paths, attr) is not None
+            and self._TIMESERIES_MODE_MODEL[ts_mode] in run_plan(self._analysis).adapter_keys
             and (observations if ts_mode in self._OBSERVATION_MODES else not observation_only)
         ]
         if not modes:
@@ -2977,16 +3021,26 @@ class TRITONSWMM_analysis_post_processing:
         """The ONE family that holds the hydrology groups, or None when the hydrology model does not run.
 
         The hydrology model is family-independent (it feeds TRITON's inflow in both the coupled and the TRITON-only
-        family), so its results live under one home: ``tritonswmm`` when the coupled model is enabled, else
-        ``triton_only``, else ``swmm_only``. Stored twice would be a duplicate of one result.
+        family), so its results live under one home: the enabled COUPLED family when one runs, else an enabled
+        surface-reading family, else the remaining one. Stored twice would be a duplicate of one result. The
+        preference is read from the descriptors, so no family is spelled here.
         """
         if not bool(getattr(self._analysis._system.cfg_system, "toggle_use_swmm_for_hydrology", False)):
             return None
         enabled = set(self._analysis._get_enabled_model_types())
-        for model, family in (("tritonswmm", "tritonswmm"), ("triton", "triton_only"), ("swmm", "swmm_only")):
-            if model in enabled:
-                return family
-        return None
+        candidates = [key for key in registry.keys() if key in enabled]
+        if not candidates:
+            return None
+
+        def _rank(key: str) -> tuple[int, int]:
+            descriptor = registry.descriptor(key)
+            if descriptor.is_coupled:
+                return (0, registry.keys().index(key))
+            if descriptor.accepts_input(base.ScenarioInput.SURFACE_PRODUCTS):
+                return (1, registry.keys().index(key))
+            return (2, registry.keys().index(key))
+
+        return registry.family_for(min(candidates, key=_rank))
 
     @staticmethod
     def _hydrology_groups(family: str) -> tuple[str, str, str]:
@@ -4042,7 +4096,8 @@ def _stamp_coupled_resume_evidence(tree: "xr.DataTree", analysis, *, df_status=N
         if df is None or not {"model_type", "n_resumes", "event_iloc"}.issubset(getattr(df, "columns", [])):
             return
         n_res = pd.to_numeric(df["n_resumes"], errors="coerce").fillna(0)
-        cands = df[(df["model_type"] == "tritonswmm") & (n_res >= 1)]
+        coupled_keys = [key for key in registry.keys() if registry.descriptor(key).is_coupled]
+        cands = df[(df["model_type"].isin(coupled_keys)) & (n_res >= 1)]
         if len(cands) == 0:
             return
         subs = {(str(k) if k is not None else None): v for k, v in _iter_members_or_self(analysis)}

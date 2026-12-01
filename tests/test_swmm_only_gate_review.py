@@ -68,18 +68,15 @@ def _spy_on(monkeypatch, names) -> list[str]:
 
 
 def _configure(scen, *, tritonswmm: bool, triton: bool = False, representation: str = "driven_stage") -> None:
-    """Make every guard's trigger hold and set the toggles that say whether the system runs the coupled model."""
+    """Make every guard's trigger hold and state the adapter list that says which model the system runs."""
     analysis = scen._analysis.cfg_analysis
     analysis.swmm_node_rim_from_dem = True
     analysis.dem_rim_resolution = "processed"
     analysis.manhole_table = "table.csv"
     analysis.swmm_open_water_outfalls = ["OF1"]
     analysis.open_water_outfall_representation = representation
-    system = scen._system.cfg_system
-    system.toggle_tritonswmm_model = tritonswmm
-    system.toggle_triton_model = triton
-    system.toggle_swmm_model = True
-    system.toggle_use_swmm_for_hydrology = False
+    scen._system.enabled_adapter_keys = ("tritonswmm",) if tritonswmm else (("triton",) if triton else ("swmm",))
+    scen._system.cfg_system.toggle_use_swmm_for_hydrology = False
 
 
 def _make_preparable(scen, tmp_path, monkeypatch) -> None:
@@ -262,21 +259,19 @@ def test_the_dem_rim_check_still_refuses_a_coupled_node_and_an_uncoupled_system_
     """
     cells = {**_ok_cells(), "A": 1.0 + 0.5 - 0.01}
     scen, cfg, _ = _rim_scenario(tmp_path / "coupled", monkeypatch, cells)
-    scen._system.cfg_system.toggle_tritonswmm_model = True
+    scen._system.enabled_adapter_keys = ("tritonswmm",)
     with pytest.raises(ConfigurationError) as caught:
         scen._generate_TRITON_SWMM_cfg()
     assert re.findall(r"^    - (\w+):", str(caught.value), flags=re.M) == ["A"]
     assert not cfg.exists()
     scen, cfg, root = _rim_scenario(tmp_path / "swmm_only", monkeypatch, cells)
-    scen._system.cfg_system.toggle_tritonswmm_model = False
-    scen._system.cfg_system.toggle_triton_model = False
+    scen._system.enabled_adapter_keys = ("swmm",)
     (root / "system" / "elevation_10.00m.dem").unlink()
     scen._generate_TRITON_SWMM_cfg()
     assert not cfg.exists()
     # A TRITON-only system keeps its coupled cfg (commit 495bf92b pins it) and is not judged for the rim.
     scen, cfg, _ = _rim_scenario(tmp_path / "triton_only", monkeypatch, cells)
-    scen._system.cfg_system.toggle_tritonswmm_model = False
-    scen._system.cfg_system.toggle_triton_model = True
+    scen._system.enabled_adapter_keys = ("triton",)
     scen._generate_TRITON_SWMM_cfg()
     assert cfg.is_file()
 
@@ -300,11 +295,8 @@ def test_a_swmm_only_scenario_with_no_outfalls_and_the_key_off_prepares_without_
     scen._analysis.cfg_analysis.swmm_open_water_outfalls = []
     scen._analysis.cfg_analysis.manhole_table = None
     scen._analysis.cfg_analysis.dem_rim_resolution = None
-    system = scen._system.cfg_system
-    system.toggle_tritonswmm_model = False
-    system.toggle_triton_model = False
-    system.toggle_swmm_model = True
-    system.toggle_use_swmm_for_hydrology = False
+    scen._system.enabled_adapter_keys = ("swmm",)
+    scen._system.cfg_system.toggle_use_swmm_for_hydrology = False
     _make_preparable(scen, tmp_path, monkeypatch)
     scen.prepare_scenario()
     assert not cfg.exists()

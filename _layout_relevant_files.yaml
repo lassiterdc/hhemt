@@ -4555,7 +4555,7 @@ non_breaking_allowlist:
   - path: src/hhemt/scenario.py
     layout_signature: dd28b7f7b7147c1920e6b212b8635191422024ec356f3ce6f4499cc2112e7263
     justification: |-
-      NON-BREAKING. src/hhemt/scenario.py, TRITONSWMM_scenario._generate_TRITON_SWMM_cfg: the coupled-only validations (require_triton_couples_the_listed_nodes, and require_dem_rim_capable_triton beside it) now run only for a system with toggle_tritonswmm_model on. Both are validation calls that return None and write nothing, so no on-disk layout changes: no file is added, renamed, removed or re-keyed, no JSON key, LogField, zarr attr or path convention moves, and every cfg byte the function writes is unchanged (held by the byte-identity test in tests/test_triton_only_coupling_guard_reviewer.py). It repairs a FileNotFoundError that stopped scenario preparation of the TRITON-only arm on a solver that does not read swmm_coupling_nodes. No migration is owed.
+      NON-BREAKING. src/hhemt/scenario.py, TRITONSWMM_scenario._generate_TRITON_SWMM_cfg: the coupled-only validations (require_triton_couples_the_listed_nodes, and require_dem_rim_capable_triton beside it) now run only for a system with the analysis adapter list on. Both are validation calls that return None and write nothing, so no on-disk layout changes: no file is added, renamed, removed or re-keyed, no JSON key, LogField, zarr attr or path convention moves, and every cfg byte the function writes is unchanged (held by the byte-identity test in tests/test_triton_only_coupling_guard_reviewer.py). It repairs a FileNotFoundError that stopped scenario preparation of the TRITON-only arm on a solver that does not read swmm_coupling_nodes. No migration is owed.
   - path: src/hhemt/config/report.py
     layout_signature: ecf429527e63642c82179f6abb421b66fa6ab0110e25c18737557fad617211ff
     justification: |-
@@ -5684,3 +5684,7 @@ non_breaking_allowlist:
     layout_signature: c74534c86d3dae39a6bd43a9497a2583d33cab1da5036a1f8136bf4c6fc353f5
     justification: |-
       Non-breaking: the experiment master copies every member data group. A group without an event_iloc dimension is written by one whole-group append inside a deferred consolidation block on the master store; the only caller already holds that block, and a nested block only yields, so what the master consolidation writes is unchanged, and a call made without an outer block rebuilds the store's consolidated index once when its block closes where it was refused. No path, file name, zarr group, log field, schema or flag name changes, and an existing tree reads unchanged.
+  - path: src/hhemt/config/analysis.py
+    layout_signature: bb116c921100b2fa2b8d5c7a9112dc511044860651f718519c08b565625831ba
+    justification: |-
+      NON-BREAKING, chunk 3b.1: layout 35 already bumped in 30baa7ef (V0035 + fixtures v34/v35), and this commit only adds the tolerant module-level readers the cutover needs (system_adapter_keys / enabled_keys / model_enabled) beside the new field. No on-disk name, key, path or stamp moves: the field itself, its list and its migration are the bump commit's, and nothing here reads or writes a stored tree.

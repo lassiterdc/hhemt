@@ -28,10 +28,10 @@ from pathlib import Path
 import pytest
 
 from hhemt import resume_events as re_mod
-from hhemt import run_simulation as run_simulation_mod
 from hhemt import scenario as scenario_mod
+from hhemt.adapters import tritonswmm as tritonswmm_mod
+from hhemt.adapters.tritonswmm import SWMM_SNAPSHOT_FAILED_REPLAY_KEY, set_swmm_snapshot_failed_replay
 from hhemt.run_simulation import failed_write_resume_message
-from hhemt.scenario import SWMM_SNAPSHOT_FAILED_REPLAY_KEY, set_swmm_snapshot_failed_replay
 
 _BASE = 'output_folder="out_tritonswmm"\ndem_filename="d"\n'
 _LINE = f"{SWMM_SNAPSHOT_FAILED_REPLAY_KEY}=1"
@@ -157,9 +157,9 @@ def test_only_the_launch_method_writes_the_key():
     A second correct implementation under which it still passes: one that performs the write
     in a private helper the launch method calls, provided that helper is the single caller.
     """
-    run_src = Path(run_simulation_mod.__file__)
+    run_src = Path(tritonswmm_mod.__file__)
     scenario_src = Path(scenario_mod.__file__)
-    assert _call_sites(run_src, "set_swmm_snapshot_failed_replay") == {"prepare_simulation_command"}
+    assert _call_sites(run_src, "set_swmm_snapshot_failed_replay") == {"compose_launch"}
     assert _call_sites(scenario_src, "set_swmm_snapshot_failed_replay") == set()
 
 

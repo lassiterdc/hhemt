@@ -20,12 +20,17 @@ import pytest
 
 from hhemt import setup_workflow as sw
 
-# phase -> (compile flag, toggle attribute, message logged when a toggle-on build is absent)
+# phase -> (compile flag, message logged when a listed-but-unbuilt arm is refused). The retired
+# per-model switches are gone (layout 35): a phase is listed by the analysis's adapter list.
 _PHASES = {
-    "tritonswmm": ("--compile-triton-swmm", "toggle_tritonswmm_model", None),
-    "triton_only": ("--compile-triton-only", "toggle_triton_model", "TRITON-only CPU compilation failed"),
-    "swmm": ("--compile-swmm", "toggle_swmm_model", "SWMM compilation failed"),
+    "tritonswmm": ("--compile-triton-swmm", None),
+    "triton_only": ("--compile-triton-only", "TRITON-only CPU compilation failed"),
+    "swmm": ("--compile-swmm", "SWMM compilation failed"),
 }
+
+# phase -> the adapter key that selects it in the analysis's list (the compile arm's family name is
+# not a key: the TRITON-only arm is the `triton` adapter).
+_PHASE_KEY = {"tritonswmm": "tritonswmm", "triton_only": "triton", "swmm": "swmm"}
 
 _CASES = list(itertools.product(_PHASES, (True, False), (True, False), (True, False)))
 
@@ -45,11 +50,8 @@ class _StandInSystem:
     gpu_compilation_backend = None
 
     def __init__(self, phase: str, toggle_on: bool, build_present: bool) -> None:
-        self.cfg_system = SimpleNamespace(
-            toggle_tritonswmm_model=toggle_on and phase == "tritonswmm",
-            toggle_triton_model=toggle_on and phase == "triton_only",
-            toggle_swmm_model=toggle_on and phase == "swmm",
-        )
+        # The selection is the analysis's adapter list (ADR-4); this phase is the one listed.
+        self.enabled_adapter_keys = (_PHASE_KEY[phase],) if toggle_on else ()
         # Only the phase under test carries a build, so the other two phases never fail.
         present = build_present and phase
         self.available_backends = ["cpu"] if present == "tritonswmm" else []
@@ -125,8 +127,8 @@ def test_a_compile_phase_with_its_toggle_off_never_exits_non_zero(monkeypatch, t
         assert exit_code == 0, f"{_case_id(case)}: exited {exit_code} although its toggle is off"
         assert system.compiled == [], f"{_case_id(case)}: reached a compile with its toggle off: {system.compiled}"
         if flag_passed:
-            assert any("is off in the system configuration" in r.getMessage() for r in caplog.records), (
-                f"{_case_id(case)}: no INFO line says the build was skipped because the toggle is off"
+            assert any("the analysis does not list the" in r.getMessage() for r in caplog.records), (
+                f"{_case_id(case)}: no INFO line says the build was skipped because the adapter is not listed"
             )
         return
 
@@ -135,7 +137,7 @@ def test_a_compile_phase_with_its_toggle_off_never_exits_non_zero(monkeypatch, t
     if not build_present:
         messages = [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR]
         if flag_passed:
-            expected = _PHASES[phase][2] or "TRITON-SWMM: No backends compiled successfully"
+            expected = _PHASES[phase][1] or "TRITON-SWMM: No backends compiled successfully"
             assert any(expected in m for m in messages), f"{_case_id(case)}: expected {expected!r}, got {messages}"
         else:
             refusal = sw._compile_tier_message(phase, refused=True, gpu_target=False, hpc_config_present=False)

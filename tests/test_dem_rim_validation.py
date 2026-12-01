@@ -380,7 +380,7 @@ def test_the_fallback_with_no_dem_rim_written_is_a_refused_configuration(rim, fa
     cfg_system = SimpleNamespace(
         SWMM_model=Path(__file__),
         swmm_outfalls_to_couple=[],
-        toggle_tritonswmm_model=True,
+        adapter_keys=["triton", "tritonswmm", "swmm"],
         system_directory=Path("."),
         target_dem_resolution=10.0,
         DEM_fullres=Path("absent.tif"),

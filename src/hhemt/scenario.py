@@ -1,10 +1,12 @@
 # %%
+import dataclasses
 import threading
 import warnings
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 import pandas as pd
@@ -13,6 +15,9 @@ import swmmio
 import xarray as xr
 
 import hhemt.utils as utils
+from hhemt import runoff
+from hhemt.adapters import ScenarioInput, registry
+from hhemt.config.analysis import enabled_keys, model_enabled, ordered_adapter_keys
 from hhemt.exceptions import CompilationError, ConfigurationError, ProcessingError
 from hhemt.log import (
     LogField,
@@ -460,32 +465,6 @@ def append_swmm_snapshot_keep_all(cfg_content: str, keep_all: bool) -> str:
     return f"{cfg_content}{separator}{SWMM_SNAPSHOT_KEEP_ALL_KEY}=1\n"
 
 
-#: The TRITON cfg key that asks a CLEAN START to keep the previous run's snapshot files instead
-#: of removing them. The contract with the solver: at a clean start it disposes of every
-#: earlier snapshot and its ``.part`` / ``.killed`` markers before the new run writes its first
-#: checkpoint -- removing them without this key, renaming each to ``{name}.prev{k}`` and keeping
-#: it with ``=1`` -- and it reads the key additively,
-#: ``argsd("swmm_snapshot_keep_previous", argmap, "0")``, so an absent line means "remove". A
-#: solver build older than that contract does not read the key and keeps today's behaviour.
-#:
-#: WHY THE DEFAULT REMOVES. The new run writes ``config_N.cfg`` and publishes snapshot N a
-#: little later; in that gap an earlier run's snapshot N still sits at the published name, the
-#: resume picker reads "published" from the name alone, and the solver loads whatever is there.
-#: A run killed in that gap would resume from the EARLIER run's state with no error.
-#:
-#: SET PER INVOCATION, NOT PER SCENARIO, and that is why it is not appended at scenario
-#: preparation like its two siblings: preparation is skipped once complete, so a value written
-#: there would ignore ``--debug`` on every later run. The launcher writes it into the coupled
-#: base cfg at each clean-start launch (``run_simulation.TRITONSWMM_run.prepare_simulation_command``),
-#: so the base cfg always records whether the last clean start was a debug run.
-#:
-#: THIS SPELLING IS A CROSS-REPOSITORY CONTRACT, not a local name: the solver's ``argsd`` read
-#: must spell it identically, and a misspelled read defaults to "0" -- so ``--debug`` would
-#: delete exactly the files it was asked to keep, with no error. Check the solver's read in
-#: code-expression form (``argsd("swmm_snapshot_keep_previous"``) whenever the solver pin moves.
-SWMM_SNAPSHOT_KEEP_PREVIOUS_KEY = "swmm_snapshot_keep_previous"
-
-
 #: The TRITON cfg key that makes the solver take a coupled node's rim from the DEM: the cell's
 #: elevation minus the node's invert, instead of the depth SWMM uses for the node. The solver
 #: reads it with ``atoi((argsd("swmm_node_rim_from_dem", argmap, "0")).c_str())``, so the value
@@ -518,7 +497,8 @@ SWMM_NODE_RIM_FROM_DEM_CONTAINER_SHAS = frozenset(
         # The head of ``develop`` on the fork, the synthetic tier's pin: ``git show deefa6e6:src/config_utils.h``
         # carries ``argsd("swmm_node_rim_from_dem"`` (line 594), the content test this set admits by.
         "deefa6e6fcb26184a60eb8242dc82dcc3cab9618",
-        # The fork's ``main`` pin of the Norfolk ensembles and benchmarking bundles: ``git show bc7936957a20:src/config_utils.h``
+        # The fork's ``main`` pin of the Norfolk ensembles and benchmarking bundles:
+        # ``git show bc7936957a20:src/config_utils.h``
         # carries ``argsd("swmm_node_rim_from_dem"``, the content test this set admits by.
         "bc7936957a20239eb1f67273b61929299927f6af",
     }
@@ -652,12 +632,13 @@ SWMM_DRIVEN_OUTFALLS_KEY = "swmm_driven_outfalls"
 SWMM_DRIVEN_OUTFALLS_READ = 'argsd("swmm_driven_outfalls"'
 
 #: The TRITON commits a CONTAINER image may carry for ``driven_stage`` to be honoured. A container run has no host
-#: clone, so its commit is looked up here instead. Each member is admitted by content: ``git show {sha}:src/config_utils.h``
-#: carries ``SWMM_DRIVEN_OUTFALLS_READ``. Extend it when an image is built at a later commit that reads the key.
+#: clone, so its commit is looked up here instead. Each member is admitted by content: the file
+#: ``src/config_utils.h`` at that commit carries ``SWMM_DRIVEN_OUTFALLS_READ``. Extend it when an image is built at a
+#: later commit that reads the key.
 SWMM_DRIVEN_OUTFALLS_CONTAINER_SHAS = frozenset(
     {
-        # The fork's ``main`` pin of the Norfolk ensembles and benchmarking bundles: ``git show bc7936957a20:src/config_utils.h``
-        # carries ``argsd("swmm_driven_outfalls"`` (line 620), the content test this set admits by.
+        # The fork's ``main`` pin of the Norfolk ensembles and benchmarking bundles: ``src/config_utils.h`` at
+        # ``bc7936957a20`` carries ``argsd("swmm_driven_outfalls"`` (line 620), the content test this set admits by.
         "bc7936957a20239eb1f67273b61929299927f6af",
     }
 )
@@ -725,7 +706,8 @@ SWMM_COUPLING_NODES_CONTAINER_SHAS = frozenset(
         # The head of ``develop`` on the fork, the synthetic tier's pin: ``git show deefa6e6:src/config_utils.h``
         # carries ``argsd("swmm_coupling_nodes"`` (line 595).
         "deefa6e6fcb26184a60eb8242dc82dcc3cab9618",
-        # The fork's ``main`` pin of the Norfolk ensembles and benchmarking bundles: ``git show bc7936957a20:src/config_utils.h``
+        # The fork's ``main`` pin of the Norfolk ensembles and benchmarking bundles:
+        # ``git show bc7936957a20:src/config_utils.h``
         # carries ``argsd("swmm_coupling_nodes"``, the content test this set admits by.
         "bc7936957a20239eb1f67273b61929299927f6af",
     }
@@ -1221,63 +1203,6 @@ def require_triton_couples_the_listed_nodes(
     )
 
 
-def set_swmm_snapshot_keep_previous(cfg_path: Path, keep: bool) -> bool:
-    """Make ``cfg_path`` carry exactly one ``swmm_snapshot_keep_previous=1`` line iff ``keep``.
-
-    ``keep=True`` leaves one ``=1`` line (adding it if absent, collapsing duplicates or a
-    different value); ``keep=False`` removes every line whose key is this one. COMPARE-AND-
-    WRITE: the file is rewritten only when its text changes, so a launch whose flag matches the
-    file leaves its bytes and modification time untouched. Returns whether it wrote.
-
-    Unlike its two append-only siblings this one must also REMOVE, because the base cfg is
-    reused across invocations: a debug run followed by a plain run must not inherit the key.
-    """
-    text = cfg_path.read_text()
-    prefix = f"{SWMM_SNAPSHOT_KEEP_PREVIOUS_KEY}="
-    kept = [line for line in text.splitlines(keepends=True) if not line.strip().startswith(prefix)]
-    new = "".join(kept)
-    if keep:
-        separator = "" if (new == "" or new.endswith("\n")) else "\n"
-        new = f"{new}{separator}{SWMM_SNAPSHOT_KEEP_PREVIOUS_KEY}=1\n"
-    if new == text:
-        return False
-    cfg_path.write_text(new)
-    return True
-
-
-#: The TRITON cfg key that lets a coupled resume replay past a FAILED snapshot write instead of
-#: stopping there. The solver reads it through `argsd("swmm_snapshot_failed_replay", argmap, "0")`
-#: (fork `main`, commit `beb65a4`, "fix(swmm): a failed or refused snapshot save stops the restart;
-#: opt-in replay"). The spelling is load-bearing in the solver.
-SWMM_SNAPSHOT_FAILED_REPLAY_KEY = "swmm_snapshot_failed_replay"
-
-
-def set_swmm_snapshot_failed_replay(cfg_path: Path, enabled: bool) -> bool:
-    """Make ``cfg_path`` carry exactly one ``swmm_snapshot_failed_replay=1`` line iff ``enabled``.
-
-    ``enabled=True`` leaves one ``=1`` line (adding it if absent, collapsing duplicates or a
-    different value); ``enabled=False`` removes every line whose key is this one. COMPARE-AND-
-    WRITE: the file is rewritten only when its text changes, so a launch whose flag matches the
-    file leaves its bytes and modification time untouched. Returns whether it wrote.
-
-    Applied to the cfg each coupled launch passes to the solver -- the base cfg at a clean start,
-    the chosen hotstart ``config_K.cfg`` at a resume -- because TRITON writes each hotstart cfg as
-    a copy of the cfg it was launched with, so a key added only at preparation would never reach
-    a resume of a run prepared without it.
-    """
-    text = cfg_path.read_text()
-    prefix = f"{SWMM_SNAPSHOT_FAILED_REPLAY_KEY}="
-    kept = [line for line in text.splitlines(keepends=True) if not line.strip().startswith(prefix)]
-    new = "".join(kept)
-    if enabled:
-        separator = "" if (new == "" or new.endswith("\n")) else "\n"
-        new = f"{new}{separator}{SWMM_SNAPSHOT_FAILED_REPLAY_KEY}=1\n"
-    if new == text:
-        return False
-    cfg_path.write_text(new)
-    return True
-
-
 if TYPE_CHECKING:
     from .analysis import TRITONSWMM_analysis
 
@@ -1294,7 +1219,7 @@ def check_dem_rim_against_swmm_depth(scenario, rim_key: bool) -> list[str]:
     keeps SWMM's depth for them, and ``dem_rim_swmm_fallback.json`` records the numbers. Runs before any cfg
     write, so a refusal leaves the scenario's cfg as it was.
     """
-    if not rim_key or not getattr(scenario._system.cfg_system, "toggle_tritonswmm_model", True):
+    if not rim_key or not model_enabled(scenario._system, "tritonswmm"):
         return []
     import json
 
@@ -1402,6 +1327,86 @@ def check_dem_rim_against_swmm_depth(scenario, rim_key: bool) -> list[str]:
     return overridden
 
 
+def build_scenario_paths(
+    *, sim_folder: Path, out_type: str, system, enabled_keys: Collection[str] | None = None
+) -> tuple["ScenarioPaths", tuple[Path, ...]]:
+    """Every per-scenario path for one scenario, and the directories to create (DR-6).
+
+    The neutral paths are spelled here; every model-specific one is declared by the adapter
+    that owns it, so no model-specific spelling and no per-model gate lives in this module.
+
+    A disabled model's fields are ``None`` and it declares no directory, exactly as the base's
+    ``if cfg_sys.toggle_<model>_model else None`` wrote them -- except the base's own two
+    ungated model fields (``triton_swmm_cfg`` and ``sim_tritonswmm_executable``), which stay
+    set whatever the selection says: readers treat ``None`` as "this model does not run", and
+    that meaning is preserved. ``enabled_keys`` is the analysis's adapter list, the one
+    derivation (ADR-4); the scenario passes it in, so no path here consults a system switch.
+
+    Two adapters claiming one ``ScenarioPaths`` field is a declaration defect, not a
+    precedence question, so it raises rather than letting a later adapter silently overwrite
+    an earlier path.
+    """
+    processed_output_folder = sim_folder / "processed"
+    swmm_folder = sim_folder / "swmm"
+
+    # The keys are dynamic (one set per registered adapter) and their declared values are
+    # `Path | None`, so the accumulator is `Any`: the field NAMES are checked below against
+    # ScenarioPaths' fields, and each value's type is fixed by the adapter that declared it.
+    fields: dict[str, Any] = {}
+    directories: list[Path] = []
+    for key in registry.keys():
+        declared = registry.scenario_paths(
+            key,
+            sim_folder=sim_folder,
+            processed_output_folder=processed_output_folder,
+            out_type=out_type,
+            system=system,
+            enabled=None if enabled_keys is None else key in enabled_keys,
+        )
+        clashes = set(declared.fields) & set(fields)
+        if clashes:
+            raise ValueError(
+                f"adapter {key!r} declares scenario path field(s) {sorted(clashes)} that another adapter already "
+                "declares; one ScenarioPaths field has one adapter"
+            )
+        fields.update(declared.fields)
+        directories.extend(declared.directories)
+
+    known = {field.name for field in dataclasses.fields(ScenarioPaths)}
+    unknown = set(fields) - known
+    if unknown:
+        raise ValueError(f"adapter path declaration names field(s) {sorted(unknown)} that ScenarioPaths does not carry")
+
+    return (
+        ScenarioPaths(
+            sim_folder=sim_folder,
+            scenario_prep_log=sim_folder / "scenario_prep_log.json",
+            weather_timeseries=sim_folder / "sim_weather.nc",
+            # swmm time series
+            dir_weather_datfiles=sim_folder / "dats",
+            # swmm-related
+            swmm_hydro_inp=swmm_folder / "hydro.inp",  # runoff input generation
+            swmm_hydraulics_inp=swmm_folder / "hydraulics.inp",  # TRITON-SWMM .inp for modeling hydraulics
+            swmm_full_inp=swmm_folder / "full.inp",  # full SWMM model
+            # external boundary conditions
+            extbc_dir=sim_folder / "extbc",
+            extbc_loc=sim_folder / "extbc" / "loc.extbc",
+            # inflow hydrographs
+            hyg_timeseries=sim_folder / "strmflow" / "tseries.hyg",
+            hyg_locs=sim_folder / "strmflow" / "loc.txt",
+            # Centralized logs
+            logs_dir=sim_folder / "logs",
+            # Model-specific log files: RETIRED — nothing ever wrote these paths. See the
+            # retirement note in paths.py::ScenarioPaths. The real per-sim runtime log is
+            # analysis-level; resolve it via `run_simulation.model_logfile_for`.
+            # Every per-model CFG, executable, output directory and processed-output path is
+            # declared by the adapter that owns it (DR-6), so no spelling of one lives here.
+            **fields,
+        ),
+        tuple(directories),
+    )
+
+
 class TRITONSWMM_scenario:
     log: TRITONSWMM_scenario_log
 
@@ -1434,131 +1439,21 @@ class TRITONSWMM_scenario:
             swmm_folder.mkdir(parents=True, exist_ok=True)
         self.backend = analysis.backend
 
-        # Model toggles from system config
-        cfg_sys = self._system.cfg_system
+        # DR-6's split: the neutral paths are spelled by build_scenario_paths below and every
+        # per-model one is declared by the adapter that owns it. A path decision is arithmetic,
+        # so the per-model gates that used to sit here are gone -- which adapters actually run
+        # is the analysis's adapter list (ADR-4), not a property of a path.
         out_type = self._analysis.cfg_analysis.target_processed_output_type
-
-        # Centralized logs directory
-        logs_dir = sim_folder / "logs"
-
-        # Model-specific output directories
-        out_triton = sim_folder / "out_triton" if cfg_sys.toggle_triton_model else None
-        out_tritonswmm = sim_folder / "out_tritonswmm" if cfg_sys.toggle_tritonswmm_model else None
-        out_swmm = sim_folder / "out_swmm" if cfg_sys.toggle_swmm_model else None
-        if out_swmm and not self._removed:
-            out_swmm.mkdir(parents=True, exist_ok=True)
-
-        self.scen_paths = ScenarioPaths(
+        self.scen_paths, adapter_directories = build_scenario_paths(
             sim_folder=sim_folder,
-            scenario_prep_log=sim_folder / "scenario_prep_log.json",
-            weather_timeseries=sim_folder / "sim_weather.nc",
-            # swmm time series
-            dir_weather_datfiles=sim_folder / "dats",
-            # swmm-related
-            swmm_hydro_inp=swmm_folder / "hydro.inp",  # runoff input generation
-            swmm_hydraulics_inp=swmm_folder / "hydraulics.inp",  # TRITON-SWMM .inp for modeling hydraulics
-            swmm_hydraulics_rpt=(
-                out_tritonswmm / "swmm" / "hydraulics.rpt" if out_tritonswmm else None
-            ),  # coupled TRITON-SWMM hydraulics report
-            swmm_full_inp=swmm_folder / "full.inp",  # full SWMM model
-            swmm_full_rpt_file=(out_swmm / "full.rpt" if out_swmm else None),  # full swmm RPT
-            swmm_full_out_file=(out_swmm / "full.out" if out_swmm else None),  # full swmm binary output file
-            # external boundary conditions
-            extbc_dir=sim_folder / "extbc",
-            extbc_loc=sim_folder / "extbc" / "loc.extbc",
-            # inflow hydrographs
-            hyg_timeseries=sim_folder / "strmflow" / "tseries.hyg",
-            hyg_locs=sim_folder / "strmflow" / "loc.txt",
-            # Model-specific CFG files
-            triton_swmm_cfg=sim_folder / "TRITONSWMM.cfg",
-            triton_cfg=(sim_folder / "TRITON.cfg" if cfg_sys.toggle_triton_model else None),
-            # Centralized logs
-            logs_dir=logs_dir,
-            # Model-specific output directories
-            out_triton=out_triton,
-            out_tritonswmm=out_tritonswmm,
-            # Model-specific log files: RETIRED — nothing ever wrote these paths. See the
-            # retirement note in paths.py::ScenarioPaths. The real per-sim runtime log is
-            # analysis-level; resolve it via `run_simulation.model_logfile_for`.
-            # Executables
-            sim_tritonswmm_executable=sim_folder / "build" / "triton.exe",
-            sim_triton_executable=(sim_folder / "build_triton" / "triton.exe" if cfg_sys.toggle_triton_model else None),
-            sim_swmm_executable=(self._system.swmm_executable if cfg_sys.toggle_swmm_model else None),
-            # TRITON-SWMM Coupled Model Outputs
-            output_tritonswmm_performance_timeseries=(
-                processed_output_folder / f"TRITONSWMM_perf_tseries.{out_type}"
-                if cfg_sys.toggle_tritonswmm_model
-                else None
-            ),
-            output_tritonswmm_performance_summary=(
-                processed_output_folder / f"TRITONSWMM_perf_summary.{out_type}"
-                if cfg_sys.toggle_tritonswmm_model
-                else None
-            ),
-            output_tritonswmm_triton_timeseries=(
-                processed_output_folder / f"TRITONSWMM_TRITON_tseries.{out_type}"
-                if cfg_sys.toggle_tritonswmm_model
-                else None
-            ),
-            output_tritonswmm_triton_summary=(
-                processed_output_folder / f"TRITONSWMM_TRITON_summary.{out_type}"
-                if cfg_sys.toggle_tritonswmm_model
-                else None
-            ),
-            output_tritonswmm_link_time_series=(
-                processed_output_folder / f"TRITONSWMM_SWMM_link_tseries.{out_type}"
-                if cfg_sys.toggle_tritonswmm_model
-                else None
-            ),
-            output_tritonswmm_link_summary=(
-                processed_output_folder / f"TRITONSWMM_SWMM_link_summary.{out_type}"
-                if cfg_sys.toggle_tritonswmm_model
-                else None
-            ),
-            output_tritonswmm_node_time_series=(
-                processed_output_folder / f"TRITONSWMM_SWMM_node_tseries.{out_type}"
-                if cfg_sys.toggle_tritonswmm_model
-                else None
-            ),
-            output_tritonswmm_node_summary=(
-                processed_output_folder / f"TRITONSWMM_SWMM_node_summary.{out_type}"
-                if cfg_sys.toggle_tritonswmm_model
-                else None
-            ),
-            # TRITON-only Model Outputs
-            output_triton_only_performance_timeseries=(
-                processed_output_folder / f"TRITON_only_perf_tseries.{out_type}"
-                if cfg_sys.toggle_triton_model
-                else None
-            ),
-            output_triton_only_performance_summary=(
-                processed_output_folder / f"TRITON_only_perf_summary.{out_type}"
-                if cfg_sys.toggle_triton_model
-                else None
-            ),
-            output_triton_only_timeseries=(
-                processed_output_folder / f"TRITON_only_tseries.{out_type}" if cfg_sys.toggle_triton_model else None
-            ),
-            output_triton_only_summary=(
-                processed_output_folder / f"TRITON_only_summary.{out_type}" if cfg_sys.toggle_triton_model else None
-            ),
-            # SWMM-only Standalone Model Outputs (in processed/)
-            output_swmm_only_link_time_series=(
-                processed_output_folder / f"SWMM_only_link_tseries.{out_type}" if cfg_sys.toggle_swmm_model else None
-            ),
-            output_swmm_only_link_summary=(
-                processed_output_folder / f"SWMM_only_link_summary.{out_type}" if cfg_sys.toggle_swmm_model else None
-            ),
-            output_swmm_only_node_time_series=(
-                processed_output_folder / f"SWMM_only_node_tseries.{out_type}" if cfg_sys.toggle_swmm_model else None
-            ),
-            output_swmm_only_node_summary=(
-                processed_output_folder / f"SWMM_only_node_summary.{out_type}" if cfg_sys.toggle_swmm_model else None
-            ),
-            output_swmm_only_system_time_series=(
-                processed_output_folder / f"SWMM_only_system_tseries.{out_type}" if cfg_sys.toggle_swmm_model else None
-            ),
+            out_type=out_type,
+            system=self._system,
+            enabled_keys=enabled_keys(self._analysis.cfg_analysis),
         )
+        if not self._removed:
+            for adapter_directory in adapter_directories:
+                adapter_directory.mkdir(parents=True, exist_ok=True)
+
         if self._removed:
             from hhemt.scenario_records import _RemovedScenarioHandle
 
@@ -1586,7 +1481,7 @@ class TRITONSWMM_scenario:
         self._runoff_modeler = SWMMRunoffModeler(self)
         self._full_model_builder = SWMMFullModelBuilder(self)
 
-    def get_log(self, model_type: Literal["triton", "tritonswmm", "swmm"]) -> TRITONSWMM_model_log:
+    def get_log(self, model_type: str) -> TRITONSWMM_model_log:
         """
         Get the log for a specific model type.
 
@@ -1594,7 +1489,8 @@ class TRITONSWMM_scenario:
         multi-model concurrent execution.
 
         Args:
-            model_type: Which model's log to retrieve
+            model_type: A registered adapter key (``registry.keys()``), which names the
+                model's log file and decides which field blocks the log carries
 
         Returns:
             Model-specific log with only relevant fields initialized
@@ -1621,7 +1517,12 @@ class TRITONSWMM_scenario:
 
         # Initialize model-specific fields if they are None
         # (Handles both new logs and existing logs that haven't been fully populated yet)
-        if model_type in ("triton", "tritonswmm"):
+        # Which field blocks a key's log carries is what its adapter DECLARES it reads
+        # (DR-4), not a comparison against key literals: an adapter that reads the surface
+        # products gets the TRITON output fields, one that reads the SWMM network gets the
+        # SWMM ones, and the coupled adapter declares both so it gets both.
+        declared = registry.descriptor(model_type)
+        if declared.accepts_input(ScenarioInput.SURFACE_PRODUCTS):
             # TRITON models need performance and TRITON output fields
             if log.performance_timeseries_written is None:
                 log.performance_timeseries_written = LogField()
@@ -1636,7 +1537,7 @@ class TRITONSWMM_scenario:
             if log.full_TRITON_timeseries_cleared is None:
                 log.full_TRITON_timeseries_cleared = LogField()
 
-        if model_type in ("swmm", "tritonswmm"):
+        if declared.accepts_input(ScenarioInput.SWMM_NETWORK):
             # SWMM models need SWMM output fields
             if log.SWMM_node_timeseries_written is None:
                 log.SWMM_node_timeseries_written = LogField()
@@ -1679,24 +1580,16 @@ class TRITONSWMM_scenario:
 
     @property
     def model_types_enabled(self) -> list[str]:
-        """Get list of enabled model types from system config."""
-        enabled = []
-        cfg_sys = self._system.cfg_system
-        if cfg_sys.toggle_triton_model:
-            enabled.append("triton")
-        if cfg_sys.toggle_tritonswmm_model:
-            enabled.append("tritonswmm")
-        if cfg_sys.toggle_swmm_model:
-            enabled.append("swmm")
-        return enabled
+        """Get list of enabled model types from the analysis's adapter list."""
+        return ordered_adapter_keys(self._analysis.cfg_analysis)
 
-    def model_run_completed(self, model_type: Literal["triton", "tritonswmm", "swmm"]) -> bool:
+    def model_run_completed(self, model_type: str) -> bool:
         """Check completion status for a specific model type.
 
         Parameters
         ----------
-        model_type : Literal["triton", "tritonswmm", "swmm"]
-            Which model to check completion for
+        model_type : str
+            A registered adapter key (``registry.keys()``): which model to check completion for
 
         Returns
         -------
@@ -1710,7 +1603,7 @@ class TRITONSWMM_scenario:
 
     def latest_sim_date(
         self,
-        model_type: Literal["triton", "tritonswmm", "swmm"],
+        model_type: str,
         astype: Literal["dt", "str"] = "dt",
     ) -> datetime | str:
         """Return ``datetime.min`` (or ``""`` when ``astype="str"``) for every model type.
@@ -1732,11 +1625,8 @@ class TRITONSWMM_scenario:
         if self.scen_paths.logs_dir:
             self.scen_paths.logs_dir.mkdir(parents=True, exist_ok=True)
 
-        # Model-specific output directories
-        if self.scen_paths.out_triton:
-            self.scen_paths.out_triton.mkdir(parents=True, exist_ok=True)
-        if self.scen_paths.out_tritonswmm:
-            self.scen_paths.out_tritonswmm.mkdir(parents=True, exist_ok=True)
+        # Model-specific output directories are created where the adapters' path declarations
+        # are assembled (DR-6), before this call seeds the scenario's DU sentinel.
 
         # The scenario-scope DU sentinel is born with the scenario, seeded by a bounded
         # own-walk of the near-empty directory. It is NOT re-seeded on later instantiations:
@@ -1808,16 +1698,15 @@ class TRITONSWMM_scenario:
     def _generate_TRITON_SWMM_cfg(self):
         """Write the coupled TRITON-SWMM cfg for this scenario, after judging the TRITON build and the DEM rim for it.
 
-        Does nothing, and judges nothing, for a system that runs no TRITON model at all (``toggle_triton_model`` and
-        ``toggle_tritonswmm_model`` both False, the standalone-SWMM system): such a bundle has no TRITON checkout
+        Does nothing, and judges nothing, for a system that runs no TRITON model at all (neither ``triton`` nor
+        ``tritonswmm`` listed by its analysis, the standalone-SWMM system): such a bundle has no TRITON checkout
         because nothing builds a solver for it, so the guards below that read that build (``driven_stage`` outfalls,
         the manhole table, the DEM-rim keys) would refuse a system that never runs the solver, and every prepare job
-        of the bundle failed that way. A TRITON-only system keeps this cfg and every guard, because its cfg bytes must
-        not move, and a system that does not say it runs no TRITON model keeps them too.
+        of the bundle failed that way. A TRITON-only system keeps this cfg and every guard when the method is
+        called directly, because its cfg bytes must not move; prepare reaches it only through the coupled
+        adapter's build-inputs act, which the runner calls for an ENABLED coupled adapter (DR-6).
         """
-        if not getattr(self._system.cfg_system, "toggle_tritonswmm_model", True) and not getattr(
-            self._system.cfg_system, "toggle_triton_model", True
-        ):
+        if not model_enabled(self._system, "tritonswmm") and not model_enabled(self._system, "triton"):
             return
         # Judged first: a node whose DEM rim is too low stops preparation before any cfg line is written.
         rim_key = swmm_node_rim_key_is_written(self._analysis.cfg_analysis)
@@ -1934,7 +1823,7 @@ class TRITONSWMM_scenario:
         # system has none of, so refusing it over the option would stop a run the option does
         # not touch. The line is still appended below whatever the system, so the cfg bytes do
         # not depend on this check; a system that does not say it is uncoupled keeps the check.
-        if rim_key and getattr(self._system.cfg_system, "toggle_tritonswmm_model", True):
+        if rim_key and model_enabled(self._system, "tritonswmm"):
             cfg_system = self._system.cfg_system
             require_dem_rim_capable_triton(
                 execution_environment=self._analysis.cfg_analysis.execution_environment,
@@ -2011,7 +1900,7 @@ class TRITONSWMM_scenario:
         # preparation. The check is skipped only when the system says it is not coupled, so a
         # system that does not say keeps the check.
         cfg_system = self._system.cfg_system
-        if getattr(cfg_system, "toggle_tritonswmm_model", True):
+        if model_enabled(self._system, "tritonswmm"):
             require_triton_couples_the_listed_nodes(
                 coupling_nodes_file_for(self.scen_paths.swmm_hydraulics_inp),
                 self.scen_paths.swmm_hydraulics_inp,
@@ -2034,7 +1923,7 @@ class TRITONSWMM_scenario:
         This creates a TRITON.cfg with inp_filename commented out,
         enabling standalone 2D hydrodynamic simulations without SWMM.
         """
-        if not self._system.cfg_system.toggle_triton_model:
+        if not model_enabled(self._system, "triton"):
             return  # Skip if TRITON-only not enabled
 
         if self.scen_paths.triton_cfg is None:
@@ -2183,7 +2072,7 @@ class TRITONSWMM_scenario:
 
     def _copy_triton_only_build_folder_to_sim(self):
         """Symlink TRITON-only build folder to scenario directory when enabled."""
-        if not self._system.cfg_system.toggle_triton_model:
+        if not model_enabled(self._system, "triton"):
             return
 
         if self.scen_paths.sim_triton_executable is None:
@@ -2429,49 +2318,33 @@ class TRITONSWMM_scenario:
         self.log.inp_hydraulics_model_created_successfully.set(True)
         refuse_non_cms_flow_units([self.scen_paths.swmm_hydraulics_inp])
 
-        # Optional: Full SWMM model (standalone SWMM execution)
-        if self._system.cfg_system.toggle_swmm_model:
-            self._full_model_builder.create_full_model(self.scen_paths.swmm_full_inp)
-            # Checked here, before the hydrology model runs below, so a standalone model in
-            # the wrong unit fails at preparation rather than after its own SWMM run.
-            refuse_non_cms_flow_units([self.scen_paths.swmm_full_inp])
-            self.log.inp_full_model_created_successfully.set(True)
+        # Models whose inputs need only the hydraulics model are written HERE, ahead of the
+        # hydrology model: a standalone model in the wrong unit must fail at preparation
+        # rather than after its own SWMM run (the base's ordering, restored). Which adapters
+        # those are is their descriptor's declared scenario inputs, not a list here.
+        self._write_adapter_inputs(after_runoff=False)
 
-        # SWMM hydrology for runoff generation
-        if self._system.cfg_system.toggle_use_swmm_for_hydrology:
-            self._runoff_modeler.create_hydrology_model(self.scen_paths.swmm_hydro_inp)
-            # The hydrographs come from this model, so its unit is checked too.
-            refuse_us_flow_units([self.scen_paths.swmm_hydro_inp])
-            self._runoff_modeler.run_swmm_hydro_model(
-                rerun_if_exists=rerun_swmm_hydro_if_outputs_exist,
-                verbose=False,
-            )
-            self.log.inp_hydro_model_created_successfully.set(True)
+        # DR-6's runoff stage, behind the one runoff-source interface: it writes the runoff
+        # model, runs it and (below, after the boundary conditions the base wrote in between)
+        # writes the hydrographs every adapter reads at the neutral ScenarioPaths fields. No
+        # implementation is named here, which is what lets a different runoff source drive a
+        # 2D run without editing this module or any adapter (TO-17).
+        runoff.prepare_runoff(self, rerun_if_exists=rerun_swmm_hydro_if_outputs_exist)
 
         # Create TRITON inputs
         self._input_generator.create_external_boundary_condition_files()
-        # GATED, and the gate is not defensive polish. write_hydrograph_files derives
-        # the TRITON inflow hydrographs from swmm/hydro.out, whose producer
-        # (run_swmm_hydro_model, above) is itself gated on this toggle. Calling it
-        # unconditionally means that with toggle_use_swmm_for_hydrology=False -- a
-        # SUPPORTED config, warned-about-but-permitted by preflight validation --
-        # hydrograph_outputs_gate finds the hydrographs absent AND their rebuild source
-        # absent and raises ProcessingError, so scenario preparation cannot complete.
-        # The gate cannot succeed under any configuration in which it was reached, so
-        # this is a restriction to the reachable domain, not a behavior change.
-        if self._system.cfg_system.toggle_use_swmm_for_hydrology:
-            self._runoff_modeler.write_hydrograph_files()
-        # The coupling list and the selection record (_status/inflow_node_selection.json) are
-        # read only by the COUPLED cfg (_generate_TRITON_SWMM_cfg) and its validation, which run
-        # entry applies only to coupled systems (_coupled_system_configs). An uncoupled system has
-        # no reader for either, so it neither selects nor writes, and is not refused over a list it
-        # never uses.
-        if self._system.cfg_system.toggle_tritonswmm_model:
-            self._input_generator.update_hydraulics_model_to_have_1_inflow_node_per_DEM_gridcell(verbose=False)
-
-        # Generate model-specific CFG files
-        self._generate_TRITON_SWMM_cfg()  # Coupled model CFG
-        self._generate_TRITON_cfg()  # TRITON-only CFG (if enabled)
+        # The runoff stage's last step, at the base's site: the hydrographs the TRITON cfgs
+        # read. It stays gated on the stage's own source, and for the base's reason -- with
+        # `toggle_use_swmm_for_hydrology=False` (a SUPPORTED config) there are no hydrographs
+        # AND no rebuild source, so hydrograph_outputs_gate would raise ProcessingError and
+        # preparation could never complete; the gate cannot succeed in any configuration in
+        # which it was reached. `runoff_source_for` is that gate, once.
+        runoff.write_runoff_hydrographs(self)
+        # DR-6's runner loop, second phase: the shared inputs are written, the runoff stage
+        # has produced the hydrographs, and each remaining enabled adapter writes the inputs
+        # its own solver reads. Which adapters run is the one shared enablement read inside
+        # the loop; what each writes is its own build-inputs act.
+        self._write_adapter_inputs(after_runoff=True)
 
         # Link native build folders into the sim (native mode only) and fail fast
         # if a toggled model was not compiled. No-op in container mode where the sim
@@ -2490,10 +2363,86 @@ class TRITONSWMM_scenario:
 
         return
 
+    def _write_runoff_model(self) -> None:
+        """Write the hydrology model and refuse its flow unit (the runoff stage's first step).
+
+        Kept on the scenario, like the per-solver input writers: every line reads this
+        scenario's own graph (its modeler, its neutral ``swmm_hydro_inp`` path), and the unit
+        check resolves at this module's name, which is the one patch target the base's call had.
+        """
+        self._runoff_modeler.create_hydrology_model(self.scen_paths.swmm_hydro_inp)
+        # The hydrographs come from this model, so its unit is checked too.
+        refuse_us_flow_units([self.scen_paths.swmm_hydro_inp])
+
+    def _write_adapter_inputs(self, *, after_runoff: bool = True) -> None:
+        """Run the build-inputs act of every adapter this scenario runs, in registration order (DR-6).
+
+        Two phases, and the split is the base's ordering rather than a new preference. An
+        adapter whose declared scenario inputs include the SURFACE PRODUCTS renders the
+        TRITON hydrograph fields, so it needs the runoff stage; one that reads only the SWMM
+        network needs nothing but the hydraulics model and is written BEFORE the hydrology
+        model runs, which is where the base refused a standalone model in the wrong flow
+        unit. ``after_runoff=False`` is that first phase, ``True`` the second.
+
+        The population is ``registry.ADAPTER_MODULES`` -- the in-tree key set, not
+        ``registry.keys()``: a test double registered through
+        ``HHEMT_TEST_ADAPTER_MODULES`` writes its own scenario objects, and this loop would
+        hand it the core's scenario.
+
+        ``_adapter_runs`` decides enablement, and it is the one place the coupled adapter's
+        base behaviour lives: the base ran the coupled cfg generator for a TRITON-only system
+        too (its own early return fired only when BOTH TRITON switches were off), so a
+        coupled adapter runs whenever any adapter that reads the surface products runs, and
+        ``TRITONSWMM.cfg``'s bytes, its guards and its window check do not move. The act keeps
+        the base's SECOND gate itself: its inflow-node selection -- the hydraulics rewrite and
+        the selection record -- runs only under the coupled model's own switch, so a
+        TRITON-only system gains the cfg and nothing else.
+        """
+        for key in registry.ADAPTER_MODULES:
+            if not self._adapter_runs(key):
+                continue
+            needs_runoff = registry.descriptor(key).accepts_input(ScenarioInput.SURFACE_PRODUCTS)
+            if needs_runoff != after_runoff:
+                continue
+            registry.get(key).build_inputs(self)
+
+    def _adapter_runs(self, key: str) -> bool:
+        """Whether ``key``'s build-inputs act runs for this scenario.
+
+        Its own switch, or -- for a COUPLED adapter -- any adapter that reads the surface
+        products. A TRITON-only system has no reader for ``TRITONSWMM.cfg``, but the base
+        wrote it there all the same, and DR-6 does not move prepared bytes: the coupled
+        adapter's act therefore runs for any surface model, exactly as the base's
+        ``_generate_TRITON_SWMM_cfg`` did.
+        """
+        if registry.model_switched_on(key, self._system):
+            return True
+        if not registry.descriptor(key).is_coupled:
+            return False
+        return any(
+            registry.descriptor(other).accepts_input(ScenarioInput.SURFACE_PRODUCTS)
+            and registry.model_switched_on(other, self._system)
+            for other in registry.ADAPTER_MODULES
+        )
+
+    def _write_standalone_swmm_model(self) -> None:
+        """Build the standalone SWMM model and refuse a non-CMS flow unit (the ``swmm`` act's work).
+
+        Kept on the scenario, like the two TRITON cfg writers, because every line reads this
+        scenario's own graph: the hydraulics model it derives from, the path it lands at and
+        the prep log field it sets. The act owns WHICH inputs this solver needs; the writer
+        owns how.
+        """
+        self._full_model_builder.create_full_model(self.scen_paths.swmm_full_inp)
+        # Checked here, before the hydrology model runs below, so a standalone model in the
+        # wrong unit fails at preparation rather than after its own SWMM run.
+        refuse_non_cms_flow_units([self.scen_paths.swmm_full_inp])
+        self.log.inp_full_model_created_successfully.set(True)
+
     def _verify_native_build_or_skip_in_container(self) -> None:
         """Native mode: raise CompilationError if the backend build required by
         self.backend is not compiled. Container mode: no-op. A standalone-SWMM
-        system (only ``toggle_swmm_model``) requires the SWMM build and no TRITON build.
+        system (only ``swmm`` listed by its analysis) requires the SWMM build and no TRITON build.
 
         Mirrors setup_workflow.py's container compile-skip (_native_compile). In
         container mode setup skips the on-cluster compile (the SIF carries the
@@ -2509,12 +2458,15 @@ class TRITONSWMM_scenario:
         # build_triton_cpu/ (no swmm5 target) and must not be gated on the
         # TRITONSWMM-coupled markers, and a standalone-SWMM system compiles only
         # the SWMM build, so it must not be gated on either TRITON build.
-        cfg_sys = self._system.cfg_system
-        if cfg_sys.toggle_swmm_model and not cfg_sys.toggle_tritonswmm_model and not cfg_sys.toggle_triton_model:
+        if (
+            model_enabled(self._system, "swmm")
+            and not model_enabled(self._system, "tritonswmm")
+            and not model_enabled(self._system, "triton")
+        ):
             self._verify_swmm_only_build()
             return
 
-        is_tritonswmm = cfg_sys.toggle_tritonswmm_model
+        is_tritonswmm = model_enabled(self._system, "tritonswmm")
         model_label = "tritonswmm" if is_tritonswmm else "triton_only"
         if self.backend == "gpu":
             gpu_ok = (
@@ -2627,9 +2579,9 @@ class TRITONSWMM_scenario:
         if self._analysis.cfg_analysis.execution_environment == "container":
             return
 
-        # Symlink build folders - FAIL FAST if toggle ON but not compiled
-        # TRITON-SWMM: Check toggle and compilation status
-        if self._system.cfg_system.toggle_tritonswmm_model:
+        # Symlink build folders - FAIL FAST if the analysis lists a model that is not compiled
+        # TRITON-SWMM: Check the listing and compilation status
+        if model_enabled(self._system, "tritonswmm"):
             if not (
                 # PROPERTY, not `log.compilation_*.get()`. The log field is a
                 # SNAPSHOT, not an empty field: `_sync_compilation_status_on_init`
@@ -2643,20 +2595,20 @@ class TRITONSWMM_scenario:
                 # This particular raise is UNREACHABLE and is kept only so the
                 # redundant check cannot disagree with the reachable one:
                 # prepare_scenario calls _verify_native_build_or_skip_in_container
-                # before _link_native_builds_into_sim, and on
-                # toggle_tritonswmm_model=True that verify already selects these
-                # same two properties and raises.
+                # before _link_native_builds_into_sim, and when the analysis lists
+                # tritonswmm that verify already selects these same two properties
+                # and raises.
                 self._system.compilation_cpu_successful or self._system.compilation_gpu_successful
             ):
                 raise RuntimeError(
-                    "toggle_tritonswmm_model is enabled but TRITON-SWMM was not successfully compiled. "
-                    "Either compile TRITON-SWMM (system.compile_TRITON_SWMM()) or disable the toggle "
-                    "(set toggle_tritonswmm_model=False in system config)."
+                    "tritonswmm is listed by the analysis but TRITON-SWMM was not successfully compiled. "
+                    "Either compile TRITON-SWMM (system.compile_TRITON_SWMM()) or drop tritonswmm from "
+                    "adapter_keys in the analysis config."
                 )
             self._copy_tritonswmm_build_folder_to_sim()
 
-        # TRITON-only: Check toggle and compilation status
-        if self._system.cfg_system.toggle_triton_model:
+        # TRITON-only: Check the listing and compilation status
+        if model_enabled(self._system, "triton"):
             if not (
                 # PROPERTY, not the log field. The log field is the __init__-time
                 # snapshot written by _sync_compilation_status_on_init
@@ -2673,32 +2625,31 @@ class TRITONSWMM_scenario:
                 or self._system.compilation_triton_only_gpu_successful
             ):
                 raise RuntimeError(
-                    "toggle_triton_model is enabled but TRITON-only was not successfully compiled. "
-                    "Either compile TRITON-only (system.compile_TRITON_only()) or disable the toggle "
-                    "(set toggle_triton_model=False in system config)."
+                    "triton is listed by the analysis but TRITON-only was not successfully compiled. "
+                    "Either compile TRITON-only (system.compile_TRITON_only()) or drop triton from "
+                    "adapter_keys in the analysis config."
                 )
             self._copy_triton_only_build_folder_to_sim()
 
-        # SWMM: Check toggle and compilation status
+        # SWMM: Check the listing and compilation status
         # Note: SWMM doesn't need build folder copying - uses absolute path to executable
-        if self._system.cfg_system.toggle_swmm_model:
+        if model_enabled(self._system, "swmm"):
             # PROPERTY, not the log field: the log field is the __init__-time
             # snapshot (_sync_compilation_status_on_init, system.py) and the
             # property is a live read of SWMM_build_dir/"compilation.log"
             # (system.py's compilation_swmm_successful). NOT symmetric with the two guards above in
             # one respect: an absent log under a resolvable SWMM_build_dir is
             # persisted here as a measured False, whereas the triton-only term
-            # abstains. SWMM_build_dir is also None when toggle_swmm_model is off
-            # OR SWMM_software_directory is unset (system.py builds
-            # sys_paths.SWMM_build_dir from that conjunction), and the property then abstains to False — so this
-            # guard raises at prep rather than deferring a None executable into
-            # command construction at sim time (run_simulation.py's
-            # prepare_simulation_command).
+            # abstains. SWMM_build_dir is None when SWMM_software_directory is
+            # unset, and the property abstains to False when the analysis does not
+            # list swmm -- so this guard raises at prep rather than deferring a
+            # None executable into command construction at sim time
+            # (run_simulation.py's prepare_simulation_command).
             if not self._system.compilation_swmm_successful:
                 raise RuntimeError(
-                    "toggle_swmm_model is enabled but SWMM was not successfully compiled. "
-                    "Either compile SWMM (system.compile_SWMM()) or disable the toggle "
-                    "(set toggle_swmm_model=False in system config)."
+                    "swmm is listed by the analysis but SWMM was not successfully compiled. "
+                    "Either compile SWMM (system.compile_SWMM()) or drop swmm from "
+                    "adapter_keys in the analysis config."
                 )
 
     def _create_subprocess_prepare_scenario_launcher(
@@ -3289,8 +3240,8 @@ def coupling_node_file_problems(cfg_system, cfg_analysis=None) -> list[str]:
     names = read_coupling_node_file(cfg_system.swmm_coupling_nodes_file)
     if not names:
         return [
-            "it names no node. For a surface-only run, turn off toggle_tritonswmm_model and run "
-            "the TRITON-only model (toggle_triton_model)"
+            "it names no node. For a surface-only run, drop tritonswmm from adapter_keys and run "
+            "the TRITON-only model (list triton)"
         ]
     sections = _read_coupling_sections(template)
     causes: list[str] = []

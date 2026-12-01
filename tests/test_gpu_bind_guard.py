@@ -11,6 +11,7 @@ import pandas as pd
 import pytest
 
 from hhemt import gpu_bind_guard as gb
+from hhemt.adapters import registry
 
 # Verbatim per-task records from UVA probe 20350116 (gpu-a6000, 2026-09-21), V-B step.
 _VB_TASKS = [
@@ -170,9 +171,7 @@ def test_expected_per_node_matches_resource_block_rule(n_gpus, n_nodes, monkeypa
     run._analysis.cfg_analysis.hpc_ensemble_partition = None
     run._scenario.scen_paths.sim_folder = tmp_path
     with patch.object(run, "_analysis_level_model_logfile", return_value=tmp_path / "run.log"):
-        with patch.object(
-            run, "_retrieve_hotstart_file_for_incomplete_triton_or_tritonswmm_simulation", return_value=None
-        ):
+        with patch.object(registry.get("tritonswmm"), "retrieve_hotstart_cfg", return_value=None):
             _cmd, env, _log, _ = run.prepare_simulation_command(pickup_where_leftoff=False, verbose=False)
     from hhemt.workflow import SnakemakeWorkflowBuilder
 
@@ -204,14 +203,15 @@ def test_df_status_pre_guard_classification_path(tmp_path):
     `analysis_id` attribute; iteration 3 got this wrong and would have raised AttributeError)."""
     import inspect
 
-    from hhemt.analysis import TRITONSWMM_analysis
+    from hhemt.adapters import registry
 
-    # The per-event row building lives in `_df_status_rows_for_event`, which `df_status` calls; the pin covers both.
-    src = inspect.getsource(TRITONSWMM_analysis.df_status.fget) + inspect.getsource(
-        TRITONSWMM_analysis._df_status_rows_for_event
-    )
-    assert "analysis_id=self.cfg_analysis.analysis_id" in src
-    assert "self.analysis_id" not in src
+    # Resource interpretation now lives in the adapter's declared reader; the same
+    # source pin still protects the config-owned analysis id passed to the GPU guard.
+    reader = registry.descriptor("tritonswmm").resource_reader
+    assert reader is not None
+    src = inspect.getsource(reader)
+    assert "analysis_id=cfg.analysis_id" in src
+    assert "analysis.analysis_id" not in src
 
     logs = tmp_path / "logs" / "sims"
     logs.mkdir(parents=True)

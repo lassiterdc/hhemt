@@ -18,7 +18,7 @@ regression check previously gated on ``gpu_hardware_override`` and then on the
 def _sim_rule_block(snakefile_text: str, member_id: str) -> str:
     """Return the rule body for `simulation_member_{member_id}_evt_*` (first match)."""
     member_id_rule = str(member_id).replace(".", "_").replace("-", "_")
-    needle = f"rule simulation_member_{member_id_rule}_evt_"
+    needle = f"rule simulation_tritonswmm_member_{member_id_rule}_evt_"
     idx = snakefile_text.find(needle)
     assert idx >= 0, f"No rule starting with {needle!r} found."
     next_rule = snakefile_text.find("\nrule ", idx + 1)

@@ -11,9 +11,10 @@ share one report?). See the decision doc
 
 Read surface (as-built, Phase 5). The pre-foundation skeleton assumed the ADR-6
 embedded JSON-LD core carried the identity fields; the LANDED foundation does not. The
-comparison surface is therefore sourced from each bundle's ``cfg_system.yaml`` (model
-toggles + ``target_dem_resolution``) + ``cfg_analysis.yaml`` (``weather_events_to_simulate``
-+ ``sensitivity_analysis``, written by ``_emit.emit_relative_config_pair``), plus
+comparison surface is therefore sourced from each bundle's ``cfg_system.yaml``
+(``target_dem_resolution``) + ``cfg_analysis.yaml`` (``weather_events_to_simulate``,
+``sensitivity_analysis`` and the model selection ``adapter_keys``, written by
+``_emit.emit_relative_config_pair``), plus
 ``schemaVersion`` from the co-located ``ro-crate-metadata.json`` for version-skew. Phase 5
 additionally bundles ``case.yaml`` (the CaseManifest, copied by ``_emit._copy_supporting_files``
 from the analysis's ``case_manifest_yaml`` arg) so ``case_name`` is now sourced and classifies
@@ -62,9 +63,6 @@ _HPC_IDENTITY_FIELDS: frozenset[str] = frozenset(_HPC_IDENTITY_COMPARISON_FIELDS
 # flooding on every incidental config difference. Extend here (not in the
 # classifier) when a new bundled identity field warrants comparison.
 _CFG_SYSTEM_COMPARISON_FIELDS: tuple[str, ...] = (
-    "toggle_triton_model",
-    "toggle_tritonswmm_model",
-    "toggle_swmm_model",
     "target_dem_resolution",
     # pinned solver: a different sha = a different experiment (BLOCKING via _EXPERIMENT_IDENTITY_FIELDS)
     "TRITONSWMM_branch_key",
@@ -72,6 +70,9 @@ _CFG_SYSTEM_COMPARISON_FIELDS: tuple[str, ...] = (
 _CFG_ANALYSIS_COMPARISON_FIELDS: tuple[str, ...] = (
     "weather_events_to_simulate",
     "sensitivity_analysis",
+    # The model selection is one analysis-level list since layout 35 (ADR-3, ADR-4): an
+    # experiment identity field, so two arms that run different adapters are two experiments.
+    "adapter_keys",
 )
 
 # Keys returned by ``_read_jsonld_core`` that label a bundle but must NEVER be
@@ -123,9 +124,9 @@ _EXPERIMENT_IDENTITY_FIELDS: frozenset[str] = frozenset(
     {
         "case_name",
         "weather_events_to_simulate",
-        "toggle_tritonswmm_model",
-        "toggle_triton_model",
-        "toggle_swmm_model",
+        # The model selection, keyed on the analysis's one adapter list (layout 35, ADR-4).
+        # Two arms that list different adapters are two experiments.
+        "adapter_keys",
         # A different pinned TRITON sha is a different solver, so an UNDECLARED cross-sha combine is
         # BLOCKING: combining two arms at different solver versions without saying so would publish a
         # silently-wrong North-Star figure. A DECLARED split (combine_bundle(declare_solver_split=True))
@@ -147,7 +148,7 @@ def _field_bucket(field_name: str) -> str:
     FUNCTION-LOCAL import (a top-level import forms an import cycle once Phase 3
     wires this module into ``bundle.__init__`` — see the reprex_taxonomy
     docstring). ``field_bucket`` is Path-field-scoped and raises ``KeyError`` on
-    every non-path field (toggles, ``target_dem_resolution``, ``schemaVersion``,
+    every non-path field (``adapter_keys``, ``target_dem_resolution``, ``schemaVersion``,
     identity fields); those default to the "experiment" surface, with identity
     handled in ``_classify`` via ``_EXPERIMENT_IDENTITY_FIELDS``. There is no HPC
     classification path over a real read (no HPC field reaches the checker).
@@ -220,9 +221,10 @@ def _read_jsonld_core(bundle_root: Path) -> dict:
     """Build a flat {field_name: value} comparison dict for one bundle.
 
     Sources the curated identity + sensitivity surface from the bundle's
-    ``cfg_system.yaml`` (model toggles + ``target_dem_resolution``) and
-    ``cfg_analysis.yaml`` (``weather_events_to_simulate`` + ``sensitivity_analysis``),
-    plus ``schemaVersion`` from the RO-Crate sidecar when present (version-skew).
+    ``cfg_system.yaml`` (``target_dem_resolution``) and ``cfg_analysis.yaml``
+    (``weather_events_to_simulate``, ``sensitivity_analysis`` and the model selection,
+    ``adapter_keys``), plus ``schemaVersion`` from the RO-Crate sidecar when present
+    (version-skew).
     Always-divergent identifiers (``analysis_id``, toolkit git-sha) are EXCLUDED
     from the divergence surface; ``analysis_id`` is returned only under the
     reserved ``"analysis_id"`` key that ``check_bundle_compatibility`` uses for
@@ -264,11 +266,13 @@ def _read_jsonld_core(bundle_root: Path) -> dict:
     return core
 
 
-#: Paired model-arm toggles (F1). tritonswmm FIRST (longer token) — mirrors
+#: Paired model-arm field (F1). tritonswmm FIRST (longer token) — mirrors
 #: combined_snakefile_generator._MODEL_TOKENS. Kept local (leaf-safe); a future refactor may
 #: lift _base_experiment / _MODEL_TOKENS to a shared bundle leaf consumed by both modules.
 _MODEL_TOKENS: tuple[str, ...] = ("_tritonswmm", "_triton")
-_PAIRED_MODEL_TOGGLES: frozenset[str] = frozenset({"toggle_triton_model", "toggle_tritonswmm_model"})
+#: The ONE field that separates the model arms of one experiment now that the selection is an
+#: analysis-level list: the two arms' ``adapter_keys`` differ, and nothing else about them does.
+_PAIRED_MODEL_SELECTION: frozenset[str] = frozenset({"adapter_keys"})
 
 
 def _base_experiment(eid: str) -> str:
@@ -282,16 +286,16 @@ def _base_experiment(eid: str) -> str:
 
 
 def _downgrade_paired_model_arms(report: CompatibilityReport, eids: list[str]) -> None:
-    """Auto-detect (F1): downgrade the paired model-toggle divergence from BLOCKING to WARNING
+    """Auto-detect (F1): downgrade the paired model-arm divergence from BLOCKING to WARNING
     for the WHOLE combine set — and ONLY when — (a) the ONLY blocking-classified divergence
-    anywhere is toggle_triton_model / toggle_tritonswmm_model (no other experiment-identity
-    field blocks) AND (b) the eids genuinely collapse to fewer base experiments than eids (some
-    base carries >=2 model arms). This admits a both-models combine (one experiment's two arms,
-    or the 4-way clean/resume x triton/tritonswmm) while two unrelated single-arm experiments
-    (expA_triton + expB_tritonswmm: 2 bases == 2 eids, no collapse) STILL block."""
+    anywhere is ``adapter_keys`` (no other experiment-identity field blocks) AND (b) the eids
+    genuinely collapse to fewer base experiments than eids (some base carries >=2 model arms).
+    This admits a both-models combine (one experiment's two arms, or the 4-way clean/resume x
+    triton/tritonswmm) while two unrelated single-arm experiments (expA_triton +
+    expB_tritonswmm: 2 bases == 2 eids, no collapse) STILL block."""
     all_blocking = {d.field_name for d in report.divergences if d.severity is CompatibilitySeverity.BLOCKING}
     real_collapse = len({_base_experiment(e) for e in eids}) < len(eids)
-    if not (all_blocking and all_blocking <= _PAIRED_MODEL_TOGGLES and real_collapse):
+    if not (all_blocking and all_blocking <= _PAIRED_MODEL_SELECTION and real_collapse):
         return
     report.divergences = [
         CompatibilityDivergence(
@@ -303,7 +307,7 @@ def _downgrade_paired_model_arms(report: CompatibilityReport, eids: list[str]) -
             value_a=d.value_a,
             value_b=d.value_b,
         )
-        if (d.field_name in _PAIRED_MODEL_TOGGLES and d.severity is CompatibilitySeverity.BLOCKING)
+        if (d.field_name in _PAIRED_MODEL_SELECTION and d.severity is CompatibilitySeverity.BLOCKING)
         else d
         for d in report.divergences
     ]
@@ -348,11 +352,11 @@ def check_bundle_compatibility(
                         )
                     )
     # ORDER IS THE MECHANISM. This runs BEFORE _downgrade_paired_model_arms because that function
-    # relaxes the model toggles only when `all_blocking <= _PAIRED_MODEL_TOGGLES`. Leaving the sha
-    # BLOCKING here would keep it in `all_blocking`, fail that subset test, and re-block the paired
-    # model toggles too — so a 4-way clean/resume x triton/tritonswmm combine that worked at a shared
-    # pin would stop working, for a reason the error text never names. Downgrading first shrinks
-    # `all_blocking` back to the toggles and the existing test passes untouched.
+    # relaxes the model selection only when `all_blocking <= _PAIRED_MODEL_SELECTION`. Leaving the
+    # sha BLOCKING here would keep it in `all_blocking`, fail that subset test, and re-block the
+    # paired model selection too — so a 4-way clean/resume x triton/tritonswmm combine that worked at
+    # a shared pin would stop working, for a reason the error text never names. Downgrading first
+    # shrinks `all_blocking` back to the selection field and the existing test passes untouched.
     if declare_solver_split:
         report.divergences = [
             CompatibilityDivergence(

@@ -44,10 +44,10 @@ rule prepare_scenario:
     jobid: 41
     wildcards: event_id=year.5_event_type.rain_event_id.1
 Job 41 has been submitted with SLURM jobid 19668300 (log: x/rule_prepare_scenario/year.5_event_type.rain_event_id.1/19668300.log).
-rule simulation_member_0_evt_event_index_0:
+rule simulation_tritonswmm_member_0_evt_event_index_0:
     output: members/member_0/_status/c_run_tritonswmm_member-0_evt-event_index_0_complete.flag
     jobid: 7
-Job 7 has been submitted with SLURM jobid 19668400 (log: x/rule_simulation_member_0_evt_event_index_0/19668400.log).
+Job 7 has been submitted with SLURM jobid 19668400 (log: x/rule_simulation_tritonswmm_member_0_evt_event_index_0/19668400.log).
 Trying to restart job 19992.
 rule run_tritonswmm:
     output: _status/c_run_tritonswmm_evt-year.223_event_type.surge_event_id.3_complete.flag
@@ -65,7 +65,7 @@ def test_parse_tmux_submissions_real_excerpt_newest_wins():
     got = wf.parse_tmux_submissions(EXCERPT)
     assert got == {
         TOK: "19670001",  # the retry's jobid overwrote 19668222
-        "simulation_member_0_evt-event_index_0": "19668400",
+        "simulation_tritonswmm_member_0_evt-event_index_0": "19668400",
     }
     # differently-positioned satisfying input: a submission whose `jobid:` block never appeared
     assert wf.parse_tmux_submissions("Job 5 has been submitted with SLURM jobid 1 (log: x).\n") == {}
@@ -73,14 +73,14 @@ def test_parse_tmux_submissions_real_excerpt_newest_wins():
 
 def test_parse_tmux_submissions_adversarial_blocks():
     dotted_member = (
-        "rule simulation_member_0_evt_year_223_event_type_surge_event_id_3:\n"
+        "rule simulation_tritonswmm_member_0_evt_year_223_event_type_surge_event_id_3:\n"
         "    output: members/member_0/_status/c_run_tritonswmm_member-0_evt-year.223_event_type.surge_event_id.3_complete.flag\n"
         "    jobid: 12\nJob 12 has been submitted with SLURM jobid 555 (log: x).\n"
     )
     assert (
         wf.parse_tmux_submissions(dotted_member)
         == {
-            "simulation_member_0_evt-year.223_event_type.surge_event_id.3": "555"  # the RUNNER's token, not the sanitized rule name
+            "simulation_tritonswmm_member_0_evt-year.223_event_type.surge_event_id.3": "555"  # the RUNNER's token, not the sanitized rule name
         }
     )
     error_block = (

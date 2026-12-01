@@ -19,6 +19,7 @@ import math
 import re
 import warnings
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Annotated, Literal
 
 from pydantic import Field, field_validator, model_validator
@@ -50,7 +51,7 @@ WEATHER_EVENT_WINDOW_COLUMN_UNSPECIFIED = "unspecified"
 #: default, so a caller that passes nothing gets the configured default and not a second number.
 DEFAULT_FLOOD_VELOCITY_MIN_DEPTH_M = 0.001
 
-ClearRawValue = Literal["all", "none"] | list[Literal["tritonswmm", "triton", "swmm"]]
+ClearRawValue = Literal["all", "none"] | list[str]
 # Artifact-class vocabulary, ordered by REGENERATION COST rather than by filename.
 # The partition rule against `clear_raw`, stated so a future artifact classifies
 # itself without a lookup table: `clear_raw` decides which MODEL's raw solver
@@ -105,6 +106,98 @@ _COASTAL_WORD = "ti" + "de"
 def _refused_key(*parts: str) -> str:
     """A refused key assembled from parts, so that no source line holds its spelling whole."""
     return "_".join(parts)
+
+
+def ordered_adapter_keys(cfg_analysis: object) -> list[str]:
+    """The listed adapter keys in the toolkit's ONE order: REGISTRATION order (ADR-4).
+
+    The list a user writes states a SET of models, not a sequence: rule emission, page order and
+    the default model all read position, so every reader must agree. Registration order is the
+    order the base's five derivations produced and the order V0035 writes; a key the registry does
+    not know (the seam's test double) keeps its place in the list, after the registered ones, so a
+    double is never dropped.
+    """
+    from hhemt.adapters.registry import ADAPTER_MODULES
+
+    stated = getattr(cfg_analysis, "adapter_keys", None)
+    if stated is None:
+        return list(ADAPTER_MODULES)
+    listed = list(stated)
+    ordered = [key for key in ADAPTER_MODULES if key in listed]
+    ordered.extend(key for key in listed if key not in ADAPTER_MODULES)
+    return ordered
+
+
+def system_adapter_keys(system: object) -> tuple[str, ...]:
+    """The adapters ``system`` runs, in registration order, read through the list it carries.
+
+    The list itself is the analysis's one derivation (``enabled_adapter_keys``); this reader states
+    only the ORDER, through :func:`ordered_adapter_keys`, so every reader of a selection agrees. A
+    system that states no selection (a stand-in, or one no analysis has claimed yet) runs every
+    registered adapter, the base's reading of a bare system config.
+    """
+    selection = getattr(system, "enabled_adapter_keys", None)
+    if selection is None:
+        return tuple(ordered_adapter_keys(None))
+    return tuple(ordered_adapter_keys(SimpleNamespace(adapter_keys=list(selection))))
+
+
+def enabled_keys(cfg_analysis: object) -> tuple[str, ...]:
+    """The listed adapter keys of one analysis config, as a tuple.
+
+    A module-level reader, so a stand-in config (a test's ``SimpleNamespace``) that states the
+    list on an attribute answers here instead of raising, and one that states nothing reads as an
+    empty selection rather than an ``AttributeError``.
+    """
+    return tuple(getattr(cfg_analysis, "adapter_keys", None) or ())
+
+
+def adapter_listed(cfg_analysis: object, key: str) -> bool:
+    """Whether one analysis config lists ``key``.
+
+    The core asks this rather than comparing against a key literal, so no core module spells a
+    registered key in a membership test (ADR-4, DR-9's boundary). A stand-in config that states
+    no list reports every adapter listed, the base's reading of a config that carried no switch.
+    """
+    stated = getattr(cfg_analysis, "adapter_keys", None)
+    if stated is None:
+        return True
+    return key in stated
+
+
+def model_enabled(system: object, key: str) -> bool:
+    """Whether ``key``'s model runs for ``system``: THE enablement read of a system (ADR-4).
+
+    A module-level function rather than a method, so a caller whose ``system`` is a stand-in
+    (a test's ``SimpleNamespace``, a record reader's synthetic object) gets the base's answer
+    instead of an ``AttributeError``: an object that carries no selection reports every model
+    enabled, which is what the base read from a bare system config. A real
+    ``TRITONSWMM_system`` carries ``enabled_adapter_keys``, written by the analysis that
+    constructed against it.
+    """
+    enabled = getattr(system, "enabled_adapter_keys", None)
+    if enabled is None:
+        return True
+    return key in enabled
+
+
+def _require_adapter_key(value: str, field: str) -> str:
+    """Return ``value`` when it is a registered adapter key, else raise naming ``field``.
+
+    Registration is the registry's own answer (ADR-3), so a config field typed on adapter keys
+    refuses a typo at load the way the closed ``Literal`` it replaced did, without the core
+    spelling the key set. The grammar and the registration check both come from the registry;
+    neither is restated here.
+    """
+    from hhemt.adapters import registry
+
+    if not registry.is_registered(value):
+        raise ValueError(
+            f"{field} names {value!r}, which is not a registered adapter key. "
+            f"Registered keys are {list(registry.keys()) or 'none loaded'}; a key must match "
+            f"{registry.ADAPTER_KEY_PATTERN.pattern}."
+        )
+    return value
 
 
 #: The analysis config keys that named a coastal term, each with the key that replaces it.
@@ -172,13 +265,14 @@ class ForceRerunSpec(cfgBaseModel):
             "bundling emits no Snakemake rule and is always explicit and invoked by the caller."
         ),
     )
-    models: list[Literal["triton", "tritonswmm", "swmm"]] | None = Field(
+    models: list[str] | None = Field(
         None,
         description=(
-            "Model arms to force. None, the default, means every model type enabled for this analysis, as "
-            "in the historical behaviour. Naming a subset leaves the unnamed arms' completion state "
-            "untouched, including their flags, their per-model processing-log records, and their chapter "
-            "sets, so a correct, complete arm is not invalidated by a force aimed at a damaged arm."
+            "Model arms to force, by adapter key. None, the default, means every model type enabled for "
+            "this analysis, as in the historical behaviour. Naming a subset leaves the unnamed arms' "
+            "completion state untouched, including their flags, their per-model processing-log records, "
+            "and their chapter sets, so a correct, complete arm is not invalidated by a force aimed at a "
+            "damaged arm. A key must be one the registry knows (ADR-3)."
         ),
     )
 
@@ -193,10 +287,10 @@ class ForceRerunSpec(cfgBaseModel):
         it does not.
 
         Whether the named models are ENABLED for this analysis is deliberately NOT
-        checked here -- that needs sibling-field context this model does not hold (it is
-        `system_config`'s toggles), and it is validated in the orchestrator module
+        checked here -- that needs the analysis's adapter list, a sibling of the force
+        rerun spec rather than a field of it, and it is validated in the orchestrator module
         `src/hhemt/analysis.py` (not this config module), beside the override subject's
-        toggle cross-check.
+        selection cross-check.
         """
         if self.models is None:
             return self
@@ -207,6 +301,8 @@ class ForceRerunSpec(cfgBaseModel):
             )
         if len(set(self.models)) != len(self.models):
             raise ValueError(f"force_rerun.models contains duplicate entries: {self.models}")
+        for model in self.models:
+            _require_adapter_key(model, "force_rerun.models")
         return self
 
     @model_validator(mode="before")
@@ -412,6 +508,72 @@ class analysis_config(cfgBaseModel):
             }
         ),
     )
+    # MODEL SELECTION
+    adapter_keys: list[str] = Field(
+        ...,
+        description=(
+            "The adapters this analysis runs, by registered key. The list replaces the three model "
+            "switches the system config carried before layout 35, so it is the ONE place a model "
+            "selection is stated (ADR-3, ADR-4). Every key must match the registry's grammar "
+            "(a lowercase letter followed by lowercase letters and digits), each key may appear once, "
+            "and preflight refuses a key that names no registered adapter. The selection is a SET: "
+            "every core reader orders it by the registry's registration order (a key the registry "
+            "does not know keeps its place in the list after the registered ones). The run plan "
+            "enumerates one run per scenario for each "
+            "listed adapter, and a model absent from the list writes no scenario path, no output "
+            "directory and no simulation log. `triton` is the TRITON-only surface model, `tritonswmm` "
+            "the coupled TRITON-SWMM model and `swmm` the standalone SWMM model."
+        ),
+        json_schema_extra=field_meta(),
+    )
+
+    @field_validator("adapter_keys")
+    @classmethod
+    def _validate_adapter_key_grammar(cls, v: list[str]) -> list[str]:
+        """Refuse a malformed or repeated key at load.
+
+        The grammar is the registry's own pattern (ADR-3: one grammar, written once), imported
+        here rather than restated. Registration is NOT checked here: a key may name a test double
+        a session registers through `HHEMT_TEST_ADAPTER_MODULES`, and the unregistered-key refusal
+        is preflight's (`comp-run-capability-check`).
+        """
+        from hhemt.adapters.registry import ADAPTER_KEY_PATTERN
+
+        if not v:
+            raise ValueError(
+                "adapter_keys is empty. An analysis runs at least one model: list the key of every "
+                "adapter it runs, for example [tritonswmm]."
+            )
+        seen: set[str] = set()
+        for key in v:
+            if not ADAPTER_KEY_PATTERN.match(key):
+                raise ValueError(
+                    f"adapter_keys entry {key!r} is not an adapter key. A key is a lowercase letter "
+                    f"followed by lowercase letters and digits (pattern {ADAPTER_KEY_PATTERN.pattern})."
+                )
+            if key in seen:
+                raise ValueError(f"adapter_keys lists {key!r} more than once. List each adapter once.")
+            seen.add(key)
+        return v
+
+    @property
+    def enabled_adapter_keys(self) -> tuple[str, ...]:
+        """The enabled adapter keys: THE one derivation, read by every core module.
+
+        The five hand-written derivations this replaces each rebuilt the same set from three
+        system switches; the switch fields are gone, and this property is the single place the
+        analysis's selection is read (ADR-3, ADR-4).
+        """
+        return tuple(self.adapter_keys)
+
+    def adapter_listed(self, key: str) -> bool:
+        """Whether this analysis lists ``key``.
+
+        The core asks this rather than comparing against a key literal, so no core module spells
+        a registered key in a membership test (DR-3's one derivation, DR-9's boundary).
+        """
+        return key in self.enabled_adapter_keys
+
     # DATASET PUBLISHING
     dataset_license: (
         Literal[
@@ -1222,12 +1384,12 @@ class analysis_config(cfgBaseModel):
             "volume in each direction, the net volume, the time of each peak, and the duration of "
             "sewer-to-surface flow. The values are decoded from the exchange side-file of the solver, and the "
             "side-file stays on disk until the node store is written. Applies only to a coupled system with "
-            "toggle_tritonswmm_model on, and preflight refuses True when the coupled model is off. The "
+            "the `tritonswmm` adapter listed, and preflight refuses True when the coupled model is off. The "
             "coupling-node flag is_coupling_node needs no field, because the coupled model always writes the "
             "flag. Default False. A store written with False carries neither the flux series nor the "
             "statistics."
         ),
-        json_schema_extra=field_meta(applies_when=[when("toggle_tritonswmm_model", True)]),
+        json_schema_extra=field_meta(),
     )
     toggle_coupling_diagnostics: bool = Field(
         default=False,
@@ -1240,7 +1402,7 @@ class analysis_config(cfgBaseModel):
             "step-limiting cell of every step. The solver is specified to account the wall "
             "time of the captures to the timer "
             "category DIAG, separate from every other category. "
-            "Applies only to a coupled system with toggle_tritonswmm_model on, and preflight refuses True when "
+            "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses True when "
             "the coupled model is off. The TRITON-only cfg never carries the keys. The default False appends no "
             "line, so a run that leaves the field unset emits a cfg byte-identical to a cfg emitted before the "
             "field existed. "
@@ -1251,7 +1413,7 @@ class analysis_config(cfgBaseModel):
             "an unknown key, so the field then emits the lines and the run writes no capture file. Verify that "
             "the keys appear in the argsd table of the solver at the pin you run."
         ),
-        json_schema_extra=field_meta(applies_when=[when("toggle_tritonswmm_model", True)]),
+        json_schema_extra=field_meta(),
     )
     swmm_diagnostic_links: str | None = Field(
         default=None,
@@ -1265,12 +1427,12 @@ class analysis_config(cfgBaseModel):
             "cfg of each coupled scenario. The capture is independent of toggle_coupling_diagnostics. The record "
             "holds 8 bytes per link per coupled step, so ALL on a model with 1000 links writes about 8 kilobytes "
             "every step. Name only the links you need. "
-            "Applies only to a coupled system with toggle_tritonswmm_model on, and preflight refuses a value "
+            "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses a value "
             "when the coupled model is off. The default None appends no line. The spelling of the key is "
             "load-bearing in the solver repository, and the solver pin is part of the contract with no check on "
             "the pin, as toggle_coupling_diagnostics states."
         ),
-        json_schema_extra=field_meta(applies_when=[when("toggle_tritonswmm_model", True)]),
+        json_schema_extra=field_meta(),
     )
     swmm_diagnostic_node_path3_per_step: bool = Field(
         default=False,
@@ -1284,14 +1446,14 @@ class analysis_config(cfgBaseModel):
             "The toolkit checks that the file and the name list exist after the run. The toolkit neither ingests "
             "nor consolidates the file, and the report reads the file lazily from the scenario's solver output. "
             "The capture is independent of toggle_coupling_diagnostics. Applies only to a coupled system with "
-            "toggle_tritonswmm_model on, and preflight refuses True when the coupled model is off. The default "
+            "the `tritonswmm` adapter listed, and preflight refuses True when the coupled model is off. The default "
             "False appends no line, so a run that leaves the field unset emits a cfg byte-identical to a cfg "
             "emitted before the field existed. "
             "The spelling of the key is load-bearing in the solver repository, and the solver pin is part of the "
             "contract with no check on the pin. A solver that predates the key ignores the key, and only the "
             "missing file after the run shows the failure."
         ),
-        json_schema_extra=field_meta(applies_when=[when("toggle_tritonswmm_model", True)]),
+        json_schema_extra=field_meta(),
     )
     swmm_coupling_interval: int = Field(
         default=1,
@@ -1309,12 +1471,12 @@ class analysis_config(cfgBaseModel):
             "The toolkit writes the line `swmm_coupling_interval={N}` into the TRITON cfg of each coupled "
             "scenario only when N is above 1, so a run that leaves the field at 1 emits a cfg byte-identical to "
             "a cfg emitted before the field existed. Applies only to a coupled system with "
-            "toggle_tritonswmm_model on, and preflight refuses a value above 1 when the coupled model is off. "
+            "the `tritonswmm` adapter listed, and preflight refuses a value above 1 when the coupled model is off. "
             "The spelling of the key is load-bearing in the solver repository, and the solver pin is part of the "
             "contract with no check on the pin. A solver that predates the key ignores the key and steps SWMM "
             "every step."
         ),
-        json_schema_extra=field_meta(applies_when=[when("toggle_tritonswmm_model", True)]),
+        json_schema_extra=field_meta(),
     )
     swmm_coupling_lag: Literal[0, 1] = Field(
         default=0,
@@ -1330,12 +1492,12 @@ class analysis_config(cfgBaseModel):
             "hydraulic results by design. The toolkit writes the line `swmm_coupling_lag=1` into the TRITON cfg "
             "of each coupled scenario only when the value is 1, so a run that leaves the field at 0 emits a "
             "byte-identical cfg. "
-            "Applies only to a coupled system with toggle_tritonswmm_model on, and preflight refuses a value of "
+            "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses a value of "
             "1 when the coupled model is off. The spelling of the key is load-bearing in the solver repository, "
             "and the solver pin is part of the contract with no check on the pin. A solver that predates the key "
             "ignores the key and applies the depths at the next step."
         ),
-        json_schema_extra=field_meta(applies_when=[when("toggle_tritonswmm_model", True)]),
+        json_schema_extra=field_meta(),
     )
     swmm_report_step_s: int | None = Field(
         default=None,
@@ -1346,9 +1508,9 @@ class analysis_config(cfgBaseModel):
             "SWMM series a time coordinate of their own. Preflight refuses a value below the ROUTING_STEP of the "
             "coupled model, because SWMM stops with an error when the report step is below the routing step. A "
             "model that declares no ROUTING_STEP has the SWMM default of 20 seconds. Applies only to a coupled "
-            "system with toggle_tritonswmm_model on, and preflight refuses a value when the coupled model is off."
+            "system with the `tritonswmm` adapter listed, and preflight refuses a value when the coupled model is off."
         ),
-        json_schema_extra=field_meta(applies_when=[when("toggle_tritonswmm_model", True)]),
+        json_schema_extra=field_meta(),
     )
     toggle_clear_scenario_timeseries_after_consolidation: bool | None = Field(
         default=None,
@@ -1574,7 +1736,7 @@ class analysis_config(cfgBaseModel):
             "With a table set, TRITON takes both values of every node from the table and ignores "
             "manhole_diameter and manhole_loss_coefficient for the nodes. Only a TRITON build that reads the cfg "
             "key swmm_manhole_table honours the table, and preparation refuses a build that lacks the key. Read "
-            "only for a coupled system with toggle_tritonswmm_model on. With the field unset, every coupling "
+            "only for a coupled system with the `tritonswmm` adapter listed. With the field unset, every coupling "
             "node takes manhole_diameter and manhole_loss_coefficient. A table whose values differ from the "
             "constants changes hydraulic results."
         ),
@@ -1627,7 +1789,7 @@ class analysis_config(cfgBaseModel):
     one_coupled_inflow_node_per_dem_cell: bool = Field(
         default=False,
         description=(
-            "Applies only to a coupled system with toggle_tritonswmm_model on and "
+            "Applies only to a coupled system with the `tritonswmm` adapter listed and "
             "system_config.swmm_coupling_mode set to the third choice. A coupled system under any other "
             "mode with the option on is refused at run entry, and a system whose coupled model is off "
             "writes no coupling-node list, so the option is inert there. When True, scenario preparation "
@@ -2050,9 +2212,9 @@ class analysis_config(cfgBaseModel):
     clear_raw: ClearRawValue = Field(
         "all",
         description=(
-            "Post-processing cleanup policy. The value all deletes the raw outputs of every enabled model type, "
-            "none deletes no output, and a list of model types drawn from tritonswmm, triton, and swmm deletes "
-            "the raw outputs of the listed types only. Defaults to all, so a run with no key set deletes the raw "
+            "Post-processing cleanup policy. The value all deletes the raw outputs of every listed adapter, "
+            "none deletes no output, and a list of adapter keys deletes the raw outputs of the listed "
+            "adapters only. Defaults to all, so a run with no key set deletes the raw "
             "outputs of every enabled model after processing. With the clearing switch and "
             "remove_after_processing at their defaults, the scenario directory is also removed. Set none to keep "
             "the raw outputs for reprocessing."
@@ -2114,6 +2276,7 @@ class analysis_config(cfgBaseModel):
                         f"clear_raw list cannot contain sentinel value {item!r}; "
                         f"use the sentinel as a bare string (clear_raw: {item})"
                     )
+                _require_adapter_key(item, "clear_raw")
         return v
 
     @field_validator("remove_after_processing", mode="after")

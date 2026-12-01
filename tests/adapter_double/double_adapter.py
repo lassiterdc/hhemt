@@ -1,0 +1,226 @@
+"""The one adapter of the seam's conformance suite that wraps no compiled executable.
+
+TO-3 requires one conformance suite run against the three adapters *and* one test double
+that wraps no compiled executable, so ASR-6 is exercised and not asserted. This is that
+double: a plain class implementing the six acts, registered under the key ``double``, whose
+launch description starts the session's Python on :mod:`tests.adapter_double.double_launch`.
+
+It is also DR-8's fixture. Its descriptor declares a strict subset of the ``[RAINGAGES]``
+and ``[TIMESERIES]`` sections the hydrology role needs, which is what lets the
+translatability preflight's refusal be exercised by a translator-free adapter.
+
+The double's ``DoubleScenario`` / ``DoubleRun`` stand in for the core's scenario and run
+objects. The seam being tested is the act set and the two returned records, not the core's
+object graph: a double that could only be called with a prepared TRITON-SWMM scenario
+would compile a solver and stop being a double.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import xarray as xr
+
+from hhemt.adapters import base, registry
+
+DOUBLE_KEY = "double"
+#: The launch script reads the same variable name and must not import this module (it is a
+#: launched program, so it may not need hhemt), so the name is spelled twice. A drift fails
+#: the lifecycle test: the script would raise ``KeyError`` and exit non-zero.
+SEED_ENV = "HHEMT_DOUBLE_SEED"
+SEED = 7
+INPUTS_FILENAME = "double_inputs.json"
+DEPTH_FILENAME = "depth.csv"
+DONE_FILENAME = ".done"
+CELLS = 4
+INFLOW = 1.0
+
+#: The double's consolidated group, by renderer kind. The leading segment is the tree family
+#: ``registry.family_for("double")`` -- a new key defaults to its own name.
+CONSOLIDATED_GROUPS: dict[str, str] = {"peak_flood_depth": "/double/double/summary"}
+
+#: A strict subset of the sections the hydrology role needs (DR-8).
+TRANSLATED_SECTIONS: dict[str, frozenset[str]] = {
+    "hydrology": frozenset({"RAINGAGES", "TIMESERIES"}),
+}
+
+LAUNCH_SCRIPT = Path(__file__).with_name("double_launch.py")
+
+
+@dataclass(frozen=True, slots=True)
+class DoubleScenario:
+    """The double's per-scenario paths, under one root directory."""
+
+    root: Path
+
+    @property
+    def inputs_file(self) -> Path:
+        return self.root / INPUTS_FILENAME
+
+    @property
+    def output_dir(self) -> Path:
+        return self.root / "sim" / "out"
+
+    @property
+    def depth_file(self) -> Path:
+        return self.output_dir / DEPTH_FILENAME
+
+    @property
+    def done_marker(self) -> Path:
+        return self.output_dir / DONE_FILENAME
+
+
+@dataclass(frozen=True, slots=True)
+class DoubleRun:
+    """The double's per-run stand-in: one scenario, launched once."""
+
+    scenario: DoubleScenario
+
+
+def _has_rows(path: Path) -> bool:
+    return any(line.strip() for line in path.read_text().splitlines())
+
+
+def resource_evidence(analysis, scen, event_iloc: int, key: str) -> dict:
+    """The double requests one serial Python process and emits no hardware measurements."""
+    return {
+        "run_mode": "serial",
+        "n_mpi_procs": 1,
+        "n_omp_threads": 1,
+        "n_gpus": 0,
+        "backend_used": "python",
+        "n_nodes": 1,
+        "actual_nTasks": None,
+        "actual_omp_threads": None,
+        "actual_gpus": None,
+        "actual_total_gpus": None,
+        "actual_gpu_backend": None,
+        "actual_distinct_gpus": None,
+        "gpu_binding_verdict": None,
+        "actual_build_type": None,
+        "actual_cpu": None,
+        "actual_gpu": None,
+    }
+
+
+class DoubleAdapter:
+    """An adapter over a Python script instead of a solver binary."""
+
+    #: The double writes no ``config_NNNN.cfg`` checkpoint, so the core's resume branch is a
+    #: no-op for it. Declared here because the runner asks every adapter this question.
+    WRITES_CHECKPOINTS = False
+
+    def declare(self) -> base.Descriptor:
+        return base.Descriptor(
+            key=DOUBLE_KEY,
+            label="Test Double",
+            launch_capabilities=base.LaunchCapabilities(frozenset({base.ParallelForm.SERIAL})),
+            accepted_scenario_inputs=frozenset(),
+            translated_swmm_sections=TRANSLATED_SECTIONS,
+            consolidated_groups=CONSOLIDATED_GROUPS,
+            # The double's per-scenario output is its scenario root, and it keeps no
+            # checkpoints, so the descriptor names no hotstart directory.
+            output_dir="",
+            hotstart_cfg_dir=None,
+            in_sif_executable="",
+            writes_checkpoints=False,
+            # No build lifecycle, so nothing to refuse (ASR-6).
+            compile_refusal="",
+            performance_summary_path=None,
+            performance_summary_reader=None,
+            performance_summary_mode=None,
+            compilation_success_attr=None,
+            compilation_label="",
+            gpu_compile_path_attr=None,
+            software_source=None,
+            raw_binary_attr="depth_file",
+            raw_binary_name=DEPTH_FILENAME,
+            resource_reader=resource_evidence,
+            defect_triggers=frozenset(),
+            resume_schedule_evidence=None,
+            coupling_diagnostics_group=None,
+        )
+
+    def provision(self, system) -> None:
+        """Nothing to provision: the double has no build lifecycle (ASR-6)."""
+
+    def build_inputs(self, scenario: DoubleScenario) -> None:
+        scenario.root.mkdir(parents=True, exist_ok=True)
+        scenario.inputs_file.write_text(json.dumps({"inflow": INFLOW, "cells": CELLS}) + "\n")
+
+    def compose_launch(
+        self,
+        run: DoubleRun,
+        *,
+        pickup_where_leftoff: bool,
+        debug: bool = False,
+        verbose: bool = True,
+        executable: str | None = None,
+    ) -> base.LaunchDescription:
+        """Start the session's Python on the launch script; the double has no checkpoints."""
+        return base.LaunchDescription(
+            executable=executable or sys.executable,
+            arguments=(str(LAUNCH_SCRIPT), str(run.scenario.root)),
+            environment={SEED_ENV: str(SEED)},
+            sim_start_reporting_tstep=0,
+            # Serial only, so no GPU guard record applies (DR-5).
+            gpu_guard_record_key=None,
+        )
+
+    def judge_completion(self, run: DoubleRun) -> base.CompletionVerdict:
+        """Read the files: a marker without its outputs is a failure, not a completion."""
+        scenario = run.scenario
+        if not scenario.done_marker.exists():
+            return base.CompletionVerdict.INCOMPLETE
+        if not scenario.depth_file.exists() or not _has_rows(scenario.depth_file):
+            return base.CompletionVerdict.FAILED
+        return base.CompletionVerdict.COMPLETE
+
+    # --- the per-scenario reads and resume acts the core makes of an adapter ---------------
+
+    def host_executable(self, run: DoubleRun) -> Path | None:
+        """The double launches the session's own Python interpreter."""
+        return Path(sys.executable)
+
+    def output_dir(self, run: DoubleRun) -> Path | None:
+        """The double's per-scenario output directory is its scenario root."""
+        return run.scenario.root
+
+    def container_output_dir(self, run: DoubleRun) -> Path | None:
+        """Nothing is bound for the double: it runs no container."""
+        return None
+
+    def hotstart_cfg_dir(self, run: DoubleRun) -> Path | None:
+        """The double writes no checkpoint, so it has no hotstart cfg directory."""
+        return None
+
+    def complete_hotstart_cfgs(self, run: DoubleRun) -> list[tuple[int, Path]]:
+        """The double writes no checkpoint, so nothing is complete."""
+        return []
+
+    def retrieve_hotstart_cfg(self, run: DoubleRun) -> Path | None:
+        """The double always starts clean."""
+        return None
+
+    def prune_hotstart_cfgs_above_step(self, run: DoubleRun, *, target_step: int) -> int:
+        """The double has no checkpoint to prune."""
+        return 0
+
+    def consolidate(self, scenario: DoubleScenario) -> None:
+        """Write the one declared group, under this adapter's tree family."""
+        values = np.loadtxt(scenario.depth_file, dtype=float, ndmin=1)
+        for renderer_kind, group in CONSOLIDATED_GROUPS.items():
+            target = scenario.root / "consolidated" / group.lstrip("/")
+            target = target.with_suffix(".nc")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            xr.Dataset(
+                {"max_flood_depth": ("cell", values)},
+                attrs={"tree_family": registry.family_for(DOUBLE_KEY), "renderer_kind": renderer_kind},
+            ).to_netcdf(target)
+
+
+registry.register(DoubleAdapter())

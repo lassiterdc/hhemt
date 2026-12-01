@@ -22,6 +22,7 @@ from pathlib import Path
 import pytest
 
 from hhemt import process_simulation
+from hhemt.adapters import registry
 from hhemt.exceptions import ProcessingError
 from hhemt.process_simulation import return_fpath_wlevels, triton_raw_frame_or_raise
 from hhemt.scenario import TRITONSWMM_scenario
@@ -266,14 +267,14 @@ class _PastTheGate(Exception):
 
 def _stub_prune_and_picker(monkeypatch, run, pruned: list) -> None:
     monkeypatch.setattr(
-        type(run),
+        type(registry.get("triton")),
         "prune_hotstart_cfgs_above_step",
-        lambda self, mt, *, target_step: pruned.append((mt, target_step)) or 0,
+        lambda self, r, *, target_step: pruned.append((self.declare().key, target_step)) or 0,
     )
     monkeypatch.setattr(
-        type(run),
-        "_retrieve_hotstart_file_for_incomplete_triton_or_tritonswmm_simulation",
-        lambda self, model_type: (_ for _ in ()).throw(_PastTheGate()),
+        type(registry.get("triton")),
+        "retrieve_hotstart_cfg",
+        lambda self, r: (_ for _ in ()).throw(_PastTheGate()),
     )
 
 

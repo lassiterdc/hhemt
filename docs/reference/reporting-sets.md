@@ -36,7 +36,7 @@ report:
 ```
 
 ??? note "Compositions that add figures, and the pair for separate sweeps"
-    The list composes to the same bundle as `benchmarking` alone. Every pair that the rules admit behaves that way with one exception. In each of the other pairs a single set carries everything that the other set carries, so naming the larger set is enough. The exception is `compute_sensitivity` with `dem_resolution`. The pair passes every rule and still fails to render the added figures. `config_diff_maps` subtracts members cell by cell and refuses members on different grids with a `ProcessingError`. The `dem_resolution` figures need a ladder of grids. No single sweep serves both, and separate sweeps solve the conflict, as [Running a synthetic compute-sensitivity experiment](../how-to/synthetic-compute-sensitivity-experiment.md) shows.
+    The list composes to the same bundle as `benchmarking` alone. Among sets other than `model_selection`, every pair that the rules admit behaves that way with one exception. In each of the other pairs a single set carries everything that the other set carries, so naming the larger set is enough. The exception is `compute_sensitivity` with `dem_resolution`. The pair passes every rule and still fails to render the added figures. `config_diff_maps` subtracts members cell by cell and refuses members on different grids with a `ProcessingError`. The `dem_resolution` figures need a ladder of grids. No single sweep serves both, and separate sweeps solve the conflict, as [Running a synthetic compute-sensitivity experiment](../how-to/synthetic-compute-sensitivity-experiment.md) shows.
 
 `analysis.run()` checks each rule at entry, before any compute is committed.
 
@@ -59,7 +59,7 @@ Each rule fails with a message that names the set and the reason. A combination 
 
 ### Sensitivity-analysis sets
 
-Every set here replaces `per_sim` with `per_sim_per_member`. Every set except `sensitivity` also adds `sensitivity_benchmarking`.
+The general sensitivity sets replace `per_sim` with `per_sim_per_member`. Every general set except `sensitivity` also adds `sensitivity_benchmarking`. The `model_selection` section supplies 4 pages and can be composed with `sensitivity`.
 
 | Set | Use |
 |---|---|
@@ -68,6 +68,7 @@ Every set here replaces `per_sim` with `per_sim_per_member`. Every set except `s
 | `compute_sensitivity` | A compute-configuration sweep that tests whether results are invariant to the compute config and goes beyond the speed of each configuration. The set expects the compute-sensitivity EDA artifacts. |
 | `dem_resolution` | A sweep over the DEM cell size. The figures compare peak flood depth across resolution rungs, so the set expects a varying grid and rejects a mixed-resolution experiment. |
 | `compute_config_byte_identity` | A byte-for-byte identity check of raw outputs across compute configurations. The set bundles the benchmarking renderers plus a per-timestep check of whether the raw TRITON rasters are bit-identical across compute configs within the CPU device class or within the GPU device class. The combined report holds the clean-versus-resume comparison, and [Combining experiments](../how-to/combining-experiments.md) describes the comparison. The set requires preserved raw outputs. |
+| `model_selection` | The run matrix, per-adapter benchmarking, hydraulic comparison, and accuracy-versus-cost selection pages. Requires `report.model_selection.base_adapter_key` and `base_member_id`, with no defaults. A shared base resolves to the class head. Skipped or unlisted pairs are refused. See [the procedure](../how-to/model-selection-procedure.md). |
 
 `compute_sensitivity`, `dem_resolution`, and `compute_config_byte_identity` expect artifacts that an ordinary sweep leaves out. Each set assumes that the analysis was shaped for the question of the set. A set selected on an unsuited analysis produces a report with missing figures. The exploratory analysis step produces the artifacts, and [Running the exploratory analysis](../how-to/running-eda.md) gives the procedure.
 
@@ -92,6 +93,7 @@ Every set here replaces `per_sim` with `per_sim_per_member`. Every set except `s
 | `dem_resolution` | `disk_utilization`, `eda_compute_sensitivity`, `errors_and_warnings`, `metadata`, `per_analysis_summary`, `per_sim_per_member`, `scenario_status_appendix`, `sensitivity_benchmarking`, `system_overview`, `workflow_performance` |
 | `compute_config_byte_identity` | `disk_utilization`, `eda_compute_sensitivity`, `errors_and_warnings`, `metadata`, `per_analysis_summary`, `per_sim_per_member`, `scenario_status_appendix`, `sensitivity_benchmarking`, `system_overview`, `workflow_performance` |
 | `combined` | `cross_experiment_compatibility`, `cross_experiment_disk_utilization`, `cross_experiment_errors_and_warnings`, `cross_experiment_intercomparison`, `cross_experiment_intercomparison_maps`, `cross_solver_comparison` |
+| `model_selection` | `model_selection` |
 
 `compute_sensitivity`, `dem_resolution`, and `compute_config_byte_identity` bundle the same renderers. The figures that `eda_compute_sensitivity` emits differ, and the figures follow from the analysis that each set expects.
 

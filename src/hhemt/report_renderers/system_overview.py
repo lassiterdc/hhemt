@@ -42,6 +42,8 @@ from plotly.subplots import make_subplots
 
 from hhemt import swmm_schema as _ss
 from hhemt import units
+from hhemt.adapters import registry
+from hhemt.adapters.base import ScenarioInput
 from hhemt.exceptions import ProcessingError
 from hhemt.report_renderers._map_bounds import (
     compute_padded_square_bounds,
@@ -951,10 +953,7 @@ def _draw_elevation_panel(
 
 
 def _master_renders_swmm(analysis: TRITONSWMM_analysis) -> bool:
-    """True iff any enabled model type needs a SWMM .inp (coupled tritonswmm or standalone
-    swmm). A pure-TRITON master has none, so the SWMM hydrology/hydraulics loads + panels are
-    skipped and system_overview renders the DEM (+Mannings) only. For a sensitivity
-    master, unions across subs (a mixed master with ANY SWMM-bearing sub still renders SWMM)."""
+    """Whether any listed adapter accepts a SWMM network, including member adapters."""
 
     def _enabled(a) -> set:
         try:
@@ -969,8 +968,8 @@ def _master_renders_swmm(analysis: TRITONSWMM_analysis) -> bool:
         for sub in subs.values():
             types |= _enabled(sub)
         types |= _enabled(analysis)
-        return bool(types & {"tritonswmm", "swmm"})
-    return bool(_enabled(analysis) & {"tritonswmm", "swmm"})
+        return any(registry.descriptor(key).accepts_input(ScenarioInput.SWMM_NETWORK) for key in types)
+    return any(registry.descriptor(key).accepts_input(ScenarioInput.SWMM_NETWORK) for key in _enabled(analysis))
 
 
 def _system_holding_present_dem(analysis: TRITONSWMM_analysis):

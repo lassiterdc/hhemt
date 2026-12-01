@@ -425,21 +425,21 @@ class TestFindPerfNode:
     def test_triton_only_performance_node_is_found(self):
         """Pre-fix: returns None (looked in triton/performance)."""
         tree = self._tree("triton_only/performance/summary")
-        node = _find_perf_node(tree, "serial_0_r1")
+        node = _find_perf_node(tree, "serial_0_r1", "triton")
         assert node is not None
         assert "Total" in node.data_vars
 
     def test_coupled_tritonswmm_performance_still_found(self):
         """Regression: the coupled path is unchanged."""
         tree = self._tree("tritonswmm/performance/summary")
-        node = _find_perf_node(tree, "serial_0_r1")
+        node = _find_perf_node(tree, "serial_0_r1", "tritonswmm")
         assert node is not None
         assert "Total" in node.data_vars
 
     def test_absent_node_returns_none(self):
         """A sub with no performance node still returns None (no raise)."""
         tree = self._tree("swmm_only/swmm_link")
-        assert _find_perf_node(tree, "serial_0_r1") is None
+        assert _find_perf_node(tree, "serial_0_r1", "swmm") is None
 
 
 # ── Phase 6 change (2): model-arm marker-fill / line-dash encoding ──────────
@@ -620,6 +620,7 @@ def _stub_analysis(tmp_path, *, write_csv=True, ledger_value=900.0, perf_total=2
     sub = SimpleNamespace(
         df_sims=pd.DataFrame(index=[0]),
         _get_enabled_model_types=lambda: {"tritonswmm"},
+        cfg_analysis=SimpleNamespace(adapter_keys=["tritonswmm"]),
     )
     return SimpleNamespace(
         sensitivity=SimpleNamespace(members={"serial_6_r1": sub}),
@@ -701,6 +702,7 @@ def test_collect_rows_reads_simulation_from_datatree_like_every_other_column(tmp
     sub = SimpleNamespace(
         df_sims=pd.DataFrame(index=[0]),
         _get_enabled_model_types=lambda: {"tritonswmm"},
+        cfg_analysis=SimpleNamespace(adapter_keys=["tritonswmm"]),
     )
     analysis = SimpleNamespace(
         sensitivity=SimpleNamespace(members={"serial_6_r1": sub}),

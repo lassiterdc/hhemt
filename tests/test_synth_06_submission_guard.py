@@ -798,7 +798,7 @@ def test_sensitivity_pending_recovery_per_sub_dir(synth_sensitivity_builder):
         qdir = sub.analysis_paths.analysis_dir / "_status" / "_queued"
         for q in qdir.glob("*.json"):
             any_written = True
-            assert q.stem.startswith(f"simulation_member_{member_id}_evt-")
+            assert q.stem.startswith(f"simulation_tritonswmm_member_{member_id}_evt-")
     assert any_written, "expected sensitivity _queued/ sentinels written under sub dirs"
 
     # Recovery returns them in the alive set with each wait-rule's --analysis-dir set to
@@ -806,7 +806,7 @@ def test_sensitivity_pending_recovery_per_sub_dir(synth_sensitivity_builder):
     alive_by_token, alive_token_to_dir = swb._reconcile_sensitivity_alive()
     assert alive_by_token, "expected recovered sensitivity pending tokens"
     for tok, jid in alive_by_token.items():
-        assert tok.startswith("simulation_member_") and "_evt-" in tok
+        assert tok.startswith("simulation_tritonswmm_member_") and "_evt-" in tok
         assert jid == ""  # executor-owns held-on-presence
         # the dir mapping points at a real sub dir containing this token's _queued/
         assert (Path(alive_token_to_dir[tok]) / "_status" / "_queued" / f"{tok}.json").exists()

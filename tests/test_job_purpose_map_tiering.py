@@ -29,7 +29,7 @@ def test_job_index_recovers_ids_the_sidecar_lost():
     ]
     # "222" is an allocation whose sidecar a later submission overwrote; only the
     # executor's log tree still knows it existed.
-    job_index = {"222": "simulation_member_gpu_1_r1_evt_3"}
+    job_index = {"222": "simulation_tritonswmm_member_gpu_1_r1_evt_3"}
 
     out = _job_purpose_map(payloads, job_index)
 

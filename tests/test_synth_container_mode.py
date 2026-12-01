@@ -210,9 +210,7 @@ def test_container_mode_prepare_skips_native_build_guards() -> None:
     scen._system = MagicMock()
     scen._system.compilation_gpu_successful = False
     scen._system.compilation_triton_only_gpu_successful = False
-    scen._system.cfg_system.toggle_tritonswmm_model = True
-    scen._system.cfg_system.toggle_triton_model = False
-    scen._system.cfg_system.toggle_swmm_model = False
+    scen._system.enabled_adapter_keys = ("tritonswmm",)
 
     # Backend-availability guard: container early-return, no raise.
     scen._verify_native_build_or_skip_in_container()
@@ -238,7 +236,7 @@ def test_native_mode_prepare_still_raises_when_backend_uncompiled() -> None:
     scen._analysis.cfg_analysis.execution_environment = "native"
     scen._system = MagicMock()
     scen._system.compilation_gpu_successful = False
-    scen._system.cfg_system.toggle_tritonswmm_model = True
+    scen._system.enabled_adapter_keys = ("tritonswmm",)
 
     with pytest.raises(CompilationError):
         scen._verify_native_build_or_skip_in_container()
@@ -306,9 +304,7 @@ def test_container_mode_check_system_setup_skips_compile_issues() -> None:
     from hhemt.analysis_validation import check_system_setup
 
     analysis = MagicMock()
-    analysis._system.cfg_system.toggle_tritonswmm_model = True
-    analysis._system.cfg_system.toggle_triton_model = False
-    analysis._system.cfg_system.toggle_swmm_model = False
+    analysis._system.enabled_adapter_keys = ("tritonswmm",)
     analysis._system.compilation_successful = False  # legitimately False in container mode
     # DEM/Mannings present and shape-valid so only the compile check could fail.
     dem = MagicMock()
@@ -338,10 +334,12 @@ def _launch_cmd_for_model(run, model_type: str) -> str:
     """
     from unittest.mock import patch
 
+    from hhemt.adapters import registry
+
     with patch.object(run, "_analysis_level_model_logfile", return_value=Path("/fake/run.log")):
         with patch.object(
-            run,
-            "_retrieve_hotstart_file_for_incomplete_triton_or_tritonswmm_simulation",
+            registry.get(model_type),
+            "retrieve_hotstart_cfg",
             return_value=None,
         ):
             result = run.prepare_simulation_command(pickup_where_leftoff=False, verbose=False, model_type=model_type)

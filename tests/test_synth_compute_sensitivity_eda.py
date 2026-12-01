@@ -202,13 +202,10 @@ def _fake_sub(analysis_dir, grid, *, run_mode, n_mpi, partition, n_gpus=0, calls
         analysis_paths=SimpleNamespace(analysis_dir=str(analysis_dir)),
     )
     if model is not None:
-        ns._system = SimpleNamespace(
-            cfg_system=SimpleNamespace(
-                toggle_tritonswmm_model=(model == "tritonswmm"),
-                toggle_triton_model=(model == "triton"),
-                toggle_swmm_model=(model == "swmm"),
-            )
-        )
+        # The arm is read off the member's ANALYSIS config (`eda/compute_sensitivity.py::_model_arm`
+        # reads `sub.cfg_analysis.enabled_adapter_keys`), so the selection is stated exactly there.
+        ns.cfg_analysis.enabled_adapter_keys = (model,)
+        ns._system = SimpleNamespace(enabled_adapter_keys=(model,), cfg_system=SimpleNamespace())
     return ns
 
 

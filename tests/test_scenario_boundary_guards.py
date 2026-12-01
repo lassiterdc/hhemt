@@ -898,9 +898,6 @@ def _system_config_with_template(tmp_path, field: str, template_text: str):
         "SWMM_git_URL": "https://example.com/swmm.git",
         "toggle_use_swmm_for_hydrology": False,
         "toggle_use_constant_mannings": True,
-        "toggle_triton_model": False,
-        "toggle_tritonswmm_model": True,
-        "toggle_swmm_model": False,
         "target_dem_resolution": 5.0,
         "constant_mannings": 0.05,
         "crs": {"horizontal_epsg": 4326},
@@ -1036,12 +1033,14 @@ def _scenario_for_preparation(tmp_path, full_options: str):
         swmm_hydro_inp=sim / "hydro.inp",
     )
     scen._system = SimpleNamespace(
+        # The model selection is the analysis's adapter list (ADR-4); this stub models the
+        # standalone SWMM model, so swmm is the one listed key.
+        enabled_adapter_keys=("swmm",),
         cfg_system=SimpleNamespace(
             SWMM_model=hydraulics,
             swmm_outfalls_to_couple=[],
-            toggle_swmm_model=True,
             toggle_use_swmm_for_hydrology=True,
-        )
+        ),
     )
     scen._runoff_modeler = SimpleNamespace(
         write_swmm_rainfall_dat_files=lambda: None,
@@ -1469,7 +1468,11 @@ def _scenario_for_coupled_cfg(
         hyg_locs=tmp_path / "loc.txt",
         extbc_loc=extbc,
         triton_swmm_cfg=cfg,
+        # The TRITON-only cfg path (layout 35's second arm) and the full-model builder a constructed
+        # scenario carries; this fixture bypasses __init__, so both are stated here as stand-ins.
+        triton_cfg=tmp_path / "sim" / "TRITON.cfg",
     )
+    scen._full_model_builder = SimpleNamespace(create_full_model=lambda path: None)
     scen.sim_id_str = "evt"
     scen.log = _AnyField()
     scen._swmm_inp_for_sim_duration = lambda: tmp_path / "hydraulics.inp"
@@ -1672,9 +1675,12 @@ def _coupling_system(tmp_path, inp, *, mode="legacy", nodes=None, cfg_text="dem_
         nodes_file = tmp_path / "coupling_nodes.txt"
         nodes_file.write_text(nodes)
     return SimpleNamespace(
+        # The enablement read of a system is the analysis's adapter list (ADR-4): the stub states the
+        # selection beside the config, and the config keeps only the fields the checks read.
+        # The callers' one boolean separates the two arms this file models: coupled, or the
+        # standalone-SWMM system (`coupled=False`, which every uncoupled call site means).
+        enabled_adapter_keys=("tritonswmm",) if coupled else ("swmm",),
         cfg_system=SimpleNamespace(
-            toggle_tritonswmm_model=coupled,
-            toggle_swmm_model=not coupled,
             SWMM_model=inp,
             swmm_outfalls_to_couple=[],
             swmm_coupling_mode=mode,
@@ -1724,7 +1730,9 @@ def test_a_coupled_system_declaring_no_coupling_node_is_refused(tmp_path, inflow
         with pytest.raises(ConfigurationError) as excinfo:
             TRITONSWMM_analysis._refuse_coupled_system_with_no_coupling_candidate(fake)
         message = str(excinfo.value)
-        assert str(inp) in message and "toggle_triton_model" in message
+        # The repaired message names the analysis's list and the surface adapter (layout 35): the
+        # retired switch it used to name no longer exists, so the pin follows the message the shape moved.
+        assert str(inp) in message and "adapter_keys" in message and "triton" in message
         assert "swmm_coupling_mode is 'legacy'" in message and excinfo.value.field == "swmm_coupling_mode"
     else:
         TRITONSWMM_analysis._refuse_coupled_system_with_no_coupling_candidate(fake)
@@ -2013,9 +2021,6 @@ def _coupling_system_config(tmp_path, **fields):
         "TRITONSWMM_git_URL": "https://example.com/triton.git",
         "toggle_use_swmm_for_hydrology": False,
         "toggle_use_constant_mannings": True,
-        "toggle_triton_model": False,
-        "toggle_tritonswmm_model": True,
-        "toggle_swmm_model": False,
         "target_dem_resolution": 5.0,
         "constant_mannings": 0.05,
         "crs": {"horizontal_epsg": 4326},
@@ -2124,8 +2129,7 @@ def _review_analysis(
     )
     system = SimpleNamespace(
         cfg_system=SimpleNamespace(
-            toggle_tritonswmm_model=True,
-            toggle_swmm_model=False,
+            adapter_keys=["triton", "tritonswmm"],
             SWMM_model=inp,
             swmm_outfalls_to_couple=[],
             swmm_coupling_mode=mode,
@@ -2498,7 +2502,9 @@ def test_an_uncoupled_system_neither_selects_nor_writes_a_coupling_list_at_prepa
     scen, _calls = _scenario_for_preparation(tmp_path, "FLOW_UNITS CMS")
     hydraulics = scen.scen_paths.swmm_hydraulics_inp
     gen = _generator(tmp_path, hydraulics, one_per_cell=False, mode="list", nodes="NOSUCH\n")
-    scen._system.cfg_system.toggle_tritonswmm_model = coupled
+    # The selection is the analysis's adapter list (ADR-4), carried by the system: the coupled case
+    # lists the coupled adapter, the uncoupled one the standalone model.
+    scen._system.enabled_adapter_keys = ("tritonswmm",) if coupled else ("swmm",)
     scen._system.cfg_system.toggle_use_swmm_for_hydrology = False
     scen._input_generator.create_external_boundary_condition_files = lambda: None
     scen._input_generator.update_hydraulics_model_to_have_1_inflow_node_per_DEM_gridcell = lambda verbose=False: (
@@ -2509,6 +2515,11 @@ def test_an_uncoupled_system_neither_selects_nor_writes_a_coupling_list_at_prepa
         raise _StopAfterTheChecks
 
     scen._generate_TRITON_SWMM_cfg = stop
+    # The coupled cfg generator is no longer entered for an uncoupled system (chunk 2b.1
+    # routes it through the coupled adapter's act, which a system with no surface model does
+    # not run), so the uncoupled case needs the next step it DOES reach as its terminator:
+    # the native-build link. Every assertion below is unchanged.
+    scen._link_native_builds_into_sim = stop
     if coupled:
         with pytest.raises(ProcessingError, match="NOSUCH"):
             scen.prepare_scenario()
@@ -2993,7 +3004,7 @@ def test_the_live_pin_is_listed_in_each_container_set(set_name):
 
 
 def test_a_container_run_with_driven_stage_passes_only_on_a_listed_matching_image_commit():
-    """The driven-outfall guard admits a container run only when the image commit equals the configured pin and is listed.
+    """The driven-outfall guard admits a container run only when the image commit equals the pin and is listed.
 
     Property: the three container outcomes of `require_driven_outfalls_capable_triton`. Why required: the guard used to
     refuse every container run, and an image at a commit that ignores `swmm_driven_outfalls` would run the outfalls
@@ -3010,7 +3021,14 @@ def test_a_container_run_with_driven_stage_passes_only_on_a_listed_matching_imag
 
     listed = "bc7936957a20239eb1f67273b61929299927f6af"
     # the ensembles' solver commit reads all three keys a Norfolk container run needs, so it is listed in all three sets
-    assert all(listed in s for s in (SWMM_DRIVEN_OUTFALLS_CONTAINER_SHAS, SWMM_COUPLING_NODES_CONTAINER_SHAS, SWMM_NODE_RIM_FROM_DEM_CONTAINER_SHAS))
+    assert all(
+        listed in s
+        for s in (
+            SWMM_DRIVEN_OUTFALLS_CONTAINER_SHAS,
+            SWMM_COUPLING_NODES_CONTAINER_SHAS,
+            SWMM_NODE_RIM_FROM_DEM_CONTAINER_SHAS,
+        )
+    )
 
     def guard(branch_key, recorded_sha):
         require_driven_outfalls_capable_triton(

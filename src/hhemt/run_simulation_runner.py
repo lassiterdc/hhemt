@@ -38,6 +38,8 @@ import traceback
 from pathlib import Path
 
 from hhemt import resume_events
+from hhemt.adapters import base as adapters_base
+from hhemt.adapters import registry
 from hhemt.gpu_bind_guard import (
     FAILING_VERDICTS,
     artifact_path_for,
@@ -463,18 +465,21 @@ def _native_compile_error_or_skip_in_container(analysis, system, model_type: str
     mode the on-cluster compile is skipped (compilation_*_successful is legitimately
     False) and the sim runs `apptainer exec {sif} {exe_in_sif}` (run_simulation.py),
     so demanding a native build here would wrongly fail a valid container run.
+
+    The per-model check is the adapter's ``provision`` act (ADR-2): it owns the build each
+    solver needs and raises with the message this caller reports, so no key is compared here.
     """
     if analysis.cfg_analysis.execution_environment == "container":
         return None
-    if model_type == "triton":
-        if not system.compilation_triton_only_successful:
-            return "TRITON-only has not been compiled"
-    elif model_type == "tritonswmm":
-        if not system.compilation_successful:
-            return "TRITON-SWMM has not been compiled"
-    elif model_type == "swmm":
-        if not system.compilation_swmm_successful:
-            return "SWMM has not been compiled"
+    try:
+        registry.get(model_type).provision(system)
+    except ValueError as exc:
+        # The base spelled these messages HERE, and the analysis path spells the coupled one
+        # without the hyphen ("TRITONSWMM has not been compiled", pinned by
+        # tests/test_synth_container_mode.py). Both spellings are behaviour, so the runner asks
+        # the adapter for its own: the refusal text is a descriptor field (DR-4), which keeps
+        # this site free of an adapter table (DR-3) and of an adapter-key literal (T7).
+        return registry.descriptor(model_type).compile_refusal or str(exc)
     return None
 
 
@@ -520,7 +525,7 @@ def main():
     parser.add_argument(
         "--model-type",
         type=str,
-        choices=["triton", "tritonswmm", "swmm"],
+        choices=list(registry.keys()),
         default="tritonswmm",
         help="Model type to run (default: tritonswmm)",
     )
@@ -530,7 +535,7 @@ def main():
         default=None,
         help=(
             "Sensitivity member id (omitted for multisim runs). When set, "
-            "the at-most-once submission sentinel is keyed on simulation_member_{member_id}; "
+            "the at-most-once submission sentinel is keyed on simulation_{model_type}_member_{member_id}; "
             "otherwise it is keyed on run_{model_type}."
         ),
     )
@@ -671,6 +676,10 @@ def main():
 
         event_iloc = args.event_iloc
         model_type = args.model_type
+        # The adapter whose launch this attempt runs: the checkpoint acts and the launch
+        # description are its (DR-5), so the runner asks it rather than testing the key.
+        _adapter = registry.get(model_type)
+        _descriptor = _adapter.declare()
         logger.info(f"Running {model_type} simulation for event_iloc={event_iloc}")
 
         scenario = TRITONSWMM_scenario(event_iloc, analysis)
@@ -692,8 +701,8 @@ def main():
             _subdir = Path(analysis_dir) / "_status" / "_submitted"
             _subdir.mkdir(parents=True, exist_ok=True)
             if args.member_id:
-                _sentinel = _subdir / f"simulation_member_{args.member_id}_evt-{event_id}.json"
-                _rule_token = f"simulation_member_{args.member_id}_evt-{event_id}"
+                _sentinel = _subdir / f"simulation_{model_type}_member_{args.member_id}_evt-{event_id}.json"
+                _rule_token = f"simulation_{model_type}_member_{args.member_id}_evt-{event_id}"
             else:
                 _sentinel = _subdir / f"run_{model_type}_evt-{event_id}.json"
                 _rule_token = f"run_{model_type}_evt-{event_id}"
@@ -847,7 +856,7 @@ def main():
         # dir on attempt 0 is what disambiguates them, which is why the helper's
         # empty-dir no-op is load-bearing rather than defensive.
         _sched_pre = getattr(analysis.cfg_analysis, "resume_interruption_schedule", None)
-        if _sched_pre and model_type != "swmm":
+        if _sched_pre and _descriptor.writes_checkpoints:
             _k_pre = scenario.get_log(model_type).n_resumes.get() or 0
             if _k_pre >= len(_sched_pre):
                 # Schedule spent: this is a genuine transient retry of the final attempt,
@@ -859,7 +868,7 @@ def main():
                 )
             else:
                 _target_step = _sched_pre[_k_pre]
-                _n_pruned = run.prune_hotstart_cfgs_above_step(model_type, target_step=_target_step)
+                _n_pruned = _adapter.prune_hotstart_cfgs_above_step(run, target_step=_target_step)
                 if _n_pruned:
                     logger.info(
                         f"[{event_iloc}] Deterministic-resume prune: removed {_n_pruned} "
@@ -879,7 +888,7 @@ def main():
                     # non-harness failure, whose resume will consume a schedule slot the
                     # harness never ordered. WARN rather than raise: a raise would break
                     # legitimate transient retries, and the mis-indexing predates KR-a.
-                    _cfg_dir_pre = run._hotstart_cfg_dir(model_type)
+                    _cfg_dir_pre = _adapter.hotstart_cfg_dir(run)
                     if _cfg_dir_pre is not None and _cfg_dir_pre.exists() and any(_cfg_dir_pre.glob("*.cfg")):
                         logger.warning(
                             f"[{event_iloc}] Hotstart cfgs present with n_resumes=0 — this attempt "
@@ -934,7 +943,7 @@ def main():
         # interruption is schedule[k]. Re-read the model log AFTER
         # prepare_simulation_command so the count reflects this attempt's baseline.
         _n_done = scenario.get_log(model_type).n_resumes.get() or 0
-        _arm_deterministic_kill = _schedule is not None and model_type != "swmm" and _n_done < len(_schedule)
+        _arm_deterministic_kill = _schedule is not None and _descriptor.writes_checkpoints and _n_done < len(_schedule)
 
         start_time = time.time()
         model_logfile.parent.mkdir(parents=True, exist_ok=True)
@@ -1168,7 +1177,9 @@ def main():
         # signature is decisive whatever the launch form): every other form (CPU/swmm, single-GPU,
         # Frontier gpus-mode, 1_job_many_srun_tasks, local-in-allocation) writes no artifact, so
         # df_status reads None -> "not measured", never a spurious not_evaluated.
-        if ("HHEMT_GB_RECORD_DIR" in env or _watchdog_fired) and model_type != "swmm":
+        if ("HHEMT_GB_RECORD_DIR" in env or _watchdog_fired) and _descriptor.launch_capabilities.accepts(
+            adapters_base.ParallelForm.GPU
+        ):
             _gb = consolidate_records(
                 _gb_dir,
                 expected_per_node=int(

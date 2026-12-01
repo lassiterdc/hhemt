@@ -20,6 +20,9 @@ def _minimum_valid_cfg_analysis_dict(stub_root: Path) -> dict:
     """
     return {
         "analysis_id": "single_sim_test",
+        # The model selection is the analysis's adapter list (layout 35, ADR-4); schema-shape tests
+        # only need a non-empty list, and the historical default is every registered adapter.
+        "adapter_keys": ["triton", "tritonswmm", "swmm"],
         "weather_event_indices": ["event_index"],
         "weather_timeseries": str(stub_root / "weather.nc"),
         "weather_time_series_timestep_dimension_name": "time",

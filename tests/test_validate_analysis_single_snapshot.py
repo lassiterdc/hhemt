@@ -75,9 +75,7 @@ class _CountingAnalysis:
         )
         self._system = _PermissiveConfig(
             cfg_system=_PermissiveConfig(
-                toggle_triton_model=True,
-                toggle_tritonswmm_model=True,
-                toggle_swmm_model=False,
+                adapter_keys=["triton", "tritonswmm"],
             )
         )
 

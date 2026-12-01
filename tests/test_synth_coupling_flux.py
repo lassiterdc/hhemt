@@ -61,9 +61,7 @@ def _process_one_scenario(
     case = retrieve_synth_TRITON_SWMM_test_case(
         analysis_name=name,
         n_events=1,
-        toggle_tritonswmm_model=True,
-        toggle_triton_model=False,
-        toggle_swmm_model=False,
+        adapter_keys=["tritonswmm"],
         start_from_scratch=True,
         runs_root_override=tmp_path,
         additional_analysis_configs={"toggle_coupling_exchange_flow": flux, **(extra_analysis_configs or {})},

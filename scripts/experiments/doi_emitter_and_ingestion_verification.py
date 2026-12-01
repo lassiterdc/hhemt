@@ -186,9 +186,7 @@ def build_case(
     return retrieve_synth_TRITON_SWMM_test_case(
         analysis_name="doi_emitter_and_ingestion_verification",
         sensitivity_csv=_MATRIX,
-        toggle_tritonswmm_model=True,
-        toggle_triton_model=False,
-        toggle_swmm_model=False,
+        adapter_keys=["tritonswmm"],
         toggle_use_swmm_for_hydrology=True,  # coupled SWMM hydrology, exercised inside the image
         start_from_scratch=start_from_scratch,
         hpc_system_config_yaml=cfg_path,

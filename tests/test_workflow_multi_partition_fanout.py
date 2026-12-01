@@ -25,7 +25,7 @@ def _setup_rule_block(snakefile_text: str, target_id: int) -> str:
 
 def _sim_rule_block(snakefile_text: str, member_id: str) -> str:
     member_id_rule = str(member_id).replace(".", "_").replace("-", "_")
-    needle = f"rule simulation_member_{member_id_rule}_evt_"
+    needle = f"rule simulation_tritonswmm_member_{member_id_rule}_evt_"
     idx = snakefile_text.find(needle)
     assert idx >= 0, f"No rule starting with {needle!r} found."
     nxt = snakefile_text.find("\nrule ", idx + 1)
