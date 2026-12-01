@@ -1,5 +1,12 @@
 # Release history
 
+## Unreleased
+
+A container run can now use the `driven_stage` open-water representation when the image's TRITON commit equals
+`TRITONSWMM_branch_key` and is listed in `SWMM_DRIVEN_OUTFALLS_CONTAINER_SHAS`. The list holds the fork commit
+`bc7936957a20`, whose `src/config_utils.h` reads `swmm_driven_outfalls`. Every other container commit is refused as before.
+The four image recipes also pass `-DCMAKE_C_FLAGS='-O3'` to the coupled build, so the SWMM C library compiles optimised.
+
 ## v0.3.0 (2026-11-29)
 
 hhemt now runs a regular, runnable SWMM model as a coupled TRITON-SWMM model. Set

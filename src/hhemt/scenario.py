@@ -648,6 +648,17 @@ SWMM_DRIVEN_OUTFALLS_KEY = "swmm_driven_outfalls"
 #: whose file does not carry it ignores the line and runs each listed outfall as the model's own outfall.
 SWMM_DRIVEN_OUTFALLS_READ = 'argsd("swmm_driven_outfalls"'
 
+#: The TRITON commits a CONTAINER image may carry for ``driven_stage`` to be honoured. A container run has no host
+#: clone, so its commit is looked up here instead. Each member is admitted by content: ``git show {sha}:src/config_utils.h``
+#: carries ``SWMM_DRIVEN_OUTFALLS_READ``. Extend it when an image is built at a later commit that reads the key.
+SWMM_DRIVEN_OUTFALLS_CONTAINER_SHAS = frozenset(
+    {
+        # The fork's ``main`` pin of the Norfolk ensembles and benchmarking bundles: ``git show bc7936957a20:src/config_utils.h``
+        # carries ``argsd("swmm_driven_outfalls"`` (line 620), the content test this set admits by.
+        "bc7936957a20239eb1f67273b61929299927f6af",
+    }
+)
+
 #: The coupled-cfg key naming the file of coupling nodes the DEM-rim route leaves at SWMM's crown-raised depth.
 SWMM_DEM_RIM_EXEMPT_KEY = "swmm_dem_rim_exempt_nodes"
 
@@ -951,8 +962,8 @@ def require_driven_outfalls_capable_triton(
 
     A build that ignores the key runs each listed outfall as the model's own outfall, with no stage from TRITON,
     while the configuration names a driven stage, with no error. A native clone passes when its
-    ``src/config_utils.h`` carries ``SWMM_DRIVEN_OUTFALLS_READ``. No container image carries the key, so a container
-    run is refused.
+    ``src/config_utils.h`` carries ``SWMM_DRIVEN_OUTFALLS_READ``. A container run passes when the commit recorded from
+    the image equals ``branch_key`` and is a member of ``SWMM_DRIVEN_OUTFALLS_CONTAINER_SHAS``.
     """
     require_triton_reading_key(
         field="swmm_open_water_outfalls",
@@ -965,7 +976,7 @@ def require_driven_outfalls_capable_triton(
         branch_key=branch_key,
         recorded_sha=recorded_sha,
         required_sha=None,
-        container_shas=frozenset(),
+        container_shas=SWMM_DRIVEN_OUTFALLS_CONTAINER_SHAS,
     )
 
 

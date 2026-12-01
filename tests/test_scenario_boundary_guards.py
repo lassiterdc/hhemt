@@ -2990,3 +2990,29 @@ def test_the_live_pin_is_listed_in_each_container_set(set_name):
     from tests.fixtures._triton_source_cache import TRITON_PIN
 
     assert TRITON_PIN in getattr(hhemt.scenario, set_name)
+
+
+def test_a_container_run_with_driven_stage_passes_only_on_a_listed_matching_image_commit():
+    """The driven-outfall guard admits a container run only when the image commit equals the configured pin and is listed.
+
+    Property: the three container outcomes of `require_driven_outfalls_capable_triton`. Why required: the guard used to
+    refuse every container run, and an image at a commit that ignores `swmm_driven_outfalls` would run the outfalls
+    as the model's own with no error. What kills it: an empty list (the listed commit is refused), a list test that
+    skips the equality with the configured pin (the mismatch passes), or an unlisted commit that passes.
+    """
+    from hhemt.exceptions import ConfigurationError
+    from hhemt.scenario import SWMM_DRIVEN_OUTFALLS_CONTAINER_SHAS, require_driven_outfalls_capable_triton
+
+    listed = "bc7936957a20239eb1f67273b61929299927f6af"
+    assert listed in SWMM_DRIVEN_OUTFALLS_CONTAINER_SHAS
+
+    def guard(branch_key, recorded_sha):
+        require_driven_outfalls_capable_triton(
+            execution_environment="container", software_directory=None, branch_key=branch_key, recorded_sha=recorded_sha
+        )
+
+    guard(listed, listed)
+    unlisted = "0" * 40
+    for branch_key, recorded in ((unlisted, unlisted), (listed, unlisted), (unlisted, listed), (listed, None)):
+        with pytest.raises(ConfigurationError, match="swmm_open_water_outfalls"):
+            guard(branch_key, recorded)
