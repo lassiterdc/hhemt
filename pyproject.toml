@@ -55,19 +55,10 @@ dependencies = [
     "hsclient",
     "setuptools<78",  # hsclient imports pkg_resources, which later setuptools releases no longer ship
     "requests>=2.25",
-    # SWMM Python stack — deliberately under-constrained for the immutable v0.1.0 wheel.
-    # The VALIDATED engine is NOT conda-exclusive: the Option C pin below resolves a
-    # stack _assert_validated_swmm_stack ACCEPTS from PyPI alone. What conda-forge
-    # supplies that pip cannot is the --no-deps swmmio install: swmmio 0.8.5 caps
-    # pyswmm<2.0 — UNSATISFIABLE with the pyswmm 2.x prepare_scenario requires — and
-    # the conda env installs swmmio with `--no-deps`, which pip metadata has no way to
-    # express -- which is why the swmmio pin below is explicit rather than resolved.
-    # A fresh `pip install hhemt` resolves a stack the fail-closed guard in
-    # swmm_runoff_modeling.py ACCEPTS: the Option C pin caps swmm-toolkit below the
-    # abi3 lineage. Conda remains the recommended path for the HPC pins
-    # (docs/how-to/installation.md Option A). Non-SWMM use (reporting, consolidation,
-    # publishing, .inp parsing) works regardless. See
-    # library/knowledge/environment-management/pip metadata cannot reproduce a --no-deps conda environment.md.
+    # The validated SWMM engine is NOT conda-exclusive: the pre-abi3 PyPI
+    # swmm-toolkit 0.15.x wheels pass the runtime guard. D and H both install
+    # this Python stack from uv.lock; H's conda env supplies only the toolchain.
+    # swmmio<0.8.3 avoids the newer release's incompatible pyswmm<2.0 cap.
     "pyswmm>=2,<2.2",            # prepare_scenario requires pyswmm 2.x; <2.2 because pyswmm 2.2.0's Output reader refuses any swmm-toolkit below 0.17.0, which the swmm-toolkit pin below excludes, so a plain pip install would otherwise resolve a stack whose read_hydrology_node_inflow raises
     "swmm-toolkit>=0.15.3,<0.16",  # Option C (q8c): pre-abi3 PyPI wheel, same engine (swmm_get_version 52004), PASSES _assert_validated_swmm_stack startswith("0.15.") with no conda/no override. abi3 lands at 0.16.1 -> 0.16.2/0.17.0 are the flagged free()/SIGABRT teardown lineage; 0.15.3 is earliest with a cp312 wheel. The validated engine is NOT conda-exclusive.
     "swmmio<0.8.3",             # .inp read/write via swmmio.Model; 0.8.2 is the last release without the pyswmm<2.0 cap — pinned explicitly so a permanent wheel does not rely on resolver-luck

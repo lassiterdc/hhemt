@@ -28,15 +28,14 @@ jobs:
       uses: actions/setup-python@v5
       with:
         python-version: '3.12'
-    - name: Install project with test extras
-      run: |
-        python -m pip install --upgrade pip
-        pip install -e ".[test,docs]"
+    - uses: astral-sh/setup-uv@v6
+    - name: Install project with test and docs extras from lock
+      run: uv sync --locked --extra test --extra docs
     - name: Run the nonrequired isolated nodes, one pytest process per item
       run: |
         # One pytest process per listed item: tests/isolated_nodes.toml holds the ids, so this job names no node.
         # The marker expression is the fast tier's, so the selection is the one the shard run excludes, node for node.
-        python scripts/ci/run_isolated_nodes.py -- \
+        uv run --no-sync python scripts/ci/run_isolated_nodes.py -- \
           tests \
           -m "not slow and not compile_tier and not requires_snakemake_subprocess" \
           --isolated-nodes only --isolated-group nonrequired

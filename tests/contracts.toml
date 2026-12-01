@@ -7,3 +7,4 @@ ci-shard-partition = "Shard artifacts and fan-in agree on node identity and layo
 admission-sink-table = "Every launch-layer call site has one current reviewed disposition."
 snakemake-process-concurrency = "Rivanna whole-suite workflows respect process and runner concurrency limits."
 ci-admission-job = "CI checks full-population admission against the change base and fails the required fan-in on refusal."
+ci-locked-install = "D and H install their Python graphs from uv.lock except dispatch-only constrained diagnostics."

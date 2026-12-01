@@ -53,7 +53,15 @@ def test_admission_has_history_and_uses_the_pr_base_or_push_parent_without_selec
     assert checkout["with"]["fetch-depth"] == 0
     assert checkout["with"]["ref"] == "${{ inputs.ref || github.sha }}"
     step = _admission_step(job)
-    assert shlex.split(step["run"]) == ["pytest-admission", "check", "--base", "$ADMISSION_BASE"]
+    assert shlex.split(step["run"]) == [
+        "uv",
+        "run",
+        "--no-sync",
+        "pytest-admission",
+        "check",
+        "--base",
+        "$ADMISSION_BASE",
+    ]
     assert step["env"]["ADMISSION_BASE"] == ("${{ github.event.pull_request.base.sha || format('{0}^', github.sha) }}")
     assert not step.get("continue-on-error", False)
     assert step.get("if") is None

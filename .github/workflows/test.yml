@@ -3,12 +3,8 @@
 
 name: Test Python application
 
-# NOTE: this job installs via `pip install -e ".[test,docs]"`. pyproject.toml caps
-# `pyswmm<2.2` and `swmm-toolkit<0.16`, so pip resolves the same SWMM Python stack the
-# lock validates (pyswmm 2.1.0, swmm-toolkit 0.15.x). The SWMM-executing tests in the
-# fast tier therefore RUN on this runner rather than skip; the solver-compiling tests
-# (the compile tier) still run in compile-tests.yml, which provisions the validated
-# conda env — that job must be a REQUIRED status check before the release PR.
+# D takes its Python graph from uv.lock; H adds the conda toolchain in compile-tests.yml.
+# The diagnostic constraints arm is the only unlocked install, and is dispatch-only.
 
 on:
   # develop only: the release PR (develop -> main) reads this check from the develop push run
@@ -76,18 +72,12 @@ jobs:
       uses: actions/setup-python@v5
       with:
         python-version: ${{ matrix.python-version }}
-    - name: Install project with test extras
-      run: |
-        python -m pip install --upgrade pip
-        # `docs` is REQUIRED here, not optional: tests/test_check_docs_content.py
-        # imports scripts/check_docs_content.py, which imports `griffe` and `yaml`
-        # at module scope to derive the rendered-docstring population the way the
-        # renderer does. Both live in `docs`, so `.[test]` alone cannot COLLECT
-        # that file and the whole step errors before a single assertion runs.
-        pip install -e ".[test,docs]"
     - uses: astral-sh/setup-uv@v6
+    - name: Install project with test and docs extras from lock
+      # Collection imports docs helpers (griffe and yaml), so both extras are required.
+      run: uv sync --locked --extra test --extra docs
     - name: Record shard effective inputs
-      run: python scripts/ci/record_effective_inputs.py --harness . --subject . --output ci-shard/effective
+      run: uv run --no-sync python scripts/ci/record_effective_inputs.py --harness . --subject . --output ci-shard/effective
     - name: Run this shard's tests
       env:
         SHARD: ${{ matrix.shard }}
@@ -110,7 +100,7 @@ jobs:
         mkdir -p ci-shard
         start="$(date +%s)"
         status=0
-        pytest tests -n auto --dist loadgroup \
+        uv run --no-sync pytest tests -n auto --dist loadgroup \
           -m "not slow and not compile_tier and not requires_snakemake_subprocess" \
           --isolated-nodes exclude \
           --ci-shard "${SHARD}/${SHARD_COUNT}" \
@@ -149,16 +139,14 @@ jobs:
       uses: actions/setup-python@v5
       with:
         python-version: '3.12'
-    - name: Install project with test extras
-      run: |
-        python -m pip install --upgrade pip
-        pip install -e ".[test,docs]"
     - uses: astral-sh/setup-uv@v6
+    - name: Install project with test and docs extras from lock
+      run: uv sync --locked --extra test --extra docs
     - name: Record isolated effective inputs
-      run: python scripts/ci/record_effective_inputs.py --harness . --subject . --output isolated-nodes-junit/effective
+      run: uv run --no-sync python scripts/ci/record_effective_inputs.py --harness . --subject . --output isolated-nodes-junit/effective
     - name: Run the gating isolated nodes, one pytest process per item
       run: |
-        python scripts/ci/run_isolated_nodes.py -- tests --isolated-nodes only --isolated-group gating
+        uv run --no-sync python scripts/ci/run_isolated_nodes.py -- tests --isolated-nodes only --isolated-group gating
     - uses: actions/upload-artifact@v5
       if: always()
       with:
@@ -181,14 +169,13 @@ jobs:
       uses: actions/setup-python@v5
       with:
         python-version: '3.12'
-    - name: Install project with test extras
-      run: |
-        python -m pip install --upgrade pip
-        pip install -e ".[test,docs]"
+    - uses: astral-sh/setup-uv@v6
+    - name: Install project with test and docs extras from lock
+      run: uv sync --locked --extra test --extra docs
     - name: Check admission over the full test population
       env:
         ADMISSION_BASE: ${{ github.event.pull_request.base.sha || format('{0}^', github.sha) }}
-      run: pytest-admission check --base "$ADMISSION_BASE"
+      run: uv run --no-sync pytest-admission check --base "$ADMISSION_BASE"
 
   # THE REQUIRED CHECK. The job's display name below is the required status context, so it is spelled out
   # rather than derived from a matrix, and no shard job may carry it.
@@ -209,31 +196,30 @@ jobs:
       uses: actions/setup-python@v5
       with:
         python-version: '3.12'
-    - name: Install project with test extras
-      run: |
-        python -m pip install --upgrade pip
-        # Same install as a shard: the unsharded collection below imports the whole test tree.
-        pip install -e ".[test,docs]"
+    - uses: astral-sh/setup-uv@v6
+    - name: Install project with test and docs extras from lock
+      # Same graph as a shard: the unsharded collection imports the whole test tree.
+      run: uv sync --locked --extra test --extra docs
     - name: Lint with ruff
       run: |
         # stop the build if there are Python syntax errors or undefined names
-        ruff check --select=E9,F63,F7,F82
+        uv run --no-sync ruff check --select=E9,F63,F7,F82
         # exit-zero treats all errors as warnings
-        ruff check --exit-zero --statistics
+        uv run --no-sync ruff check --exit-zero --statistics
     - name: Type-check report (non-blocking)
       run: |
         # Broad tier, mirroring `ruff check --exit-zero --statistics` above: the FULL
         # unfiltered population, reported and never blocking. This is where the 437
         # live diagnostics and the 84 dead suppressions remain visible; the narrow
         # gate above cannot see them by construction.
-        TY_PYTHON="$(python -c 'import sys; print(sys.prefix)')"
-        ty check --python "$TY_PYTHON" --exit-zero --output-format concise
+        TY_PYTHON="$(uv run --no-sync python -c 'import sys; print(sys.prefix)')"
+        uv run --no-sync ty check --python "$TY_PYTHON" --exit-zero --output-format concise
     - name: Collect the unsharded fast-tier selection
       if: always()
       run: |
         # Same expression, same `tests` argument and same isolated-node exclusion as a shard, no `--ci-shard` and no
         # xdist: the node ids it prints are the reference the shards' recorded ids must partition.
-        pytest tests --collect-only -q \
+        uv run --no-sync pytest tests --collect-only -q \
           -m "not slow and not compile_tier and not requires_snakemake_subprocess" \
           --isolated-nodes exclude \
           > unsharded-collection.txt

@@ -1,0 +1,9 @@
+# H's native toolchain only; uv.lock supplies the Python package graph.
+name: hhemt
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - cmake
+  - openmpi
+  - gxx_linux-64
