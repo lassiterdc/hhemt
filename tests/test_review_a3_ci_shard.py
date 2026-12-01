@@ -50,7 +50,7 @@ def _workflow() -> dict:
 
 
 def _fan_in_and_shard_jobs() -> tuple[dict, dict[str, dict]]:
-    """The fan-in and every required producer; diagnostic experiments are never required."""
+    """The fan-in and every required producer, including admission; diagnostics are never required."""
     jobs = _workflow()["jobs"]
     assert "build" in jobs, f"no job `build` in {_WORKFLOW}: the fan-in must keep the job id the required check used"
     return jobs["build"], {job_id: job for job_id, job in jobs.items() if job_id not in {"build", "diagnostic"}}
@@ -168,7 +168,7 @@ def _commands_only(script: str) -> str:
 
 def _shard_job() -> dict:
     _, others = _fan_in_and_shard_jobs()
-    shards = {key: job for key, job in others.items() if key != "isolated-nodes"}
+    shards = {key: job for key, job in others.items() if key not in {"isolated-nodes", "admission"}}
     assert len(shards) == 1, f"expected one shard job, found {sorted(shards)}"
     return next(iter(shards.values()))
 
