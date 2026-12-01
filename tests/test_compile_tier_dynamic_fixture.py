@@ -14,6 +14,7 @@ from __future__ import annotations
 import pytest
 
 pytest_plugins = ["pytester"]
+pytestmark = pytest.mark.contract("compile-tier-selection")
 
 _INNER_CONFTEST = '''
 import pytest
@@ -73,7 +74,6 @@ def test_requests_nothing():
 @pytest.fixture
 def planted_marks(pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch) -> dict[str, bool]:
     """Collect the planted module with the real hook; map each planted test to whether it carries `compile_tier`."""
-    monkeypatch.delenv("HHEMT_FORBID_COMPILE", raising=False)  # the hook arms a guard when this is "1"
     pytester.makeconftest(_INNER_CONFTEST)
     pytester.makepyfile(test_planted=_INNER_TESTS)
     items, _ = pytester.inline_genitems()

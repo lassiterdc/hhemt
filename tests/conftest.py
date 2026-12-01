@@ -42,7 +42,6 @@ from hhemt._filelock_compat import resolve_filelock
 from hhemt.cache import builder_provenance, finish_build, marker_state, warn_unsatisfied
 from hhemt.cache import keys as cache_keys
 from hhemt.workflow import _NON_INTERACTIVE_LOCK_CLEAR_ENV
-from tests.fixtures._compile_guard import arm_compile_guard
 from tests.fixtures.golden_trees import *  # noqa: F403 -- the golden-tree fixtures; the module's __all__ names them
 from tests.fixtures.test_case_builder import _TEST_RUNS_ROOT_OVERRIDE_ENV
 
@@ -405,9 +404,6 @@ def pytest_runtest_teardown(item, nextitem):
             )
 
 
-_COMPILE_GUARD_ENV = "HHEMT_FORBID_COMPILE"
-
-
 def _parametrized_fixture_reaches_compile(item, cache: dict[str, bool]) -> bool:
     """Whether a parametrize value of this item names a fixture whose closure holds the coupled compile.
 
@@ -747,9 +743,8 @@ def pytest_collection_modifyitems(config, items):
     named. `tryfirst=True` is what makes this run before pytest's own `-m` filter by
     CONTRACT rather than by conftest registration order.
 
-    This hook does not decide whether the compile guard is armed: the repo-root
-    conftest.py arms it by default. Here it is only force-armed, when
-    HHEMT_FORBID_COMPILE=1 (see the comment below).
+    Sink refusal is installed by pytest-admission at pytest_configure, independently
+    of this marker derivation and of the selected tier.
     """
     closure_reaches_compile: dict[str, bool] = {}
     for item in items:
@@ -789,12 +784,6 @@ def pytest_collection_modifyitems(config, items):
             # rendered fixture) has its builds serialised by the fixtures' own mechanisms and `names` is empty; one
             # that names a covered session fixture itself reads the tree in place and is grouped with it.
             item.add_marker(pytest.mark.xdist_group(_group_of_item(names, group_of)))
-    # ARMING now defaults ON and lives in the REPO-ROOT conftest (see there for why).
-    # HHEMT_FORBID_COMPILE is retained as an explicit force-arm so every existing
-    # invocation keeps its behaviour; it is now redundant with the default, not
-    # load-bearing. HHEMT_COMPILE_VENUE is what RELAXES.
-    if os.environ.get(_COMPILE_GUARD_ENV) == "1":
-        arm_compile_guard()
 
 
 def pytest_report_header(config):

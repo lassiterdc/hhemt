@@ -35,6 +35,7 @@ import yaml
 import scripts.check_ruleset_sync as ruleset_guard  # repo root is on sys.path under pytest
 
 pytest_plugins = ["pytester"]
+pytestmark = pytest.mark.contract("ci-shard-partition")
 
 _REPO = Path(__file__).resolve().parents[1]
 _WORKFLOW = _REPO / ".github" / "workflows" / "test.yml"
@@ -219,7 +220,6 @@ def test_shard_step_and_the_unsharded_collection_select_the_same_population_the_
     assert "--ci-shard" not in collect_run, "the unsharded collection must not be sharded"
 
 
-@pytest.mark.contract("ci-shard-partition")
 def test_recorded_ids_are_uploaded_downloaded_and_read_under_one_name_and_layout():
     """Property: the file the shard records is under the directory it uploads, the artifact name matches the fan-in's
     download pattern, and the partition-check script reads `shard-artifacts/ci-shard-K-of-N/nodeids.txt`.
@@ -444,7 +444,7 @@ _NODE_ID = re.compile(r"^\S+\.py::.*$")
 def toy(pytester, monkeypatch):
     """A toy tree of 24 files (residue split 4, 7, 13 for N = 3, so no shard is empty) under the production hooks."""
     monkeypatch.setenv("PYTHONPATH", os.pathsep.join([str(_REPO), str(_REPO / "src")]))
-    monkeypatch.setenv("HHEMT_FORBID_COMPILE", "1")
+    monkeypatch.delenv("HHEMT_COMPILE_VENUE", raising=False)
     pytester.makeconftest(_TOY_CONFTEST)
     for index in range(_FILE_COUNT):
         pytester.makepyfile(**{f"test_toy_{index}": _TOY_FILE})

@@ -37,11 +37,10 @@ def _refuse_compile_in_undeclared_test_venue(entry_point: str) -> None:
     ``swmm_runoff_modeling._refuse_swmm_in_undeclared_test_venue``, whose guarded act is
     likewise on an ordinary user path.
 
-    WHY IT EXISTS ALONGSIDE tests/fixtures/_compile_guard.py. That guard is armed from a
-    pytest conftest hook and REPLACES the method; while armed, this body never runs. They
-    cover DISJOINT populations -- a conftest hook reaches only its own process, and a
-    Snakemake rule shelling ``python -m hhemt.setup_workflow`` creates one that has none.
-    Deleting either leaves a population unguarded.
+    WHY IT EXISTS ALONGSIDE pytest-admission's sink refusal. The plugin replaces the
+    method in its pytest process before collection; while armed, this body never runs.
+    A Snakemake rule shelling ``python -m hhemt.setup_workflow`` has no pytest plugin,
+    but inherits the test-phase environment. This product guard covers that subprocess.
 
     ConfigurationError, not CompilationError: nothing failed to build. Raising the
     compile type renders "compilation failed / Return code / Run: cat {log}" and hands
