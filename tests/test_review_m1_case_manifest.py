@@ -133,9 +133,9 @@ def test_the_manifest_lists_exactly_the_files_the_store_holds_at_the_published_d
         "ffd624e1d7b0bafac5941f444665d937ef30328867376684fa0f52452cb9129b"
     )
     assert manifest["data/contents/external/hague_model.inp"] == (
-        "26b763364db60e14e64647bac6d9c530c5e413a9710bccd7787a8585bfc81efb"
+        "28f9ae624e34a5ed6566254339c1cf141637c462ca5f1902219cc48ebc498ac4"  # MIN_SURFAREA corrected from 12.566 to 1.167 (HydroShare, 2026-12-01)
     )
-    assert case["resource_version"] == "2026-11-16T20:16:33.457544Z"
+    assert case["resource_version"] == "2026-12-01T02:57:39.778915Z"
     assert "PROVISIONAL" not in (_CASE / "case.yaml").read_text()
     # Control: the key-set comparison fires on a manifest that still lists a retired file.
     assert set(manifest) | {"data/contents/external/hague_full_model_template.inp"} != _STORE_FILES
