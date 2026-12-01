@@ -118,7 +118,7 @@ From: rocm/dev-ubuntu-24.04@sha256:8dcd5c10e095ff8ef20c7eb0fcf8f5a4f0df905a67ee7
     # libstdc++ reconciliation RETIRED (Q3 INVARIANT, M-7 dissolution): NO
     #   -L${CONDA_PREFIX}/lib -l:libstdc++.so.6 fragment -- one coherent
     #   container toolchain (container gcc-13 <-> matched libstdc++).
-    # -DCMAKE_C_FLAGS='-O3' (developer ruling 2026-12-01): the vendored SWMM C library of the coupled build compiles optimised; CXX_FLAGS below covers C++ only.
+    # -DCMAKE_C_FLAGS='-O3' (2026-12-01; the developer asked for -O3 in the benchmarking builds, the container route was relayed by the COUPL session): the vendored SWMM C library of the coupled build compiles optimised; CXX_FLAGS below covers C++ only.
     cmake -DTRITON_ENABLE_SWMM=ON -DTRITON_SWMM_FLOODING_DEBUG=ON \
           -DTRITON_IGNORE_MACHINE_FILES=ON \
           -DTRITON_BACKEND=HIP \
