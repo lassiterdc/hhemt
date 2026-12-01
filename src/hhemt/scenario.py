@@ -518,6 +518,9 @@ SWMM_NODE_RIM_FROM_DEM_CONTAINER_SHAS = frozenset(
         # The head of ``develop`` on the fork, the synthetic tier's pin: ``git show deefa6e6:src/config_utils.h``
         # carries ``argsd("swmm_node_rim_from_dem"`` (line 594), the content test this set admits by.
         "deefa6e6fcb26184a60eb8242dc82dcc3cab9618",
+        # The fork's ``main`` pin of the Norfolk ensembles and benchmarking bundles: ``git show bc7936957a20:src/config_utils.h``
+        # carries ``argsd("swmm_node_rim_from_dem"``, the content test this set admits by.
+        "bc7936957a20239eb1f67273b61929299927f6af",
     }
 )
 
@@ -722,6 +725,9 @@ SWMM_COUPLING_NODES_CONTAINER_SHAS = frozenset(
         # The head of ``develop`` on the fork, the synthetic tier's pin: ``git show deefa6e6:src/config_utils.h``
         # carries ``argsd("swmm_coupling_nodes"`` (line 595).
         "deefa6e6fcb26184a60eb8242dc82dcc3cab9618",
+        # The fork's ``main`` pin of the Norfolk ensembles and benchmarking bundles: ``git show bc7936957a20:src/config_utils.h``
+        # carries ``argsd("swmm_coupling_nodes"``, the content test this set admits by.
+        "bc7936957a20239eb1f67273b61929299927f6af",
     }
 )
 

@@ -3001,10 +3001,16 @@ def test_a_container_run_with_driven_stage_passes_only_on_a_listed_matching_imag
     skips the equality with the configured pin (the mismatch passes), or an unlisted commit that passes.
     """
     from hhemt.exceptions import ConfigurationError
-    from hhemt.scenario import SWMM_DRIVEN_OUTFALLS_CONTAINER_SHAS, require_driven_outfalls_capable_triton
+    from hhemt.scenario import (
+        SWMM_COUPLING_NODES_CONTAINER_SHAS,
+        SWMM_DRIVEN_OUTFALLS_CONTAINER_SHAS,
+        SWMM_NODE_RIM_FROM_DEM_CONTAINER_SHAS,
+        require_driven_outfalls_capable_triton,
+    )
 
     listed = "bc7936957a20239eb1f67273b61929299927f6af"
-    assert listed in SWMM_DRIVEN_OUTFALLS_CONTAINER_SHAS
+    # the ensembles' solver commit reads all three keys a Norfolk container run needs, so it is listed in all three sets
+    assert all(listed in s for s in (SWMM_DRIVEN_OUTFALLS_CONTAINER_SHAS, SWMM_COUPLING_NODES_CONTAINER_SHAS, SWMM_NODE_RIM_FROM_DEM_CONTAINER_SHAS))
 
     def guard(branch_key, recorded_sha):
         require_driven_outfalls_capable_triton(
