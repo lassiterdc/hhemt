@@ -219,6 +219,7 @@ def test_shard_step_and_the_unsharded_collection_select_the_same_population_the_
     assert "--ci-shard" not in collect_run, "the unsharded collection must not be sharded"
 
 
+@pytest.mark.contract("ci-shard-partition")
 def test_recorded_ids_are_uploaded_downloaded_and_read_under_one_name_and_layout():
     """Property: the file the shard records is under the directory it uploads, the artifact name matches the fan-in's
     download pattern, and the partition-check script reads `shard-artifacts/ci-shard-K-of-N/nodeids.txt`.

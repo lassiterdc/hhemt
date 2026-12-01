@@ -4,6 +4,8 @@ import pytest
 
 from scripts.ci.compare_verdicts import main, outcomes
 
+pytestmark = pytest.mark.contract("ci-verdict-comparison")
+
 
 def reports(tmp_path, states):
     args = []

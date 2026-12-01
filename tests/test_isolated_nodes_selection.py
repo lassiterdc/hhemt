@@ -23,7 +23,13 @@ import sys
 import tomllib
 from pathlib import Path
 
+import pytest
+import yaml
+
 from tests.conftest import _isolated_entry_matches  # the production matching rule
+
+pytestmark = pytest.mark.contract("ci-node-isolation")
+
 
 _REPO = Path(__file__).resolve().parents[1]
 _LIST = _REPO / "tests" / "isolated_nodes.toml"
@@ -63,9 +69,11 @@ def _without_comment_lines(text: str) -> str:
     return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
 
 
-def _launcher_invocations(text: str) -> list[str]:
-    """Each `run_isolated_nodes.py` command line, shell line continuations joined and whitespace collapsed."""
-    joined = re.sub(r"\\[ \t]*\n[ \t]*", " ", text)
+def _launcher_invocations(text: str, job: str) -> list[str]:
+    """The named job's launcher commands, not a diagnostic job's separate harness invocation."""
+    steps = yaml.safe_load(text)["jobs"][job]["steps"]
+    commands = "\n".join(step.get("run", "") for step in steps)
+    joined = re.sub(r"\\[ \t]*\n[ \t]*", " ", commands)
     return [" ".join(line.split()) for line in joined.splitlines() if "run_isolated_nodes.py" in line]
 
 
@@ -181,11 +189,27 @@ def test_the_workflows_select_by_the_list_and_run_each_item_through_the_launcher
     assert test_commands.count("--isolated-nodes exclude") == 2, (
         "test.yml must pass `--isolated-nodes exclude` in the shard step and in the fan-in's unsharded collection"
     )
-    gating = _launcher_invocations(test_commands)
+    gating = _launcher_invocations(test_commands, "isolated-nodes")
     assert len(gating) == 1, gating
     assert gating[0].startswith("python scripts/ci/run_isolated_nodes.py -- "), gating[0]
     assert gating[0].endswith("--isolated-nodes only --isolated-group gating"), gating[0]
-    nonrequired = _launcher_invocations(memory_commands)
+    nonrequired = _launcher_invocations(memory_commands, "memory-budget")
     assert len(nonrequired) == 1, nonrequired
     assert nonrequired[0].startswith("python scripts/ci/run_isolated_nodes.py -- "), nonrequired[0]
     assert nonrequired[0].endswith("--isolated-nodes only --isolated-group nonrequired"), nonrequired[0]
+
+
+def test_launcher_listing_keeps_the_gating_job_separate_from_diagnostic_harness_commands():
+    workflow = """
+jobs:
+  isolated-nodes:
+    steps:
+      - run: python scripts/ci/run_isolated_nodes.py -- tests --isolated-nodes only --isolated-group gating
+  diagnostic:
+    steps:
+      - run: python other/scripts/ci/run_isolated_nodes.py --nodes test_subject.py::test_one
+"""
+    gating = _launcher_invocations(workflow, "isolated-nodes")
+    assert len(gating) == 1
+    assert gating[0].endswith("--isolated-group gating")
+    assert _launcher_invocations(workflow, "diagnostic") != gating

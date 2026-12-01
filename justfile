@@ -81,9 +81,10 @@ test-no-compile-no-subprocess *ARGS:
 # The tests `test-no-compile-no-subprocess` leaves out: `requires_snakemake_subprocess` and not `compile_tier`, run
 # LOCALLY AND SERIALLY (no `-n`: a child Snakemake scheduler under xdist is nested parallelism). Same shape as the
 # other pytest recipes.
+# Process-concurrency monitoring is Rivanna whole-suite only (TCP-G13 Q1), not this laptop recipe.
 test-snakemake-subprocess *ARGS:
     @echo "Snakemake-subprocess tests (serial), with arg: {{ARGS}}"
-    HHEMT_FORBID_COMPILE=1 PYTHONPATH="${PWD}/src/hhemt/suite" HHEMT_SUITE_LOGREPORT_OUT="${PWD}/suite_ledger_snakemake_subprocess.jsonl" env -u VIRTUAL_ENV conda run --no-capture-output -n hhemt uv run --active --extra test --extra docs pytest -p _runner -m "requires_snakemake_subprocess and not compile_tier" {{ARGS}}
+    HHEMT_FORBID_COMPILE=1 PYTHONPATH="${PWD}/src/hhemt/suite" HHEMT_SUITE_LOGREPORT_OUT="${PWD}/suite_ledger_snakemake_subprocess.jsonl" env -u VIRTUAL_ENV conda run --no-capture-output -n hhemt uv run --active --extra test --extra docs pytest -p _runner -m "requires_snakemake_subprocess and not compile_tier" --deselect tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_concurrency_and_process_monitoring {{ARGS}}
 
 # Run all the tests, but on failure, drop into the debugger
 pdb *ARGS:

@@ -1,0 +1,8 @@
+[contracts]
+ci-node-isolation = "Listed nodes are selected by group and run in one process per item."
+ci-rerun-harness = "Reruns preserve the subject checkout and record effective invocations."
+ci-verdict-comparison = "Repeated runs expose differing and missing outcomes."
+ci-constraints-fidelity = "Installed packages satisfy every declared experimental constraint."
+ci-shard-partition = "Shard artifacts and fan-in agree on node identity and layout."
+admission-sink-table = "Every launch-layer call site has one current reviewed disposition."
+snakemake-process-concurrency = "Rivanna whole-suite workflows respect process and runner concurrency limits."

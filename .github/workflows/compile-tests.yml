@@ -280,7 +280,8 @@ jobs:
             tests/test_synth_07_reprocess.py \
             tests/test_synth_08_sensitivity_reprocess.py \
             tests/test_synth_eda_facade.py \
-            --deselect tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_end_to_end
+            --deselect tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_end_to_end \
+            --deselect tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_concurrency_and_process_monitoring
 
       - name: Upload failure diagnostics (simulation logs and status files)
         # Before this step a failed run kept nothing that named the failing rule: the
