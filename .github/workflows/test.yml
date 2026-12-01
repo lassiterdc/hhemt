@@ -17,12 +17,34 @@ on:
     branches: [ "develop" ]
   pull_request:
     branches: [ "develop" ]
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        default: ''
+      run_label:
+        type: string
+        default: ''
+      nodes:
+        type: string
+        default: ''
+      constraints:
+        type: string
+        default: ''
+      alone:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   shard:
+    if: ${{ !inputs.nodes }}
+    env:
+      PYTEST_PLUGINS: record_effective_inputs
+      PYTHONPATH: ${{ github.workspace }}/scripts/ci
+      HHEMT_EFFECTIVE_INPUTS: ${{ github.workspace }}/ci-shard/effective
     name: shard ${{ matrix.shard }} of ${{ matrix.shard-count }}
     strategy:
       # Every shard runs to the end so the fan-in has every shard's durations and node ids.
@@ -42,6 +64,7 @@ jobs:
     steps:
     - uses: actions/checkout@v4
       with:
+        ref: ${{ inputs.ref || github.sha }}
         # Full history and every tag, not the default depth-1 clone. Four tests read
         # git history: three derive a toolkit version with `git describe --tags --long`
         # and a commit count from a sha, and one checks that the pre-retirement commit
@@ -62,6 +85,9 @@ jobs:
         # renderer does. Both live in `docs`, so `.[test]` alone cannot COLLECT
         # that file and the whole step errors before a single assertion runs.
         pip install -e ".[test,docs]"
+    - uses: astral-sh/setup-uv@v6
+    - name: Record shard effective inputs
+      run: python scripts/ci/record_effective_inputs.py --harness . --subject . --output ci-shard/effective
     - name: Run this shard's tests
       env:
         SHARD: ${{ matrix.shard }}
@@ -93,10 +119,11 @@ jobs:
         echo "$(( $(date +%s) - start ))" > ci-shard/wall_seconds.txt
         exit "${status}"
     - name: Upload this shard's node ids, junit report and wall clock
+      # Upload even failed runs: comparison needs their outcomes and worker traces.
       if: always()
       uses: actions/upload-artifact@v5
       with:
-        name: ci-shard-${{ matrix.shard }}-of-${{ matrix.shard-count }}
+        name: ${{ inputs.run_label }}ci-shard-${{ matrix.shard }}-of-${{ matrix.shard-count }}
         path: ci-shard/
         if-no-files-found: error
 
@@ -105,12 +132,18 @@ jobs:
   # process per collected item, writes one junit file per item and fails the job when any item failed. A red here
   # fails the fan-in like a red shard.
   isolated-nodes:
+    if: ${{ !inputs.nodes }}
+    env:
+      PYTEST_PLUGINS: record_effective_inputs
+      PYTHONPATH: ${{ github.workspace }}/scripts/ci
+      HHEMT_EFFECTIVE_INPUTS: ${{ github.workspace }}/isolated-nodes-junit/effective
     name: isolated nodes (ubuntu-latest, 3.12)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
     - uses: actions/checkout@v4
       with:
+        ref: ${{ inputs.ref || github.sha }}
         fetch-depth: 0
     - name: Set up Python 3.12
       uses: actions/setup-python@v5
@@ -120,9 +153,18 @@ jobs:
       run: |
         python -m pip install --upgrade pip
         pip install -e ".[test,docs]"
+    - uses: astral-sh/setup-uv@v6
+    - name: Record isolated effective inputs
+      run: python scripts/ci/record_effective_inputs.py --harness . --subject . --output isolated-nodes-junit/effective
     - name: Run the gating isolated nodes, one pytest process per item
       run: |
         python scripts/ci/run_isolated_nodes.py -- tests --isolated-nodes only --isolated-group gating
+    - uses: actions/upload-artifact@v5
+      if: always()
+      with:
+        name: ${{ inputs.run_label }}isolated-nodes
+        path: isolated-nodes-junit/
+        if-no-files-found: error
 
   # THE REQUIRED CHECK. The job's display name below is the required status context, so it is spelled out
   # rather than derived from a matrix, and no shard job may carry it.
@@ -131,12 +173,13 @@ jobs:
     needs: [shard, isolated-nodes]
     # Without `if: always()` a failed or cancelled shard SKIPS this job, and GitHub treats a skipped
     # required job as passing.
-    if: always()
+    if: ${{ always() && !inputs.nodes }}
     runs-on: ubuntu-latest
 
     steps:
     - uses: actions/checkout@v4
       with:
+        ref: ${{ inputs.ref || github.sha }}
         fetch-depth: 0
     - name: Set up Python 3.12
       uses: actions/setup-python@v5
@@ -174,7 +217,7 @@ jobs:
       if: always()
       uses: actions/download-artifact@v6
       with:
-        pattern: ci-shard-*
+        pattern: ${{ inputs.run_label }}ci-shard-*
         path: shard-artifacts
     - name: Check the shards partition the selection, and report the duration floor
       if: always()
@@ -203,8 +246,8 @@ jobs:
         # Artifact directories are named ci-shard-K-of-N.
         shards = {}
         counts = set()
-        for directory in sorted(root.glob("ci-shard-*-of-*")):
-            m = re.fullmatch(r"ci-shard-(\d+)-of-(\d+)", directory.name)
+        for directory in sorted(root.glob("*ci-shard-*-of-*")):
+            m = re.search(r"ci-shard-(\d+)-of-(\d+)$", directory.name)
             shards[int(m.group(1))] = directory
             counts.add(int(m.group(2)))
         if len(counts) != 1:
@@ -282,3 +325,72 @@ jobs:
             exit 1
           fi
         done
+
+  diagnostic:
+    if: ${{ inputs.nodes != '' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: subject
+    env:
+      NODES: ${{ inputs.nodes }}
+      CONSTRAINTS: ${{ inputs.constraints }}
+      ALONE: ${{ inputs.alone }}
+      PYTEST_PLUGINS: record_effective_inputs
+      PYTHONPATH: ${{ github.workspace }}/harness/scripts/ci
+      HHEMT_EFFECTIVE_INPUTS: ${{ github.workspace }}/diagnostic/effective
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.workflow_sha }}
+        path: harness
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ inputs.ref || github.sha }}
+        path: subject
+        fetch-depth: 0
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - uses: astral-sh/setup-uv@v6
+    - name: Install subject from lock
+      if: ${{ !inputs.constraints }}
+      run: uv sync --locked --extra test --extra docs
+    - name: Install subject with experimental package set
+      if: ${{ inputs.constraints != '' }}
+      run: |
+        uv venv
+        uv pip install -e ".[test,docs]" --constraint "$CONSTRAINTS"
+    - name: Record inputs and check experimental package fidelity
+      run: |
+        uv run --no-sync python ../harness/scripts/ci/record_effective_inputs.py \
+          --harness ../harness --subject . --output ../diagnostic/effective
+        if [ -n "$CONSTRAINTS" ]; then
+          uv run --no-sync python ../harness/scripts/ci/check_constraints_fidelity.py \
+            "$CONSTRAINTS" ../diagnostic/effective/freeze.txt
+        fi
+    - name: Run the named nodes in the subject environment
+      run: |
+        # shlex handles quoted parameter ids without eval or shell interpolation.
+        uv run --no-sync python - <<'PY'
+        import os
+        import shlex
+        import subprocess
+        import sys
+        nodes = shlex.split(os.environ["NODES"])
+        if not nodes:
+            sys.exit("nodes selected nothing")
+        if os.environ["ALONE"] == "true":
+            command = [sys.executable, "../harness/scripts/ci/run_isolated_nodes.py",
+                       "--junit-dir", "../diagnostic/junit", "--nodes", *nodes]
+        else:
+            command = [sys.executable, "-m", "pytest", *nodes, "-n", "auto", "--dist", "loadgroup",
+                       "--junitxml=../diagnostic/junit.xml", "-o", "junit_family=xunit1"]
+        sys.exit(subprocess.call(command))
+        PY
+    - uses: actions/upload-artifact@v5
+      if: always()
+      with:
+        name: ${{ inputs.run_label }}diagnostic
+        path: diagnostic/
+        if-no-files-found: error
