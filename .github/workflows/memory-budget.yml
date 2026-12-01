@@ -1,7 +1,8 @@
-# The memory-budget measurement tests, run in ONE pytest process on ONE worker. They are deselected from the shard run
-# in test.yml (their tracemalloc peaks depend on which test ran just before them in the same xdist worker), and this
-# job keeps them selected. Its check name is not a required status context, so a red here is visible and does not block
-# a merge. The job does not use continue-on-error: a failure shows as a failed run.
+# The `nonrequired` isolated nodes of tests/isolated_nodes.toml, each in a pytest process of its own through
+# scripts/ci/run_isolated_nodes.py. They are excluded from the shard run in test.yml by the same list (their
+# tracemalloc peaks depend on which test ran just before them in the same xdist worker), and this job runs them. Its
+# check name is not a required status context, so a red here is visible and does not block a merge. The job does not
+# use continue-on-error: a failure shows as a failed run.
 name: Memory-budget tests
 
 on:
@@ -31,13 +32,11 @@ jobs:
       run: |
         python -m pip install --upgrade pip
         pip install -e ".[test,docs]"
-    - name: Run the memory-budget tests in one process
+    - name: Run the nonrequired isolated nodes, one pytest process per item
       run: |
-        # No -n: one process, so the order is the order of the arguments below. The marker expression is the
-        # fast tier's, so the selection is the one the shard run deselects, node for node.
-        pytest \
+        # One pytest process per listed item: tests/isolated_nodes.toml holds the ids, so this job names no node.
+        # The marker expression is the fast tier's, so the selection is the one the shard run excludes, node for node.
+        python scripts/ci/run_isolated_nodes.py -- \
+          tests \
           -m "not slow and not compile_tier and not requires_snakemake_subprocess" \
-          "tests/test_consolidation_linear_work_review.py::test_resident_memory_of_the_verification_grows_with_the_span_and_not_with_the_slice" \
-          "tests/test_review_1j3_memory_budget_review.py" \
-          "tests/test_experiment_consolidation_memory_review.py::test_the_peak_of_copying_n_members_one_after_another_does_not_grow_with_n" \
-          "tests/test_experiment_consolidation_memory_review.py::test_building_the_master_tree_for_moved_members_holds_summaries_and_never_the_series"
+          --isolated-nodes only --isolated-group nonrequired

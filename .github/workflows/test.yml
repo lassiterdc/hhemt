@@ -77,18 +77,16 @@ jobs:
         # conftest before parsing options only when it sits on a path argument (`testpaths` is read too late).
         #
         # The wall-clock file is written even when pytest fails, so a red shard still reports its duration.
-        # The memory-budget measurement tests are deselected here and run in memory-budget.yml, whose job is not a
-        # required status context: their tracemalloc peaks depend on which test ran just before them in the same xdist
-        # worker. The fan-in's unsharded collection carries the same --deselect lines so the partition check still holds.
+        # The isolated-node tests (tests/isolated_nodes.toml) are excluded by the list itself and run in
+        # memory-budget.yml and the `isolated-nodes` job, neither of which is a shard: their tracemalloc peaks depend
+        # on which test ran just before them in the same xdist worker. The fan-in's unsharded collection carries the
+        # same exclusion, so the partition check still holds.
         mkdir -p ci-shard
         start="$(date +%s)"
         status=0
         pytest tests -n auto --dist loadgroup \
           -m "not slow and not compile_tier and not requires_snakemake_subprocess" \
-          --deselect "tests/test_consolidation_linear_work_review.py::test_resident_memory_of_the_verification_grows_with_the_span_and_not_with_the_slice" \
-          --deselect "tests/test_review_1j3_memory_budget_review.py" \
-          --deselect "tests/test_experiment_consolidation_memory_review.py::test_the_peak_of_copying_n_members_one_after_another_does_not_grow_with_n" \
-          --deselect "tests/test_experiment_consolidation_memory_review.py::test_building_the_master_tree_for_moved_members_holds_summaries_and_never_the_series" \
+          --isolated-nodes exclude \
           --ci-shard "${SHARD}/${SHARD_COUNT}" \
           --ci-shard-record ci-shard/nodeids.txt \
           --junitxml=ci-shard/junit.xml -o junit_family=xunit1 || status=$?
@@ -102,11 +100,35 @@ jobs:
         path: ci-shard/
         if-no-files-found: error
 
+  # The listed nodes of the `gating` group, each in its own pytest process. tests/isolated_nodes.toml is the only
+  # place a listed node id is written: this job names the group and scripts/ci/run_isolated_nodes.py starts one
+  # process per collected item, writes one junit file per item and fails the job when any item failed. A red here
+  # fails the fan-in like a red shard.
+  isolated-nodes:
+    name: isolated nodes (ubuntu-latest, 3.12)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - name: Set up Python 3.12
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Install project with test extras
+      run: |
+        python -m pip install --upgrade pip
+        pip install -e ".[test,docs]"
+    - name: Run the gating isolated nodes, one pytest process per item
+      run: |
+        python scripts/ci/run_isolated_nodes.py -- tests --isolated-nodes only --isolated-group gating
+
   # THE REQUIRED CHECK. The job's display name below is the required status context, so it is spelled out
   # rather than derived from a matrix, and no shard job may carry it.
   build:
     name: build (ubuntu-latest, 3.12)
-    needs: [shard]
+    needs: [shard, isolated-nodes]
     # Without `if: always()` a failed or cancelled shard SKIPS this job, and GitHub treats a skipped
     # required job as passing.
     if: always()
@@ -142,14 +164,12 @@ jobs:
     - name: Collect the unsharded fast-tier selection
       if: always()
       run: |
-        # Same expression, same `tests` argument as a shard, no `--ci-shard` and no xdist: the node ids it
-        # prints are the reference the shards' recorded ids must partition.
+        # Same expression, same `tests` argument and same isolated-node exclusion as a shard, no `--ci-shard` and no
+        # xdist: the node ids it prints are the reference the shards' recorded ids must partition.
         pytest tests --collect-only -q \
           -m "not slow and not compile_tier and not requires_snakemake_subprocess" \
-          --deselect "tests/test_consolidation_linear_work_review.py::test_resident_memory_of_the_verification_grows_with_the_span_and_not_with_the_slice" \
-          --deselect "tests/test_review_1j3_memory_budget_review.py" \
-          --deselect "tests/test_experiment_consolidation_memory_review.py::test_the_peak_of_copying_n_members_one_after_another_does_not_grow_with_n" \
-          --deselect "tests/test_experiment_consolidation_memory_review.py::test_building_the_master_tree_for_moved_members_holds_summaries_and_never_the_series" > unsharded-collection.txt
+          --isolated-nodes exclude \
+          > unsharded-collection.txt
     - name: Download every shard's artifacts
       if: always()
       uses: actions/download-artifact@v6
@@ -246,15 +266,19 @@ jobs:
             sys.exit(1)
         print("partition check passed")
         PYEOF
-    - name: Require every shard to have succeeded
+    - name: Require every job the fan-in needs to have succeeded
       if: always()
       env:
         SHARD_RESULT: ${{ needs.shard.result }}
+        ISOLATED_RESULT: ${{ needs.isolated-nodes.result }}
       run: |
-        # `needs.shard.result` aggregates the matrix: `success` only when every shard succeeded, so a failed,
-        # cancelled or skipped shard all fail this step.
-        echo "shard matrix result: ${SHARD_RESULT}"
-        if [ "${SHARD_RESULT}" != "success" ]; then
-          echo "::error::the shard matrix concluded '${SHARD_RESULT}', not 'success'"
-          exit 1
-        fi
+        # `needs.<job>.result` is `success` only when that job (or every shard of its matrix) succeeded, so a failed,
+        # cancelled or skipped dependency all fail this step. Every job the fan-in `needs` is passed in and checked;
+        # a dependency added without an entry here would be one this step never reads.
+        for result in "${SHARD_RESULT}" "${ISOLATED_RESULT}"; do
+          echo "needs result: ${result}"
+          if [ "${result}" != "success" ]; then
+            echo "::error::a job the fan-in needs concluded '${result}', not 'success'"
+            exit 1
+          fi
+        done
