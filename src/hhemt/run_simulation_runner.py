@@ -196,8 +196,15 @@ def _record_queue_time(
     return "recorded"
 
 
-#: Name of the per-scenario lock record, written in the scenario's simulation directory.
-_ATTEMPT_LOCK_NAME = "attempt_lock.json"
+def _attempt_lock_path(sim_folder: Path, model_type: str) -> Path:
+    """Path of the lock record for one (simulation folder, model type).
+
+    The coupled model and the TRITON-only model of one event share a simulation folder, so one
+    record per folder made a new attempt of either read the other model's live job as the holder
+    and `scancel` it. The model type in the name gives each model its own record.
+    """
+    return sim_folder / f"attempt_lock_{model_type}.json"
+
 
 #: SLURM job states from which a job can no longer write. Anything else (RUNNING, PENDING,
 #: COMPLETING, SUSPENDED, REQUEUED, an unreadable state ...) counts as the holder still
@@ -279,6 +286,7 @@ def _acquire_scenario_attempt(
     jobid: str | None,
     node: str | None,
     *,
+    model_type: str,
     scenario_label: str,
     run_cmd=_run_slurm_command,
     sleep=time.sleep,
@@ -286,7 +294,7 @@ def _acquire_scenario_attempt(
     wait_s: float = _ATTEMPT_GUARD_WAIT_S,
     poll_s: float = _ATTEMPT_GUARD_POLL_S,
 ) -> str | None:
-    """Take the per-scenario attempt lock for SLURM job `jobid`; return a refusal message or None.
+    """Take the per-scenario-and-model attempt lock for SLURM job `jobid`; return a refusal message or None.
 
     Why: Snakemake's Slurm executor resubmits a job it saw end as NODE_FAIL while that job's
     process can still be alive on the failed node, so two jobs wrote one scenario's output
@@ -301,7 +309,7 @@ def _acquire_scenario_attempt(
     """
     if not jobid:
         return None  # local / serial run: no Slurm, no second job to guard against
-    lock = sim_folder / _ATTEMPT_LOCK_NAME
+    lock = _attempt_lock_path(sim_folder, model_type)
     record = _read_attempt_lock(lock)
     holder = str(record.get("slurm_jobid")) if record and record.get("slurm_jobid") else None
     if holder is not None and holder != jobid:
@@ -343,9 +351,9 @@ def _acquire_scenario_attempt(
     return None
 
 
-def _release_scenario_attempt(sim_folder: Path, jobid: str | None) -> None:
-    """Remove the lock record if it still names `jobid`. Never raises: release is bookkeeping."""
-    lock = sim_folder / _ATTEMPT_LOCK_NAME
+def _release_scenario_attempt(sim_folder: Path, jobid: str | None, model_type: str) -> None:
+    """Remove the lock record of `model_type` if it still names `jobid`. Never raises: release is bookkeeping."""
+    lock = _attempt_lock_path(sim_folder, model_type)
     record = _read_attempt_lock(lock)
     if record is None or str(record.get("slurm_jobid")) != str(jobid):
         return
@@ -615,10 +623,11 @@ def main():
     # during setup reaches the handler with the in-block name unbound, and `locals()`
     # probing for it is a reflection trick where a declared None is a plain read.
     _scenario_for_budget = None
-    # Set only once THIS job holds the per-scenario attempt lock; the finally releases it.
+    # Set only once THIS job holds the per-scenario-and-model attempt lock; the finally releases it.
     # Declared here for the same reason as the names above.
     _attempt_lock_sim_folder: Path | None = None
     _attempt_lock_jobid: str | None = None
+    _attempt_lock_model_type: str | None = None
     # Set when the attempt guard refuses this job; the finally then writes no terminal marker.
     _attempt_refused = False
 
@@ -802,6 +811,7 @@ def main():
             scenario.scen_paths.sim_folder,
             _jobid,
             os.environ.get("SLURMD_NODENAME") or os.environ.get("SLURM_NODELIST"),
+            model_type=model_type,
             scenario_label=f"{scenario.event_id}/{model_type} (event_iloc={event_iloc})",
         )
         if _guard_refusal is not None:
@@ -815,6 +825,7 @@ def main():
         if _jobid:
             _attempt_lock_sim_folder = scenario.scen_paths.sim_folder
             _attempt_lock_jobid = _jobid
+            _attempt_lock_model_type = model_type
 
         # Get the run object and prepare the simulation command
         run = scenario.run
@@ -1259,8 +1270,8 @@ def main():
         if _sentinel is not None and not _defer:
             # EXEMPT-DU: status-flag
             _sentinel.unlink(missing_ok=True)
-        if _attempt_lock_sim_folder is not None:
-            _release_scenario_attempt(_attempt_lock_sim_folder, _attempt_lock_jobid)
+        if _attempt_lock_sim_folder is not None and _attempt_lock_model_type is not None:
+            _release_scenario_attempt(_attempt_lock_sim_folder, _attempt_lock_jobid, _attempt_lock_model_type)
 
 
 if __name__ == "__main__":
