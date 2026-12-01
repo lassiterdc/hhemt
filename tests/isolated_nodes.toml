@@ -1,0 +1,74 @@
+[[node]]
+id = "tests/test_consolidation_linear_work_review.py::test_resident_memory_of_the_verification_grows_with_the_span_and_not_with_the_slice"
+group = "nonrequired"
+reason = "memory"
+
+[[node]]
+id = "tests/test_experiment_consolidation_memory.py::test_copying_a_series_group_holds_a_fraction_of_one_events_slice_and_copies_every_value"
+group = "gating"
+reason = "memory"
+
+[[node]]
+id = "tests/test_experiment_consolidation_memory.py::test_the_copy_peak_does_not_grow_when_the_slice_grows_at_a_fixed_span"
+group = "gating"
+reason = "memory"
+
+[[node]]
+id = "tests/test_experiment_consolidation_memory_review.py::test_the_peak_of_copying_n_members_one_after_another_does_not_grow_with_n"
+group = "nonrequired"
+reason = "memory"
+
+[[node]]
+id = "tests/test_experiment_consolidation_memory_review.py::test_building_the_master_tree_for_moved_members_holds_summaries_and_never_the_series"
+group = "nonrequired"
+reason = "memory"
+
+[[node]]
+id = "tests/test_review_1j3_memory_budget_review.py::test_the_member_count_test_passes_on_the_correct_verification"
+group = "nonrequired"
+reason = "memory"
+
+[[node]]
+id = "tests/test_review_1j3_memory_budget_review.py::test_the_member_count_test_fails_on_a_verification_that_holds_more_than_one_span"
+group = "nonrequired"
+reason = "memory"
+
+[[node]]
+id = "tests/test_review_1j3_memory_budget_review.py::test_the_span_growth_bound_of_the_linear_work_test_fails_on_a_verification_holding_two_spans"
+group = "nonrequired"
+reason = "memory"
+
+[[node]]
+id = "tests/test_review_1j3_memory_budget_review.py::test_what_the_verification_leaves_live_after_a_member_is_below_one_megabyte"
+group = "nonrequired"
+reason = "memory"
+
+[[node]]
+id = "tests/test_synth_00_write_raster.py::test_write_raster_peak_rss_under_250mb"
+group = "gating"
+reason = "memory"
+
+[[node]]
+id = "tests/test_synth_08_summary_numerical_parity.py::test_peak_rss_under_4gb_on_synth_dem"
+group = "gating"
+reason = "memory"
+
+[[node]]
+id = "tests/test_bundle_producer_path_token_review.py::test_a_member_with_many_path_starts_and_no_login_segment_is_rewritten_in_bounded_time"
+group = "gating"
+reason = "time"
+
+[[node]]
+id = "tests/test_check_anonymization_patterns.py::test_email_class_is_linear_on_a_long_run"
+group = "gating"
+reason = "time"
+
+[[node]]
+id = "tests/test_hydroshare_roundtrip_light_e2e.py::test_a_staged_zip_round_trips_through_the_hydroshare_fetch_in_under_two_minutes"
+group = "gating"
+reason = "time"
+
+[[node]]
+id = "tests/test_zenodo_roundtrip_light_e2e.py::test_a_deposited_zip_round_trips_through_the_zenodo_fetch_by_doi"
+group = "gating"
+reason = "time"
