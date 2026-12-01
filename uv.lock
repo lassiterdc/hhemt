@@ -15,6 +15,9 @@ resolution-markers = [
 [options]
 exclude-newer = "2026-11-16T17:00:00Z"
 
+[options.exclude-newer-package]
+pytest-admission = "2026-12-01T21:39:25Z"
+
 [[package]]
 name = "aenum"
 version = "3.1.11"
@@ -1057,6 +1060,7 @@ test = [
     { name = "coverage" },
     { name = "pre-commit" },
     { name = "pytest" },
+    { name = "pytest-admission" },
     { name = "pytest-xdist" },
     { name = "ruff" },
     { name = "ty" },
@@ -1104,6 +1108,7 @@ requires-dist = [
     { name = "pyproj" },
     { name = "pyswmm", specifier = ">=2,<2.2" },
     { name = "pytest", marker = "extra == 'test'", specifier = ">=9,<9.2" },
+    { name = "pytest-admission", marker = "extra == 'test'", specifier = "==0.2.1" },
     { name = "pytest-xdist", marker = "extra == 'test'", specifier = ">=3.0" },
     { name = "pyyaml" },
     { name = "rasterio" },
@@ -2791,6 +2796,19 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/84/0e/b5858858d74958632c49b72cb25a3976ff9f632397626715be71c89d3971/pytest-9.1.0.tar.gz", hash = "sha256:41dd9148c08072446394cefd3d79701701335a9f4cae69ba92e39f6c7f5c061c", size = 1634181, upload-time = "2026-06-13T18:52:45.983Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/8b/5a/ba30a81239b909821b3153e303e7def45178bf353da4f72380e6c5e8793b/pytest-9.1.0-py3-none-any.whl", hash = "sha256:8ebb0e7888bdf2bdfc602ec51f8f62d50200af37356c74e503c79a94f5c81f32", size = 386453, upload-time = "2026-06-13T18:52:44.045Z" },
+]
+
+[[package]]
+name = "pytest-admission"
+version = "0.2.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pytest" },
+    { name = "pyyaml" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/9a/79/2fa99fca9e88b12648febe9ec982bcbc3d07e301005b63d987fefdb4b61d/pytest_admission-0.2.1.tar.gz", hash = "sha256:14bb77009c86b1a2792533386ecf7eec9f5fa4d8ff92935d0ec24dead9797b48", size = 38054, upload-time = "2026-12-01T21:39:24.753Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/42/db/d58629ee8cf799fee1c8dc6f16ac7304cd92187aeaf1ba6daece7f54ee8e/pytest_admission-0.2.1-py3-none-any.whl", hash = "sha256:d1238b4efed061fc912b865e98c540ffbc5084bcb469b8a62acc5ef9dcf0ba6e", size = 28713, upload-time = "2026-12-01T21:39:23.518Z" },
 ]
 
 [[package]]

@@ -119,6 +119,7 @@ test = [
     "ruff==0.15.17",
     "ty==0.0.49",
     "pytest>=9,<9.2",  # pytest 9.2.0 stops reading the node id pytest-xdist 3.8.0 writes, so --dist loadgroup silently stops grouping
+    "pytest-admission==0.2.1",
     "pytest-xdist>=3.0",
     "coverage",
     # tests/test_precommit_config_hooks_comment_review.py runs `python -m pre_commit validate-config`, which raises ModuleNotFoundError without it
@@ -225,6 +226,8 @@ package = true
 # Move it only when you deliberately re-lock to take newer releases: set it to the re-lock
 # time, run `uv lock`, and review the diff of uv.lock like any dependency change.
 exclude-newer = "2026-11-16T17:00:00Z"
+# Admit the configured plugin release; all other packages retain the cutoff above.
+exclude-newer-package = { pytest-admission = "2026-12-01T21:39:25Z" }
 
 [tool.ty.environment]
   # Two tiers, per ### D144. UNSET -> .venv, the REPORTING stack (numpy 2.x / pandas 3.x),
@@ -269,6 +272,87 @@ hhemt = [
     "sif/recipes/*.def",
     "invalidating_fixes.yaml"
 ]
+
+[tool.pytest-admission]
+sinks = [
+    "hhemt.system:TRITONSWMM_system.compile_TRITON_SWMM",
+    "hhemt.system:TRITONSWMM_system.compile_TRITON_only",
+    "hhemt.system:TRITONSWMM_system.compile_SWMM",
+    "hhemt.system:TRITONSWMM_system._download_tritonswmm_source",
+    "hhemt.system:TRITONSWMM_system._compile_backend_locked",
+    "hhemt.system:TRITONSWMM_system._compile_triton_only_backend_locked",
+    "hhemt.system:TRITONSWMM_system._compile_SWMM_locked",
+    "hhemt.suite._runner:warm",
+    "hhemt.suite._runner:_run_pytest_child",
+    "hhemt.subprocess_utils:run_subprocess_with_tee",
+    "hhemt.run_simulation:TRITONSWMM_run._create_subprocess_sim_run_launcher",
+    "hhemt.run_simulation_runner:main",
+    "hhemt.workflow:SnakemakeWorkflowBuilder.run_snakemake_local",
+    "hhemt.workflow:SnakemakeWorkflowBuilder._run_snakemake_slurm_detached",
+    "hhemt.workflow:SnakemakeWorkflowBuilder._submit_single_job_workflow",
+    "hhemt.workflow:SnakemakeWorkflowBuilder._deprecated_submit_batch_job_workflow",
+    "hhemt.workflow:SnakemakeWorkflowBuilder._submit_tmux_workflow",
+    "hhemt.workflow:SnakemakeWorkflowBuilder.submit_reprocess_workflow",
+    "hhemt.workflow:SnakemakeWorkflowBuilder.submit_static_plots_workflow",
+    "hhemt.workflow:SnakemakeWorkflowBuilder._submit_delete_snakemake",
+    "hhemt.workflow:SensitivityAnalysisWorkflowBuilder.submit_reprocess_workflow",
+    "hhemt.analysis:TRITONSWMM_analysis.render_report",
+    "hhemt.sensitivity_analysis:TRITONSWMM_sensitivity_analysis.render_report",
+    "hhemt.sif.driver:run_build_dag",
+    "hhemt.sif.driver:detach",
+    "hhemt.sif.transaction:build_transaction",
+    "hhemt.utils:run_bash_script",
+    "hhemt.experiment_definition:_fetch_sdist_chunks",
+    "hhemt.experiments:TRITON_SWMM_experiment._fetch_deposit_files",
+    "hhemt.experiments:TRITON_SWMM_experiment._download_hydroshare_bag",
+    "hhemt.experiments:TRITON_SWMM_experiment._fetch_single_hydroshare_zip",
+    "hhemt.experiments:TRITON_SWMM_experiment._fetch_file_by_url",
+    "hhemt.experiments:TRITON_SWMM_experiment._connect_to_hydroshare",
+    "hhemt.globus_transfer:GlobusTransferManager.transfer",
+    "hhemt.globus_transfer:GlobusTransferManager.wait",
+    "hhemt.globus_transfer:GlobusTransferManager._get_authenticated_client",
+    "hhemt.invalidating_fixes_skew:fetch_remote_registry",
+    "hhemt.publishing:_ZenodoTarget.publish",
+    "hhemt.publishing:_ZenodoTarget._backfill_software_edge",
+    "hhemt.publishing:_HydroShareTarget.publish",
+]
+project_roots = ["src/hhemt", "tests"]
+registry = "tests/contracts.toml"
+record = "tests/admission_record.json"
+launchers = ["scripts/ci/run_isolated_nodes.py"]
+
+[tool.pytest-admission.relax]
+env = "HHEMT_COMPILE_VENUE"
+values = ["toolchain"]
+
+[[tool.pytest-admission.jobs]]
+name = "D"
+sources = [
+    { workflow = ".github/workflows/test.yml", job = "shard" },
+    { workflow = ".github/workflows/test.yml", job = "isolated-nodes" },
+]
+
+[[tool.pytest-admission.jobs]]
+name = "H"
+sources = [{ workflow = ".github/workflows/compile-tests.yml", job = "compile-synth-render-gate" }]
+
+[[tool.pytest-admission.jobs]]
+name = "nonrequired"
+sources = [{ workflow = ".github/workflows/memory-budget.yml", job = "memory-budget" }]
+
+[[tool.pytest-admission.simulation_lists]]
+path = "tests/simulation_list.txt"
+format = "lines"
+
+[[tool.pytest-admission.hand_kept_lists]]
+path = "tests/isolated_nodes.toml"
+format = "toml"
+field = "node.id"
+
+[[tool.pytest-admission.hand_kept_lists]]
+path = "tests/test_override_isolated_allowlist.py"
+format = "python"
+field = "OVERRIDE_ISOLATED_NODE_IDS"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

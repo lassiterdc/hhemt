@@ -1,6 +1,10 @@
 """A constraints experiment reports every unsatisfied pin, never extra packages as drift."""
 
+import pytest
+
 from scripts.ci.check_constraints_fidelity import main, mismatches
+
+pytestmark = pytest.mark.contract("ci-constraints-fidelity")
 
 
 def test_equal_and_superset_freezes_satisfy_pins():
