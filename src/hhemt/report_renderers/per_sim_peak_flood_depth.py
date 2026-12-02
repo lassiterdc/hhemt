@@ -131,7 +131,7 @@ def _shared_depth_range(analysis, target_crs, map_cfg=None, model_types=None, up
         _hi_q = map_cfg.depth_clip_quantile_upper if map_cfg is not None else None
     _collect = _lo_q is not None or _hi_q is not None
     enabled = analysis._get_enabled_model_types()
-    if "tritonswmm" not in enabled and "triton" not in enabled:
+    if not groups_for("peak_flood_depth", enabled):
         return None, None
     watershed_shp = analysis._system.cfg_system.watershed_gis_polygon
     watershed_gdf = gpd.read_file(watershed_shp)
@@ -306,7 +306,7 @@ def _shared_wse_range(analysis, target_crs, dem_da, map_cfg=None, model_types=No
     from sites that don't have the cfg in scope).
     """
     enabled = analysis._get_enabled_model_types()
-    if "tritonswmm" not in enabled and "triton" not in enabled:
+    if not groups_for("peak_flood_depth", enabled):
         return None
     watershed_shp = analysis._system.cfg_system.watershed_gis_polygon
     watershed_gdf = gpd.read_file(watershed_shp)

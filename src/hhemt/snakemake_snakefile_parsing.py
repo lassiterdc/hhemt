@@ -24,7 +24,7 @@ _RULE_RE = re.compile(r"^\s*rule\s+([A-Za-z0-9_]+)\s*:\s*$")
 _TASKS_RE = re.compile(r"\btasks\s*=\s*(\d+)\b")
 _CPUS_RE = re.compile(r"\bcpus_per_task\s*=\s*(\d+)\b")
 _GPU_RE = re.compile(r"\bgpu\s*=\s*(\d+)\b")
-_MEMBER_SIM_RE = re.compile(r"^simulation_member_(.+?)_evt_(.+)$")
+_MEMBER_SIM_RE = re.compile(r"^simulation_[a-z][a-z0-9]*_member_(.+?)_evt_(.+)$")
 
 
 def _read_snakefile_text(snakefile_path: Path) -> str:
@@ -118,7 +118,7 @@ def parse_sensitivity_analysis_workflow_model_allocations(
     """Parse per-member allocations from flattened sensitivity Snakefile.
 
     The flattened sensitivity Snakefile contains rules named like:
-    ``simulation_member-{member_id}_evt-{event_id}``.
+    ``simulation_{key}_member_{member_id}_evt_{event_id}``.
 
     This parser extracts Snakemake resources from those simulation rules and
     returns one allocation per member. If multiple event rules for the
@@ -148,7 +148,7 @@ def parse_sensitivity_analysis_workflow_model_allocations(
     if not allocations_by_member:
         raise SnakefileParsingError(
             "No sensitivity simulation rules found. Expected rules matching "
-            "'simulation_member-{member_id}_evt-{event_id}'."
+            "'simulation_{key}_member_{member_id}_evt_{event_id}'."
         )
 
     if expected_analysis_ids is not None and strict:

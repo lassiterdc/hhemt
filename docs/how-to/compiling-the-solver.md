@@ -22,9 +22,6 @@ In native mode, the default `execution_environment: native`, an analysis execute
 The system config fields that select the models and the source location look like this.
 
 ```yaml
-toggle_triton_model: false
-toggle_tritonswmm_model: true
-toggle_swmm_model: false
 TRITONSWMM_software_directory: /path/to/triton
 TRITONSWMM_git_URL: https://code.ornl.gov/hydro/triton.git
 ```
@@ -44,13 +41,13 @@ python -m hhemt.setup_workflow \
 
 On first use the command clones the pinned TRITON-SWMM source into `TRITONSWMM_software_directory`, writes a build script named `compile_cpu.sh` into your system directory, and runs the script. A build takes a few minutes. The command prints `[CPU] ✓ Compilation successful!` when the build finishes. After a failure the command prints `[CPU] ✗ Compilation failed` and the path of the log to read. An existing build makes the command print `[CPU] Already compiled successfully (skipping)` and return at once.
 
-Pass one flag for each model that the system config enables.
+Pass one flag for each model that the analysis's `adapter_keys` lists.
 
-| Toggle | Command-line flag |
+| Adapter key | Command-line flag |
 |---|---|
-| `toggle_tritonswmm_model` | `--compile-triton-swmm` |
-| `toggle_triton_model` | `--compile-triton-only` |
-| `toggle_swmm_model` | `--compile-swmm` |
+| `tritonswmm` | `--compile-triton-swmm` |
+| `triton` | `--compile-triton-only` |
+| `swmm` | `--compile-swmm` |
 
 Run the same command again to list the built backends. The command skips and reports a backend whose build succeeded.
 

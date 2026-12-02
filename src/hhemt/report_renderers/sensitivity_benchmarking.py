@@ -52,6 +52,9 @@ import plotly.io as pio
 import xarray as xr
 from plotly.subplots import make_subplots
 
+from hhemt.adapters import registry
+from hhemt.adapters.base import ScenarioInput
+from hhemt.config.analysis import ordered_adapter_keys
 from hhemt.config.viz_vocabulary import ValueEncodingPolicy
 from hhemt.exceptions import ProcessingError
 from hhemt.figure_caption import add_figure_caption, content_width_px
@@ -679,16 +682,19 @@ def render(
         _swmm_only = [
             _m
             for _m, _a in all_members_for_reading_of(sensitivity).items()
-            if _a._get_enabled_model_types() == ["swmm"]
+            if not any(
+                registry.descriptor(key).accepts_input(ScenarioInput.SURFACE_PRODUCTS)
+                for key in _a._get_enabled_model_types()
+            )
         ]
         _nodes: list[str] = []
         _perf_vars: dict[str, list[str]] = {}
         if _dt_path is not None and _dt_path.exists():
             _tree = open_store(str(_dt_path))
             _nodes = [p for p, _n in _tree.subtree_with_keys]
-            for _m in _members:
-                _nd = _find_perf_node(_tree, _m)
-                _perf_vars[str(_m)] = sorted(_nd.data_vars) if _nd is not None else []
+            for _m, _a, _key in _planned_member_adapters(sensitivity):
+                _nd = _find_perf_node(_tree, _m, _key)
+                _perf_vars[f"{_m}/{_key}"] = sorted(_nd.data_vars) if _nd is not None else []
         raise RuntimeError(
             f"No data for benchmarking {independent_var} vs {dependent_var}. "
             f"members={_members}; swmm_only_members={_swmm_only}; "
@@ -803,6 +809,13 @@ def render(
                 df.loc[_is_gpu, "group_value"] = "gpu (" + _tokens + ")"
     else:
         df["group_value"] = "all"
+    multiple_adapters = df["adapter_key"].nunique() > 1
+    if multiple_adapters:
+        # Never aggregate costs or scaling baselines across different physics.
+        labels = df["adapter_key"].map(lambda key: registry.descriptor(key).label)
+        df["group_value"] = df["group_value"].astype(str) + " | " + labels
+        if "config_id" in df:
+            df["config_id"] = df["config_id"].astype(str) + " | " + df["adapter_key"]
     df["n_mpi_procs"] = df["sa_id"].map(df_setup[_resolve_setup_col(df_setup, "n_mpi_procs") or "n_mpi_procs"])
     # F2: extra config columns for hover customdata (OMP threads, GPUs, Nodes).
     # Use .get() semantics so missing columns degrade gracefully — hovertemplate
@@ -949,7 +962,7 @@ def render(
         t_col="wallclock_s",
         indep_col=_axis_bottom.x_col,
         group_col="group_value",
-        baseline_mode="global",
+        baseline_mode="per_group" if multiple_adapters else "global",
     )
     strong_eff_per_group = _compute_efficiency_per_group(
         df,
@@ -957,7 +970,7 @@ def render(
         indep_col=_axis_bottom.x_col,
         group_col="group_value",
         mode="strong",
-        baseline_mode="global",
+        baseline_mode="per_group" if multiple_adapters else "global",
     )
     _draw_metric_panel(
         ax_speedup,
@@ -1155,8 +1168,9 @@ def _hardware_family(gv: str) -> str:
     builder can partition columns by the SAME rule the baselines anchor on. Two
     rules would let a group be anchored against one family and drawn in another.
     """
-    low = gv.lower()
-    return gv if low.startswith("gpu") else "cpu"
+    group, separator, adapter = gv.partition(" | ")
+    family = group if group.lower().startswith("gpu") else "cpu"
+    return family + separator + adapter
 
 
 def _resolve_family_baselines(df: pd.DataFrame, *, t_col: str, indep_col: str, group_col: str) -> dict[str, float]:
@@ -1779,7 +1793,9 @@ def _wall_label(sensitivity) -> str:
     time of the TRITON or TRITON-SWMM run.
     """
     models = [member._get_enabled_model_types() for member in all_members_for_reading_of(sensitivity).values()]
-    if models and all(m == ["swmm"] for m in models):
+    if models and all(
+        not registry.descriptor(key).accepts_input(ScenarioInput.SURFACE_PRODUCTS) for keys in models for key in keys
+    ):
         return "SWMM elapsed time"
     return "Wall-clock time"
 
@@ -1979,8 +1995,8 @@ def _collect_rows(experiment: TRITONSWMM_analysis, dependent_var: str) -> tuple[
         tree = open_store(str(datatree_path))
         source_paths.append(datatree_path)
 
-    for member_id, analysis in all_members_for_reading_of(sensitivity).items():
-        node_ds = _find_perf_node(tree, member_id) if tree is not None else None
+    for member_id, analysis, adapter_key in _planned_member_adapters(sensitivity):
+        node_ds = _find_perf_node(tree, member_id, adapter_key) if tree is not None else None
         if node_ds is not None and col in node_ds.data_vars:
             _emitted_for_member = False
             for event_iloc in analysis.df_sims.index:
@@ -2025,7 +2041,9 @@ def _collect_rows(experiment: TRITONSWMM_analysis, dependent_var: str) -> tuple[
                         "(V0018) rather than suppressing this check."
                     )
                 _emitted_for_member = True
-                rows.append({"sa_id": member_id, "event_iloc": int(event_iloc), "value": value})
+                rows.append(
+                    {"sa_id": member_id, "adapter_key": adapter_key, "event_iloc": int(event_iloc), "value": value}
+                )
             if not _emitted_for_member:
                 raise ValueError(
                     f"Benchmarking produced no rows for member_id={member_id!r} on column={col!r} "
@@ -2035,8 +2053,10 @@ def _collect_rows(experiment: TRITONSWMM_analysis, dependent_var: str) -> tuple[
                     "one that was never configured; refuse rather than render a gap."
                 )
             continue
-        enabled = analysis._get_enabled_model_types()
-        if "swmm" in enabled and len(enabled) == 1:
+        descriptor = registry.descriptor(adapter_key)
+        if descriptor.accepts_input(ScenarioInput.SWMM_NETWORK) and not descriptor.accepts_input(
+            ScenarioInput.SURFACE_PRODUCTS
+        ):
             for event_iloc in analysis.df_sims.index:
                 proc = _swmm_only_event_handle(analysis, int(event_iloc))
                 rpt = proc.scen_paths.swmm_full_rpt_file
@@ -2046,7 +2066,14 @@ def _collect_rows(experiment: TRITONSWMM_analysis, dependent_var: str) -> tuple[
                     value = proc.captured.get("swmm_total_elapsed")
                     if value is None:
                         continue
-                    rows.append({_MEMBER_KEY: member_id, "event_iloc": int(event_iloc), "value": value})
+                    rows.append(
+                        {
+                            _MEMBER_KEY: member_id,
+                            "adapter_key": adapter_key,
+                            "event_iloc": int(event_iloc),
+                            "value": value,
+                        }
+                    )
                     source_paths.append(proc.record_path)
                     continue
                 if not rpt or not rpt.exists():
@@ -2054,7 +2081,9 @@ def _collect_rows(experiment: TRITONSWMM_analysis, dependent_var: str) -> tuple[
                 value = parse_total_elapsed(rpt)
                 if value is None:
                     continue
-                rows.append({"sa_id": member_id, "event_iloc": int(event_iloc), "value": value})
+                rows.append(
+                    {"sa_id": member_id, "adapter_key": adapter_key, "event_iloc": int(event_iloc), "value": value}
+                )
                 source_paths.append(rpt)
     return rows, source_paths
 
@@ -2089,41 +2118,38 @@ def _swmm_only_event_handle(analysis, event_iloc: int):
     )
 
 
-def _find_perf_node(tree: xr.DataTree, member_id: str) -> xr.Dataset | None:
-    """Locate the per-member_id performance node, preferring tritonswmm over triton-only."""
-    for model_subpath in ("tritonswmm/performance/summary", "triton_only/performance/summary"):
-        path = f"/member_{member_id}/{model_subpath}"
-        try:
-            return tree[path].ds
-        except KeyError:
-            continue
-    return None
+def _planned_member_adapters(sensitivity):
+    """Yield each planned head once, in member and registration order."""
+    table = getattr(sensitivity, "class_table", None)
+    for member_id, member in all_members_for_reading_of(sensitivity).items():
+        for key in ordered_adapter_keys(member.cfg_analysis):
+            if table is not None and table.pair(member_id, key).status != "head":
+                continue
+            yield member_id, member, key
+
+
+def _find_perf_node(tree: xr.DataTree, member_id: str, adapter_key: str) -> xr.Dataset | None:
+    """Read exactly one (member, adapter); never borrow a different adapter's cost."""
+    path = f"/member_{member_id}/{registry.family_for(adapter_key)}/performance/summary"
+    try:
+        return tree[path].ds
+    except KeyError:
+        return None
 
 
 def _resolve_model_arm(analysis) -> str | None:
-    """Return the single TRITON model arm this benchmarking master carries.
-
-    Phase 6 change (2). Under the sibling-master architecture each sensitivity
-    master enables exactly one TRITON arm, so the figure is single-arm and the
-    encoding is constant per figure (self-labeling). ``"coupled"`` == the
-    TRITON-SWMM arm (``tritonswmm/performance/summary``); ``"uncoupled"`` == the
-    pure-TRITON arm (``triton_only/performance/summary``). Returns ``None`` for a
-    non-TRITON master (e.g. swmm-only) so the pre-change filled/dashed default is
-    preserved byte-identically. The tritonswmm-first precedence mirrors
-    ``_find_perf_node``'s probe order, so config-truth agrees with the plotted
-    node under the single-arm invariant.
-    """
+    """Legacy styling only: coupled-first, derived from the input declaration."""
     sens = getattr(analysis, "sensitivity", None)
     if sens is None:
         return None
-    enabled: set[str] = set()
-    for sub in all_members_for_reading_of(sens).values():
-        enabled.update(sub._get_enabled_model_types())
-    if "tritonswmm" in enabled:
+    descriptors = [
+        registry.descriptor(key)
+        for _, _, key in _planned_member_adapters(sens)
+        if registry.descriptor(key).accepts_input(ScenarioInput.SURFACE_PRODUCTS)
+    ]
+    if any(d.is_coupled for d in descriptors):
         return "coupled"
-    if "triton" in enabled:
-        return "uncoupled"
-    return None
+    return "uncoupled" if descriptors else None
 
 
 def _scalar_at_event(da: xr.DataArray, event_iloc: int) -> float | None:

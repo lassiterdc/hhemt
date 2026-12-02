@@ -198,6 +198,7 @@ From: nvidia/cuda@sha256:9a8fffc32a955361aa66d754e7a0cda2513052eaf5aaf8f3ba69b80
     # listing if the wrappers are somehow absent.
     test -x /opt/openmpi/bin/mpic++ && test -x /opt/openmpi/bin/mpicc || { \
         echo "FATAL: OpenMPI wrappers missing under /opt/openmpi/bin"; ls -la /opt/openmpi/bin; exit 1; }
+    # -DCMAKE_C_FLAGS='-O3' (2026-12-01; the developer asked for -O3 in the benchmarking builds, the container route was relayed by the COUPL session): the vendored SWMM C library of the coupled build compiles optimised; CXX_FLAGS below covers C++ only.
     cmake -DTRITON_ENABLE_SWMM=ON -DTRITON_SWMM_FLOODING_DEBUG=ON \
           -DTRITON_IGNORE_MACHINE_FILES=ON \
           -DTRITON_BACKEND=CUDA -DTRITON_ARCH="${_triton_arch}" \
@@ -207,6 +208,7 @@ From: nvidia/cuda@sha256:9a8fffc32a955361aa66d754e7a0cda2513052eaf5aaf8f3ba69b80
           -DCMAKE_CXX_COMPILER=/opt/openmpi/bin/mpic++ \
           -DCMAKE_C_COMPILER=/opt/openmpi/bin/mpicc \
           -DCMAKE_CXX_FLAGS='-O3' \
+          -DCMAKE_C_FLAGS='-O3' \
           -DCMAKE_SKIP_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH= \
           /opt/triton
     # -j8 (not $(nproc)=16): 16 concurrent nvcc device compiles of the Kokkos/TRITON CUDA TUs

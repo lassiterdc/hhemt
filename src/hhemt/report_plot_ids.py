@@ -47,6 +47,7 @@ _OUTPUT_EXT_BY_RENDERER: dict[str, dict[str, str]] = {
     "per_sim_per_member_peak_flood_depth": {"matplotlib": ".png", "plotly": ".html"},
     "per_sim_per_member_conduit_flow": {"matplotlib": ".png", "plotly": ".html"},
     "sensitivity_benchmarking": {"matplotlib": ".png", "plotly": ".html"},
+    "model_selection": {"matplotlib": ".html", "plotly": ".html"},
     "per_analysis_summary": {"matplotlib": ".html", "plotly": ".html"},
     "scenario_status_appendix": {"matplotlib": ".html", "plotly": ".html"},
     "errors_and_warnings": {"matplotlib": ".html", "plotly": ".html"},

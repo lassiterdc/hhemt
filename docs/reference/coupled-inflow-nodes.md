@@ -27,7 +27,7 @@ swmm_coupling_nodes_file: swmm_coupling_nodes.txt
 
 **The candidates of the opt-in mode** follow the SWMM reading of an inflow line. A line names a FLOW inflow when the line holds at least a node, a constituent, and a time series, and the constituent is no name in `[POLLUTANTS]` and begins with `FLOW`, ignoring the case of ASCII letters. A node with only a pollutant inflow line is therefore no candidate, because SWMM gives the node no water inflow. Under `list` or `all_junctions` the toolkit reads `[INFLOWS]` for the undefined-node check and for no other purpose, so no inflow line adds, removes, or reorders a candidate.
 
-Only the coupled model reads the list. A system with the coupled model off, `toggle_tritonswmm_model: false`, selects no coupling nodes and writes no list. The coupling checks made before submission skip that system. The undefined-inflow-node check still reads the standalone model derived from `SWMM_model` when that model is on. Of the declaration, only the config-load rule on `swmm_coupling_nodes_file` above still applies.
+Only the coupled model reads the list. An analysis that does not list the coupled adapter, `adapter_keys` without `tritonswmm`, selects no coupling nodes and writes no list. The coupling checks made before submission skip that system. The undefined-inflow-node check still reads the standalone model derived from `SWMM_model` when that model is on. Of the declaration, only the config-load rule on `swmm_coupling_nodes_file` above still applies.
 
 ## Coupled node types
 

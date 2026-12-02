@@ -40,11 +40,6 @@ _COUPLED_ONLY = {
     "coupling_exchange_time_of_peak_to_surface",
     "coupling_exchange_duration_to_surface",
 }
-_FAMILY_TOGGLES = {
-    "tritonswmm": "toggle_tritonswmm_model",
-    "swmm": "toggle_swmm_model",
-    "triton": "toggle_triton_model",
-}
 
 
 def _ready(golden_extractor, *, families, clear: bool, consolidate: bool = True):
@@ -58,12 +53,22 @@ def _ready(golden_extractor, *, families, clear: bool, consolidate: bool = True)
     system_dir = golden_extractor("multisim")
     system_cfg = system_dir / "system_config.yaml"
     text = system_cfg.read_text()
-    for family, key in _FAMILY_TOGGLES.items():
-        text = re.sub(rf"^{key}: .*$", f"{key}: {'true' if family in families else 'false'}", text, flags=re.M)
+    # The extracted golden tree predates layout 35: its system config still carries the three
+    # retired model switches, which the system model now refuses (extra="forbid"). Strip them;
+    # the selection lives on the analysis config's adapter_keys list, appended below.
+    for retired in ("toggle_triton_model", "toggle_tritonswmm_model", "toggle_swmm_model"):
+        text = re.sub(
+            rf"^{retired}: .*$", f"# {retired}: retired at layout 35 (the selection is adapter_keys)", text, flags=re.M
+        )
     system_cfg.write_text(text)
+    # The model selection is one analysis-level list (ADR-4). The extracted golden tree predates
+    # layout 35, so the list is APPENDED: a later key wins in YAML, and `families` is exactly the
+    # selection these tests mean to run.
+    selected = [family for family in ("triton", "tritonswmm", "swmm") if family in families]
     cfg = system_dir / "analysis_config.yaml"
     cfg.write_text(
         cfg.read_text()
+        + f"adapter_keys: {selected}\n"
         + f"toggle_consolidate_timeseries: {'true' if consolidate else 'false'}\n"
         + f"toggle_clear_scenario_timeseries_after_consolidation: {'true' if clear else 'false'}\n"
     )

@@ -58,9 +58,8 @@ def _prepare(tmp_path, monkeypatch, *, coupled, written_list=None, one_per_cell=
     listed = scenario_module.coupling_nodes_file_for(hydraulics)
     template = tmp_path / "hydraulics_template.inp"
     template.write_text(_HYDRAULICS)
+    scen._system.enabled_adapter_keys = ("tritonswmm",) if coupled else ("triton",)
     cfg_system = scen._system.cfg_system
-    cfg_system.toggle_tritonswmm_model = coupled
-    cfg_system.toggle_swmm_model = False
     cfg_system.toggle_use_swmm_for_hydrology = False
     cfg_system.SWMM_model = template
     scen._analysis.cfg_analysis.one_coupled_inflow_node_per_dem_cell = one_per_cell

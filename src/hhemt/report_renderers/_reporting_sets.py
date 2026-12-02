@@ -724,7 +724,31 @@ _COMPUTE_CONFIG_AXES: tuple[str, ...] = (
     # axis to plot.
 )
 
+MODEL_SELECTION_TEMPLATES: tuple[RuleSpecTemplate, ...] = tuple(
+    RuleSpecTemplate(
+        rule_name=f"plot_model_selection_{page}",
+        renderer_module="model_selection",
+        output_path_template=f"plots/model_selection/model_selection__{page}__OUTPUT_EXT__",
+        report_kwargs={
+            "caption": "report/captions/model_selection.rst",
+            "category": "Key Results",
+            "subcategory": "Model Selection",
+            "labels": '{"figure": "' + page.replace("_", " ").title() + '"}',
+        },
+        log_path_template=f"_logs/plots/model_selection_{page}.log",
+    )
+    for page in ("run_matrix", "benchmarking", "hydraulic_comparison", "selection")
+)
+
+
 REPORTING_SETS: dict[str, ReportingSet] = {
+    "model_selection": ReportingSet(
+        name="model_selection",
+        category_order=_STANDARD_CATEGORY_ORDER,
+        renderer_selection=(RendererSelection("model_selection", rule_spec_template=MODEL_SELECTION_TEMPLATES),),
+        shape="sensitivity",
+        required_axes=(),
+    ),
     "default": ReportingSet(
         name="default",
         category_order=_STANDARD_CATEGORY_ORDER,

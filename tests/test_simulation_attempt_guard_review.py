@@ -1,4 +1,4 @@
-"""Reviewer tests for the per-scenario attempt guard.
+"""Reviewer tests for the per-scenario-and-model attempt guard.
 
 Real Slurm command output, not the coder's stub's idealised output:
 - `sacct -o State` is 10 columns wide and ends a longer name with `+` (OUT_OF_MEMORY -> `OUT_OF_ME+`).
@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import json
 
-from hhemt.run_simulation_runner import _ATTEMPT_LOCK_NAME, _acquire_scenario_attempt
+from hhemt.run_simulation_runner import _acquire_scenario_attempt, _attempt_lock_path
+
+MODEL = "tritonswmm"
 
 
 class _Clock:
@@ -26,7 +28,7 @@ class _Clock:
 
 def _lock(sim, jobid):
     sim.mkdir(parents=True, exist_ok=True)
-    (sim / _ATTEMPT_LOCK_NAME).write_text(json.dumps({"slurm_jobid": jobid, "node": "n1"}))
+    _attempt_lock_path(sim, MODEL).write_text(json.dumps({"slurm_jobid": jobid, "node": "n1"}))
 
 
 def _acquire(sim, run_cmd):
@@ -35,6 +37,7 @@ def _acquire(sim, run_cmd):
         sim,
         "200",
         "node7",
+        model_type=MODEL,
         scenario_label="year.0/tritonswmm (event_iloc=0)",
         run_cmd=run_cmd,
         sleep=ft.sleep,
@@ -45,7 +48,7 @@ def _acquire(sim, run_cmd):
 
 
 def _holder(sim):
-    return json.loads((sim / _ATTEMPT_LOCK_NAME).read_text())["slurm_jobid"]
+    return json.loads(_attempt_lock_path(sim, MODEL).read_text())["slurm_jobid"]
 
 
 def test_out_of_memory_holder_as_sacct_truncates_it_is_terminal(tmp_path):
@@ -98,7 +101,7 @@ def test_completing_holder_after_scancel_refuses_and_writes_nothing(tmp_path):
     _lock(sim, "100")
     refusal = _acquire(sim, real_cmd)
     assert refusal is not None and "COMPLETING" in refusal
-    assert sorted(p.name for p in sim.iterdir()) == [_ATTEMPT_LOCK_NAME]
+    assert sorted(p.name for p in sim.iterdir()) == [_attempt_lock_path(sim, MODEL).name]
     assert _holder(sim) == "100"
 
 

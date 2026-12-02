@@ -23,7 +23,9 @@ from hhemt.snakemake_snakefile_parsing import (
 
 # --- helpers ---------------------------------------------------------------
 
-_SIM_RULE_BLOCK_RE = re.compile(r"(?ms)^rule simulation_member_(?P<member>.+?)_evt_(?P<evt>.+?):.*?(?=^rule \S|\Z)")
+_SIM_RULE_BLOCK_RE = re.compile(
+    r"(?ms)^rule simulation_[a-z][a-z0-9]*_member_(?P<member>.+?)_evt_(?P<evt>.+?):.*?(?=^rule \S|\Z)"
+)
 
 
 def _write_minimal_sensitivity_snakefile(path: Path, member_ids: list[str]) -> None:
@@ -33,7 +35,7 @@ def _write_minimal_sensitivity_snakefile(path: Path, member_ids: list[str]) -> N
     blocks = []
     for member in member_ids:
         blocks.append(
-            f"rule simulation_member_{member}_evt_0:\n"
+            f"rule simulation_tritonswmm_member_{member}_evt_0:\n"
             f"    output: '_status/c_run_member-{member}_evt-0_complete.flag'\n"
             f"    resources:\n"
             f"        tasks=1,\n"

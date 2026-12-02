@@ -43,6 +43,16 @@ class _Field:
         return self._value
 
 
+class _Frame:
+    """A scenario table stand-in: the split iterates its index and the run plan takes its length."""
+
+    def __init__(self, table):
+        self.index = list(table)
+
+    def __len__(self):
+        return len(self.index)
+
+
 class _FakeScenario:
     """Answers the scenario questions the split asks, from the owning analysis's table."""
 
@@ -59,11 +69,18 @@ class _FakeScenario:
 
 
 def _member(name, table, removed=frozenset()):
-    """A member stand-in. It answers `_event_is_removed` from ITS OWN removed set, as a member's records dir does."""
+    """A member stand-in. It answers `_event_is_removed` from ITS OWN removed set, as a member's records dir does.
+
+    It also carries the four attributes the ONE run plan reads (ADR-4): the stated adapter list (the
+    models the table assigns), its scenario set, its analysis directory and its weather indexer.
+    """
     return SimpleNamespace(
         name=name,
         table=table,
-        df_sims=SimpleNamespace(index=list(table)),
+        df_sims=_Frame(table),
+        cfg_analysis=SimpleNamespace(adapter_keys=list(next(iter(table.values())))),
+        analysis_paths=SimpleNamespace(analysis_dir=Path("/nonexistent/an_x")),
+        _retrieve_weather_indexer_using_integer_index=lambda event_iloc: {"event_id": event_iloc},
         _event_is_removed=lambda event_iloc: event_iloc in removed,
     )
 
@@ -92,9 +109,13 @@ def _stand_in(*, sensitivity, tables, removed=None):
         cfg_system=SimpleNamespace(toggle_use_constant_mannings=True),
     )
     obj.cfg_analysis = SimpleNamespace(
-        execution_environment="native", analysis_id="an_x", toggle_sensitivity_analysis=sensitivity
+        execution_environment="native",
+        analysis_id="an_x",
+        toggle_sensitivity_analysis=sensitivity,
+        adapter_keys=list(_MODELS),
     )
     obj.analysis_paths = SimpleNamespace(analysis_dir=Path("/nonexistent/an_x"))
+    obj._retrieve_weather_indexer_using_integer_index = lambda event_iloc: {"event_id": event_iloc}
     obj.log = SimpleNamespace(datatree_consolidation_complete=_Field(False))
     obj.n_scenarios = n_scenarios
     obj.n_sims = n_scenarios * len(_MODELS)

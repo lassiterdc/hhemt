@@ -21,11 +21,12 @@ import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 
+from hhemt.adapters.tritonswmm import SWMM_SNAPSHOT_KEEP_PREVIOUS_KEY, set_swmm_snapshot_keep_previous
 from hhemt.run_simulation import TRITONSWMM_run
-from hhemt.scenario import SWMM_SNAPSHOT_KEEP_PREVIOUS_KEY, set_swmm_snapshot_keep_previous
 
 _LINE = f"{SWMM_SNAPSHOT_KEEP_PREVIOUS_KEY}=1"
 _BASE = 'output_folder="out_tritonswmm"\ndem_filename="d"\nswmm_snapshot_keep_all=1\n'
@@ -137,7 +138,12 @@ def _run(tmp_path: Path, *, with_hotstart_cfgs: bool, failed_replay: bool = Fals
             (out / "cfg" / f"config_{k}.cfg").write_text(_BASE)
             (out / "swmm" / f"hydraulics_state_cp{k}.snapshot").write_bytes(b"x")
             (sim / "out_triton" / "cfg" / f"config_{k}.cfg").write_text(_BASE)
-    log = SimpleNamespace(force_rerun_pending=_Field(False), n_resumes=_Field(0), resume_reporting_tsteps=_Field(None))
+    log = SimpleNamespace(
+        force_rerun_pending=_Field(False),
+        n_resumes=_Field(0),
+        resume_reporting_tsteps=_Field(None),
+        triton_launch_settings=_Field(None),
+    )
     analysis = SimpleNamespace(
         cfg_analysis=SimpleNamespace(
             multi_sim_run_method="local",
@@ -180,8 +186,15 @@ def _run(tmp_path: Path, *, with_hotstart_cfgs: bool, failed_replay: bool = Fals
 
 
 def _prepare(run, *, model_type: str, pickup: bool, debug: bool) -> None:
-    with pytest.raises(_Stop):
-        run.prepare_simulation_command(pickup_where_leftoff=pickup, verbose=False, model_type=model_type, debug=debug)
+    # The launch ENVIRONMENT is not what this module measures, and its TRITON settings are
+    # config fields this stub does not carry. The base computed them AFTER the `_Stop` sentinel
+    # the stub raises; the adapter's compose-launch act now computes them before the core reads
+    # the system config, so stub them out and let the sentinel keep firing where it always did.
+    with patch("hhemt.run_simulation.triton_launch_env", return_value=({}, {})):
+        with pytest.raises(_Stop):
+            run.prepare_simulation_command(
+                pickup_where_leftoff=pickup, verbose=False, model_type=model_type, debug=debug
+            )
 
 
 @pytest.mark.parametrize("pickup", [False, True])

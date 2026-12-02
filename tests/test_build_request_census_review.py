@@ -24,6 +24,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.contract("build-request-census")
+
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 _PLANT_REL = "tests/test_zz_review_flow_plant.py"
 
@@ -178,7 +182,7 @@ def test_census_does_not_excuse_a_real_call_because_a_sibling_binding_is_dry(tmp
     (copy / _PLANT_REL).write_text(_PLANT_SOURCE, encoding="utf-8")
 
     env = {k: v for k, v in os.environ.items() if k not in ("PYTEST_ADDOPTS", "PYTEST_CURRENT_TEST")}
-    env["HHEMT_FORBID_COMPILE"] = "1"
+    env.pop("HHEMT_COMPILE_VENUE", None)
     env["PYTHONPATH"] = str(copy / "src")
     proc = subprocess.run(
         [sys.executable, "-m", "pytest", "tests/test_build_request_census.py", "-p", "no:cacheprovider", "-q"],

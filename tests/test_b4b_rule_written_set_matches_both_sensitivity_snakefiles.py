@@ -34,8 +34,8 @@ import hhemt.utils as utils
 from hhemt.config.analysis import analysis_config
 from hhemt.config.eda import eda_config
 from hhemt.config.report import DEFAULT_REPORT_CONFIG, report_config
-from hhemt.config.system import system_config
 from hhemt.report_renderers._reporting_sets import get_reporting_set
+from hhemt.sensitivity_classes import ClassPair, ClassTable
 from hhemt.workflow import RuleEmissionContext, SensitivityAnalysisWorkflowBuilder
 
 _MODEL = "tritonswmm"
@@ -64,6 +64,7 @@ def _b4b_builder(tmp_path: Path, clear_raw):
         {**DEFAULT_REPORT_CONFIG.model_dump(), "reporting_set": "compute_config_byte_identity"}
     )
     cfg_analysis = analysis_config.model_construct(
+        adapter_keys=[_MODEL],
         report=report,
         eda=eda_config(),
         clear_raw=clear_raw,
@@ -82,14 +83,11 @@ def _b4b_builder(tmp_path: Path, clear_raw):
 
     builder = object.__new__(SensitivityAnalysisWorkflowBuilder)
     builder.experiment = experiment
-    builder.system = SimpleNamespace(
-        cfg_system=system_config.model_construct(
-            toggle_triton_model=False, toggle_tritonswmm_model=True, toggle_swmm_model=False
-        )
-    )
+    builder.system = SimpleNamespace(enabled_adapter_keys=(_MODEL,))
     member_dir = tmp_path / "members" / "member_0"
     member = SimpleNamespace(
         cfg_analysis=analysis_config.model_construct(
+            adapter_keys=[_MODEL],
             run_mode="serial",
             n_mpi_procs=1,
             n_omp_threads=1,
@@ -107,6 +105,10 @@ def _b4b_builder(tmp_path: Path, clear_raw):
         analysis_paths=SimpleNamespace(analysis_dir=member_dir, simulation_directory=member_dir / "sims"),
     )
     builder.sensitivity_analysis = MagicMock()
+    builder.sensitivity_analysis.class_table = ClassTable(
+        adapter_keys=(_MODEL,),
+        pairs=(ClassPair(member_id="0", adapter_key=_MODEL, status="head", head="0"),),
+    )
     builder.sensitivity_analysis.members = {"0": member}
     builder.sensitivity_analysis.independent_vars = []
     builder.sensitivity_analysis.member_prefix = "member"

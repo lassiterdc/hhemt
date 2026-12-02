@@ -116,9 +116,7 @@ def _build_case(request, root: Path, name: str, *, table: Path | None, fill: boo
     return retrieve_synth_TRITON_SWMM_test_case(
         analysis_name=name,
         n_events=1,
-        toggle_tritonswmm_model=True,
-        toggle_triton_model=False,
-        toggle_swmm_model=False,
+        adapter_keys=["tritonswmm"],
         start_from_scratch=True,
         runs_root_override=root,
         additional_analysis_configs=extra,

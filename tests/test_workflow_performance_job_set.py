@@ -680,8 +680,8 @@ def test_the_rendered_page_labels_each_job_with_the_invocation_whose_log_submitt
 #: instead of silently losing its Member cell.
 _FAMILY_RULES = {
     "prepare_member_16_evt_3": "16",
-    "simulation_member_16_evt_3": "16",
-    "process_member_16_evt_3": "16",
+    "simulation_tritonswmm_member_16_evt_3": "16",
+    "process_tritonswmm_member_16_evt_3": "16",
     "consolidate_member_16": "16",
     "delete_member_16": "16",
 }
@@ -722,11 +722,11 @@ def test_a_member_id_with_a_dot_or_a_dash_matches_its_rule_name() -> None:
     replaced by `_`. Plausible wrong implementation: the parsed token is compared with the id
     as configured, so `1.5` and `a-b` never match and their records read as members no longer
     in the analysis. The matching id comes back in its configured form."""
-    index = {"1": "simulation_member_1_5_evt_0", "2": "simulation_member_a_b_evt_0"}
+    index = {"1": "simulation_tritonswmm_member_1_5_evt_0", "2": "simulation_tritonswmm_member_a_b_evt_0"}
 
     assert _members_of(index, {"1.5", "a-b"}) == {
-        "simulation_member_1_5_evt_0": "1.5",
-        "simulation_member_a_b_evt_0": "a-b",
+        "simulation_tritonswmm_member_1_5_evt_0": "1.5",
+        "simulation_tritonswmm_member_a_b_evt_0": "a-b",
     }
 
 
@@ -735,7 +735,7 @@ def test_a_sidecar_without_a_member_id_reads_its_member_from_the_rule_name_only_
     the member ids are known; without them its Member cell stays empty, as before."""
     from hhemt.report_renderers.metadata import _job_purpose_map
 
-    payload = {"slurm_job_id": "700", "rule_name": "simulation_member_16_evt_3", "event_id": "3"}
+    payload = {"slurm_job_id": "700", "rule_name": "simulation_tritonswmm_member_16_evt_3", "event_id": "3"}
 
     assert _job_purpose_map([payload], None, {"16", "17"})["700"]["sa_id"] == "16"
     assert _job_purpose_map([payload], None, None)["700"]["sa_id"] == ""
@@ -754,16 +754,16 @@ def _timeline(payloads: list[dict], member_ids: set[str] | None):
 #: orphan that is known only by its rule name.
 _ORPHAN_PAYLOADS = [
     {"rule_name": "setup_target_0", "written_at": "2026-11-01T01:00:00"},
-    {"rule_name": "simulation_member_1_evt_0", "sa_id": "1", "written_at": "2026-11-01T02:00:00"},
-    {"rule_name": "simulation_member_99_evt_0", "sa_id": "99", "written_at": "2026-11-01T03:00:00"},
-    {"rule_name": "simulation_member_98_evt_0", "written_at": "2026-11-01T04:00:00"},
+    {"rule_name": "simulation_tritonswmm_member_1_evt_0", "sa_id": "1", "written_at": "2026-11-01T02:00:00"},
+    {"rule_name": "simulation_tritonswmm_member_99_evt_0", "sa_id": "99", "written_at": "2026-11-01T03:00:00"},
+    {"rule_name": "simulation_tritonswmm_member_98_evt_0", "written_at": "2026-11-01T04:00:00"},
     {"rule_name": "plot_per_sim_per_member_conduit_flow", "written_at": "2026-11-01T05:00:00"},
 ]
 
 
 def test_records_of_members_outside_the_set_are_left_out_and_counted() -> None:
     """NEW CAPABILITY. Plausible wrong implementation: only records that RECORD an outside
-    member are left out, so a record known by its rule name (`simulation_member_98_evt_0`)
+    member are left out, so a record known by its rule name (`simulation_tritonswmm_member_98_evt_0`)
     shows a removed member's id -- red under it.
 
     Input class: no member (setup, a figure rule), a current member, and two orphans, one
@@ -773,16 +773,16 @@ def test_records_of_members_outside_the_set_are_left_out_and_counted() -> None:
 
     assert table is not None and table.fragment is not None
     page = table.html + table.fragment[1].script
-    for kept in ("setup_target_0", "simulation_member_1_evt_0", "plot_per_sim_per_member_conduit_flow"):
+    for kept in ("setup_target_0", "simulation_tritonswmm_member_1_evt_0", "plot_per_sim_per_member_conduit_flow"):
         assert kept in page, kept
-    for dropped in ("simulation_member_99_evt_0", "simulation_member_98_evt_0"):
+    for dropped in ("simulation_tritonswmm_member_99_evt_0", "simulation_tritonswmm_member_98_evt_0"):
         assert dropped not in page, dropped
     assert "2 records left out" in table.html
     assert "3 completed rules" in table.html
     # The figure rule's row has an empty Member cell; the current member's row shows its id.
     figure_row = page[page.index("<code>plot_per_sim_per_member_conduit_flow</code>") :].split("}", 1)[0]
     assert '"Member": ""' in figure_row
-    member_row = page[page.index("<code>simulation_member_1_evt_0</code>") :].split("}", 1)[0]
+    member_row = page[page.index("<code>simulation_tritonswmm_member_1_evt_0</code>") :].split("}", 1)[0]
     assert '"Member": "1"' in member_row
 
 
@@ -804,7 +804,7 @@ def test_the_timeline_leaves_nothing_out_when_there_is_no_member_set() -> None:
 
     assert table is not None and table.fragment is not None
     page = table.html + table.fragment[1].script
-    assert "simulation_member_99_evt_0" in page
+    assert "simulation_tritonswmm_member_99_evt_0" in page
     assert "The count of records left out is not shown: this analysis has no members." in table.html
     assert "left out:" not in table.html
 
@@ -886,16 +886,16 @@ def test_the_rendered_page_matches_the_caption_for_every_page_kind(
     monkeypatch.delenv("SLURM_JOB_NAME", raising=False)
     sidecars = {
         "a_setup.flag.json": {"rule_name": "setup_target_0", "slurm_job_id": "1"},
-        "b_sim_1.flag.json": {"rule_name": "simulation_member_1_evt_0", "sa_id": "1", "slurm_job_id": "2"},
-        "c_sim_99.flag.json": {"rule_name": "simulation_member_99_evt_0", "slurm_job_id": "3"},
+        "b_sim_1.flag.json": {"rule_name": "simulation_tritonswmm_member_1_evt_0", "sa_id": "1", "slurm_job_id": "2"},
+        "c_sim_99.flag.json": {"rule_name": "simulation_tritonswmm_member_99_evt_0", "slurm_job_id": "3"},
     }
 
     sweep = tmp_path / "sweep"
     sweep.mkdir()
     _write_sidecars(sweep, sidecars)
     html = _render_sweep_page(sweep, _sweep_analysis(sweep, ["1", "2"]))
-    assert "simulation_member_99_evt_0" not in html
-    assert "setup_target_0" in html and "simulation_member_1_evt_0" in html
+    assert "simulation_tritonswmm_member_99_evt_0" not in html
+    assert "setup_target_0" in html and "simulation_tritonswmm_member_1_evt_0" in html
     assert "1 record left out" in html
 
     plain = tmp_path / "plain"
@@ -904,7 +904,7 @@ def test_the_rendered_page_matches_the_caption_for_every_page_kind(
     plain_analysis = _sweep_analysis(plain, ["1"])
     plain_analysis.cfg_analysis.toggle_sensitivity_analysis = False
     html = _render_sweep_page(plain, plain_analysis)
-    assert "simulation_member_99_evt_0" in html
+    assert "simulation_tritonswmm_member_99_evt_0" in html
     assert "The count of records left out is not shown: this analysis has no members." in html
 
     empty = tmp_path / "empty"

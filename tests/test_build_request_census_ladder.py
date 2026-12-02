@@ -23,6 +23,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.contract("build-request-census")
+
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 _CENSUS_REL = "tests/test_build_request_census.py"
 _ARTIFACT_ENV = "HHEMT_BUILD_REQUEST_CENSUS_ARTIFACT"
@@ -31,7 +35,7 @@ _ARTIFACT_ENV = "HHEMT_BUILD_REQUEST_CENSUS_ARTIFACT"
 def _run_census(artifact: Path) -> dict:
     """Run the census with its artifact redirected, and return the parsed artifact."""
     env = {k: v for k, v in os.environ.items() if k not in ("PYTEST_ADDOPTS", "PYTEST_CURRENT_TEST")}
-    env["HHEMT_FORBID_COMPILE"] = "1"
+    env.pop("HHEMT_COMPILE_VENUE", None)
     env[_ARTIFACT_ENV] = str(artifact)
     proc = subprocess.run(
         [sys.executable, "-m", "pytest", _CENSUS_REL, "-p", "no:cacheprovider", "-q"],

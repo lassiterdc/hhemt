@@ -20,10 +20,11 @@ Usage:
         --analysis-config /path/to/analysis.yaml \
         [--process-system-inputs] \
         [--overwrite-system-inputs] \
-        [--compile-triton-swmm] \
-        [--compile-triton-only] \
-        [--compile-swmm] \
+        [--compile-<arm>] \
         [--recompile-if-already-done]
+
+    One --compile-<arm> flag is generated per registered adapter from that adapter's own
+    declaration (--compile-triton-swmm, --compile-triton-only and --compile-swmm today).
 
 Exit codes:
     0: Success
@@ -37,6 +38,8 @@ import sys
 import traceback
 from pathlib import Path
 
+from hhemt.adapters import registry
+from hhemt.config.analysis import system_adapter_keys
 from hhemt.log_utils import log_workflow_context
 from hhemt.status_flags import emit_runner_flag as _emit_runner_flag
 
@@ -48,37 +51,111 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+
 # ---------------------------------------------------------------------------
-# Compile-tier messaging -- ONE expression of the convention for all SIX sites.
+# Compile-tier messaging -- ONE expression of the convention, at ONE pair of sites.
 #
-# Since d98802556 (D84 phases 1+2) NO generated Snakefile emits --compile-triton-swmm,
-# --compile-triton-only or --compile-swmm: the setup rule ASSERTS the tier instead of
-# building it. So no message below may tell the reader to pass a compile flag to the
-# WORKFLOW -- that names a remedy no caller on the generated path can supply. Each names
-# the caller's DIRECT invocation instead. Re-emitting the flag from a generated rule is
-# forbidden: it reinstates the shared-_software compile race d98802556 removed (parallel
-# setup rules compiling into one tree behind a lock that does not exclude across nodes).
+# Since d98802556 (D84 phases 1+2) NO generated Snakefile emits a --compile-* flag: the
+# setup rule ASSERTS the tier instead of building it. So no message below may tell the
+# reader to pass a compile flag to the WORKFLOW -- that names a remedy no caller on the
+# generated path can supply. Each names the caller's DIRECT invocation instead. Re-emitting
+# a flag from a generated rule is forbidden: it reinstates the shared-_software compile race
+# d98802556 removed (parallel setup rules compiling into one tree behind a lock that does
+# not exclude across nodes).
 #
-# The three model arms carry this convention in two ROLES and both route here:
-#   refused=False   the skip notice. FIRST statement of each `elif _native_compile:` arm,
-#                   so it fires on EVERY native run INCLUDING successful ones -- which is
-#                   why it is one line and carries no command block.
-#   refused=True    the refusal. Nested under `if toggle_X_model and not
-#                   compilation_X_successful:` and followed by `return 1`, so it fires
-#                   only when the run is about to fail -- which is where the full remedy
-#                   belongs and where a reader will actually act on it.
+# Chunk 2b.1 moved the compile lifecycle behind the adapters' provision acts, so the three
+# per-model arms this comment used to describe are one loop over the enabled adapters
+# (`_provision`). The convention keeps its two ROLES, both routed here:
+#   refused=False   the "Not compiling X in this rule" notice, logged for EVERY arm this
+#                   invocation is NOT building -- not requested, or requested while switched
+#                   off -- before the provision loop runs. It fires on EVERY native run
+#                   INCLUDING successful ones, which is why it is one line and carries no
+#                   command block. A build requested for a switched-off arm ALSO logs the
+#                   skip reason first, which is the base's `_build_requested`-then-`elif`
+#                   order; an arm nobody asked to build logs no skip reason.
+#   refused=True    the refusal, logged for an enabled arm whose asserted build is absent and
+#                   followed by `return 1`, so it fires only when the run is about to fail --
+#                   which is where the full remedy belongs and where a reader will act on it.
+# A THIRD message is not a role of this formatter: a requested compile that FAILS logs
+# "Failed to compile X" plus the logs it left, never the refusal, because the refusal's
+# remedy names the very command the operator just ran.
 #
 # The remedy named is this module's own command line, never an in-process compile call
 # off a sensitivity target's `target.system`: that route carried a build_dir_gpu=None
 # hazard on the GPU path, so naming it would re-commit the defect this message exists to
 # fix. setup_workflow's own main() does the four-kwarg, partition-resolved construction
-# correctly on every model arm, on both CPU and GPU, today.
+# correctly on every arm, on both CPU and GPU, today.
 # ---------------------------------------------------------------------------
-_COMPILE_TARGETS: dict[str, tuple[str, str]] = {
-    "tritonswmm": ("TRITON-SWMM (coupled model)", "--compile-triton-swmm"),
-    "triton_only": ("TRITON-only", "--compile-triton-only"),
-    "swmm": ("standalone SWMM", "--compile-swmm"),
-}
+def _adapter_module(adapter):
+    """The module an adapter's class was defined in."""
+    return sys.modules[type(adapter).__module__]
+
+
+def _compile_flag(key: str) -> str | None:
+    """The direct-invocation flag that asks this adapter to PRODUCE its build, or ``None``.
+
+    The flag is the adapter module's own declaration (``COMPILE_FLAG``), read the way
+    ``registry.scenario_paths`` reads a path declaration: data an adapter owns, looked up by
+    key rather than added to the six-act interface. An adapter with no build lifecycle (the
+    seam's test double) declares none and is simply never compiled here.
+    """
+    return getattr(_adapter_module(registry.get(key)), "COMPILE_FLAG", None) or None
+
+
+def _arm_names(key: str) -> tuple[str, ...]:
+    """The names one compile arm answers to: its registered key and its pinned tree family.
+
+    Both are persisted-name spellings of one arm -- ``triton`` with ``triton_only``,
+    ``swmm`` with ``swmm_only``, and ``tritonswmm`` with the family of the same name -- so a
+    caller naming either resolves to the same label and flag, and the tier message is
+    byte-identical whichever it passed.
+    """
+    return (key, registry.family_for(key))
+
+
+def _requested_builds(args) -> frozenset[str]:
+    """The adapters whose build this invocation was asked to produce, from its flags."""
+    return frozenset(
+        key
+        for key in registry.ADAPTER_MODULES
+        if (flag := _compile_flag(key)) is not None and getattr(args, _flag_dest(flag), False)
+    )
+
+
+def _flag_dest(flag: str) -> str:
+    """The argparse destination of a command-line flag."""
+    return flag.lstrip("-").replace("-", "_")
+
+
+def _enabled_keys(system) -> tuple[str, ...]:
+    """The adapters this system runs: the analysis's adapter list, the one derivation (ADR-4).
+
+    ``system.enabled_adapter_keys`` is written by the analysis that constructed against the
+    system, so the setup rule reads the selection the run was launched from rather than
+    re-deriving it from a system field (the switch fields are gone).
+    """
+    return system_adapter_keys(system)
+
+
+def _compile_targets() -> dict[str, tuple[str, str]]:
+    """Arm name -> (display label, direct-invocation compile flag), read from the adapters.
+
+    A comprehension over the registry rather than a literal table keyed by solver names:
+    the core spells no solver's name (DR-3), and each arm's label is its descriptor's and its
+    flag is its module's own declaration.
+    """
+    targets: dict[str, tuple[str, str]] = {}
+    for key in registry.ADAPTER_MODULES:
+        flag = _compile_flag(key)
+        if flag is None:
+            continue
+        target = (registry.descriptor(key).label, flag)
+        for name in _arm_names(key):
+            targets[name] = target
+    return targets
+
+
+_COMPILE_TARGETS: dict[str, tuple[str, str]] = _compile_targets()
 
 
 def _compile_tier_message(
@@ -93,9 +170,11 @@ def _compile_tier_message(
     Parameters
     ----------
     model_key
-        Key into ``_COMPILE_TARGETS`` -- ``"tritonswmm"``, ``"triton_only"`` or ``"swmm"``.
-        That mapping is the single place the model's display label and its direct-invocation
-        compile flag are paired.
+        A compile arm: a registered adapter key (``"tritonswmm"``, ``"triton"``, ``"swmm"``)
+        or that adapter's tree family (``"triton_only"``, ``"swmm_only"``), each pair naming
+        ONE arm. ``_COMPILE_TARGETS`` is the single place an arm's display label and its
+        direct-invocation compile flag are paired, and it is built from the adapters' own
+        declarations rather than typed here.
     refused
         ``False`` renders the one-line skip notice that fires on every native run;
         ``True`` renders the refusal, which carries the direct-invocation command block.
@@ -179,18 +258,92 @@ def _compile_tier_message(
     )
 
 
-def _build_requested(flag_passed: bool, toggle_on: bool, model_label: str, toggle_name: str) -> bool:
-    """Whether a requested build of one model should run.
+def _provision_order(enabled: tuple[str, ...]) -> tuple[str, ...]:
+    """The base's compile order: the coupled build first, then registration order.
 
-    A build requested for a model whose toggle is off in the system configuration is skipped,
-    not attempted: a skipped build is the configured outcome there, so the verification that
-    follows a real build must not read its absence as a failure. A toggle-on model is
-    unchanged: the request stands and its verification still fails closed.
+    ``compile_TRITON_SWMM`` downloads the shared TRITON source and enforces its pin, and both
+    TRITON-only paths read that same checkout, so the coupled build runs before them exactly
+    as the base's first arm did. A coupled adapter is recognised by its descriptor, so this
+    order names no solver.
     """
-    if flag_passed and not toggle_on:
-        logger.info(f"Skipping the {model_label} build: {toggle_name} is off in the system configuration.")
-        return False
-    return flag_passed
+    coupled = tuple(key for key in enabled if registry.descriptor(key).is_coupled)
+    return coupled + tuple(key for key in enabled if key not in coupled)
+
+
+def _log_compilation_logs(system) -> None:
+    """Print the build logs a failed compile left behind, when the system can read them."""
+    read_log = getattr(system, "retrieve_compilation_log", None)
+    if read_log is None:
+        return
+    logger.error(f"CPU log:\n{read_log('cpu')}")
+    if getattr(system, "gpu_compilation_backend", None):
+        logger.error(f"GPU log:\n{read_log('gpu')}")
+
+
+def _provision(system, args) -> int:
+    """Provision every enabled adapter's solver for ``system`` (DR-6), and report the outcome.
+
+    The compile lifecycle lives in each adapter's provision act. This function supplies the
+    two things an act cannot know: WHICH adapters run (the shared enablement read) and
+    WHETHER this invocation was asked to produce a build (``--compile-*``), which it sets on
+    the system before the acts run.
+
+    A build requested for a model the system does not run is skipped and says so: a skipped
+    build is the configured outcome there, so the verification that follows a real build must
+    not read its absence as a failure.
+
+    The two message roles are the base's, unchanged. An arm this invocation is not building
+    logs its one-line skip notice on EVERY native run, which is why that notice carries no
+    command block. A FAILED requested compile reports the failure and the logs it left --
+    never the absent-build refusal, whose remedy would be the command the operator just ran.
+
+    Returns 0 when every enabled adapter holds the build its solver launches from, else 1.
+    """
+    requested = _requested_builds(args)
+    enabled = _enabled_keys(system)
+    # The base's two pre-loop messages, in the base's order and under the base's conditions
+    # (`_build_requested` then the arm's `elif _native_compile:`):
+    #   - the skip reason ONLY for an arm whose build WAS REQUESTED while its switch is off;
+    #   - the one-line notice for every arm this invocation is NOT building -- not requested,
+    #     or requested while switched off.
+    # A switched-off arm nobody asked to build therefore logs the notice and no skip reason,
+    # which is what the base logged for it.
+    for key in registry.ADAPTER_MODULES:
+        requested_here = key in requested
+        enabled_here = key in enabled
+        if requested_here and not enabled_here:
+            logger.info(
+                f"Skipping the {registry.descriptor(key).label} build: the analysis does not list the {key} adapter."
+            )
+        if not (requested_here and enabled_here):
+            logger.info(_compile_tier_message(key, refused=False))
+
+    system.requested_builds = requested
+    system.recompile_if_already_done = args.recompile_if_already_done
+    for key in _provision_order(enabled):
+        label = registry.descriptor(key).label
+        building = key in requested
+        try:
+            registry.get(key).provision(system)
+        except Exception as e:
+            if building:
+                logger.error(f"Failed to compile {label}: {e}")
+                if registry.descriptor(key).is_coupled:
+                    _log_compilation_logs(system)
+            else:
+                logger.error(
+                    _compile_tier_message(
+                        key,
+                        refused=True,
+                        gpu_target=bool(system.gpu_compilation_backend),
+                        hpc_config_present=args.hpc_system_config is not None,
+                    )
+                )
+                logger.error(f"Failed to provision {label}: {e}")
+            logger.error(traceback.format_exc())
+            return 1
+        logger.info(f"{label}: build present")
+    return 0
 
 
 def main() -> int:
@@ -238,24 +391,17 @@ def main() -> int:
         default=False,
         help="Overwrite existing system input files (only used if --process-system-inputs)",
     )
-    parser.add_argument(
-        "--compile-triton-swmm",
-        action="store_true",
-        default=False,
-        help="Compile TRITON-SWMM (coupled model)",
-    )
-    parser.add_argument(
-        "--compile-triton-only",
-        action="store_true",
-        default=False,
-        help="Compile TRITON-only (no SWMM coupling)",
-    )
-    parser.add_argument(
-        "--compile-swmm",
-        action="store_true",
-        default=False,
-        help="Compile standalone SWMM",
-    )
+    # One --compile-<arm> flag per registered adapter that declares a build, generated from
+    # the adapters' own declarations so this module spells no solver's name (DR-3). A
+    # generated Snakefile emits NONE of them: the setup rule asserts the tier (D84), and
+    # these flags exist for a caller invoking this script by hand.
+    for _key in registry.ADAPTER_MODULES:
+        _flag = _compile_flag(_key)
+        if _flag is None:
+            continue
+        parser.add_argument(
+            _flag, action="store_true", default=False, help=f"Compile {registry.descriptor(_key).label}"
+        )
     parser.add_argument(
         "--recompile-if-already-done",
         action="store_true",
@@ -355,11 +501,11 @@ def main() -> int:
                 ),
                 config_path=str(args.hpc_system_config) if args.hpc_system_config else None,
             )
-        any_compile = args.compile_triton_swmm or args.compile_triton_only or args.compile_swmm
+        any_compile = bool(_requested_builds(args))
         # ASSERT-NOT-BUILD (D84). With the compile flags removed from every emitted
         # setup rule, `any_compile` is False for every workflow-driven invocation, so
         # this early return became reachable for the first time -- and it emits the
-        # completion flag WITHOUT reaching the three verify arms below. That is
+        # completion flag WITHOUT reaching the provision loop below. That is
         # fail-OPEN at the one rule whose remaining job is to assert the tier.
         # Scoped to NATIVE mode on purpose: ADR-1/M-7 (see the comment at the
         # `_native_compile` binding below) records that container mode skips both the
@@ -367,11 +513,7 @@ def main() -> int:
         # carries the binary. Gating on `_native_compile` here is not available -- it
         # binds 29 lines below this point -- so this reads `_exec_env_container`
         # directly, which is bound above at :176 and is the same fact.
-        _tier_must_be_asserted = not _exec_env_container and (
-            system.cfg_system.toggle_tritonswmm_model
-            or system.cfg_system.toggle_triton_model
-            or system.cfg_system.toggle_swmm_model
-        )
+        _tier_must_be_asserted = not _exec_env_container and bool(_enabled_keys(system))
         if (not any_compile) and not (args.process_system_inputs) and not _tier_must_be_asserted:
             logger.info("No compilation or processing flags were passed. Doing nothing.")
             _emit_runner_flag(args)
@@ -627,132 +769,14 @@ def main() -> int:
             except Exception as _prov_exc:  # never fail setup on a provenance read
                 logger.warning(f"Container-mode TRITON provenance capture failed: {_prov_exc}")
 
-        # Phase 1b: Compile TRITON-SWMM (coupled model)
-        _build_tritonswmm = _build_requested(
-            args.compile_triton_swmm,
-            system.cfg_system.toggle_tritonswmm_model,
-            "TRITON-SWMM (coupled model)",
-            "toggle_tritonswmm_model",
-        )
-        if _native_compile and _build_tritonswmm:
-            logger.info("Compiling TRITON-SWMM (coupled model)...")
-            try:
-                system.compile_TRITON_SWMM(
-                    recompile_if_already_done_successfully=args.recompile_if_already_done,
-                    verbose=True,
-                )
-
-                # Verify compilation was successful
-                if len(system.available_backends) == 0:
-                    logger.error("TRITON-SWMM: No backends compiled successfully")
-                    logger.error(f"CPU log:\n{system.retrieve_compilation_log('cpu')}")
-                    if system.gpu_compilation_backend:
-                        logger.error(f"GPU log:\n{system.retrieve_compilation_log('gpu')}")
-                    return 1
-                logger.info(f"TRITON-SWMM available backends: {', '.join(system.available_backends)}")
-            except Exception as e:
-                logger.error(f"Failed to compile TRITON-SWMM: {e}")
-                logger.error(traceback.format_exc())
-                return 1
-        elif _native_compile:
-            logger.info(_compile_tier_message("tritonswmm", refused=False))
-            # Verify compilation if model is enabled
-            if system.cfg_system.toggle_tritonswmm_model and not system.compilation_successful:
-                logger.error(
-                    _compile_tier_message(
-                        "tritonswmm",
-                        refused=True,
-                        gpu_target=bool(system.gpu_compilation_backend),
-                        hpc_config_present=args.hpc_system_config is not None,
-                    )
-                )
-                return 1
-
-        # Phase 1c: Compile TRITON-only (no SWMM coupling)
-        _build_triton_only = _build_requested(
-            args.compile_triton_only,
-            system.cfg_system.toggle_triton_model,
-            "TRITON-only",
-            "toggle_triton_model",
-        )
-        if _native_compile and _build_triton_only:
-            logger.info("Compiling TRITON-only (no SWMM coupling)...")
-            try:
-                backends = []
-                if system.gpu_compilation_backend:
-                    backends = ["cpu", "gpu"]
-                else:
-                    backends = ["cpu"]
-
-                system.compile_TRITON_only(
-                    backends=backends,
-                    recompile_if_already_done_successfully=args.recompile_if_already_done,
-                    verbose=True,
-                )
-
-                # Verify compilation was successful
-                if not system.compilation_triton_only_cpu_successful:
-                    logger.error("TRITON-only CPU compilation failed")
-                    return 1
-                if system.gpu_compilation_backend and not system.compilation_triton_only_gpu_successful:
-                    logger.error("TRITON-only GPU compilation failed")
-                    return 1
-                logger.info("TRITON-only compiled successfully")
-            except Exception as e:
-                logger.error(f"Failed to compile TRITON-only: {e}")
-                logger.error(traceback.format_exc())
-                return 1
-        elif _native_compile:
-            logger.info(_compile_tier_message("triton_only", refused=False))
-            # Verify compilation if model is enabled
-            if system.cfg_system.toggle_triton_model and not system.compilation_triton_only_successful:
-                logger.error(
-                    _compile_tier_message(
-                        "triton_only",
-                        refused=True,
-                        gpu_target=bool(system.gpu_compilation_backend),
-                        hpc_config_present=args.hpc_system_config is not None,
-                    )
-                )
-                return 1
-
-        # Phase 1d: Compile standalone SWMM
-        _build_swmm = _build_requested(
-            args.compile_swmm,
-            system.cfg_system.toggle_swmm_model,
-            "standalone SWMM",
-            "toggle_swmm_model",
-        )
-        if _native_compile and _build_swmm:
-            logger.info("Compiling standalone SWMM...")
-            try:
-                system.compile_SWMM(
-                    recompile_if_already_done_successfully=args.recompile_if_already_done,
-                    verbose=True,
-                )
-
-                # Verify compilation was successful
-                if not system.compilation_swmm_successful:
-                    logger.error("SWMM compilation failed")
-                    return 1
-                logger.info("SWMM compiled successfully")
-            except Exception as e:
-                logger.error(f"Failed to compile SWMM: {e}")
-                logger.error(traceback.format_exc())
-                return 1
-        elif _native_compile:
-            logger.info(_compile_tier_message("swmm", refused=False))
-            # Verify compilation if model is enabled
-            if system.cfg_system.toggle_swmm_model and not system.compilation_swmm_successful:
-                logger.error(
-                    _compile_tier_message(
-                        "swmm",
-                        refused=True,
-                        gpu_target=bool(system.gpu_compilation_backend),
-                        hpc_config_present=args.hpc_system_config is not None,
-                    )
-                )
-                return 1
+        # Phase 1b: provision every enabled adapter's solver (DR-6). The compile lifecycle
+        # lives behind the adapter's provision act -- which knows its own compile call, its
+        # own success property and its own failure -- and this module supplies the two
+        # facts an act cannot know: which adapters this system runs, and whether this
+        # invocation was asked to PRODUCE a build rather than assert one. Container mode
+        # skips the loop entirely: the SIF carries the binary (ADR-1/M-7).
+        if _native_compile and _provision(system, args) != 0:
+            return 1
 
         logger.info("Setup workflow completed successfully")
         _emit_runner_flag(args)

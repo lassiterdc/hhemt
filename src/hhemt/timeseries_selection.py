@@ -45,7 +45,7 @@ from __future__ import annotations
 
 import contextvars
 import os
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Literal
 
@@ -54,7 +54,7 @@ import xarray as xr
 
 from hhemt.constants import LST_SWMM_SYSTEM_SERIES
 from hhemt.exceptions import ProcessingError
-from hhemt.utils import consolidate_zarr_store, write_netcdf, zarr_store_has_index
+from hhemt.utils import CallTimeTable, consolidate_zarr_store, write_netcdf, zarr_store_has_index
 
 __all__ = [
     "DOMAIN",
@@ -70,7 +70,7 @@ __all__ = [
 ]
 
 Kind = Literal["swmm_node", "swmm_link", "swmm_system", "triton_gridded"]
-Family = Literal["tritonswmm", "swmm_only", "triton_only"]
+Family = str  # Family names come from the registered adapters, not a closed core type.
 
 KINDS: tuple[str, ...] = ("swmm_node", "swmm_link", "swmm_system", "triton_gridded")
 SET_NAMES: tuple[str, ...] = ("all", "default")
@@ -86,13 +86,54 @@ TIME_DIM_BY_KIND: dict[str, str] = {
     "triton_gridded": "timestep",
 }
 
-#: The model families that write a store of each kind.
-FAMILIES_BY_KIND: dict[str, tuple[str, ...]] = {
-    "swmm_node": ("tritonswmm", "swmm_only"),
-    "swmm_link": ("tritonswmm", "swmm_only"),
-    "swmm_system": ("swmm_only",),
-    "triton_gridded": ("tritonswmm", "triton_only"),
-}
+
+def _families_by_kind() -> dict[str, tuple[str, ...]]:
+    """The model families that write a store of each kind, derived from the adapters (DR-3).
+
+    An adapter declares the time-series stores it writes in ``_triton_family`` (its gridded
+    store) or ``_swmm_family`` (its node, link and system stores); this table turns those
+    declarations into "which families write this kind". Nothing here spells a family, and an
+    adapter that declared no family of a kind contributes nothing to it.
+
+    BOTH orders are the base's, deterministically: the KIND order is ``KINDS``' own, because
+    ``validation._validate_timeseries_keep`` emits its errors in it and ``_domain``'s message
+    prints this dict; the family order puts the coupled family first and then follows
+    registration order, which is the base's ``(tritonswmm, swmm_only)`` /
+    ``(tritonswmm, triton_only)``. Neither order comes from a set's iteration.
+    """
+    from hhemt.adapters import _swmm_family, _triton_family, registry
+
+    family_kinds: dict[str, set[str]] = {}
+    ordered_families: list[str] = []
+    coupled_families: set[str] = set()
+    for key in registry.keys():
+        declares_triton = _triton_family.declares(key)
+        declares_swmm = _swmm_family.declares(key)
+        if not (declares_triton or declares_swmm):
+            continue
+        family = registry.family_for(key)
+        if family not in ordered_families:
+            ordered_families.append(family)
+        kinds = family_kinds.setdefault(family, set())
+        if declares_triton:
+            kinds.add("triton_gridded")
+        if declares_swmm:
+            kinds.update({"swmm_node", "swmm_link"})
+            if _swmm_family.family_for(key).system_series_attr is not None:
+                kinds.add("swmm_system")
+        if registry.descriptor(key).is_coupled:
+            coupled_families.add(family)
+    rank = {family: (0 if family in coupled_families else 1, index) for index, family in enumerate(ordered_families)}
+    return {
+        kind: tuple(sorted((f for f in ordered_families if kind in family_kinds[f]), key=lambda f: rank[f]))
+        for kind in KINDS
+        if any(kind in kinds for kinds in family_kinds.values())
+    }
+
+
+#: The model families that write a store of each kind, read at CALL time (``utils.CallTimeTable``)
+#: so a SWMM-family adapter registered after this module's import is seen.
+FAMILIES_BY_KIND: Mapping[str, tuple[str, ...]] = CallTimeTable(_families_by_kind)
 
 #: The per-interval path-3 account the coupled node store gains for the coupling diagnostics (T1b); selectable like
 #: ``coupling_exchange_flow``. Spelled here, not imported, so this module stays free of the processing import graph.
@@ -105,27 +146,82 @@ _LINK_COMMON = ("flow", "velocity", "link_depth", "link_volume", "link_pollutant
 _GRIDDED = ("flood_depth", "max_flood_depth", "unit_discharge_x", "unit_discharge_y")
 _SYSTEM = tuple(LST_SWMM_SYSTEM_SERIES)
 
-#: (kind, family) -> every selectable variable, in a fixed order.
-DOMAIN: dict[tuple[str, str], tuple[str, ...]] = {
-    ("swmm_node", "tritonswmm"): (
-        *_NODE_COMMON,
-        "coupling_exchange_flow",
-        *_COUPLING_DIAGNOSTIC_NODE,
-        *_OPEN_WATER_OUTFALL_NODE,
-    ),
-    ("swmm_node", "swmm_only"): _NODE_COMMON,
-    ("swmm_link", "tritonswmm"): (*_LINK_COMMON, "capacity_setting"),
-    ("swmm_link", "swmm_only"): (*_LINK_COMMON, "capacity"),
-    ("swmm_system", "swmm_only"): _SYSTEM,
-    ("triton_gridded", "tritonswmm"): _GRIDDED,
-    ("triton_gridded", "triton_only"): _GRIDDED,
-}
 
-_DEFAULT_EXCLUDED: dict[tuple[str, str], tuple[str, ...]] = {
-    ("swmm_node", "tritonswmm"): ("flooding",),
-    ("triton_gridded", "tritonswmm"): ("max_flood_depth", "unit_discharge_x", "unit_discharge_y"),
-    ("triton_gridded", "triton_only"): ("max_flood_depth", "unit_discharge_x", "unit_discharge_y"),
-}
+def _family_declarations() -> dict[str, dict[str, object]]:
+    """Per family: its link capacity name, whether it couples, and whether it writes a system store.
+
+    Read from the adapters' family declarations, so a family that is not one of the three
+    in-tree ones is described by its OWN declaration rather than by a table key written here.
+    An adapter that declared no family contributes nothing.
+    """
+    from hhemt.adapters import _swmm_family, _triton_family, registry
+
+    out: dict[str, dict[str, object]] = {}
+    for key in registry.keys():
+        declares_swmm = _swmm_family.declares(key)
+        declares_triton = _triton_family.declares(key)
+        if not (declares_swmm or declares_triton):
+            continue
+        family = registry.family_for(key)
+        entry = out.setdefault(family, {"capacity_name": None, "coupled": False, "system": False})
+        if declares_swmm:
+            spec = _swmm_family.family_for(key)
+            entry["capacity_name"] = spec.capacity_name
+            entry["system"] = bool(entry["system"]) or spec.system_series_attr is not None
+        entry["coupled"] = bool(entry["coupled"]) or registry.descriptor(key).is_coupled
+    return out
+
+
+def _domain_tables() -> tuple[dict[tuple[str, str], tuple[str, ...]], dict[tuple[str, str], tuple[str, ...]]]:
+    """``DOMAIN`` and ``_DEFAULT_EXCLUDED``, derived from the declarations at CALL time.
+
+    Every entry is built from what the family's own adapter declared, so a newly registered
+    family of the SWMM kind has a domain without an edit here: its link domain carries the
+    capacity series name its declaration gives, its node domain gains the coupling variables
+    exactly when its adapter couples, and the default exclusions follow the same two facts.
+    Kind order is ``KINDS``' and family order is ``FAMILIES_BY_KIND``'s, so the derived tables
+    read in the base's order.
+    """
+    declarations = _family_declarations()
+    domain: dict[tuple[str, str], tuple[str, ...]] = {}
+    excluded: dict[tuple[str, str], tuple[str, ...]] = {}
+    for kind in KINDS:
+        for family in FAMILIES_BY_KIND.get(kind, ()):
+            declared = declarations.get(family, {"capacity_name": None, "coupled": False, "system": False})
+            coupled = bool(declared["coupled"])
+            if kind == "swmm_node":
+                domain[(kind, family)] = (
+                    (*_NODE_COMMON, "coupling_exchange_flow", *_COUPLING_DIAGNOSTIC_NODE, *_OPEN_WATER_OUTFALL_NODE)
+                    if coupled
+                    else _NODE_COMMON
+                )
+                if coupled:
+                    excluded[(kind, family)] = ("flooding",)
+            elif kind == "swmm_link":
+                capacity = declared["capacity_name"]
+                domain[(kind, family)] = (*_LINK_COMMON, capacity) if capacity else _LINK_COMMON
+            elif kind == "swmm_system":
+                domain[(kind, family)] = _SYSTEM
+            elif kind == "triton_gridded":
+                domain[(kind, family)] = _GRIDDED
+                excluded[(kind, family)] = ("max_flood_depth", "unit_discharge_x", "unit_discharge_y")
+    return domain, excluded
+
+
+def _domains() -> dict[tuple[str, str], tuple[str, ...]]:
+    return _domain_tables()[0]
+
+
+def _default_excluded() -> dict[tuple[str, str], tuple[str, ...]]:
+    return _domain_tables()[1]
+
+
+#: (kind, family) -> every selectable variable, in a fixed order. Read at CALL time
+#: (``utils.CallTimeTable``), so a family registered after this module's import is described by
+#: its own declaration instead of raising "no time-series store of that kind".
+DOMAIN: Mapping[tuple[str, str], tuple[str, ...]] = CallTimeTable(_domains)
+
+_DEFAULT_EXCLUDED: Mapping[tuple[str, str], tuple[str, ...]] = CallTimeTable(_default_excluded)
 
 
 def _domain(kind: str, family: str) -> tuple[str, ...]:

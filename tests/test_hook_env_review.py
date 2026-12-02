@@ -601,11 +601,13 @@ def test_every_recipe_line_keeps_its_python_version_and_command_and_gains_no_ext
     assert sum(len(v) for v in (now[r] for r in ("qa", "testall", "test", "pdb", "coverage"))) >= 14
 
 
+@pytest.mark.contract("hook-recipe-stability")
 def test_the_docs_check_recipe_routes_through_run_with_the_wrapper_and_the_conda_recipes_and_build_are_unchanged():
     """Property: `docs-check` is exactly `RUN="scripts/hook_env.sh --python 3.12" bash scripts/docs_gates.sh`, and
     every body line of `test-gated`, `test-fast`, `test-snakemake-subprocess`, `build` and `list` equals the base
-    commit's, and the body of `test-no-compile-no-subprocess` (the base commit's `test-laptop`, renamed by the
-    public-release commit 1fd842c4) equals the base body after the two renamed tokens are substituted.
+    commit's after removal of the retired force-arm prefix and the trunk's exact subprocess-test deselection;
+    `test-no-compile-no-subprocess` (the base commit's `test-laptop`) also substitutes its renamed display and
+    ledger tokens.
 
     Class: REGRESSION -- the recipes the shape says this chunk leaves alone, and the one it routes through `RUN=`.
     The plausible wrong implementation rewrites a conda-hosted line to the wrapper (which drops its conda
@@ -618,6 +620,18 @@ def test_the_docs_check_recipe_routes_through_run_with_the_wrapper_and_the_conda
     """
     base = _recipes(_base_justfile())
     now = _recipes(_JUSTFILE.read_text(encoding="utf-8"))
+    retired_prefix = "HHEMT_" + "FORBID_COMPILE=1 "
+    for recipe in ("test-fast", "test-snakemake-subprocess", "test-laptop"):
+        base[recipe] = [line.removeprefix(retired_prefix) for line in base[recipe]]
+    # TCP-G13 Q1 moved concurrency monitoring to Rivanna whole-suite runs.
+    exclusion = (
+        "--deselect tests/test_synth_04_multisim_with_snakemake.py"
+        "::test_snakemake_workflow_concurrency_and_process_monitoring"
+    )
+    base["test-snakemake-subprocess"] = [
+        line.removesuffix(" {{ARGS}}") + f" {exclusion} {{{{ARGS}}}}" if line.endswith(" {{ARGS}}") else line
+        for line in base["test-snakemake-subprocess"]
+    ]
     assert now["docs-check"] == ['RUN="scripts/hook_env.sh --python 3.12" bash scripts/docs_gates.sh']
     drift = [r for r in ("test-gated", "test-fast", "test-snakemake-subprocess", "build", "list") if base[r] != now[r]]
     renamed_base = [

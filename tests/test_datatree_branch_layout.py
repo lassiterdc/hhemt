@@ -509,12 +509,15 @@ def test_the_summary_readers_open_their_groups_at_the_new_paths(consolidated):
         assert all(c.endswith("/summary") for c in candidates)
     assert all(p.endswith("/summary") for p in _PERFORMANCE_GROUP_BY_ARM.values())
     perf = next(p for p in present if p.endswith("performance/summary"))
+    from hhemt.adapters import registry
+
+    key = next(key for key in registry.keys() if registry.family_for(key) == perf.split("/", 1)[0])
     master = xr.DataTree.from_dict({"/": xr.Dataset(), f"/member_x/{perf}": tree[perf].to_dataset().load()})
-    assert _find_perf_node(master, "x") is not None
+    assert _find_perf_node(master, "x", key) is not None
     flat = xr.DataTree.from_dict(
         {"/": xr.Dataset(), "/member_x/tritonswmm/performance": tree[perf].to_dataset().load()}
     )
-    assert _find_perf_node(flat, "x") is None, "control: a reader on the flat performance path finds nothing"
+    assert _find_perf_node(flat, "x", key) is None, "control: a reader on the flat performance path finds nothing"
 
 
 #: Layout-30 path literals that remain in ``src`` by classification (a census of every reader of a group path),

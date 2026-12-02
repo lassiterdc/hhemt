@@ -37,13 +37,15 @@ def swmm_only_master(golden_extractor, monkeypatch):
     from tests.fixtures.golden_trees import construct_golden_analysis
 
     system_dir = golden_extractor("sensitivity")
-    cfg = system_dir / "system_config.yaml"
-    cfg.write_text(
-        cfg.read_text()
-        .replace("toggle_tritonswmm_model: true", "toggle_tritonswmm_model: false")
-        .replace("toggle_swmm_model: false", "toggle_swmm_model: true")
+    # The arm is the analysis's adapter list (layout 35): the extracted golden already carries the
+    # line, so the SWMM-only master is made by restating it, not by editing the retired switches.
+    analysis_cfg = system_dir / "analysis_config.yaml"
+    lines = analysis_cfg.read_text().splitlines(keepends=True)
+    assert any(line.startswith("adapter_keys:") for line in lines), "the golden carries the list"
+    analysis_cfg.write_text(
+        "".join("adapter_keys: [swmm]\n" if line.startswith("adapter_keys:") else line for line in lines)
     )
-    monkeypatch.setattr(sb, "_find_perf_node", lambda tree, member_id: None)
+    monkeypatch.setattr(sb, "_find_perf_node", lambda tree, member_id, adapter_key: None)
     return construct_golden_analysis(system_dir), sb
 
 

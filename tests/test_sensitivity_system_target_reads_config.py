@@ -83,9 +83,6 @@ def _system_cfg_dict(tmp_path, system_directory, software_directory, target_dem_
         "toggle_use_swmm_for_hydrology": False,
         "toggle_use_constant_mannings": True,
         "constant_mannings": 0.03,
-        "toggle_triton_model": False,
-        "toggle_tritonswmm_model": True,
-        "toggle_swmm_model": False,
         "target_dem_resolution": target_dem_resolution,
     }
 

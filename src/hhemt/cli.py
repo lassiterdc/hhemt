@@ -2594,8 +2594,12 @@ def _validate_cli_arguments(**kwargs) -> None:
             fix_hint="Pass --overwrite alone, or --override-force-rerun alone",
         )
 
-    # Model validation
-    valid_models = ["auto", "triton", "swmm", "tritonswmm"]
+    # Model validation: the registry IS the key set (ADR-3, ADR-4), so the list is read from it
+    # rather than typed here: a new key (or a test double registered by the session) is
+    # accepted without editing this function, and a key that names no adapter is refused.
+    from hhemt.adapters import registry
+
+    valid_models = ["auto", *registry.keys()]
     if kwargs["model"] not in valid_models:
         raise CLIValidationError(
             argument="--model",
@@ -2613,7 +2617,12 @@ def _validate_cli_arguments(**kwargs) -> None:
         )
 
     # Redownload validation
-    valid_redownload = ["none", "triton", "swmm", "all"]
+    sources = dict.fromkeys(
+        declared.software_source
+        for key in registry.keys()
+        if (declared := registry.descriptor(key)).software_source is not None
+    )
+    valid_redownload = ["none", *sources, "all"]
     if kwargs["redownload"] not in valid_redownload:
         raise CLIValidationError(
             argument="--redownload",

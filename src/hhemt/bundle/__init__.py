@@ -44,6 +44,11 @@ from hhemt.version_migration.constants import (
     BUNDLE_SCHEMA_VERSION,
 )
 
+#: The layout that introduced the analysis-side adapter list, and therefore the FLOOR a bundle must
+#: reach: a bundle below it carries the three retired system switches and no ``adapter_keys``. Fixed
+#: on purpose (DR-11): a layout-35 bundle stays loadable at every later layout.
+ADAPTER_LIST_LAYOUT_FLOOR: int = 35
+
 __all__ = [
     "Bundle",
     "BundleSchemaError",
@@ -163,6 +168,33 @@ class Bundle:
                 f"takes their defaults -- so a version mismatch is not by itself "
                 f"evidence that the cfg is wrong. Re-emit the bundle from its "
                 f"source analysis with the current toolkit."
+            )
+        # LAYOUT GATE (DR-11). A bundle is not migrated: it carries verbatim config copies, and the
+        # analysis model is extra="forbid", so a bundle whose cfg_analysis predates the adapter list
+        # either carries retired keys or lacks the required one. Read the layout the manifest already
+        # stamps and refuse a value BELOW the layout that introduced the list, naming the floor and the
+        # bundle's own layout so the failure names the mismatch instead of surfacing as an opaque
+        # extra_forbidden trace from deep in config load.
+        #
+        # The FLOOR is a fixed constant, never the current LAYOUT_VERSION. A layout-35 bundle carries
+        # adapter_keys and stays loadable at every later layout; comparing against the current layout
+        # would refuse it at the next bump with a statement that is false for it.
+        bundle_layout = manifest.get("layout_version")
+        if bundle_layout is None:
+            raise BundleSchemaError(
+                f"Bundle {root} carries no layout_version in {BUNDLE_MANIFEST_FILENAME}, so the layout its "
+                f"config copies were written at is unknown. This toolkit reads bundles from layout "
+                f"{ADAPTER_LIST_LAYOUT_FLOOR} (the analysis carries an adapter list). Re-emit the bundle from "
+                f"its source analysis with the current toolkit."
+            )
+        if int(bundle_layout) < ADAPTER_LIST_LAYOUT_FLOOR:
+            raise BundleSchemaError(
+                f"Bundle {root} was written at layout {bundle_layout} and this toolkit reads bundles from "
+                f"layout {ADAPTER_LIST_LAYOUT_FLOOR}. Layout {ADAPTER_LIST_LAYOUT_FLOOR} moved the model "
+                f"selection from the system config's switches into the analysis config's adapter list, and a "
+                f"bundle is NOT migrated: its config copies are verbatim, so a bundle below layout "
+                f"{ADAPTER_LIST_LAYOUT_FLOOR} carries three retired system keys and no adapter_keys. Re-emit "
+                f"the bundle from its source analysis with the current toolkit."
             )
         invariants = manifest.get("bundle_root_invariants", {})
         if not isinstance(invariants, dict):

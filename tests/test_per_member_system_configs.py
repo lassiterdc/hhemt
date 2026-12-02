@@ -72,9 +72,6 @@ def _write_row_system_yaml(tmp_path: Path, dst: Path, *, target_dem_resolution: 
         "toggle_use_swmm_for_hydrology": False,
         "toggle_use_constant_mannings": True,
         "constant_mannings": 0.03,
-        "toggle_triton_model": False,
-        "toggle_tritonswmm_model": True,
-        "toggle_swmm_model": False,
         "target_dem_resolution": target_dem_resolution,
     }
     dst.parent.mkdir(parents=True, exist_ok=True)
@@ -473,9 +470,6 @@ def _minimal_system_dict(tmp_path: Path) -> dict:
         "TRITONSWMM_branch_key": "15eb18a5d25afe5da295cb4b559a62669dbe5bc3",
         "toggle_use_swmm_for_hydrology": True,
         "toggle_use_constant_mannings": False,
-        "toggle_triton_model": True,
-        "toggle_tritonswmm_model": True,
-        "toggle_swmm_model": True,
         "target_dem_resolution": 10.0,
         # `crs` is a required system_config field (a CRSConfig submodel). It is
         # supplied here via the legacy flat `crs_epsg` key, which the
@@ -563,22 +557,22 @@ def test_validator_flags_invalid_yaml_via_pydantic(tmp_path):
     assert any("Failed to load" in str(e) for e in result.errors)
 
 
-def test_validator_flags_model_toggle_mismatch(tmp_path):
-    """A member YAML with different model toggles produces an error."""
-    # Template has all three toggles True. Build a member YAML with only
-    # triton enabled — Snakefile generation would route the wrong runner.
-    sub_yaml = _write_system_yaml(
-        tmp_path / "sub_triton_only.yaml",
-        toggle_triton_model=True,
-        toggle_tritonswmm_model=False,
-        toggle_swmm_model=False,
-    )
-    csv_path = tmp_path / "toggles.csv"
-    csv_path.write_text(f"member_id,system_config_yaml\n0,{sub_yaml}\n")
+def test_a_member_system_config_carrying_a_retired_switch_is_refused_at_load(tmp_path):
+    """Ruling G24: the member check compares no selection -- a system config carries none (DR-11) --
+    but a member YAML that still carries a switch layout 35 retired must be refused when it loads,
+    with the refusal naming the switch and the file."""
+    member = tmp_path / "sub_retired_switch.yaml"
+    data = _minimal_system_dict(tmp_path)
+    data["toggle_triton_model"] = True
+    member.write_text(yaml.safe_dump(data))
+    csv_path = tmp_path / "retired.csv"
+    csv_path.write_text(f"member_id,system_config_yaml\n0,{member}\n")
     result = ValidationResult(context="test")
     _validate_per_member_system_configs(_master_system_for_test(tmp_path), _cfg_analysis_stub(csv_path), result)
     assert not result.is_valid
-    assert any("model toggles" in str(e).lower() for e in result.errors)
+    errors = " ".join(str(e) for e in result.errors)
+    assert "toggle_triton_model" in errors, errors
+    assert "sub_retired_switch.yaml" in errors, errors
 
 
 def test_validator_passes_when_toggles_match_master(tmp_path):

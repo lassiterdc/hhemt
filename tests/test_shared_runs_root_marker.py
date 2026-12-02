@@ -31,6 +31,7 @@ import tests.conftest as suite_conftest
 from tests.fixtures.test_case_catalog import Local_TestCases
 
 pytest_plugins = ["pytester"]
+pytestmark = pytest.mark.contract("shared-runs-root-selection")
 
 # Builder and lookup names, spelled in pieces: see the module docstring.
 _ALL_MODELS = "retrieve_" + "synth_all_models_test_case"
@@ -243,7 +244,6 @@ def collect_planted(pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch):
 
     The optional `markexpr` is passed as the session's `-m`; items it deselects stay in the result, because pytest
     deselects after the hook has run and `inline_genitems` reports every collected item."""
-    monkeypatch.delenv("HHEMT_FORBID_COMPILE", raising=False)  # the hook arms a guard when this is "1"
 
     def collect(markexpr: str | None = None) -> dict[str, tuple[bool, bool, tuple[str, ...]]]:
         """Collect the planted project under `markexpr`; map each test name to (marked, compile_tier, group names)."""
@@ -465,7 +465,6 @@ class TestIndentedSources:
 @pytest.fixture
 def collect_text(pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch):
     """Return a function that collects one planted test module with the real hook and reads each node's marks."""
-    monkeypatch.delenv("HHEMT_FORBID_COMPILE", raising=False)  # the hook arms a guard when this is "1"
 
     def collect(text: str) -> dict[str, tuple[bool, bool, tuple[str, ...]]]:
         """Collect `text` as the planted test module; map each test name to (marked, compile_tier, group names)."""
@@ -826,7 +825,6 @@ def run_under_loadgroup(pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPat
     repo_root = Path(__file__).resolve().parents[1]
     monkeypatch.setenv("PYTHONPATH", os.pathsep.join([str(repo_root), str(repo_root / "src")]))
     monkeypatch.setenv("HHEMT_DISABLE_RUN_DIR_REAPER", "1")
-    monkeypatch.delenv("HHEMT_FORBID_COMPILE", raising=False)
 
     def run(hook_source: str, *extra: str) -> dict[str, str | None]:
         """Run once; map each planted test name to its xdist group suffix, or None when its node id has none."""
@@ -904,7 +902,7 @@ def test_in_the_real_suite_no_tree_is_in_two_groups_and_every_marked_test_outsid
         "PYTHONPATH": os.pathsep.join([str(tmp_path), str(repo_root / "src")]),
         "HHEMT_DISABLE_RUN_DIR_REAPER": "1",
     }
-    env.pop("HHEMT_FORBID_COMPILE", None)
+    env.pop("HHEMT_COMPILE_VENUE", None)
     done = subprocess.run(
         [sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider", "-p", "group_dump_plugin"],
         cwd=repo_root,

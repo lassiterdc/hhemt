@@ -1,0 +1,123 @@
+"""RC2: run explicitly on Rivanna scratch, never in the laptop acceptance selection.
+
+Each counterfactual is prepared at the SAME private destination, sequentially, so
+this is a byte comparison of solver inputs, not a comparison of output-location
+spelling. Both configurations are frozen before either preparation. No paths or
+input lines are normalized, and no solver-input difference is excluded.
+"""
+
+from types import SimpleNamespace
+
+import pytest
+import yaml
+
+from hhemt.adapters import registry
+from hhemt.adapters.base import ScenarioInput
+from hhemt.scenario import TRITONSWMM_scenario
+from hhemt.sensitivity_classes import build_class_table
+from hhemt.swmm_runnable import _parse, _render, _tokens
+from tests._failing_fixture_helpers import clone_analysis_to_tmp
+
+
+def _snapshot(analysis, key):
+    paths = TRITONSWMM_scenario(0, analysis).scen_paths
+    descriptor = registry.descriptor(key)
+    selected = []
+    if descriptor.accepts_input(ScenarioInput.SURFACE_PRODUCTS):
+        selected.extend(
+            [paths.triton_swmm_cfg if descriptor.is_coupled else paths.triton_cfg, paths.hyg_timeseries, paths.hyg_locs]
+        )
+        for directory in (paths.extbc_dir, paths.dir_weather_datfiles):
+            selected.extend(sorted(directory.rglob("*")))
+    if descriptor.accepts_input(ScenarioInput.SWMM_NETWORK):
+        selected.append(paths.swmm_hydraulics_inp if descriptor.is_coupled else paths.swmm_full_inp)
+        selected.extend(sorted(paths.dir_weather_datfiles.rglob("*")))
+    files = [p for p in selected if p is not None and p.is_file()]
+    assert files, f"{key} produced no prepared inputs"
+    return {str(p.relative_to(paths.sim_folder)): p.read_bytes() for p in files}
+
+
+def _frozen_member(analysis):
+    return SimpleNamespace(
+        cfg_analysis=analysis.cfg_analysis.model_copy(deep=True),
+        _system=SimpleNamespace(cfg_system=analysis._system.cfg_system.model_copy(deep=True)),
+    )
+
+
+def _prepare(analysis):
+    analysis.analysis_config_yaml.write_text(yaml.safe_dump(analysis.cfg_analysis.model_dump(mode="json")))
+    analysis._system.system_config_yaml.write_text(yaml.safe_dump(analysis._system.cfg_system.model_dump(mode="json")))
+    analysis._system.process_system_level_inputs(overwrite_outputs_if_already_created=True)
+    for launcher in analysis.retrieve_prepare_scenario_launchers(
+        overwrite_scenario_if_already_set_up=True,
+        rerun_swmm_hydro_if_outputs_exist=True,
+    ):
+        launcher()
+
+
+@pytest.mark.parametrize("axis", ["surface", "coupling", "role-text", "outfalls"])
+def test_class_rule_matches_prepared_inputs(
+    axis,
+    synth_all_models_analysis_cached,
+    tritonswmm_cpu_compiled,
+    triton_only_cpu_compiled,
+    tmp_path,
+):
+    analysis = clone_analysis_to_tmp(synth_all_models_analysis_cached, tmp_path)
+    analysis.cfg_analysis.adapter_keys = list(registry.keys())
+    analysis.cfg_analysis.run_mode = "serial"
+    analysis.cfg_analysis.n_mpi_procs = 1
+    analysis.cfg_analysis.n_omp_threads = 1
+    analysis.cfg_analysis.n_gpus = 0
+    analysis.cfg_analysis.swmm_threads = 1
+    analysis._system.cfg_system.toggle_use_constant_mannings = True
+    analysis._system.cfg_system.constant_mannings = 0.03
+    first = _frozen_member(analysis)
+    if axis == "surface":
+        analysis._system.cfg_system.constant_mannings = 0.06
+    elif axis == "coupling":
+        analysis.cfg_analysis.swmm_coupling_lag += 1
+    elif axis == "role-text":
+        source = analysis._system.cfg_system.SWMM_model
+        sections = _parse(source.read_text())
+        changed = False
+        for section in sections:
+            if section.name == "XSECTIONS":
+                for i, line in enumerate(section.lines):
+                    fields = _tokens(line)
+                    if fields and not line.lstrip().startswith(";"):
+                        fields[2] = str(float(fields[2]) * 1.1)
+                        section.lines[i] = " ".join(fields) + "\n"
+                        changed = True
+                        break
+                if changed:
+                    break
+        assert changed, "synthetic network has no cross-section to vary"
+        variant = tmp_path / "network_detail.inp"
+        variant.write_text(_render(sections))
+        analysis._system.cfg_system.SWMM_model = variant
+    else:
+        sections = _parse(analysis._system.cfg_system.SWMM_model.read_text())
+        outfalls = [
+            fields[0]
+            for section in sections
+            if section.name == "OUTFALLS"
+            for line in section.lines
+            if (fields := _tokens(line)) and not line.lstrip().startswith(";")
+        ]
+        assert outfalls, "synthetic fixture has no outfall for the required counterfactual"
+        analysis._system.cfg_system.swmm_outfalls_to_couple = [outfalls[0]]
+    second = _frozen_member(analysis)
+    table = build_class_table({"first": first, "second": second}, analysis.cfg_analysis)
+    snapshots = []
+    for member in (first, second):
+        analysis.cfg_analysis = member.cfg_analysis.model_copy(deep=True)
+        analysis._system.cfg_system = member._system.cfg_system.model_copy(deep=True)
+        _prepare(analysis)
+        snapshots.append({key: _snapshot(analysis, key) for key in table.adapter_keys})
+    for key in table.adapter_keys:
+        pair = table.pair("second", key)
+        assert pair.status != "skipped"
+        assert (snapshots[0][key] == snapshots[1][key]) == (pair.status == "shared"), (axis, key, pair)
+    if axis == "outfalls":
+        assert table.pair("second", "triton").status == "head"

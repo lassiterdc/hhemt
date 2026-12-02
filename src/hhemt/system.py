@@ -18,6 +18,7 @@ import hhemt.utils as ut
 from hhemt._compile_venue import COMPILE_VENUE_ENV, refused_in_undeclared_test_venue
 from hhemt._filelock_compat import resolve_filelock
 from hhemt.analysis import TRITONSWMM_analysis
+from hhemt.config.analysis import model_enabled
 from hhemt.config.loaders import load_system_config
 from hhemt.exceptions import CompilationError, ConfigurationError, ProcessingError
 from hhemt.log import TRITONSWMM_system_log
@@ -36,11 +37,10 @@ def _refuse_compile_in_undeclared_test_venue(entry_point: str) -> None:
     ``swmm_runoff_modeling._refuse_swmm_in_undeclared_test_venue``, whose guarded act is
     likewise on an ordinary user path.
 
-    WHY IT EXISTS ALONGSIDE tests/fixtures/_compile_guard.py. That guard is armed from a
-    pytest conftest hook and REPLACES the method; while armed, this body never runs. They
-    cover DISJOINT populations -- a conftest hook reaches only its own process, and a
-    Snakemake rule shelling ``python -m hhemt.setup_workflow`` creates one that has none.
-    Deleting either leaves a population unguarded.
+    WHY IT EXISTS ALONGSIDE pytest-admission's sink refusal. The plugin replaces the
+    method in its pytest process before collection; while armed, this body never runs.
+    A Snakemake rule shelling ``python -m hhemt.setup_workflow`` has no pytest plugin,
+    but inherits the test-phase environment. This product guard covers that subprocess.
 
     ConfigurationError, not CompilationError: nothing failed to build. Raising the
     compile type renders "compilation failed / Return code / Run: cat {log}" and hands
@@ -261,6 +261,25 @@ class TRITONSWMM_system:
         # constructing caller byte-identical.
         self._skip_layout_state = skip_layout_state
 
+        # PROVISION POLICY (DR-6). Each adapter's provision act obtains its solver's build,
+        # and the act takes only the system -- so the one caller that can ask for a BUILD
+        # rather than an ASSERTION says so here. ``setup_workflow`` sets both fields from its
+        # generated ``--compile-*`` flags before it calls the acts; every other caller (the
+        # analysis's per-run gate, a test stand-in) leaves ``requested_builds`` empty, which
+        # is the verify-only reading they want. A generated setup rule therefore still
+        # asserts the tier and builds nothing (D84): producing a build is the caller's act,
+        # never the workflow's.
+        self.requested_builds: frozenset[str] = frozenset()
+
+        # MODEL SELECTION (ADR-3, ADR-4). Which adapters run is stated once, by the analysis's
+        # adapter list, and the analysis that constructs against this system writes it here. None
+        # means no analysis has been linked yet, and a system with no selection reports every model
+        # enabled -- the base's reading of a bare system config, which is what a status or compile
+        # command that builds no analysis expects. `model_enabled` is the ONE enablement read of a
+        # system, so no core module names a key's switch field (the fields are gone).
+        self.enabled_adapter_keys: tuple[str, ...] | None = None
+        self.recompile_if_already_done: bool = False
+
         system_dir = self.cfg_system.system_directory
         tritonswmm_dir = self.cfg_system.TRITONSWMM_software_directory
         swmm_dir = self.cfg_system.SWMM_software_directory
@@ -296,8 +315,11 @@ class TRITONSWMM_system:
             TRITONSWMM_build_dir_cpu=tritonswmm_dir / "build_tritonswmm_cpu",
             # TRITON-only build dirs (no SWMM coupling)
             TRITON_build_dir_cpu=tritonswmm_dir / "build_triton_cpu",
-            # SWMM standalone build dir
-            SWMM_build_dir=(swmm_dir if (self.cfg_system.toggle_swmm_model and swmm_dir) else None),
+            # SWMM standalone build dir. The analysis's adapter list decides whether this system runs
+            # the model (`model_enabled` reads it); this field is None only when no software directory
+            # is configured, because a selection is not yet known at construction and a None here
+            # would hide a configured directory from a status command that builds no analysis.
+            SWMM_build_dir=swmm_dir,
             # Compilation artifacts (shared across build types)
             compilation_script_cpu=system_dir / "compile_cpu.sh",
             compilation_logfile_cpu=(tritonswmm_dir / "build_tritonswmm_cpu" / "compilation.log"),
@@ -394,6 +416,19 @@ class TRITONSWMM_system:
         if self._analysis is None:
             raise RuntimeError("No analysis defined. Call add_analysis() first.")
         return self._analysis
+
+    def model_enabled(self, key: str) -> bool:
+        """Whether the analysis runs ``key``'s model on this system (ADR-3, ADR-4).
+
+        The system carries the analysis's adapter list, which its analysis writes at
+        construction, so this is the ONE enablement read a system performs. A system with no
+        analysis linked has no selection to read and reports every model enabled: the base read
+        a bare system config's switches, and a status or compile command that builds no analysis
+        must still see the software directories a configured system has.
+        """
+        if self.enabled_adapter_keys is None:
+            return True
+        return key in self.enabled_adapter_keys
 
     def process_system_level_inputs(self, overwrite_outputs_if_already_created: bool = False, verbose: bool = False):
         self.create_dem_for_TRITON(overwrite_outputs_if_already_created, verbose)
@@ -1721,9 +1756,9 @@ class TRITONSWMM_system:
         """
         # TODO - if TRITON-SWMM is enabled, re-downloading should only be allowed to occur
         # once. Otherwise, previous compilations could be overwritten.
-        if not self.cfg_system.toggle_triton_model:
+        if not model_enabled(self, "triton"):
             if verbose:
-                print("[TRITON-only] Skipped (toggle_triton_model=False)", flush=True)
+                print("[TRITON-only] Skipped (this system does not run the model)", flush=True)
             return
 
         _refuse_compile_in_undeclared_test_venue("System.compile_TRITON_only")
@@ -2122,16 +2157,16 @@ class TRITONSWMM_system:
         verbose : bool
             If True, print progress messages
         """
-        if not self.cfg_system.toggle_swmm_model:
+        if not model_enabled(self, "swmm"):
             if verbose:
-                print("[SWMM] Skipped (toggle_swmm_model=False)", flush=True)
+                print("[SWMM] Skipped (this system does not run the model)", flush=True)
             return
 
         _refuse_compile_in_undeclared_test_venue("System.compile_SWMM")
 
         build_dir = self.sys_paths.SWMM_build_dir
         if build_dir is None:
-            raise ValueError("SWMM build dir not configured (toggle_swmm_model may be False)")
+            raise ValueError("SWMM build dir not configured (SWMM_software_directory may be unset)")
 
         # Serialize on the per-build-dir compile lock (see _compile_backend). SWMM's
         # build dir carries no per-target component either, so any two concurrent
@@ -2321,10 +2356,16 @@ class TRITONSWMM_system:
     @property
     def compilation_swmm_successful(self) -> bool:
         """Check if standalone SWMM compiled successfully."""
-        if self.sys_paths.SWMM_build_dir is None:
-            # ABSTENTION, not a measurement: SWMM_build_dir is None whenever
-            # toggle_swmm_model is off OR SWMM_software_directory is unset, so this
-            # branch cannot distinguish "not compiled" from "not asked about".
+        if (
+            self.enabled_adapter_keys is None
+            or self.sys_paths.SWMM_build_dir is None
+            or not model_enabled(self, "swmm")
+        ):
+            # ABSTENTION, not a measurement. THREE cases land here and none of them measured a build:
+            # no selection exists yet (construction reads this property BEFORE any analysis hands the
+            # system its list, and an absent selection must not read as "enabled"); no SWMM software
+            # directory is configured; or the analysis does not list the standalone model at all.
+            # Persisting False in any of them would record a verdict for a model nobody asked about.
             # Return False for the caller's boolean contract but do NOT persist.
             success = False
             self._sync_compilation_log_field(
@@ -2353,7 +2394,7 @@ class TRITONSWMM_system:
     @property
     def swmm_executable(self) -> Path | None:
         """Return path to compiled SWMM executable, or None if not compiled."""
-        if self.sys_paths.SWMM_build_dir is None:
+        if self.sys_paths.SWMM_build_dir is None or not model_enabled(self, "swmm"):
             return None
         # Check common locations (SWMM_build_dir already includes "swmm_build")
         for exe_name in ["runswmm", "swmm5", "swmm"]:
@@ -2481,8 +2522,8 @@ class TRITONSWMM_system:
 
         # TRITON-only (no SWMM coupling)
         print("\n--- TRITON-only (no SWMM) ---", flush=True)
-        if not self.cfg_system.toggle_triton_model:
-            print("  (disabled via toggle_triton_model=False)", flush=True)
+        if not model_enabled(self, "triton"):
+            print("  (not enabled for this system)", flush=True)
         else:
             if self.compilation_triton_only_cpu_successful:
                 print("✓ CPU backend: COMPILED SUCCESSFULLY", flush=True)
@@ -2500,8 +2541,8 @@ class TRITONSWMM_system:
 
         # Standalone SWMM
         print("\n--- Standalone SWMM ---", flush=True)
-        if not self.cfg_system.toggle_swmm_model:
-            print("  (disabled via toggle_swmm_model=False)", flush=True)
+        if not model_enabled(self, "swmm"):
+            print("  (not enabled for this system)", flush=True)
         else:
             if self.compilation_swmm_successful:
                 print("✓ COMPILED SUCCESSFULLY", flush=True)

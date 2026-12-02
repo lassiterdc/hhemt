@@ -27,8 +27,9 @@ import yaml
 
 import hhemt.analysis as anlysis
 from hhemt import orchestrator_sentinels as _osent
+from hhemt.adapters import registry
 from hhemt.cf_conventions import apply_global_attributes, stamp_parameter_units
-from hhemt.config.analysis import ClearRawValue, ForceRerunValue
+from hhemt.config.analysis import ClearRawValue, ForceRerunValue, ordered_adapter_keys
 from hhemt.config.hpc_system import resolve_additional_modules, resolve_gpu_target
 from hhemt.config.report import REPORT_FORMAT_MARKER
 from hhemt.exceptions import ConfigurationError
@@ -123,9 +124,6 @@ _SYSTEM_SETUP_SHARED_FIELDS: frozenset[str] = frozenset(
         "landuse_lookup_class_id_colname",
         "landuse_lookup_mannings_colname",
         "toggle_use_constant_mannings",
-        "toggle_triton_model",
-        "toggle_tritonswmm_model",
-        "toggle_swmm_model",
         "SWMM_software_directory",
         "SWMM_git_URL",
         "SWMM_tag_key",
@@ -630,6 +628,10 @@ def _rebuild_member_summaries(master, member_id: str, analysis) -> dict[str, xr.
     scen_paths = _first_scenario_paths(analysis)
     nodes: dict[str, xr.Dataset] = {}
     for mode, tree_path in process._MODE_TO_TREE_PATH.items():
+        if getattr(master, "class_table", None) is not None and not any(
+            tree_path.split("/", 1)[0] == registry.family_for(key) for key in master.class_table.head_keys(member_id)
+        ):
+            continue
         if getattr(scen_paths, process._MODE_CONFIG[mode][0]) is None:
             continue
         try:
@@ -740,6 +742,9 @@ def _build_master_tree(master) -> tuple["xr.DataTree", dict]:
 
     sources: dict = {}
     for member_id, analysis in master.members.items():
+        class_table = getattr(master, "class_table", None)
+        if class_table is not None and not class_table.head_keys(member_id):
+            continue
         node_name = f"{master.member_prefix}{member_id}"
         # Refresh the member's in-memory log from disk before reading its
         # consolidation state: open_datatree() gates on the in-memory
@@ -755,11 +760,18 @@ def _build_master_tree(master) -> tuple["xr.DataTree", dict]:
         nodes, source = found
         sources[member_id] = (nodes, source)
         for rel, ds in nodes.items():
-            tree_dict[f"{node_name}/{rel}"] = ds
+            if class_table is None or any(
+                rel.split("/", 1)[0] == registry.family_for(key) for key in class_table.head_keys(member_id)
+            ):
+                tree_dict[f"{node_name}/{rel}"] = ds
 
         setup_row = master.df_setup.loc[member_id]
         attrs = {k: _to_native_attr(v) for k, v in setup_row.to_dict().items()}
         attrs["member_id"] = str(member_id)
+        if class_table is not None:
+            attrs["adapter_classes"] = {
+                key: list(class_table.sharing_members(member_id, key)) for key in class_table.head_keys(member_id)
+            }
         tree_dict[node_name] = xr.Dataset(attrs=attrs)
 
     tree = xr.DataTree.from_dict(tree_dict)
@@ -1017,6 +1029,20 @@ class TRITONSWMM_sensitivity_analysis:
         # views of the removed ones, so no writer that iterates `members` can re-create a removed directory.
         self.recorded_members: dict = {}
         self.members = self._create_members()
+        from hhemt.sensitivity_classes import build_class_table
+
+        all_members = {**self.members, **self.recorded_members}
+        self.class_table = build_class_table(
+            {str(mid): all_members[str(mid)] for mid in df_setup_full.index}, self.cfg_analysis
+        )
+        from hhemt.config.report import validate_model_selection_base
+
+        validate_model_selection_base(self.cfg_analysis.report, self.class_table)
+        if is_main_orchestrator:
+            self.class_table.write(self.analysis_paths.analysis_dir)
+            self.class_table.print_plan(
+                {str(mid): len(member.df_sims) for mid, member in {**self.members, **self.recorded_members}.items()}
+            )
 
         # Initialize workflow builder for sensitivity analysis
         self._workflow_builder = SensitivityAnalysisWorkflowBuilder(self)
@@ -2239,40 +2265,33 @@ class TRITONSWMM_sensitivity_analysis:
 
     @property
     def TRITON_analyses_outputs_consolidated(self):
-        """True when every member has a completed TRITON-side summary.
+        """True when every planned surface head has completed its summaries."""
+        from hhemt.adapters import registry
+        from hhemt.adapters.base import ScenarioInput
+        from hhemt.summary_paths import analysis_summaries_complete
 
-        The flag checked depends on the enabled model. The flag is the coupled
-        TRITON-SWMM summary when ``toggle_tritonswmm_model`` is set, otherwise
-        the TRITON-only summary. An aggregate over all members, so one
-        incomplete member makes this False.
-        """
-        cfg_sys = self.experiment._system.cfg_system
-        success = True
-        for _analysis_iloc, analysis in self.members.items():
-            if cfg_sys.toggle_tritonswmm_model:
-                success = success and analysis._tritonswmm_triton_analysis_summary_created
-            elif cfg_sys.toggle_triton_model:
-                success = success and analysis._triton_only_analysis_summary_created
-        return success
+        return all(
+            analysis_summaries_complete(self.members[p.member_id], [p.adapter_key])
+            for p in self.class_table.pairs
+            if p.status == "head"
+            and p.member_id in self.members
+            and registry.descriptor(p.adapter_key).accepts_input(ScenarioInput.SURFACE_PRODUCTS)
+        )
 
     @property
     def SWMM_analyses_outputs_consolidated(self):
-        """True when every member has completed SWMM node AND link summaries.
+        """True when every planned network head has completed its summaries."""
+        from hhemt.adapters import registry
+        from hhemt.adapters.base import ScenarioInput
+        from hhemt.summary_paths import analysis_summaries_complete
 
-        Both must be present. A member with nodes but no links reads
-        False. An aggregate over all members.
-        """
-        cfg_sys = self.experiment._system.cfg_system
-        node_success = True
-        link_success = True
-        for _analysis_iloc, analysis in self.members.items():
-            if cfg_sys.toggle_tritonswmm_model:
-                node_success = node_success and analysis._tritonswmm_node_analysis_summary_created
-                link_success = link_success and analysis._tritonswmm_link_analysis_summary_created
-            elif cfg_sys.toggle_swmm_model:
-                node_success = node_success and analysis._swmm_only_node_analysis_summary_created
-                link_success = link_success and analysis._swmm_only_link_analysis_summary_created
-        return node_success and link_success
+        return all(
+            analysis_summaries_complete(self.members[p.member_id], [p.adapter_key])
+            for p in self.class_table.pairs
+            if p.status == "head"
+            and p.member_id in self.members
+            and registry.descriptor(p.adapter_key).accepts_input(ScenarioInput.SWMM_NETWORK)
+        )
 
     def consolidate_outputs(
         self,
@@ -3728,16 +3747,7 @@ class TRITONSWMM_sensitivity_analysis:
             cfg.weather_event_indices,
             cfg.weather_event_label_column,
         )
-        cfg_sys = system.cfg_system
-        enabled = [
-            m
-            for m, on in (
-                ("triton", cfg_sys.toggle_triton_model),
-                ("tritonswmm", cfg_sys.toggle_tritonswmm_model),
-                ("swmm", cfg_sys.toggle_swmm_model),
-            )
-            if on
-        ]
+        enabled = ordered_adapter_keys(cfg)
 
         def _indexer(event_iloc):
             return df_sims.loc[event_iloc, cfg.weather_event_indices].to_dict()
@@ -4022,7 +4032,7 @@ class TRITONSWMM_sensitivity_analysis:
             for event_iloc in analysis.df_sims.index:
                 scen = TRITONSWMM_scenario(event_iloc, analysis)
                 # Check if all enabled models completed
-                enabled_models = scen.run.model_types_enabled
+                enabled_models = self.class_table.head_keys(_analysis_iloc)
                 all_models_completed = all(scen.model_run_completed(model_type) for model_type in enabled_models)
                 if not all_models_completed:
                     scens_not_run.append(str(scen.log.logfile.parent))
@@ -4048,7 +4058,7 @@ class TRITONSWMM_sensitivity_analysis:
         for member_id, analysis in self.members.items():
             for event_iloc in analysis.df_sims.index:
                 scen = TRITONSWMM_scenario(event_iloc, analysis)
-                enabled_models = scen.run.model_types_enabled
+                enabled_models = self.class_table.head_keys(member_id)
                 for model_type in enabled_models:
                     if not scen.model_run_completed(model_type):
                         event_id = scen.event_id

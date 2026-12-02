@@ -29,12 +29,16 @@ The event type is the classification of the observed-event index. All events are
 
 ## The config
 
-The ensemble takes a [system](../reference/glossary.md#system) config and an [analysis](../reference/glossary.md#analysis) config. The system config turns on the TRITON, TRITON-SWMM, and SWMM model families.
+The ensemble takes a [system](../reference/glossary.md#system) config and an [analysis](../reference/glossary.md#analysis) config. The analysis config lists the TRITON, TRITON-SWMM, and SWMM model families; the system config carries the system's resolution.
 
 ```yaml
-toggle_triton_model: true
-toggle_tritonswmm_model: true
-toggle_swmm_model: true
+adapter_keys:
+- triton
+- tritonswmm
+- swmm
+```
+
+```yaml
 target_dem_resolution: 3.5
 ```
 

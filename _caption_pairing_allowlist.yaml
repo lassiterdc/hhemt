@@ -655,7 +655,12 @@ unpaired_allowlist:
       change, so the exemption expires on the next change to this renderer.
   - renderer: metadata
     caption: src/hhemt/report_templates/captions/metadata.rst
-    renderer_sha256: 63a375f065a90c5d667c148115ddbb7f145272431a45bffe25171d3e20673f78
+    renderer_sha256: 4afaa45969705895f8a7e0b13d9f4ce4b0b5200ed82bd56558eeb4823701961d
+    justification_2026_12_01_3b3_keyed_rule_grammar: >-
+      Chunk 3b.3 changes one regex in this renderer, _MEMBER_RULE_FAMILIES, so the simulation and process
+      rule names that DR-13 keys by adapter still yield their member id (prepare stays unkeyed). Caption
+      RE-READ IN FULL: it describes provenance, reproduction metadata and the model runs and names no rule
+      grammar, so no change is needed. Digest recorded after the change.
     justification_2026_11_13_1q2_attribute_rename: >-
       Chunk 1q.2 renames the AnalysisPaths attribute sensitivity_datatree_zarr to
       experiment_datatree_zarr. The only hunk in this renderer is the first string of

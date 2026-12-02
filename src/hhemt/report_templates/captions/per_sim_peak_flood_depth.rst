@@ -4,6 +4,8 @@ Peak flood depth, water surface elevation and event hydrology for member **{{ sn
 
 Both map panels are clipped to the watershed polygon supplied as ``system_config.watershed_gis_polygon``, so every cell shown lies inside the polygon and cells outside the polygon are excluded from both the display and the colorbar range. The polygon boundary is drawn on each map and labeled **watershed polygon** in the legend.
 
+Surface-map availability and consolidated summary groups follow each listed adapter's declared peak-depth capability.
+
 **Flood Drivers** carries the event hydrology: the rainfall time series in the upper sub-panel and the boundary-condition water level in the lower one.
 
 **Sources:**

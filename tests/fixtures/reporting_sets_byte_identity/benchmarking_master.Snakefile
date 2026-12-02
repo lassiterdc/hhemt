@@ -106,14 +106,14 @@ rule prepare_member_0_evt_event_index_0:
             2>&1 | tee {log}
         """
 
-rule simulation_member_0_evt_event_index_0:
+rule simulation_tritonswmm_member_0_evt_event_index_0:
     input:
         "_status/b_prepare_member-0_evt-event_index.0_complete.flag",
         "_status/member-0_inputs.json"
     output: "_status/c_run_tritonswmm_member-0_evt-event_index.0_complete.flag"
     retries: 2
     priority: 0
-    log: "{PYTEST_TMP}/test_sensitivity_master_byte_i0/synthetic_test_runs/synth_sensitivity/synth_sensitivity/logs/sims/simulation_member_0_evt_event_index_0.log"
+    log: "{PYTEST_TMP}/test_sensitivity_master_byte_i0/synthetic_test_runs/synth_sensitivity/synth_sensitivity/logs/sims/simulation_tritonswmm_member_0_evt_event_index_0.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
     threads: 2
     resources:
@@ -135,17 +135,17 @@ rule simulation_member_0_evt_event_index_0:
             --member-id 0 \
             --pickup-where-leftoff \
             --flag-output {output} \
-            --rule-name simulation_member_0_evt_event_index_0 \
+            --rule-name simulation_tritonswmm_member_0_evt_event_index_0 \
             --event-id event_index.0 \
             2>&1 | tee {log}
         """
 
-rule process_member_0_evt_event_index_0:
+rule process_tritonswmm_member_0_evt_event_index_0:
     input:
         "_status/c_run_tritonswmm_member-0_evt-event_index.0_complete.flag",
         "_status/member-0_inputs.json"
     output: "_status/d_process_tritonswmm_member-0_evt-event_index.0_complete.flag"
-    log: "{PYTEST_TMP}/test_sensitivity_master_byte_i0/synthetic_test_runs/synth_sensitivity/synth_sensitivity/logs/sims/process_member_0_evt_event_index_0.log"
+    log: "{PYTEST_TMP}/test_sensitivity_master_byte_i0/synthetic_test_runs/synth_sensitivity/synth_sensitivity/logs/sims/process_tritonswmm_member_0_evt_event_index_0.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
     resources:
         slurm_partition="None",
@@ -166,7 +166,7 @@ rule process_member_0_evt_event_index_0:
             \
             --compression-level 5 \
             --flag-output {output} \
-            --rule-name process_member_0_evt_event_index_0 \
+            --rule-name process_tritonswmm_member_0_evt_event_index_0 \
             --member-id 0 \
             --event-id event_index.0 \
             2>&1 | tee {log}
@@ -229,14 +229,14 @@ rule prepare_member_1_evt_event_index_0:
             2>&1 | tee {log}
         """
 
-rule simulation_member_1_evt_event_index_0:
+rule simulation_tritonswmm_member_1_evt_event_index_0:
     input:
         "_status/b_prepare_member-1_evt-event_index.0_complete.flag",
         "_status/member-1_inputs.json"
     output: "_status/c_run_tritonswmm_member-1_evt-event_index.0_complete.flag"
     retries: 2
     priority: 0
-    log: "{PYTEST_TMP}/test_sensitivity_master_byte_i0/synthetic_test_runs/synth_sensitivity/synth_sensitivity/logs/sims/simulation_member_1_evt_event_index_0.log"
+    log: "{PYTEST_TMP}/test_sensitivity_master_byte_i0/synthetic_test_runs/synth_sensitivity/synth_sensitivity/logs/sims/simulation_tritonswmm_member_1_evt_event_index_0.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
     threads: 2
     resources:
@@ -257,17 +257,17 @@ rule simulation_member_1_evt_event_index_0:
             --member-id 1 \
             --pickup-where-leftoff \
             --flag-output {output} \
-            --rule-name simulation_member_1_evt_event_index_0 \
+            --rule-name simulation_tritonswmm_member_1_evt_event_index_0 \
             --event-id event_index.0 \
             2>&1 | tee {log}
         """
 
-rule process_member_1_evt_event_index_0:
+rule process_tritonswmm_member_1_evt_event_index_0:
     input:
         "_status/c_run_tritonswmm_member-1_evt-event_index.0_complete.flag",
         "_status/member-1_inputs.json"
     output: "_status/d_process_tritonswmm_member-1_evt-event_index.0_complete.flag"
-    log: "{PYTEST_TMP}/test_sensitivity_master_byte_i0/synthetic_test_runs/synth_sensitivity/synth_sensitivity/logs/sims/process_member_1_evt_event_index_0.log"
+    log: "{PYTEST_TMP}/test_sensitivity_master_byte_i0/synthetic_test_runs/synth_sensitivity/synth_sensitivity/logs/sims/process_tritonswmm_member_1_evt_event_index_0.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
     resources:
         slurm_partition="None",
@@ -288,7 +288,7 @@ rule process_member_1_evt_event_index_0:
             \
             --compression-level 5 \
             --flag-output {output} \
-            --rule-name process_member_1_evt_event_index_0 \
+            --rule-name process_tritonswmm_member_1_evt_event_index_0 \
             --member-id 1 \
             --event-id event_index.0 \
             2>&1 | tee {log}
@@ -351,14 +351,14 @@ rule prepare_member_2_evt_event_index_0:
             2>&1 | tee {log}
         """
 
-rule simulation_member_2_evt_event_index_0:
+rule simulation_tritonswmm_member_2_evt_event_index_0:
     input:
         "_status/b_prepare_member-2_evt-event_index.0_complete.flag",
         "_status/member-2_inputs.json"
     output: "_status/c_run_tritonswmm_member-2_evt-event_index.0_complete.flag"
     retries: 2
     priority: 0
-    log: "{PYTEST_TMP}/test_sensitivity_master_byte_i0/synthetic_test_runs/synth_sensitivity/synth_sensitivity/logs/sims/simulation_member_2_evt_event_index_0.log"
+    log: "{PYTEST_TMP}/test_sensitivity_master_byte_i0/synthetic_test_runs/synth_sensitivity/synth_sensitivity/logs/sims/simulation_tritonswmm_member_2_evt_event_index_0.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
     threads: 4
     resources:
@@ -380,17 +380,17 @@ rule simulation_member_2_evt_event_index_0:
             --member-id 2 \
             --pickup-where-leftoff \
             --flag-output {output} \
-            --rule-name simulation_member_2_evt_event_index_0 \
+            --rule-name simulation_tritonswmm_member_2_evt_event_index_0 \
             --event-id event_index.0 \
             2>&1 | tee {log}
         """
 
-rule process_member_2_evt_event_index_0:
+rule process_tritonswmm_member_2_evt_event_index_0:
     input:
         "_status/c_run_tritonswmm_member-2_evt-event_index.0_complete.flag",
         "_status/member-2_inputs.json"
     output: "_status/d_process_tritonswmm_member-2_evt-event_index.0_complete.flag"
-    log: "{PYTEST_TMP}/test_sensitivity_master_byte_i0/synthetic_test_runs/synth_sensitivity/synth_sensitivity/logs/sims/process_member_2_evt_event_index_0.log"
+    log: "{PYTEST_TMP}/test_sensitivity_master_byte_i0/synthetic_test_runs/synth_sensitivity/synth_sensitivity/logs/sims/process_tritonswmm_member_2_evt_event_index_0.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
     resources:
         slurm_partition="None",
@@ -411,7 +411,7 @@ rule process_member_2_evt_event_index_0:
             \
             --compression-level 5 \
             --flag-output {output} \
-            --rule-name process_member_2_evt_event_index_0 \
+            --rule-name process_tritonswmm_member_2_evt_event_index_0 \
             --member-id 2 \
             --event-id event_index.0 \
             2>&1 | tee {log}
@@ -474,14 +474,14 @@ rule prepare_member_3_evt_event_index_0:
             2>&1 | tee {log}
         """
 
-rule simulation_member_3_evt_event_index_0:
+rule simulation_tritonswmm_member_3_evt_event_index_0:
     input:
         "_status/b_prepare_member-3_evt-event_index.0_complete.flag",
         "_status/member-3_inputs.json"
     output: "_status/c_run_tritonswmm_member-3_evt-event_index.0_complete.flag"
     retries: 2
     priority: 0
-    log: "{PYTEST_TMP}/test_sensitivity_master_byte_i0/synthetic_test_runs/synth_sensitivity/synth_sensitivity/logs/sims/simulation_member_3_evt_event_index_0.log"
+    log: "{PYTEST_TMP}/test_sensitivity_master_byte_i0/synthetic_test_runs/synth_sensitivity/synth_sensitivity/logs/sims/simulation_tritonswmm_member_3_evt_event_index_0.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
     threads: 1
     resources:
@@ -502,17 +502,17 @@ rule simulation_member_3_evt_event_index_0:
             --member-id 3 \
             --pickup-where-leftoff \
             --flag-output {output} \
-            --rule-name simulation_member_3_evt_event_index_0 \
+            --rule-name simulation_tritonswmm_member_3_evt_event_index_0 \
             --event-id event_index.0 \
             2>&1 | tee {log}
         """
 
-rule process_member_3_evt_event_index_0:
+rule process_tritonswmm_member_3_evt_event_index_0:
     input:
         "_status/c_run_tritonswmm_member-3_evt-event_index.0_complete.flag",
         "_status/member-3_inputs.json"
     output: "_status/d_process_tritonswmm_member-3_evt-event_index.0_complete.flag"
-    log: "{PYTEST_TMP}/test_sensitivity_master_byte_i0/synthetic_test_runs/synth_sensitivity/synth_sensitivity/logs/sims/process_member_3_evt_event_index_0.log"
+    log: "{PYTEST_TMP}/test_sensitivity_master_byte_i0/synthetic_test_runs/synth_sensitivity/synth_sensitivity/logs/sims/process_tritonswmm_member_3_evt_event_index_0.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
     resources:
         slurm_partition="None",
@@ -533,7 +533,7 @@ rule process_member_3_evt_event_index_0:
             \
             --compression-level 5 \
             --flag-output {output} \
-            --rule-name process_member_3_evt_event_index_0 \
+            --rule-name process_tritonswmm_member_3_evt_event_index_0 \
             --member-id 3 \
             --event-id event_index.0 \
             2>&1 | tee {log}

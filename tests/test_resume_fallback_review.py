@@ -32,6 +32,7 @@ from typing import TYPE_CHECKING, cast
 import pytest
 
 import hhemt
+from hhemt.adapters import registry
 from hhemt.run_simulation import ExchangeReplayFallback, TRITONSWMM_run, return_the_reporting_step_from_a_cfg
 
 if TYPE_CHECKING:
@@ -173,7 +174,7 @@ def _tree_bytes(root: Path) -> dict[str, bytes]:
 
 def _picked_step(run: TRITONSWMM_run) -> int | None:
     """The reporting step the resume picker would launch at next, or None when it would start fresh."""
-    cfg = run._retrieve_hotstart_file_for_incomplete_triton_or_tritonswmm_simulation("tritonswmm")
+    cfg = registry.get("tritonswmm").retrieve_hotstart_cfg(run)
     return None if cfg is None else return_the_reporting_step_from_a_cfg(cfg)
 
 

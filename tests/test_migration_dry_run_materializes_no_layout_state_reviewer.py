@@ -95,9 +95,6 @@ def _system_yaml(tmp_path: Path, system_directory: Path) -> Path:
         "toggle_use_swmm_for_hydrology": False,
         "toggle_use_constant_mannings": True,
         "constant_mannings": 0.03,
-        "toggle_triton_model": False,
-        "toggle_tritonswmm_model": True,
-        "toggle_swmm_model": False,
         "target_dem_resolution": 3.5,
     }
     dst = tmp_path / "system_config.yaml"

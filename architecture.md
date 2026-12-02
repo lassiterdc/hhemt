@@ -74,11 +74,13 @@ Three model types can run concurrently within a single analysis:
 | `tritonswmm` | Coupled 2D surface + 1D drainage |
 | `swmm` | Standalone EPA SWMM |
 
-Enable via `system_config.yaml`:
+Enable by listing the keys in the analysis config's `adapter_keys` (layout 35, ADR-4). The
+system config names no model selection.
 ```yaml
-toggle_triton_model: true
-toggle_tritonswmm_model: true
-toggle_swmm_model: true
+adapter_keys:
+- triton
+- tritonswmm
+- swmm
 ```
 
 Each model has its own compilation, Snakemake rules (`run_triton`, `run_tritonswmm`, `run_swmm`), and output directories (`out_triton/`, `out_tritonswmm/`, `out_swmm/`). Build directories: `build_tritonswmm_cpu/`, `build_triton_gpu/`, `swmm_build/`, etc.

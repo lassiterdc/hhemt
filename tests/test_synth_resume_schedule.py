@@ -28,6 +28,7 @@ import types
 import pytest
 from pydantic import ValidationError
 
+from hhemt.adapters import registry
 from hhemt.config.analysis import analysis_config
 from hhemt.exceptions import ConfigurationError
 from hhemt.run_simulation import TRITONSWMM_run
@@ -358,7 +359,6 @@ def test_prune_forces_picker_to_scheduled_step_despite_overshoot(tmp_path):
     Pre-KR-a the picker returns schedule[k] + M; after the prune it returns exactly
     schedule[k]. This is the whole hard requirement in one assertion."""
     from hhemt.run_simulation import (
-        TRITONSWMM_run,
         return_the_reporting_step_from_a_cfg,
     )
 
@@ -378,17 +378,13 @@ def test_prune_forces_picker_to_scheduled_step_despite_overshoot(tmp_path):
     assert fake_self._scenario.scen_paths.out_triton == out_dir
 
     # Pre-fix behaviour: the picker takes the HIGHEST complete cfg -> the overshoot.
-    picked_before = TRITONSWMM_run._retrieve_hotstart_file_for_incomplete_triton_or_tritonswmm_simulation(
-        fake_self, model_type="triton"
-    )
+    picked_before = registry.get("triton").retrieve_hotstart_cfg(fake_self)
     assert return_the_reporting_step_from_a_cfg(picked_before) == target_step + overshoot
 
-    n_removed = TRITONSWMM_run.prune_hotstart_cfgs_above_step(fake_self, "triton", target_step=target_step)
+    n_removed = registry.get("triton").prune_hotstart_cfgs_above_step(fake_self, target_step=target_step)
     assert n_removed == overshoot
 
-    picked_after = TRITONSWMM_run._retrieve_hotstart_file_for_incomplete_triton_or_tritonswmm_simulation(
-        fake_self, model_type="triton"
-    )
+    picked_after = registry.get("triton").retrieve_hotstart_cfg(fake_self)
     assert return_the_reporting_step_from_a_cfg(picked_after) == target_step
 
 
@@ -397,7 +393,6 @@ def test_prune_deletes_only_the_top_preserving_contiguity_from_one(tmp_path):
     len(cfgs) == max(step), which holds only while numbering stays contiguous from 1.
     A prune that removed interior files would silently push every later kill late, so
     pin that the prune removes a strict SUFFIX."""
-    from hhemt.run_simulation import TRITONSWMM_run
 
     cfg_dir = _real_cfg_dir(tmp_path, 9)
     analysis_dir = tmp_path / "analysis"
@@ -418,7 +413,7 @@ def test_prune_deletes_only_the_top_preserving_contiguity_from_one(tmp_path):
     before = read_du_sentinel(_du)
     assert before is not None, "precondition: the scenario-scope sentinel was materialised"
 
-    TRITONSWMM_run.prune_hotstart_cfgs_above_step(fake_self, "triton", target_step=4)
+    registry.get("triton").prune_hotstart_cfgs_above_step(fake_self, target_step=4)
 
     steps = _steps_on_disk(cfg_dir)
     assert steps == [1, 2, 3, 4]
@@ -441,12 +436,16 @@ def test_prune_deletes_only_the_top_preserving_contiguity_from_one(tmp_path):
 def test_prune_is_a_noop_on_a_fresh_attempt_with_no_cfg_dir(tmp_path):
     """Attempt 0 has no cfg dir. The helper must return 0 rather than raise — this
     no-op is what disambiguates attempt 0 from attempt 1 (both read n_resumes == 0)."""
-    from hhemt.run_simulation import TRITONSWMM_run
 
     analysis_dir = tmp_path / "analysis"
     analysis_dir.mkdir()
     fake_self = types.SimpleNamespace(
-        _hotstart_cfg_dir=lambda mt: tmp_path / "does_not_exist",
+        _scenario=types.SimpleNamespace(
+            scen_paths=types.SimpleNamespace(
+                out_triton=tmp_path / "does_not_exist",
+                sim_folder=tmp_path / "does_not_exist",
+            )
+        ),
         _analysis=types.SimpleNamespace(analysis_paths=types.SimpleNamespace(analysis_dir=analysis_dir)),
     )
-    assert TRITONSWMM_run.prune_hotstart_cfgs_above_step(fake_self, "triton", target_step=2) == 0
+    assert registry.get("triton").prune_hotstart_cfgs_above_step(fake_self, target_step=2) == 0

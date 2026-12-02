@@ -7,8 +7,8 @@ List the outfalls of the SWMM model that drain to open water, where the water ca
 ## Prerequisites
 
 - A working [installation](installation.md).
-- A system with `toggle_tritonswmm_model` on and a [runnable SWMM model](using-a-runnable-swmm-model.md) as `SWMM_model`.
-- A native TRITON build that reads the cfg keys of the representation that you choose, as step 3 names. A container run is refused, because no container image carries the keys.
+- An analysis that lists `tritonswmm` and a [runnable SWMM model](using-a-runnable-swmm-model.md) as `SWMM_model`.
+- A TRITON build that reads the cfg keys of the representation that you choose, as step 3 names. A native build is checked by the content of its `src/config_utils.h`. A container run passes only when the image's TRITON commit equals `TRITONSWMM_branch_key` and is listed in `SWMM_DRIVEN_OUTFALLS_CONTAINER_SHAS` (`driven_stage`); any other container run is refused.
 
 ## Key references
 

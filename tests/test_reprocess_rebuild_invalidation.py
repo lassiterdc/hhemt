@@ -194,16 +194,11 @@ def test_reprocess_generator_emits_rebuild_after_invalidation(synth_sensitivity_
     status_dir = analysis_dir / "_status"
     status_dir.mkdir(parents=True, exist_ok=True)
 
-    # The sensitivity master generator derives a single model_type from the
-    # system toggles (it forbids multi-model sensitivity). Mirror that.
-    enabled_models: list[str] = []
-    cfg_system = builder.system.cfg_system
-    if cfg_system.toggle_triton_model:
-        enabled_models.append("triton")
-    if cfg_system.toggle_tritonswmm_model:
-        enabled_models.append("tritonswmm")
-    if cfg_system.toggle_swmm_model:
-        enabled_models.append("swmm")
+    # The sensitivity master generator derives a single model_type from the system's
+    # adapter list, through the one reader (it forbids multi-model sensitivity). Mirror that.
+    from hhemt.config.analysis import system_adapter_keys
+
+    enabled_models = list(system_adapter_keys(builder.system))
     assert len(enabled_models) == 1, f"sensitivity fixture must enable exactly one model; got {enabled_models!r}"
     model_type = enabled_models[0]
 
@@ -245,7 +240,7 @@ def test_reprocess_generator_emits_rebuild_after_invalidation(synth_sensitivity_
     for member_str, event_id in member_event_pairs:
         member_rule = member_str.replace(".", "_").replace("-", "_")
         event_rule = event_id.replace(".", "_").replace("-", "_")
-        rule_name = f"process_member_{member_rule}_evt_{event_rule}"
+        rule_name = f"process_tritonswmm_member_{member_rule}_evt_{event_rule}"
         assert f"rule {rule_name}:" in content, f"expected reprocess rebuild rule '{rule_name}' in generated content"
 
     # Each per-member consolidate routes its input through the d_process flag the
