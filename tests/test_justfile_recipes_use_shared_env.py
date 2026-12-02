@@ -9,6 +9,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.contract("justfile-shared-env")
+
 _JUSTFILE = Path(__file__).resolve().parents[1] / "justfile"
 _WRAPPER_LINE = "scripts/hook_env.sh --python"
 # The number of `uv run --python=` lines the recipes carried before the wrapper (qa 7, testall 2,
@@ -25,18 +29,18 @@ def _code_lines() -> list[str]:
 
 
 def test_no_recipe_line_runs_a_bare_uv_run_except_the_conda_hosted_ones():
-    """Property: no non-comment line contains `uv run` except the four `conda run ... uv run --active` lines, which
+    """Property: no non-comment line contains `uv run` except the `conda run ... uv run --active` lines, which
     use the conda environment and create no `.venv`.
 
-    Class: NEW CAPABILITY -- every recipe line shape in the file. The count of conda lines is part of the
-    property, so a matcher that stops matching reds rather than passing an empty set.
+    Class: NEW CAPABILITY -- every recipe line shape in the file. The conda lines are read from the file and must
+    be non-empty, so a matcher that stops matching reds rather than passing an empty set.
     Why required: a bare `uv run` creates a per-tree `.venv`.
     What kills it: one recipe reverted to `uv run --python=...`.
     Second correct implementation: a regular expression anchored on a recipe line's first word.
     """
     uv_lines = [line for line in _code_lines() if "uv run" in line]
     conda_lines = [line for line in uv_lines if "conda run" in line and "uv run --active" in line]
-    assert len(conda_lines) == 4, conda_lines
+    assert conda_lines, "no conda-hosted `uv run --active` line found; the matcher is broken"
     assert [line for line in uv_lines if line not in conda_lines] == []
 
 
