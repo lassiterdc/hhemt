@@ -76,6 +76,12 @@ jobs:
     - uses: actions/checkout@v4
       with:
         ref: ${{ github.workflow_sha }}
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - uses: astral-sh/setup-uv@v6
+    - name: Install project with test and docs extras from lock
+      run: uv sync --locked --extra test --extra docs
     - uses: actions/download-artifact@v6
       with:
         pattern: run-*
@@ -85,4 +91,4 @@ jobs:
         RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         RUNS: ${{ inputs.runs || 10 }}
       run: |
-        python scripts/ci/compare_verdicts.py --artifacts rerun-artifacts --expected-runs "$RUNS" --evidence "$RUN_URL"
+        uv run --no-sync python scripts/ci/compare_verdicts.py --artifacts rerun-artifacts --expected-runs "$RUNS" --evidence "$RUN_URL"

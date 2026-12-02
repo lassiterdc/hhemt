@@ -148,7 +148,7 @@ Then commit both files to version control to track environment changes over time
 
 ## Best Practices
 
-1. **Provision from the spec, not the lock:** use `environment.yaml` (plus the two `--no-deps` post-create steps) everywhere — local, HPC, CI, and Docker. `environment-lock.yaml` is an *inspection snapshot* of a known-good env, NOT a portable lockfile: it is single-platform, and creating from it still runs its `pip:` block. For genuine bit-level cross-machine reproducibility, generate a multi-platform `conda-lock.yml`.
+1. **Local and HPC provisioning:** use `environment.yaml` (plus the two `--no-deps` post-create steps) for laptop, cluster and Docker environments. `environment-lock.yaml` is an *inspection snapshot* of a known-good env, NOT a portable lockfile: it is single-platform, and creating from it still runs its `pip:` block. CI's D and H gates use `uv.lock` for Python packages instead, as described below.
 2. **Track Versions:** Commit lock files to git to track when dependencies changed
 3. **Test After Updates:** Test your code after updating the environment
 4. **Document Changes:** When updating, add a note about what changed and why
@@ -156,20 +156,32 @@ Then commit both files to version control to track environment changes over time
 
 ## For CI/CD Pipelines
 
-In your CI/CD configuration, provision from `environment.yaml` (never the lock) and apply the two `--no-deps` steps:
+The D gate (`test.yml`), memory-budget job and determinism rerun use
+`astral-sh/setup-uv` and `uv sync --locked --extra test --extra docs`, then run
+their Python tools through `uv run --no-sync`. The docs extra is required for
+test collection. The only unlocked install is the dispatch-only diagnostic arm
+with a non-empty `constraints` input: it creates a fresh environment and installs
+the subject with `uv pip install -e ".[test,docs]" --constraint "$CONSTRAINTS"`.
+
+The H gate (`compile-tests.yml`) provisions only Python and native build tools
+from `environment-toolchain.yaml`, then installs its Python graph from the same
+`uv.lock` into the active conda environment. Neither `environment.yaml` nor
+`environment-lock.yaml` provisions D or H; their local/cluster consistency guard
+remains in place. Only the developer regenerates `uv.lock`; dependency changes
+without a matching lock update fail `uv sync --locked`.
 
 ```yaml
-# Example GitHub Actions
-- name: Create conda environment
+- name: Create toolchain environment
   uses: conda-incubator/setup-miniconda@v3
   with:
-    environment-file: environment.yaml
+    activate-environment: hhemt
+    environment-file: environment-toolchain.yaml
     auto-activate-base: false
-
-- name: Install swmmio + project (both --no-deps)
-  run: |
-    pip install --no-deps "swmm-toolkit==0.15.5" "pyswmm==2.1.0" "swmmio==0.8.2"
-    pip install -e . --no-deps
+    conda-remove-defaults: "true"
+- uses: astral-sh/setup-uv@v6
+- name: Install locked Python graph into the active environment
+  shell: bash -el {0}
+  run: uv sync --locked --active --extra test
 ```
 
 Or for Docker:
