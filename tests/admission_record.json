@@ -27,6 +27,7 @@
     "tests/test_experiments_from_doi.py::test_from_doi_no_main_entity_fails_closed",
     "tests/test_from_scratch_honesty.py::test_share_scratch_root_returns_to_slug_root_and_rearms_the_wipe",
     "tests/test_log_concurrency.py::test_rollups_compute_on_read_and_are_not_persisted",
+    "tests/test_model_selection_end_to_end_rivanna.py::test_model_selection_procedure_end_to_end",
     "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_cfg_output_folders",
     "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_logs_directory",
     "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_paths_created",
@@ -39,6 +40,10 @@
     "tests/test_native_gpu_link_rivanna.py::test_the_rendered_a100_script_builds_triton_exe",
     "tests/test_publish_deposit_paths.py::test_a_synth_tier_emit_names_declared_sources_relative_and_its_configs_leak_nothing[rendered_synth_multi_sim]",
     "tests/test_publish_deposit_paths.py::test_a_synth_tier_emit_names_declared_sources_relative_and_its_configs_leak_nothing[rendered_synth_sensitivity]",
+    "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[coupling]",
+    "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[outfalls]",
+    "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[role-text]",
+    "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[surface]",
     "tests/test_source_side_registry_sourced_labels.py::test_multisim_per_sim_page_labels_use_the_label_map",
     "tests/test_source_side_registry_sourced_labels.py::test_sensitivity_master_per_sim_labels_use_the_label_map",
     "tests/test_swmm_output_parser_refactoring.py::TestPerformance::test_retrieve_swmm_outputs_baseline",
@@ -214,5 +219,5 @@
     "tests/test_workflow_single_job_wait.py::test_wait_watchdog_uses_configured_backstop_over_walltime_derivation"
   ],
   "simulation_listed": 196,
-  "unmarked_tests": 14130
+  "unmarked_tests": 14509
 }
