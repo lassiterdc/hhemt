@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:e050212550b384c628f525b70a6b33af58a2328f56e31177eaf6eee013ed1bb2",
+  "pageVersion": "sha256:4379757370cefbc5bf37f79bc6ad919824d6dbc4d842d83d9220b345da47ee6d",
   "claims": [
     {
       "id": "claim_b62f25e8b0cd45a69b020f9fec04cf83",
       "statement": "Analysis consolidation derives crate descriptors from emitted variables and attributes, embeds the core in the DataTree, and writes the full sidecar after the summary store.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/processing_analysis.py#L650-L687",
+          "resource": "repo://src/hhemt/processing_analysis.py#L698-L735",
           "version": "repo-lines-v1:sha256:5530d54cb85b474c2f1990f1418bef2f60e68facd3452645942f10960cc19db0:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA1MWVjNzUzZjMxN2VmZGZjMDlkY2QxNGRmNzdiMDk0Zjc2MTU0ZTk3ZWI0NWMyZjAxYzgyOGE3M2FjNmNiNmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4YzFiYjQxYWUzZGJkNGVhYjk0NTQ3OWQwMjMzMzVkYWY0ZWMxZGM4ZjhiYTgzNmYwM2FmMDU4OTkyM2EwNTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU4NGRkMTk3OGQ5OWY5OWFiNGQ4OTdkMmU4YWRhM2UzMzMyNTQxNjY5NDE4NDRkODQ4M2Y1ZjAyYWRiZmRiNTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZkMTcxYTYxYzFlNDE4MTcwNmE5ZmFiOWUwYTE0M2YwNDAzYzdlOTY2N2RmOGMxNTVhYTA4NTQ3NGVkYzkzNmEifQ"
         }
       ]
@@ -99,10 +99,62 @@
           "version": "repo-lines-v1:sha256:216f054b40a19c797682558c69f853963168c5af6a9ba8417ca2d7e11c1d9ada:eyJzZWxlY3RlZExpbmVDb3VudCI6NTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4NzUxOTlmMGUxMzIxOWJhZWRmZTRjZjUxMjE2NWQ0MGY4MDE5ZTY0NGRjYzczMTIzOGYzMzM0YWQ0ZWM4MzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1YjkzMjQyMzNjOWI2NDY5NTEyZGM1MDIzOWU1ODVjYzc0ZTM2MTE0NzFhYzRjOTI4NGU1NjA1NDFjZmNlOWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAyN2JiMTE1YzU4OWE0N2IzYThmNTczYjYyY2Y5OWVkNjFiODVkMGFiMjI0MzlhOGMwYTdjMTg2YzM4MTQ1YmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY1ZTRlOGU4MDQzNWRhNGVhZWMxODRiYTNlNDE1YjY4NjFhM2FiZmJhMzI1NDVmYTI1YjVlNjE4OGE1NDZlMDIifQ"
         }
       ]
+    },
+    {
+      "id": "claim_c480fcf906ef43de99c0aae89fdc22ba",
+      "statement": "Per-run activity IDs incorporate the event index and enabled adapter key, not the storage family, and use the full configured member analysis ID for an experiment member or an empty member segment for a regular analysis.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/analysis.py#L2410-L2421",
+          "version": "repo-lines-v1:sha256:4c2c7753872c174616234e8b5d21b273afdd69a1b29d5b5d583e56ad82400f4d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmMDJhY2Y2M2E4ZDI2ZjA1MDNlMWNjNThmZmQxOWRjZWVhYzZiNThmOTM5N2FiNGZmYWUzYjc0YzQxZTY2Y2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE4MTA3MmU3ZjExMGZmMjA4Y2I1MDcwZjFkNjZlNDBiMTUzNTFkZWIyZTMxNTRlZDFhNmUwNzRmZjM4ZTBiMTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRlMDY4MmYyMTRlYzJjZWRmZWEyODIyZjNiODBjZjgxZDJhM2NlYTMyYmM5OTUxMjBlN2ViYWI5Y2UxM2MxYjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZhODczYjExMGQzNDU1MTRkMDcxYWM5MDVmOWQ4MmMzYjljNzdjYTEwYWY3MzA1ZTI3ODIzMTlmYmZkMmUwZjEifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/provenance.py#L1030-L1045",
+          "version": "repo-lines-v1:sha256:0d94980778818b0b7ffa42636d7286f51e0e183f141c5a549985fb815a7feb7a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIxYWQ1NTJmY2Y4NTJhYmNlZTk3MDMzNGE5ZGYyMDM2YzllZWEzNmM3YzA4MjZiOGQ0YzU3NzliYTc1OWU1MTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxY2E3YWJiNzg3Mzc2NTY1ODQxNzRlNjcyMGIwYjk1MGU3NmU0ZDlkNjJlMjdhODJiYWNkY2I4NGViNTZkYTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI3NTdlZWFkYmYzZDY2N2Y3YWM1MmUwZTU5NjNiNDk4NWYzZTk0ZTE1YjAzNmRlNzIxY2IyOTZiZWRhYzM0M2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkNmJiYjZlMGJkYmM5MDUzZmUwMGI1ZjEwNGM2YWU0YjJiN2ViNGZiNDQ2YjdmYzA2NTc5YzQyNGIxODgyNGYifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/provenance.py#L884-L905",
+          "version": "repo-lines-v1:sha256:1722fc1dda70ce7f22d6423ddf24cabb5cabcae933e262a3401259b277ac2dcc:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgxZGQ3OTgxN2JjMjQyNjE4MzVmYmE5YmFjMTQ0MjAxZTJiOTU5YWU5NzBmMDhmZmFiOTYwZGRjMmRlYmU5N2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQwYmMyNDZkM2RlMjMzMGE3NWU1NTAyYmU3OGJmNjQxZTFlYWFkYWZmMGY2OGE0ZGM0MzI0Y2QyYWY1YWQwOTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlhODJlYmU5ZWQ0MDdjM2E2YmE0YjAwMzQyOTJiYWE1MmMxMWNlNWFlMjg2MTA3NDAyZGU0NzkyZWVlY2FjZmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBjMGE4ZjU0ODlhMDBhZjU0M2QzN2FkMWNmOGE4YTdlNzJmMzBhZTE0OGEwODA5ZDY1Mjg5MzM4ZjU1ZTE0ZWYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d5b8988fb95c46d2bd2acb1651fa8587",
+      "statement": "After a scenario directory has been cleared, provenance recovers its output names from the retained scenario record's processing log.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/provenance.py#L908-L927",
+          "version": "repo-lines-v1:sha256:6296eb96753c559935c50ce27f9dd1ee8648b90ad2eb625cfc633712822097f1:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNkNjlkOThjZWEyNDA1ZWRhNDk5OWE1MWRlM2NmMWFkYThjYTYxY2FhNjBiNjk0MzRmOWYyODYxM2FhNjVmOTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcyMTQ1ZThkYjAyMDA1NGM0MWEzYTdlYWU1OGJjZThkZTMzNjc3MjNiMDllZTYxZDI4YTY4MWMzYTgxYmUzMTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiMmViNjcwYzcyZDQ4ZDk5ZmVlNDRjMzc2MmM5NjM0OWE4MzUzYjdmZjYzZGMxMTMxMGJhNGFjYTE5MjhmNWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRkZDllNTI1MTY4MDFkOTQwNzNkNjJmMjg1OWY5MGVjOTNjYzZlOWMzNzgwNjA2NTEwODQzNTJjN2E5ZmU4NWUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_081f9985efc541a5a20e89b016cb3eb2",
+      "statement": "The software citation uses the Zenodo concept DOI; the release DOI table distinguishes version DOIs used to pin exact toolkit releases.",
+      "evidence": [
+        {
+          "resource": "repo://CITATION.cff#L9-L20",
+          "version": "repo-lines-v1:sha256:97b1b6448eec7f15a86f960d0e2d7869c1705aa3d99df1123ef4784568c815d7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI3OWU3ZTZkZjNiYTU4MDVkNDJlYWJhYWVmNDgwYzU0NDc5OTZlMWJkOWM3MTExNTQ1ZmJjNDI4OGY0YjFiMGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJiZWFlYWExYTJmYzFiYjE1NTI5Nzk3ODM4OTkzNzYyMGMyNTM3ZGMyYmM1NWQ0ZjY3ZTBhMDY1OGU1NTQwMTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFjMDcwNjk1OTE0NGM5YjMzNGJkOGZiMTI1NjczMGU0NTAyMzY2MWEwYzU4Yjk1Y2IxZDQzMWI4MDgzNTdhMGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ3MGQ0YmY0Y2I5YmM5OThjOTlmNmM2YjNlZDFjMGIxNGEyOGM1MjQ5YjRlZmI4NDIyZjhlYzFhYjgwMjA0ZTIifQ"
+        },
+        {
+          "resource": "repo://docs/index.md#L91-L96",
+          "version": "repo-lines-v1:sha256:ca5fd1091700dec466e4158efa8608310ab4339b272bd98b891b99cbde928fbb:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzkwMjdhM2QzMTJhNTE5NmM1ZjAzMTI1Njg2N2U2MjBkNjBiNDhiYzJmZjg5MGQxMGJjMzAyYzdlZmIxNmE1YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTQ3NDI4ZmViMDA1OWE5YzM4ZTQ2ZDFjN2I2NjYxMmQ4NGM5NDUwM2UwNzkxZWEzZmQyYmU2ZWQ4ZTJiYTRlNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjFlMjFiZDE1ZmQyNmIyZTIxM2U2NmU4MTM1YTE4Y2RkYmJjZWU0Yzc0ZmI2ZGQ2MzUzMTI5ZWQxZDEzNWUzNiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_913d220072bf4111a4608b1c7dddb9f5",
+      "statement": "An ingest SHA-256 checks bundle bytes without authenticating the deposit; the lightweight Zenodo sandbox round trip checks deposited and fetched ZIP bytes without running a simulation.",
+      "evidence": [
+        {
+          "resource": "repo://docs/how-to/doi-roundtrip-e2e.md#L107-L110",
+          "version": "repo-lines-v1:sha256:ce56abcc2eddfdf268a754ba75cfdf94e802937706976bc3d2bde3560d7383cf:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTM5NzBmMzMyYTE4OTk2MDgyMTNmMDNkMzk1ZTlmOWIyODZjOTZmMGM0ODAzZmY1NDNkY2RhNTQ2NGU3YTAzNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWIyZThhMmViYmVjZmY0MmIzNTJmN2E3YzdjNWZjZmY0N2I3MWFkZDE4OTM1M2MwMDcyNTkwNTAwNThiY2RiZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzAyNTg0YzUyZGY5NGI3NmY2YzRjOThjYzQ0M2Q0MDgzNWJiYmFjOWYxZDAwZTZkOTQyOGE3NjRkYzE4M2U0NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-20T07:08:41.116Z"
+    "at": "2026-12-02T16:34:19.743Z"
   }
 }

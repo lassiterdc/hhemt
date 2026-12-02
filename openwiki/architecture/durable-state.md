@@ -5,7 +5,7 @@ description: Distinguishes persisted logs, dependency flags, worker markers, orc
 tags: [state, recovery, orchestration, slurm]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T07:08:41.116Z
+    at: 2026-12-02T16:34:19.743Z
 sources:
   - id: openwiki-source-b6387de1609803d932d36116
     resource: repo://src/hhemt/log.py
@@ -19,7 +19,7 @@ sources:
     resource: repo://src/hhemt/status_flags.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-11-20T07:08:41.116Z" }
+generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
 ---
 
 # Durable status, liveness, and recovery
@@ -33,6 +33,7 @@ generated: { by: "omp", at: "2026-11-20T07:08:41.116Z" }
 | `*.flag.json` | Which rule and context produced a flag? |
 | `_queued`, `_submitted`, `_completed`, `_failed` | Where is a scheduler-backed worker in its handoff? |
 | `_status/_orchestrator/*.json` | Is an orchestration driver protecting this analysis? |
+| `attempt_lock_{adapter_key}.json` in the simulation folder | Which SLURM job holds this scenario's solver attempt for this adapter? |
 | Scenario/member records | What remains authoritative after directories are removed? |
 
 These are not interchangeable completion proofs. In particular, a successful process exit does not replace model-specific completion checking.
@@ -47,7 +48,13 @@ These are not interchangeable completion proofs. In particular, a successful pro
 
 With `SLURM_JOB_ID` present, the simulation runner writes `_submitted/{rule_token}.json`, then removes the corresponding `_queued` marker. It clears an earlier failed marker when starting a new attempt. Local execution without a SLURM job identity does not take this marker path; container versus native execution does not change that identity gate. Container execution skips the native compilation-state precondition because its binary comes from the image.
 
-The runner records `simulation_completed` from `model_run_completed(model_type)` and checks that predicate again before returning success. Explicit failure paths write `_failed` before returning. Its `finally` writes `_completed` only when neither terminal marker exists, then removes `_submitted`. `--defer-terminal-markers` leaves terminal publication and submitted cleanup to an enclosing owner. Hard termination can bypass `finally`, leaving evidence for the next reconciliation rather than proving a live worker indefinitely.
+The runner records `simulation_completed` from `model_run_completed(model_type)` and checks that predicate again before returning success. Ordinary failure paths write `_failed`; absent either terminal marker, `finally` writes `_completed` before removing `_submitted`. An attempt-lock refusal publishes neither terminal marker. `--defer-terminal-markers` leaves completion publication and submitted cleanup to the enclosing owner; explicit simulation failures still write `_failed`. Hard termination can bypass `finally`, leaving evidence for the next reconciliation rather than proving a live worker indefinitely.
+
+## Attempt exclusion is scoped to one adapter
+
+Before pruning outputs or preparing the launch command, a SLURM runner checks `attempt_lock_{adapter_key}.json` in the simulation folder. Adapters sharing that folder do not cancel one another through this guard. If a different job still holds the record, the runner checks `squeue` then `sacct`; a job the scheduler no longer knows about or reports as terminal does not block. For a nonterminal or unreadable scheduler state, the runner issues `scancel` and polls for up to 180 seconds. `NODE_FAIL` and `COMPLETING` are not terminal for this purpose. If the holder does not clear, the runner refuses the launch without replacing the record or publishing a terminal marker for that rule.
+
+Acquisition publishes the new record by atomic replacement. On normal Python unwinding, release removes only the record that still names the releasing job, independently of deferred terminal markers. Local runs without `SLURM_JOB_ID` skip this guard. The attempt record is distinct from queued/submitted markers and from the analysis-wide driver claim.
 
 ## Liveness is not absence
 

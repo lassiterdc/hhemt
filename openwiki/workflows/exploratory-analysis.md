@@ -5,7 +5,7 @@ description: In-process exploratory calculations, exact and magnitude comparison
 tags: [eda, sensitivity, validation, reproducibility, reporting]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T07:08:41.116Z
+    at: 2026-12-02T16:34:19.743Z
 sources:
   - id: openwiki-source-16a7e9a20df016cd4209c0dc
     resource: repo://docs/how-to/running-eda.md
@@ -25,7 +25,7 @@ sources:
     resource: repo://src/hhemt/eda/cross_sim_identity.py
   - id: openwiki-source-8d801180266bd00dab7027f9
     resource: repo://src/hhemt/eda/raw_byte_identity.py
-generated: { by: "omp", at: "2026-11-20T07:08:41.116Z" }
+generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
 ---
 
 # EDA and sensitivity verification
@@ -73,9 +73,11 @@ Summary checks read through each member's combined-output retrieval, which can r
 
 `check_raw_byte_identity` compares the passed primary's **own** configurations against minimum-device references within CPU/GPU device classes. It applies on either a clean or resume primary. Clean-versus-resume between separate primaries belongs on the combined-experiment intercomparison surface, not a fabricated pair inside a single-arm primary.
 
+For each member, the check selects an enabled adapter that writes TRITON rasters, preferring a coupled adapter if present. It looks for the first nonempty `out_{adapter}/{raw_output_type}` directory under that member's simulations. A member without a raster-writing adapter or retained rasters does not contribute. If no comparison data remain, or if a device class mixes grid shapes, the verdict is degraded. Keep raw outputs for this check; use the `dem_resolution` reporting set to compare different grid resolutions.
+
 The reusable raw TRITON kernel enumerates H/MH/QX/QY rasters, decodes them using index coordinates, and applies exact comparison per shared reporting timestep. Timesteps present in only one endpoint are outside that kernel's comparison. A verdict does not attest every file under a run directory: ghost-ring/checkpoint side files are not the raster denominator.
 
-The SWMM helper compares parsed node/link datasets and separately compares `hydraulics.out` bytes with `shallow=False`; report text is not byte-compared because it contains run-date headers. Parse errors are disclosed as data rather than silently treated as equality. Raw identity reports `raw_rasters` and float64 epsilon; degraded data fails its verdict rather than inventing success.
+The standalone SWMM helper compares shared variables in parsed node/link datasets and separately compares `hydraulics.out` bytes with `shallow=False`; report text is not byte-compared because it contains run-date headers. Parse errors are disclosed as data rather than silently treated as equality. The EDA raw identity producer does not call this helper: its verdict covers only rasters, reports `raw_rasters` and float64 epsilon, and fails when degraded.
 
 ## Rank, resume, and hardware magnitude
 

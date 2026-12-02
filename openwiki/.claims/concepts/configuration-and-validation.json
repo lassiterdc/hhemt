@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:0cda0c67a75adc5cd0decaae0810d30e4510dd7c1ca11501a698cf1b6d2db837",
+  "pageVersion": "sha256:e68a60dbc82d9c1fedc17a2b8648ba91016ff2fead1ac158d6bac84235c107f2",
   "claims": [
     {
       "id": "claim_a3685e2626d749a38b334fa24a15d9ce",
@@ -31,7 +31,7 @@
       "statement": "Both-config schema aggregation collects ConfigurationErrors from system and analysis loads but lets missing-file and empty-document errors propagate.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/validation.py#L276-L309",
+          "resource": "repo://src/hhemt/validation.py#L275-L308",
           "version": "repo-lines-v1:sha256:2f9d7ec76c9eb5ca74b483f69e7222fae951ffba54bc37567e5d5e09b0159362:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg1MTY5M2FiMjUzNDhmYWZmY2E1MzAzOTIzZDc4MTY0M2NiZTE5ZWRmMDI0NDgwZDA0OTQ4ZTNhY2E4NjAxYjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU2ZGZiZjQ1M2Y3ZjFiZWJhYjcyODM2MWIwZjM5M2VlYjRjMWZiNjY4ZjllYTIyYjkxNmRhY2Y1ZGZmODFkODMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMxNzg5OTBhYjM1MmI4NzU3NGRlMjQyZWJkNGM1ZDFjM2U0OTg2M2IzMGZlNGM4YmNmNTk1YmYwOThjNzU5ODkifQ"
         }
       ]
@@ -41,8 +41,8 @@
       "statement": "Preflight combines configuration and data validation with sensitivity, forcing/window, partition, report dependency, container and retention checks into one ValidationResult.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/validation.py#L2654-L2723",
-          "version": "repo-lines-v1:sha256:cd4415a9e242de59de2f0818ce619554a99f84ff21758556b018cacd43e649a0:eyJzZWxlY3RlZExpbmVDb3VudCI6NzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhYTFkMjJiNTZkYmFmOWMwYmQ2Mzg4OGM1NWUyMWQ2YjYxOTFmYjk5MGNhNmY1NTI4ZmYxMjM4ODI5ZTMwMjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMTFjMDU2N2QwYTVmOWU5YjEzNWY2NWNkMjUzNzJkZmQ2Mjg3NzVmN2MxZWQyNTNmOGJhZDQyZGQyZDY2NjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFiMzcyZDhkYjkxYWM4MjdkYmIzYjk1NWMyMDhhNjAzOGZlNzNkMzc1YThhZDhmNjllNTY2YzQzNDc0M2U4NjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc2NDJjMjQxYjNjYzE1NWM1MzdjYWZkMGM4OTU5NjRkMGJiYzdkZDU2NjBjNjQ3NjhiYTAzNzBjNzZiZTdjZWQifQ"
+          "resource": "repo://src/hhemt/validation.py#L3190-L3269",
+          "version": "repo-lines-v1:sha256:add176046b336191f2101588e8d83f0d37d1fd74ef280783fc528b6af864a320:eyJzZWxlY3RlZExpbmVDb3VudCI6ODAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhYTFkMjJiNTZkYmFmOWMwYmQ2Mzg4OGM1NWUyMWQ2YjYxOTFmYjk5MGNhNmY1NTI4ZmYxMjM4ODI5ZTMwMjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMTFjMDU2N2QwYTVmOWU5YjEzNWY2NWNkMjUzNzJkZmQ2Mjg3NzVmN2MxZWQyNTNmOGJhZDQyZGQyZDY2NjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFiMzcyZDhkYjkxYWM4MjdkYmIzYjk1NWMyMDhhNjAzOGZlNzNkMzc1YThhZDhmNjllNTY2YzQzNDc0M2U4NjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFiMzA4M2Y1N2RjNzRiNWRmZGYzNmM2M2ZlNzczNGRjYTI0YzI4NWY5MjM0YjNjYzAxM2Y2ZWQ4NjZmNjAzYjcifQ"
         }
       ]
     },
@@ -61,7 +61,7 @@
       "statement": "Analysis requires inline report configuration, but an explicit report_config path supplied to analysis.run overrides it.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/config/analysis.py#L1835-L1844",
+          "resource": "repo://src/hhemt/config/analysis.py#L2065-L2074",
           "version": "repo-lines-v1:sha256:ac200d8ea2f605eb084dc330949bc776032f62bdc1e6fe36273cd983a98bfb62:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0NTA1ZjMyYWU1ZjBiMjQyN2RhMWE4ZjBkZGNkMGU1YTI1NGE2OGIyMDcxZGQ4YTZkYWYzNzkxYWU3Zjk4NGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlMTdhOGU3ZmU0MzNiNDdlOTRmYWI5MTg3ODZkMTkxOGFiNWQ0OWE0YTRmODExYWEyMDdjZTRiYTE0NWMzYmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlkZjY2N2U3YzUxN2I4ZGZkOGRkZDMwY2NmNjA0MzRmN2Y5ZDM4MGIwZWU2MGRkMDEyMzQ0YWU0ZjYzMGMxYTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRiN2Y2NDc3ZjFmNzEyMDY1N2JjYzk4MzE3MTJkZjQxMTkxMjc5NTU3MjM5NTFmYjdhYTQ0ZWM4YzNlNGRmODEifQ"
         }
       ]
@@ -71,7 +71,7 @@
       "statement": "SLURM submission rejects config and declared input paths under the system temporary directory unless explicitly bypassed with HHEMT_ALLOW_NODE_LOCAL_CONFIGS=1; local locus avoids this cross-node guard.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/validation.py#L2759-L2836",
+          "resource": "repo://src/hhemt/validation.py#L3342-L3419",
           "version": "repo-lines-v1:sha256:1aff52974f71aa731e74f180210081852da7fb5486a8b7d025ebcfec73ad3e13:eyJzZWxlY3RlZExpbmVDb3VudCI6NzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ1YjEyOTBhZDEwNjc2YzJmZDhkMGQ0ZDE4MTljYTkwMGYwMTdmMTUyMGQ0MzI1NTA2MzlmM2M4YzQxOTNiOTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBiNDY4YWQwYWJkNWRmODYyMGJiOTRiZGZmZTg1ZjQyMTEwZWNkYThhZjc2NGE0ZDVjM2JhMDZiYWE1Zjc3M2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
@@ -109,14 +109,64 @@
       "statement": "Analysis construction independently enforces configured toolkit SHA and clean running identity before simulation-directory creation.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/analysis.py#L588-L644",
+          "resource": "repo://src/hhemt/analysis.py#L646-L702",
           "version": "repo-lines-v1:sha256:29b42fb192a70ada6e3eabeb343ee04fc0a2971f3b7c97500466b5d1e059d7c4:eyJzZWxlY3RlZExpbmVDb3VudCI6NTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0Njg3OGJkNjVlZGM4OGI4YTI5ODZkZWUxZjU0NzZiMGU0NmRhYzAxOThhOTAwYzIyM2IyY2IxZmZlNDgzMjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliOGEzYjMwYjdmYTI3MzY0MjQyODZjMDMwZmViODE0NjE4ZmFhYjg2YjBkZTg0NTBhNDJhZDcyZjA1NzE3YzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhlMWQ5ZTI2NGI2ZTY2NzY2MjI2OWMyMDk2NDJkZDgxODFkZmYzYzM0MzQ5Y2U3MmQ4NmRjMmRmZTMyZDFiZTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJmNjg2NGU5NTA2NDM0MDEwYWY2ZTVlY2FhMjE2N2YxYjczODc3ZTJiN2NiZmNmNzI4NjAwZjFlYzg2ZTk1NWUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_37c77f23f4614885b624e883d2607c24",
+      "statement": "Analysis YAML supplies the nonempty adapter run set after layout 35, replacing the system model toggles; the schema checks key syntax and uniqueness, while preflight checks registration and built-in run order follows the registry table.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/config/analysis.py#L111-L128",
+          "version": "repo-lines-v1:sha256:58f6c62489c9aaef014279fbdab6b8ebdf3d9d3fd0338a1fbd1632c2ee9ec77a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIyZmExMDM1Y2U4Nzk3M2I2OWUzNDc0YmQ1YTM2ZjQ2MmE3MjFjYzdkYTcyNmIwNDcwNGFjOGE3YTgxNmUwZTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjczOTMwNDI0NjdlOTA5MzZjYWUzZGFhOGQ0MzUzZmM4M2I5MGVkMDg3MzY1OGJiMjljYmY2NGY4NzUyNzdkYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM2ZTAzZDRmZjAzODU0NzQ4ZDk4NTI4MGQ5YzY5MzRiMDhhODZhZmU5ZTEyYTA4ZmExYWVkNTczODcyZTQ4Y2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ5OTE4Zjc1OThmODVhMDNjNGQ5NWVlOGRhYjE0OGQyNzJmNGIxNWI1ZGY0YjJhYmU2NDkxYjZjZDUzOWJkNGIifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/config/analysis.py#L511-L557",
+          "version": "repo-lines-v1:sha256:4c7941f1f34b4aca495d86fdf74b3c44d173d4d93a123c0eafd9040c0bdff07f:eyJzZWxlY3RlZExpbmVDb3VudCI6NDcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBlYjRjMGZlZDI2YTY5YTg1YjU3NDYwODQxODlhNjU2ODM0OTMzNzJjZDM2MDgxOWEwODFjMTNlMDQ3Y2U4NjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3ODE1ZWI2Yjg1YjY5ZDIyMzBhNTJiYTZmZmQ4MTZiZTFmMGViODRmM2YwMWNkZGIxOTIwMWFhODA2YzI2NDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAyZjdkZWM5Y2E5ZDQzNmI5YWM4MDJhNzYyOTQ5OTFmZTUwMTUzZmI3ZThmZjI3ZDc0NTY1YTI0YzM0ZGM2NGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI2MjIyNmE2Mzk2YTBhYTFjZGQwOWE0ODgyYjliZDNhN2JkMjA2MjljMmZhOTBjYTlmM2ExN2FkNDUzMDhmNTMifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/config/system.py#L279-L290",
+          "version": "repo-lines-v1:sha256:28213524235fe1abae31ab980edb2b1902adbb53b7f23b32572c16c13b793a1f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5ZWU4NGE0MTgwNGYzM2MwZWQyNjVmMTA4OGMzMGQ5ZmU1NDVjZDIzZjgxOTNhMzhlNjI1NjNkZWU2ZTExYTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1Nzg5Yzk0NGQ0ODE3ZWMxNzE4OTViNTVmNjU5OTYyOTc1MjQ1MDk0MGU3NzcxOTNmMThlZTFhZmZlY2U4NWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNjZDQ0YTk2MTM4MmYzYWRhZGQ5OWJjOTg5ZmFkYmRlYWNhNzFlNzRkNzIyNWQyNzUzODVkYzg5ODJlNjVhMTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1MzE5NTRiODMyMzljMGIyNWI4ODU0NTgwOTU1MTUzMTA4YWM4OTExNWY2YTlhODI0YTdkZWEyMWQwZWQ1MGIifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/validation.py#L526-L539",
+          "version": "repo-lines-v1:sha256:83740525c63cdd34f69e09aa5f07164149d1c5d4269c98fffe542839a017f07e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImViMmQyN2FlZTkyNjQ5ODdmZTk1NTI0M2MwZmI0MjFjOTkwNTQ5MGM5NTEyMTI5MzQ2YjUwMDc4ZmY0NWU4YWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5MDcyZDI5Y2YwZmVhYWJmZDVhZDFjYjNmYmZjYTVjNDU1ZDNmNWUzN2EwNTBiOGFmYzk4OWJjNDM2MDZmNDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYwYzc0ZmY0ZjhmNWM1Y2E2ZjI5NGY5NzljMjFlNjFmYmJiMDU5MzNiZmUzN2Y3NDczMTI4MzdhZDYxMzhkM2QifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2a8accd837b647b19a062ffdffa8df3d",
+      "statement": "Preflight checks selected adapters' scenario input requirements against existing system files and validates their declared SWMM role sections.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/validation.py#L3221-L3226",
+          "version": "repo-lines-v1:sha256:ae1ab63cccecf20b5128274f3afcc1da8e5f64e8e52f0ec5f9224d794bee3304:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmRiYWEzZTZjYTQzNDc2NzRmMTkwNTA5MTljMGU3NzJiMDJiNzQzYzI5MmE1M2NkZWU1ZmU1YzVlNDRmMzYxNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzNiOTA3ZmMzYmQzY2I1MjYyNzZkZGMzMTkwOWIwNGJiY2FjYjEwMDM3MDk2ODA5MGVmMmI2ZWNhNzgyMDRhYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWFlMDNhODhmOTZlZmU5OWQ4MTZhODg2MzJlZmJlZTE4ZmU4YzlkOTFmZTQzMDc2Yjc3MGNjYzU2MzBmMmM1YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmE3ZmNmZDgwZTIwNjQ4MzFhNTMzYzg5OWY0NzJiYmIyYzNhNjk5MzZmZWJmMzlkYjk5YzRiZGIyOWUzNDk5OCJ9"
+        },
+        {
+          "resource": "repo://src/hhemt/validation.py#L542-L605",
+          "version": "repo-lines-v1:sha256:077cbef8020a668e1642727f3704736e18fc2477d57195731bcd2602d3019f91:eyJzZWxlY3RlZExpbmVDb3VudCI6NjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUzNzlkNTcxYjZjYTlmMTgzMzg1MzRkOTJlMDQxOWY0N2YzZjEzMTZmMzE0ZGE3YzFhZWMyOTI5YmJlZTUwMzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MDMyZTk2NGQwOTMyMzUxZTVkMTg1MjY5MjgxYjE3MWEzYTA5YjA4YjI4NmU2NjFlYTQ3MDMyM2M4MmViNGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzZGYyYWNmMDZlOGMzZjAzYzcxMzVjNmU4YWM1YTljYTU0MzJhYmUwNmE3NGFjYTBmZGQ5YTUzYTAwOGY5ODciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg3MGU3ZmY4MWUxYWQ3OTI2OWVlMjM2MDg2MTM0Mjg4ZGU3ZTFjNmU2Y2Y1OTgwZmIxZDMzZTFlMWZhZmQ5NWQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f6931b9661e64c66b5826a7695f00948",
+      "statement": "Preflight refuses a sensitivity input row that changes the primary's adapter list.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/validation.py#L3211-L3214",
+          "version": "repo-lines-v1:sha256:f6ff28409fdf30910abc137805948dd562bc4bbbebace3d067d030ebaa0c2204:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTU3OGVlN2FlNTRmOTg4NTE3YjM3N2M3MGYyNTdlNDhkMDRjMTM3YzQ5YzY2Y2Y4MjY3NThlMmE4YjJiNjhkZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDExMzU4NWIwODQzZTYwZjRmZjRkNjQzMjkzZWYwYmVlZTlkZTYyZGRlMWVhMjM3NTUwZWE1YjY0YWMwMWU0YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmY3ODdhZTYzNGM4ZDFkNGRhY2QzMzE4YWViY2M1NmRiYTAyNzM1OWJiMTdlMTI0ZmE3YzZhNGRiYWRmZWNjMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzQwZTliZDY0ZTI1NDY1ZDY3ZjEwZGVkNDE2M2FiZTEzNzA0OGQxNzdlZTk3ZmVhNWZhYzNkYTI2MDM0NWZiNyJ9"
+        },
+        {
+          "resource": "repo://src/hhemt/validation.py#L636-L680",
+          "version": "repo-lines-v1:sha256:33be2f4987668bdc03ccfa8895796fb24ed8a187bfb8f08afc594174848e5b54:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJjMDQzYWE2NDgzOTQyZTBlNDI1NTM5NzFkYzc2OWNjNWM1NDEzYjJhZWJmNTljZmNkNTU0MjhmNGIyYzM4ZGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYwZDlmNzM0YmU1YWEwMzkzNWM0OTliNzE0MTEzNTVjZWZhYzJhMmJmNTc5ODllMTI0NmQzNWE3MzUyYzdlOWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAyMWFhNDRiZjc5ZDE5NmRhN2FkZTE3NmI0OGJmZDM1M2M1Y2VkOGNhYzA2YTk4Mzg3NDUzYzcwZjVmYjI1NDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlkMDQ4M2U4Y2Q0YTI0ZGZkNDllMWVlYzQ0OGZhZGJmMTFjOWMyOTk1MjQwNzc5MGYzZDIyZTRkMjcwMjI4ZjQifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-20T07:08:41.116Z"
+    "at": "2026-12-02T16:34:19.743Z"
   }
 }

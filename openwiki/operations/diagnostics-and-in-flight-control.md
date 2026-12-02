@@ -5,12 +5,14 @@ description: Artifact-first triage, structured validation, scheduler and resume 
 tags: [diagnostics, operations, status, recovery, liveness]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T07:08:41.116Z
+    at: 2026-12-02T16:34:19.743Z
 sources:
   - id: openwiki-source-fcae922be8b4da21a5427bac
     resource: repo://docs/how-to/diagnosing-a-failed-run.md
   - id: openwiki-source-d0aca4d822ef0805992e41ff
     resource: repo://docs/how-to/in-flight-operations.md
+  - id: openwiki-source-5431e03c2c45d821378132c1
+    resource: repo://src/hhemt/adapters/tritonswmm.py
   - id: openwiki-source-b9d0ed732962cf4f4ec1584c
     resource: repo://src/hhemt/analysis_validation.py
   - id: openwiki-source-fe9082870bdbfebfb0dfa808
@@ -21,30 +23,36 @@ sources:
     resource: repo://src/hhemt/orchestrator_sentinels.py
   - id: openwiki-source-d02496128facc6814b55a337
     resource: repo://src/hhemt/resume_events.py
+  - id: openwiki-source-cbb6b02e668804cc97a4e3d1
+    resource: repo://src/hhemt/run_simulation_runner.py
+  - id: openwiki-source-76507eb2d2ecd573f79f8fd2
+    resource: repo://src/hhemt/run_simulation.py
   - id: openwiki-source-311c55f667b580280c8e1378
     resource: repo://src/hhemt/slurm_job_recovery.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-11-20T07:08:41.116Z" }
+generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
 ---
 
 # Diagnosing and controlling analyses
 
 ## Start with the failed boundary
 
-Use `hhemt run --system-config my_system.yaml --analysis-config my_analysis.yaml --status`, then inspect the first incomplete phase's artifacts. The operator guide warns that a green solver exit or an exited batch-job tmux session is not scientific completion. TRITON completion uses `Simulation ends`; standalone SWMM uses its completion marker without a same-line error. Per-simulation logs are overwritten on each attempt, so use `.snakemake/slurm_logs/` for attempt history.
+Use `hhemt run --system-config my_system.yaml --analysis-config my_analysis.yaml --status`, then inspect the first incomplete phase's artifacts. A green solver exit, SLURM `COMPLETED`, or an exited batch-job tmux session does not establish solver completion. The adapter judges completion: the TRITON log marker is `Simulation ends`, standalone SWMM uses `EPA SWMM completed` without a same-line error, and the coupled adapter also requires a finalized `hydraulics.rpt`. Per-simulation logs are overwritten on each attempt, so use `.snakemake/slurm_logs/` for attempt history.
 
-The `_status/` ladder is setup → optional separate preparation → model execution → processing → per-scenario consolidation → analysis/member consolidation → experiment consolidation. Do not sort solely by prefix: regular per-scenario `f_consolidate_scenario_evt-*` precedes analysis-level `e_consolidate_*`. Flag JSON sidecars identify rule/model/member/event. Native setup failures may require a separate solver compile; container setup uses the image's solver instead.
+The `_status/` ladder is setup (`a_setup_*`) → separate preparation when enabled (`b_prepare_*`) → per-model/event execution (`c_run_*`) → per-model/event processing (`d_process_*`) → regular-analysis per-scenario fan-in (`f_consolidate_scenario_evt-*`) → analysis/member consolidation (`e_consolidate_*`) → experiment consolidation (`f_consolidate_experiment_*`). Follow the affected event and model rather than looking for the last filename in a sorted listing. Flag JSON sidecars identify rule/model/member/event. Native setup failures may require a separate solver compile; container setup uses the image's solver instead.
 
 Choose the least expensive repair consistent with surviving inputs:
 
 | Evidence | Next investigation/remedy |
 |---|---|
 | No setup flag | Read setup or setup-target logs; inspect input preprocessing and enabled native builds. |
+| No run flag | Inspect the scheduler and model logs; absence proves no recorded completion, not that the solver never started. |
 | Run flag but no process flag | Inspect processing logs and retained raw outputs before choosing process-stage reprocessing. |
 | Correct data, wrong report | Start at render, not simulation. |
 | Correct simulations, stale aggregation | Start at consolidate/process as appropriate; first check retained artifacts. |
 | Suspected correctness defect | Inspect invalidating-fix and producing-solver findings before planning recomputation. |
+| Failed launch mentions PMIx `gds_shmem2` | Inspect the matched line; use `pmix_gds: hash` in the HPC system profile with a toolkit revision that supports it. |
 
 These are routing rules from the [failed-run guide](../../docs/how-to/diagnosing-a-failed-run.md), not permission to assume raw outputs survive configured retention. See [reprocessing and retention](../workflows/reprocessing-and-retention.md).
 
@@ -63,6 +71,12 @@ Resource checking distinguishes actual mismatches from informational missing mea
 The evidence audit compares attempted resumes with captured solver events. A shortfall can mean an aborted resume, changed solver marker, failed ledger write, degraded log read, or an unreached harvest sink; it does not uniquely diagnose which. More recorded rows than the current counter are not automatically a defect: member force-reruns can restart the counter while older ledger rows survive. Non-monotone attempts disclose these eras.
 
 Scheduler recovery unions plugin-report IDs, the job index, IDs already retained in its store, and submission IDs from Snakemake invocation logs. It queries `sacct -D` for job, batch, and numeric step rows, retains partial recovery, and returns explicit coverage counts. The caller's `RunMethod` is essential: numeric steps mean attempts for `batch_job`, but different simulations sharing one allocation for `1_job_many_srun_tasks`. Missing accounting is not evidence of zero cost or successful execution. Consolidated-store failure warns without destroying the already-written recovery CSV.
+
+## A retry protects one model's output
+
+`sims/{event_id}/attempt_lock_{model_type}.json` identifies the SLURM job holding a model's output directory. Models that share the same scenario directory have separate records. Before pruning or launching, the runner tries to cancel a different, still-active holder of the same record and waits up to its deadline. `NODE_FAIL` and `COMPLETING` are not proof that the old writer is gone. If it remains active, the retry refuses without claiming the lock or marking the solver complete or failed.
+
+Use the refusal's job ID and node to inspect `squeue` and `scontrol`. Do not clear the record to bypass a writer that can still touch the output. A successful holder releases only its own model record, and only if the record still names its job. This is a solver-attempt guard, separate from the analysis-wide driver check below.
 
 ## In-flight control protects the driver boundary
 

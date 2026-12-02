@@ -5,7 +5,7 @@ description: Describes ordered coupling nodes, signed exchange decoding, interva
 tags: [coupling, hydraulics, diagnostics, outputs]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T07:08:41.116Z
+    at: 2026-12-02T16:34:19.743Z
 sources:
   - id: openwiki-source-97f7ba4552e0858d5bfe3a6f
     resource: repo://docs/how-to/per-node-manhole-values.md
@@ -19,7 +19,7 @@ sources:
     resource: repo://src/hhemt/processing_analysis.py
   - id: openwiki-source-92b126da4e4928a37957abfc
     resource: repo://src/hhemt/scenario.py
-generated: { by: "omp", at: "2026-11-20T07:08:41.116Z" }
+generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
 ---
 
 # Coupled exchange and hydraulic diagnostics
@@ -53,11 +53,17 @@ Processing maps the decoded series into `coupling_exchange_flow(date_time, node_
 
 ## Optional hydraulic captures
 
-`coupling_diagnostics.py` decodes SWMM solve-step, path-3 node, link-flow, surface edge-flux, timestep-limiter, domain-balance, and wet-cell captures. Binary readers require the file-specific magic, version 1, eight-byte values, and the appropriate item count; node/link sidecars fix column identity. Text readers require the exact percent-header column names.
+`coupling_diagnostics.py` decodes SWMM solve-step, path-3 node, link-flow, surface edge-flux, timestep-limiter, domain-balance, wet-cell, and driven-outfall captures. Binary readers require file-specific magic, version 1, eight-byte values, and the appropriate item count; node, link, and outfall sidecars fix column identity. Text readers require the expected percent-header columns.
 
 SWMM capture volumes/flows are converted from ft³/cfs to SI on read. The lazy per-step path-3 view is an exception: it retains ft³ and carries the conversion factor as metadata. Surface captures are already SI.
 
 Requested captures are written to `processed/coupling_diagnostics/{name}.{type}` and consolidated under `tritonswmm/coupling_diagnostics/{name}` along the event axis. An existing store recorded as written is reused, including after raw reclamation. A requested but missing raw file/sidecar raises; the raw-only per-step path-3 capture is validated and closed, not ingested into a processed store. This separates diagnostic capture from ordinary report-interval node outputs.
+
+Analysis consolidation joins each capture on `event_iloc`, aligning ragged step or interval indexes and padding with NaN. If a scenario store is missing, consolidation preserves the existing analysis group rather than dropping that scenario's slice. If neither source nor group exists, it refuses the rebuild.
+
+## Driven outfall stage is a separate measurement
+
+A configured open-water outfall appears in `is_open_water_outfall`. For `driven_stage`, processing requires the recorded `driven_outfalls.txt`, `outfall_stage.bin`, and its sidecar with matching names and order. It attaches `outfall_stage_m` and `outfall_discharge_m3s` as time-weighted report-interval means on the node axis, with NaN elsewhere. Stage is the elevation set by TRITON; discharge is positive toward open water and negative for backflow. Neither is the coupling exchange flux. Incomplete capture coverage is an error, not a reason to omit the series.
 
 ## Manhole values are provenance, not a guessed default
 
@@ -67,6 +73,6 @@ Processing reads that **written** table and attaches `manhole_diameter` and `man
 
 ## Downstream and retention boundary
 
-Exchange and path-3 time-dependent node variables are excluded from generic node summary reduction; their time series remain available through the time-series consolidation branch. Diagnostic captures have separate DataTree groups. Consumers should therefore choose the correct branch rather than deriving an instantaneous interpretation from an interval mean. See [output data model](output-data-model.md).
+Exchange, path-3, and driven-outfall time-dependent node variables are excluded from generic node summary reduction. Read their time series through the time-series branch when consolidated, rather than treating an interval mean as an instantaneous measurement. Diagnostic captures have separate DataTree groups. See [output data model](output-data-model.md).
 
 Replay reclamation is gated so enabled exchange processing can read the sidefile before the coupled node store is written. See [reprocessing and retention](../workflows/reprocessing-and-retention.md) before deleting raw captures, and [diagnostics](../operations/diagnostics-and-in-flight-control.md) for operations. No solver, remote service, or tests were exercised for this page.

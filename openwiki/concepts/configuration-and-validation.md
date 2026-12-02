@@ -5,7 +5,7 @@ description: Explains configuration ownership, strict input-path loading, condit
 tags: [configuration, validation, preflight]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T07:08:41.116Z
+    at: 2026-12-02T16:34:19.743Z
 sources:
   - id: openwiki-source-7c7ce9fe78fdbc933b114210
     resource: repo://hooks/config_reference.py
@@ -21,17 +21,19 @@ sources:
     resource: repo://src/hhemt/config/hpc_system.py
   - id: openwiki-source-f8786678943e3866638cadbf
     resource: repo://src/hhemt/config/loaders.py
+  - id: openwiki-source-88825e64a5247cf5e2aa69d7
+    resource: repo://src/hhemt/config/system.py
   - id: openwiki-source-5fee4361564019699ffd6a76
     resource: repo://src/hhemt/validation.py
-generated: { by: "omp", at: "2026-11-20T07:08:41.116Z" }
+generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
 ---
 
 # Configuration loading and preflight validation
 
 ## Ownership and precedence
 
-- **System config:** study-area inputs, model selection, terrain processing, and software locations owned by `TRITONSWMM_system`.
-- **Analysis config:** selected weather/events, run resources and method, retention, sensitivity, toolkit identity, and rendering settings.
+- **System config:** study-area inputs, terrain and hydrology settings, and software locations owned by `TRITONSWMM_system`. Its hydrology-only SWMM switch controls rainfall–runoff preparation, not the set of simulation models.
+- **Analysis config:** required `adapter_keys`, selected weather/events, run resources and method, retention, sensitivity, toolkit identity, and rendering settings.
 - **HPC system config:** reusable cluster partition capabilities, GPU backend information, modules, and executor-profile extras. Its models use plain Pydantic `BaseModel`, not the local-input-path base class: remote cluster descriptions are not local file-existence assertions.
 - **Report config:** a required inline `report:` block in the analysis YAML. An explicit `analysis.run(report_config=...)` path overrides that block.
 
@@ -42,6 +44,8 @@ Use the generated configuration reference in `docs/reference/config-schema.md` t
 The common loader reads YAML with `safe_load`, rejects an empty/top-level-null document, and invokes `model_validate` with a document-level existence context. Pydantic schema failures become `ConfigurationError` with the originating YAML path. Missing files remain `FileNotFoundError`; empty documents remain `ValueError`.
 
 For models inheriting `cfgBaseModel`, extra fields are forbidden. Conditional `required_when` declarations are enforced before field conversion; omitted trigger fields use their declared defaults, so omission cannot evade a conditional requirement.
+
+`adapter_keys` must be nonempty and contain distinct keys matching `^[a-z][a-z0-9]*$`. The built-ins are `triton`, `tritonswmm`, and `swmm`. The loader checks list shape and key syntax; registry membership is checked at preflight. The old system `toggle_*_model` fields are gone; layout migration V0035 transfers their selection into each analysis. YAML list order does not control run order. See [solver adapters](../architecture/solver-adapters.md).
 
 Existence modes describe the current read, not a promise of later validation:
 
@@ -58,6 +62,8 @@ The wildcard path validator runs **after** Pydantic conversion, so YAML strings 
 ## Preflight is a second layer
 
 `preflight_validate()` returns a combined `ValidationResult` rather than stopping at the first issue. It merges system, analysis, and data-consistency checks, then checks sensitivity definitions/member configs, selected forcing extents and event windows, partition caps, report runtime dependencies, container configuration, retention settings, and model/boundary compatibility. Some checks warn rather than refuse; for example setup memory sizing is advisory, whereas an unavailable Plotly static-export backend is an error.
+
+Preflight rejects an unregistered key and reports the system fields needed when a selected adapter lacks a scenario input. Surface products need existing `DEM_fullres` and `watershed_gis_polygon` files; a drainage network needs `SWMM_model`. Preflight also rejects a sensitivity row that changes the primary adapter list and checks that enabled adapters declare the SWMM sections for the roles they read.
 
 The CLI run path schema-checks both files, constructs and links the objects, and calls `analysis.validate(build_sifs=...)` before dispatch. A normal workflow preview is:
 

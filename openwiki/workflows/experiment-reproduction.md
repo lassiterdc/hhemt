@@ -5,10 +5,12 @@ description: Distinguish template-based case acquisition from runnable-bundle in
 tags: [reproducibility, doi, case-study, bundle, container]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T07:08:41.116Z
+    at: 2026-12-02T16:34:19.743Z
 sources:
   - id: openwiki-source-7a81d87b7263dea117027463
     resource: repo://docs/how-to/doi-roundtrip-e2e.md
+  - id: openwiki-source-1e6bf8fb0554c9f030b787ad
+    resource: repo://src/hhemt/bundle/__init__.py
   - id: openwiki-source-a894331b70fe7231b86aa5ca
     resource: repo://src/hhemt/bundle/_archive.py
   - id: openwiki-source-2a8f0de7a696992562ec0be3
@@ -17,7 +19,7 @@ sources:
     resource: repo://src/hhemt/bundle/_reprex.py
   - id: openwiki-source-4acf236050b6b0f83a798bc5
     resource: repo://src/hhemt/experiments.py
-generated: { by: "omp", at: "2026-11-20T07:08:41.116Z" }
+generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
 ---
 
 # Case studies and DOI reproduction
@@ -32,9 +34,13 @@ generated: { by: "omp", at: "2026-11-20T07:08:41.116Z" }
 
 The API requires a DOI or PID and explicitly accepts only `zenodo` or `hydroshare`. It uses a supplied target directory or creates a temporary one. The fetch path requires a single candidate bundle ZIP and optionally verifies `expected_sha256` before extraction.
 
+For HydroShare, when a resource ID is available and the listing exposes exactly one ZIP with a checksum, ingest downloads that file directly rather than waiting for a BagIt archive. It verifies a listed plain MD5. If the listing instead has a multipart checksum, the direct fetch requires `--sha256`; the ZIP is verified against that pin before extraction.
+
+HydroShare's BagIt fallback polls archive readiness for 600 seconds by default. `HHEMT_HYDROSHARE_BAG_TIMEOUT_S` accepts a positive finite number of seconds; a readiness timeout reports the resource and the last bag status and task ID. The fallback still validates the BagIt payload before selecting the ZIP; a bare ZIP pin does not bypass that validation. By contrast, case acquisition can use a per-file SHA-256 manifest: it checks BagIt completeness, then verifies the declared payload digests.
+
 The post-extraction gate runs in this order:
 
-1. `Bundle.from_directory` checks the manifest and exact local bundle schema compatibility.
+1. `Bundle.from_directory` checks the manifest, exact local bundle schema compatibility, and the member-bundle layout floor.
 2. The crate must identify a runnable workflow through `mainEntity`.
 3. System and analysis configurations are reconstituted with bundle-relative inputs rebased to the extracted root. Software defaults to a writable `software/` below that root unless overridden.
 4. Declared input paths must materialize before model construction. Missing by-reference inputs with `contentUrl` are downloaded and hash-checked; restricted/unfetchable entries fail with citation and placement instructions rather than substituting data.
@@ -52,6 +58,8 @@ hhemt run --system-config RECONSTITUTED_SYSTEM.yaml --analysis-config RECONSTITU
 ```
 
 For sandbox deposits, use the same `HHEMT_ZENODO_BASE_URL` on deposit and fetch. HydroShare DOI minting is a web-UI step after upload. The operator guide notes that ingest's printed run suggestion omits the HPC-config flag; carry it explicitly for batch execution.
+
+The operator guide documents a live Zenodo sandbox deposit and ingest followed by `hhemt run --dry-run`, not a rerun of the sweep. Its separate lightweight Zenodo round trip checks fetched ZIP bytes, and the HydroShare round trip stages and fetches a ZIP; neither executes a simulation. These are documented procedures, not tests run for this update.
 
 ## Trust and extraction limits
 

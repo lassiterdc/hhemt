@@ -5,10 +5,12 @@ description: Configuration-selected execution locus, per-rule versus single-allo
 tags: [hpc, slurm, resources, mpi, gpu]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T07:08:41.116Z
+    at: 2026-12-02T16:34:19.743Z
 sources:
   - id: openwiki-source-285b1969e3dfb9f60551e7ab
     resource: repo://docs/how-to/hpc-profile-setup.md
+  - id: openwiki-source-a342decbf98cd6d81c16811d
+    resource: repo://src/hhemt/adapters/base.py
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
   - id: openwiki-source-8c5027a2ab5d04823b61b767
@@ -25,7 +27,7 @@ sources:
     resource: repo://src/hhemt/validation.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-11-20T07:08:41.116Z" }
+generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
 ---
 
 # SLURM execution and resource contracts
@@ -66,9 +68,9 @@ GRES multi-GPU jobs deliberately use `tasks=N`, `mpi=True`, and `tasks_per_gpu=0
 
 When `max_concurrent_cpus` is set, each resource block carries `hhemt_cpus`. CPU rules use tasks × CPUs/task; GPU rules use GPUs × CPUs/task, except full-node exclusive GPU jobs, whose weight is nodes × physical CPUs/node. Missing topology in that exclusive case raises instead of undercounting charged CPUs.
 
-Simulation launches select `srun` for either HPC family or resolved SLURM locus. Serial/OpenMP local runs execute directly; local MPI/hybrid uses `mpirun`. Standalone SWMM uses its input/report/output invocation rather than the TRITON checkpoint launcher.
+The adapter declares its supported parallel forms and returns a `LaunchDescription` with the executable, arguments, solver-specific environment, resume step, and optional GPU guard record key. The runner owns scheduler/MPI wrapping, the container host environment, module loads, and process startup. A serial-only adapter such as standalone SWMM runs directly even at a SLURM locus. Other adapters use `srun` for either HPC family or a resolved SLURM locus; without `srun`, MPI/hybrid uses `mpirun` and the other forms run directly.
 
-The batch-job GRES multi-GPU inner launch uses explicit `--ntasks=N --gpus-per-task=1`, removes `--overlap`, and inserts the GPU guard. Other forms intentionally differ: the single-GPU/single-allocation GRES path retains `--ntasks-per-gpu=1`; the `gpus` flavor uses explicit tasks with per-task GPUs. Do not propagate one cluster branch's binding fix to every launch form without evidence.
+The batch-job GRES multi-GPU inner launch uses explicit `--ntasks=N --gpus-per-task=1`, drops `--overlap`, and inserts the GPU guard when the adapter supplies a record key. The same multi-GPU branch at a SLURM locus outside `batch_job` keeps `--overlap` and has no wrapper. Single-GPU and shared-allocation GRES retain `--ntasks-per-gpu=1`; the `gpus` flavor uses explicit tasks with per-task GPUs and keeps `--overlap`.
 
 ## Guard layers and limits
 
@@ -78,7 +80,7 @@ Submit and reprocess facades call `assert_configs_visible_cross_node` before mat
 
 ### CPU threads and allocation size
 
-Snakemake child commands default unset/empty `OPENBLAS_NUM_THREADS`, `OMP_NUM_THREADS`, and `MKL_NUM_THREADS` to 1 without overriding user exports or mutating the caller's environment. Solver commands set their own OpenMP count and binding. For purpose-sized jobs, positive allocation readings smaller than configured CPU/GPU needs cause launch refusal. Missing/zero task readings are treated as unavailable evidence, not proof of a zero-sized allocation. These parent-budget checks exclude single-allocation mode because its parent environment describes the pool rather than an individual simulation step.
+Snakemake child commands default unset/empty `OPENBLAS_NUM_THREADS`, `OMP_NUM_THREADS`, and `MKL_NUM_THREADS` to 1 without overriding user exports or mutating the caller's environment. Solver commands set their own OpenMP count and binding. For `srun`-capable launches in a SLURM job, positive CPU/GPU allocation readings below the request cause refusal; the GPU check applies only to GPU runs. Missing/zero task readings are treated as unavailable evidence, not proof of a zero-sized allocation. These parent-budget checks exclude serial-only adapters and single-allocation mode, where the parent environment describes the pool rather than an individual simulation step.
 
 ### GPU binding evidence
 

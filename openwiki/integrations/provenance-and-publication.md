@@ -5,8 +5,16 @@ description: How consolidated analyses acquire RO-Crate provenance, how publicat
 tags: [provenance, ro-crate, publication, licensing, globus]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T07:08:41.116Z
+    at: 2026-12-02T16:34:19.743Z
 sources:
+  - id: openwiki-source-d6a9eb56960e984a3cd0cce3
+    resource: repo://CITATION.cff
+  - id: openwiki-source-7a81d87b7263dea117027463
+    resource: repo://docs/how-to/doi-roundtrip-e2e.md
+  - id: openwiki-source-3ec2ec210b257aa5c573d15b
+    resource: repo://docs/index.md
+  - id: openwiki-source-21b9d8cf4c93042742d6c138
+    resource: repo://src/hhemt/analysis.py
   - id: openwiki-source-36d65f12e05a99a16e66e8db
     resource: repo://src/hhemt/globus_transfer.py
   - id: openwiki-source-cdb06fae94a673beaa807df4
@@ -17,7 +25,7 @@ sources:
     resource: repo://src/hhemt/provenance.py
   - id: openwiki-source-769d371100f2111b21c29fd2
     resource: repo://src/hhemt/publishing.py
-generated: { by: "omp", at: "2026-11-20T07:08:41.116Z" }
+generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
 ---
 
 # Provenance, licenses, publication, and transfers
@@ -27,6 +35,8 @@ generated: { by: "omp", at: "2026-11-20T07:08:41.116Z" }
 Consolidation owns provenance emission; publication consumes it rather than retroactively changing the archive. The analysis consolidation path gathers the variables and attributes actually emitted, calls `emit_provenance`, embeds its core on the DataTree, writes the summary store, and writes the full graph beside it as `ro-crate-metadata.json`. This keeps variable descriptions aligned with the stored products, rather than merely the static vocabulary. See [output data model](../concepts/output-data-model.md).
 
 `emit_provenance` reads the analysis log as its source of record. It creates per-member/event/model `CreateAction` entities linking input objects, output results, the toolkit, and an optional SIF identity. Submission time and node come from persisted log fields, not a fresh emission timestamp. The function returns two serializations: an allowlisted embedded core and the full sidecar graph. The SIF is optional; the emitter does not imply that every analysis ran in a container.
+
+The activity ID is `#run-{member_id}-{event_iloc}-{adapter_key}`. The member segment is empty for regular analyses and uses the member's full configured analysis ID otherwise. The last segment is the enabled adapter key (`swmm`, for example), not the persisted tree family (`swmm_only`). If a scenario directory has already been cleared, the emitter recovers its output names from the retained scenario record.
 
 Canonical JSON-LD fixes context, entity ordering, and key ordering. The core excludes volatile provenance properties. Sidecar writes compare parsed content and atomically replace only changed content, preserving bytes and mtime on an unchanged re-emission. This is deterministic serialization of recorded inputs, not a claim that different executions have identical provenance.
 
@@ -38,6 +48,14 @@ If the configuration was accidentally edited, restore the terms the archive alre
 
 ## Deposit units and target boundaries
 
+Three identifiers serve different purposes:
+
+| Identifier | What it identifies |
+|---|---|
+| Software DOI | `CITATION.cff` carries the Zenodo concept DOI; the [release DOI table](../../docs/index.md) lists version DOIs for pinning a specific toolkit release. |
+| Data DOI | The default deposit: consolidated output, crate sidecar, and configs. |
+| Runnable DOI | The emitted reprex ZIP in a deposit intended for `hhemt ingest`, not a re-zipped report directory. |
+
 `publish_analysis` selects the analysis-directory deposit set by default. It also accepts a freshly emitted reprex-bundle ZIP or an explicit artifact `Path`. Staging lives under `TMPDIR` when supplied, otherwise under the analysis directory. Size validation reports documented platform limits and warns without blocking; a subsequent storage-related `PublishError` can be reframed using the measured size. These are documented limits, not a live quota query.
 
 | Target | Implemented sequence | Result and limits |
@@ -46,6 +64,8 @@ If the configuration was accidentally edited, restore the terms the archive alre
 | HydroShare | Create resource → upload → set rights and optional software relation → save → make public | Uses `HHEMT_HYDROSHARE_USERNAME` and `HHEMT_HYDROSHARE_PASSWORD`; returns `data_doi: null` and instructions to mint a DOI in the web UI. |
 
 Zenodo can record the data-to-software relation and attempts a reciprocal software-record update after publication. That update is advisory, not a condition for the already-published data record. HydroShare creates a new resource on every call: do not rerun publication to finish DOI minting or add a relation. Supplied creators are applied by Zenodo; HydroShare warns that it does not map that argument and uses account author metadata instead.
+
+Fetching a runnable deposit and verifying it are separate from running the experiment. `hhemt ingest --sha256` rejects a byte mismatch against an independently obtained ZIP digest; it neither authenticates the record nor makes fetched configuration safe to execute. The lightweight Zenodo sandbox round trip tests deposit and fetch by comparing ZIP bytes without a simulation.
 
 These are implementation contracts, not live-service verification. No remote deposit, authentication, DOI registration, or solver execution was exercised while preparing this page. Consult the maintained [publishing guide](../../docs/how-to/publishing.md) for operator command forms and [experiment reproduction](../workflows/experiment-reproduction.md) for runnable deposits.
 

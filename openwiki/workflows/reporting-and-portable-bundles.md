@@ -5,8 +5,10 @@ description: Select report renderer sets, consume portable bundles without rerun
 tags: [reporting, bundles, portability]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T07:08:41.116Z
+    at: 2026-12-02T16:34:19.743Z
 sources:
+  - id: openwiki-source-5875ee0e4ad357ecdc2127d4
+    resource: repo://docs/how-to/model-selection-procedure.md
   - id: openwiki-source-c26c3d0fa341d015d80eb178
     resource: repo://docs/reference/reporting-sets.md
   - id: openwiki-source-1e6bf8fb0554c9f030b787ad
@@ -15,9 +17,15 @@ sources:
     resource: repo://src/hhemt/bundle/_combine.py
   - id: openwiki-source-8ff8b8461603e28cd76778f9
     resource: repo://src/hhemt/bundle/_path_policy.py
+  - id: openwiki-source-f284df848939c12549e95bd9
+    resource: repo://src/hhemt/bundle/combined_snakefile_generator.py
   - id: openwiki-source-0939f8f536ea2d1f3219be0f
     resource: repo://src/hhemt/config/report.py
-generated: { by: "omp", at: "2026-11-20T07:08:41.116Z" }
+  - id: openwiki-source-639aaeeb8c5962c62c096fc9
+    resource: repo://src/hhemt/report_renderers/_reporting_sets.py
+  - id: openwiki-source-8a6a2682e3af41ba344a0e7a
+    resource: repo://src/hhemt/report_renderers/model_selection.py
+generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
 ---
 
 # Reporting, render bundles, and experiment combination
@@ -27,6 +35,14 @@ generated: { by: "omp", at: "2026-11-20T07:08:41.116Z" }
 `report.reporting_set` selects one registered set or an ordered list of sets. An omitted or empty selection resolves through the `default` sentinel: ordinary analyses use the default report, sensitivity analyses use `sensitivity`. Sets determine renderer membership and sidebar ordering; `disabled_renderers` subtracts named renderers rather than selecting a different report. See `docs/reference/reporting-sets.md` for the selection recipes.
 
 Run-entry validation checks each set's analysis shape and required varied axes, then composes the selection. `combined` belongs to cross-experiment reporting and cannot be selected on an analysis. Unknown disabled renderer keys fail against the composed selection. Benchmarking validation runs once when required by the composed set. These checks prevent an unsuitable report configuration from silently proceeding to compute.
+
+Composition merges a shared renderer once and rejects sets that gate it on different conditions. For example, `compute_config_byte_identity` cannot be composed with `compute_sensitivity` or `dem_resolution`: they gate the same EDA renderer on different inputs.
+
+## Select models and compute configurations
+
+Use the `model_selection` set on a sensitivity analysis; it can be composed with `sensitivity`. Select the physics through `analysis.adapter_keys`, and set both `report.model_selection.base_adapter_key` and `base_member_id`. Preflight checks the member/adapter pair against the class table: unlisted or skipped pairs are refused, and a shared pair uses its class head as the comparison base.
+
+The four pages cover the run matrix, device-hour benchmarking, hydraulic RMSE against the modeled base, and accuracy versus cost. Read the requested pair and resolved head on each page before interpreting the comparison. The modeled base is a reference for agreement, not observational truth. See `docs/how-to/model-selection-procedure.md` for a worked configuration.
 
 ## Consume results, not an executable analysis
 
@@ -39,6 +55,8 @@ bundle.regenerate_report()
 ```
 
 Construction requires a manifest and validated `cfg_analysis.yaml`. Bundle schema compatibility is exact: newer bundle schemas require upgrading the reader; older schemas require re-emission from the source analysis. A differing producing toolkit SHA is separately warned about as a provenance caveat, not treated as a schema failure.
+
+The loader also requires a layout stamp of at least 35, when `adapter_keys` moved model selection into the analysis config. Render bundles are not migrated at load time. For a missing or older stamp, re-emit from the source analysis with the current toolkit; this is separate from migrating a runnable analysis.
 
 Portable archived configuration uses explicit per-field path policies. Carried inputs become bundle-relative paths, roots become `.` where required, and host-specific binary paths can become `None`. Consumers rebase relative `Path` fields against the bundle root before model validation. This validation checks archive shape, not universal file existence: each consuming operation owns its actual input requirements. In particular, regeneration checks a declared branding file before opening it.
 
@@ -56,6 +74,8 @@ hhemt report-from-bundle combined.zip
 ```
 
 `combine_bundle` requires at least two directory or ZIP inputs. Before staging, it refuses a root consolidated tree carried metadata-only. It extracts each input's render set into a private working directory, checks compatibility and solver provenance, verifies root consolidated trees, writes cross-experiment read-models, and renders the `combined` report. It does not modify the inputs.
+
+For combined reports, each child must resolve to one reporting set. The combined report generator rejects a child that used a composed selection, even though standalone report regeneration supports composition.
 
 Blocking compatibility differences abort. `declare_solver_split` permits a deliberate differing solver pin, but does not waive the check that bundles sharing one branch key agree on producing solver SHA and commit date. Comparing experiments across compute configurations is distinct from accepting inconsistent solver provenance.
 

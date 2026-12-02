@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:0efad55a21b323085778b1b0b509ac81602df16ba7f40ac72808468c95e155ee",
+  "pageVersion": "sha256:44ddb3ef6746b86585a3a376c2f2c32b613c6c710660ba82405c112807ae1124",
   "claims": [
     {
       "id": "claim_9d6328c0db414b1a8b7361f741c868f0",
@@ -17,7 +17,7 @@
       "statement": "Operators should scope repairs to render, consolidate or process when upstream results remain valid, and inspect known invalidating fixes before a full rerun.",
       "evidence": [
         {
-          "resource": "repo://docs/how-to/diagnosing-a-failed-run.md#L126-L155",
+          "resource": "repo://docs/how-to/diagnosing-a-failed-run.md#L128-L157",
           "version": "repo-lines-v1:sha256:57acaa76fd811225e2c87a6348f782b34faa72666202085a2fb3b00320bd0128:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYwZTFkYWZjNmMyMjU3MDBkNWJhODdiYTZmYTljMjEzNDk2YmFlNWIzMGJkYTBhZjQ0ZmQwZWI3NGQ5MzJlZjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg4NTRmNTIwZDQ2ZTI3MTBmNTVjNzI5YjM5OTI1MzUyYzg1N2EwZGMwZWQ3NzZjMzcyMWI4YzBjZDMzZmFkZjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRiOGY2OGQyNDdjMzM5NzBkZWJhNDA3MzY4N2EyMTY4MmRhZjI4ODJiMWVmMjBhYjcyMWRhNzI0MDJlYmYwNjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
@@ -27,7 +27,7 @@
       "statement": "Status CSV export serializes a supplied snapshot or analysis.df_status; validation combines core and persisted EDA checks and atomically persists a stamped validation_report.json for rendering.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/analysis_validation.py#L3358-L3479",
+          "resource": "repo://src/hhemt/analysis_validation.py#L3370-L3491",
           "version": "repo-lines-v1:sha256:66ec76a338b54d50e7c02f05b2fa8e8da83d2f427be340d77c94b6d04a1d893e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwYmMxZWJiODAzY2UzMzNiZGI0ZGNiMjM1ZDgyNDRiNTA4ZDM1MzdmZWY2NjM3MTBiNTBmYWNhNmYwOGFiZDBlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI1NDUyNmFmZDc4ZTJiYmRjNDdkMDg2ZjY5Yjk3YWY2MGU0OTIwM2QzYzQ5YTEwMDAzZjU0MTcxMjg5Zjk2MWU0IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI4Y2M0YTdkMWNjNzk2YWJhM2U0NjcyMzMyN2Y1MTdlOWY4MTE5ODJkMjUwZjA3MDI5ODZlNGI1NzY0YWQ5NTg5IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIwMGY3ZTJiMGQ1MjUxOTEzMWU5NWVhNmU0NDMxNGI3NjE0OTllMjNkY2Y3Y2YzM2Y5ZDE5YmE1YTYwM2FlNjM1In0"
         },
         {
@@ -41,7 +41,7 @@
       "statement": "Resource validation summaries disclose unmeasured GPU binding, negative-signature classification and missing SWMM thread measurements separately from failures.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/analysis_validation.py#L549-L616",
+          "resource": "repo://src/hhemt/analysis_validation.py#L553-L620",
           "version": "repo-lines-v1:sha256:ee55bea7d37b0e451452fd57a1d5a766359a21ea8d1c5d45c175ae4114299b52:eyJzZWxlY3RlZExpbmVDb3VudCI6NjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3OTJlYjk2MGQyZDkyMThkNmE5NjliMjRlZTBjNmUwZTRmMjJhYzk4NDMzM2FmOWQxMTA1NmExYTYyMGEwZmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZkYzA1M2M5NmIxMTljMDA5Yzc5MjgxNjk2Zjk4YjUwMTUwYzhiNDdhY2U4ZjY2ZmFlN2UwYThiOTI5Zjk2NTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI0MGM0YjJjY2M1ZWUxN2VhZWJlZDY0MDYyYThhOTBlMzdlM2JmMjJhMTBiNDM0Njk4ZGEwZWMwOGRkYTYwYmYifQ"
         }
       ]
@@ -87,7 +87,7 @@
           "version": "repo-lines-v1:sha256:dbd72da91785692053931b1ecc7249ed102ef77d2ee6ac9d8dce59b93a62a86a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmODc1M2ZlZWNkZjg4OGYzYmI2ZGRhMjdiMDQ4YjMzM2Q4OWVjNWI4NzhkZDE5NTYxNTg4OTgxNDYzYWVkMTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0OGRiZjZmMDQ5OTgyMTQ2ZDgyZTcyZmE1ZjhjMmRjNmE5NTNkNGJjNmU1ODQ2YmYwZDM4NGMzZDE4ZDE1N2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhYWY3NjM3Y2I2ZTdlNWRiODVkNjM0Mjc0NjAxNGRmMDQxY2NkNTU4YTkyMGIyOWViNmFjNzE5ZDdiYWY1YzIifQ"
         },
         {
-          "resource": "repo://src/hhemt/workflow.py#L8635-L8710",
+          "resource": "repo://src/hhemt/workflow.py#L8678-L8753",
           "version": "repo-lines-v1:sha256:14e8e8481b6b31e8bdd4c63b93869ef5e80a36c7a9f6e862232f01a525e39cb7:eyJzZWxlY3RlZExpbmVDb3VudCI6NzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiMzNkOGNiMzhhM2I2YWMyODNiOTEyZWI2ODI1MTlkNWZkZTg3N2UxMjdlYzUzOTY5ZTA5NzU1MjY3YWZlYzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIwNDhlNDkyZjMxOTA0YWYwZjZjNWUxYzljZmM1ODRiY2VlZmEwMGZkNWFhZTczNWJjNWE1ZDM5ZThkNjY0ZjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI4ZTE2NTU1NmFlODBmYmM3OGIyODM2Mjg5Yzg5ODIwYTFjMTZkNWQ3ODI5MTc3MTMxMmQwYmM0NjExYTkwY2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlhNWFlOTBhNjhhOThmYmFiMWU1MGM3OTQ1YjM5MDY4OTFjMjRmNTY2NDVlNDVmM2E5NGExNTk0YzBlMDc3M2EifQ"
         }
       ]
@@ -97,11 +97,11 @@
       "statement": "override_live_driver asserts death of one exact sentinel and does not bypass other live or indeterminate drivers.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/workflow.py#L8539-L8542",
+          "resource": "repo://src/hhemt/workflow.py#L8582-L8585",
           "version": "repo-lines-v1:sha256:f96c9c6a6a981096a551c3436a79a2329c646cc9e6fd7e6c17c4d0e84ce8a996:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDAyYTQ3MDA4ZmFiNDhkNWM1NjU5NjYxYzcwMTZjZWEzOWM5YmU5NmEwOTMxOTNlYzkwMDI1MTc2YjExOGM3NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODIyYmIwNzY2NjA1Yjc3ZTk3YzlhY2VlZWY5OWY2OGY5YzU5MzFiNDU1MWZkMmExZGIyYjhhZWVjNzFlZWFkZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjA2Yjc2NmI0OGIzYTBlMjMzMWE2NTc4OThjNmY5NzQwYmQ5ZjVmY2RjOGY1ODE3MWQwYWUyNTE3NTVlZTdkYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGVkOGUxYTQyZTg4NTVkNTAzMjZmZmVhYWYyY2UxMWNkMjczYzE5NjhmOTFmN2YxNDMwZTMxZmNjM2Q2ZGJkYyJ9"
         },
         {
-          "resource": "repo://src/hhemt/workflow.py#L8567-L8592",
+          "resource": "repo://src/hhemt/workflow.py#L8610-L8635",
           "version": "repo-lines-v1:sha256:9eaa844746aee2cecf0196080fc9d611ed0f8e167249293230afdf7cbaf03cda:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBiNmI5MTYyOTc2ZTVhMGMzMTk1ZTJiNjc5ODhmNGRhYjM4Mzc0NjI0YWJiMzNjMDFlMzFjNGQ2MGFmYmE2ODUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkM2Y0NjI3MGFmNGI4YzI2ZTYwODVmZDc3MmUyZTNlZTRjMjczZjdlMjFmMjdhMzFhMjA1OGQxYmI1ZGMyYTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAyNjJhYjk1YWFlZmYyMDk3NTgzN2UxYTM5ZDFhNjIwNWIyYTRjMDVhNzNhNWZlZWY0NDJjNjYwYjJkZmI0YTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJmOThkOTNkZGJlN2JjYzU4MDAwYWQ5NjQwOGQxYmIzZjllOTFiNzc4NDdiNmJhNTk4MzFiNDliN2I3OTMwYjkifQ"
         }
       ]
@@ -129,10 +129,64 @@
           "version": "repo-lines-v1:sha256:e5f7aebf48c080651c2ef2ab54df0c44b66f0528fec548afd8db60ef980af220:eyJzZWxlY3RlZExpbmVDb3VudCI6OTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYyMjk2NzM4MmYyMWFiZDRlZmM2MjMxYWI2OWMwZTAzYWI0OGJhN2I2NzRjMTY5NTAwMzUxNjA3MDAwMmJlNjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBiNDY4YWQwYWJkNWRmODYyMGJiOTRiZGZmZTg1ZjQyMTEwZWNkYThhZjc2NGE0ZDVjM2JhMDZiYWE1Zjc3M2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZiNWIwYWI0ZWVhMDNiOWVhMGM1ODQ2MjZmNTg1ZDdhZjRlOGI0NTljNjhkZDBhYTg1YTZjYzQ0YmFmNmJhMWEifQ"
         }
       ]
+    },
+    {
+      "id": "claim_e2e9ee8ab1254719953c4e01d33d1b25",
+      "statement": "Completion is judged by the selected adapter; the coupled adapter requires a finalized SWMM report in addition to completion evidence, so a log marker or successful scheduler exit alone does not establish coupled completion.",
+      "evidence": [
+        {
+          "resource": "repo://docs/how-to/diagnosing-a-failed-run.md#L67-L86",
+          "version": "repo-lines-v1:sha256:b7a3c3b3ffd4f2f72da4fc7885f7a5c83295a01e7ac57d2c2f2ac4e8b0a25be8:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJmNDMwZDFlNzAxN2ZlOWY0Y2QxNGU3ODIyYmFjNTEwYjUwOWI1MTM0YmNmM2I0ZjU4ZTIwNTVmZGY1ZjYzMmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZkMDQzMjU0NTZkMmU4NzUzYzA0NjMzNmJjYjVjNWQyZGI3OTdlNzhlMTgyOWU2NDk4NjE5ZWZjMzJiYzA4MGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM3NzgxZTVkODNhMmEzNTg2YjAyZjMxNjYyYWNjM2YzNWQzNWY5NTllNzFhM2E1OWNiMWI2MzFkNzYzMDU0N2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJmNDFkZDBmZDU4YmMxYjUzNTRhMTZiNTMyYjhhNjlkZGM1OWUzZDFkZWNlZjk3N2MyN2MyYmY0MmI3OGRmNDkifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/adapters/tritonswmm.py#L508-L542",
+          "version": "repo-lines-v1:sha256:359899b06defdc046da9edcb697b0acc50718be87ebf9df70e311c5799d3a85b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkYzY0OGQ1YzIzYjJkMTE5NzE4ZjFkODljMGYwMTVjMjE1NGI2YzNmOTI5YjQ4NTZlZmE2ZmU5ZTU0ZGZiNmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2OTIzNmQzMzY4ZWNkM2Y3NDA5NDQzYjMyNzEyYmM4YzRkMjBlNjQ2MmE4YTY3ZTVlNjE1MThjMTc0ZDJjY2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE3YzZmNTU1NjI1M2NiMDQ3MTk1MjRmMmEyN2UxMjc3YTE2Mzc0ZGFiNGJmYzM5NWY3OGY2MDIwMDgwMDIyZmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUwZDdhYmRhNWQyZjI5OGM0ODA2ZTMzNWZjN2Q0ODIwMmFlNGEyODQxMjM1ZTM1NDIyNzA4NDZiODA3NmI4NDYifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/run_simulation.py#L949-L958",
+          "version": "repo-lines-v1:sha256:8e97faf91f3ea1d5c557344063eeffdc1b5990fd27493f4981003a506cbf5cce:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0OTc2MDg4ZDYzZjkyMjM0ZWIyZjJlNWE4YTM4NzE2NThkOGE5MjMyY2I4YWExYmJmNjlkZTU5MTBmMTE1NjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmYTlkZjhhMjk5YWE5Y2FkNzdhZWEwMmRlYmY3Y2IxYjcxMWI3YzZlZDk0ZDMxYjZhNmQ2MTc5ZjM0YjFhNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYzYzQyN2E2NjE1ZDk4MjFkMDMwZTYzZmM5Y2VmYmJiZmYwNzYwMzA3YTY2M2RkYjk5MjU5Y2M1M2M1MjcxZGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkzMGI2OGRlOTgzMGU0ODlkODU4ZDkxZTRhNGU3NjhhNDIyZGFhMTI5YjE5YjM0NmYzMjViYTQzODRmNDVhNmEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c24e1efbe09445ac96bf516ad03a2316",
+      "statement": "A failed SLURM simulation with a matching PMIx gds_shmem2 log line is diagnosed as PMIxSharedMemoryError and points to pmix_gds: hash in a supported HPC profile.",
+      "evidence": [
+        {
+          "resource": "repo://docs/how-to/diagnosing-a-failed-run.md#L111-L126",
+          "version": "repo-lines-v1:sha256:bfd41a9554b154530efb8a5d7a26f7da8e662538b9583108c62a31801596e6f2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZhNDNiY2I1MzQyOTI4OGJmMGYzNjQ0ZGM1NWVkZWUxNjRjMTU4Njc4M2E1NzQwN2Q1NDgxMTY4ZTAyYWQ1NzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRhYzYyNWVlNGNjZDlkZjc5NTA1OGUzNGIxYTUyYmZkMzA5YThhNDY0Y2Y4OTdhYzliYzM2NWVjOWY1MTI5ODgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjExNzhhZTJkZGI2NTBmYWI1MmNjMTdhMTdmMDRiNTcxZjVmOGY5MzY0YjA3ZDE4NjQ1OGIzZThjNjA0M2M0YjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEzMDM3MDIyZTIwMzk3OTZiMGJkNWMzYzBjZDg5NzhmMTc0MjdkZjJjYzI3YmMzZGI2ZTQwMWNlYTA1NTJmOGEifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/run_simulation.py#L744-L792",
+          "version": "repo-lines-v1:sha256:eca44cc18e3be97ad559ec49a4bd886047d9b7869fd55282381e0d50bee6ce19:eyJzZWxlY3RlZExpbmVDb3VudCI6NDksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMwYjhiYjRlZGNlMjAxNWM3MGZkNTc4MGJkN2I1OTQxZDJiNWY3NDJjODM2MjNjYjAzZWMzZjIwMmI3MDc3NjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiNWM4MjYzMmZjODJkNGIyYzM0MGY0MjU1OGJhM2RmYTMxYzc2NTVkZjZmY2MxNjhiNGZkY2U1N2ZhYzYwNDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVhYWY0Yzg2MjA0MjYwZGJhNTgwNDQ5YTdhOGM3NTg2NjI0M2Q4ZWJlOTYzMzVhMGVlZTkxNjVjYmVjZjYzODUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhYjMxNDE0NzRlYTQxMzNiYzNjOWI4YzA1MTQ4ZWYzZGU4YTJiNGY0MWRlOWVhZDYwOTcyZjdiOTc1NzI2OTcifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/run_simulation_runner.py#L1220-L1226",
+          "version": "repo-lines-v1:sha256:5a273b8e8e7a97c128f9865d36ae92eedb48ca98a301e924557ab019cee2d5ac:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmU1MzM0N2RkMmFiZTBiYmI1YzkxMzZkZjllNDNhODBmMjQyZDg5Y2YwOWE3MGFiMjA0NGRkMDE5YjViZDczMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDYwYjU5NmEwMTk2YTQyMDRkNmI1ZDY5ZmJkMDZlMTUxNzk5NTQ2MWI2YWQwYTEzODY4NjlhYWRiZGE5NTQzMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGQyOTA5ZmY2OGE5MTQzNzE4YTcyM2ViOTU2NjE2ZWQ2YmFjN2FhNTExY2I1ODg4NzlkZDJmZGU5ZTgzMjAxYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDBkYjMyOTM2OTgyNTEwZGFmN2U1NjQ0YTFmODBiZmRlY2RjMzYwYTY1ZDMxMjFhYjZhYzIzNTU1NWQwNTNiNiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_015362301ad446a2af9e9b5300e9bc8b",
+      "statement": "The SLURM attempt guard scopes holders to one scenario folder and model, cancels and waits on a different active holder of that model, treats NODE_FAIL and COMPLETING as nonterminal, and refuses without setting completion or failure markers if the holder stays active. Release only unlinks a record still owned by the releasing job.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/run_simulation_runner.py#L201-L220",
+          "version": "repo-lines-v1:sha256:4370312eb3e086fd788712d8199a9f02526184f0b6835a0763ab020ebac2c2e7:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY5NGE0ZGNiNTZkNzQ0MmZhZmRlNzExZmVlNmY4OTY4YzQ4Yzk1ZDJjNWI1NmQyNDEwYmQ0Zjg4ZWJiNTlmMTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg5ZTEyNmZlOTI2YmE0NDZkNjMwYWIxMmNmMWI0ODg5MmNhNzhmYzIxMzkyYjEzZWRmYTFlMDM4NDBkZjA0ZjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIxZWY2NWYyYWU1OTQxNTY1MDc5YTdmNzJiZjRlZWUyODdkMDdjM2IyZDNkYjhmN2M5ZjQyYTkzNzU3ZGU0OTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJkOTNlM2M3YWVmM2JlNmFkOTM1NjFhMzFlOWY3ODczYmExMmRlYmQxYjdlZmUxOGM4NDlkMjA3Y2QxOTgwYjcifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/run_simulation_runner.py#L286-L365",
+          "version": "repo-lines-v1:sha256:a46c4c2a1ca50096ef45dbabb299b96436dcd3d1d461846fb65476de05117ca5:eyJzZWxlY3RlZExpbmVDb3VudCI6ODAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2NDc2YTE1OTA4N2ZhYTE5MTY0ZTZlOTkyY2I4NWRhNzQyZWM2M2RkZWI1ZTM2MDk2NjBkMTMzY2NmYTA1ZDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI0Y2RlYWRlMGVlMjg1YzEwNWRlOTA5NTU0MTMwMTEzNmRmOWUwYjUzNTY1YmM0M2ExYjNlNDBlNjQ0MjBjZjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhmMDZlZGFhN2FiNjkxYTBkNWQ2ZWZhZjdkYjliNTUwNDk2NGRiNzk2NTFlZmZlZjI2MDEzN2UzY2MxZDQzMGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcyNjFiMWE3MmZhZDdhZDcxZDJkOTk1NTEyNmU0ZDUwZjVhOTAwNzQ5N2Y3Mjc0MjE0ZDM2NDYxZDljM2E2MmEifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/run_simulation_runner.py#L813-L837",
+          "version": "repo-lines-v1:sha256:d238632227626b4e0cacbea397fc86e96b06a4ba62b1f7f942ff9de0f830bef3:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFhMDEyMWIzMGZmNmJiN2FjNjdhNjU1YTBmZDYyM2I0YjMxZjc1NmU2ODllYTZiODgzZTRjYWVhMWVkM2FlNGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjMWM0ZmViNjA2NzJlNTFhNjI0YmEwZDBkM2NkNTJiZjkxNDgyN2QzNjE3MzkwMTNkNzgyYjAxN2I2NGY5ZmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE0MTI5NzJlYWRhN2Q5MzJkMDJkYjJlMzQ1ODA0OTVkMDNmMmU3MmQwODBjYzIyNzQzYzBjOTdiNzUxMjg5OTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVjMGEwYzEyZmI3MzUyODI0NzBjNWU4NGQxYzNjNGRkODhjMWVmMTkyNTg1MjRjYTg2MDEzMjQ4OWRmZjAyOWYifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-20T07:08:41.116Z"
+    "at": "2026-12-02T16:34:19.743Z"
   }
 }
