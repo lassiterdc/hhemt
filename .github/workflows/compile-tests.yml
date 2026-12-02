@@ -143,7 +143,12 @@ jobs:
 
       - name: Install project with test extras from lock into the toolchain env
         if: steps.pass_record.outputs.cache-hit != 'true'
-        run: uv sync --locked --active --extra test
+        # `uv sync --active` reads VIRTUAL_ENV only, and activating the conda toolchain env sets
+        # CONDA_PREFIX, so --active created a fresh .venv and left the toolchain env without the
+        # lock's packages. UV_PROJECT_ENVIRONMENT points the sync at the activated env itself.
+        run: |
+          export UV_PROJECT_ENVIRONMENT="$CONDA_PREFIX"
+          uv sync --locked --extra test
 
       - name: Toolchain sanity (cmake + mpic++ reachable)
         if: steps.pass_record.outputs.cache-hit != 'true'
