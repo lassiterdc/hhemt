@@ -474,6 +474,7 @@ def test_snakemake_workflow_end_to_end(synth_multi_sim_analysis):
                 pytest.fail("Link time series data variables do not match")
 
 
+@pytest.mark.usefixtures("tritonswmm_cpu_compiled")
 @pytest.mark.contract("snakemake-process-concurrency")
 def test_snakemake_workflow_concurrency_and_process_monitoring(
     synth_multi_sim_analysis,
