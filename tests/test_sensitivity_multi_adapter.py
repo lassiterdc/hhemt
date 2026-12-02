@@ -12,7 +12,6 @@ from types import SimpleNamespace
 import pytest
 from pydantic import BaseModel, ConfigDict
 
-from hhemt.adapters import registry
 from hhemt.run_plan import run_plan
 from hhemt.sensitivity_classes import (
     FIELD_PRODUCTS,
@@ -48,7 +47,7 @@ O1 10 0
 
 def _member(tmp_path, mid, model, resolution=1, mode="serial", **overrides):
     cfg = Config(
-        adapter_keys=list(registry.keys()),
+        adapter_keys=["triton", "tritonswmm", "swmm"],
         run_mode=mode,
         swmm_threads=1,
         n_mpi_procs=2 if mode == "mpi" else 1,
