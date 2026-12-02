@@ -27,9 +27,8 @@ def test_harness_runs_two_nodes_in_two_subject_processes_and_records_them(tmp_pa
     )
     output = tmp_path / "effective"
     env = {
-        **os.environ,
+        **{key: value for key, value in os.environ.items() if key != "PYTEST_PLUGINS"},
         "PYTHONPATH": str(REPO / "scripts/ci"),
-        "PYTEST_PLUGINS": "record_effective_inputs",
         "HHEMT_EFFECTIVE_INPUTS": str(output),
         "PYTEST_ADDOPTS": "",
     }
@@ -53,3 +52,4 @@ def test_harness_runs_two_nodes_in_two_subject_processes_and_records_them(tmp_pa
         invocation = next(event for event in trace if event["event"] == "invocation")
         assert invocation["cwd"] == str(subject)
         assert "no:xdist" in invocation["argv"]
+        assert "record_effective_inputs" in invocation["argv"]

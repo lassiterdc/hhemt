@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Standard-library pytest plugin and provenance recorder, loaded from the harness, never copied to the subject.
 
-Set PYTEST_PLUGINS=record_effective_inputs, put the harness scripts/ci on PYTHONPATH and set
+Name the plugin on each pytest command line with `-p record_effective_inputs`, never through `PYTEST_PLUGINS`, which a
+test's child pytest process would inherit. Put the harness scripts/ci on PYTHONPATH and set
 HHEMT_EFFECTIVE_INPUTS to an absolute output directory. Each pytest process writes its own JSONL trace;
 worker call reports preserve execution order and node ids, including setup failures. The CLI records commits,
-working directory and uv pip freeze before execution. Traces record every actual pytest invocation, including
-child invocations of run_isolated_nodes.py.
+working directory and uv pip freeze before execution. Traces record every pytest invocation that names the plugin,
+including the per-node processes `run_isolated_nodes.py` starts.
 """
 
 from __future__ import annotations

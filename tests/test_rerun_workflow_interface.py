@@ -39,7 +39,22 @@ def test_call_inputs_and_checkouts_preserve_the_subject():
     assert 'uv pip install -e ".[test,docs]" --constraint "$CONSTRAINTS"' in commands
     assert "check_constraints_fidelity.py" in commands
     assert "--no-sync" in commands
-    assert diagnostic["env"]["PYTEST_PLUGINS"] == "record_effective_inputs"
+    assert '"-p", "record_effective_inputs"' in commands
+
+
+def test_no_job_sets_pytest_plugins_and_every_pytest_command_names_the_plugin():
+    jobs = workflow("test.yml")["jobs"]
+    for name, job in jobs.items():
+        assert "PYTEST_PLUGINS" not in job.get("env", {}), name
+        for step in job["steps"]:
+            assert "PYTEST_PLUGINS" not in step.get("env", {}), (name, step.get("name"))
+    shard = "\n".join(s.get("run", "") for s in jobs["shard"]["steps"])
+    assert "pytest tests -p record_effective_inputs" in shard
+    isolated = "\n".join(s.get("run", "") for s in jobs["isolated-nodes"]["steps"])
+    assert "run_isolated_nodes.py" in isolated
+    assert jobs["isolated-nodes"]["env"]["HHEMT_EFFECTIVE_INPUTS"]
+    assert jobs["isolated-nodes"]["env"]["HHEMT_COMPILE_VENUE"] == "toolchain"
+    assert jobs["admission"]["env"]["PYTHONPATH"].endswith("/scripts/ci")
 
 
 def test_dispatch_weekly_defaults_and_compare_even_on_failed_runs():
