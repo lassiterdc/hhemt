@@ -133,7 +133,7 @@ def test_every_listed_id_names_a_test_that_exists():
     Input class: every entry of tests/isolated_nodes.toml.
     Why required: a listed test that does not exist cannot be isolated, and its absence must be visible.
     What kills it: renaming or moving a listed test without moving its entry.
-    Second correct implementation: a dynamic check against collection (`admission-plugin`'s list check, chunk 3a.1,
+    Second correct implementation: a dynamic check against collection (`admission-plugin`'s list check
     is the same property over every configured list); this file reads the source because AC-2.1's gate collects a
     single selection and this property must hold for the nonrequired entries too.
     """

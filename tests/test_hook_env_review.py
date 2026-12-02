@@ -605,8 +605,8 @@ def test_every_recipe_line_keeps_its_python_version_and_command_and_gains_no_ext
 def test_the_docs_check_recipe_routes_through_run_with_the_wrapper_and_the_conda_recipes_and_build_are_unchanged():
     """Property: `docs-check` is exactly `RUN="scripts/hook_env.sh --python 3.12" bash scripts/docs_gates.sh`, and
     every body line of `test-gated`, `test-fast`, `build` and `list` equals the base
-    commit's after removal of the retired force-arm prefix;
-    `test-no-compile-no-subprocess` (the base commit's `test-laptop`) also substitutes its renamed display and
+    commit's after removal of the force-arm prefix;
+    `test-no-compile-no-subprocess` (the base commit's `test-laptop`) also substitutes its display and
     ledger tokens.
 
     Class: REGRESSION -- the recipes the shape says this chunk leaves alone, and the one it routes through `RUN=`.
