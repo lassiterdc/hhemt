@@ -110,7 +110,7 @@ test = [
     "ruff==0.15.17",
     "ty==0.0.49",
     "pytest>=9,<9.2",  # pytest 9.2.0 stops reading the node id pytest-xdist 3.8.0 writes, so --dist loadgroup silently stops grouping
-    "pytest-admission==0.2.1",
+    "pytest-admission==0.3.0",
     "pytest-xdist>=3.0",
     "coverage",
     # tests/test_precommit_config_hooks_comment_review.py runs `python -m pre_commit validate-config`, which raises ModuleNotFoundError without it
@@ -218,7 +218,7 @@ package = true
 # time, run `uv lock`, and review the diff of uv.lock like any dependency change.
 exclude-newer = "2026-11-16T17:00:00Z"
 # Admit the configured plugin release; all other packages retain the cutoff above.
-exclude-newer-package = { pytest-admission = "2026-12-01T21:39:25Z" }
+exclude-newer-package = { pytest-admission = "2026-12-02T04:21:14Z" }
 
 [tool.ty.environment]
   # Two tiers, per ### D144. UNSET -> .venv, the REPORTING stack (numpy 2.x / pandas 3.x),
@@ -311,6 +311,19 @@ project_roots = ["src/hhemt", "tests"]
 registry = "tests/contracts.toml"
 record = "tests/admission_record.json"
 launchers = ["scripts/ci/run_isolated_nodes.py"]
+# The launches a declared sink may not start without the relaxing token (DR-19). Executable base names: the compilers
+# and build tools, the MPI and scheduler launchers, the container runtimes, Snakemake, and the solver executables the
+# run launchers start. The solver names are the ones the adapters declare and the SWMM compile step looks for; list them
+# again with
+#     grep -rn "in_sif_executable=" src/hhemt/adapters; grep -n "for exe_name in" src/hhemt/system.py
+launch_executables = [
+    "cmake", "make", "ninja", "gcc", "g++", "cc", "c++", "gfortran", "mpicc", "mpicxx", "mpic++",
+    "mpirun", "mpiexec", "srun", "sbatch", "salloc",
+    "apptainer", "singularity",
+    "snakemake",
+    "swmm5", "runswmm", "triton.exe", "triton_only.exe",
+]
+launch_modules = ["snakemake"]
 
 [tool.pytest-admission.relax]
 env = "HHEMT_COMPILE_VENUE"
@@ -364,6 +377,7 @@ markers = [
     "globus_e2e: end-to-end Globus transfer tests; require activated endpoints and HHEMT_GLOBUS_E2E=1",
     "publish_e2e: end-to-end publish (HydroShare/Zenodo) tests; require credentials and HHEMT_PUBLISH_E2E=1",
     "requires_snakemake_subprocess: deselected by Gate A. Measured NOT to spawn in 36 of the 107 tests this marker removes from Gate A; population under re-derivation. Rationale: incompatible with pytest-xdist nested parallelism, never wired.",
+    "rivanna_only: reaches a solver-execution callable (`analysis.run()`, `TRITONSWMM_run`), so no laptop session runs it. tests/conftest.py skips it unless HHEMT_COMPILE_VENUE is `toolchain`; the CI isolated-nodes job and the Rivanna whole-suite runs set that value.",
     "compile_tier: DERIVED at collection from the fixture closure (tests/conftest.py) for any test holding `tritonswmm_cpu_compiled`; hand-applied ONLY where a body compiles directly. Deselected by Gate A, required by Gate B.",
     "docs: compares a published page with the code it describes and runs no solver. tests/docs/conftest.py adds it to every test under tests/docs/.",
     "shared_runs_root: DERIVED at collection (tests/conftest.py), hand-applied only where the derivation cannot see the fixture (tests/test_synth_coupling_flux.py fetches its compiled fixture with request.getfixturevalue). The test builds or reads a tree under the shared slug runs root: a fixture in its closure, or its own body, calls a `retrieve_*` test-case builder before any runs-root override is set. The laptop tier keeps these tests off the pool's per-test override directory.",

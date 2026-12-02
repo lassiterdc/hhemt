@@ -266,9 +266,20 @@ class _CiShardPlugin:
 # The ids are the LIST's, never a workflow's: a workflow that spelled a listed node id would drift from the list, and
 # AC-2.1 asserts that neither workflow does. An entry may name a file (every item under it matches) or a function (the
 # function and each of its parametrised items match).
+#
+# A fourth reason, `launch` (DR-20), lists a test that starts a Snakemake subprocess: pytest-admission refuses that
+# launch in any session without the relaxing token, so the test runs only in the `isolated-nodes` job (token
+# `toolchain`) and on Rivanna, never in D's shards.
 _ISOLATED_NODES_FILE = Path(__file__).with_name("isolated_nodes.toml")
 _ISOLATED_NODE_GROUPS = ("gating", "nonrequired")
-_ISOLATED_NODE_REASONS = ("memory", "time", "varies")
+_ISOLATED_NODE_REASONS = ("memory", "time", "varies", "launch")
+
+# RIVANNA-ONLY TESTS (DR-23). A test that reaches a solver-execution callable (`analysis.run()`, `TRITONSWMM_run`) does
+# not run on a laptop. It carries `rivanna_only`, and this module skips it unless the session's `HHEMT_COMPILE_VENUE`
+# is the value pytest-admission's `[tool.pytest-admission.relax]` table permits, which only the compile and Rivanna
+# venues and the CI `isolated-nodes` job set. The skip is given a condition, which pytest-admission's skip arm admits.
+_VENUE_ENV = "HHEMT_COMPILE_VENUE"
+_RIVANNA_VENUE = "toolchain"
 
 
 def _load_isolated_nodes() -> list[dict[str, str]]:
@@ -746,6 +757,15 @@ def pytest_collection_modifyitems(config, items):
     Sink refusal is installed by pytest-admission at pytest_configure, independently
     of this marker derivation and of the selected tier.
     """
+    venue = os.environ.get(_VENUE_ENV)
+    for item in items:
+        if item.get_closest_marker("rivanna_only") is not None:
+            item.add_marker(
+                pytest.mark.skipif(
+                    venue != _RIVANNA_VENUE,
+                    reason=f"rivanna_only: runs only where {_VENUE_ENV}={_RIVANNA_VENUE} (CI isolated-nodes, Rivanna)",
+                )
+            )
     closure_reaches_compile: dict[str, bool] = {}
     for item in items:
         if "tritonswmm_cpu_compiled" in item.fixturenames or _parametrized_fixture_reaches_compile(

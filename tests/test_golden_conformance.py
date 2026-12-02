@@ -34,6 +34,14 @@ from tests.fixtures.golden_trees import (
     export_status_csv,
 )
 
+# Every test here plans or validates a golden through `dry_run_plan` / `construct_golden_analysis`, which reach
+# `analysis.run()` and `TRITONSWMM_run`, and `dry_run_plan` starts a Snakemake dry run: DR-20, DR-23.
+pytestmark = [
+    pytest.mark.contract("golden-dry-run-planning"),
+    pytest.mark.requires_snakemake_subprocess,
+    pytest.mark.rivanna_only,
+]
+
 ANALYSIS = "synth_multi_sim"
 EVENT = "event_index.1"
 

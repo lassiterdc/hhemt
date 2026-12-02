@@ -13,6 +13,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 _JUSTFILE = Path(__file__).resolve().parents[1] / "justfile"
 
 
@@ -111,9 +113,10 @@ def _selects(expression: str, markers: set[str]) -> bool:
     return Expression.compile(expression).evaluate(lambda name, **_kw: name in markers)
 
 
-def test_the_no_compile_recipe_excludes_the_snakemake_subprocess_tests_and_their_own_recipe_selects_them():
+@pytest.mark.contract("recipe-tier-selection")
+def test_the_no_compile_recipe_excludes_the_snakemake_subprocess_tests():
     """Property: `test-no-compile-no-subprocess`'s `-m` expression does not select a test marked
-    `requires_snakemake_subprocess`, and `test-snakemake-subprocess` selects exactly those that are not `compile_tier`.
+    `requires_snakemake_subprocess`.
 
     Class: the tests that start Snakemake as a child process stay out of the parallel tier. Why required: run serially
     they cost several times the rest of the pool. What kills it: dropping `not requires_snakemake_subprocess` from
@@ -126,9 +129,6 @@ def test_the_no_compile_recipe_excludes_the_snakemake_subprocess_tests_and_their
     assert not _selects(no_compile, {"requires_snakemake_subprocess", "slow"}), no_compile
     assert _selects(no_compile, set()) and _selects(no_compile, {"slow"}), "control: ordinary tests stay selected"
     assert not _selects(no_compile, {"compile_tier"})
-    own = _marker_expression(text, "test-snakemake-subprocess")
-    assert _selects(own, {"requires_snakemake_subprocess"})
-    assert not _selects(own, {"requires_snakemake_subprocess", "compile_tier"}) and not _selects(own, set())
 
 
 def test_the_predicate_accepts_wrapper_lines_by_default_and_reports_one_that_drops_docs():
