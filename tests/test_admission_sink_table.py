@@ -40,7 +40,32 @@ def _dotted(node: ast.AST) -> str | None:
     return None
 
 
-def _calls(text: str) -> list[tuple[int, str]]:
+def _launch_expression(node: ast.Call, imports: dict[str, str]) -> str | None:
+    """The call's dotted expression when it is a launch-layer call, else None."""
+    if not (expression := _dotted(node.func)):
+        return None
+    head, *tail = expression.split(".")
+    resolved = ".".join((imports.get(head, head), *tail))
+    module, _, name = resolved.rpartition(".")
+    receiver, _, method = expression.rpartition(".")
+    if (
+        (module == "subprocess" and name in _PROCESS_CALLS)
+        or (module == "os" and name.startswith("exec"))
+        or any(resolved.startswith(prefix + ".") for prefix in _NETWORK_MODULES)
+        or resolved.startswith("snakemake.")
+        or method in _CLIENT_METHODS.get(receiver, set())
+        or resolved in {"hsclient.HydroShare", "globus_sdk.NativeAppAuthClient", "globus_sdk.TransferClient"}
+    ):
+        return expression
+    return None
+
+
+def _scoped_calls(text: str) -> list[tuple[int, int, str, str]]:
+    """Each launch-layer call as (line, column, expression, qualified function), in source order.
+
+    The qualified function joins the enclosing classes and functions with dots; a call outside every
+    definition belongs to ``<module>``.
+    """
     tree = ast.parse(text)
     imports = {}
     for node in ast.walk(tree):
@@ -52,41 +77,48 @@ def _calls(text: str) -> list[tuple[int, str]]:
         elif isinstance(node, ast.ImportFrom):
             for alias in node.names:
                 imports[alias.asname or alias.name] = f"{node.module}.{alias.name}"
+    found: list[tuple[int, int, str, str]] = []
+
+    def visit(parent: ast.AST, scope: tuple[str, ...]) -> None:
+        for child in ast.iter_child_nodes(parent):
+            inner = scope
+            if isinstance(child, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+                inner = (*scope, child.name)
+            elif isinstance(child, ast.Call) and (expression := _launch_expression(child, imports)):
+                found.append((child.lineno, child.col_offset, expression, ".".join(scope) or "<module>"))
+            visit(child, inner)
+
+    visit(tree, ())
+    return sorted(found)
+
+
+def _calls(text: str) -> list[tuple[int, str]]:
+    return [(line, expression) for line, _, expression, _ in _scoped_calls(text)]
+
+
+def _file_sites(relative: str, text: str) -> list[str]:
+    """``{path}::{qualified function}#{ordinal}``; the ordinal counts that function's calls in source order."""
+    ordinals: collections.Counter[str] = collections.Counter()
     sites = []
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Call) or not (expression := _dotted(node.func)):
-            continue
-        head, *tail = expression.split(".")
-        resolved = ".".join((imports.get(head, head), *tail))
-        module, _, name = resolved.rpartition(".")
-        receiver, _, method = expression.rpartition(".")
-        if (
-            (module == "subprocess" and name in _PROCESS_CALLS)
-            or (module == "os" and name.startswith("exec"))
-            or any(resolved.startswith(prefix + ".") for prefix in _NETWORK_MODULES)
-            or resolved.startswith("snakemake.")
-            or method in _CLIENT_METHODS.get(receiver, set())
-            or resolved in {"hsclient.HydroShare", "globus_sdk.NativeAppAuthClient", "globus_sdk.TransferClient"}
-        ):
-            sites.append((node.lineno, expression))
-    return sorted(sites)
+    for _, _, _, scope in _scoped_calls(text):
+        ordinals[scope] += 1
+        sites.append(f"{relative}::{scope}#{ordinals[scope]}")
+    return sites
 
 
 def list_sites(root: Path = _ROOT) -> list[str]:
     return [
-        f"{path.relative_to(root).as_posix()}:{line}"
+        site
         for path in sorted((root / "src/hhemt").rglob("*.py"))
-        for line, _ in _calls(path.read_text(encoding="utf-8"))
+        for site in _file_sites(path.relative_to(root).as_posix(), path.read_text(encoding="utf-8"))
     ]
 
 
-def test_sink_table_equals_the_listing():
-    """Every source call has one reviewed row, and every row still names a source call."""
+def _check_table(table: str, listing: list[str], sinks: set[str]) -> None:
+    """Assert that the table's rows equal the listing and that each row's disposition is declared."""
     rows = []
-    configured = tomllib.loads((_ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["pytest-admission"]
-    sinks = set(configured["sinks"])
     documented_sinks = set()
-    for line in (_ROOT / "tests/admission_sink_table.md").read_text(encoding="utf-8").splitlines():
+    for line in table.splitlines():
         if not line.startswith("| `src/hhemt/"):
             continue
         site, disposition, reason = [cell.strip().strip("`") for cell in line.strip("|").split("|")]
@@ -96,13 +128,37 @@ def test_sink_table_equals_the_listing():
             assert disposition in sinks, f"{site} names an undeclared sink: {disposition}"
             documented_sinks.add(disposition)
     assert rows, "the reviewed table must not be empty"
-    assert collections.Counter(rows) == collections.Counter(list_sites())
+    assert collections.Counter(rows) == collections.Counter(listing)
     # Public compile entry points have no subprocess call of their own; the table's first three rows declare them.
     assert sinks - documented_sinks == {
         "hhemt.system:TRITONSWMM_system.compile_TRITON_SWMM",
         "hhemt.system:TRITONSWMM_system.compile_TRITON_only",
         "hhemt.system:TRITONSWMM_system.compile_SWMM",
     }
+
+
+def _configured_sinks() -> set[str]:
+    configured = tomllib.loads((_ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["pytest-admission"]
+    return set(configured["sinks"])
+
+
+def test_sink_table_equals_the_listing():
+    """Every source call has one reviewed row, and every row still names a source call."""
+    table = (_ROOT / "tests/admission_sink_table.md").read_text(encoding="utf-8")
+    _check_table(table, list_sites(), _configured_sinks())
+
+
+def test_a_row_naming_a_line_number_fails_the_equality():
+    """A row whose site cell is a ``path:line`` pair names no listed site, so the equality refuses the table."""
+    table = (_ROOT / "tests/admission_sink_table.md").read_text(encoding="utf-8")
+    listing = list_sites()
+    row = next(line for line in table.splitlines() if line.startswith("| `src/hhemt/"))
+    site = row.split("`")[1]
+    path = site.partition("::")[0]
+    mutated = table.replace(f"`{site}`", f"`{path}:12`", 1)
+    assert mutated != table
+    with pytest.raises(AssertionError):
+        _check_table(mutated, listing, _configured_sinks())
 
 
 def test_listing_resolves_import_aliases_and_ignores_non_calls():
@@ -127,7 +183,30 @@ def test_listing_includes_new_sites(tmp_path):
     source.write_text("import subprocess\nsubprocess.run(['true'])\n", encoding="utf-8")
     before = list_sites(tmp_path)
     source.write_text("import subprocess\nsubprocess.run(['true'])\nsubprocess.Popen(['true'])\n", encoding="utf-8")
-    assert list_sites(tmp_path) == [*before, "src/hhemt/example.py:3"]
+    assert list_sites(tmp_path) == [*before, "src/hhemt/example.py::<module>#2"]
+
+
+def test_sites_are_named_by_qualified_function_and_ordinal_not_by_line():
+    text = """import subprocess
+subprocess.run(['a'])
+
+
+class Owner:
+    def method(self):
+        subprocess.run(['b'])
+
+        def inner():
+            subprocess.run(['c'])
+
+        subprocess.Popen(['d'])
+"""
+    assert _file_sites("src/hhemt/x.py", text) == [
+        "src/hhemt/x.py::<module>#1",
+        "src/hhemt/x.py::Owner.method#1",
+        "src/hhemt/x.py::Owner.method.inner#1",
+        "src/hhemt/x.py::Owner.method#2",
+    ]
+    assert _file_sites("src/hhemt/x.py", "\n\n\n" + text) == _file_sites("src/hhemt/x.py", text)
 
 
 def test_simulation_admissions_are_sorted_exact_ids_from_the_declared_file():

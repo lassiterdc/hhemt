@@ -189,13 +189,14 @@ def test_the_workflows_select_by_the_list_and_run_each_item_through_the_launcher
     assert test_commands.count("--isolated-nodes exclude") == 2, (
         "test.yml must pass `--isolated-nodes exclude` in the shard step and in the fan-in's unsharded collection"
     )
+    launcher = "uv run --no-sync python scripts/ci/run_isolated_nodes.py -- "
     gating = _launcher_invocations(test_commands, "isolated-nodes")
     assert len(gating) == 1, gating
-    assert gating[0].startswith("python scripts/ci/run_isolated_nodes.py -- "), gating[0]
+    assert gating[0].startswith(launcher), gating[0]
     assert gating[0].endswith("--isolated-nodes only --isolated-group gating"), gating[0]
     nonrequired = _launcher_invocations(memory_commands, "memory-budget")
     assert len(nonrequired) == 1, nonrequired
-    assert nonrequired[0].startswith("python scripts/ci/run_isolated_nodes.py -- "), nonrequired[0]
+    assert nonrequired[0].startswith(launcher), nonrequired[0]
     assert nonrequired[0].endswith("--isolated-nodes only --isolated-group nonrequired"), nonrequired[0]
 
 
