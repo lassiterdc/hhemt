@@ -130,6 +130,7 @@
     "tests/test_synth_folded_inputs_review.py::test_the_overlay_reaches_one_fixture_and_two_consumer_files",
     "tests/test_synth_folded_inputs_review.py::test_the_overlay_writes_only_triton_input_fields",
     "tests/test_synth_folded_inputs_review.py::test_the_run_stage_assertion_holds_when_the_file_is_entered_again_on_the_cached_tree",
+    "tests/test_synth_footprint_apply.py::test_a_triton_run_reads_the_adapter_owned_treated_dem",
     "tests/test_synth_fungibility_same_named_figures.py::test_same_named_figures_are_fungible",
     "tests/test_synth_legend_toggle_audit.py::test_conduit_flow_legend_togglable",
     "tests/test_synth_legend_toggle_audit.py::test_peak_flood_depth_legend_togglable",
@@ -150,6 +151,7 @@
     "tests/test_synth_open_water_outfall_review.py::test_the_node_store_series_integrate_to_the_capture_they_were_read_from",
     "tests/test_synth_open_water_outfall_review.py::test_with_no_list_the_work_branch_solver_writes_what_the_pinned_solver_wrote",
     "tests/test_synth_per_sim_model_arms.py::test_composite_page_renders_end_to_end",
+    "tests/test_synth_prebuilt_model_entry.py::test_a_prebuilt_copy_of_a_prepared_runs_triton_inputs_reproduces_that_run",
     "tests/test_synth_prepare_hydrology_disabled.py::test_prepare_scenario_with_hydrology_disabled_does_not_raise",
     "tests/test_synth_reclaim_capture_and_arms.py::test_per_node_capture_is_bit_identical_to_the_written_hydrograph",
     "tests/test_synth_sensitivity_csv_row_rerun.py::test_dry_run_orphan_cleanup_does_not_mutate",
@@ -219,5 +221,5 @@
     "tests/test_workflow_single_job_wait.py::test_wait_watchdog_uses_configured_backstop_over_walltime_derivation"
   ],
   "simulation_listed": 196,
-  "unmarked_tests": 14492
+  "unmarked_tests": 14922
 }
