@@ -111,7 +111,7 @@ The configuration pins pytest-admission 0.2.1, which reads the isolated-node tab
 | `src/hhemt/suite/_runner.py::warm#1` | `hhemt.suite._runner:warm` | Runs warm-up tests. |
 | `src/hhemt/suite/_runner.py::_sibling_resolution#1` | non-launching | Checks imported package location. |
 | `src/hhemt/suite/_runner.py::_run_pytest_child#1` | `hhemt.suite._runner:_run_pytest_child` | Runs test process. |
-| `src/hhemt/surface/ingest.py::prefetch_surface_inputs#1` | non-launching | Dispatches to the descriptor fetchers; their network reads are the retrieval sinks above. |
+| `src/hhemt/surface/ingest.py::prefetch_surface_inputs#1` | non-launching | The matched call is an append to a local list named `requests`, which the census reads as the HTTP module; no network call is made here, and the descriptor network reads are the retrieval sink rows above. |
 | `src/hhemt/system.py::TRITONSWMM_system._download_tritonswmm_source._run_step#1` | `hhemt.system:TRITONSWMM_system._download_tritonswmm_source` | Fetches source through git. |
 | `src/hhemt/system.py::TRITONSWMM_system._verify_tritonswmm_pin._rev_parse#1` | non-launching | Resolves configured source pin. |
 | `src/hhemt/system.py::TRITONSWMM_system._capture_tritonswmm_provenance#1` | non-launching | Reads producing source commit. |
