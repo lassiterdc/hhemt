@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:19b5705c0e866de1332ac8a2f3ec3b1e62e00b9524755b00d9f4ea400936ba1f",
+  "pageVersion": "sha256:64c470a28868f9454e9bc7ddf26405b8f2f05ec5980f6663bf9149c472e625b0",
   "claims": [
     {
       "id": "claim_cb5aa883d76147698ab4f1d68d71eb1c",
@@ -17,11 +17,11 @@
       "statement": "Python 3.11/3.12 are supported; Snakemake is core and HPC executor plugins are optional dependencies.",
       "evidence": [
         {
-          "resource": "repo://pyproject.toml#L114-L144",
+          "resource": "repo://pyproject.toml#L115-L145",
           "version": "repo-lines-v1:sha256:60fbf39bfbd429e3ae00d432a8a472652fb8c79dd783aa43c633c340735e3d8c:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUxMWMwZTc1OGJkNGJjZmNkYzVhY2E0MjQ1NDJkNWE0ZGJjMTgzMTlmYjljNjExZTc3ZjMwMGVjY2Q2ZWU4ZDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5NDE2ZTA5Zjc4YmEzMTZjMDMyNTY4MjEzYjg1NWVlNzU2ZTQxNTY1ZDkxOGYwOTUxOWM4MWZkNjIwZjQwNjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJkNjA5NDNhZDQyYjI0NmM4ODEyMmMxNDk0OTBjYzMxMDg0OWNlYmJkOWM1ZDk4NDhmMzgwZjU0NTQ0ZWRjMjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJmZDA4MWEwOTEzMGE2NTgwOTNmNzNmNThhNWZjMmI3ZjBlMzE5ODMwY2VmN2U4NzA4ZmEwZjNmMGZjNmE4MGEifQ"
         },
         {
-          "resource": "repo://pyproject.toml#L90-L94",
+          "resource": "repo://pyproject.toml#L91-L95",
           "version": "repo-lines-v1:sha256:d16c4fc17d6a9889a262df7d273863da7ffecc0d12112930a98cf0d0b2e8afa8:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGZkZDEzYjIzMzY4MGVkNmU1ZjFlY2E5ODU2NjQ4YTY3Y2I5NzczMzFjMmIzNmUxOThhNWZkNWY1YmIxMmU1YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGY0NWU4NzYyN2M5NTI4ZDY3ZTUxYzQ4ODRiYmE4YTE4NjJiMTAyZTc5ZWQxODM2NDIxNmE0ZjFlOGM1YTI1MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiNDM2YjIwNDhmNGMzYjhjYjQ3MTcxMDA4MDIzOGEzMGJjYzlmZmQ2OTUyZjAwODYwZDFjZmE2NDYxZTZmYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzc5ZmY5NTUwOWQ2YmM1ZmI0MzRhMjFjZWFiODMzMDIzOTdjODU3Yjc5NjE2MGUwN2U4YjE3NmYzYmY0ZDMxOCJ9"
         }
       ]
@@ -69,11 +69,11 @@
       "statement": "The hhemt console script enters hhemt.cli:app and run dry-run validates the DAG without executing it, but reprocess dry-run can mutate flags and report-shell triggers while sparing destructive data and figure deletion.",
       "evidence": [
         {
-          "resource": "repo://pyproject.toml#L179-L180",
+          "resource": "repo://pyproject.toml#L180-L181",
           "version": "repo-lines-v1:sha256:99c5f41d9ccd8a10868bcde5b42506feecd71a11bcc1ce56377cb608f1f76bd3:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGVhYjRlYzYzZGU1MTdkYTRjZDhlNWM4MzA3ZmIyYzc3MzdkMzkxOTBhYjY5ZjMyYTVlOWVmODFlYTQ0MTZkZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmM5YThmMDE1YTE0MDA3YmQzYWM1OTdiNGI1ZjA1YTViNWFjN2ZlMGI2NzQ3MjVhZjIzOTRmZDExMjI4NmUxZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjY1ZTVjMDlkMjk5Y2FhNmJkZjVhNzY1YmMyOTEzNWIwZjVkODNmZDkxYTAxYjczMmZmZGYwZjQ4NTY0ZGY5OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmI4NTBkMDkxYWU4MjgxODRhZDRiMDJhOWI2N2Q3YzU0YjQ4YThkYjdlMTU5YWE3MDVkOTdiYzIzMDYwYWQ1NCJ9"
         },
         {
-          "resource": "repo://src/hhemt/analysis.py#L5189-L5206",
+          "resource": "repo://src/hhemt/analysis.py#L5318-L5335",
           "version": "repo-lines-v1:sha256:5eb85b0fbf066e7a5439929be755d43a0e04d6b53a1b881e15301b731ad4e096:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhYTA4MjYzOTY5NjE1ZWQwMjRjZTE0YzZkZjljYzVjOWQyMjUwYzJlODg1NDdiNWE0Zjg2NWM0NjRjYmJmODUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjljNWU0OTVmNDc1ZjBhZjI0MTg3OTVkMGRiMzUwYzBkOWQ2YzAwYTgzMjYyMDhmY2Y1ZWY5ZWFjN2ViNDY4YjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE4NjYyYTM1OTVhN2U5Yjc5NjMyYjMwYzAyMDE2YTkyMDQ2NDYxY2ZlYTEwNmZiNzE5ODFjYWE4Yjg4ZjI4ZWUifQ"
         },
         {
@@ -91,10 +91,34 @@
           "version": "repo-lines-v1:sha256:78bb1d17764e5616e5fdf423a9b6b6287c327dc165b23d72ba109047b876d043:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhlOTNkM2NjZTdiMzA1MjY0YjFkYzA2M2MwM2Q2NWNhZWJhMWIzMmJmNzRlMmY2MzhkOTIwOTZhZDc2MjZkMGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVjOWIyNzliZWQyYjk4ZWQzODBlZTljOTA5NDlhNWJmZmNiMzIzMDYwNzMwMjBlOTg5ZjM4NmIyNjRhMDJiYzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVkM2JjNWQwNTk3ODkzNTRlZDBkMmJjYzIwNTJjNmQxODRhZmZhYjRhMmUyYzA3ODhiZGMwMWEzYzRlOGFjOTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYwNDM1ZTcxODY5NTRhOWRjMjlhMDRhMDlhN2JkYjM2YzI0MmYwMGJlZGM2NTk3YTJiNThhZGQyNDlmNTM3NTgifQ"
         }
       ]
+    },
+    {
+      "id": "claim_8ae665ebf63146dd8655d706a31e0f9e",
+      "statement": "The required top-level adapter_keys field on the analysis YAML selects solver adapters, replacing the system model switches. A regular ensemble pairs each listed adapter with each active event.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/config/analysis.py#L511-L527",
+          "version": "repo-lines-v1:sha256:9567247e94cf54f5aae6407fbb524e4cdd711c5f74a85111389fccc69463de11:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBlYjRjMGZlZDI2YTY5YTg1YjU3NDYwODQxODlhNjU2ODM0OTMzNzJjZDM2MDgxOWEwODFjMTNlMDQ3Y2U4NjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIzNjQ4ZDAzODllODc2Njc4Mzk0OWJhNjIxMzAwNTFmODY3ZDdiOWY0NGNjZDc4MDdiZDYwNjE0OTBjZDI0YTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAyZjdkZWM5Y2E5ZDQzNmI5YWM4MDJhNzYyOTQ5OTFmZTUwMTUzZmI3ZThmZjI3ZDc0NTY1YTI0YzM0ZGM2NGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE4MjNlMzMxNGMxMmFkMTc2MzZjYjVjMzFiN2M0NGE3MDhjNGI0YmU3NTNjZGZlNmYxODZjZGVkN2YxNzk3MjgifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/run_plan.py#L131-L170",
+          "version": "repo-lines-v1:sha256:5d75d76cc45ba7f7dc06034b00c413b3e6dc93c999f452165669bc9b4e51fad1:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MzE1M2RlZWJiZWQ3YTIwYTYxMjI5NTc2MWI3MTc4MzFlYzQ3MDZlZjc0YTI2ZjVjYWFlZDk0N2YyOGZhMWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVjNDlkOTMwNjZhNzdkNGYzZGVkMzU0YWEwOGQzYTFiZjIwYmI1N2M5YmEyNGEyMGNkNmVhNjc3NTcyNDAxNjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc3NGVkYzkxMjAwNzdmOTk5MTMwZjcyZTU1Njk4OWJlMmRlOTlkODQxYzIxZTU1OTk4YWFiMWIyNjE0MjJmMWMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_aa84f6d6fa25476d9830fc478059e476",
+      "statement": "Native builds use setup_workflow flags for the selected adapter; a GPU build also needs the HPC profile and target partition.",
+      "evidence": [
+        {
+          "resource": "repo://docs/how-to/compiling-the-solver.md#L31-L67",
+          "version": "repo-lines-v1:sha256:51d3ce95b515800b651045981eb48250720bb8637682156146c03240695ec945:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM1ZmRmYmVjM2Y4YWFhMDA1ZGFjMDVhOWZlM2U1MTcyOWY2Njk1ZjA2YTQxNGY2NTQ5ZjRkMTZhNjRkNGUzMzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ0YTBjMTQyYTE3YzFmNTI4YTAwYjNhNjE2YmNjZTU5NTA4YzYxOTQ5YzdhM2YyMzRiODM3ZmZjYjdmZjBmYmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI4ZmYwOGI0NmUwNTc4ZTUxOTk3ZmFhMmUzMmMwMDkwZjQ1ZmI3NmI4ZDFmMDcwNGM5YTg1Yjg2YTlkNjcwNmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxN2Q3ZWY1MmU1MWRlNDY2OGQxNTk1YzcwOTQxYmQxNjQ3NjZiMDA2OWRhYTU5NjNiMTEwOTMxNTYwNzkzMTYifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-20T07:08:41.116Z"
+    "at": "2026-12-02T16:34:19.743Z"
   }
 }

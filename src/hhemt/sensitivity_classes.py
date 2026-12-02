@@ -26,6 +26,7 @@ _PRODUCT_FIELDS = {
     "surface-dem": """
         system.surface_preparation system.dem_outside_watershed_height system.dem_building_height
         system.target_dem_resolution system.processed_xllcorner system.processed_yllcorner system.ncols system.nrows
+        analysis.footprint_treatment
     """,
     "surface": """
         system.landuse_lookup_file system.landuse_raster system.landuse_lookup_class_id_colname
@@ -73,6 +74,7 @@ _PRODUCT_FIELDS = {
     """,
     "removed": "system.toggle_triton_model system.toggle_tritonswmm_model system.toggle_swmm_model",
     "unmapped": """
+        analysis.prebuilt_model_directories
         system.system_directory system.watershed_gis_polygon system.observation_points system.SWMM_software_directory
         system.TRITONSWMM_software_directory system.TRITONSWMM_git_URL system.TRITONSWMM_branch_key
         system.TRITONSWMM_extra_c_flags system.SWMM_git_URL system.SWMM_tag_key system.crs

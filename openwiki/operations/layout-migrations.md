@@ -5,7 +5,7 @@ description: How HHEMT identifies persisted layouts, plans forward migrations, r
 tags: [migration, persistence, operations, compatibility]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T07:08:41.116Z
+    at: 2026-12-02T16:34:19.743Z
 sources:
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
@@ -25,14 +25,16 @@ sources:
     resource: repo://src/hhemt/version_migration/runner.py
   - id: openwiki-source-5ebd876dc43bf2b09c1c0565
     resource: repo://src/hhemt/version_migration/state.py
-generated: { by: "omp", at: "2026-11-20T07:08:41.116Z" }
+  - id: openwiki-source-b0702e80b7bd8c48e4c854da
+    resource: repo://src/hhemt/version_migration/versions/V0035__analysis_adapter_list.py
+generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
 ---
 
 # Persisted layout versions and migrations
 
 ## Version ownership and first writes
 
-`LAYOUT_VERSION` is the persisted analysis/system layout contract (currently 34), not the installed package version. Render bundles have separate contracts: member `BUNDLE_SCHEMA_VERSION` is 7 and combined-bundle schema is 8. Do not baseline an analysis to repair a bundle-reader mismatch.
+`LAYOUT_VERSION` is the persisted analysis/system layout contract (currently 35), not the installed package version. Render bundles have separate contracts: member `BUNDLE_SCHEMA_VERSION` is 7 and combined-bundle schema is 8. Do not baseline an analysis to repair a bundle-reader mismatch.
 
 Analysis execution and submission paths call `stamp_new_target` on first materialization; static-plot submission and the cleanup path also gate their work with a stamp. Stamping is not automatic migration:
 
@@ -80,9 +82,15 @@ This is a **per-migration progress record, not a whole-run rollback transaction*
 
 Version-file writes use a temporary file plus `os.replace`. Writes and history read-modify-write use the version-file lock; history updates also require the on-disk version to match the expected predecessor. These locks protect version records, not an exclusive lock around the complete migration chain. JSON-log primitives use their own log locks. The Snakemake metadata-clearing primitive renames metadata to a labeled backup and preserves an existing backup on retries.
 
+## Layout 35: migrate the stored model selection
+
+V0035 reads the retired model switches in root `cfg_system.yaml` and `_generated/target_*.yaml`. It refuses migration and names the conflicting files if the configs that still carry switches select different adapters. Otherwise it writes the agreed `adapter_keys` in registration order to the existing root `cfg_analysis.yaml` and YAML copies under `members/*/`, then removes the old switches from the system configs.
+
+The migration plans moves for queued `simulation_member_{member}_evt-{event}.json` records to `simulation_{key}_member_{member}_evt-{event}.json`, in adapter order, skipping destinations that already exist. These are moves, not copies: only the first available destination gets the old file. If an interrupted run left no switches, planning uses the first stored nonempty adapter list for any remaining unkeyed records.
+
 ## Bundle compatibility is separate
 
-Member and combined bundle readers require exact matches against their respective local schema constants. A newer member bundle requires upgrading the toolkit; an older one must be re-emitted from the source analysis. Combined bundles use their own schema guard and must be re-combined when incompatible. Analysis layout migration does not rewrite those reader contracts.
+Member and combined bundle readers require exact matches against their respective local schema constants. A newer member schema requires upgrading the toolkit; an older one must be re-emitted from the source analysis. Even with the correct schema, the member reader rejects manifests with missing `layout_version` or a value below the fixed floor of 35: bundled configs are not migrated. Migrate the source analysis as needed and re-emit. Combined bundles use their own schema guard and must be re-combined when incompatible.
 
 ## Related workflows
 

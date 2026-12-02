@@ -5,8 +5,12 @@ description: Check recipes, compile and worktree guards, campaign verdict scope,
 tags: [testing, development, cache, slurm]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T07:08:41.116Z
+    at: 2026-12-02T16:34:19.743Z
 sources:
+  - id: openwiki-source-5ce6899b10b8ff0812fc4d94
+    resource: repo://.github/workflows/memory-budget.yml
+  - id: openwiki-source-4f2678f93d3fd3835f9f2909
+    resource: repo://.github/workflows/test.yml
   - id: openwiki-source-5fd879e8b1a9ca380f062f2d
     resource: repo://conftest.py
   - id: openwiki-source-193053215eb2d471ac4f675e
@@ -25,13 +29,11 @@ sources:
     resource: repo://src/hhemt/cache/keys.py
   - id: openwiki-source-a30422db6b64dbc6256e399b
     resource: repo://src/hhemt/cache/markers.py
-  - id: openwiki-source-fa85a49b136ccf9b9e0a40f2
-    resource: repo://src/hhemt/suite/_runner.py
   - id: openwiki-source-13a1f1ac9a3fefae37c7147d
     resource: repo://src/hhemt/suite/aggregate.py
   - id: openwiki-source-166ee737d9669c432b59eb8b
     resource: repo://src/hhemt/suite/partition.py
-generated: { by: "omp", at: "2026-11-20T07:08:41.116Z" }
+generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
 ---
 
 # Development checks, suite campaigns, and fixture caches
@@ -58,6 +60,8 @@ Supported recipes, for a checkout with its test sources restored:
 
 The hook-backed QA environment and conda Gate A use the same marker expression, but dependency differences can affect collection before markers run. Do not equate filtered expressions with measured identical populations. Pytest uses `tests` as its discovery root, retains failed temporary directories, and emits a traceback after 300 seconds without killing the test. The gated conda recipe uses `--no-capture-output` so detached diagnostics are not trapped in conda's buffers.
 
+CI shards and their unsharded reference collection both deselect the memory-budget measurements. The separate `memory-budget.yml` workflow selects those tests under the same marker filter in one pytest process without xdist, avoiding peaks that depend on the preceding test in a worker. The repository describes that check as non-required; the job still reports failures.
+
 ## Two independent compile declarations
 
 `HHEMT_COMPILE_VENUE=toolchain` permits compile/run capability in test sessions. Unknown or absent tokens relax nothing. `HHEMT_REQUIRE_COMPILE_TIER=1` is a separate anti-silence requirement: compile-tier skips must not count as a gated success. Neither implies the other. `just test-gated` sets both.
@@ -73,13 +77,13 @@ The partitioner groups expensive session-fixture consumers so a shared build is 
 Chunk results are not interchangeable with individual assertions:
 
 - `MISSING`: a declared chunk has no status.
-- `VOID`: preconditions or execution provenance failed, such as missing expected session-fixture setup, source drift/dirty tree, inconsistent import resolution, interruption, scheduler kill, or absent JUnit.
+- `VOID`: preconditions or execution provenance failed, such as missing expected session-fixture setup, source drift/dirty tree, inconsistent import resolution, interruption, scheduler kill, or absent JUnit. Missing fixture setup is advisory rather than voiding if every recorded holder has a non-xfail JUnit skip.
 - `FAIL`: completed without a voiding cause but returned nonzero.
 - `PASS`: completed without a voiding cause and returned zero.
 
 Aggregation separately tracks failed, unevaluated, absent, structurally skipped, and incidentally skipped tests. Incidental skips are not automatically benign: their messages remain evidence for interpretation.
 
-`scope=array` covers the scheduler-evaluable set only. `scope=union` requires complement evidence; absent or unattempted declared complement nodes force scope back to array. Triage reruns prior failed/unevaluated tests and is structurally bound to `scope=triage` with distinct summary output; tier-restricted plans are bound to `scope=tier`. Neither supports a whole-suite green claim.
+`scope=array` covers the scheduler-evaluable set only. `scope=union` requires complement evidence; absent complement chunks or unattempted declared complement nodes force scope back to array. Triage reruns prior failed/unevaluated tests and is bound to `scope=triage`; tier-restricted plans are bound to `scope=tier`. File-list plans are bound to `scope=selection` and write no campaign ledger entry. None of these narrower scopes supports a whole-suite green claim.
 
 ## Fixture identity and completion
 

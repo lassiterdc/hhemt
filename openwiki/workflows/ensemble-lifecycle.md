@@ -5,27 +5,35 @@ description: Follow a configured ensemble from CLI or Toolkit through generated 
 tags: [workflow, ensemble, snakemake, execution]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T07:08:41.116Z
+    at: 2026-12-02T16:34:19.743Z
 sources:
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
   - id: openwiki-source-15bc8d0cbe6b4bd1d7c8f314
     resource: repo://src/hhemt/cli.py
+  - id: openwiki-source-60f171403b0ab391199f1a82
+    resource: repo://src/hhemt/consolidate_workflow.py
   - id: openwiki-source-92e2fc947ca4b9baa7efe321
     resource: repo://src/hhemt/orchestration.py
   - id: openwiki-source-a4d8f719ac710d6d204d0826
     resource: repo://src/hhemt/prepare_scenario_runner.py
   - id: openwiki-source-64fd0a61cb1df574cc076b2d
     resource: repo://src/hhemt/process_timeseries_runner.py
+  - id: openwiki-source-7fd07cc22d36c0fc9ee2b50c
+    resource: repo://src/hhemt/run_plan.py
   - id: openwiki-source-cbb6b02e668804cc97a4e3d1
     resource: repo://src/hhemt/run_simulation_runner.py
+  - id: openwiki-source-0b4adb1ce413cf639f14defe
+    resource: repo://src/hhemt/scenario_records.py
+  - id: openwiki-source-92b126da4e4928a37957abfc
+    resource: repo://src/hhemt/scenario.py
   - id: openwiki-source-244df0efdde1c09a688f9ce6
     resource: repo://src/hhemt/setup_workflow.py
   - id: openwiki-source-b0507628fb9723a5ed011ffa
     resource: repo://src/hhemt/toolkit.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-11-20T07:08:41.116Z" }
+generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
 ---
 
 # Ensemble workflow lifecycle
@@ -48,7 +56,7 @@ The analysis owns preflight and orchestration policy; the workflow builder emits
 
 Fresh mode is destructive: outside dry-run it calls the deliberate-wipe guard before removing the derived analysis directory. Resume keeps existing work. Layout stamping, stale-metadata handling, and settled-marker pruning occur in the run entry path; a dry-run is DAG validation, not a promise of zero filesystem writes (the code still stamps layout state and writes a Snakefile).
 
-The analysis derives processing selection from enabled model types, resolves locus, and defaults to waiting locally but not on SLURM. A pickup override can independently control within-run checkpoint recovery, even after a fresh initial wipe.
+The analysis derives processing selection from the enabled adapters' output families, resolves locus, and defaults to waiting locally but not on SLURM. A pickup override can independently control within-run checkpoint recovery, even after a fresh initial wipe.
 
 ## Generated stage graph
 
@@ -64,21 +72,27 @@ setup → prepare(event) → run(model,event) → process(model,event)
 
 The generator uses event IDs in wildcarded flags and maps them to integer event indices for runner calls. Processing consumes `c_run_*` flags and emits `d_process_*` flags; analysis consolidation emits `e_consolidate_complete.flag`. Per-scenario consolidation fans in enabled model processing flags. Report targets and active plot inputs are built together; scenario-status CSV and workflow summary are DAG outputs, not late success-hook side effects. An error hook attempts a diagnostic status export when the normal export cannot run.
 
+`RunPlan` enumerates adapter–event pairs in adapter registration order and supplies the keyed run tokens and stage flags. Events with a pending or completed removal record are omitted from per-event work without changing their original integer indices; report page targets still include those events. Sensitivity members use the persisted class table to plan only their head adapters.
+
 ### Setup and preparation
 
-Generated setup asserts the native compile tier rather than compiling into shared software directories. Build native solver targets before launching; do not expect setup retries to repair a missing build. Container execution skips the native compilation assertion because solver executables live in SIF images.
+Generated setup calls each enabled adapter's provision step to assert its native build; it does not request compilation into shared software directories. Build native solver targets before launching. Container execution skips the native build assertion because solver executables live in SIF images.
 
-`prepare_scenario_runner` runs in an isolated process to avoid PySWMM's multi-simulation limitation. It resolves GPU target information from HPC configuration, reconstructs system/analysis/scenario objects without rewriting shared system logs, prepares inputs, then refreshes the scenario log. Only a true `scenario_creation_complete` emits its completion flag; missing configs produce argument failure and exceptions produce a logged traceback and nonzero exit.
+`prepare_scenario_runner` runs in an isolated process to avoid PySWMM's multi-simulation limitation. It resolves GPU target information from HPC configuration, preferring the supplied target partition over the analysis partition, and reconstructs system/analysis/scenario objects without rewriting shared system logs. Scenario preparation runs adapter input writers in two phases: hydraulics-only inputs before runoff, surface-dependent inputs after runoff and boundary products. Only a true `scenario_creation_complete` in the refreshed scenario log emits the preparation flag; missing configs produce argument failure and exceptions produce a logged traceback and nonzero exit.
 
 ### Model execution and processing
 
-The model runner distinguishes native builds from container execution: native models require their compiled backend; container mode does not require a host build. It emits the run flag on successful completion and writes failure markers on failed execution paths. The processing runner refuses models not recorded complete, verifies expected time-series and summary outputs, and performs guarded reclaim before emitting its completion flag. A stage's flag therefore belongs to the runner's postcondition, not merely to the existence of a launched process.
+The model runner asks the selected adapter to check its native build; container mode skips that check. The solver process exiting is not enough: the runner applies the model's completion check before emitting `c_run`. Processing refuses models that have not completed, checks processing and summary log fields, verifies that expected model summary stores exist and can be loaded, then runs guarded reclaim before emitting `d_process`.
 
 The process-rule template supports a separate processing stage; the generator also supports a configured combined simulation/processing shell. Do not treat Snakemake grouping as synonymous with that combined shell: their retry semantics differ.
+
+For a separate run rule, the simulation runner normally owns the SLURM terminal marker. In the combined shell it defers the success marker; processing starts only if simulation succeeds and then writes the combined rule's `_completed` or `_failed` marker according to its exit code. Explicit simulation failure paths can still write `_failed` before the processor is reached. These scheduler markers are distinct from the two stage flags.
 
 ### Consolidation and reporting
 
 The canonical analysis-consolidation rule does not opt into incomplete analysis processing; its generator leaves `allow_incomplete=False`. Reprocessing has a separate partial-analysis path. Consolidation and status exports feed the report tail; bundling and publishing are separate workflows rather than implied by a successful ensemble launch.
+
+The consolidation runner emits its completion flag after its DataTree write returns successfully. The subsequent status-export rule publishes the validation report once the scenario-status CSV can be checked; the consolidation flag is not itself a status or report publication receipt.
 
 ## Submission families and resume adoption
 

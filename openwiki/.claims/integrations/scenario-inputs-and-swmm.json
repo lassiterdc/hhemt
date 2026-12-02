@@ -1,28 +1,40 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:2699b40eb3e55ead2ca3722c1ad211f9d7d56507219d3a6d82eed211f9a3f3bc",
+  "pageVersion": "sha256:e3469ad3734b07b0cc3a82c32947a949bd7703760bb6cd2542a9e7844f4dfcc3",
   "claims": [
     {
       "id": "claim_7ddbd1a227914a9a805d6a42ebde9f76",
-      "statement": "Preparation skips completed scenarios unless overwrite is requested, distinguishes native and container build gates, and prepares forcing, hydraulics, optional standalone and hydrology models, and boundary files.",
+      "statement": "Preparation skips completed scenarios unless overwrite is requested, gates on the native build only in native mode, and checks forcing, SWMM timing and TRITON configuration agreement before recording completion.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/scenario.py#L2065-L2133",
-          "version": "repo-lines-v1:sha256:cafca8aa8a7fc96e590c8aa7d8d735fc96a120566a4df70ffdbf98e7daf0569a:eyJzZWxlY3RlZExpbmVDb3VudCI6NjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3MmQzMTgyYWU0NGYwNTEzYTM3YzVmZjBjNDdlODZhMzFhZGM5YzJkZjA1MDI1MzJjNmJiN2FjNjVhMDZkZGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM1NjEzMGVkZWU2OTkwYTUyMzEwOGM5NzEyMmMxMDczZTJmOTQ5NzAzMTA5MGNlYWM0ZDYxZmRhZjljYTliODUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRhNDAzNjgyNGExYTYyNGM4MGYwYTdhNzdkMmE1MmZkYmE1Y2I2MmZmMjcxODE5Zjc4Y2VhNDAzYzk2OWVjNWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMwMjIxNTRhOTQ4NjkzZDQ3MTUyMGM3NTQ3Y2VlMDUyZGQ1NWVjZmYzNzNkMTY0YmViYTJjMGY1MmM2ZjEwNTIifQ"
+          "resource": "repo://src/hhemt/scenario.py#L2273-L2302",
+          "version": "repo-lines-v1:sha256:a4be6f5189bac87b1224d8dfc05375202214efbc16c193b37f95a5920b32245b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3MmQzMTgyYWU0NGYwNTEzYTM3YzVmZjBjNDdlODZhMzFhZGM5YzJkZjA1MDI1MzJjNmJiN2FjNjVhMDZkZGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxN2M1ZDkyOTI0ZmQ5M2Q5NzQ3ZTg5YzlkOTc3NTNiNWZlMzAxODI4NzExNjM0ZjFjOWJjN2Y5MmM5ODk0MjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRhNDAzNjgyNGExYTYyNGM4MGYwYTdhNzdkMmE1MmZkYmE1Y2I2MmZmMjcxODE5Zjc4Y2VhNDAzYzk2OWVjNWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNiMzM4NTgxMzdmYTAxNjJhNmJkYjFmZTAxZWE0ZDNlNDgxM2U1N2RlZWI3M2Y3MWM4OTk4MmRjNDI1MzFkZWYifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/scenario.py#L2349-L2364",
+          "version": "repo-lines-v1:sha256:339588653e7ba5c8b49767fba58633e416788242a981df1be912b2895964670d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4M2EyMzQ2Y2Y1OGNmMzNiZTRhMjZjNDhlNjg0NWQzYTQyNDE3NGM5OTkwZmVlOWE5ZmVhZjEzN2IyZWE3M2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiNWM4MjYzMmZjODJkNGIyYzM0MGY0MjU1OGJhM2RmYTMxYzc2NTVkZjZmY2MxNjhiNGZkY2U1N2ZhYzYwNDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFhYmYxMTNmMDA3YzYyMWJiZTgyNzIxM2ViOGNkOWM4NGEyMjIxYmExM2FhMDdiZmEyZDYxNzA4ODYwMzI2NDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZhODZkMTdlYTE5ZDVlYmVkY2M5YzAxYmNjMmJhNjY2MTMwYTRlODNkOWRhMDFkMmI1MTBiYzYyNmI2ZmVlMGQifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/scenario.py#L2442-L2467",
+          "version": "repo-lines-v1:sha256:21d8b644de5a70b500cadaaf75e00918f63017a4d971ded1facae83513654494:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1OGNmN2EyZmVhYmM1MTM1ZTI2OTEwMjRkMDE1ZWUxZjdhNTUyYzMyNzBhNTFiNzlkYTVkYjlhNzA3MDM0MGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVlN2JjZDM2ZWY1M2I0NDUyM2U2NWU5OGQxOTQ0OTkzZTBmZjE3NDZmNTUzNmMxYTUxMTc0NmYzZTAxZTc1NmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM0NmQ2NTkwNTE0Mjk3OTNmNTE3ZGFmMWQzMmU0MjRkMDk5OTMyMTRkZTE4MGE3YmE1ZWM3NzIxMGNhMTA4OTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYyYTMwYTg3OTBhM2QwNDUxYmI5Nzk3YTlkOTEzMGU5ZTA3ZDViZDRjNTM5ODJkMzVmMzU0YWUwNTY1NDJmNTEifQ"
         }
       ]
     },
     {
       "id": "claim_03b30e52903c46988344d38e44d43181",
-      "statement": "The subprocess preparation runner isolates PySWMM preparation, loads partition GPU targets into observer system and analysis objects, and returns success only when the refreshed completion log is true; missing configs return 2 and failures return 1.",
+      "statement": "The subprocess runner isolates PySWMM preparation, injects GPU targets from the explicit or configured ensemble partition into observer construction, and reports preparation success only after refreshing a true completion flag; missing configs return 2 and failures return 1.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/prepare_scenario_runner.py#L123-L204",
-          "version": "repo-lines-v1:sha256:480e43c334bf18a95965b6b94a726e6ab69bdfb2fcef18de507f4bbbffd77d32:eyJzZWxlY3RlZExpbmVDb3VudCI6ODIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFlM2NmMjFmYjE0ZmI0ZGY2ZjkxN2ViMDIyOTQ4ZWYxOTYzMjM1MmRhNDRjYmRmOGU2N2FiZjAyYjRlMjVjMzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIzMDg2NmUxYmNjNWFiNzZlM2VmNTkwMTJkMGFkMzlhNjg3YWJlMDAyM2I0MzhhY2IxMTMwYTE4ODI1ZTgxOTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBhN2UxMTU1YWNkYjI3Mzc5ZDBiNzIxZTZlNTg5ZTFiMmEwMzRiM2JjMTQ5ZjU2YzJmZDk0YTQyOTJkNjA1M2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkNDEzNDBjYzIzOWExNTljZTliNjAyMmU5ZjYzMjI4MzJlMmVhZDc2Y2FlOWU0NzU0ZDIxMGViOGZiNmQ1ZTgifQ"
+          "resource": "repo://src/hhemt/prepare_scenario_runner.py#L123-L139",
+          "version": "repo-lines-v1:sha256:f184dc7dbd445ce97ad4b04c544bf039251291e6014b7116e731a30e08202529:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEyNzA1NDI4ZjMxMzI2NjJkZWMzMjU5YTdiZTc4ZDg0NzkyMTA5MGFhM2RjZTFlMmYwM2MyMjJlYzAzNjdhNzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVmOGY4ZmQ4Yjg2M2JkOGJhNDJlZTgwNGUxOTE5MDg3Njc4NzIxY2EyNzVkMGVjMTQ2NTkyNGNlMDA1MDIxZjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhiODYwYjJmMmFlNzVmYzg5NmZkNTdmMWZjN2IzZWQ4NTMxNjljMDU0NmQzZTRhMTg1NDNmY2Q2YTI3Mzc0MmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBhNThhN2M5YzZhMzY4YjUyOWUxNjRkMDFiNzdjOTM0ZjY3ZTA5YjY2NDc2NzhjM2M4M2FlMDNkODAxYzZiYzAifQ"
         },
         {
-          "resource": "repo://src/hhemt/prepare_scenario_runner.py#L3-L19",
-          "version": "repo-lines-v1:sha256:6ad5654d0497b38cc0b834830d31c8622b8107bf2c278b4a3348fc54cacd6e57:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMwNTZkZDViZDRmZmMzNmJmMzY0NTAxMjhmMDUwMDg1NWMyOTk4YmNlNWE3OGRkM2ZhNTAwNjk4MGIwYTIxYTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY3ZDMxNzEzYzY0OGE2ODQyZWY2MGUyZTQxM2E4ZjU5ZDBkYWY0OWQwOGE5NjU5NWQzMzllYTIzNDA2MWU0ZjIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjoyLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjljYjk2NzZhYTM1YTUxOWI2MWEwNDQxOWY1Y2U2NmM1MzgzOTRmNzI0ZGQ0NDliYTFjMTM5Zjg3MzA0ZmZlNzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg0NDgxMzE0NWFlNzI3ZDYwY2U0MWNlMmIzNDkzMTM0ODRmODBhYWNlZDFjNzJhZWFhOWY5ZmUwY2FlZmY1ODMifQ"
+          "resource": "repo://src/hhemt/prepare_scenario_runner.py#L162-L211",
+          "version": "repo-lines-v1:sha256:979287d57f3438ce82bfb538a1635fa1ea090a13e83b539903d182707d070af3:eyJzZWxlY3RlZExpbmVDb3VudCI6NTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVmOTgwNDJjNmFkN2VkMTk0YWYyNTU4YmI0YzJiMGE2NmU3NmJjY2RmNGNjMzQ0MmUwY2UzN2Y2ZGY4ZmI1ZDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIzMDg2NmUxYmNjNWFiNzZlM2VmNTkwMTJkMGFkMzlhNjg3YWJlMDAyM2I0MzhhY2IxMTMwYTE4ODI1ZTgxOTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJiZTQ2ZGI3ZThiMmI1M2E5MzViOGI3NGI3Zjg5MDM1Y2M0YzIyNDMwYWM4MTEwZWYyNmZhNjg3MmIyYWUwMTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkNDEzNDBjYzIzOWExNTljZTliNjAyMmU5ZjYzMjI4MzJlMmVhZDc2Y2FlOWU0NzU0ZDIxMGViOGZiNmQ1ZTgifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/prepare_scenario_runner.py#L3-L6",
+          "version": "repo-lines-v1:sha256:75ef397a5cc41802382399c49e68fb16aa2a4a97596e653347c83db458e9fbca:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDIyMWZiOTYwZTk4OWExODU2OGYzN2NhMDUzMTlkNWZlZTNhZGNmNmY0ZTkwNjJjNzc2ZDhlZTdmZmM0ZGYyMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYThiZjFhMDNhY2Q2ZjliYzE5ODMzYTRjNDZkODQ4ODVkNjFlM2I1NzNkMGY3OTE4MDEzNTE5MTA5OGFhYjEwMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjIsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWNiOTY3NmFhMzVhNTE5YjYxYTA0NDE5ZjVjZTY2YzUzODM5NGY3MjRkZDQ0OWJhMWMxMzlmODczMDRmZmU3MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTQ3MTk3MDNjNGQ0MjgwOTAzNDZiMjFkOWRjNTI4OWFkYzYyOTA1ZTE4NDA1ZjYwZDU0Yjk3OTQ3Y2MzMmU0MSJ9"
         }
       ]
     },
@@ -31,7 +43,7 @@
       "statement": "Event windows use one matching CSV row or full weather-axis endpoints; event IDs join ordered indexer names and values.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/scenario.py#L290-L368",
+          "resource": "repo://src/hhemt/scenario.py#L295-L373",
           "version": "repo-lines-v1:sha256:20390cf9695726fe55b96309ec49c2cf429a9d1cb6bd2657fd8a5c1ec161fd04:eyJzZWxlY3RlZExpbmVDb3VudCI6NzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYwMGU5ODk3NjQzODNkZDFlNTU1ODQwYTRkNGI2NTIyNTJhYmE4YWIwNjIzOTJlOWY5NDAxYWM5M2E4MmVkNzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY0ZmEzNjJlZDAzNDcxNWI3OTU0NzZmZWVkNTkzOGE1OThjODM5OWY5MWM3MmRiOTFjMTRkY2FhOTRlMDI0ZjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzZGYyYWNmMDZlOGMzZjAzYzcxMzVjNmU4YWM1YTljYTU0MzJhYmUwNmE3NGFjYTBmZGQ5YTUzYTAwOGY5ODciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI3M2U5NmJjZjlkMDk3N2VjNzg2ZTc0NzMyZWExYjU4ZGJjYjI0NmUzMzA3YWJmZGMyYzFlMDNiMDY3ZjIzZjYifQ"
         }
       ]
@@ -41,11 +53,11 @@
       "statement": "Scenario weather rejects empty clips, off-axis CSV endpoints, and missing forcing values even on existing files; forcing time-step validation requires uniform intervals.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/scenario.py#L155-L222",
+          "resource": "repo://src/hhemt/scenario.py#L160-L227",
           "version": "repo-lines-v1:sha256:258776aaab0938fee34006a1d0c2df9d629fa992353df9ff3ddf5b7a5398c5f3:eyJzZWxlY3RlZExpbmVDb3VudCI6NjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4NDMyYzdjNDY5NWZlOWRjMjBiYjMxN2U4ZDZhMzQ3MTMxNjBjMDIzMjBjNjM2MTVmNzI5YzMzN2VjNGI1MTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4ZDA5ZWU0NzdjMjQ4NDQ5ZjMyMDEzNmY4NjZjOThlYjE3M2EyMjliOWFiZDY3MjgxZWYzNGQzNDMyMmE2YzUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBiNDY4YWQwYWJkNWRmODYyMGJiOTRiZGZmZTg1ZjQyMTEwZWNkYThhZjc2NGE0ZDVjM2JhMDZiYWE1Zjc3M2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIxYzRjNGY0N2U3YTA2ZDAzMDFiMDU4ZTkzOWM4OGIyZGI1YjQ1ZjQ0ZmQ4ZDZmOTM2YjRiOTgxNDkwZGNlN2QifQ"
         },
         {
-          "resource": "repo://src/hhemt/scenario.py#L1972-L2063",
+          "resource": "repo://src/hhemt/scenario.py#L2180-L2271",
           "version": "repo-lines-v1:sha256:9d964f8f6041b82dea253b63e4b940ceba6cd6023b870e4cedfe9c0a2f49b7e5:eyJzZWxlY3RlZExpbmVDb3VudCI6OTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA2ZDljZmY3MzUxN2RmNTRkNzE1ODBlNjlhY2VmYTVlMTkwMDJkNWNmMjlmMmEyMTE5ZDdiMTFiMzhiODEyMGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNjNDQwNmQ1MjVhMjg3ZjcyM2M0OTY1YjUxNDA1MjdiNzU4ZGZiNzQ2NTk1ZGRkZjUzNjM3MTBkMThjMjg5ZjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYxNjE0ZGY2NjYwYjk1YWI1YWM0ZDMzZTdkYjE2NDMzMmU0ZTUxNzNkMTRlM2M1YTRmNzg4YzI4YjIxMTUxMzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc5ZjM1ZmVlNThmODI2YjgyMzg4ZmUyN2E5NzQwMjAzNmQzNGNjYzhjZDFlODBkMWRlMDMxNDI4MjMxN2MzOTgifQ"
         }
       ]
@@ -55,7 +67,7 @@
       "statement": "SWMM role derivation leaves full-model outfalls intact, converts requested outfalls for hydraulic and hydrology roles, sets hydrology routing to KINWAVE, and inserts a dummy outlet chain if no outfall remains.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/swmm_runnable.py#L428-L545",
+          "resource": "repo://src/hhemt/swmm_runnable.py#L438-L555",
           "version": "repo-lines-v1:sha256:5e3c12be01a831c2d9cff193dacb0a42332e49c58427ba5b6df2b5f26bae0948:eyJzZWxlY3RlZExpbmVDb3VudCI6MTE4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjNmIwZjc1ZGRhN2RmMGRmYWYyNjJhMTZlMDQyMjA4NmYzYTJkYTg1MWQ3ODk5Y2UxNDAzNTVmMWU2MWYzMzA4IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI5OTI2ODJjMjc5MjVlNzUxZmRhMDljOGI0ZmM3ZDFkZjNjMTMwZDcwZDdmNzBhNzU3NGY1YzE2MTdlNmNiMTVjIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIxZDU5YzVjMjJiMzMyYzFlZTg2YzRkZDQ4ZjdlNDEzZTM3MmU5MmIzOGIyODNkYTQ2NGRlNTYxYzA2NzI2MjhlIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI0NTE3NjA4NGZiNDUzMDg0Nzc4M2M3NmQ5ZDkyYzRlZjEzN2ZlNzNiZDIxZDY3MjMxNjk0OTMyZTY3ZDYwZTc0In0"
         }
       ]
@@ -79,8 +91,12 @@
       "statement": "Coupling list generation preserves hydraulic INFLOWS, selects candidates against DEM and links, writes the selected list and optional manhole table, and records enabled one-per-cell selection diagnostics.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/scenario_inputs.py#L69-L148",
-          "version": "repo-lines-v1:sha256:132197b6e5e2ba2fff3a1924498571bb48744be7d8884e1d8d210e11da174ea8:eyJzZWxlY3RlZExpbmVDb3VudCI6ODAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVjOGExNDdiNjcxZTU5Y2VmYTcxNjQ1MWVmNjU4NTZmZTY0ZTk1YTkxZjg5ZTFhYzgwN2VmYWJlMTljMjRjOTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiNWM4MjYzMmZjODJkNGIyYzM0MGY0MjU1OGJhM2RmYTMxYzc2NTVkZjZmY2MxNjhiNGZkY2U1N2ZhYzYwNDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVjNGY3OGZkN2ZlZDg5NWFkNDI2ZmI0MGUwNzEyNGU1ZDg1NThlMzdhM2I3MDE0Y2RhYjYzNWQ0OWEyZjBiNDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY3NDg2ZWQ0NzA5Y2E2MGU4MTA2ZTk0OTYxMWFiNTdmY2VhZTNlM2FiMWJiMmM0ZjI4MTg0OGI4ZDM2MDI3ZTIifQ"
+          "resource": "repo://src/hhemt/scenario_inputs.py#L101-L152",
+          "version": "repo-lines-v1:sha256:d3ebb20f90d66bc3b74a5b052dddb7bfefef1bc24ed2b11bcd060909cc49d0cb:eyJzZWxlY3RlZExpbmVDb3VudCI6NTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxZWJiMzA0MjViMDdiNDJhYWRmY2NkOWE3MTU3ZmQ1NDZiZTkyYjE3NjhiYmI3YmZlNDE4NjRjYmNjMzcwMDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MWM0N2UxMGFjYzFhMzJmZTE0OGMyYjkzYzE3OGI0YmE5OTI0MzI5NzFlZDYyOTAzNTkxYjNmYTFiZDA2YmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM1MTA4ZThhMGJlODIwNzYzNWYzODI1Nzk0NGQwZjM2OGI0MzI4OGVhNjRjNGY0ZDczYjliY2NkNTQ5OGE2YTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRkZjRjMjM4YTg3MmVkZTNkODczMTMwMTdlZTk1NjdhMWIyYWUwNGFjMjlmODhhZDA4YTMxNTdjZWQxYmI5MjMifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/scenario_inputs.py#L69-L91",
+          "version": "repo-lines-v1:sha256:cf4687ebed31ee2f040c55e541e7a733fd7a87951bce33afa4d8745dfcb6e419:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVjOGExNDdiNjcxZTU5Y2VmYTcxNjQ1MWVmNjU4NTZmZTY0ZTk1YTkxZjg5ZTFhYzgwN2VmYWJlMTljMjRjOTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjljZGFmZTVlMTVjMTYyZDhmMTEyOWMxMDVjMjEyMzVhMTBhZWM4ZDc3Y2FhOGRjYzcwNzM1NDVjOWY4Y2ZjOWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVjNGY3OGZkN2ZlZDg5NWFkNDI2ZmI0MGUwNzEyNGU1ZDg1NThlMzdhM2I3MDE0Y2RhYjYzNWQ0OWEyZjBiNDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVjMjNiZDFkNGZkZTE4ZWI0MmJhNDE4MGU4ZWViZjdmYzE0MzczYTUyNzNmMTE2NjI3ZDY5MTMyMzM2ZmQxZTMifQ"
         }
       ]
     },
@@ -89,7 +105,7 @@
       "statement": "Boundary generation writes ordered type-specific location rows, meter-valued level series, and logged spatial diagnostics; disabled boundaries write only the location header, while weather-sourced SWMM level files use the shared boundary-level function.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/scenario_inputs.py#L189-L279",
+          "resource": "repo://src/hhemt/scenario_inputs.py#L312-L402",
           "version": "repo-lines-v1:sha256:143bf743fd364552949693b716fe87ed31088cbbb0d45cb922ca018b6e10ea2b:eyJzZWxlY3RlZExpbmVDb3VudCI6OTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI0MTU2YTVmNGI3ZDk0ZGE4Nzg3ZDFkMTg2MTQ3ZDU5YzA0ZTdlYjEzOTRiY2NiMDlkNDA3NTdjMjc1MTZkYjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiNWM4MjYzMmZjODJkNGIyYzM0MGY0MjU1OGJhM2RmYTMxYzc2NTVkZjZmY2MxNjhiNGZkY2U1N2ZhYzYwNDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI5NjAzNmViYTY2MmI0MGUwNTBjNDI0YTJlZjIwNDRiNmQ1NTY0YzVlMmM0YzE3OTk1YmVlZTExYzFhZTA3MDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
@@ -97,10 +113,84 @@
           "version": "repo-lines-v1:sha256:1c7f35b14bf73501e7c0aefdc75f601bd59aa25f1af3b6270434869c3f8480af:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkMTQ4ZDYzODBkM2QwZjBjMTAzZWExZGU3MGUyZTgxYWM3YjJhMzU4YzEwNDIzYTdlNTM3OWViY2ExMjZhMmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNlNmI2OWVjN2M0OTc4YWE3ZmE5NjFiZDhkNTMwY2UxMTE1YmFkZDc0YmM3NTQyMDgzMzY2ODFhMTVkNzMzMjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkyZGViMmQyNWI0YzZmMDhmN2FkNzdhMDcxMDg5YmQzNzRhM2EyZDBiMjcwYTE1MTE4YjA0YWNmMzVkMDkwOTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc2YWE0MmUwMjkxNzE4NWUxYzdmYjU1ZTFlNTAzYTJiMWVkYmI4N2ZjODRlNWE3ZGI0MTJiNjc2MTFkOWFmNzgifQ"
         }
       ]
+    },
+    {
+      "id": "claim_2d27f4fada004f0abe22f7518438ceba",
+      "statement": "Shared preparation writes forcing and hydraulics once, builds network-only adapter inputs before runoff, then writes boundary files and any hydrographs before building surface adapter inputs.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/adapters/swmm.py#L99-L108",
+          "version": "repo-lines-v1:sha256:b204b53be68018c006106722a4547c3ada398ef18b185316b4b51c5f47498056:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY1YmIyNDQ2NDc2MWE0MjZiMWVlZDFiMjEwMWNiZjMwNGJiN2Q3NzM4YjI0YzJkNGZiMWEzNWI2NDhlOGRkNTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJlOWZiNDk3NDgwNzU2YjMwZTlkOTFiNTM2Mzc0MTI4MGJhMTc1OGM4M2IzNzc2YzczNThkY2I5YTgzZTg2ZmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBhNjIyNThmNTQ3Yzk0ZjdiM2I1ZGUyYjczZGIzMmM5MTYwOWY3MmM1NmU3ODM3MmJiMGE3NzNjOGJkMGNkY2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRjODQyYmNjNzQxOGY1MWU1OGNmNjMyMGUwNTliMzBlMDk3ZDgzYzc4MmE0NzA3M2Q3MTI0NzJjNTlhNWFiMGYifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/scenario.py#L2309-L2347",
+          "version": "repo-lines-v1:sha256:5ea2453f3b36c1f21f10b83cd3ca6657c7f86bda5eb2e52fe8ebe627458b85a9:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMxM2MyYmUwY2I3MjEyZTc4ODU3NjViN2NiZWRmOGI1NGQ5NGNmY2M5NDc1OTVjOWQ4MGEzODA3ZDRiOTVkZGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM3NjI5NmZhZmU4ZGUzZTUzMjIyZmZkN2E5NmY3ZDZhNWE1NWEyMTc2NjliZGIwNDBjYWVhMTkyZDI3ODYwODUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM0OTQ4YzE0ZDI4ZGQ0NDQ5OTg5M2IwZGYwY2IxZDU0YjZkZjk4OWU5M2NhZTRjOWEyMzI2NDA2NDk4YzRlOTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUxNmZmYmI3OWFkNzc5MjJkYzUyNjYyYjU3MzFjMzU1NzA1ZGFlY2JhNjBiNzYxZDViZjRhNGM4MTk2OTE3MmMifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/scenario.py#L2377-L2407",
+          "version": "repo-lines-v1:sha256:3124170c98272d4611ff02229c5d3956da4a324757a9021203baf8aec5c4d39a:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhN2I1MWY1NGZiMTBmYTc4ODA1OTE0MDgwYWFjZGIwMDAyNDAyZDY1NDFkZTFhYjc0MTdjZmEwYjY3YzA1MjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjNGJmOWU3MzRmNWQ1ZjEzZGE3ZDJiM2Q3YmE2MWUwMmRkNDQ1ZDU0NDgxNGNiMzNlYjA4ZTllNTMzOGZkNDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMwMjEyNTA2YTcxMzIzNTgwYThmODQ3OThjNGRmOTJkMzgxODhkMjY1MDA0YTBkMTQwY2MwMzk3YWNjNTZlZjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY4NTY0NDAyYTNjMTYzNzE3NjA5ZTYyMGM0NjZjMjViM2ZiYjkxNzE0MWMyZGU1YThlNTdhZjdiMjRhZGMzOTcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3610dd8a5ef449a08a92aca017f1ffbd",
+      "statement": "TRITON writes its own configuration; the coupled adapter's configuration is materialized for either surface model, but the coupled adapter writes its coupling selection only when its model is enabled.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/adapters/triton.py#L293-L302",
+          "version": "repo-lines-v1:sha256:25bcffbc8625d761b26c89354053242496d0cbfe7306d1a5928b80599af95a7b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY1YmIyNDQ2NDc2MWE0MjZiMWVlZDFiMjEwMWNiZjMwNGJiN2Q3NzM4YjI0YzJkNGZiMWEzNWI2NDhlOGRkNTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5YmQ5MDA2ZDAyMzQyMTk2ZTJlN2Q2ODNlMmQxYzJiOGFjZTgyN2ZlYzQyNTE5ZWViNTk0YjZjN2MxNjU5MjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMzNTYyMzBjM2IyNzM4ZWY2ZWZjOTZmYTAwNTQ3ZDhkYzNkZjdiNDJmMWJiNmU1ZGVjMWFhMjYxMmYyYmIyNjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ0NzllMjdkMjVlNjYyOTIyN2JlNjg1YzFlODFjZmNjNjNjMDdhMDM0NmM0MjM1M2VkYzk5OWMyZGIxNGQ1YmMifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/adapters/tritonswmm.py#L205-L221",
+          "version": "repo-lines-v1:sha256:25dfc30f4fbadfd0a462a6e1786a8c646c046820de0edefce6883dcb1265e6e8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY1YmIyNDQ2NDc2MWE0MjZiMWVlZDFiMjEwMWNiZjMwNGJiN2Q3NzM4YjI0YzJkNGZiMWEzNWI2NDhlOGRkNTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM2MjU1ZmYyNGIxNWVmNmI1NWU5Y2VmZWQ4MTJmNjc4ZmQxYTM2ZTg0YzMxMjg5MDFlY2JiODY0YjAxYTRhMDYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk1OTEzNWU2MjMyNzQ1ZmE1NzY2MmMyYzdkNGRmOWNlZDNjZWJjNDk4MzE5OGMxY2ZjNjMxMmQ5OWFiNTRkMzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk4YzhkMzVkNmJhNmM3ZTcwNDFlYWY4ZmI2YmM3NjRiZjU4ODc0NTAwMmM3MmU5NmQ0Njg5YzI1OTA1NjkzYTEifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/scenario.py#L2409-L2426",
+          "version": "repo-lines-v1:sha256:ba99538ce5467cf9caca3e13e475f96d0407762ecaa40f35d4e5374cd3a40edc:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRkZTEzZDg0M2IwNzdkYjI5NDFhZDMwNzg1MjRhOWY4OWRlY2M1MzU2Y2I3OTZjMDIzNDk0NDhhZDI1YWZmOTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgwZmZiY2VhY2Q0OWUxMzViYmJjMWM1MTI2YjM2YTAzYzBhYmViYTMwMjEyNjJhNDFhMmNhYTJjNzViZWM5ZGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRjNDhmOWQ3ZGY1ZmUzMDc0OTg4ZjFkZmI3NWJhOTBmOTk1YTZjMDE0ODdlZGIwNmIxN2ZiNTI1YWMyYzkyNWYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_9597ddf7a0474bf5a212ec9200175a89",
+      "statement": "RunoffSource separates model creation, execution, and publication of the shared hydrograph paths; disabling the SWMM hydrology source skips the stage rather than selecting an alternate source.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/runoff.py#L29-L100",
+          "version": "repo-lines-v1:sha256:74829212eae66343e0d86eedec61849e72bc88d20ec59d2670832f3fd3b18445:eyJzZWxlY3RlZExpbmVDb3VudCI6NzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwMzA2OWQzZjMyN2IwY2ZkMWQwODcyNzRlYzI3NTY1ODU0ZDg1MmIzMjI1NTNkMzkwMmM4OWY1M2YwMDBlZGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ2NjEzOGM0ZjYwMTBkNzZiNWIzZDhmNTc4MmUyODFlYTEwYTYxMTI2ODZiMGYyMjVhNWE1NjMxYmVjM2I3YTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI5ZGRlZTFjZTc5YzdjZDAzZmVmNThjNjMyNDIzNzYxZTYwMzc5Yzk3OWFkMzJkMWI5MDBjNTlmYTAyYzA2N2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_32a29815c56849f7900fd5fd8cbda1b3",
+      "statement": "Driven-stage outfalls must stay outside the coupling set; crown-rim outfalls must belong to it and are listed as DEM-rim exemptions when that route is enabled.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/scenario_inputs.py#L156-L166",
+          "version": "repo-lines-v1:sha256:691dc02ddf6dff424638acbf7c9061d66c7f6907bce71f9e0ca84b65ad3e9b74:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE3NzRiOGU5ZWY2YzY0NzQ1Yzk4NWZkYzdkOTIwMWI5M2U2YWZhYzc1YzcyZjc1NDdjZmY5ZGEyYWZiMTU1YTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM5NzcwMDIxMjAzZmJiNTAxYjFmNDkxZDIwMDFhYzE3MDVjNDk0NDVmOTc1ZTlhNzViNzVmOWNiNmIzZjc3NGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRkZjRjMjM4YTg3MmVkZTNkODczMTMwMTdlZTk1NjdhMWIyYWUwNGFjMjlmODhhZDA4YTMxNTdjZWQxYmI5MjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQzY2Y5MDY2NzJhODI0ZmMyNWI1NzI1N2IxMDQ5ZTNkM2Y3YjZmNGMxNWQzY2Y2NTdmNGMwNTlhYTA3MTJjNjEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_10bb5d17bdec44efada2a4bb78769637",
+      "statement": "Container acceptance for explicit coupling nodes, driven outfalls and node rims uses feature-specific TRITON SHA lists; each lists the Norfolk pin bc7936957a20.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/scenario.py#L485-L505",
+          "version": "repo-lines-v1:sha256:228160ccf738a7bafe5a1688a307a8d8029a9edbbc83e4cc7e3c8f2a14bf6c2e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFjNTdmMDBiZGY3ZDUxMzlhZDJmZDQxZDE1MTRkODM4MTA1OTQzZTJlNzcyODVkZDExYWY5ZDU0OWY4ZjEwYjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUyZDQwZjJkZjMyMTAxZmY4MzEyYWQzYWU5NTY5OWU1M2M1NDUxNmI5ODBhZmU5NzQ5ZjA4OGJkNzIxYjg3MTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM2YTZiYmNkYjk5ODc1YmJjN2VlMGU0MDQzMjhjZTVhNDdmZDhkYjg1ZWY1MDRiNWY2MzEwM2FhMDk3ZDM1MjkifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/scenario.py#L627-L644",
+          "version": "repo-lines-v1:sha256:e6d3f1d029093ea3a2a5b955c48db117132928fb13824b10d02efd33aa0abd37:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ1MDgzNWVjN2ZlYTI0N2QyZGQ4MjlkZTFmOTI5YjU4NzE2OWRjNjUyNTQwYzI2YTA4YTk1YWUzZDNiMDY5NWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZmODU0NThhMTBiMGU0OTBhM2JlMjE0NGY0NDEyNGZkZWQ4YjlkZDJjZThmMTMyZTk4OTFiZjFkOWYzYjI0NzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIyMDlmMDEzZjJiMDE4YjUwOWZjZGVjZmY4ZmVlYWFmNzUwNDAxMjc2ZjhkZWViMjc2ZGY5MGY4NjBhNmQ3MmQifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/scenario.py#L696-L714",
+          "version": "repo-lines-v1:sha256:c6f08b43c2380c6834364f3069c03b9b823d9c407f316fecf7443744402ccbb3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE3NWVhZjlhZWJkMTYxNzA2MWExZGE3M2MzMjZhZjY0ZWMyNjFlMjQ1YTRjOTYzMzJiZDU2ZDc5NGQzMjBjYzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY3ZTlhYTVjZWI0M2QwOGRhMmVhNmJlMTk4ZWRlMmU2ZTFjNjg3NDc2OWNiZmQzNzkzNjc5ZjU5OTk3ZjQ2YTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhhYmJhODRjOTI2ZjE0YzRmODYyNzZlYzYxYThhM2NiNDRjN2MyOGVkMzc4MzQzMjY5YzBiM2UyMTBiMThhMTQifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-20T07:08:41.116Z"
+    "at": "2026-12-02T16:34:19.743Z"
   }
 }

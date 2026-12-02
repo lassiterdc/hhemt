@@ -5,10 +5,18 @@ description: Event forcing, runnable SWMM role derivation, runoff generation, an
 tags: [scenario, swmm, forcing, coupling, preparation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T07:08:41.116Z
+    at: 2026-12-02T16:34:19.743Z
 sources:
+  - id: openwiki-source-9760498c3e46b9bbad0459f1
+    resource: repo://src/hhemt/adapters/swmm.py
+  - id: openwiki-source-a88bc56cd570e4f0b6a0fd60
+    resource: repo://src/hhemt/adapters/triton.py
+  - id: openwiki-source-5431e03c2c45d821378132c1
+    resource: repo://src/hhemt/adapters/tritonswmm.py
   - id: openwiki-source-a4d8f719ac710d6d204d0826
     resource: repo://src/hhemt/prepare_scenario_runner.py
+  - id: openwiki-source-42f09cf054486a12425dd94b
+    resource: repo://src/hhemt/runoff.py
   - id: openwiki-source-51208d52fef3a5c875db333f
     resource: repo://src/hhemt/scenario_inputs.py
   - id: openwiki-source-92b126da4e4928a37957abfc
@@ -17,16 +25,20 @@ sources:
     resource: repo://src/hhemt/swmm_runnable.py
   - id: openwiki-source-ca40d3b1e19cec7df122de70
     resource: repo://src/hhemt/swmm_runoff_modeling.py
-generated: { by: "omp", at: "2026-11-20T07:08:41.116Z" }
+generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
 ---
 
 # Scenario inputs and SWMM model preparation
 
 ## Preparation boundary
 
-A scenario joins an indexed weather event to the system's terrain and runnable SWMM model. `prepare_scenario` skips a completed scenario unless overwrite is requested, checks native build availability (skipping that native-build gate for container execution), writes event weather and forcing files, derives hydraulics and optional standalone models, optionally executes hydrology, and creates external-boundary inputs. Container execution therefore does not imply an on-cluster native compile. See [solver builds and containers](solver-builds-and-containers.md).
+A scenario joins an indexed weather event to the system's terrain and runnable SWMM model. `prepare_scenario` skips a completed scenario unless overwrite is requested. It checks the native build only in native mode, prepares inputs, and checks agreement between the forcing files, SWMM window, and TRITON configuration before recording completion. See [solver builds and containers](solver-builds-and-containers.md).
 
-The preparation entrypoint is `python -m hhemt.prepare_scenario_runner`. Its subprocess boundary isolates PySWMM preparation to avoid concurrent-simulation conflicts; it can be launched with or without `srun`. The runner loads the HPC partition's GPU target, creates observer system/analysis objects with `skip_log_update=True`, prepares one integer event index, and only returns success after refreshing the scenario log and observing `scenario_creation_complete`. Missing config paths return 2; exceptions or incomplete preparation return 1. Execution locus is a launcher concern, not a different input model.
+The preparation entrypoint is `python -m hhemt.prepare_scenario_runner`. Its subprocess boundary isolates PySWMM preparation to avoid concurrent-simulation conflicts; it can be launched with or without `srun`. It resolves the GPU target from `--target-partition` or, if absent, the analysis's ensemble partition. It creates observer system and analysis objects with `skip_log_update=True` and only returns preparation success after refreshing the event's log and observing `scenario_creation_complete`. Missing config paths return 2; exceptions or incomplete preparation return 1.
+
+Shared preparation writes weather, rainfall and water-level files, and the hydraulics model once. Network-only adapters build their inputs before runoff: the standalone SWMM adapter writes and checks the full model at this point. The shared stage then prepares runoff, writes the external-boundary files, and publishes any hydrographs before surface adapters build their inputs. TRITON writes its own configuration; the coupled adapter writes `TRITONSWMM.cfg` for either surface model but writes the coupling selection only when the coupled model is enabled.
+
+`RunoffSource` separates writing a runoff model, running it, and publishing hydrographs. The current source is the optional SWMM hydrology role; it publishes locations and series through the shared scenario paths `hyg_locs` and `hyg_timeseries`. Disabling `toggle_use_swmm_for_hydrology` skips both runoff preparation and hydrograph publication; it does not select a different source.
 
 ## Weather event identity and extent
 
@@ -48,9 +60,11 @@ Preparation refuses non-CMS hydraulics and standalone inputs, and US-unit hydrol
 
 ## Runoff versus exchange declarations
 
-Hydrology produces runoff forcing; the coupling declaration selects where network/surface exchange is allowed. They are not interchangeable. `ScenarioInputGenerator` writes `coupling_nodes.txt` alongside `hydraulics.inp` without adding or deleting its `[INFLOWS]` rows. It selects from configured candidates against the processed DEM and link table, writes the final list, and optionally writes a manhole table. Ineligible dropped nodes are warned about; when one-per-cell reduction is enabled, `_status/inflow_node_selection.json` records the selection, including an empty record when nothing was reduced.
+Hydrology produces runoff forcing; the coupling declaration selects where network/surface exchange is allowed. `ScenarioInputGenerator` writes `coupling_nodes.txt` alongside `hydraulics.inp` without adding or deleting its `[INFLOWS]` rows. It selects candidates against the processed DEM and link table, writes the final list, and optionally writes a manhole table. Ineligible dropped nodes are warned about; the one-per-cell option writes `_status/inflow_node_selection.json`, even when no cells were reduced.
 
 The method's historical name mentions one node per grid cell, but the actual selection is controlled by configuration. Do not infer that every scenario collapses all junctions to one per cell. Solver compatibility with the explicit list is a separate preflight contract; see [coupling diagnostics](../concepts/coupling-diagnostics.md).
+
+Open-water declarations also depend on the selected coupling set. A `driven_stage` outfall must stay outside that set and goes into `driven_outfalls.txt`; a `crown_rim` outfall must belong to it and, when DEM-derived rims are enabled, goes into `dem_rim_exempt_nodes.txt`. Container builds are checked against feature-specific commit lists; the Norfolk pin `bc7936957a20` is listed for explicit coupling nodes, driven outfalls, and the node-rim key.
 
 ## Boundary files and terrain relationship
 

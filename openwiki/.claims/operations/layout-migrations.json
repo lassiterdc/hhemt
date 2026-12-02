@@ -1,25 +1,25 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:0aadc8a82e70ff6e652377d225b94c2b75fc8966ce1ba9d8aad8f34e99ac7711",
+  "pageVersion": "sha256:183583f45c5081fb6a62320a08738fb232622677182f9dbb48f2d6fd9e35df8f",
   "claims": [
     {
       "id": "claim_9817018a11454e9a97b874afcc4ce091",
       "statement": "Fresh layout stamping preserves matching records and refuses differing records or unstamped targets with migratable content; construction and established modes have distinct policies.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/analysis.py#L1632-L1657",
+          "resource": "repo://src/hhemt/analysis.py#L1750-L1775",
           "version": "repo-lines-v1:sha256:64102aa559f5818a8f436a399b8910fc735c11ca7ebc69daea43b40b03a41c3d:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAzM2E1OGM3ZmUyNzgzYTc4ZDFiMDJmZjRiOTE2M2QyYzM5ZWVkZWI4ZWE3NTAzMmE0ZWM3Zjc5NTQ4NmZiOGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIwODQ2Y2Y3ZjBjNGE0ZDg5Yjg4ODg2ODQ4NDBiMzljZTYwYTkxMjQwM2EwZGNlMTdmM2RhYTZjMTFiMTA0NDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYyMzkxODliYmMxOTdlYzEyYzZlZGIxNjExOTUyNjIyYWQ3Y2ZkYTNhZmE0NGY1ZmIzZTUzZDdlM2Q1ZWIwMDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIxY2UxZDYxMjA0YTBiMTY0ZjE4YTEwZGU5NTQyYWYxYWNjMmVkOTA3MjcyOWE0NWEwYWMzZmVlNmYyNDc4ZWQifQ"
         },
         {
-          "resource": "repo://src/hhemt/analysis.py#L3621-L3627",
+          "resource": "repo://src/hhemt/analysis.py#L3752-L3758",
           "version": "repo-lines-v1:sha256:5ef1de6d7b2f9ad7afa5664bdf42d19a00299e112e871637938b2264ad7467a3:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjc5NTQ2NGYwOTJmZTJmYTMwYTBlMzEzZWRjNzUxODc5NjgwZmQ5YWJjZWJmYWI1ZGU0OGFhYmFhODIxYTE0MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWE3OTU4MzQyYTcyOTdlM2Y5ZjE2YTU2NGQ4MjRkNjllN2U4NjU0NzBlMTg0OTVlN2ZhYWNmOTI3NjM0MWJkOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmFiYzVhMWMzYWQzYzAxMjY1NjMyYjIxNWQ0NGRmYmM4OGFkMDdhNzRmMjFhYTE4ODQ0ZjMxZWU5MDFhYjlmYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGE4MDVhMTY1MTEyYjgzN2IyMzUyZTllNjZjNGM2MzAzZjFmZDk5YjJkMmI1NTg3MDdlMjRkNDJhYmU5NGFjMiJ9"
         },
         {
-          "resource": "repo://src/hhemt/analysis.py#L4675-L4681",
+          "resource": "repo://src/hhemt/analysis.py#L4796-L4802",
           "version": "repo-lines-v1:sha256:5ef1de6d7b2f9ad7afa5664bdf42d19a00299e112e871637938b2264ad7467a3:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjc5NTQ2NGYwOTJmZTJmYTMwYTBlMzEzZWRjNzUxODc5NjgwZmQ5YWJjZWJmYWI1ZGU0OGFhYmFhODIxYTE0MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWE3OTU4MzQyYTcyOTdlM2Y5ZjE2YTU2NGQ4MjRkNjllN2U4NjU0NzBlMTg0OTVlN2ZhYWNmOTI3NjM0MWJkOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjY2OTlhOTJmOTFjYTBhOWIwNDkwNWNmNGEwMDgwODAyMmFjODVlMzI1ZDkyYTljZTAwOWI2ZTg4MjljMjI0OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjNhZDFiMTI4YzU4NGIxZmY2MDY3ZThkZTI5OWMyNmNmNThlNWRkZjIyOWI3NzNmMjA2MTdmY2E5ZTY1NmRkZiJ9"
         },
         {
-          "resource": "repo://src/hhemt/analysis.py#L4965-L4985",
+          "resource": "repo://src/hhemt/analysis.py#L5094-L5114",
           "version": "repo-lines-v1:sha256:a9553a543f51d94b8e18766f671b1bb3f223cb4f21d98c1bea264a63189560a4:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIzMmM0NTE3ODJjY2Q0NDE2NTM3OGQyZWU0NjUxMTRlZTY0MjYzMjQ5MDdhNTFmNjQ3ODQyMmRiNGYxOTlmMzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhNzk1ODM0MmE3Mjk3ZTNmOWYxNmE1NjRkODI0ZDY5ZTdlODY1NDcwZTE4NDk1ZTdmYWFjZjkyNzYzNDFiZDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc2ZWM4NTMyNmM3Y2I4ZGE1NDllOTQ0ZDJmZjlmYTk2YmE0ZGExYWY5ZmI3ODU4NjVmYWNjYzhmNjA4NWEyZmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYyMzc1YTJjZDg2YzBiZTVmYTc4ZTVmZjFlNjViMGQ4NzVhMDhiNGZkMzU2NDRmYTU5MGY5ZjkwZWFjNGRjN2QifQ"
         },
         {
@@ -104,23 +104,19 @@
     },
     {
       "id": "claim_4d6d3e1f6bd44def81b882abf0d09c6b",
-      "statement": "Layout version 34, member bundle schema 7, and combined bundle schema 8 are separate contracts; bundle readers demand exact schema matches rather than applying layout migrations.",
+      "statement": "Layout version 35, member bundle schema 7, and combined bundle schema 8 are separate contracts; bundle readers require exact schema matches and the member reader additionally rejects missing or pre-35 layout stamps instead of migrating bundled configs.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/bundle/__init__.py#L101-L105",
-          "version": "repo-lines-v1:sha256:3de1f31f903f2c74d1f4694559c8bda3d61b766e697c82878f30b8ffbde0caf2:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODJmZGRhYmZlMWVlNTI0MmY4MTQyNDY1Y2E1OGI3OTQ1ODJiYzI3NDM1MmZmMTc1Njg0MTFkZThiZmUyNjNmNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTQyNWVhZGM4MWQ5ZDU0ZGE0YTMyMDBhYjQ5MGI5ODFmMGIzNTAzZGExMjBlNDNjN2Q0ODkxOWIzNmNmNTYwMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGI0MmM2M2Y0OWQwZGNmYjEyY2JhZDgwMDZhY2Q3Yjc5Y2VhZWMzYjc0OTc5NzgxMDRjN2RlYWQ3NzFkOTFiNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjllMGJhMzdlYzkzNTA4OTdlZGYzZmVhNmRlODRkNGIwNDEyM2ViZGUwZGUyOTViYmM3MmJlNDQ4NDdiNTVjYiJ9"
+          "resource": "repo://src/hhemt/bundle/__init__.py#L151-L198",
+          "version": "repo-lines-v1:sha256:8a7a2c7b5dd69713601ef5b6504fac7257370a20cbffdaaa6a1851f2e9940ffa:eyJzZWxlY3RlZExpbmVDb3VudCI6NDgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdlZjY1MTk5YTE0NzNkMzBmNmY1OTY2NzE0M2RiOTZkY2ZkYmU3NzE3ZWUzYjg2NjRhMzk4OGM1YmYwZjUxYmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MDMyZTk2NGQwOTMyMzUxZTVkMTg1MjY5MjgxYjE3MWEzYTA5YjA4YjI4NmU2NjFlYTQ3MDMyM2M4MmViNGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjViYzllYWM3ZDU3NWU2YmUxNTk4N2JhMjFjZTE0NmRkZTk1MGE3MjdjMjY5MGJhMDZiODAxZGRjZWQ4MDM4NDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg4NDQyZmQzNjk5YzdiYjgzODkzZWEyMmNhNjIyOWM3NjA0ZGU0MTBhMWQ5NWUzOGRiYmRlNmRjN2ZiYzU5NjIifQ"
         },
         {
-          "resource": "repo://src/hhemt/bundle/__init__.py#L145-L157",
-          "version": "repo-lines-v1:sha256:bb3c2ab3abfe82a0505ae8ddfbf28286182bd82a60c93ef8b17b9cf383203a43:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhMzcwMjU3YzllZDdlYTIxODI2Y2U4YWU1MjU0OWQxODVlZGE3Y2U1ZTJjMzdkMGM3YjJiMGNjZTUxYjY1ODEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyMjRhNWQwZTlhNTg5N2E1NTNmYjI3OTIwOTc2NWMzNTMxYzJlYjZhODViM2FkODM1M2UxZTljNDgzZDIwMDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk4NzY4NGZlOTIzODZkMmMzMTVkNTEyZTdmYzZlMDkwNmRmNDQ0ZDZhMDdiNmY0MTVhYjE4ZmQxYTdlZmMyMjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFmZTMxZGQzNWU2ZDEyOTdhMDJiOTE3Yzg4NDMxN2UwMWNlZWQyYTU1ZDIwODVkMzAxZmE4NWI3ODZiZWVhYTgifQ"
-        },
-        {
-          "resource": "repo://src/hhemt/bundle/_combine.py#L1645-L1673",
-          "version": "repo-lines-v1:sha256:10902637e87855736254053c2fd613b771acafeb4b9a21e61429c54640e5c3df:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA0OTAwNTI4ZTBjMDVjZDJjMjE0MGM0YWFkNWJkMzg5M2UzNzZiOThlNzA5MmJkNDYzMjU1ZTg5NjYxMzZmNmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZmMWE0OTRhZjQxODZmZWIzNmMyMjExOGUxMzc5MTNjM2FjOWNkNGM1YzMyOWQwZjIxMTljZjE2YjAwYmJjOTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU4ZGU1MDZlZTI3NWIzYTUyMjQ3YWE5MjgyNTUyNzhhZmUyNTM0NjVlMWU3Njc3ZGM4NGY5MjhkZjQ3ZjYxOWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJjN2NkOGJlNzUyNGFlMzZiNTI1NWMzZTYxNDIwODkzZTc3OTQ2OWQxMTY3YWNiNjM3NzlhOGQ5ZmY1MGJiMjgifQ"
+          "resource": "repo://src/hhemt/bundle/_combine.py#L1681-L1690",
+          "version": "repo-lines-v1:sha256:cd515b4d3a5e9a9873d04b5b1e0267f9bba4d89710944ce1229b23dff72f384e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM2ODM0MjAzZjgzN2UwOTQxOWExYWYxNmQyZjE4NTViYWNjZjYxM2M5ZDgwMjIyNTk3YmJkZTgyYjBjZmU1MGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZmMWE0OTRhZjQxODZmZWIzNmMyMjExOGUxMzc5MTNjM2FjOWNkNGM1YzMyOWQwZjIxMTljZjE2YjAwYmJjOTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY2ZTIwY2Y2YWVmOTk1YTIzNzBhNWUwN2FhYzc0YjBjZGI5MjRjZjMxNjlmODZlMzZjZmFkYmI1MmVkNjA1OGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJjN2NkOGJlNzUyNGFlMzZiNTI1NWMzZTYxNDIwODkzZTc3OTQ2OWQxMTY3YWNiNjM3NzlhOGQ5ZmY1MGJiMjgifQ"
         },
         {
           "resource": "repo://src/hhemt/version_migration/constants.py#L15-L44",
-          "version": "repo-lines-v1:sha256:14715b933f4533b549e329e3dffd50b8e386d7a86ef3081cfc7b21ef163e25a2:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM2YzNhNGRmYWM2NjI4Mzc3ZmRkNzc5OGQxMTQ2ZWE3ZWMyYWU2YWI3ZjVkZmIzOTdhYzRlYmE0NTQyN2M1M2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZjMTcwYzI1NGFhODM1MmNkYjcyZTJlMmQ1NGJmMjRlNDg5NGFjZGEyMTM0YzRiODJkZjk1NmQ3MmFkZWUzNjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU1YjZlODcwNmI0MzA0N2YyYTZkYjY3ZjEzMjYzODU5NTYwNGU2N2YzNjk2Njg3NmNlMDE1OGYwMDUzZTZiZDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQyNDAwOTBkYWU3MjIyODk3ODA1OWZkNjY2MjliZjk2YjRkMTZkMDI4OTY0MDE4M2Y4YmRmMzhjNjVkMTM1NDEifQ"
+          "version": "repo-lines-v1:sha256:de7ec77a4f2aa69053ab2a20a2ebc489994c79bba50a4cb56c4d49f106b181fa:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdlYTU2Zjc1ZDYwNzY1NjhhNWViNzFlODJhOTQ1MmRjOGIwZmIyY2ZmZTNjMzY1YWJmYWUwYjEzMzIzNmFiZDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZjMTcwYzI1NGFhODM1MmNkYjcyZTJlMmQ1NGJmMjRlNDg5NGFjZGEyMTM0YzRiODJkZjk1NmQ3MmFkZWUzNjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU1YjZlODcwNmI0MzA0N2YyYTZkYjY3ZjEzMjYzODU5NTYwNGU2N2YzNjk2Njg3NmNlMDE1OGYwMDUzZTZiZDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQyNDAwOTBkYWU3MjIyODk3ODA1OWZkNjY2MjliZjk2YjRkMTZkMDI4OTY0MDE4M2Y4YmRmMzhjNjVkMTM1NDEifQ"
         }
       ]
     },
@@ -133,10 +129,42 @@
           "version": "repo-lines-v1:sha256:91092cdfab103e73d3adf24aa3a6514e31b23b2c2c0f0ad300e0b53246515355:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkNTIzZTY0MzkwNTMxMzk0NmQwNzFhNGI3NzE5MjZkNmM1MWFiM2QzYmI3MjhkNmY4ZDhkMGE0ZGNiMjRlZjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI4NWMxMGQ3NWNmZjNiODNlYzRkODExM2YyM2QwNmE0OGJjZTYzNjFmNzNlOGQxNzIzYmRkYzhjOGE0ZmNhYTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI5NjAzNmViYTY2MmI0MGUwNTBjNDI0YTJlZjIwNDRiNmQ1NTY0YzVlMmM0YzE3OTk1YmVlZTExYzFhZTA3MDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFkMWFiNGEzZGRhNjVmODFhY2UzOWU4ZjcyODQzNjc4NDBmOGIxYjA5NjQ0MTQ2NWU3N2I0YTQwNDM5ZTFmNDcifQ"
         }
       ]
+    },
+    {
+      "id": "claim_67bbd3fcabc04baaaaa5a1fbf21733df",
+      "statement": "V0035 refuses conflicting selections among stored system configs that carry legacy switches; on agreement it writes the adapter list to existing root and member analysis YAML copies and removes the old system switches.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/version_migration/versions/V0035__analysis_adapter_list.py#L145-L158",
+          "version": "repo-lines-v1:sha256:36883967d47e5a5e721a1bccb0628bb177c331d7dbc913388257a85ce737f171:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJmMTFlNDk3MjVhOTM2MGI1NzBjYTllZWIwOThhYzVlN2YxZmRiYjE2NmMyNDUwNzZkM2IyNDUxMTlhNmRlMWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM1ZTVlZTc4MTI2ZGIxNmNiYzZhYWE2ZmIxMTRkNzc1Mjg2NGQzZjJjNDg3NGYwZWE3NTdhMjM2YTliMTA0YmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjczMTc1NTliNzg2MTkwNTcxNTE1Yzc4MTA5YzdkODc1MDYzZjYzMzk4MWZjN2VmNmI5ZDMwOGY1M2FlZjhjZjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcyNzIzMzNjNjI2MDMwYTJiZWFkYmJiYjc5MGY5Y2JiYTAxOTdkNzFkMTZjZmRjZDY3YjJkMjliYTM0MDYyOWYifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/version_migration/versions/V0035__analysis_adapter_list.py#L39-L76",
+          "version": "repo-lines-v1:sha256:8fc4a0f68ea023dd5883bc689c15dae846e598392caeb9cc65bb36a298c1b0e6:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM5YTdjYTcwNWY0ZTZhYjlkOWIwZmQyOTZhZTZiN2JjZjQ5MmFmODU4N2UwNmQ0YjJkMGMwYTM4YmQzMDEzZWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZkZjVjZjMwNGZlODYwMzEyOTE1ZTcwNmI3NDYyNDkyMTNjNDRiZjU1NTk4ZTA3ZDI4NDk2OGRkZmRkMjIyNDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRmNzMwMThlMmZkZDdkMzEzN2EwNzNlYjBlMTc2YTgxMDYzMjU3NGYwODE0NjA2NWFjNDk0NjU2ZTY1Mjc1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA0NDljMjMwYWQ5MjBjOTNmNzBmNzY4YWJhY2M4NzdmMDgyYWVmODQwZjQxMTBiNTcyNWNlNjk2MmJhNzdmMWIifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/version_migration/versions/V0035__analysis_adapter_list.py#L87-L120",
+          "version": "repo-lines-v1:sha256:459d390a07d8e676eb599389dfb433b1cc29612a8bd726dabbda297ae8fe8e55:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUwZDQ3NDE1MmM0MWUwYWU1OGVjNDA5ZGIzYTE4Yzg4NDU2YzdmMmY0ZTRiNDkxYjBlZjQ3YTQwZGY4ZGZiZjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI5NzQ4MmFkMmEyYzc2MWQwZGRkODU1NmFkMDZjNTgyZDIxYWMyNDNkYWY0OWFiODk4YjBiYTcyNTk0M2JjNTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJhMDZjMGQ5Yzc3ZjFmYWI2NDQ1MDAxYWE4NDBlYzFkZjdkODlkOWYyZTRlZjcyM2UzY2QxZTk1MTU5MmU1MmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQwNDIyNTk0YWQyOGI5MDQ2OTAyMzhkN2VjNWQ2NzFlZThhODdhMGQ2YTk4NWRmOGYxNWVlM2FhOGZkNDJkYjYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e7d9553bde724253ad1442df384a20d0",
+      "statement": "V0035 plans adapter-keyed moves for unkeyed queued sensitivity tokens; because these are moves with skip semantics, only the first available destination gets the old record. With switches absent it uses the first stored nonempty adapter list.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/version_migration/context.py#L244-L254",
+          "version": "repo-lines-v1:sha256:75cf318e0265286c8ff4173fbac4d98127f99205ea20807c4df56067f378cc9c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZDIyOTM0NGY0NzIxZmViYmRlYjdjMWI1MTdiYzhjMmJiNzQ3Nzg2Y2UyZTk0YjNlNWM0MzUwMmVkYjA0NjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkzZGQ5MTgzMDhkNmNhZjA3ZjAzMmVhMDc1YjE4NzY2MDQyM2JmNjE5OGU0OWY2NzRmY2E4OTliOGFkY2U3N2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI5NjAzNmViYTY2MmI0MGUwNTBjNDI0YTJlZjIwNDRiNmQ1NTY0YzVlMmM0YzE3OTk1YmVlZTExYzFhZTA3MDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI0NGEwMGQ0YjE1Nzc5N2VmZjE1ZmM3YjE2MGQyNjY2NWY3ZDdmMjcwNTNkNTg2NzBhY2ZiMzgwMGVkM2M5MzQifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/version_migration/versions/V0035__analysis_adapter_list.py#L123-L173",
+          "version": "repo-lines-v1:sha256:d2e179b8503809799a93bd16266dcd377680f8e4b117b891116a7819f367a8c5:eyJzZWxlY3RlZExpbmVDb3VudCI6NTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjOTMyMDA2NWFiYTFjMTRhNDI5NWI0ZGJkOTI4MTEwZTRmNGUzNTU3ZTU3ZDJmNzAzYmI3ODk2YmI2MGQ1ZmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0MWMzMGE3N2Q2NmZiZTMwNjMxZGU0YzJkYTQ0ODI4MWVmMjNhM2ZkZmVkY2Y1ZmZiZDE3ZmJkZmNjMTJiZTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhhM2ViMjJhODc0ZmE2NjU2ODY4MTcyMzg3NDIzY2U5NzQ5ZDZiN2JlNzY5MzYxZTAxNzg0NGYyYzA3NDE3NmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-20T07:08:41.116Z"
+    "at": "2026-12-02T16:34:19.743Z"
   }
 }

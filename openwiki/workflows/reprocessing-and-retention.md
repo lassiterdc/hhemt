@@ -5,7 +5,7 @@ description: Choose a rebuild floor, understand mtime and log invalidation, and 
 tags: [reprocessing, retention, recovery]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T07:08:41.116Z
+    at: 2026-12-02T16:34:19.743Z
 sources:
   - id: openwiki-source-4cbe2a3b27f6672d80e091b7
     resource: repo://docs/how-to/forcing-reruns.md
@@ -15,11 +15,15 @@ sources:
     resource: repo://src/hhemt/processing_analysis.py
   - id: openwiki-source-a192b2a3fdd9f24a6b6f55d7
     resource: repo://src/hhemt/recompute.py
+  - id: openwiki-source-3cdc0e8fd31c109cfed6a3a7
+    resource: repo://src/hhemt/reprocess_snakefile_generator.py
   - id: openwiki-source-0b4adb1ce413cf639f14defe
     resource: repo://src/hhemt/scenario_records.py
+  - id: openwiki-source-8c4a3f3fad8149d3c4c10fd2
+    resource: repo://src/hhemt/summary_paths.py
   - id: openwiki-source-3484b6903eff31449250762b
     resource: repo://src/hhemt/wipe_guard.py
-generated: { by: "omp", at: "2026-11-20T07:08:41.116Z" }
+generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
 ---
 
 # Reprocessing, invalidation, and data retention
@@ -37,6 +41,8 @@ Render-only reentry leaves figures in place. Earlier stages also invalidate rege
 
 Reprocess uses `Snakefile.reprocess`, `--rerun-triggers mtime`, and `--nolock`. Driver sentinels under `_status/_orchestrator` are the concurrency authority rather than Snakemake's ordinary lock. Queued simulations alone need not block reprocessing, but process regeneration refuses submitted-work sentinels that could represent concurrent output writers. Heavy deletion can route through SLURM; processing-log invalidation still happens in the caller because deleting files without clearing the writer's completion records would skip rebuilding.
 
+`Snakefile.reprocess` takes its adapter keys from the shared run plan. The `process` floor emits processing rules for those keys; their processing scopes come from adapter descriptors. Simulation completion flags are inputs, never outputs of this DAG. The generator checks for summaries for every planned adapter; retained clearing records also count as evidence. A removed event can still have a report target, but it is excluded from per-event work. Starting at `process` refuses an analysis with removed events.
+
 ## Force a stage and everything downstream
 
 `--override-force-rerun` overrides the configured value for one invocation. Short forms select all, none, event indices, or sensitivity member IDs and default to the `simulate` floor. The explicit form separates subject and stage:
@@ -53,6 +59,8 @@ Build-stamp reconciliation promotes stale figure builds to a render floor. Repor
 ## Retention changes recovery options
 
 The consolidated DataTree is canonical, not a disposable convenience copy. Reuse requires presence, a complete log, matching input fingerprint, and matching consolidation build stamp. Per-scenario summary stores can be cleared after every corresponding consolidated slice has been read back equal. A mismatch raises and retains the source stores. Clearing records progress through `pending` to `done`; a resumed pending deletion finishes from verified consolidated state rather than reading partly deleted sources.
+
+Some derived groups in the consolidated tree also become irreplaceable when scenario sources are reclaimed. Reconsolidation leaves an existing coupling-capture or per-rank performance group intact when a scenario's source is gone. If the group is also missing, coupling-capture consolidation raises, while per-rank performance consolidation warns and omits the group instead of writing a partial event axis.
 
 Whole scenario-directory removal has stricter conditions: clearing is enabled, `clear_raw` covers every enabled model, every removable artifact class is selected, models completed, their summary/series stores are recorded cleared, and no processed store remains. Failed or incomplete scenarios retain diagnostic material.
 

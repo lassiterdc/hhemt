@@ -5,10 +5,12 @@ description: Maps the public Toolkit facade to shared system resources, analysis
 tags: [architecture, ownership, orchestration]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T07:08:41.116Z
+    at: 2026-12-02T16:34:19.743Z
 sources:
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
+  - id: openwiki-source-84f2133a4654ea7ea78b4b50
+    resource: repo://src/hhemt/config/analysis.py
   - id: openwiki-source-e70681fc40af77dfeddc854e
     resource: repo://src/hhemt/execution.py
   - id: openwiki-source-cbb6b02e668804cc97a4e3d1
@@ -19,7 +21,7 @@ sources:
     resource: repo://src/hhemt/system.py
   - id: openwiki-source-b0507628fb9723a5ed011ffa
     resource: repo://src/hhemt/toolkit.py
-generated: { by: "omp", at: "2026-11-20T07:08:41.116Z" }
+generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
 ---
 
 # System, analysis, and scenario ownership
@@ -47,11 +49,13 @@ The system owns processed DEM/Manning inputs, separate CPU/GPU build paths, comp
 
 An analysis chooses an explicit `analysis_dir` or defaults to `system_directory / analysis_id`. It binds `sims/`, analysis logs, event selection, execution strategy, workflow builder, and post-processing. A regular analysis binds `analysis_datatree.zarr`; a sensitivity primary instead binds `experiment_datatree.zarr` and constructs the sensitivity controller. The primary's `nsims` includes members; it is not the enabled-model run count.
 
+The analysis config owns the run set in `adapter_keys`; system YAML does not select models. Construction passes that selection to the system for consumers such as provisioning and executable probes. A sensitivity member passes its own analysis selection. Ordered consumers use registry order rather than YAML order.
+
 Analysis construction checks that the configured toolkit SHA equals the running toolkit and refuses a dirty running checkout before creating its simulation directory. The event table is loaded during construction; the analysis log is lazy for observers. See [configuration and validation](../concepts/configuration-and-validation.md).
 
 ## Scenario-local responsibility
 
-A scenario derives its stable event identity from the analysis's weather event indexers and roots its paths under `sims/{event_id}`. System toggles decide which model output paths exist. It owns preparation inputs and helpers, a `TRITONSWMM_run`, and independent per-model JSON logs so concurrent models do not share one model-log document.
+A scenario derives its stable event identity from the analysis's weather event indexers and roots its paths under `sims/{event_id}`. `build_scenario_paths()` supplies the shared paths and asks registered adapters for model-specific fields and directories using the analysis selection. An adapter may retain a compatibility path even when not selected, so path presence does not establish run membership. The scenario owns preparation inputs and helpers, a `TRITONSWMM_run`, and independent per-adapter JSON logs so concurrent models do not share one model-log document.
 
 Construction is not universally read-only: active scenarios create directories. For an event already represented by a pending/done removal record, construction keeps path arithmetic but avoids directory recreation and binds guarded preparation components. This distinction matters for status/report consumers after retention has removed raw directories; see [durable state](durable-state.md).
 
@@ -63,6 +67,6 @@ The direct execution strategies in `execution.py` are a different layer. They co
 
 ## Cross-process boundary
 
-Simulation workers reconstruct system, analysis, and scenario objects from configuration, with shared-log observer flags and `is_main_orchestrator=False`. Native workers check host compilation state; container workers use the image binary and skip that native check. Persisted logs, dependency flags, and sentinels—not Python object identity—carry progress between processes.
+Simulation workers reconstruct system, analysis, and scenario objects from configuration, with shared-log observer flags and `is_main_orchestrator=False`. The worker resolves the requested adapter by key. Native workers call that adapter's provisioning check; container workers use the image binary and skip that native check. Persisted logs, dependency flags, and sentinels—not Python object identity—carry progress between processes.
 
 Follow [ensemble lifecycle](../workflows/ensemble-lifecycle.md) for stage ordering and [output data model](../concepts/output-data-model.md) for result ownership. Source contracts were inspected; no solver, scheduler, or test execution is asserted here.

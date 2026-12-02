@@ -5,10 +5,12 @@ description: Install the supported environment, enter through CLI or Toolkit, pr
 tags: [quickstart, navigation, installation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T07:08:41.116Z
+    at: 2026-12-02T16:34:19.743Z
 sources:
   - id: openwiki-source-701ea48ca27e88217baaad35
     resource: repo://docs/_snippets/install-commands.md
+  - id: openwiki-source-89268c2c76dccde01e70ed85
+    resource: repo://docs/how-to/compiling-the-solver.md
   - id: openwiki-source-2e06aac4578f4a397547ca94
     resource: repo://docs/how-to/installation.md
   - id: openwiki-source-830668a989b5de3f7924699f
@@ -21,14 +23,18 @@ sources:
     resource: repo://src/hhemt/analysis.py
   - id: openwiki-source-15bc8d0cbe6b4bd1d7c8f314
     resource: repo://src/hhemt/cli.py
+  - id: openwiki-source-84f2133a4654ea7ea78b4b50
+    resource: repo://src/hhemt/config/analysis.py
+  - id: openwiki-source-7fd07cc22d36c0fc9ee2b50c
+    resource: repo://src/hhemt/run_plan.py
   - id: openwiki-source-b0507628fb9723a5ed011ffa
     resource: repo://src/hhemt/toolkit.py
-generated: { by: "omp", at: "2026-11-20T07:08:41.116Z" }
+generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
 ---
 
 # Quickstart and task routing
 
-hhemt orchestrates TRITON-SWMM flood ensembles on local workstations and SLURM systems. Snakemake drives execution; processed results consolidate into hierarchical stores used by reports and portable bundles. Start here for entrypoints, then follow the task map rather than reading every subsystem page.
+hhemt orchestrates surface-only, coupled surface–drainage, and standalone drainage flood ensembles on local workstations and SLURM systems. Snakemake drives execution; processed results consolidate into hierarchical stores used by reports and portable bundles.
 
 ## Install the supported stack
 
@@ -48,6 +54,14 @@ Installing Python tooling does not compile solver binaries. Native execution exp
 ## Start with two configurations
 
 An analysis minimally takes a system YAML and an analysis YAML. A separate HPC system profile supplies partition capacities, GPU targets, and account information for cluster use. `Toolkit.from_configs` validates both schemas, constructs linked system/analysis objects, and runs preflight by default. Configurations also need real input files and valid identity pins; examples below assume those are already filled, not that two empty YAML files suffice.
+
+Select the solver in `analysis.yaml` with the required top-level `adapter_keys` list. For the coupled example below:
+
+```yaml
+adapter_keys: [tritonswmm]
+```
+
+Use `triton` for surface-only or `swmm` for standalone drainage. A regular ensemble plans one run per event for each listed adapter. The system YAML supplies inputs and solver source paths; it does not select which adapters run.
 
 ```bash
 hhemt --help
@@ -70,6 +84,8 @@ status = tk.get_status()
 
 Compile the solver matching your enabled model and hardware; the coupled compile call is not the build recipe for every model. `tk.run` is a supported high-level facade. For controls it does not expose, use `tk.analysis.run(...)`, whose fresh/resume control is `from_scratch`, not `mode`. The facade maps `mode="fresh"` to a full-tree fresh start and defaults to resume. Existing work makes a fresh wipe refuse without explicit authorization. Use scoped force-rerun rather than a wipe to redo selected work.
 
+For native builds of other selections, use `python -m hhemt.setup_workflow` with the same `--system-config` and `--analysis-config`, plus `--compile-triton-only` for `triton` or `--compile-swmm` for `swmm`. For GPU builds, also pass the HPC profile and target partition.
+
 The repository's `docs/quickstart.md` also provides a Norfolk example through `NorfolkIreneExperiment.load(hhemt_sha=...)`. It requires your actual full toolkit commit and can fetch the public case-study data; this page has not fetched it. The example's serial/local configuration requires no HPC. Auto execution follows configuration, not merely the presence of a SLURM environment.
 
 ## Choose a task
@@ -77,6 +93,7 @@ The repository's `docs/quickstart.md` also provides a Norfolk example through `N
 | Task or question | Wiki entry |
 |---|---|
 | Understand object ownership and public layers | [Architecture and ownership](architecture/ownership.md) |
+| Choose solver adapters or trace how selection becomes runs | [Solver adapters and the ensemble run plan](architecture/solver-adapters.md) |
 | Diagnose flags, logs, sentinels, and persisted completion | [Durable state](architecture/durable-state.md) |
 | Fill system/analysis/HPC/report configs and understand validation | [Configuration and validation](concepts/configuration-and-validation.md) |
 | Read DataTrees, summaries, time series, and dimensions | [Output data model](concepts/output-data-model.md) |
@@ -87,7 +104,7 @@ The repository's `docs/quickstart.md` also provides a Norfolk example through `N
 | Reproduce a published or descriptor-based experiment | [Experiment reproduction](workflows/experiment-reproduction.md) |
 | Build parameter/compute sweeps or synthetic cases | [Sensitivity and synthetic experiments](workflows/sensitivity-and-synthetic-experiments.md) |
 | Select EDA figures and notebooks | [Exploratory analysis](workflows/exploratory-analysis.md) |
-| Select reports, regenerate bundles, or combine experiments | [Reporting and portable bundles](workflows/reporting-and-portable-bundles.md) |
+| Select reports, compare models and compute configurations, or combine completed bundles | [Reporting and portable bundles](workflows/reporting-and-portable-bundles.md) |
 | Rebuild outputs or understand what deletion makes unrecoverable | [Reprocessing and retention](workflows/reprocessing-and-retention.md) |
 | Configure SLURM resources, launch methods, and execution locus | [HPC execution](operations/hpc-execution.md) |
 | Inspect failure or safely control in-flight work | [Diagnostics and in-flight control](operations/diagnostics-and-in-flight-control.md) |

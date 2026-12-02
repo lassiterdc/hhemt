@@ -1,7 +1,7 @@
 {
-  "updatedAt": "2026-11-20T07:38:37.843Z",
-  "command": "init",
-  "gitHead": "5a450fdbf7aa716721efd8382516aad146857055",
+  "updatedAt": "2026-12-02T17:02:40.907Z",
+  "command": "update",
+  "gitHead": "4ee0d63f17bcdfa0a7b6a9a67296784d0f95d689",
   "model": "host-agent/omp",
   "status": "complete",
   "language": "en"

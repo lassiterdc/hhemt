@@ -5,12 +5,12 @@ description: Traces solver outputs through scenario datasets into analysis and e
 tags: [outputs, datatree, zarr, netcdf, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T07:08:41.116Z
+    at: 2026-12-02T16:34:19.743Z
 sources:
   - id: openwiki-source-50e34414937b57290a25c934
     resource: repo://docs/reference/output-data-model.md
-  - id: openwiki-source-21b9d8cf4c93042742d6c138
-    resource: repo://src/hhemt/analysis.py
+  - id: openwiki-source-6d908241e06edc8c89a26aeb
+    resource: repo://src/hhemt/adapters/registry.py
   - id: openwiki-source-5b4f508510e1ffb89526853a
     resource: repo://src/hhemt/cf_conventions.py
   - id: openwiki-source-51e3de6ce2768ffa36863efa
@@ -25,7 +25,7 @@ sources:
     resource: repo://src/hhemt/timeseries_selection.py
   - id: openwiki-source-62130579e62e37fb95f361a6
     resource: repo://src/hhemt/utils.py
-generated: { by: "omp", at: "2026-11-20T07:08:41.116Z" }
+generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
 ---
 
 # Processed stores and consolidated DataTree
@@ -51,17 +51,19 @@ The processing runner produces time series before summaries. The SWMM parser com
 
 ## Navigating an analysis tree
 
-Summary groups follow `{family}/{kind}/summary`:
+Summary groups follow `{family}/{kind}/summary`. An adapter key selects the model; its tree family names the persisted branch. The built-in families are pinned so registry changes cannot rename existing branches.
 
-| Family | Kinds |
-| --- | --- |
-| `tritonswmm` | `triton`, `swmm_node`, `swmm_link`, `performance` |
-| `triton_only` | `triton`, `performance` |
-| `swmm_only` | `swmm_node`, `swmm_link`, `system` |
+| Adapter key | Persisted family | Kinds |
+| --- | --- | --- |
+| `tritonswmm` | `tritonswmm` | `triton`, `swmm_node`, `swmm_link`, `performance` |
+| `triton` | `triton_only` | `triton`, `performance` |
+| `swmm` | `swmm_only` | `swmm_node`, `swmm_link`, `system` |
 
 Summaries combine scenarios along `event_iloc`; spatial results retain `x/y`, `node_id`, or `link_id` as appropriate. Standalone system reductions share a scenario source store with node reductions but are selected into a separate group, avoiding duplicate variable placement.
 
 Corresponding `timeseries` branches are appended scenario by scenario. Current source also consolidates per-rank performance series; do not rely on the older reference-page sentence saying performance has no time-series branch. Time series use `elapsed_s` relative to event start, with axes established from configured event windows rather than whichever source files happen to remain. SWMM can use a different report interval; observations have their own axis. Unavailable values after reindexing are not additional measurements.
+
+TRITON-bearing families also have `performance/summary_by_rank` beside `performance/summary`. It retains per-event, per-rank totals independently of the timeseries toggle. If a scenario has neither the per-rank summary nor the source series, consolidation keeps the existing group if available; otherwise it warns and omits the group instead of publishing a partial result.
 
 Prefer the owned reader after consolidation:
 
@@ -75,19 +77,21 @@ It refreshes the log, refuses an unset completion verdict, and delegates to `ope
 
 A gridded TRITON series is built from independently flagged chapter stores. Resume uses covered timestep coordinates, not a count of chapters. Before merging, the Zarr publisher requires chapter indexes contiguous from zero; it refuses a missing interior chapter instead of publishing a gapped result. Publication occurs through a temporary store and rename; the `{artifact}.done` marker follows completed publication and authorizes chapter cleanup. A leftover chapter directory after that marker is not by itself incomplete data. The NetCDF arm similarly publishes one file, flags it, then removes chapters.
 
-Analysis consolidation is deliberately **not** a whole-store replacement: append-only series may already be the only remaining copy. It removes the root consolidation stamp, updates summaries, appends series, verifies and clears elected scenario stores, then writes root attributes last. Deferred metadata consolidation rebuilds the index after the write block. An interrupted write lacks current publication evidence; mere directory presence is insufficient. Reuse also depends on log completion, input fingerprint, and producing-build compatibility.
+Analysis consolidation is deliberately **not** a whole-store replacement: append-only series may already be the only remaining copy. It removes the root consolidation stamp, updates summaries, appends series, verifies and clears elected scenario stores, then writes root attributes last. Deferred metadata consolidation rebuilds the index after the write block. Reuse requires a current root stamp and a matching log completion verdict, input fingerprint, and producing-build check; mere directory presence is insufficient.
 
 Once scenario summaries have been cleared, their pending/done clearing record identifies the canonical groups and variables. Cleared events cannot simply disappear from the analysis: consolidation refuses a rewrite that would lose their only stored slice. See [reprocessing and retention](../workflows/reprocessing-and-retention.md).
 
 ## Selection is downstream of statistics
 
-`timeseries_selection.py` defines a closed selectable domain by kind and model family. `None`, blank, empty list, and `all` keep the full domain; `default` is family-specific, and explicit lists are checked against the families' union then intersected with each family's domain.
+`timeseries_selection.py` defines a closed selectable domain by kind and persisted family, using adapter declarations for family-specific names and capabilities. `None`, blank, empty list, and `all` keep the full domain; `default` is family-specific, and explicit lists are checked against the families' union then intersected with each family's domain.
 
-Pruning runs after summaries, records removed names before deleting arrays, and never prunes static variables or unrelated dimensions such as observation-point series. Rebuilding summaries from a pruned source is refused rather than silently dropping statistics.
+Pruning runs after summaries and never prunes static variables or unrelated dimensions such as observation-point series. Zarr records removed names before deleting arrays; NetCDF stamps the replacement file and publishes it by rename. Rebuilding summaries from a pruned source is refused rather than silently dropping statistics.
 
 ## Experiment trees and heterogeneous inputs
 
 The experiment `parameters` dataset describes every defined member; only completed members have result nodes. `allow_incomplete=True` skips incomplete members as a whole, with diagnostics, rather than assembling partial event subsets under a misleading complete member. Member summaries and series are copied/read back before clearing can remove the source tree; pending/done movement records preserve recovery authority.
+
+The experiment prefixes every copied data group with `member_{id}/`, including per-rank summaries and coupling diagnostics. The copy follows the groups present in the member tree rather than a fixed list of branch names.
 
 Across scenario joins, differing variable sets are recorded as an `event_iloc` coordinate, `variable_set_across_members`. Missing variables are NaN-filled, so cross-event statistics may cover only a subset. Dimensioned evidence survives attribute conflict dropping. Solver-build causality is attributed only to performance modes, not to every heterogeneous variable set.
 
