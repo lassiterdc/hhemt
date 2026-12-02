@@ -48,9 +48,11 @@ test *ARGS:
 # it `conda run` buffers the child's stdout AND stderr, so a killed run leaves an empty
 # log and pyproject's faulthandler dumps are discarded (measured: 0 bytes on disk 3s into
 # a 6s job). The JSONL ledger survives regardless -- the plugin writes its own fd.
+# This recipe does NOT set HHEMT_COMPILE_VENUE: a laptop session that runs it is not declared a permitted
+# build venue. Export HHEMT_COMPILE_VENUE=toolchain yourself only on a machine that may build the solver.
 test-gated *ARGS:
     @echo "Running GATED (compile tier required) with arg: {{ARGS}}"
-    HHEMT_COMPILE_VENUE=toolchain HHEMT_REQUIRE_COMPILE_TIER=1 PYTHONPATH="${PWD}/src/hhemt/suite" HHEMT_SUITE_LOGREPORT_OUT="${PWD}/suite_ledger_gated.jsonl" env -u VIRTUAL_ENV conda run --no-capture-output -n hhemt uv run --active --extra test --extra docs pytest -p _runner {{ARGS}}
+    HHEMT_REQUIRE_COMPILE_TIER=1 PYTHONPATH="${PWD}/src/hhemt/suite" HHEMT_SUITE_LOGREPORT_OUT="${PWD}/suite_ledger_gated.jsonl" env -u VIRTUAL_ENV conda run --no-capture-output -n hhemt uv run --active --extra test --extra docs pytest -p _runner {{ARGS}}
 
 # GATE A -- the fast, waitable contributor gate. NOT the D70 gate.
 # Runs under conda ON PURPOSE: the toolchain is present there, so a green result proves

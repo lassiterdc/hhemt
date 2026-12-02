@@ -621,8 +621,10 @@ def test_the_docs_check_recipe_routes_through_run_with_the_wrapper_and_the_conda
     base = _recipes(_base_justfile())
     now = _recipes(_JUSTFILE.read_text(encoding="utf-8"))
     retired_prefix = "HHEMT_" + "FORBID_COMPILE=1 "
+    venue_prefix = "HHEMT_COMPILE_VENUE=toolchain "
     for recipe in ("test-fast", "test-laptop"):
         base[recipe] = [line.removeprefix(retired_prefix) for line in base[recipe]]
+    base["test-gated"] = [line.removeprefix(venue_prefix) for line in base["test-gated"]]
     assert now["docs-check"] == ['RUN="scripts/hook_env.sh --python 3.12" bash scripts/docs_gates.sh']
     drift = [r for r in ("test-gated", "test-fast", "build", "list") if base[r] != now[r]]
     renamed_base = [

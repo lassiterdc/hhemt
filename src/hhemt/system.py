@@ -50,10 +50,13 @@ def _refuse_compile_in_undeclared_test_venue(entry_point: str) -> None:
                 f"solver is only performed where the venue is declared."
             ),
             fix_hint=(
-                f"Run `just test-gated`, which sets {COMPILE_VENUE_ENV} for you; or run the "
-                f"fast test tier, which builds nothing. To invoke pytest directly, set "
-                f"{COMPILE_VENUE_ENV}=toolchain. See the compile-venue note in "
-                f"docs/contributing.md."
+                f"Run the fast test tier, which builds nothing; or, on a machine permitted to "
+                f"build the solver, set {COMPILE_VENUE_ENV}=toolchain before running pytest "
+                f"(`just test-gated` does not set it). The isolated-nodes job of test.yml and the "
+                f"compile-bearing step of compile-tests.yml set it themselves, and so do the cluster "
+                f"suite scripts of the project's harness (submit_suite_uva.sh and rerun.sh); a laptop "
+                f"session does not. "
+                f"See the compile-venue note in docs/contributing.md."
             ),
         )
 
