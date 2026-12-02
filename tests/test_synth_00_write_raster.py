@@ -1,4 +1,4 @@
-"""Tests for the row-streamed `_write_raster` and setup-time DEM integrity assertion.
+"""Tests for the row-streamed `write_triton_grid` and setup-time DEM integrity assertion.
 
 Covers:
   - R1: peak RSS < 250 MB on a synthetic 5000×5000 DEM (vs. ~4.5–5 GB for the prior pivot-based implementation).
@@ -17,6 +17,7 @@ import pytest
 import rioxarray as rxr
 import xarray as xr
 
+from hhemt.adapters._triton_family import write_triton_grid
 from hhemt.exceptions import ProcessingError
 
 
@@ -36,27 +37,15 @@ def _make_synth_da(ncols: int, nrows: int, *, dtype: str = "float32") -> xr.Data
 
 
 def test_write_raster_peak_rss_under_250mb(tmp_path: Path, monkeypatch):
-    """R1 — peak RSS during _write_raster on a 5000×5000 DEM stays under 250 MB."""
-    from hhemt.system import TRITONSWMM_system
-
+    """R1 — peak RSS during write_triton_grid on a 5000×5000 DEM stays under 250 MB."""
     da = _make_synth_da(ncols=5000, nrows=5000)
 
-    # Construct a minimal TRITONSWMM_system harness — we only need _write_raster.
-    sys_obj = TRITONSWMM_system.__new__(TRITONSWMM_system)
     fpath = tmp_path / "synth_5000x5000.dem"
-    metadata = {
-        "ncols         ": 5000,
-        "nrows         ": 5000,
-        "xllcorner     ": 0.0,
-        "yllcorner     ": 0.0,
-        "cellsize      ": 0.35,
-        "NODATA_value  ": -9999,
-    }
 
     # Per SE plan-review Flag 6: use resource.getrusage for actual OS-reported peak RSS
     # (tracemalloc undercounts numpy/C-extension allocations).
     baseline_rss_kb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    sys_obj._write_raster(fpath, da, raster_metadata=metadata)
+    write_triton_grid(da, fpath, header=True)
     peak_rss_kb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
 
     peak_mb = (peak_rss_kb - baseline_rss_kb) / 1024
@@ -65,21 +54,10 @@ def test_write_raster_peak_rss_under_250mb(tmp_path: Path, monkeypatch):
 
 def test_write_raster_roundtrip_parity(tmp_path: Path):
     """R6 — round-trip: write then read via rioxarray, allclose at 1e-5 tolerance."""
-    from hhemt.system import TRITONSWMM_system
-
     da = _make_synth_da(ncols=100, nrows=80)
-    sys_obj = TRITONSWMM_system.__new__(TRITONSWMM_system)
     fpath = tmp_path / "synth_100x80.dem"
-    metadata = {
-        "ncols         ": 100,
-        "nrows         ": 80,
-        "xllcorner     ": 0.0,
-        "yllcorner     ": 0.0,
-        "cellsize      ": 0.35,
-        "NODATA_value  ": -9999,
-    }
 
-    sys_obj._write_raster(fpath, da, raster_metadata=metadata)
+    write_triton_grid(da, fpath, header=True)
 
     read_da = rxr.open_rasterio(fpath).load()
     np.testing.assert_allclose(read_da.values.squeeze(), da.values.squeeze(), atol=1e-5)
@@ -114,20 +92,11 @@ def test_dem_integrity_assertion_fires_fast_on_blank_line(tmp_path: Path):
 
 def test_dem_integrity_assertion_passes_on_clean_file(tmp_path: Path):
     """R5 control — well-formed DEM passes the integrity check."""
-    from hhemt.system import TRITONSWMM_system, _assert_dem_integrity
+    from hhemt.system import _assert_dem_integrity
 
     da = _make_synth_da(ncols=10, nrows=8)
-    sys_obj = TRITONSWMM_system.__new__(TRITONSWMM_system)
     fpath = tmp_path / "clean.dem"
-    metadata = {
-        "ncols         ": 10,
-        "nrows         ": 8,
-        "xllcorner     ": 0.0,
-        "yllcorner     ": 0.0,
-        "cellsize      ": 0.35,
-        "NODATA_value  ": -9999,
-    }
-    sys_obj._write_raster(fpath, da, raster_metadata=metadata)
+    write_triton_grid(da, fpath, header=True)
 
     # Should not raise.
     _assert_dem_integrity(fpath)

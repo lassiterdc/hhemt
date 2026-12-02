@@ -20,7 +20,7 @@ from tests.test_config_validation import _minimal_analysis_config_dict, _minimal
 
 def test_absent_declared_inputs_in_both_configs_are_reported_together(tmp_path):
     system_cfg = _minimal_system_config_dict(tmp_path)
-    system_cfg["DEM_fullres"] = str(tmp_path / "inputs" / "absent_dem.tif")
+    system_cfg["surface_preparation"]["sources"][0]["path"] = str(tmp_path / "inputs" / "absent_dem.tif")
     analysis_cfg = _minimal_analysis_config_dict(tmp_path)
     analysis_cfg["weather_timeseries"] = str(tmp_path / "inputs" / "absent_weather.nc")
     system = tmp_path / "system.yaml"

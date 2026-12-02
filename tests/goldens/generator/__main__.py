@@ -134,7 +134,9 @@ def generate_sensitivity(root: Path) -> None:
     for m in members:
         mrel = f"{aid}/members/member_{m}"
         mdir = root / mrel
-        records.write_text(mdir / f"member_{m}.yaml", records.yaml_text(records.member_config_dict(m)))
+        records.write_text(
+            mdir / f"member_{m}.yaml", records.yaml_text(records.member_config_dict(m, SENSITIVITY_ARMS))
+        )
         (mdir / "_status").mkdir(parents=True, exist_ok=True)
         events = []
         for i, eid in enumerate(ids):

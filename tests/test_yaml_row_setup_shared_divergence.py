@@ -1,8 +1,9 @@
 """A ``system_config_yaml`` row is compared with the other rows of its compile target on the setup-shared fields.
 
 The measured defect (change 1118-tk6, earlier reviewer finding F3): a master row plus a ``system_config_yaml`` row
-that differed only in ``DEM_fullres`` passed preflight with one compile target. The target's setup reads
-``DEM_fullres`` once, from the first row, so the other row's DEM was discarded without a word. The overlay arm of
+that differed only in ``surface_preparation`` passed preflight with one compile target. The target's setup reads
+``surface_preparation`` once, from the first row, so the other row's DEM was discarded without a word. The overlay
+arm of
 ``_validate_per_member_system_configs`` already refused that divergence between rows with no YAML; a row that
 names a ``system_config_yaml`` was excluded from the comparison, and the YAML-versus-YAML arm compares only two
 YAMLs, so a YAML row against a master or overlay row was compared by nobody.
@@ -59,7 +60,7 @@ def test_a_master_row_and_a_yaml_row_that_differ_only_in_the_dem_are_refused_nam
     tmp_path, monkeypatch, yaml_first
 ):
     """Property: the measured case. A master row and a YAML row that share a compile target and differ only in
-    ``DEM_fullres`` are refused, and the refusal names ``system.DEM_fullres`` and the other row.
+    ``surface_preparation`` are refused, and the refusal names ``system.surface_preparation`` and the other row.
 
     Input class: the two rows of the measured defect, in both orders (the first row of a group is the target's config,
     so the position is a separate input). Class: REGRESSION (red before: ``is_valid`` was True with no message).
@@ -72,7 +73,7 @@ def test_a_master_row_and_a_yaml_row_that_differ_only_in_the_dem_are_refused_nam
     it keeps the field name and the other row's id.
     """
     master = _master(tmp_path)
-    yaml_path = _row_yaml(tmp_path, master, _overlay_cells(tmp_path, master, "DEM_fullres"), "dem")
+    yaml_path = _row_yaml(tmp_path, master, _overlay_cells(tmp_path, master, "surface_preparation"), "dem")
     rows = {"m1": yaml_path, "m0": {}} if yaml_first else {"m0": {}, "m1": yaml_path}
 
     result = _preflight(tmp_path, monkeypatch, _matrix(rows))
@@ -80,7 +81,7 @@ def test_a_master_row_and_a_yaml_row_that_differ_only_in_the_dem_are_refused_nam
     errors = _divergence_errors(result)
     assert not result.is_valid
     assert len(errors) == 1, [str(e) for e in result.errors]
-    assert "system.DEM_fullres" in errors[0]
+    assert "system.surface_preparation" in errors[0]
     first, other = ("m1", "m0") if yaml_first else ("m0", "m1")
     assert f"member_id={other} shares a compile target with member_id={first}" in errors[0]
 
@@ -114,19 +115,20 @@ def test_a_yaml_row_that_differs_from_an_overlay_row_in_a_setup_shared_field_is_
     """Property: the overlay row is the other kind of non-YAML row; a YAML row is compared with it too.
 
     Input class: an overlay row (``system.SWMM_model`` set, a member-reaching field) and a YAML row that also moves
-    ``DEM_fullres``. Class: REGRESSION. Both-states anchor: the overlay row's own SWMM overlay is not what is refused
+    ``surface_preparation``. Class: REGRESSION. Both-states anchor: the overlay row's own SWMM overlay is not what
+    is refused
     (the first test of the class below). Killed by: building the comparison map from master rows only. A second
     correct implementation that compares through the builder's own grouping passes.
     """
     master = _master(tmp_path)
     swmm = _overlay_cells(tmp_path, master, "SWMM_model")
-    yaml_path = _row_yaml(tmp_path, master, _overlay_cells(tmp_path, master, "DEM_fullres"), "dem")
+    yaml_path = _row_yaml(tmp_path, master, _overlay_cells(tmp_path, master, "surface_preparation"), "dem")
 
     result = _preflight(tmp_path, monkeypatch, _matrix({"m0": swmm, "m1": yaml_path}))
 
     errors = _divergence_errors(result)
     assert len(errors) == 1, [str(e) for e in result.errors]
-    assert "system.DEM_fullres" in errors[0] and "system.SWMM_model" not in errors[0]
+    assert "system.surface_preparation" in errors[0] and "system.SWMM_model" not in errors[0]
 
 
 def test_the_set_is_not_empty_and_a_field_outside_it_is_not_refused(tmp_path, monkeypatch):
@@ -134,7 +136,8 @@ def test_the_set_is_not_empty_and_a_field_outside_it_is_not_refused(tmp_path, mo
 
     Class: NEW CAPABILITY control. Unit: field names of ``_SYSTEM_SETUP_SHARED_FIELDS``. A YAML row that differs only
     in ``SWMM_model`` (reaches its member through the member's own system) shares the master's target and must stay
-    valid; the same two rows over ``DEM_fullres`` must not. Killed by: a comparison over every field, which would
+    valid; the same two rows over ``surface_preparation`` must not. Killed by: a comparison over every field,
+    which would
     refuse the first and pass the second. A second correct implementation that compares only the set passes.
     """
     master = _master(tmp_path)
@@ -167,14 +170,14 @@ def test_a_yaml_row_that_agrees_with_the_master_row_is_valid(tmp_path, monkeypat
 def test_a_yaml_row_naming_a_different_build_is_not_compared_on_the_setup_shared_fields(tmp_path, monkeypatch, name):
     """Property: rows whose compile key differs are two targets, so a setup-shared difference between them is honoured.
 
-    Input class: every compile-key field, with the YAML row also moving ``DEM_fullres``. Class: REGRESSION guard
+    Input class: every compile-key field, with the YAML row also moving ``surface_preparation``. Class: REGRESSION guard
     (valid before and after). Both-states anchor: the same pair without the key difference is refused by the
     measured-case test. Why it is required: the check refuses a discard, and rows that build apart discard nothing.
     Killed by: comparing every YAML row to the master row whatever their keys. A second correct implementation that
     groups through ``_system_compile_key`` passes.
     """
     master = _master(tmp_path)
-    cells = {**_overlay_cells(tmp_path, master, "DEM_fullres"), **_overlay_cells(tmp_path, master, name)}
+    cells = {**_overlay_cells(tmp_path, master, "surface_preparation"), **_overlay_cells(tmp_path, master, name)}
     yaml_path = _row_yaml(tmp_path, master, cells, f"split_{name}")
 
     result = _preflight(tmp_path, monkeypatch, _matrix({"m0": {}, "m1": yaml_path}))

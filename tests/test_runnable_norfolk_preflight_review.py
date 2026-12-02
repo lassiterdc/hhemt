@@ -47,6 +47,11 @@ def _load_template_text(text: str, tmp_path: Path) -> system_config:
             if value.startswith(str(data_root)):
                 Path(value).parent.mkdir(parents=True, exist_ok=True)
                 Path(value).touch()
+        elif key == "surface_preparation":
+            for source in value["sources"]:
+                source["path"] = source["path"].replace("${DATA_DIR}", str(data_root))
+                Path(source["path"]).parent.mkdir(parents=True, exist_ok=True)
+                Path(source["path"]).touch()
         resolved[key] = value
     return system_config.model_validate(resolved)
 

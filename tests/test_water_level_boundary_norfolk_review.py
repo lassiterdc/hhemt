@@ -34,6 +34,7 @@ from hhemt.water_level_boundary import (
     preflight_problems,
     read_boundary_records,
 )
+from tests.fixtures.surface_stanza import stand_in_surface
 
 _REPO = Path(__file__).resolve().parents[1]
 _CASE_DIR = _REPO / "test_data" / "norfolk_coastal_flooding"
@@ -107,7 +108,7 @@ def _preflight(tmp_path: Path, layer: Path, *, couple=None, model_text=_NORFOLK_
         SWMM_model=model,
         crs=SimpleNamespace(horizontal_epsg=system["crs"]["horizontal_epsg"]),
         swmm_outfalls_to_couple=system["swmm_outfalls_to_couple"] if couple is None else couple,
-        DEM_fullres=tmp_path / "absent.tif",
+        surface_preparation=stand_in_surface(tmp_path / "absent.tif"),
     )
     return preflight_problems(cfg_system, cfg_analysis)
 

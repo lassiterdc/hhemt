@@ -692,6 +692,7 @@ def test_preflight_validate_checks_the_analysis_request_against_its_partition_ca
         # field, so it silences every whole-analysis check it does not drive, as it does above.
         "_validate_run_capability",
         "_validate_sensitivity_rows_keep_the_list",
+        "_validate_adapter_licenses",
     ):
         monkeypatch.setattr(validation, name, lambda *a, **k: None)
     hpc = SimpleNamespace(partitions={"p": PartitionSpec(max_cpus_per_task=4)})

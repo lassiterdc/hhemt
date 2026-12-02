@@ -349,9 +349,21 @@ def test_a_depth_refusal_is_marked_provisional_only_when_the_grid_was_built_in_m
     cfg_system, cfg_analysis = _coupled_configs(tmp_path, LAYER_MODEL.replace("OF_A -1.0", "OF_A 3.0"))
     messages = [m for f, m in _boundary_errors(cfg_system, cfg_analysis) if f == "analysis.dem_rim_resolution"]
     assert len(messages) == 1 and "OF_A" in messages[0] and "provisional" not in messages[0]
-    (cfg_system.system_directory / "elevation_10.00m.dem").unlink()
+    (cfg_system.system_directory / "surface" / "dem.tif").unlink()
     cfg_system.processed_xllcorner, cfg_system.processed_yllcorner = 0.0, 0.0
     cfg_system.ncols = cfg_system.nrows = 10
+    # The in-memory build runs the real stanza over the one source, so the stand-in states a real one.
+    from types import SimpleNamespace
+
+    from hhemt.surface.config import SurfacePreparation
+
+    cfg_system.crs = SimpleNamespace(horizontal_epsg=32618, vertical_epsg=5703)
+    cfg_system.toggle_use_constant_mannings = True
+    cfg_system.surface_preparation = SurfacePreparation(
+        sources=[{"name": "dem", "path": tmp_path / "dem.tif", "horizontal_epsg": 32618, "vertical_epsg": 5703}],
+        missing_values={c: {"method": "refuse"} for c in ("inside_source", "between_sources", "outside_sources")},
+        outside_watershed={"treatment": "open"},
+    )
     messages = [m for f, m in _boundary_errors(cfg_system, cfg_analysis) if f == "analysis.dem_rim_resolution"]
     assert len(messages) == 1 and "OF_A" in messages[0] and "provisional" in messages[0]
 

@@ -24,6 +24,7 @@ import xarray as xr
 
 from hhemt.exceptions import ConfigurationError
 from hhemt.swmm_utils import DEM_RIM_TOLERANCE_M, dem_rim_findings, swmm_assigned_node_depths
+from tests.fixtures.surface_stanza import stand_in_surface
 from tests.test_dem_rim_validation import (
     _DEPTH,
     _INVERT,
@@ -311,7 +312,7 @@ def _preflight_hit(tmp_path, *, rim, resolution, fallback, coupled=True):
         toggle_tritonswmm_model=coupled,
         system_directory=tmp_path,
         target_dem_resolution=10.0,
-        DEM_fullres=tmp_path / "absent.tif",
+        surface_preparation=stand_in_surface(tmp_path / "absent.tif"),
     )
     cfg_analysis = SimpleNamespace(
         toggle_external_boundaries=False,

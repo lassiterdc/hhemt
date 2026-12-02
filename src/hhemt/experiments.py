@@ -986,6 +986,7 @@ class TRITON_SWMM_experiment:
             _PATH_FIELD_POLICY,
             PathPolicy,
             enumerate_path_fields,
+            get_path_field,
         )
         from hhemt.config.analysis import analysis_config
         from hhemt.config.system import system_config
@@ -1005,7 +1006,7 @@ class TRITON_SWMM_experiment:
             for name in enumerate_path_fields(cfg_model):
                 if _PATH_FIELD_POLICY.get(name) not in carried:
                     continue
-                value = data.get(name)
+                value = get_path_field(data, name)
                 if value is None:
                     continue
                 for v in value if isinstance(value, list) else [value]:

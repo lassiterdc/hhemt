@@ -33,6 +33,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
+from hhemt.adapters.license import LicenseDeclaration
 from hhemt.swmm_runnable import SECTION_ROLE_TABLE, SWMM_ROLES, SwmmRole
 
 if TYPE_CHECKING:
@@ -51,6 +52,9 @@ ADAPTER_ACTS: tuple[str, ...] = (
     "judge_completion",
     "consolidate",
 )
+
+#: The footprint treatment kinds an analysis may configure (DR-10); a descriptor declares the subset it applies.
+FOOTPRINT_TREATMENT_KINDS: frozenset[str] = frozenset({"raise_by_height", "raise_to_elevation", "remove"})
 
 
 class ParallelForm(StrEnum):
@@ -77,6 +81,12 @@ class ScenarioInput(StrEnum):
 
     SWMM_NETWORK = "swmm_network"
     SURFACE_PRODUCTS = "surface_products"
+
+
+#: The vocabulary of ``Descriptor.prebuilt_contents`` (DR-9): the ``ScenarioInput`` values plus ``runoff``.
+PREBUILT_CONTENT_KINDS: frozenset[str] = frozenset(
+    {scenario_input.value for scenario_input in ScenarioInput} | {"runoff"}
+)
 
 
 class CompletionVerdict(StrEnum):
@@ -186,10 +196,43 @@ class Descriptor:
     resume_schedule_evidence: str | None = None
     #: Relative consolidated-tree path carrying this adapter's coupling diagnostics.
     coupling_diagnostics_group: str | None = None
+    #: DR-9/DR-12: reviewed solver terms; resolution refuses a missing declaration.
+    license_declaration: LicenseDeclaration | None = None
+    #: DR-5/DR-9: whether the solver honours a nodata cell of the surface products. Preflight refuses the
+    #: ``mask`` missing-value method while a listed adapter that accepts ``surface_products`` declares False.
+    realizes_masked_cells: bool = False
+    #: DR-9/DR-10: the footprint treatment kinds this adapter applies to a DEM it owns, a subset of
+    #: ``FOOTPRINT_TREATMENT_KINDS``. Preflight refuses a listed adapter that accepts surface products and
+    #: does not declare the analysis's configured kind.
+    footprint_treatments: frozenset[str] = frozenset()
+    #: DR-9/DR-15: the products this adapter takes from a user's prebuilt model directory instead of building them,
+    #: a subset of ``PREBUILT_CONTENT_KINDS``. An analysis may name a ``prebuilt_model_directories`` entry only for
+    #: an adapter whose set is non-empty.
+    prebuilt_contents: frozenset[str] = frozenset()
 
     def __post_init__(self) -> None:
         _require_non_empty("Descriptor.key", self.key)
         _require_non_empty("Descriptor.label", self.label)
+        if self.license_declaration is not None and not isinstance(self.license_declaration, LicenseDeclaration):
+            raise ValueError("Descriptor.license_declaration must be a LicenseDeclaration or None")
+        if not isinstance(self.realizes_masked_cells, bool):
+            raise ValueError(f"Descriptor.realizes_masked_cells must be a bool; got {self.realizes_masked_cells!r}")
+        if not isinstance(self.footprint_treatments, frozenset):
+            raise ValueError(f"Descriptor.footprint_treatments must be a frozenset; got {self.footprint_treatments!r}")
+        unknown_treatments = set(self.footprint_treatments) - FOOTPRINT_TREATMENT_KINDS
+        if unknown_treatments:
+            raise ValueError(
+                f"Descriptor.footprint_treatments carries unknown kind(s) {sorted(unknown_treatments)}; "
+                f"expected a subset of {sorted(FOOTPRINT_TREATMENT_KINDS)}"
+            )
+        if not isinstance(self.prebuilt_contents, frozenset):
+            raise ValueError(f"Descriptor.prebuilt_contents must be a frozenset; got {self.prebuilt_contents!r}")
+        unknown_contents = set(self.prebuilt_contents) - PREBUILT_CONTENT_KINDS
+        if unknown_contents:
+            raise ValueError(
+                f"Descriptor.prebuilt_contents carries unknown product(s) {sorted(unknown_contents)}; "
+                f"expected a subset of {sorted(PREBUILT_CONTENT_KINDS)}"
+            )
         performance = (self.performance_summary_path, self.performance_summary_reader, self.performance_summary_mode)
         if any(value is not None for value in performance):
             for name, value in zip(("path", "reader", "mode"), performance, strict=True):

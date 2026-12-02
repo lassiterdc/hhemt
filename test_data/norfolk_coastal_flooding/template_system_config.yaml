@@ -4,7 +4,17 @@ crs:  # canonical home for horizontal+vertical CRS resolution
   vertical_epsg: 5703     # NAVD88 height (m)
 watershed_gis_polygon: '${DATA_DIR}/external/norfolk_wshed_epsg32147_state_plane_m.gpkg'
 system_directory: '${PACKAGE_DIR}/system'
-DEM_fullres: '${DATA_DIR}/external/fullres_dem_m.tif'
+surface_preparation:
+  sources:
+  - name: dem
+    path: '${DATA_DIR}/external/fullres_dem_m.tif'
+    horizontal_epsg: 32147
+    vertical_epsg: 5703
+  missing_values:
+    inside_source: {method: refuse}
+    between_sources: {method: refuse}
+    outside_sources: {method: refuse}
+  outside_watershed: {treatment: open}  # the DEM is pre-burned; see dem_outside_watershed_height below
 landuse_lookup_file: '${DATA_DIR}/external/landuse_lookup_tables.csv'
 landuse_raster: '${DATA_DIR}/external/landuse_clipped_to_triton_extent.tif'
 TRITONSWMM_software_directory: '${PACKAGE_DIR}/triton'

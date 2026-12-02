@@ -10,10 +10,12 @@ silently leaking an absolute path into the bundle.
 
 from __future__ import annotations
 
+import copy
 import typing
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
+from typing import Any
 
 
 class PathPolicy(StrEnum):
@@ -63,13 +65,22 @@ class PathPolicy(StrEnum):
     """
 
 
-# Per-field policy table. Keys must mirror the Pydantic field names on
-# system_config (13 entries) and analysis_config (10 entries) verbatim.
+#: Path locations nested inside a sub-model field, keyed by that field. A name is dotted, and ``key[*]``
+#: fans out over a list (``get_path_field``). ``enumerate_path_fields`` lists these beside the top-level Path
+#: fields of a model that declares the sub-model, so the policy, the rewrite and the harvest see each one.
+_NESTED_PATH_FIELDS: dict[str, tuple[str, ...]] = {
+    "surface_preparation": ("surface_preparation.sources[*].path", "surface_preparation.footprints.path"),
+    "prebuilt_model_directories": ("prebuilt_model_directories.{*}.path",),
+}
+
+# Per-field policy table. Keys mirror the Pydantic field names on
+# system_config and analysis_config verbatim, plus the nested names of ``_NESTED_PATH_FIELDS``.
 _PATH_FIELD_POLICY: dict[str, PathPolicy] = {
     # ---- system_config (13 Path fields) -------------------------------
     "system_directory": PathPolicy.FORCED_DOT,
     "watershed_gis_polygon": PathPolicy.BUNDLE_RELATIVE,
-    "DEM_fullres": PathPolicy.BUNDLE_RELATIVE,
+    "surface_preparation.sources[*].path": PathPolicy.BUNDLE_RELATIVE_LIST,
+    "surface_preparation.footprints.path": PathPolicy.BUNDLE_RELATIVE_OR_NONE,
     "landuse_lookup_file": PathPolicy.BUNDLE_RELATIVE_OR_NONE,
     "SWMM_model": PathPolicy.BUNDLE_RELATIVE,
     "swmm_coupling_nodes_file": PathPolicy.BUNDLE_RELATIVE_OR_NONE,
@@ -95,6 +106,7 @@ _PATH_FIELD_POLICY: dict[str, PathPolicy] = {
     "brand_theme": PathPolicy.BUNDLE_RELATIVE_OR_NONE,
     "dataset_license_file": PathPolicy.BUNDLE_RELATIVE_OR_NONE,
     "static_plot_configs": PathPolicy.BUNDLE_RELATIVE_LIST,
+    "prebuilt_model_directories.{*}.path": PathPolicy.BUNDLE_RELATIVE_LIST,
 }
 
 
@@ -136,11 +148,25 @@ class ExcludableInput:
 #: added without a catalog entry.
 _EXCLUDABLE_CATALOG: dict[str, ExcludableInput] = {
     # ---- system_config ----
-    "DEM_fullres": ExcludableInput(
-        description="Full-resolution DEM raster the TRITON grid is derived from.",
+    "surface_preparation.sources[*].path": ExcludableInput(
+        description="The local terrain files of the surface sources, one per source that names a path.",
         reproducibility_cost=(
             "Usually the single largest input. Excluding it makes the bundle unrunnable "
             "without a successful input_deposit fetch — the terrain IS the experiment."
+        ),
+    ),
+    "surface_preparation.footprints.path": ExcludableInput(
+        description="The local building-footprint file, when the surface preparation stanza names one.",
+        reproducibility_cost=(
+            "Modest. Excluding it makes a reproduced run need an input_deposit fetch before the footprint "
+            "layer can be built."
+        ),
+    ),
+    "prebuilt_model_directories.{*}.path": ExcludableInput(
+        description="The prebuilt model directories of the analysis, one per adapter key that names one (DR-15).",
+        reproducibility_cost=(
+            "Can be as large as the solver inputs themselves. Excluding it makes a reproduced run need an "
+            "input_deposit fetch before the adapter's prebuilt products can be copied."
         ),
     ),
     "watershed_gis_polygon": ExcludableInput(
@@ -311,7 +337,77 @@ def enumerate_path_fields(cfg_model: type) -> list[str]:
         args = typing.get_args(annotation)
         if args and Path in args:
             names.append(name)
+        names.extend(_NESTED_PATH_FIELDS.get(name, ()))
     return names
+
+
+def get_path_field(cfg: Any, name: str) -> Any:
+    """The value of one path field from a config model or a config dict, whether it is top-level or nested.
+
+    A nested name is dotted. A step written ``key[*]`` fans out over a list, and a step written ``{*}`` fans out over
+    the values of the mapping the previous step reached, in insertion order. A name with a fan-out
+    returns a list, with ``None`` standing for an element that states no path (a descriptor-keyed source), so
+    positions stay aligned with `put_path_field`. A name without one returns the value, or ``None`` when an
+    intermediate step is absent.
+    """
+    steps = name.split(".")
+    nodes = [cfg]
+    fanned = False
+    for index, step in enumerate(steps):
+        star = step.endswith("[*]")
+        mapped = step == "{*}"
+        key = step[:-3] if star else step
+        last = index == len(steps) - 1
+        following: list[Any] = []
+        fanned = fanned or mapped
+        for node in nodes:
+            if mapped:
+                following.extend(node.values() if isinstance(node, dict) else [])
+                continue
+            child = node.get(key) if isinstance(node, dict) else getattr(node, key, None)
+            if star:
+                fanned = True
+                following.extend(child or [])
+            elif child is not None or last:
+                following.append(child)
+        nodes = following
+    if fanned:
+        return nodes
+    return nodes[0] if nodes else None
+
+
+def put_path_field(out: dict, name: str, new_value: Any) -> None:
+    """Write the value `get_path_field` reads, into the config dict ``out``.
+
+    A nested name copies the sub-mapping first, so the dict the caller started from is not changed. A fan-out
+    name takes a list of the same length `get_path_field` returned. Absent intermediate steps write nothing.
+    """
+    steps = name.split(".")
+    if len(steps) == 1:
+        out[name] = new_value
+        return
+    if out.get(steps[0]) is None:
+        return
+    out[steps[0]] = copy.deepcopy(out[steps[0]])
+    nodes = [out[steps[0]]]
+    values = iter(new_value) if isinstance(new_value, list) else None
+    for index, step in enumerate(steps[1:], start=1):
+        star = step.endswith("[*]")
+        key = step[:-3] if star else step
+        if index == len(steps) - 1:
+            for node in nodes:
+                node[key] = next(values) if values is not None else new_value
+            return
+        following: list[Any] = []
+        for node in nodes:
+            if step == "{*}":
+                following.extend(node.values())
+                continue
+            child = node.get(key)
+            if child is None:
+                continue
+            following.extend(child) if star else following.append(child)
+        nodes = following
 
 
 def rebase_bundle_relative_paths(cfg_dict: dict, cfg_model: type, bundle_root: Path) -> dict:
@@ -330,14 +426,18 @@ def rebase_bundle_relative_paths(cfg_dict: dict, cfg_model: type, bundle_root: P
     """
     out = dict(cfg_dict)
     for name in set(enumerate_path_fields(cfg_model)):
-        value = out.get(name)
+        value = get_path_field(out, name)
         if value is None:
             continue
         if isinstance(value, list):
-            out[name] = [str((bundle_root / v).resolve()) if not Path(v).is_absolute() else v for v in value]
+            put_path_field(
+                out,
+                name,
+                [str((bundle_root / v).resolve()) if v is not None and not Path(v).is_absolute() else v for v in value],
+            )
             continue
         if isinstance(value, str) and not Path(value).is_absolute():
-            out[name] = str((bundle_root / value).resolve())
+            put_path_field(out, name, str((bundle_root / value).resolve()))
     return out
 
 

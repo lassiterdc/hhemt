@@ -58,7 +58,12 @@ def test_field_bucket_is_total() -> None:
     from hhemt.config.system import system_config
 
     all_fields = set(system_config.model_fields) | set(analysis_config.model_fields)
-    bucketed = set(_FIELD_BUCKET) | set(_PATH_FIELD_POLICY)
+    from hhemt.bundle._path_policy import _NESTED_PATH_FIELDS
+
+    # A path nested inside a sub-model field is a policy key of its own; the sub-model field itself is bucketed.
+    nested = {name for names in _NESTED_PATH_FIELDS.values() for name in names}
+    assert nested <= set(_PATH_FIELD_POLICY), "every nested path location has a policy"
+    bucketed = set(_FIELD_BUCKET) | (set(_PATH_FIELD_POLICY) - nested)
     assert bucketed == all_fields, {
         "unbucketed": all_fields - bucketed,  # new field, no bucket -> FAIL loudly
         "stale": bucketed - all_fields,  # removed/renamed field -> FAIL loudly

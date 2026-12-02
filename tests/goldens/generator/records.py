@@ -33,7 +33,7 @@ TOKEN = "@GOLDEN_ROOT@"
 # consolidated-metadata index of V0027; 30 at the commit that adds V0030; 31 at V0031, which moves each summary group
 # under a `summary` branch; 32 at V0032, which retires the SWMM and TRITON cfg templates; 33 at V0033, which gives
 # the boundary names no coastal term). A literal, because this module imports nothing from hhemt.
-LAYOUT_VERSION = 34
+LAYOUT_VERSION = 36
 CELL_SIZE_M = 10.0  # SPEC.md 2 (cell size); the config field target_dem_resolution is in the SPEC.md 5.1 table
 FIXED_TIME = "2000-01-01T00:00:00+00:00"
 MODELS = ("triton", "tritonswmm", "swmm")  # model_type values of the flag and log names
@@ -95,7 +95,8 @@ def yaml_text(obj: dict[str, Any], indent: int = 0) -> str:
                 lines.append(f"{pad}{key}: {{}}")
         elif isinstance(val, list | tuple):
             lines.append(f"{pad}{key}:")
-            lines += [f"{pad}- {_scalar(x)}" for x in val]
+            # A mapping element is written as a JSON flow mapping, which is valid YAML.
+            lines += [f"{pad}- {json.dumps(x, default=str) if isinstance(x, dict) else _scalar(x)}" for x in val]
         else:
             lines.append(f"{pad}{key}: {_scalar(val)}")
     return "\n".join(lines) + "\n"
@@ -309,7 +310,22 @@ def system_config_dict(arms: tuple[str, ...] = MODELS) -> dict[str, Any]:
     return {
         "system_directory": TOKEN,
         "watershed_gis_polygon": tok("inputs", "watershed.geojson"),
-        "DEM_fullres": tok("inputs", "dem_fullres.asc"),
+        "surface_preparation": {
+            "sources": [
+                {
+                    "name": "dem",
+                    "path": tok("inputs", "dem_fullres.asc"),
+                    "horizontal_epsg": 3857,
+                    "vertical_epsg": 5703,
+                }
+            ],
+            "missing_values": {
+                "inside_source": {"method": "refuse"},
+                "between_sources": {"method": "refuse"},
+                "outside_sources": {"method": "refuse"},
+            },
+            "outside_watershed": {"treatment": "open"},
+        },
         "SWMM_model": tok("inputs", "swmm_model.inp"),
         "TRITONSWMM_software_directory": tok("_software", "triton"),
         "TRITONSWMM_git_URL": "https://github.com/lassiterdc/triton.git",
@@ -369,8 +385,8 @@ def analysis_config_dict(analysis_id: str, *, sensitivity: bool, arms: tuple[str
     return cfg
 
 
-def member_config_dict(member_id: int) -> dict[str, Any]:
-    base = analysis_config_dict(f"member_{member_id}", sensitivity=False)
+def member_config_dict(member_id: int, arms: tuple[str, ...] = MODELS) -> dict[str, Any]:
+    base = analysis_config_dict(f"member_{member_id}", sensitivity=False, arms=arms)
     base.update(SENSITIVITY_MEMBERS[member_id])
     base["dataset_license"] = "CC0-1.0"
     return base
@@ -378,7 +394,9 @@ def member_config_dict(member_id: int) -> dict[str, Any]:
 
 def write_configs(root: Path, analysis_id: str, *, sensitivity: bool, arms: tuple[str, ...] = MODELS) -> None:
     write_text(root / "system_config.yaml", yaml_text(system_config_dict(arms)))
-    write_text(root / "analysis_config.yaml", yaml_text(analysis_config_dict(analysis_id, sensitivity=sensitivity)))
+    write_text(
+        root / "analysis_config.yaml", yaml_text(analysis_config_dict(analysis_id, sensitivity=sensitivity, arms=arms))
+    )
     if sensitivity:
         header = (
             "member_id,analysis.run_mode,analysis.n_mpi_procs,analysis.n_omp_threads,analysis.n_gpus,analysis.n_nodes\n"

@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import Field, field_validator, model_validator
 
 from hhemt.config.base import cfgBaseModel, field_meta, when
+from hhemt.surface.config import SurfacePreparation
 
 
 class CRSConfig(cfgBaseModel):
@@ -15,12 +16,11 @@ class CRSConfig(cfgBaseModel):
     colorbar labels and provides a datum reference for CF-1.13
     `vertical_datum` stamping on consolidated outputs.
 
-    `vertical_epsg` defaults to EPSG:5703 (NAVD88 height, m), which is
-    the dominant North American vertical datum. The datum-aware
-    `units.dem_elev_label`/`wse_label`/`depth_label` functions consume
-    this field to render colorbar suffixes like `"(m, NAVD88)"`.
-    Override with EPSG:6360 (NAVD88 ftUS) or EPSG:8228 (NAVD88 ft) when
-    the DEM is in non-metric vertical units.
+    `vertical_epsg` is required (EPSG:5703, NAVD88 height in m, is the dominant North
+    American datum). The datum-aware `units.dem_elev_label`/`wse_label`/`depth_label`
+    functions consume this field to render colorbar suffixes like `"(m, NAVD88)"`.
+    Use EPSG:6360 (NAVD88 ftUS) or EPSG:8228 (NAVD88 ft) when the DEM is in
+    non-metric vertical units.
     """
 
     horizontal_epsg: int = Field(
@@ -32,11 +32,12 @@ class CRSConfig(cfgBaseModel):
         ),
     )
     vertical_epsg: int = Field(
-        5703,
+        ...,
         description=(
-            "EPSG code for the vertical CRS or datum of DEM elevations. Defaults to 5703, NAVD88 height in "
-            "m. Drives elevation, WSE, and depth colorbar labels in renderers and CF-1.13 vertical_datum "
-            "stamping on consolidated outputs."
+            "EPSG code for the vertical CRS or datum of the system's elevations, for example 5703 for NAVD88 "
+            "height in m. Required: the sources' vertical references are reconciled to it, and it drives "
+            "elevation, WSE, and depth colorbar labels in renderers and CF-1.13 vertical_datum stamping on "
+            "consolidated outputs."
         ),
     )
 
@@ -82,6 +83,14 @@ class system_config(cfgBaseModel):
     Pydantic cross-field validators expect.
     """
 
+    solver_license_acceptance: dict[str, str] = Field(
+        default_factory=dict,
+        description=(
+            "Solver terms explicitly accepted, keyed by adapter key with the reviewed terms_version as value. "
+            "Only programs whose declaration requires acceptance consult this record; not legal advice."
+        ),
+    )
+
     # FILEPATHS
     system_directory: Path = Field(
         ...,
@@ -93,7 +102,35 @@ class system_config(cfgBaseModel):
         json_schema_extra={"toolkit_owned_output": True},
     )
     watershed_gis_polygon: Path = Field(..., description="Watershed or subcatchment gis used for plotting.")
-    DEM_fullres: Path = Field(..., description="DEM to be formatted and, if desired, coarsened, for TRITON")
+    surface_preparation: SurfacePreparation = Field(
+        ...,
+        description=(
+            "How the terrain the solvers load is prepared: `sources` in precedence order (each a local `path` "
+            "or a retrieval `descriptor`, with its horizontal and vertical EPSG), `missing_values` (a method "
+            "for each of the three causes: inside_source, between_sources, outside_sources), `outside_watershed` "
+            "(`bathtub` with a `wall_elevation`, or `open`), and optional `footprints`. The sources are merged "
+            "on the finest source's native grid and aggregated once onto the target grid."
+        ),
+    )
+    landuse_class_mannings_overrides: dict[int, float] | None = Field(
+        None,
+        description="Manning's n for individual land cover classes, keyed by class id. An override wins over "
+        "the lookup table, and it supplies a class the table lacks. A class present in the land cover raster "
+        "and absent from both is refused.",
+        json_schema_extra=field_meta(applies_when=[when("toggle_use_constant_mannings", False)]),
+    )
+    landuse_raster_data_year: str | None = Field(
+        None,
+        description="Data year of the land cover raster, an ISO 8601 interval or the literal `unknown`. "
+        "Recorded in the surface provenance.",
+        json_schema_extra=field_meta(applies_when=[when("toggle_use_constant_mannings", False)]),
+    )
+    landuse_lookup_data_year: str | None = Field(
+        None,
+        description="Data year of the land cover lookup table, an ISO 8601 interval or the literal "
+        "`unknown`. Recorded in the surface provenance.",
+        json_schema_extra=field_meta(applies_when=[when("toggle_use_constant_mannings", False)]),
+    )
     observation_points: Path | None = Field(
         None,
         description="CSV of points where TRITON records depth and unit discharge through time. The header is "
@@ -324,24 +361,15 @@ class system_config(cfgBaseModel):
     crs: CRSConfig = Field(
         ...,
         description=(
-            "Composite horizontal + vertical CRS for the modeled system. horizontal_epsg is required, and "
-            "vertical_epsg defaults to 5703, NAVD88 m. See CRSConfig for full semantics."
+            "Composite horizontal + vertical CRS for the modeled system. Both horizontal_epsg and "
+            "vertical_epsg are required; the surface sources' own references are reconciled to them. "
+            "See CRSConfig for full semantics."
         ),
     )
 
     @model_validator(mode="before")
     @classmethod
     def validate_toggle_dependencies(cls, values):
-        # Backward-compat shim (one-cycle, removable after consumers migrate):
-        # accept legacy flat `crs_epsg: <int>` and promote into the nested
-        # `crs: {horizontal_epsg: <int>}` form. Vertical defaults to 5703.
-        # NB: cfgBaseModel uses extra="forbid"; the legacy key must be
-        # popped — not merely shadowed — before pydantic validates.
-        if isinstance(values, dict) and "crs_epsg" in values and "crs" not in values:
-            legacy = values.pop("crs_epsg")
-            if legacy is not None:
-                values["crs"] = {"horizontal_epsg": int(legacy)}
-
         # REMOVE after <release>: Phase-4 hpc-system-profile-config retired the four
         # HPC system_config fields to PartitionSpec / hpc_system_config. Pop-and-warn
         # so un-migrated YAMLs still LOAD (extra="forbid" would else reject them).
@@ -399,6 +427,26 @@ class system_config(cfgBaseModel):
         if errors:
             raise ValueError("; ".join(errors))
         return values
+
+    @field_validator("surface_preparation", mode="after")
+    @classmethod
+    def _check_surface_inputs_exist(cls, v, info):
+        """Refuse a local surface source or footprint file that does not exist, under the base class's load mode.
+
+        The stanza is a nested model, so the base `_check_paths_exist` (which selects Path-annotated fields) does
+        not reach its paths; this applies the same existence rule, with the same document-level `existence`
+        context, to each source `path` and to `footprints.path`.
+        """
+        context = getattr(info, "context", None) or {}
+        if context.get("existence", "runnable") != "runnable":
+            return v
+        referenced = [source.path for source in v.sources if source.path is not None]
+        if v.footprints is not None and v.footprints.path is not None:
+            referenced.append(v.footprints.path)
+        for path in referenced:
+            if not Path(path).expanduser().exists():
+                raise ValueError(f"File does not exist: {Path(path).expanduser()}")
+        return v
 
     @field_validator("TRITONSWMM_extra_c_flags", mode="after")
     @classmethod

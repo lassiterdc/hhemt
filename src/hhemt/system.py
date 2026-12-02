@@ -6,13 +6,8 @@ import time
 from pathlib import Path
 from typing import Literal
 
-import numpy as np
-import pandas as pd
 import rioxarray as rxr
-import xarray as xr
 from filelock import Timeout
-from rasterio.enums import Resampling
-from rasterio.transform import from_origin
 
 import hhemt.utils as ut
 from hhemt._compile_venue import COMPILE_VENUE_ENV, refused_in_undeclared_test_venue
@@ -62,8 +57,6 @@ def _refuse_compile_in_undeclared_test_venue(entry_point: str) -> None:
             ),
         )
 
-
-_ROW_BLOCK_SIZE = 1024  # row-streaming block size for _write_raster (D-PR-5 B)
 
 #: Pinned-fix shas MOVED to `model_defects.REGISTRY`, which is now the single place a
 #: fix commit is named. Both constants that lived here were duplicated (the coupled-resume
@@ -431,68 +424,30 @@ class TRITONSWMM_system:
         return key in self.enabled_adapter_keys
 
     def process_system_level_inputs(self, overwrite_outputs_if_already_created: bool = False, verbose: bool = False):
-        self.create_dem_for_TRITON(overwrite_outputs_if_already_created, verbose)
-        if not self.cfg_system.toggle_use_constant_mannings:
-            self.create_mannings_file_for_TRITON(overwrite_outputs_if_already_created, verbose)
+        """Prepare the solver-neutral surface products, then format them for each enabled TRITON-family adapter.
 
-    def create_dem_for_TRITON(self, overwrite_outputs_if_already_created: bool = False, verbose: bool = False):
-        dem_processed = self.sys_paths.dem_processed
-        if dem_processed.exists() and not overwrite_outputs_if_already_created:
-            try:
-                _assert_dem_integrity(dem_processed)
-            except ProcessingError as e:
-                # Auto-remediate: an existing DEM that fails the integrity check is
-                # treated as a stale/corrupted artifact (e.g., from a prior concurrent-
-                # write race) and regenerated in place rather than raised. This makes
-                # resume runs self-healing for malformed-DEM corruption without
-                # requiring manual rm + rerun.
-                print(
-                    f"[Setup] DEM integrity check failed on existing file "
-                    f"({dem_processed}): {e.reason}. Regenerating from source raster."
-                )
-            else:
-                if verbose:
-                    print("DEM file already exists and passed integrity check. Not rewriting.")
-                return
-        rds_dem_coarse = self._coarsen_dem()
-        self._write_raster_formatted_for_TRITON(rds_dem_coarse, dem_processed, include_metadata=True)
-        _assert_dem_integrity(dem_processed)
-        out = f"wrote {str(dem_processed)}"
-        # Log DEM processing status
-        self.log.dem_processed.set(True)
-        self.log.dem_shape.set(tuple(rds_dem_coarse.shape))
-        self.log.write()
+        ``surface.runner.prepare_surface`` ingests, merges, aggregates and records the products under
+        ``{system_directory}/surface``; the TRITON files are written from those products only when an adapter of
+        the TRITON family is enabled.
+        """
+        from hhemt.adapters import _triton_family
+        from hhemt.surface.runner import prepare_surface
+
+        prepare_surface(self, overwrite_outputs_if_already_created)
+        enabled = [key for key in _triton_family.families() if self.model_enabled(key)]
+        for index, key in enumerate(enabled):
+            _triton_family.write_triton_inputs(
+                self, self._analysis, key, overwrite=overwrite_outputs_if_already_created and index == 0
+            )
         if verbose:
-            print(out)
-        return
+            print(f"prepared surface products under {Path(self.cfg_system.system_directory) / 'surface'}")
 
-    def create_mannings_file_for_TRITON(
-        self, overwrite_outputs_if_already_created: bool = False, verbose: bool = False
-    ):
-        mannings_processed = self.sys_paths.mannings_processed
-        if mannings_processed.exists() and not overwrite_outputs_if_already_created:
-            if verbose:
-                print("Manning's file already exists. Not rewriting.")
-            return
-        include_metadata = False
-        rds_mannings_coarse = self._create_mannings_raster_matching_dem()
-        self._write_raster_formatted_for_TRITON(
-            rds_mannings_coarse,
-            mannings_processed,
-            include_metadata=include_metadata,
-        )
-        out = f"wrote {str(mannings_processed)}"
-        # Log Manning's processing status
-        self.log.mannings_processed.set(True)
-        self.log.mannings_shape.set(tuple(rds_mannings_coarse.shape))
-        self.log.write()
-        if verbose:
-            print(out)
-        return
+    def open_processed_mannings_as_rds(self):
+        """The Manning's raster the TRITON family loads, opened with the DEM's header spliced on when they differ."""
+        from hhemt.adapters._triton_family import triton_dem_path, triton_mannings_path
 
-    def open_processed_mannings_as_rds(self):  # mannings_processed, dem_processed):
-        mannings_processed = self.sys_paths.mannings_processed
-        dem_processed = self.sys_paths.dem_processed
+        mannings_processed = triton_mannings_path(self)
+        dem_processed = triton_dem_path(self)
 
         dem_header = "".join(ut.read_header(dem_processed, 6))
         mannings_header = "".join(ut.read_header(mannings_processed, 6))
@@ -513,149 +468,10 @@ class TRITONSWMM_system:
 
     @property
     def processed_dem_rds(self):
-        return rxr.open_rasterio(self.sys_paths.dem_processed)
+        """The DEM file the TRITON family loads (a finished tree carries it; ``dem.tif`` is the solver-neutral twin)."""
+        from hhemt.adapters._triton_family import triton_dem_path
 
-    def _create_mannings_raster(self):
-        landuse_lookup_file = self.cfg_system.landuse_lookup_file
-        landuse_raster = self.cfg_system.landuse_raster
-        landuse_colname = self.cfg_system.landuse_lookup_class_id_colname
-        mannings_colname = self.cfg_system.landuse_lookup_mannings_colname
-
-        df_lu_lookup = pd.read_csv(landuse_lookup_file).loc[  # type: ignore
-            :, [landuse_colname, mannings_colname]
-        ]
-        rds_lu = rxr.open_rasterio(landuse_raster)
-        assert isinstance(rds_lu, xr.DataArray)
-        arr = rds_lu.data
-        unique_values = np.unique(arr[~np.isnan(arr)])
-        no_data_value = rds_lu.rio.nodata
-        # create dataframe from landuse vals in the landuse raster
-        df_lu_vals = pd.Series(index=unique_values, name="placeholder").to_frame()
-        df_lu_vals.index.name = landuse_colname
-        # join the landuse values present in the raster with the lookup table
-        df_lu_vals = df_lu_vals.join(df_lu_lookup.set_index(landuse_colname), how="left")
-        s_lu_mannings_mapping = df_lu_vals[mannings_colname].copy()
-        dict_s_lu_mannings = s_lu_mannings_mapping.to_dict()
-
-        rds_mannings_og = xr.apply_ufunc(
-            lambda x: dict_s_lu_mannings.get(
-                x, no_data_value
-            ),  # Replace with mapped value, or keep original if not in dict
-            rds_lu,
-            keep_attrs=True,  # Keep original raster attributes
-            vectorize=True,
-        )
-        return rds_mannings_og
-
-    def _coarsen_dem(self):  # dem_unprocessed, target_resolution):
-        dem_unprocessed = self.cfg_system.DEM_fullres
-        target_resolution = self.cfg_system.target_dem_resolution
-
-        rds_dem = rxr.open_rasterio(dem_unprocessed)
-        # crs = rds_dem.rio.crs
-        # og_dem_res_xy, og_dem_avg_gridsize = compute_grid_resolution(rds_dem)
-        if (rds_dem.data < -100).sum() > 0:  # type: ignore
-            sys.exit(
-                "Error - gaps found in DEM. Consider interpolating elevations using"
-                " method = 'nearest' (see below in this function)"
-            )
-            rds_dem = rds_dem.rio.interpolate_na(method="nearest")
-        # coarsen
-        rds_dem_coarse = coarsen_georaster(
-            rds_dem,
-            target_resolution,
-            xllcorner=self.cfg_system.processed_xllcorner,
-            yllcorner=self.cfg_system.processed_yllcorner,
-            ncols=self.cfg_system.ncols,
-            nrows=self.cfg_system.nrows,
-        )
-        return rds_dem_coarse
-
-    def _validate_and_log_dem_crs(self, crs) -> None:
-        """Validate DEM CRS against cfg_system.crs.horizontal_epsg and record on the log."""
-        from hhemt.exceptions import ConfigurationError
-
-        if crs is None:
-            return
-        try:
-            epsg = crs.to_epsg()
-        except Exception:
-            epsg = None
-        configured = self.cfg_system.crs.horizontal_epsg
-        if epsg is not None and configured != epsg:
-            raise ConfigurationError(
-                f"DEM CRS (EPSG:{epsg}) does not match configured cfg_system.crs.horizontal_epsg (EPSG:{configured})."
-            )
-        if epsg is None:
-            raise ConfigurationError(
-                f"Could not derive EPSG code from the DEM CRS "
-                f"({crs!r}). Set cfg_system.crs.horizontal_epsg explicitly "
-                f"or use a DEM whose .rio.crs has a resolvable EPSG."
-            )
-        if hasattr(self.log, "dem_crs_epsg"):
-            self.log.dem_crs_epsg.set(epsg)
-        if hasattr(self.log, "vertical_crs_epsg"):
-            self.log.vertical_crs_epsg.set(self.cfg_system.crs.vertical_epsg)
-
-    def _create_mannings_raster_matching_dem(self, fillna_val=-9999):
-        dem_unprocessed = self.cfg_system.DEM_fullres
-        target_resolution = self.cfg_system.target_dem_resolution
-
-        rds_mannings = self._create_mannings_raster()
-        rds_dem = rxr.open_rasterio(dem_unprocessed)
-        crs = rds_dem.rio.crs  # type: ignore
-        self._validate_and_log_dem_crs(crs)
-        assert rds_mannings.rio.crs == rds_dem.rio.crs  # type: ignore
-        # resample mannings to og dem resolution to ensure exact alignment of final output
-        rds_mannings = spatial_resampling(rds_mannings, rds_dem, missingfillval=fillna_val).rio.write_crs(crs)
-        assert (
-            np.isclose(rds_mannings.rio.resolution(), rds_dem.rio.resolution())  # type: ignore
-        ).sum() == 2
-        rds_mannings_coarse = coarsen_georaster(
-            rds_mannings,
-            target_resolution,
-            xllcorner=self.cfg_system.processed_xllcorner,
-            yllcorner=self.cfg_system.processed_yllcorner,
-            ncols=self.cfg_system.ncols,
-            nrows=self.cfg_system.nrows,
-        )
-        assert rds_mannings.min().values > 0
-        return rds_mannings_coarse
-
-    def _write_raster_formatted_for_TRITON(self, rds, output: Path, include_metadata: bool, fillna_val=-9999):
-        header = triton_grid_header(rds)
-        # define DEM
-        raster_metadata = {
-            "ncols         ": header["ncols"],
-            "nrows         ": header["nrows"],
-            "xllcorner     ": header["xllcorner"],
-            "yllcorner     ": header["yllcorner"],
-            "cellsize      ": header["cellsize"],
-            "NODATA_value  ": fillna_val,
-        }
-        output.parent.mkdir(parents=True, exist_ok=True)
-        if include_metadata:
-            self._write_raster(output, rds, raster_metadata)
-        else:
-            self._write_raster(output, rds)
-
-    def _write_raster(self, fpath_raster, rds, raster_metadata=None):
-        """Stream-write a rioxarray DataArray to an ESRI ASCII raster file.
-
-        Orders the rows north to south and the columns west to east, then hands the array to
-        `write_triton_ascii_grid`, the one writer of the header-less form TRITON reads. The DEM
-        takes the six-line header and the Manning's raster takes none.
-        """
-        # Squeeze band dim if present (rxr.open_rasterio yields (1, ny, nx)).
-        arr = rds.values[0] if rds.ndim == 3 else rds.values
-
-        # Sort row order: y DESCENDING (north -> south, ESRI ASCII convention).
-        y_vals = np.asarray(rds.y.values)
-        x_vals = np.asarray(rds.x.values)
-        row_order = np.argsort(y_vals)[::-1]
-        col_order = np.argsort(x_vals)
-        arr = arr[row_order][:, col_order]
-        write_triton_ascii_grid(fpath_raster, arr, raster_metadata)
+        return rxr.open_rasterio(triton_dem_path(self))
 
     def _sync_compilation_log_field(
         self,
@@ -2557,163 +2373,3 @@ class TRITONSWMM_system:
             flush=True,
         )
         print("=" * 60 + "\n", flush=True)
-
-
-# %% helper functions
-def spatial_resampling(xds_to_resample, xds_target, missingfillval=-9999):
-    import xarray as xr
-    from rasterio.enums import Resampling
-
-    # resample
-    ## https://corteva.github.io/rioxarray/stable/rioxarray.html#rioxarray.raster_dataset.RasterDataset.reproject_match
-    ## (https://rasterio.readthedocs.io/en/stable/api/rasterio.enums.html#rasterio.enums.Resampling)
-    xds_to_resampled = xds_to_resample.rio.reproject_match(xds_target, resampling=Resampling.average)
-    # fill missing values with prespecified val (this should just corresponds to areas
-    # where one dataset has pieces outside the other)
-    xds_to_resampled = xr.where(xds_to_resampled >= 3.403e37, x=missingfillval, y=xds_to_resampled)
-    return xds_to_resampled
-
-
-def triton_grid_header(rds) -> dict:
-    """The TRITON grid header for raster ``rds``: ``ncols``, ``nrows``, ``xllcorner``, ``yllcorner``, ``cellsize``.
-
-    The ONE computation of the grid TRITON reads. The DEM writer writes these values into the
-    processed DEM's header, and the run-entry grid check judges coupling nodes against them,
-    so the check refuses exactly the nodes the solver would place outside the grid it is
-    given. The lower-left corner is the lowest cell CENTRE less half a cell, because TRITON's
-    header names the corner, not the centre. Values are returned with the types the writer
-    has always written, so the processed DEM's bytes do not change.
-    """
-    __, og_avg_gridsize = compute_grid_resolution(rds)
-    return {
-        "ncols": rds.x.shape[0],
-        "nrows": rds.y.shape[0],
-        "xllcorner": rds.x.values.min() - og_avg_gridsize / 2,  # adjusted from center to corner
-        "yllcorner": rds.y.values.min() - og_avg_gridsize / 2,  # adjusted from center to corner
-        "cellsize": og_avg_gridsize,
-    }
-
-
-def write_triton_ascii_grid(fpath_raster, arr, raster_metadata=None) -> None:
-    """Stream-write a 2-D array, north row first, as the ESRI ASCII text TRITON reads.
-
-    TRITON reads its grids with a reader that takes no header: the column count is the number of single-space
-    tokens on the first line and the row count is the number of lines, and a token with no decimal point is read
-    as an integer. So every value is written fixed-point with a decimal point, single spaces between values and a
-    newline after each row. `_write_raster` (the DEM and the Manning's raster) and the initial-condition rasters
-    of `triton_cfg` both call this function, so the three files cannot drift into different forms.
-
-    Row-streamed: formats each block of rows via vectorized numpy string ops and appends it to the file handle.
-    This avoids the prior to_dataframe -> pivot -> to_csv pipeline that materialized the full grid ~13x in
-    memory and was vulnerable to a pivot-induced row-doubling failure when coarsen_georaster produced
-    near-identity y-coordinates.
-
-    Output format (preserved from prior implementation):
-      - 6 header lines (when raster_metadata provided) of "key value\n"
-      - nrows data rows, each ncols space-separated fixed-point floats
-      - target_decimal_places = 5
-      - field width = len(str(int(max_abs))) + target_decimal_places + 1
-      - line terminator = single "\n"; no trailing blank line
-      - NODATA value rendered through the same numeric formatter
-
-    `arr` is already ordered north to south and west to east, and holds no NaN. Values are written to five
-    decimal places, so a finer value is rounded.
-    """
-    nrows, ncols = arr.shape
-
-    # Compute field width from the full array (matches prior longest_num).
-    target_decimal_places = 5
-    max_abs = float(np.nanmax(np.abs(arr))) if arr.size else 0.0
-    longest_num = len(str(int(max_abs))) + target_decimal_places + 1
-
-    # Write to a temp file in the same directory, then atomically replace the
-    # target via Path.replace() (POSIX rename — atomic on GPFS/NFS).  This
-    # eliminates the doubled-row corruption that occurred when two setup_target_*
-    # jobs sharing a DEM resolution ran concurrently: the old two-phase open
-    # (header in "w", data in "a") meant both jobs appended their data rows to
-    # the same file, producing 2× the expected row count.
-    row_block_size = _ROW_BLOCK_SIZE
-    fmt = f"{{:.{target_decimal_places}f}}"
-    fpath_raster = Path(fpath_raster)
-    tmp_fd, tmp_path_str = tempfile.mkstemp(dir=fpath_raster.parent, suffix=".dem.tmp")
-    try:
-        with open(tmp_fd, "w") as f:
-            if raster_metadata is not None:
-                for key in raster_metadata:
-                    f.write(key + str(raster_metadata[key]) + "\n")
-            for start in range(0, nrows, row_block_size):
-                stop = min(start + row_block_size, nrows)
-                block = arr[start:stop]
-                # Vectorized format-and-pad: per cell, "{:.5f}".format(v).ljust(longest_num, "0").
-                # Preserve prior right-pad-with-"0" convention for byte-stability with the
-                # existing 1.1m ground-truth artifact; see follow-up idea for cleanup.
-                lines = []
-                for row in block:
-                    cells = [fmt.format(v).ljust(longest_num, "0") for v in row]
-                    lines.append(" ".join(cells))
-                f.write("\n".join(lines) + "\n")
-        Path(tmp_path_str).replace(fpath_raster)
-    except Exception:
-        try:
-            # EXEMPT-DU: system-dir
-            Path(tmp_path_str).unlink(missing_ok=True)
-        except Exception:
-            pass
-        raise
-
-
-def read_triton_grid_header(fpath_raster) -> dict:
-    """The grid header of a processed TRITON DEM on disk, keyed as `triton_grid_header` keys it.
-
-    Reads the first five header lines the DEM writer writes (``ncols``, ``nrows``,
-    ``xllcorner``, ``yllcorner``, ``cellsize``), case-insensitively, so a processed DEM can be
-    judged without rasterizing it again.
-    """
-    header: dict = {}
-    with open(fpath_raster) as f:
-        for _ in range(6):
-            key, _, value = f.readline().strip().partition(" ")
-            header[key.lower()] = value.strip()
-    return {
-        "ncols": int(header["ncols"]),
-        "nrows": int(header["nrows"]),
-        "xllcorner": float(header["xllcorner"]),
-        "yllcorner": float(header["yllcorner"]),
-        "cellsize": float(header["cellsize"]),
-    }
-
-
-def compute_grid_resolution(rds):
-    res_xy = rds.rio.resolution()
-    mean_grid_size = np.sqrt(abs(res_xy[0]) * abs(res_xy[1]))
-    return res_xy, mean_grid_size
-
-
-def coarsen_georaster(rds, target_resolution, xllcorner=None, yllcorner=None, nrows=None, ncols=None):
-    crs = rds.rio.crs
-    _, og_avg_gridsize = compute_grid_resolution(rds)
-    res_multiplier = target_resolution / og_avg_gridsize
-    target_res = og_avg_gridsize * res_multiplier
-
-    if xllcorner is not None and yllcorner is not None and nrows is not None and ncols is not None:
-        # left, bottom, right, top = rds.rio.bounds()
-        # ncols = int(np.ceil((right - xllcorner) / target_resolution))
-        # nrows = int(np.ceil((top - yllcorner) / target_resolution))
-        transform = from_origin(
-            xllcorner,
-            yllcorner + nrows * target_resolution,
-            target_resolution,
-            target_resolution,
-        )
-        rds_coarse = rds.rio.reproject(
-            crs,
-            transform=transform,
-            shape=(nrows, ncols),
-            resampling=Resampling.average,
-        )
-    else:
-        rds_coarse = rds.rio.reproject(crs, resolution=target_res, resampling=Resampling.average)  # aggregate cells
-    _, coarse_avg_gridsize = compute_grid_resolution(rds_coarse)
-    assert np.isclose(coarse_avg_gridsize, target_resolution)
-
-    return rds_coarse

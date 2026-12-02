@@ -25,6 +25,7 @@ from types import SimpleNamespace
 import pytest
 
 from hhemt.exceptions import ConfigurationError
+from tests.fixtures.surface_stanza import stand_in_surface
 
 # Node: invert, MaxDepth, the conduit ends that raise it, and so the depth SWMM assigns.
 #   A  1.0  0     one 0.5 pipe, offset 0                         -> 0.5
@@ -93,15 +94,29 @@ class _AnyField:
 
 
 def _write_dem(system_dir: Path, cells: dict[str, float], *, default: float = 100.0) -> None:
-    """The processed DEM TRITON loads: 10 cells by 10, 10 m each, ``default`` everywhere but the node cells."""
-    grid = [[default] * 10 for _ in range(10)]
+    """The prepared terrain setup publishes (``surface/dem.tif``): 10 cells by 10, 10 m each, ``default`` everywhere
+    but the node cells."""
+    import numpy as np
+    import rasterio
+    from rasterio.transform import from_origin
+
+    grid = np.full((10, 10), default, dtype="float64")
     for node, z in cells.items():
         grid[0][_COLUMN[node]] = z
-    header = ["ncols 10", "nrows 10", "xllcorner 0.0", "yllcorner 0.0", "cellsize 10.0", "NODATA_value -9999"]
-    system_dir.mkdir(parents=True, exist_ok=True)
-    (system_dir / "elevation_10.00m.dem").write_text(
-        "\n".join(header + [" ".join(repr(v) for v in row) for row in grid]) + "\n"
-    )
+    target = system_dir / "surface" / "dem.tif"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with rasterio.open(
+        target,
+        "w",
+        driver="GTiff",
+        height=10,
+        width=10,
+        count=1,
+        dtype="float64",
+        crs="EPSG:3857",
+        transform=from_origin(0.0, 100.0, 10.0, 10.0),
+    ) as raster:
+        raster.write(grid, 1)
 
 
 def _ok_cells(extra: float = 0.0) -> dict[str, float]:
@@ -186,7 +201,7 @@ def _scenario(
         TRITONSWMM_branch_key=None,
         system_directory=system_dir,
         target_dem_resolution=10.0,
-        DEM_fullres=tmp_path / "absent_fullres.tif",
+        surface_preparation=stand_in_surface(tmp_path / "absent_fullres.tif"),
     )
     scen = TRITONSWMM_scenario.__new__(TRITONSWMM_scenario)
     scen._analysis = SimpleNamespace(
@@ -383,7 +398,7 @@ def test_the_fallback_with_no_dem_rim_written_is_a_refused_configuration(rim, fa
         adapter_keys=["triton", "tritonswmm", "swmm"],
         system_directory=Path("."),
         target_dem_resolution=10.0,
-        DEM_fullres=Path("absent.tif"),
+        surface_preparation=stand_in_surface(Path("absent.tif")),
     )
     fields = dict(
         toggle_external_boundaries=False,

@@ -1,0 +1,27 @@
+{
+  "recorded": "2026-12-01",
+  "url": "https://www.ncei.noaa.gov/products/coastal-relief-model",
+  "note": "Transcribed Year, Horizontal Datum and Vertical Datum cells from Coastal Relief Models and Older Versions tables. Keys identify the row without changing its metadata.",
+  "products": {
+    "vol1_2023": [2023, "WGS84", "EGM 2008"],
+    "vol2_2023": [2023, "WGS84", "EGM 2008"],
+    "vol3_2023": [2023, "WGS84", "EGM 2008"],
+    "vol4_2023": [2023, "WGS84", "EGM 2008"],
+    "vol5_2023": [2023, "WGS84", "EGM 2008"],
+    "vol6_2003": [2003, "NAD83", "Sea Level"],
+    "vol7_2025": [2025, "WGS84", "EGM 2008"],
+    "vol8_2025": [2025, "WGS84", "EGM 2008"],
+    "vol9_2023": [2023, "WGS84", "Mean Sea Level"],
+    "vol10_2023": [2023, "WGS84", "Mean Sea Level"],
+    "socal_1as_2013": [2013, "NAD83", "Mean Sea Level"],
+    "socal_3as_2013": [2013, "NAD83", "Mean Sea Level"],
+    "southak_2009": [2009, "WGS84", "Sea Level"],
+    "vol1_1998": [1998, "NAD83", "Sea Level"],
+    "vol2_1998": [1998, "NAD83", "Sea Level"],
+    "vol3_2001": [2001, "NAD83", "Sea Level"],
+    "vol4_2001": [2001, "NAD83", "Sea Level"],
+    "vol5_2001": [2001, "NAD83", "Sea Level"],
+    "vol9_2004": [2004, "WGS84", "Sea Level"],
+    "vol10_2004": [2004, "WGS84", "Sea Level"]
+  }
+}

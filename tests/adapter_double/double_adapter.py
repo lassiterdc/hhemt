@@ -18,6 +18,7 @@ would compile a solver and stop being a double.
 from __future__ import annotations
 
 import json
+import shutil
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -26,6 +27,7 @@ import numpy as np
 import xarray as xr
 
 from hhemt.adapters import base, registry
+from hhemt.adapters.license import LicenseDeclaration
 
 DOUBLE_KEY = "double"
 #: The launch script reads the same variable name and must not import this module (it is a
@@ -38,6 +40,8 @@ DEPTH_FILENAME = "depth.csv"
 DONE_FILENAME = ".done"
 CELLS = 4
 INFLOW = 1.0
+#: The products the double takes from a prebuilt model directory (DR-15): both ``ScenarioInput`` values.
+PREBUILT_CONTENTS = frozenset({"surface_products", "swmm_network"})
 
 #: The double's consolidated group, by renderer kind. The leading segment is the tree family
 #: ``registry.family_for("double")`` -- a new key defaults to its own name.
@@ -56,10 +60,17 @@ class DoubleScenario:
     """The double's per-scenario paths, under one root directory."""
 
     root: Path
+    #: A prebuilt model directory (DR-15): ``build_inputs`` copies its files into ``prebuilt_dir`` instead of
+    #: building the products the double declares as prebuilt.
+    prebuilt: Path | None = None
 
     @property
     def inputs_file(self) -> Path:
         return self.root / INPUTS_FILENAME
+
+    @property
+    def prebuilt_dir(self) -> Path:
+        return self.root / "prebuilt"
 
     @property
     def output_dir(self) -> Path:
@@ -118,8 +129,10 @@ class DoubleAdapter:
         return base.Descriptor(
             key=DOUBLE_KEY,
             label="Test Double",
+            license_declaration=LicenseDeclaration(),
             launch_capabilities=base.LaunchCapabilities(frozenset({base.ParallelForm.SERIAL})),
             accepted_scenario_inputs=frozenset(),
+            prebuilt_contents=PREBUILT_CONTENTS,
             translated_swmm_sections=TRANSLATED_SECTIONS,
             consolidated_groups=CONSOLIDATED_GROUPS,
             # The double's per-scenario output is its scenario root, and it keeps no
@@ -151,6 +164,8 @@ class DoubleAdapter:
     def build_inputs(self, scenario: DoubleScenario) -> None:
         scenario.root.mkdir(parents=True, exist_ok=True)
         scenario.inputs_file.write_text(json.dumps({"inflow": INFLOW, "cells": CELLS}) + "\n")
+        if scenario.prebuilt is not None:
+            shutil.copytree(scenario.prebuilt, scenario.prebuilt_dir, dirs_exist_ok=True)
 
     def compose_launch(
         self,

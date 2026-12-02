@@ -49,6 +49,7 @@ from tests.fixtures._triton_source_cache import (
     provision_borrower,
     slug_runs_root,
 )
+from tests.fixtures.surface_stanza import surface_stanza
 
 
 def _tree_under_test_sha() -> str:
@@ -571,7 +572,7 @@ class retrieve_synth_TRITON_SWMM_test_case:
         # readers' dependency, so the first session on any fresh shared root had no
         # producer before tests/test_synth_01_singlesim.py::test_prepare_all_scenarios
         # (red on seven fresh roots, 2026-08-25 .. 2026-09-18). The call is idempotent
-        # -- create_dem_for_TRITON / create_mannings_file_for_TRITON skip on an
+        # -- prepare_surface / write_triton_inputs skip on an
         # existing file after an integrity check and regenerate only a malformed one
         # -- and the DEM write is atomic (mkstemp + Path.replace), so concurrent cached
         # constructions on one cold root are last-writer-wins on a whole file. The
@@ -652,7 +653,7 @@ class retrieve_synth_TRITON_SWMM_test_case:
         system_cfg = {
             "system_directory": str(self.system_directory),
             "watershed_gis_polygon": str(self.artifacts.watershed),
-            "DEM_fullres": str(self.artifacts.dem),
+            "surface_preparation": surface_stanza(self.artifacts.dem, horizontal_epsg=int(params.epsg)),
             "SWMM_model": str(self.artifacts.swmm_model),
             "TRITONSWMM_software_directory": str(self._software_root / "triton"),
             # SINGLE-SOURCED with the provisioner. A literal here and a different literal

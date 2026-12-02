@@ -30,6 +30,7 @@ from pathlib import Path
 import pandas as pd
 
 from hhemt.adapters import _triton_family, base, registry
+from hhemt.adapters.license import TRITON_LICENSE, LicenseDeclaration
 from hhemt.utils import read_text_file_as_list_of_strings
 
 KEY = "triton"
@@ -232,6 +233,11 @@ class TritonAdapter:
         return base.Descriptor(
             key=KEY,
             label=LABEL,
+            license_declaration=LicenseDeclaration((TRITON_LICENSE,)),
+            # TRITON's no_data_value_ is commented "not working now" (dem_utils.h:153, triton-custom 5557064).
+            realizes_masked_cells=False,
+            footprint_treatments=_triton_family.FOOTPRINT_TREATMENTS,
+            prebuilt_contents=_triton_family.PREBUILT_CONTENTS,
             launch_capabilities=base.LaunchCapabilities(
                 frozenset(
                     {
@@ -291,15 +297,17 @@ class TritonAdapter:
             raise ValueError("TRITON-only has not been compiled")
 
     def build_inputs(self, scenario) -> None:
-        """Write the TRITON-only cfg for ``scenario`` (DR-6).
+        """Write the TRITON-only cfg for ``scenario`` (DR-6), and copy a prebuilt surface when one is named (DR-15).
 
         What this act decides is that a TRITON-only scenario has exactly one solver input --
         the cfg -- and where it lands; the writer itself stays on the scenario, because every
         field it renders is the scenario's own object graph (its paths, the processed DEM and
         Manning's raster, the hydrographs, the external-boundary list), and the runner hands
-        the act that object.
+        the act that object. When the analysis names a prebuilt model directory covering the surface products,
+        its DEM and Manning's files are copied into the scenario and the cfg is pointed at the copies.
         """
         scenario._generate_TRITON_cfg()
+        _triton_family.stage_prebuilt_surface(scenario, KEY)
 
     def host_executable(self, run) -> Path | None:
         """The TRITON-only binary this run launches, before any container closure."""

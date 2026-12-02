@@ -150,7 +150,7 @@ def test_cached_build_seeds_system_inputs_on_cold_root_and_skips_on_warm(tmp_pat
     assert dem.exists(), f"cached build on a cold root left the processed DEM absent: {dem}"
 
     # Arm 2 -- warm root: a second cached build takes the integrity-check skip
-    # branch (system.py::create_dem_for_TRITON) and never rewrites the DEM.
+    # branch (surface.runner.prepare_surface) and never rewrites the DEM.
     mtime_ns = dem.stat().st_mtime_ns
     retrieve_synth_TRITON_SWMM_test_case(analysis_name=name, start_from_scratch=False, skip_run=False)
     assert dem.stat().st_mtime_ns == mtime_ns, "warm-root cached build rewrote the DEM instead of skipping"

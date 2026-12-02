@@ -23,6 +23,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from hhemt.adapters import _swmm_family, base, registry
+from hhemt.adapters.license import SWMM_LICENSE, LicenseDeclaration
 from hhemt.swmm_runnable import SECTION_ROLE_TABLE
 
 KEY = "swmm"
@@ -58,6 +59,7 @@ class SWMMAdapter:
         return base.Descriptor(
             key=KEY,
             label=LABEL,
+            license_declaration=LicenseDeclaration((SWMM_LICENSE,)),
             launch_capabilities=base.LaunchCapabilities(frozenset({base.ParallelForm.SERIAL})),
             accepted_scenario_inputs=frozenset({base.ScenarioInput.SWMM_NETWORK}),
             translated_swmm_sections={SWMM_ROLE: _sections_the_role_carries(SWMM_ROLE)},

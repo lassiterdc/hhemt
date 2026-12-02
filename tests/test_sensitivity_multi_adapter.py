@@ -114,7 +114,14 @@ def test_outfall_conversion_separates_the_surface_only_hydrology_role(tmp_path):
 
 def test_generated_identity_is_the_only_class_comparison_exclusion(tmp_path):
     assert GENERATED_MEMBER_IDENTITY_FIELDS == {"analysis.analysis_id", "analysis.analysis_dir"}
-    assert len(FIELD_PRODUCTS) == 164
+    # Derived from the models: every live field but the two the table leaves out, plus the three layout-34 switches.
+    from hhemt.config.analysis import analysis_config
+    from hhemt.config.system import system_config
+
+    live = {f"system.{k}" for k in system_config.model_fields} | {f"analysis.{k}" for k in analysis_config.model_fields}
+    layout_34_switches = {"system.toggle_triton_model", "system.toggle_tritonswmm_model", "system.toggle_swmm_model"}
+    unproduced = {"analysis.adapter_keys", "system.solver_license_acceptance"}
+    assert set(FIELD_PRODUCTS) == (live - unproduced) | layout_34_switches
     model = _model(tmp_path, 1)
     a = _member(tmp_path, "first", model)
     b = _member(tmp_path, "second", model)

@@ -56,6 +56,18 @@ from tests.test_sensitivity_system_overlay import (
 _SRC = Path(sa_mod.__file__).resolve().parent
 _ALL_FIELDS = sorted(system_config.model_fields)
 _READ_RE = re.compile(r"cfg_system\.([A-Za-z_]+)")
+#: The surface modules read the system through ``cfg_system``, ``cfg`` and ``products._system``,
+#: and optional fields by ``getattr``.
+_SURFACE_READ_RE = re.compile(r"(?:cfg_system|cfg|_system)\.([A-Za-z_]+)|getattr\(cfg_system,\s*\"([A-Za-z_]+)\"")
+
+
+def _surface_fields_read() -> set[str]:
+    """Distinct ``system_config`` field names the surface modules read when setup prepares the products."""
+    names: set[str] = set()
+    for path in sorted((_SRC / "surface").glob("*.py")):
+        for match in _SURFACE_READ_RE.findall(path.read_text()):
+            names |= {name for name in match if name}
+    return names & set(system_config.model_fields)
 
 
 def _fields_read_by(*filenames: str) -> set[str]:
@@ -67,7 +79,7 @@ def _fields_read_by(*filenames: str) -> set[str]:
 
 
 #: Fields the per-target setup reads from the target's first row, derived from the readers, never from the constants.
-_SETUP_READS = _fields_read_by("system.py", "setup_workflow.py")
+_SETUP_READS = _fields_read_by("system.py", "setup_workflow.py") | _surface_fields_read()
 #: The compile-identity fields: everything the checkout, the build flags or the processed grid are named by.
 _BUILD_IDENTITY = sorted(
     {n for n in _ALL_FIELDS if n.startswith("TRITONSWMM_") and n != "TRITONSWMM_software_directory"}
@@ -457,10 +469,11 @@ def test_preflight_refuses_a_setup_shared_divergence_between_two_partitions_the_
 
     The builder groups by the GPU hardware a row's partition resolves to; the validator groups by the partition NAME
     ("which preflight does not resolve", its docstring says), so two CPU partitions that resolve to the same
-    (None, None) are one target to the builder and two groups to the validator, and a ``system.DEM_fullres``
+    (None, None) are one target to the builder and two groups to the validator, and a ``system.surface_preparation``
     second value is
     discarded in silence. Input class: ``hpc.partition`` values ``cpu_a`` and ``cpu_b`` (no hpc system, so both resolve
-    to no GPU) with the second row overlaying ``system.DEM_fullres``. Class: NEW CAPABILITY (the entry's item (3):
+    to no GPU) with the second row overlaying ``system.surface_preparation``. Class: NEW CAPABILITY (the entry's
+    item (3):
     refuse "any case where a row's overlay would otherwise be discarded"). Reachability: ``preflight_validate`` passes
     ``cfg_hpc_system`` to ``validate_analysis_config`` three statements above the call, so the resolution is available
     there; the builder half of this test shows the two rows ARE one target. Both-states anchor: the same matrix with ONE
@@ -473,7 +486,7 @@ def test_preflight_refuses_a_setup_shared_divergence_between_two_partitions_the_
     master = _master(tmp_path)
     other_dem = tmp_path / "other_dem.tif"
     other_dem.write_bytes(b"")
-    base = _frame({"m0": {}, "m1": {"DEM_fullres": str(other_dem)}})
+    base = _frame({"m0": {}, "m1": _overlay_cells(tmp_path, master, "surface_preparation")})
 
     same_name = base.assign(**{"hpc.partition": ["cpu_a", "cpu_a"]})
     assert not _preflight(tmp_path, monkeypatch, same_name).is_valid, "premise: one partition name is refused"
@@ -481,9 +494,9 @@ def test_preflight_refuses_a_setup_shared_divergence_between_two_partitions_the_
     two_names = base.assign(**{"hpc.partition": ["cpu_a", "cpu_b"]})
     targets, _stub, _calls = _build(tmp_path, monkeypatch, two_names)
     assert [t.analysis_ids for t in targets] == [["m0", "m1"]], "premise: the builder puts both rows on one target"
-    assert master.DEM_fullres != other_dem
+    assert master.surface_preparation.sources[0].path != other_dem
     verdict = _preflight(tmp_path, monkeypatch, two_names)
-    assert not verdict.is_valid and any("DEM_fullres" in str(e) for e in verdict.errors)
+    assert not verdict.is_valid and any("surface_preparation" in str(e) for e in verdict.errors)
 
 
 def test_the_alternate_value_rule_covers_every_field_so_no_field_is_skipped(tmp_path):

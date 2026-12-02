@@ -201,11 +201,6 @@ def _read_model_text(path: Path) -> str:
     raise AssertionError("latin-1 decodes every byte string")  # pragma: no cover
 
 
-def processed_dem_path(cfg_system) -> Path:
-    """The processed (coarsened) DEM TRITON loads, in the system directory."""
-    return Path(cfg_system.system_directory) / f"elevation_{cfg_system.target_dem_resolution:.2f}m.dem"
-
-
 def _series_pointers(cfg_system) -> dict[str, str]:
     """Every series of the base model by case-folded name, mapped to the file its pointer names.
 
@@ -539,62 +534,83 @@ def require_valid_open_water_outfalls(cfg_system, cfg_analysis) -> None:
 
 @lru_cache(maxsize=2)
 def _loaded_raster(path: str, mtime_ns: int):
-    """The raster at ``path`` read once into memory, cached on its path and mtime like the derived role text."""
+    """The surface product at ``path`` read once into memory with its validity mask applied, cached on its path and
+    mtime like the derived role text."""
     import rioxarray as rxr
 
-    return rxr.open_rasterio(path).load()
+    return rxr.open_rasterio(path, masked=True).load()
 
 
-@lru_cache(maxsize=2)
-def _coarsened_fallback(full_path: str, mtime_ns: int, resolution: float, xll, yll, ncols, nrows):
-    """The grid setup will write, built in memory from the full-resolution DEM, cached on the inputs that shape it."""
-    from hhemt.system import coarsen_georaster
-
-    return coarsen_georaster(
-        _loaded_raster(full_path, mtime_ns), resolution, xllcorner=xll, yllcorner=yll, ncols=ncols, nrows=nrows
-    )
+_PROVISIONAL_TERRAIN: dict = {}
 
 
 def _mtime(path) -> int:
     return Path(path).stat().st_mtime_ns
 
 
-def processed_dem_grid(cfg_system):
-    """The processed DEM TRITON loads, as ``(raster, provisional)``.
+def _provisional_terrain(cfg_system, *, native: bool):
+    """The terrain setup will publish, built in memory by `surface.runner.prepare_in_memory`, as a (1, y, x) raster.
 
-    When the file does not exist yet (preflight, before setup), the grid setup will write is built in memory the
-    way setup builds it, and the result is marked provisional. Each read is cached on the file's path and mtime, so
-    the raster is not read again on every call.
+    Cached on everything that shapes it: the stanza, the local source files' mtimes, the target grid and the
+    watershed file. ``native`` asks for the merged native lattice instead of the aggregated target grid.
     """
-    processed = processed_dem_path(cfg_system)
-    if processed.is_file():
-        return _loaded_raster(str(processed), _mtime(processed)), False
-    full = Path(cfg_system.DEM_fullres)
-    return (
-        _coarsened_fallback(
-            str(full),
-            _mtime(full),
-            cfg_system.target_dem_resolution,
-            cfg_system.processed_xllcorner,
-            cfg_system.processed_yllcorner,
-            cfg_system.ncols,
-            cfg_system.nrows,
-        ),
-        True,
+    from hhemt.surface.runner import prepare_in_memory
+
+    stanza = cfg_system.surface_preparation
+    # The watershed file shapes the terrain only under a bathtub treatment.
+    bathtub = stanza.outside_watershed.treatment == "bathtub"
+    watershed = Path(cfg_system.watershed_gis_polygon) if bathtub else None
+    key = (
+        str(stanza),
+        tuple(_mtime(entry.path) for entry in stanza.sources if entry.path is not None),
+        native,
+        cfg_system.target_dem_resolution,
+        cfg_system.processed_xllcorner,
+        cfg_system.processed_yllcorner,
+        cfg_system.ncols,
+        cfg_system.nrows,
+        str(watershed),
+        _mtime(watershed) if watershed is not None and watershed.exists() else 0,
     )
+    if key not in _PROVISIONAL_TERRAIN:
+        while len(_PROVISIONAL_TERRAIN) >= 2:
+            _PROVISIONAL_TERRAIN.pop(next(iter(_PROVISIONAL_TERRAIN)))
+        _PROVISIONAL_TERRAIN[key] = prepare_in_memory(cfg_system, native=native).expand_dims(band=[1])
+    return _PROVISIONAL_TERRAIN[key]
+
+
+def processed_dem_grid(cfg_system):
+    """The prepared terrain on the target grid, as ``(raster, provisional)``.
+
+    The published ``dem.tif`` is read through the locator. When it does not exist yet (preflight, before setup),
+    the terrain setup will publish is built in memory by the one aggregation implementation, and the result is
+    marked provisional. Each read is cached on the file's path and mtime, so the raster is not read again on every
+    call.
+    """
+    from hhemt.surface.locator import SurfaceProducts
+
+    dem = SurfaceProducts.for_system(cfg_system).dem
+    if dem.is_file():
+        return _loaded_raster(str(dem), _mtime(dem)), False
+    return _provisional_terrain(cfg_system, native=False), True
 
 
 def rim_dem(cfg_system, cfg_analysis):
     """The DEM that gives node depths, as ``(raster, provisional)``, or ``(None, False)`` when none is chosen.
 
-    ``dem_rim_resolution`` picks the full-resolution DEM or the processed one.
+    ``dem_rim_resolution`` picks the merged native terrain (``merged_native.tif``, or the in-memory merge before
+    setup) or the prepared target-grid terrain.
     """
     resolution = getattr(cfg_analysis, "dem_rim_resolution", None) if cfg_analysis is not None else None
     if resolution is None:
         return None, False
     if resolution == "full":
-        full = Path(cfg_system.DEM_fullres)
-        return _loaded_raster(str(full), _mtime(full)), False
+        from hhemt.surface.locator import SurfaceProducts
+
+        native = SurfaceProducts.for_system(cfg_system).merged_native
+        if native.is_file():
+            return _loaded_raster(str(native), _mtime(native)), False
+        return _provisional_terrain(cfg_system, native=True), True
     return processed_dem_grid(cfg_system)
 
 
@@ -898,11 +914,10 @@ def swmm_role_text(
         raise ProcessingError(operation="swmm_role_text", reason="; ".join(p.message for p in problems))
     dem = None
     if getattr(cfg_analysis, "dem_rim_resolution", None) is not None:
-        dem = (
-            processed_dem_path(cfg_system)
-            if cfg_analysis.dem_rim_resolution == "processed"
-            else Path(cfg_system.DEM_fullres)
-        )
+        from hhemt.surface.locator import SurfaceProducts
+
+        products = SurfaceProducts.for_system(cfg_system)
+        dem = products.dem if cfg_analysis.dem_rim_resolution == "processed" else products.merged_native
     dem_mtime = dem.stat().st_mtime_ns if dem is not None and dem.exists() else 0
     return _derived_role_text(
         str(path),

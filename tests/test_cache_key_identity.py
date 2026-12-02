@@ -792,7 +792,7 @@ def test_arm_11_a_supplied_raster_moves_tier0_and_a_synthetic_one_does_not(tmp_p
     domain predicate holds. Asserting only the external side would let an omission -- a case
     that supplies a raster but passes ``None`` -- hide until it served a stale tree.
 
-    What kills it: keying ``DEM_fullres`` by reading it back out of the cache's own output, or
+    What kills it: keying the surface source path by reading it back out of the cache's own output, or
     dropping the guard so an in-cache path is accepted.
 
     A second correct implementation that still passes: hashing the raster's metadata plus its

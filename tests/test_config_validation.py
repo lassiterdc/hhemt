@@ -18,6 +18,7 @@ from hhemt.config.analysis import analysis_config
 from hhemt.config.loaders import load_system_config_from_dict
 from hhemt.config.synthetic_experiment import synthetic_experiment_config
 from hhemt.config.system import system_config
+from tests.fixtures.surface_stanza import surface_stanza
 
 
 def _touch(path: Path) -> Path:
@@ -40,7 +41,7 @@ def _minimal_system_config_dict(tmp_path: Path) -> dict:
     return {
         "system_directory": str(system_dir),
         "watershed_gis_polygon": str(_touch(tmp_path / "inputs" / "watershed.shp")),
-        "DEM_fullres": str(_touch(tmp_path / "inputs" / "dem.tif")),
+        "surface_preparation": surface_stanza(str(_touch(tmp_path / "inputs" / "dem.tif")), horizontal_epsg=4326),
         "SWMM_model": str(_touch(tmp_path / "inputs" / "model.inp")),
         "TRITONSWMM_software_directory": str(tmp_path / "triton"),
         "TRITONSWMM_git_URL": "https://example.com/triton.git",
@@ -49,7 +50,7 @@ def _minimal_system_config_dict(tmp_path: Path) -> dict:
         "toggle_use_constant_mannings": True,
         "target_dem_resolution": 5.0,
         "constant_mannings": 0.05,
-        "crs": {"horizontal_epsg": 4326},
+        "crs": {"horizontal_epsg": 4326, "vertical_epsg": 5703},
     }
 
 
@@ -1118,7 +1119,7 @@ def test_toolkit_owned_output_dirs_exempt_from_existence_check(tmp_path: Path):
     # Deliberately a str here, not a Path: under mode="after" both are coerced, and a
     # str is the shape a YAML load actually produces -- which is the entry path this
     # check was inert on before the mode flip.
-    bad["DEM_fullres"] = str(tmp_path / "inputs" / "does_not_exist.tif")  # absent
+    bad["surface_preparation"]["sources"][0]["path"] = str(tmp_path / "inputs" / "does_not_exist.tif")  # absent
     with pytest.raises(ValidationError, match="does not exist"):
         system_config.model_validate(bad)
 

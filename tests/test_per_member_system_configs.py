@@ -33,6 +33,7 @@ from hhemt.validation import (
     ValidationResult,
     _validate_per_member_system_configs,
 )
+from tests.fixtures.surface_stanza import surface_stanza
 from tests.test_config_validation import _minimal_analysis_config_dict
 
 
@@ -65,7 +66,7 @@ def _write_row_system_yaml(tmp_path: Path, dst: Path, *, target_dem_resolution: 
         "crs": {"horizontal_epsg": 3857, "vertical_epsg": 5703},
         "system_directory": str(tmp_path / f"system_{dst.stem}"),
         "watershed_gis_polygon": str(tmp_path / "row_wshed.shp"),
-        "DEM_fullres": str(tmp_path / "row_dem.tif"),
+        "surface_preparation": surface_stanza(str(tmp_path / "row_dem.tif")),
         "TRITONSWMM_software_directory": str(tmp_path / "software"),
         "TRITONSWMM_git_URL": "https://example.invalid/triton.git",
         "SWMM_model": str(tmp_path / "row_swmm" / "model.inp"),
@@ -302,12 +303,25 @@ def test_backward_compat_no_system_config_yaml_column(monkeypatch, tmp_path):
         {"analysis.run_mode": ["mpi", "openmp", "serial"]}, index=pd.Index(["0", "1", "2"], name="sa_id")
     )
     monkeypatch.setattr(TRITONSWMM_sensitivity_analysis, "_retrieve_df_setup", lambda self: df_setup_full)
-    monkeypatch.setattr(TRITONSWMM_sensitivity_analysis, "_create_members", lambda self: {})
+    monkeypatch.setattr(
+        TRITONSWMM_sensitivity_analysis,
+        "_create_members",
+        lambda self: {mid: SimpleNamespace(df_sims=[]) for mid in df_setup_full.index},
+    )
     monkeypatch.setattr(member_mod, "SensitivityAnalysisWorkflowBuilder", lambda self: None)
+    # The stubbed members are bare, so the class table (which this test is not about) is stubbed with its own
+    # collaborators: construction reads the table's writer and its plan printer, and the report check reads nothing.
+    monkeypatch.setattr(
+        "hhemt.sensitivity_classes.build_class_table",
+        lambda members, cfg: SimpleNamespace(write=lambda directory: None, print_plan=lambda counts: None),
+    )
     analysis = SimpleNamespace(
         _system=master_system,
         analysis_paths=SimpleNamespace(analysis_dir=tmp_path),
-        cfg_analysis=SimpleNamespace(hpc_ensemble_partition=None),
+        cfg_analysis=SimpleNamespace(
+            hpc_ensemble_partition=None,
+            report=SimpleNamespace(reporting_set=(), model_selection=None),
+        ),
         cfg_hpc_system=None,
         case_manifest_yaml=None,
         _case_manifest=None,
@@ -457,7 +471,7 @@ def _minimal_system_dict(tmp_path: Path) -> dict:
     return {
         "system_directory": "/tmp/triton_swmm_test/system",
         "watershed_gis_polygon": str(_touch(tmp_path / "inputs" / "watershed.geojson")),
-        "DEM_fullres": str(_touch(tmp_path / "inputs" / "dem.tif")),
+        "surface_preparation": surface_stanza(str(_touch(tmp_path / "inputs" / "dem.tif"))),
         "SWMM_model": str(_touch(tmp_path / "inputs" / "swmm_model.inp")),
         "landuse_lookup_file": str(_touch(tmp_path / "inputs" / "landuse_lookup.csv")),
         "landuse_raster": str(_touch(tmp_path / "inputs" / "landuse.tif")),
@@ -471,11 +485,8 @@ def _minimal_system_dict(tmp_path: Path) -> dict:
         "toggle_use_swmm_for_hydrology": True,
         "toggle_use_constant_mannings": False,
         "target_dem_resolution": 10.0,
-        # `crs` is a required system_config field (a CRSConfig submodel). It is
-        # supplied here via the legacy flat `crs_epsg` key, which the
-        # system_config before-validator promotes into the nested
-        # `crs: {horizontal_epsg}` form.
-        "crs_epsg": 6440,
+        # `crs` is a required system_config field (a CRSConfig submodel), and so is its `vertical_epsg`.
+        "crs": {"horizontal_epsg": 6440, "vertical_epsg": 5703},
     }
 
 

@@ -1,0 +1,5 @@
+{
+  "recorded": "2026-12-01",
+  "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/0/query?f=json&geometry=-76.31,36.84,-76.29,36.86&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=NAME&returnGeometry=false",
+  "response": {"displayFieldName":"BASENAME","fieldAliases":{"NAME":"NAME"},"fields":[{"name":"NAME","type":"esriFieldTypeString","alias":"NAME","length":100}],"features":[{"attributes":{"NAME":"Virginia"}}]}
+}

@@ -23,11 +23,12 @@ GENERATED_MEMBER_IDENTITY_FIELDS = frozenset({"analysis.analysis_id", "analysis.
 # Approved shape T2, including the retired layout-34 fields for a complete historical domain.
 _PRODUCT_FIELDS = {
     "surface-dem": """
-        system.DEM_fullres system.dem_outside_watershed_height system.dem_building_height
+        system.surface_preparation system.dem_outside_watershed_height system.dem_building_height
         system.target_dem_resolution system.processed_xllcorner system.processed_yllcorner system.ncols system.nrows
     """,
     "surface": """
         system.landuse_lookup_file system.landuse_raster system.landuse_lookup_class_id_colname
+        system.landuse_class_mannings_overrides system.landuse_raster_data_year system.landuse_lookup_data_year
         system.landuse_lookup_mannings_colname system.toggle_use_constant_mannings system.constant_mannings
         analysis.timeseries_keep_triton_gridded analysis.flood_velocity_min_depth_m analysis.TRITON_raw_output_type
         analysis.TRITON_reporting_timestep_s analysis.open_boundaries analysis.TRITON_courant_number

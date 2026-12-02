@@ -7,7 +7,7 @@ GPU ``sys_paths`` are non-None, and a log write made through the target is reada
 ``analysis._system`` (the reader is ``analysis.workflow_status``, ``self._system.log``).
 
 VENUE: laptop-safe. No solver is compiled or executed; the "compile" is one
-``log.dem_processed.set(True)``, what ``create_dem_for_TRITON`` ends with. The orchestrator
+``log.dem_processed.set(True)``, what ``surface.runner.prepare_surface`` ends with. The orchestrator
 is a duck-typed namespace and the real ``__init__`` runs with the setup table, member
 construction and the workflow builder stubbed (the pattern ``test_per_member_system_configs.py``
 uses), because the fast path is inline in ``__init__`` and has no other entry.

@@ -23,6 +23,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from tests.fixtures.surface_stanza import surface_stanza
+
 # ---------------------------------------------------------------------------
 # Fixture builders
 # ---------------------------------------------------------------------------
@@ -891,7 +893,7 @@ def _system_config_with_template(tmp_path, field: str, template_text: str):
     cfg = {
         "system_directory": str(system_dir),
         "watershed_gis_polygon": stub("watershed.shp"),
-        "DEM_fullres": stub("dem.tif"),
+        "surface_preparation": surface_stanza(stub("dem.tif"), horizontal_epsg=4326),
         "SWMM_model": stub("model.inp"),
         "TRITONSWMM_software_directory": str(tmp_path / "triton"),
         "TRITONSWMM_git_URL": "https://example.com/triton.git",
@@ -900,7 +902,7 @@ def _system_config_with_template(tmp_path, field: str, template_text: str):
         "toggle_use_constant_mannings": True,
         "target_dem_resolution": 5.0,
         "constant_mannings": 0.05,
-        "crs": {"horizontal_epsg": 4326},
+        "crs": {"horizontal_epsg": 4326, "vertical_epsg": 5703},
     }
     cfg["SWMM_model"] = stub("model.inp", template_text)
     return system_config.model_validate(cfg)
@@ -1894,7 +1896,7 @@ def _processed_dem(path: Path, ncols: int, nrows: int, cellsize: float = 10.0) -
 
 
 def _in_memory_dem(ncols: int = 4, nrows: int = 3, cell: float = 10.0):
-    """The raster setup would write, as ``_coarsen_dem`` returns it: cell centres from 5, lower-left 0."""
+    """The raster setup would write, as ``prepare_in_memory`` returns it: cell centres from 5, lower-left 0."""
     import rioxarray  # noqa: F401 -- registers the .rio accessor
     import xarray as xr
 
@@ -1913,7 +1915,7 @@ def _in_memory_dem(ncols: int = 4, nrows: int = 3, cell: float = 10.0):
         ("legacy", None, "J1 5 5\nJ2 15 5\nO1 45 5", None),
     ],
 )
-def test_a_candidate_outside_the_triton_grid_is_refused(tmp_path, source, mode, nodes, coordinates, named):
+def test_a_candidate_outside_the_triton_grid_is_refused(tmp_path, monkeypatch, source, mode, nodes, coordinates, named):
     """A coupling candidate the TRITON grid does not contain is refused at run entry.
 
     Class: candidate junctions just outside, and in the outer half of the last cell of, a
@@ -1935,9 +1937,12 @@ def test_a_candidate_outside_the_triton_grid_is_refused(tmp_path, source, mode, 
     system = _coupling_system(tmp_path, inp, mode=mode, nodes=nodes)
     if source == "processed_dem":
         _processed_dem(system.sys_paths.dem_processed, ncols=4, nrows=3)
-        system._coarsen_dem = lambda: pytest.fail("the processed DEM's header should have been read")
+        monkeypatch.setattr(
+            "hhemt.surface.runner.prepare_in_memory",
+            lambda cfg: pytest.fail("the processed DEM's header should have been read"),
+        )
     else:
-        system._coarsen_dem = _in_memory_dem
+        monkeypatch.setattr("hhemt.surface.runner.prepare_in_memory", lambda cfg: _in_memory_dem())
     fake = _coupling_analysis(system)
     if named is None:
         TRITONSWMM_analysis._refuse_coupling_nodes_outside_triton_grid(fake, overwrite_system_inputs=False)
@@ -1949,7 +1954,7 @@ def test_a_candidate_outside_the_triton_grid_is_refused(tmp_path, source, mode, 
 
 
 @pytest.mark.parametrize(("overwrite", "refused"), [(True, True), (False, False)])
-def test_an_overwrite_judges_against_the_grid_setup_will_write(tmp_path, overwrite, refused):
+def test_an_overwrite_judges_against_the_grid_setup_will_write(tmp_path, monkeypatch, overwrite, refused):
     """Grid source: with ``overwrite_system_inputs`` the processed DEM's header is not used.
 
     Class: a processed DEM whose header (10 x 10 cells) contains a node that the raster setup
@@ -1965,7 +1970,7 @@ def test_an_overwrite_judges_against_the_grid_setup_will_write(tmp_path, overwri
     inp = _coupling_inp(tmp_path, coordinates="J1 45 5\nJ2 15 5\nO1 25 15")
     system = _coupling_system(tmp_path, inp, mode="list", nodes="J1\n")
     _processed_dem(system.sys_paths.dem_processed, ncols=10, nrows=10)
-    system._coarsen_dem = _in_memory_dem
+    monkeypatch.setattr("hhemt.surface.runner.prepare_in_memory", lambda cfg: _in_memory_dem())
     fake = _coupling_analysis(system)
     if refused:
         with pytest.raises(ConfigurationError, match=r"J1 \(45, 5\)"):
@@ -1983,12 +1988,11 @@ def test_the_dem_writer_and_the_grid_check_share_one_header(tmp_path):
     and one of them dropping the half-cell shift. Second correct implementation: the check
     re-reading every processed DEM it is given; the assertions compare the three headers only.
     """
-    from hhemt.system import TRITONSWMM_system, read_triton_grid_header, triton_grid_header
+    from hhemt.adapters._triton_family import read_triton_grid_header, triton_grid_header, write_triton_grid
 
     rds = _in_memory_dem()
     out = tmp_path / "written.dem"
-    writer = SimpleNamespace(_write_raster=lambda *a: TRITONSWMM_system._write_raster(None, *a))
-    TRITONSWMM_system._write_raster_formatted_for_TRITON(writer, rds, out, include_metadata=True)
+    write_triton_grid(rds, out, header=True)
     computed = triton_grid_header(rds)
     assert read_triton_grid_header(out) == {
         "ncols": 4,
@@ -2015,7 +2019,7 @@ def _coupling_system_config(tmp_path, **fields):
     cfg = {
         "system_directory": str(tmp_path),
         "watershed_gis_polygon": stub("watershed.shp"),
-        "DEM_fullres": stub("dem.tif"),
+        "surface_preparation": surface_stanza(stub("dem.tif"), horizontal_epsg=4326),
         "SWMM_model": stub("model.inp", "[OPTIONS]\nFLOW_UNITS CMS\n"),
         "TRITONSWMM_software_directory": str(tmp_path / "triton"),
         "TRITONSWMM_git_URL": "https://example.com/triton.git",
@@ -2023,7 +2027,7 @@ def _coupling_system_config(tmp_path, **fields):
         "toggle_use_constant_mannings": True,
         "target_dem_resolution": 5.0,
         "constant_mannings": 0.05,
-        "crs": {"horizontal_epsg": 4326},
+        "crs": {"horizontal_epsg": 4326, "vertical_epsg": 5703},
     }
     if fields.pop("with_file", False):
         cfg["swmm_coupling_nodes_file"] = stub("coupling_nodes.txt", "J1\n")
@@ -2134,9 +2138,12 @@ def _review_analysis(
             swmm_outfalls_to_couple=[],
             swmm_coupling_mode=mode,
             swmm_coupling_nodes_file=nodes_file,
+            # No source needs a vertical transformation and no footprints source is named, so the run-entry
+            # prefetch has nothing to fetch.
+            surface_preparation=SimpleNamespace(sources=[], footprints=None),
+            crs=SimpleNamespace(vertical_epsg=5703),
         ),
         sys_paths=SimpleNamespace(dem_processed=dem),
-        _coarsen_dem=lambda: pytest.fail("the processed DEM's header should have been read"),
     )
     return _ReviewAnalysis(
         cfg_analysis=SimpleNamespace(
@@ -2144,6 +2151,7 @@ def _review_analysis(
         ),
         _system=system,
         analysis_config_yaml=None,
+        cfg_hpc_system=None,
     )
 
 

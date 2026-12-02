@@ -1568,7 +1568,7 @@ class TRITONSWMM_sim_post_processing:
         store = Path(fname_out)
         if points_file is None or not store.exists() or self._store_holds_observation_series(store):
             return
-        from hhemt.system import read_triton_grid_header
+        from hhemt.adapters._triton_family import read_triton_grid_header
         from hhemt.triton_cfg import observation_cell, parse_observation_points
         from hhemt.utils import append_zarr, deferred_consolidation
 

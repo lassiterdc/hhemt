@@ -35,9 +35,9 @@ from tests.fixtures.outfall_tier import provision_outfall_tier
 
 
 @pytest.mark.usefixtures("tritonswmm_cpu_compiled")
-def test_create_dem_for_TRITON(synth_all_models_analysis):
+def test_process_system_level_inputs_writes_the_triton_dem(synth_all_models_analysis):
     analysis = synth_all_models_analysis
-    analysis._system.create_dem_for_TRITON()
+    analysis._system.process_system_level_inputs()
     rds = analysis._system.processed_dem_rds
     # synth fixture iter-8 narrowed n_cols 20→16 (cache.py:43); test assertion
     # was missed in that change and the failure was masked by the pre-Phase-5.5
@@ -46,9 +46,9 @@ def test_create_dem_for_TRITON(synth_all_models_analysis):
 
 
 @pytest.mark.usefixtures("tritonswmm_cpu_compiled")
-def test_create_mannings_file_for_TRITON(synth_all_models_analysis):
+def test_process_system_level_inputs_writes_the_triton_mannings(synth_all_models_analysis):
     analysis = synth_all_models_analysis
-    analysis._system.create_mannings_file_for_TRITON()
+    analysis._system.process_system_level_inputs()
     rds = analysis._system.mannings_rds
     assert rds.shape == (1, 30, 16)  # type: ignore
 

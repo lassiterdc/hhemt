@@ -54,7 +54,8 @@ def _verdict(result) -> list[tuple[str, str, str | None, str | None]]:
 def test_reverting_the_yaml_row_comparison_turns_the_measured_case_red(tmp_path, monkeypatch, yaml_first):
     """Property: the coder's measured-case test discriminates, in both row orders.
 
-    Input class: the measured case (master row plus a YAML row differing only in ``DEM_fullres``), with the YAML row
+    Input class: the measured case (master row plus a YAML row differing only in ``surface_preparation``), with
+    the YAML row
     first and later. Class: REGRESSION over the mutation arm. Reachability: ``_load_yaml_row_system_configs`` is the
     one new source of YAML configs in the comparison; replacing it with an empty map is the pre-change input.
     Both-states anchor: the same call without the mutation is green (the coder's own run), and the next test holds
@@ -92,9 +93,9 @@ def _agreeing_master_overlay_and_yaml(tmp_path, master):
 
 
 def _yaml_rows_that_build_apart(tmp_path, master):
-    """A master row and a YAML row that differs in a compile-key field and in ``DEM_fullres``: two targets."""
+    """A master row and a YAML row that differs in a compile-key field and in ``surface_preparation``: two targets."""
     cells = {
-        **_overlay_cells(tmp_path, master, "DEM_fullres"),
+        **_overlay_cells(tmp_path, master, "surface_preparation"),
         **_overlay_cells(tmp_path, master, "target_dem_resolution"),
     }
     return _matrix({"m0": {}, "m1": _row_yaml(tmp_path, master, cells, "apart")})
@@ -107,7 +108,7 @@ def _yaml_only_agreeing(tmp_path, master):
 
 def _overlay_only_divergent(tmp_path, master):
     """No YAML column values at all: an overlay-only divergence the change must leave exactly as it was."""
-    df = _frame({"m0": {}, "m1": _overlay_cells(tmp_path, master, "DEM_fullres")})
+    df = _frame({"m0": {}, "m1": _overlay_cells(tmp_path, master, "surface_preparation")})
     df["system_config_yaml"] = np.nan
     return df
 
@@ -152,7 +153,8 @@ def test_the_overlay_only_divergent_matrix_is_refused_so_the_verdict_guard_is_no
 
 
 def test_a_yaml_versus_yaml_divergence_is_still_refused_with_its_old_refusal_text_unchanged(tmp_path, monkeypatch):
-    """Property: two YAML rows that differ in ``DEM_fullres`` are refused, and every refusal the change replaced stays.
+    """Property: two YAML rows that differ in ``surface_preparation`` are refused, and every refusal the change
+    replaced stays.
 
     Input class: two YAML rows of one compile target and no master or overlay row (the case the YAML-versus-YAML arm
     already covered). Class: REGRESSION. Reachability: the canonical-YAML arm runs over the loaded files. Both-states
@@ -165,7 +167,7 @@ def test_a_yaml_versus_yaml_divergence_is_still_refused_with_its_old_refusal_tex
     df = _matrix(
         {
             "m0": _row_yaml(tmp_path, master, {}, "a"),
-            "m1": _row_yaml(tmp_path, master, _overlay_cells(tmp_path, master, "DEM_fullres"), "b"),
+            "m1": _row_yaml(tmp_path, master, _overlay_cells(tmp_path, master, "surface_preparation"), "b"),
         }
     )
     with monkeypatch.context() as before:
@@ -179,13 +181,14 @@ def test_a_yaml_versus_yaml_divergence_is_still_refused_with_its_old_refusal_tex
         "the pre-change run must refuse the YAML-versus-YAML divergence or this test compares nothing"
     )
     assert all(issue in _verdict(result) for issue in verdict_before)
-    assert any("'DEM_fullres'" in message for _field, message, _value, _hint in verdict_before)
+    assert any("'surface_preparation'" in message for _field, message, _value, _hint in verdict_before)
 
 
 def test_a_yaml_row_is_refused_with_the_overlay_rows_wording_field_value_and_hint(tmp_path, monkeypatch):
     """Property: the refusal of a YAML row is byte-identical to the refusal of the overlay row with the same change.
 
-    Input class: master plus a row that changes ``DEM_fullres`` by overlay column, and master plus a row that changes
+    Input class: master plus a row that changes ``surface_preparation`` by overlay column, and master plus a row
+    that changes
     it by ``system_config_yaml``, the two rows holding the same member ids. Class: NEW CAPABILITY (the plausible wrong
     implementation words the YAML row's refusal differently or files it under another field). Reachability: both
     matrices reach the one comparison function. Both-states anchor: the overlay verdict is the pre-change behaviour.
@@ -194,7 +197,7 @@ def test_a_yaml_row_is_refused_with_the_overlay_rows_wording_field_value_and_hin
     function passes.
     """
     master = _master(tmp_path)
-    cells = _overlay_cells(tmp_path, master, "DEM_fullres")
+    cells = _overlay_cells(tmp_path, master, "surface_preparation")
     overlay_result = _preflight(tmp_path, monkeypatch, _matrix({"m0": {}, "m1": cells}))
     yaml_result = _preflight(
         tmp_path, monkeypatch, _matrix({"m0": {}, "m1": _row_yaml(tmp_path, master, cells, "dem")})
@@ -219,7 +222,8 @@ def test_an_unreadable_yaml_row_neither_raises_nor_hides_a_divergence_between_re
 ):
     """Property: a row whose YAML is missing or fails the loader gives no comparison entry and breaks no other row.
 
-    Input class: a master row, a readable YAML row that diverges in ``DEM_fullres``, and a third row whose YAML is
+    Input class: a master row, a readable YAML row that diverges in ``surface_preparation``, and a third row whose
+    YAML is
     missing or is not a system config. Class: REGRESSION. Reachability: the helper catches the loader's exception and
     the missing file by ``is_file()``. Both-states anchor: the control below drops the unreadable row and expects the
     same divergence refusal, so the refusal turns on the readable pair. Why it is required: the helper
@@ -229,7 +233,7 @@ def test_an_unreadable_yaml_row_neither_raises_nor_hides_a_divergence_between_re
     itself passes if it still reports the divergence.
     """
     master = _master(tmp_path)
-    readable = _row_yaml(tmp_path, master, _overlay_cells(tmp_path, master, "DEM_fullres"), "dem")
+    readable = _row_yaml(tmp_path, master, _overlay_cells(tmp_path, master, "surface_preparation"), "dem")
     bad = tmp_path / "row_yamls" / "bad.yaml"
     if unreadable == "not-a-config":
         bad.parent.mkdir(exist_ok=True)
@@ -244,7 +248,7 @@ def test_an_unreadable_yaml_row_neither_raises_nor_hides_a_divergence_between_re
 def test_the_divergence_refusal_does_not_depend_on_an_unreadable_row_being_present(tmp_path, monkeypatch):
     """Control for the test above: without the unreadable row the same divergence is refused."""
     master = _master(tmp_path)
-    readable = _row_yaml(tmp_path, master, _overlay_cells(tmp_path, master, "DEM_fullres"), "dem")
+    readable = _row_yaml(tmp_path, master, _overlay_cells(tmp_path, master, "surface_preparation"), "dem")
 
     result = _preflight(tmp_path, monkeypatch, _matrix({"m0": {}, "m1": readable}))
 

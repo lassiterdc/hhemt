@@ -114,7 +114,12 @@ _SYSTEM_SETUP_SHARED_FIELDS: frozenset[str] = frozenset(
     {
         "crs",
         "system_directory",
-        "DEM_fullres",
+        "surface_preparation",
+        "watershed_gis_polygon",
+        "dem_outside_watershed_height",
+        "landuse_class_mannings_overrides",
+        "landuse_raster_data_year",
+        "landuse_lookup_data_year",
         "processed_xllcorner",
         "processed_yllcorner",
         "nrows",
