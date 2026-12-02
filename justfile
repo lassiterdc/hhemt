@@ -55,19 +55,19 @@ test-gated *ARGS:
 # GATE A -- the fast, waitable contributor gate. NOT the D70 gate.
 # Runs under conda ON PURPOSE: the toolchain is present there, so a green result proves
 # the MARKER deselected the compile tier rather than the PATH having skipped it.
-# HHEMT_FORBID_COMPILE=1 arms the fail-closed guard in tests/conftest.py, so a test that
-# compiles here fails loudly instead of costing ten minutes.
+# pytest-admission refuses declared sinks unless HHEMT_COMPILE_VENUE names a permitted
+# venue, so an unexpected compile fails loudly without a recipe-specific arming token.
 test-fast *ARGS:
     @echo "Gate A (fast tier) with arg: {{ARGS}}"
-    HHEMT_FORBID_COMPILE=1 PYTHONPATH="${PWD}/src/hhemt/suite" HHEMT_SUITE_LOGREPORT_OUT="${PWD}/suite_ledger_fast.jsonl" env -u VIRTUAL_ENV conda run --no-capture-output -n hhemt uv run --active --extra test --extra docs pytest -p _runner -m "not slow and not compile_tier and not requires_snakemake_subprocess" {{ARGS}}
+    PYTHONPATH="${PWD}/src/hhemt/suite" HHEMT_SUITE_LOGREPORT_OUT="${PWD}/suite_ledger_fast.jsonl" env -u VIRTUAL_ENV conda run --no-capture-output -n hhemt uv run --active --extra test --extra docs pytest -p _runner -m "not slow and not compile_tier and not requires_snakemake_subprocess" {{ARGS}}
 
 # NO-COMPILE, NO-SUBPROCESS TIER -- everything that does not compile or run a solver and is not a Snakemake-subprocess
 # test. Solver compiles and runs belong to a cluster run, so `-m "not compile_tier"` leaves them out, and
-# HHEMT_FORBID_COMPILE=1 makes any test that still reaches a compile fail loudly instead of costing minutes. The tests
+# pytest-admission refuses any test that still reaches a declared compile sink. The tests
 # marked `requires_snakemake_subprocess` (they start Snakemake as a child process) are NOT in this tier: run serially
-# they cost several times the rest of the pool together. They run in every whole-suite array run, and in
-# `test-snakemake-subprocess` below; a `--select-tier compile_tier` run excludes them because they are not
-# `compile_tier`.
+# they cost several times the rest of the pool together. No laptop recipe runs them: they run in the CI
+# `isolated-nodes` job (its `HHEMT_COMPILE_VENUE=toolchain` relaxes the pytest-admission refusal, which refuses a
+# Snakemake launch in every other session) and in every Rivanna whole-suite array run.
 # ONE invocation: `--dist loadgroup` spreads every selected test over every core (`-n` equal to the core count) and
 # keeps each `xdist_group` on one worker, so the tests derived as `shared_runs_root` (tests/conftest.py) run together
 # on one worker while the rest are handed out one at a time, which has no consecutive-batch tail. The recipe exports
@@ -76,14 +76,7 @@ test-fast *ARGS:
 # HHEMT_SUITE_LOGREPORT_OUT.
 test-no-compile-no-subprocess *ARGS:
     @echo "No-compile, no-subprocess tier, with arg: {{ARGS}}"
-    HHEMT_FORBID_COMPILE=1 PYTHONPATH="${PWD}/src/hhemt/suite" HHEMT_SUITE_LOGREPORT_OUT="${PWD}/suite_ledger_no_compile_no_subprocess.jsonl" env -u VIRTUAL_ENV conda run --no-capture-output -n hhemt uv run --active --extra test --extra docs pytest -p _runner -n "$(nproc)" --dist loadgroup -m "not compile_tier and not requires_snakemake_subprocess" {{ARGS}}
-
-# The tests `test-no-compile-no-subprocess` leaves out: `requires_snakemake_subprocess` and not `compile_tier`, run
-# LOCALLY AND SERIALLY (no `-n`: a child Snakemake scheduler under xdist is nested parallelism). Same shape as the
-# other pytest recipes.
-test-snakemake-subprocess *ARGS:
-    @echo "Snakemake-subprocess tests (serial), with arg: {{ARGS}}"
-    HHEMT_FORBID_COMPILE=1 PYTHONPATH="${PWD}/src/hhemt/suite" HHEMT_SUITE_LOGREPORT_OUT="${PWD}/suite_ledger_snakemake_subprocess.jsonl" env -u VIRTUAL_ENV conda run --no-capture-output -n hhemt uv run --active --extra test --extra docs pytest -p _runner -m "requires_snakemake_subprocess and not compile_tier" {{ARGS}}
+    PYTHONPATH="${PWD}/src/hhemt/suite" HHEMT_SUITE_LOGREPORT_OUT="${PWD}/suite_ledger_no_compile_no_subprocess.jsonl" env -u VIRTUAL_ENV conda run --no-capture-output -n hhemt uv run --active --extra test --extra docs pytest -p _runner -n "$(nproc)" --dist loadgroup -m "not compile_tier and not requires_snakemake_subprocess" {{ARGS}}
 
 # Run all the tests, but on failure, drop into the debugger
 pdb *ARGS:

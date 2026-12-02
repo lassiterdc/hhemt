@@ -59,6 +59,9 @@ def _removed_tree_with_marked_hydrology(golden_extractor):
     return analysis
 
 
+@pytest.mark.contract("removed-scenario-geometry")
+@pytest.mark.requires_snakemake_subprocess
+@pytest.mark.rivanna_only
 def test_the_kept_geometry_of_a_removed_event_is_the_conduit_bearing_file_the_live_scenario_holds(golden_extractor):
     """Property: for a removed event, `event_hydraulics_inp` returns a file that holds a `[CONDUITS]` section and whose
     bytes equal the hydraulics (else combined) `.inp` a live scenario of the same analysis holds; for a live event it

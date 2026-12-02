@@ -3,12 +3,8 @@
 
 name: Test Python application
 
-# NOTE: this job installs via `pip install -e ".[test,docs]"`. pyproject.toml caps
-# `pyswmm<2.2` and `swmm-toolkit<0.16`, so pip resolves the same SWMM Python stack the
-# lock validates (pyswmm 2.1.0, swmm-toolkit 0.15.x). The SWMM-executing tests in the
-# fast tier therefore RUN on this runner rather than skip; the solver-compiling tests
-# (the compile tier) still run in compile-tests.yml, which provisions the validated
-# conda env — that job must be a REQUIRED status check before the release PR.
+# D takes its Python graph from uv.lock; H adds the conda toolchain in compile-tests.yml.
+# The diagnostic constraints arm is the only unlocked install, and is dispatch-only.
 
 on:
   # develop only: the release PR (develop -> main) reads this check from the develop push run
@@ -17,12 +13,33 @@ on:
     branches: [ "develop" ]
   pull_request:
     branches: [ "develop" ]
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        default: ''
+      run_label:
+        type: string
+        default: ''
+      nodes:
+        type: string
+        default: ''
+      constraints:
+        type: string
+        default: ''
+      alone:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   shard:
+    if: ${{ !inputs.nodes }}
+    env:
+      HHEMT_EFFECTIVE_INPUTS: ${{ github.workspace }}/ci-shard/effective
+      PYTHONPATH: ${{ github.workspace }}/scripts/ci
     name: shard ${{ matrix.shard }} of ${{ matrix.shard-count }}
     strategy:
       # Every shard runs to the end so the fan-in has every shard's durations and node ids.
@@ -42,6 +59,7 @@ jobs:
     steps:
     - uses: actions/checkout@v4
       with:
+        ref: ${{ inputs.ref || github.sha }}
         # Full history and every tag, not the default depth-1 clone. Four tests read
         # git history: three derive a toolkit version with `git describe --tags --long`
         # and a commit count from a sha, and one checks that the pre-retirement commit
@@ -53,15 +71,12 @@ jobs:
       uses: actions/setup-python@v5
       with:
         python-version: ${{ matrix.python-version }}
-    - name: Install project with test extras
-      run: |
-        python -m pip install --upgrade pip
-        # `docs` is REQUIRED here, not optional: tests/test_check_docs_content.py
-        # imports scripts/check_docs_content.py, which imports `griffe` and `yaml`
-        # at module scope to derive the rendered-docstring population the way the
-        # renderer does. Both live in `docs`, so `.[test]` alone cannot COLLECT
-        # that file and the whole step errors before a single assertion runs.
-        pip install -e ".[test,docs]"
+    - uses: astral-sh/setup-uv@v6
+    - name: Install project with test and docs extras from lock
+      # Collection imports docs helpers (griffe and yaml), so both extras are required.
+      run: uv sync --locked --extra test --extra docs
+    - name: Record shard effective inputs
+      run: uv run --no-sync python scripts/ci/record_effective_inputs.py --harness . --subject . --output ci-shard/effective
     - name: Run this shard's tests
       env:
         SHARD: ${{ matrix.shard }}
@@ -77,84 +92,145 @@ jobs:
         # conftest before parsing options only when it sits on a path argument (`testpaths` is read too late).
         #
         # The wall-clock file is written even when pytest fails, so a red shard still reports its duration.
-        # The memory-budget measurement tests are deselected here and run in memory-budget.yml, whose job is not a
-        # required status context: their tracemalloc peaks depend on which test ran just before them in the same xdist
-        # worker. The fan-in's unsharded collection carries the same --deselect lines so the partition check still holds.
+        # The isolated-node tests (tests/isolated_nodes.toml) are excluded by the list itself and run in
+        # memory-budget.yml and the `isolated-nodes` job, neither of which is a shard: their tracemalloc peaks depend
+        # on which test ran just before them in the same xdist worker. The fan-in's unsharded collection carries the
+        # same exclusion, so the partition check still holds.
         mkdir -p ci-shard
         start="$(date +%s)"
         status=0
-        pytest tests -n auto --dist loadgroup \
+        uv run --no-sync pytest tests -p record_effective_inputs -n auto --dist loadgroup \
           -m "not slow and not compile_tier and not requires_snakemake_subprocess" \
-          --deselect "tests/test_consolidation_linear_work_review.py::test_resident_memory_of_the_verification_grows_with_the_span_and_not_with_the_slice" \
-          --deselect "tests/test_review_1j3_memory_budget_review.py" \
-          --deselect "tests/test_experiment_consolidation_memory_review.py::test_the_peak_of_copying_n_members_one_after_another_does_not_grow_with_n" \
-          --deselect "tests/test_experiment_consolidation_memory_review.py::test_building_the_master_tree_for_moved_members_holds_summaries_and_never_the_series" \
+          --isolated-nodes exclude \
           --ci-shard "${SHARD}/${SHARD_COUNT}" \
           --ci-shard-record ci-shard/nodeids.txt \
           --junitxml=ci-shard/junit.xml -o junit_family=xunit1 || status=$?
         echo "$(( $(date +%s) - start ))" > ci-shard/wall_seconds.txt
         exit "${status}"
     - name: Upload this shard's node ids, junit report and wall clock
+      # Upload even failed runs: comparison needs their outcomes and worker traces.
       if: always()
       uses: actions/upload-artifact@v5
       with:
-        name: ci-shard-${{ matrix.shard }}-of-${{ matrix.shard-count }}
+        name: ${{ inputs.run_label }}ci-shard-${{ matrix.shard }}-of-${{ matrix.shard-count }}
         path: ci-shard/
         if-no-files-found: error
 
-  # THE REQUIRED CHECK. The job's display name below is the required status context, so it is spelled out
-  # rather than derived from a matrix, and no shard job may carry it.
-  build:
-    name: build (ubuntu-latest, 3.12)
-    needs: [shard]
-    # Without `if: always()` a failed or cancelled shard SKIPS this job, and GitHub treats a skipped
-    # required job as passing.
-    if: always()
+  # The listed nodes of the `gating` group, each in its own pytest process. tests/isolated_nodes.toml is the only
+  # place a listed node id is written: this job names the group and scripts/ci/run_isolated_nodes.py starts one
+  # process per collected item, writes one junit file per item and fails the job when any item failed. A red here
+  # fails the fan-in like a red shard.
+  isolated-nodes:
+    if: ${{ !inputs.nodes }}
+    env:
+      PYTHONPATH: ${{ github.workspace }}/scripts/ci
+      HHEMT_EFFECTIVE_INPUTS: ${{ github.workspace }}/isolated-nodes-junit/effective
+      # DR-20's relaxation: the listed nodes run on this runner, so the compile-venue check admits them.
+      HHEMT_COMPILE_VENUE: toolchain
+    name: isolated nodes (ubuntu-latest, 3.12)
     runs-on: ubuntu-latest
-
+    timeout-minutes: 30
     steps:
     - uses: actions/checkout@v4
       with:
+        ref: ${{ inputs.ref || github.sha }}
         fetch-depth: 0
     - name: Set up Python 3.12
       uses: actions/setup-python@v5
       with:
         python-version: '3.12'
-    - name: Install project with test extras
+    - uses: astral-sh/setup-uv@v6
+    - name: Install project with test and docs extras from lock
+      run: uv sync --locked --extra test --extra docs
+    - name: Record isolated effective inputs
+      run: uv run --no-sync python scripts/ci/record_effective_inputs.py --harness . --subject . --output isolated-nodes-junit/effective
+    - name: Run the gating isolated nodes, one pytest process per item
       run: |
-        python -m pip install --upgrade pip
-        # Same install as a shard: the unsharded collection below imports the whole test tree.
-        pip install -e ".[test,docs]"
+        uv run --no-sync python scripts/ci/run_isolated_nodes.py -- tests --isolated-nodes only --isolated-group gating
+    - uses: actions/upload-artifact@v5
+      if: always()
+      with:
+        name: ${{ inputs.run_label }}isolated-nodes
+        path: isolated-nodes-junit/
+        if-no-files-found: error
+
+  # Admission collects the full population, independently of the execution shards.
+  # Full history makes the PR base (or develop push's parent) available for changed-test checks.
+  admission:
+    name: admission
+    # The source collection replays the shard step's `-p record_effective_inputs` (DR-4), so the plugin must import.
+    env:
+      PYTHONPATH: ${{ github.workspace }}/scripts/ci
+    if: ${{ !inputs.nodes }}
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ inputs.ref || github.sha }}
+        fetch-depth: 0
+    - name: Set up Python 3.12
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - uses: astral-sh/setup-uv@v6
+    - name: Install project with test and docs extras from lock
+      run: uv sync --locked --extra test --extra docs
+    - name: Check admission over the full test population
+      env:
+        ADMISSION_BASE: ${{ github.event.pull_request.base.sha || format('{0}^', github.sha) }}
+      run: uv run --no-sync pytest-admission check --base "$ADMISSION_BASE"
+
+  # THE REQUIRED CHECK. The job's display name below is the required status context, so it is spelled out
+  # rather than derived from a matrix, and no shard job may carry it.
+  build:
+    name: build (ubuntu-latest, 3.12)
+    needs: [shard, isolated-nodes, admission]
+    # Without `if: always()` a failed or cancelled shard SKIPS this job, and GitHub treats a skipped
+    # required job as passing.
+    if: ${{ always() && !inputs.nodes }}
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ inputs.ref || github.sha }}
+        fetch-depth: 0
+    - name: Set up Python 3.12
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - uses: astral-sh/setup-uv@v6
+    - name: Install project with test and docs extras from lock
+      # Same graph as a shard: the unsharded collection imports the whole test tree.
+      run: uv sync --locked --extra test --extra docs
     - name: Lint with ruff
       run: |
         # stop the build if there are Python syntax errors or undefined names
-        ruff check --select=E9,F63,F7,F82
+        uv run --no-sync ruff check --select=E9,F63,F7,F82
         # exit-zero treats all errors as warnings
-        ruff check --exit-zero --statistics
+        uv run --no-sync ruff check --exit-zero --statistics
     - name: Type-check report (non-blocking)
       run: |
         # Broad tier, mirroring `ruff check --exit-zero --statistics` above: the FULL
         # unfiltered population, reported and never blocking. This is where the 437
         # live diagnostics and the 84 dead suppressions remain visible; the narrow
         # gate above cannot see them by construction.
-        TY_PYTHON="$(python -c 'import sys; print(sys.prefix)')"
-        ty check --python "$TY_PYTHON" --exit-zero --output-format concise
+        TY_PYTHON="$(uv run --no-sync python -c 'import sys; print(sys.prefix)')"
+        uv run --no-sync ty check --python "$TY_PYTHON" --exit-zero --output-format concise
     - name: Collect the unsharded fast-tier selection
       if: always()
       run: |
-        # Same expression, same `tests` argument as a shard, no `--ci-shard` and no xdist: the node ids it
-        # prints are the reference the shards' recorded ids must partition.
-        pytest tests --collect-only -q \
+        # Same expression, same `tests` argument and same isolated-node exclusion as a shard, no `--ci-shard` and no
+        # xdist: the node ids it prints are the reference the shards' recorded ids must partition.
+        uv run --no-sync pytest tests --collect-only -q \
           -m "not slow and not compile_tier and not requires_snakemake_subprocess" \
-          --deselect "tests/test_consolidation_linear_work_review.py::test_resident_memory_of_the_verification_grows_with_the_span_and_not_with_the_slice" \
-          --deselect "tests/test_review_1j3_memory_budget_review.py" \
-          --deselect "tests/test_experiment_consolidation_memory_review.py::test_the_peak_of_copying_n_members_one_after_another_does_not_grow_with_n" \
-          --deselect "tests/test_experiment_consolidation_memory_review.py::test_building_the_master_tree_for_moved_members_holds_summaries_and_never_the_series" > unsharded-collection.txt
+          --isolated-nodes exclude \
+          > unsharded-collection.txt
     - name: Download every shard's artifacts
       if: always()
       uses: actions/download-artifact@v6
       with:
-        pattern: ci-shard-*
+        pattern: ${{ inputs.run_label }}ci-shard-*
         path: shard-artifacts
     - name: Check the shards partition the selection, and report the duration floor
       if: always()
@@ -183,8 +259,8 @@ jobs:
         # Artifact directories are named ci-shard-K-of-N.
         shards = {}
         counts = set()
-        for directory in sorted(root.glob("ci-shard-*-of-*")):
-            m = re.fullmatch(r"ci-shard-(\d+)-of-(\d+)", directory.name)
+        for directory in sorted(root.glob("*ci-shard-*-of-*")):
+            m = re.search(r"ci-shard-(\d+)-of-(\d+)$", directory.name)
             shards[int(m.group(1))] = directory
             counts.add(int(m.group(2)))
         if len(counts) != 1:
@@ -246,15 +322,89 @@ jobs:
             sys.exit(1)
         print("partition check passed")
         PYEOF
-    - name: Require every shard to have succeeded
+    - name: Require every job the fan-in needs to have succeeded
       if: always()
       env:
         SHARD_RESULT: ${{ needs.shard.result }}
+        ISOLATED_RESULT: ${{ needs.isolated-nodes.result }}
+        ADMISSION_RESULT: ${{ needs.admission.result }}
       run: |
-        # `needs.shard.result` aggregates the matrix: `success` only when every shard succeeded, so a failed,
-        # cancelled or skipped shard all fail this step.
-        echo "shard matrix result: ${SHARD_RESULT}"
-        if [ "${SHARD_RESULT}" != "success" ]; then
-          echo "::error::the shard matrix concluded '${SHARD_RESULT}', not 'success'"
-          exit 1
+        # `needs.<job>.result` is `success` only when that job (or every shard of its matrix) succeeded, so a failed,
+        # cancelled or skipped dependency all fail this step. Every job the fan-in `needs` is passed in and checked;
+        # a dependency added without an entry here would be one this step never reads.
+        for result in "${SHARD_RESULT}" "${ISOLATED_RESULT}" "${ADMISSION_RESULT}"; do
+          echo "needs result: ${result}"
+          if [ "${result}" != "success" ]; then
+            echo "::error::a job the fan-in needs concluded '${result}', not 'success'"
+            exit 1
+          fi
+        done
+
+  diagnostic:
+    if: ${{ inputs.nodes != '' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: subject
+    env:
+      NODES: ${{ inputs.nodes }}
+      CONSTRAINTS: ${{ inputs.constraints }}
+      ALONE: ${{ inputs.alone }}
+      PYTHONPATH: ${{ github.workspace }}/harness/scripts/ci
+      HHEMT_EFFECTIVE_INPUTS: ${{ github.workspace }}/diagnostic/effective
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.workflow_sha }}
+        path: harness
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ inputs.ref || github.sha }}
+        path: subject
+        fetch-depth: 0
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - uses: astral-sh/setup-uv@v6
+    - name: Install subject from lock
+      if: ${{ !inputs.constraints }}
+      run: uv sync --locked --extra test --extra docs
+    - name: Install subject with experimental package set
+      if: ${{ inputs.constraints != '' }}
+      run: |
+        uv venv
+        uv pip install -e ".[test,docs]" --constraint "$CONSTRAINTS"
+    - name: Record inputs and check experimental package fidelity
+      run: |
+        uv run --no-sync python ../harness/scripts/ci/record_effective_inputs.py \
+          --harness ../harness --subject . --output ../diagnostic/effective
+        if [ -n "$CONSTRAINTS" ]; then
+          uv run --no-sync python ../harness/scripts/ci/check_constraints_fidelity.py \
+            "$CONSTRAINTS" ../diagnostic/effective/freeze.txt
         fi
+    - name: Run the named nodes in the subject environment
+      run: |
+        # shlex handles quoted parameter ids without eval or shell interpolation.
+        uv run --no-sync python - <<'PY'
+        import os
+        import shlex
+        import subprocess
+        import sys
+        nodes = shlex.split(os.environ["NODES"])
+        if not nodes:
+            sys.exit("nodes selected nothing")
+        if os.environ["ALONE"] == "true":
+            command = [sys.executable, "../harness/scripts/ci/run_isolated_nodes.py",
+                       "--junit-dir", "../diagnostic/junit", "--nodes", *nodes]
+        else:
+            command = [sys.executable, "-m", "pytest", "-p", "record_effective_inputs", *nodes,
+                       "-n", "auto", "--dist", "loadgroup",
+                       "--junitxml=../diagnostic/junit.xml", "-o", "junit_family=xunit1"]
+        sys.exit(subprocess.call(command))
+        PY
+    - uses: actions/upload-artifact@v5
+      if: always()
+      with:
+        name: ${{ inputs.run_label }}diagnostic
+        path: diagnostic/
+        if-no-files-found: error

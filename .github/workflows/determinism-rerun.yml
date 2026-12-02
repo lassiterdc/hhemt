@@ -1,0 +1,94 @@
+name: Determinism rerun
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Subject commit or ref
+        type: string
+        required: true
+      nodes:
+        description: Quoted node ids, empty for the full developer selection
+        type: string
+        default: ''
+      runs:
+        description: Number of repetitions (at least two)
+        type: number
+        default: 10
+      constraints:
+        description: Package-set file in the subject checkout
+        type: string
+        default: ''
+      alone:
+        description: Run each named node in its own pytest process
+        type: boolean
+        default: false
+  schedule:
+    - cron: '23 4 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.selection.outputs.matrix }}
+      ref: ${{ steps.selection.outputs.ref }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ inputs.ref || 'develop' }}
+    - id: selection
+      env:
+        RUNS: ${{ inputs.runs || 10 }}
+      run: |
+        python - <<'PY'
+        import json
+        import os
+        import subprocess
+        count = int(os.environ['RUNS'])
+        if not 2 <= count <= 256:
+            raise SystemExit('runs must be between 2 and 256')
+        # Resolve a moving ref exactly once: all arms must test code-identical subjects.
+        commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+        with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+            output.write('matrix=' + json.dumps({'run': list(range(1, count + 1))}) + '\n')
+            output.write('ref=' + commit + '\n')
+        PY
+  rerun:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    uses: ./.github/workflows/test.yml
+    with:
+      ref: ${{ needs.prepare.outputs.ref }}
+      run_label: run-${{ matrix.run }}-
+      nodes: ${{ inputs.nodes || '' }}
+      constraints: ${{ inputs.constraints || '' }}
+      alone: ${{ inputs.alone || false }}
+  compare:
+    if: ${{ always() && needs.prepare.result == 'success' }}
+    needs: [prepare, rerun]
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.workflow_sha }}
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - uses: astral-sh/setup-uv@v6
+    - name: Install project with test and docs extras from lock
+      run: uv sync --locked --extra test --extra docs
+    - uses: actions/download-artifact@v6
+      with:
+        pattern: run-*
+        path: rerun-artifacts
+    - name: Compare all repetitions
+      env:
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        RUNS: ${{ inputs.runs || 10 }}
+      run: |
+        uv run --no-sync python scripts/ci/compare_verdicts.py --artifacts rerun-artifacts --expected-runs "$RUNS" --evidence "$RUN_URL"

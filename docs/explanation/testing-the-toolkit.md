@@ -32,9 +32,12 @@ The markers classify a test:
   `tests/docs/`.
 
 The fast tier is every test outside `compile_tier` and `requires_snakemake_subprocess`. The
-`test-no-compile-no-subprocess` recipe of the `justfile` runs that tier with xdist over every core and sets
-`HHEMT_FORBID_COMPILE=1`, so a test that reaches for the solver is refused and never
-builds the solver. `just --list` prints the recipe names. Each recipe is a single shell
+`test-no-compile-no-subprocess` recipe of the `justfile` runs that tier with xdist over every core.
+In every pytest session, `pytest-admission` replaces the declared sinks with refusals
+unless `HHEMT_COMPILE_VENUE=toolchain` explicitly relaxes them. The replacement happens before
+collection, regardless of tier selection. An unexpected solver build is refused, never launched.
+The sink table and relaxing token live in `pyproject.toml`. Solver compilation and execution
+belong on a cluster's scratch directory. `just --list` prints the recipe names. Each recipe is a single shell
 command, and the `justfile` holds the exact text, so a machine without `just` runs the
 command directly.
 

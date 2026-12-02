@@ -55,19 +55,10 @@ dependencies = [
     "hsclient",
     "setuptools<78",  # hsclient imports pkg_resources, which later setuptools releases no longer ship
     "requests>=2.25",
-    # SWMM Python stack — deliberately under-constrained for the immutable v0.1.0 wheel.
-    # The VALIDATED engine is NOT conda-exclusive: the Option C pin below resolves a
-    # stack _assert_validated_swmm_stack ACCEPTS from PyPI alone. What conda-forge
-    # supplies that pip cannot is the --no-deps swmmio install: swmmio 0.8.5 caps
-    # pyswmm<2.0 — UNSATISFIABLE with the pyswmm 2.x prepare_scenario requires — and
-    # the conda env installs swmmio with `--no-deps`, which pip metadata has no way to
-    # express -- which is why the swmmio pin below is explicit rather than resolved.
-    # A fresh `pip install hhemt` resolves a stack the fail-closed guard in
-    # swmm_runoff_modeling.py ACCEPTS: the Option C pin caps swmm-toolkit below the
-    # abi3 lineage. Conda remains the recommended path for the HPC pins
-    # (docs/how-to/installation.md Option A). Non-SWMM use (reporting, consolidation,
-    # publishing, .inp parsing) works regardless. See
-    # library/knowledge/environment-management/pip metadata cannot reproduce a --no-deps conda environment.md.
+    # The validated SWMM engine is NOT conda-exclusive: the pre-abi3 PyPI
+    # swmm-toolkit 0.15.x wheels pass the runtime guard. D and H both install
+    # this Python stack from uv.lock; H's conda env supplies only the toolchain.
+    # swmmio<0.8.3 avoids the newer release's incompatible pyswmm<2.0 cap.
     "pyswmm>=2,<2.2",            # prepare_scenario requires pyswmm 2.x; <2.2 because pyswmm 2.2.0's Output reader refuses any swmm-toolkit below 0.17.0, which the swmm-toolkit pin below excludes, so a plain pip install would otherwise resolve a stack whose read_hydrology_node_inflow raises
     "swmm-toolkit>=0.15.3,<0.16",  # Option C (q8c): pre-abi3 PyPI wheel, same engine (swmm_get_version 52004), PASSES _assert_validated_swmm_stack startswith("0.15.") with no conda/no override. abi3 lands at 0.16.1 -> 0.16.2/0.17.0 are the flagged free()/SIGABRT teardown lineage; 0.15.3 is earliest with a cp312 wheel. The validated engine is NOT conda-exclusive.
     "swmmio<0.8.3",             # .inp read/write via swmmio.Model; 0.8.2 is the last release without the pyswmm<2.0 cap — pinned explicitly so a permanent wheel does not rely on resolver-luck
@@ -119,6 +110,7 @@ test = [
     "ruff==0.15.17",
     "ty==0.0.49",
     "pytest>=9,<9.2",  # pytest 9.2.0 stops reading the node id pytest-xdist 3.8.0 writes, so --dist loadgroup silently stops grouping
+    "pytest-admission==0.3.0",
     "pytest-xdist>=3.0",
     "coverage",
     # tests/test_precommit_config_hooks_comment_review.py runs `python -m pre_commit validate-config`, which raises ModuleNotFoundError without it
@@ -225,6 +217,8 @@ package = true
 # Move it only when you deliberately re-lock to take newer releases: set it to the re-lock
 # time, run `uv lock`, and review the diff of uv.lock like any dependency change.
 exclude-newer = "2026-11-16T17:00:00Z"
+# Admit the configured plugin release; all other packages retain the cutoff above.
+exclude-newer-package = { pytest-admission = "2026-12-02T04:21:14Z" }
 
 [tool.ty.environment]
   # Two tiers, per ### D144. UNSET -> .venv, the REPORTING stack (numpy 2.x / pandas 3.x),
@@ -270,6 +264,103 @@ hhemt = [
     "invalidating_fixes.yaml"
 ]
 
+[tool.pytest-admission]
+sinks = [
+    "hhemt.system:TRITONSWMM_system.compile_TRITON_SWMM",
+    "hhemt.system:TRITONSWMM_system.compile_TRITON_only",
+    "hhemt.system:TRITONSWMM_system.compile_SWMM",
+    "hhemt.system:TRITONSWMM_system._download_tritonswmm_source",
+    "hhemt.system:TRITONSWMM_system._compile_backend_locked",
+    "hhemt.system:TRITONSWMM_system._compile_triton_only_backend_locked",
+    "hhemt.system:TRITONSWMM_system._compile_SWMM_locked",
+    "hhemt.suite._runner:warm",
+    "hhemt.suite._runner:_run_pytest_child",
+    "hhemt.subprocess_utils:run_subprocess_with_tee",
+    "hhemt.run_simulation:TRITONSWMM_run._create_subprocess_sim_run_launcher",
+    "hhemt.run_simulation_runner:main",
+    "hhemt.workflow:SnakemakeWorkflowBuilder.run_snakemake_local",
+    "hhemt.workflow:SnakemakeWorkflowBuilder._run_snakemake_slurm_detached",
+    "hhemt.workflow:SnakemakeWorkflowBuilder._submit_single_job_workflow",
+    "hhemt.workflow:SnakemakeWorkflowBuilder._deprecated_submit_batch_job_workflow",
+    "hhemt.workflow:SnakemakeWorkflowBuilder._submit_tmux_workflow",
+    "hhemt.workflow:SnakemakeWorkflowBuilder.submit_reprocess_workflow",
+    "hhemt.workflow:SnakemakeWorkflowBuilder.submit_static_plots_workflow",
+    "hhemt.workflow:SnakemakeWorkflowBuilder._submit_delete_snakemake",
+    "hhemt.workflow:SensitivityAnalysisWorkflowBuilder.submit_reprocess_workflow",
+    "hhemt.analysis:TRITONSWMM_analysis.render_report",
+    "hhemt.sensitivity_analysis:TRITONSWMM_sensitivity_analysis.render_report",
+    "hhemt.sif.driver:run_build_dag",
+    "hhemt.sif.driver:detach",
+    "hhemt.sif.transaction:build_transaction",
+    "hhemt.utils:run_bash_script",
+    "hhemt.experiment_definition:_fetch_sdist_chunks",
+    "hhemt.experiments:TRITON_SWMM_experiment._fetch_deposit_files",
+    "hhemt.experiments:TRITON_SWMM_experiment._download_hydroshare_bag",
+    "hhemt.experiments:TRITON_SWMM_experiment._fetch_single_hydroshare_zip",
+    "hhemt.experiments:TRITON_SWMM_experiment._fetch_file_by_url",
+    "hhemt.experiments:TRITON_SWMM_experiment._connect_to_hydroshare",
+    "hhemt.globus_transfer:GlobusTransferManager.transfer",
+    "hhemt.globus_transfer:GlobusTransferManager.wait",
+    "hhemt.globus_transfer:GlobusTransferManager._get_authenticated_client",
+    "hhemt.invalidating_fixes_skew:fetch_remote_registry",
+    "hhemt.publishing:_ZenodoTarget.publish",
+    "hhemt.publishing:_ZenodoTarget._backfill_software_edge",
+    "hhemt.publishing:_HydroShareTarget.publish",
+    "hhemt.retrieval.descriptors:read_json",
+    "hhemt.retrieval.descriptors:download",
+    "hhemt.retrieval.descriptors.noaa_crm:fetch",
+]
+project_roots = ["src/hhemt", "tests"]
+registry = "tests/contracts.toml"
+record = "tests/admission_record.json"
+launchers = ["scripts/ci/run_isolated_nodes.py"]
+# The launches a declared sink may not start without the relaxing token (DR-19). Executable base names: the compilers
+# and build tools, the MPI and scheduler launchers, the container runtimes, Snakemake, and the solver executables the
+# run launchers start. The solver names are the ones the adapters declare and the SWMM compile step looks for; list them
+# again with
+#     grep -rn "in_sif_executable=" src/hhemt/adapters; grep -n "for exe_name in" src/hhemt/system.py
+launch_executables = [
+    "cmake", "make", "ninja", "gcc", "g++", "cc", "c++", "gfortran", "mpicc", "mpicxx", "mpic++",
+    "mpirun", "mpiexec", "srun", "sbatch", "salloc",
+    "apptainer", "singularity",
+    "snakemake",
+    "swmm5", "runswmm", "triton.exe", "triton_only.exe",
+]
+launch_modules = ["snakemake"]
+
+[tool.pytest-admission.relax]
+env = "HHEMT_COMPILE_VENUE"
+values = ["toolchain"]
+
+[[tool.pytest-admission.jobs]]
+name = "D"
+sources = [
+    { workflow = ".github/workflows/test.yml", job = "shard" },
+    { workflow = ".github/workflows/test.yml", job = "isolated-nodes" },
+]
+
+[[tool.pytest-admission.jobs]]
+name = "H"
+sources = [{ workflow = ".github/workflows/compile-tests.yml", job = "compile-synth-render-gate" }]
+
+[[tool.pytest-admission.jobs]]
+name = "nonrequired"
+sources = [{ workflow = ".github/workflows/memory-budget.yml", job = "memory-budget" }]
+
+[[tool.pytest-admission.simulation_lists]]
+path = "tests/simulation_list.txt"
+format = "lines"
+
+[[tool.pytest-admission.hand_kept_lists]]
+path = "tests/isolated_nodes.toml"
+format = "toml"
+field = "node.id"
+
+[[tool.pytest-admission.hand_kept_lists]]
+path = "tests/test_override_isolated_allowlist.py"
+format = "python"
+field = "OVERRIDE_ISOLATED_NODE_IDS"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # `docs` is absent from this list on purpose. pytest matches these patterns against a
@@ -289,6 +380,7 @@ markers = [
     "globus_e2e: end-to-end Globus transfer tests; require activated endpoints and HHEMT_GLOBUS_E2E=1",
     "publish_e2e: end-to-end publish (HydroShare/Zenodo) tests; require credentials and HHEMT_PUBLISH_E2E=1",
     "requires_snakemake_subprocess: deselected by Gate A. Measured NOT to spawn in 36 of the 107 tests this marker removes from Gate A; population under re-derivation. Rationale: incompatible with pytest-xdist nested parallelism, never wired.",
+    "rivanna_only: reaches a solver-execution callable (`analysis.run()`, `TRITONSWMM_run`), so no laptop session runs it. tests/conftest.py skips it unless HHEMT_COMPILE_VENUE is `toolchain`; the CI isolated-nodes job and the Rivanna whole-suite runs set that value.",
     "compile_tier: DERIVED at collection from the fixture closure (tests/conftest.py) for any test holding `tritonswmm_cpu_compiled`; hand-applied ONLY where a body compiles directly. Deselected by Gate A, required by Gate B.",
     "docs: compares a published page with the code it describes and runs no solver. tests/docs/conftest.py adds it to every test under tests/docs/.",
     "shared_runs_root: DERIVED at collection (tests/conftest.py), hand-applied only where the derivation cannot see the fixture (tests/test_synth_coupling_flux.py fetches its compiled fixture with request.getfixturevalue). The test builds or reads a tree under the shared slug runs root: a fixture in its closure, or its own body, calls a `retrieve_*` test-case builder before any runs-root override is set. The laptop tier keeps these tests off the pool's per-test override directory.",

@@ -42,7 +42,6 @@ from hhemt._filelock_compat import resolve_filelock
 from hhemt.cache import builder_provenance, finish_build, marker_state, warn_unsatisfied
 from hhemt.cache import keys as cache_keys
 from hhemt.workflow import _NON_INTERACTIVE_LOCK_CLEAR_ENV
-from tests.fixtures._compile_guard import arm_compile_guard
 from tests.fixtures.golden_trees import *  # noqa: F403 -- the golden-tree fixtures; the module's __all__ names them
 from tests.fixtures.test_case_builder import _TEST_RUNS_ROOT_OVERRIDE_ENV
 
@@ -124,12 +123,19 @@ _SESSION_START_OVERRIDE = pytest.StashKey[object]()
 def pytest_configure(config):
     """Record whether HHEMT_TEST_RUNS_ROOT_OVERRIDE was exported when this session (or xdist worker) started.
 
-    Also registers the CI shard plugin when `--ci-shard` or `--ci-shard-record` was given (see `_CiShardPlugin`)."""
+    Also registers the CI shard plugin when `--ci-shard` or `--ci-shard-record` was given (see `_CiShardPlugin`)
+    and the isolated-node selection when `--isolated-nodes` was given (see `_IsolatedNodesPlugin`)."""
     config.stash[_SESSION_START_OVERRIDE] = os.environ.get(_TEST_RUNS_ROOT_OVERRIDE_ENV, _RUNS_ROOT_OVERRIDE_UNSET)
     shard = config.getoption("--ci-shard", default=None)
     record = config.getoption("--ci-shard-record", default=None)
     if shard is not None or record is not None:
         config.pluginmanager.register(_CiShardPlugin(shard, record), "hhemt-ci-shard")
+    isolated = config.getoption("--isolated-nodes", default=None)
+    if isolated is not None:
+        config.pluginmanager.register(
+            _IsolatedNodesPlugin(isolated, config.getoption("--isolated-group", default=None)),
+            "hhemt-isolated-nodes",
+        )
 
 
 # CI SHARDING. The Actions `build` check runs the fast tier across a matrix of runners, each running every test file
@@ -161,10 +167,10 @@ def _ci_shard_residue(test_file: str, count: int) -> int:
 
 
 def pytest_addoption(parser):
-    """Register `--ci-shard K/N` and `--ci-shard-record FILE`.
+    """Register `--ci-shard K/N`, `--ci-shard-record FILE`, `--isolated-nodes MODE` and `--isolated-group NAME`.
 
     A bare `pytest` run does not see them, because this conftest loads before option parsing only when `tests` is a
-    path argument; test.yml passes it."""
+    path argument; test.yml and memory-budget.yml pass it."""
     group = parser.getgroup("hhemt-ci-shard", "CI sharding of the fast tier")
     group.addoption(
         "--ci-shard",
@@ -178,6 +184,21 @@ def pytest_addoption(parser):
         metavar="FILE",
         default=None,
         help="after collection, write the node id of every selected test to FILE, one per line",
+    )
+    isolated = parser.getgroup("hhemt-isolated-nodes", "selection around the isolated-node list")
+    isolated.addoption(
+        "--isolated-nodes",
+        metavar="MODE",
+        choices=("exclude", "only"),
+        default=None,
+        help="`exclude` deselects every item tests/isolated_nodes.toml lists; `only` keeps the items the "
+        "--isolated-group entries match",
+    )
+    isolated.addoption(
+        "--isolated-group",
+        metavar="NAME",
+        default=None,
+        help="the entry group `--isolated-nodes only` selects (`gating` or `nonrequired`)",
     )
 
 
@@ -226,6 +247,103 @@ class _CiShardPlugin:
         temporary = target.with_name(f"{target.name}.{os.getpid()}.tmp")
         temporary.write_text(lines, encoding="utf-8")
         os.replace(temporary, target)
+
+
+# ISOLATED NODES. A test that measures process memory or wall time, or that reruns have confirmed varying, cannot
+# share a pytest process with another test: the tracemalloc peak it asserts on moves with whichever test ran just
+# before it on the same xdist worker, and a wall-clock bound it asserts on competes with that test's work. DR-7 keeps
+# the list of such tests in tests/isolated_nodes.toml, and scripts/ci/run_isolated_nodes.py runs each listed node in a
+# pytest process of its own. These two options are the collection-side half:
+#
+#   --isolated-nodes exclude                deselects every item an entry matches. test.yml's shard step and the
+#                                           fan-in's unsharded collection pass it in place of their four hand-written
+#                                           `--deselect` lines, so the two selections remain the same population and
+#                                           neither can name a node the list does not.
+#   --isolated-nodes only --isolated-group G keeps only the items the entries of group G match. test.yml's
+#                                           `isolated-nodes` job passes G=gating; memory-budget.yml passes
+#                                           G=nonrequired.
+#
+# The ids are the LIST's, never a workflow's: a workflow that spelled a listed node id would drift from the list, and
+# AC-2.1 asserts that neither workflow does. An entry may name a file (every item under it matches) or a function (the
+# function and each of its parametrised items match).
+#
+# A fourth reason, `launch` (DR-20), lists a test that starts a Snakemake subprocess: pytest-admission refuses that
+# launch in any session without the relaxing token, so the test runs only in the `isolated-nodes` job (token
+# `toolchain`) and on Rivanna, never in D's shards.
+_ISOLATED_NODES_FILE = Path(__file__).with_name("isolated_nodes.toml")
+_ISOLATED_NODE_GROUPS = ("gating", "nonrequired")
+_ISOLATED_NODE_REASONS = ("memory", "time", "varies", "launch")
+
+# RIVANNA-ONLY TESTS (DR-23). A test that reaches a solver-execution callable (`analysis.run()`, `TRITONSWMM_run`) does
+# not run on a laptop. It carries `rivanna_only`, and this module skips it unless the session's `HHEMT_COMPILE_VENUE`
+# is the value pytest-admission's `[tool.pytest-admission.relax]` table permits, which only the compile and Rivanna
+# venues and the CI `isolated-nodes` job set. The skip is given a condition, which pytest-admission's skip arm admits.
+_VENUE_ENV = "HHEMT_COMPILE_VENUE"
+_RIVANNA_VENUE = "toolchain"
+
+
+def _load_isolated_nodes() -> list[dict[str, str]]:
+    """The `[[node]]` tables of tests/isolated_nodes.toml, validated where they are read.
+
+    A malformed entry is a usage error rather than a silently weaker selection: an entry with no `id` selects
+    nothing, a `varies` entry with no `evidence` records no rerun to re-check, and a group outside the two CI jobs
+    would be run by no job at all."""
+    import tomllib
+
+    if not _ISOLATED_NODES_FILE.is_file():
+        raise pytest.UsageError(f"--isolated-nodes reads its list from {_ISOLATED_NODES_FILE}, which is missing")
+    data = tomllib.loads(_ISOLATED_NODES_FILE.read_text(encoding="utf-8"))
+    entries = data.get("node", [])
+    if not isinstance(entries, list):
+        raise pytest.UsageError(f"{_ISOLATED_NODES_FILE}: `node` must be an array of tables")
+    for position, entry in enumerate(entries, start=1):
+        if not isinstance(entry, dict) or not isinstance(entry.get("id"), str) or not entry["id"]:
+            raise pytest.UsageError(f"{_ISOLATED_NODES_FILE}: entry {position} has no `id` string")
+        if entry.get("group") not in _ISOLATED_NODE_GROUPS:
+            raise pytest.UsageError(
+                f"{_ISOLATED_NODES_FILE}: entry {position} ({entry['id']}) has group {entry.get('group')!r}, "
+                f"not one of {_ISOLATED_NODE_GROUPS}"
+            )
+        if entry.get("reason") not in _ISOLATED_NODE_REASONS:
+            raise pytest.UsageError(
+                f"{_ISOLATED_NODES_FILE}: entry {position} ({entry['id']}) has reason {entry.get('reason')!r}, "
+                f"not one of {_ISOLATED_NODE_REASONS}"
+            )
+        if entry["reason"] == "varies" and not entry.get("evidence"):
+            raise pytest.UsageError(
+                f"{_ISOLATED_NODES_FILE}: entry {position} ({entry['id']}) is `varies` with no `evidence`"
+            )
+    return entries
+
+
+def _isolated_entry_matches(entry: str, nodeid: str) -> bool:
+    """Whether an entry id matches `nodeid`; a function-level entry takes its parametrised items with it."""
+    return nodeid == entry or nodeid.startswith(entry + "::") or nodeid.startswith(entry + "[")
+
+
+class _IsolatedNodesPlugin:
+    """Deselect around tests/isolated_nodes.toml, for `--isolated-nodes {exclude,only}`."""
+
+    def __init__(self, mode: str, group: str | None):
+        if mode == "only" and group is None:
+            raise pytest.UsageError("--isolated-nodes only needs --isolated-group {gating|nonrequired}")
+        self._mode = mode
+        self._group = group
+        self._entries = _load_isolated_nodes()
+        if mode == "only" and not any(entry["group"] == group for entry in self._entries):
+            raise pytest.UsageError(f"--isolated-group {group!r} names no entry of {_ISOLATED_NODES_FILE}")
+
+    @pytest.hookimpl(tryfirst=True)
+    def pytest_collection_modifyitems(self, config, items):
+        """Drop every item the mode excludes: every listed item, or every unlisted or wrongly grouped item."""
+        selected = [entry["id"] for entry in self._entries if self._mode == "exclude" or entry["group"] == self._group]
+        kept, dropped = [], []
+        for item in items:
+            matches = any(_isolated_entry_matches(entry, item.nodeid) for entry in selected)
+            (dropped if matches == (self._mode == "exclude") else kept).append(item)
+        if dropped:
+            config.hook.pytest_deselected(items=dropped)
+            items[:] = kept
 
 
 @pytest.fixture(scope="session")
@@ -295,9 +413,6 @@ def pytest_runtest_teardown(item, nextitem):
                 f"session-scoped setters wrap construction in _runs_root_override_env (tests/conftest.py).",
                 pytrace=False,
             )
-
-
-_COMPILE_GUARD_ENV = "HHEMT_FORBID_COMPILE"
 
 
 def _parametrized_fixture_reaches_compile(item, cache: dict[str, bool]) -> bool:
@@ -639,10 +754,18 @@ def pytest_collection_modifyitems(config, items):
     named. `tryfirst=True` is what makes this run before pytest's own `-m` filter by
     CONTRACT rather than by conftest registration order.
 
-    This hook does not decide whether the compile guard is armed: the repo-root
-    conftest.py arms it by default. Here it is only force-armed, when
-    HHEMT_FORBID_COMPILE=1 (see the comment below).
+    Sink refusal is installed by pytest-admission at pytest_configure, independently
+    of this marker derivation and of the selected tier.
     """
+    venue = os.environ.get(_VENUE_ENV)
+    for item in items:
+        if item.get_closest_marker("rivanna_only") is not None:
+            item.add_marker(
+                pytest.mark.skipif(
+                    venue != _RIVANNA_VENUE,
+                    reason=f"rivanna_only: runs only where {_VENUE_ENV}={_RIVANNA_VENUE} (CI isolated-nodes, Rivanna)",
+                )
+            )
     closure_reaches_compile: dict[str, bool] = {}
     for item in items:
         if "tritonswmm_cpu_compiled" in item.fixturenames or _parametrized_fixture_reaches_compile(
@@ -681,12 +804,6 @@ def pytest_collection_modifyitems(config, items):
             # rendered fixture) has its builds serialised by the fixtures' own mechanisms and `names` is empty; one
             # that names a covered session fixture itself reads the tree in place and is grouped with it.
             item.add_marker(pytest.mark.xdist_group(_group_of_item(names, group_of)))
-    # ARMING now defaults ON and lives in the REPO-ROOT conftest (see there for why).
-    # HHEMT_FORBID_COMPILE is retained as an explicit force-arm so every existing
-    # invocation keeps its behaviour; it is now redundant with the default, not
-    # load-bearing. HHEMT_COMPILE_VENUE is what RELAXES.
-    if os.environ.get(_COMPILE_GUARD_ENV) == "1":
-        arm_compile_guard()
 
 
 def pytest_report_header(config):

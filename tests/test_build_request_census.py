@@ -9,7 +9,7 @@ omission, so this module does.
 How it decides, in seven rules.
 
 1. Collection, not execution. A child pytest process collects the whole ``tests/`` tree with
-   ``HHEMT_FORBID_COMPILE=1`` and runs nothing, so no fixture is set up and nothing compiles. The
+   no permitted compile venue and runs nothing, so no fixture is set up and nothing compiles. The
    child starts without ``PYTEST_ADDOPTS`` and with no ``-m``, ``-k`` or ``--deselect``, and the
    test fails if it reports any deselected item: a deselection narrows the items the child
    records. For each collected item the child reads the function OBJECT (a class method
@@ -94,6 +94,8 @@ from types import SimpleNamespace
 import pytest
 
 from tests.fixtures.golden_trees import __all__ as _GOLDEN_FIXTURE_NAMES
+
+pytestmark = pytest.mark.contract("build-request-census")
 
 _TESTS_DIR = Path(__file__).resolve().parent
 _REPO_ROOT = _TESTS_DIR.parent
@@ -1177,7 +1179,7 @@ def _collect_in_child(out_path: Path) -> dict:
         for key, value in os.environ.items()
         if key not in ("PYTEST_ADDOPTS", "PYTEST_CURRENT_TEST") and not key.startswith("PYTEST_XDIST")
     }
-    env["HHEMT_FORBID_COMPILE"] = "1"
+    env.pop("HHEMT_COMPILE_VENUE", None)
     proc = subprocess.run(
         [sys.executable, "-c", _CHILD_SNIPPET, str(out_path)],
         cwd=_REPO_ROOT,

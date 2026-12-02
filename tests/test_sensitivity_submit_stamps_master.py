@@ -14,6 +14,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from hhemt.version_migration import LAYOUT_VERSION
 
 VERSION_FILE = "_version.json"
@@ -27,6 +29,8 @@ def _stamped_version(analysis_dir: Path) -> int | None:
     return json.loads(path.read_text()).get("layout_version")
 
 
+@pytest.mark.contract("sensitivity-submit-stamp")
+@pytest.mark.requires_snakemake_subprocess
 def test_direct_sensitivity_submit_stamps_the_master(synth_sensitivity_analysis):
     """Property: a direct submit on the sensitivity facade leaves `_version.json` at the current
     layout version in the master's analysis directory.

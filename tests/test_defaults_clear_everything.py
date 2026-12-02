@@ -346,6 +346,9 @@ def _pin_clean_build(monkeypatch):
     monkeypatch.setattr(prov, "store_build_mismatch", lambda store, stamp: None)
 
 
+@pytest.mark.contract("defaults-clear-everything")
+@pytest.mark.requires_snakemake_subprocess
+@pytest.mark.rivanna_only
 def test_df_status_reads_a_cleared_performance_summary_of_a_kept_directory(golden_extractor, _pin_clean_build):
     """Property: with consolidation on and `clear_raw` none, the consolidation clears the per-scenario summaries and
     keeps the scenario directories, and `df_status` still returns a row per event with its performance cells read

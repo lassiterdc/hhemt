@@ -1,0 +1,146 @@
+# Standing procedure (DR-8): differing outcomes in one determinism-rerun dispatch at
+# one commit with identical inputs confirm a varying node. Triage the red compare
+# job by landing its printed [[node]] entry through the ordinary gates:
+# group = "nonrequired", reason = "varies", evidence = the dispatch run URL.
+# D excludes the entry through --isolated-nodes exclude; memory-budget.yml keeps
+# running it in its own process. Admission still counts that job's source.
+# This moves, never deletes, the test; repair or deletion remains with its owner.
+#
+# Reason `launch` (DR-20): the test starts a Snakemake subprocess, so it runs only in a session that relaxes the
+# pytest-admission refusal (HHEMT_COMPILE_VENUE=toolchain): the isolated-nodes job, and Rivanna. A test that D
+# refuses with `refused launch` is listed the same way or rewritten to double the launch; it is never relaxed in D.
+
+[[node]]
+id = "tests/test_consolidation_linear_work_review.py::test_resident_memory_of_the_verification_grows_with_the_span_and_not_with_the_slice"
+group = "nonrequired"
+reason = "memory"
+
+[[node]]
+id = "tests/test_experiment_consolidation_memory.py::test_copying_a_series_group_holds_a_fraction_of_one_events_slice_and_copies_every_value"
+group = "gating"
+reason = "memory"
+
+[[node]]
+id = "tests/test_experiment_consolidation_memory.py::test_the_copy_peak_does_not_grow_when_the_slice_grows_at_a_fixed_span"
+group = "gating"
+reason = "memory"
+
+[[node]]
+id = "tests/test_experiment_consolidation_memory_review.py::test_the_peak_of_copying_n_members_one_after_another_does_not_grow_with_n"
+group = "nonrequired"
+reason = "memory"
+
+[[node]]
+id = "tests/test_experiment_consolidation_memory_review.py::test_building_the_master_tree_for_moved_members_holds_summaries_and_never_the_series"
+group = "nonrequired"
+reason = "memory"
+
+[[node]]
+id = "tests/test_review_1j3_memory_budget_review.py::test_the_member_count_test_passes_on_the_correct_verification"
+group = "nonrequired"
+reason = "memory"
+
+[[node]]
+id = "tests/test_review_1j3_memory_budget_review.py::test_the_member_count_test_fails_on_a_verification_that_holds_more_than_one_span"
+group = "nonrequired"
+reason = "memory"
+
+[[node]]
+id = "tests/test_review_1j3_memory_budget_review.py::test_the_span_growth_bound_of_the_linear_work_test_fails_on_a_verification_holding_two_spans"
+group = "nonrequired"
+reason = "memory"
+
+[[node]]
+id = "tests/test_review_1j3_memory_budget_review.py::test_what_the_verification_leaves_live_after_a_member_is_below_one_megabyte"
+group = "nonrequired"
+reason = "memory"
+
+[[node]]
+id = "tests/test_synth_00_write_raster.py::test_write_raster_peak_rss_under_250mb"
+group = "gating"
+reason = "memory"
+
+[[node]]
+id = "tests/test_synth_08_summary_numerical_parity.py::test_peak_rss_under_4gb_on_synth_dem"
+group = "gating"
+reason = "memory"
+
+[[node]]
+id = "tests/test_bundle_producer_path_token_review.py::test_a_member_with_many_path_starts_and_no_login_segment_is_rewritten_in_bounded_time"
+group = "gating"
+reason = "time"
+
+[[node]]
+id = "tests/test_check_anonymization_patterns.py::test_email_class_is_linear_on_a_long_run"
+group = "gating"
+reason = "time"
+
+[[node]]
+id = "tests/test_hydroshare_roundtrip_light_e2e.py::test_a_staged_zip_round_trips_through_the_hydroshare_fetch_in_under_two_minutes"
+group = "gating"
+reason = "time"
+
+[[node]]
+id = "tests/test_zenodo_roundtrip_light_e2e.py::test_a_deposited_zip_round_trips_through_the_zenodo_fetch_by_doi"
+group = "gating"
+reason = "time"
+
+[[node]]
+id = "tests/test_defaults_clear_everything.py::test_df_status_reads_a_cleared_performance_summary_of_a_kept_directory"
+group = "gating"
+reason = "launch"
+
+[[node]]
+id = "tests/test_golden_conformance.py::test_a_mutation_in_each_layer_is_rejected"
+group = "gating"
+reason = "launch"
+
+[[node]]
+id = "tests/test_golden_conformance.py::test_a_run_flag_older_than_its_input_plans_that_scenarios_downstream_jobs"
+group = "gating"
+reason = "launch"
+
+[[node]]
+id = "tests/test_golden_conformance.py::test_fresh_multisim_extraction_plans_report_stage_jobs_only"
+group = "gating"
+reason = "launch"
+
+[[node]]
+id = "tests/test_golden_conformance.py::test_fresh_sensitivity_extraction_plans_report_stage_jobs_only"
+group = "gating"
+reason = "launch"
+
+[[node]]
+id = "tests/test_golden_conformance.py::test_multisim_golden_constructs_and_validates"
+group = "gating"
+reason = "launch"
+
+[[node]]
+id = "tests/test_golden_conformance.py::test_sensitivity_golden_constructs_and_validates"
+group = "gating"
+reason = "launch"
+
+[[node]]
+id = "tests/test_golden_conformance.py::test_the_unmutated_golden_passes_every_mutation_check"
+group = "gating"
+reason = "launch"
+
+[[node]]
+id = "tests/test_review_1e10_removed_scenario_status.py::test_the_kept_geometry_of_a_removed_event_is_the_conduit_bearing_file_the_live_scenario_holds"
+group = "gating"
+reason = "launch"
+
+[[node]]
+id = "tests/test_sensitivity_submit_stamps_master.py::test_direct_sensitivity_submit_stamps_the_master"
+group = "gating"
+reason = "launch"
+
+[[node]]
+id = "tests/test_synth_delete.py::test_delete_override_in_flight_bypasses_guard"
+group = "gating"
+reason = "launch"
+
+[[node]]
+id = "tests/test_synth_delete.py::test_delete_removes_analysis_dir"
+group = "gating"
+reason = "launch"
