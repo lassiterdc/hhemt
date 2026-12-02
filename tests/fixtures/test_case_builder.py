@@ -653,7 +653,11 @@ class retrieve_synth_TRITON_SWMM_test_case:
         system_cfg = {
             "system_directory": str(self.system_directory),
             "watershed_gis_polygon": str(self.artifacts.watershed),
-            "surface_preparation": surface_stanza(self.artifacts.dem, horizontal_epsg=int(params.epsg)),
+            "surface_preparation": surface_stanza(
+                self.artifacts.dem,
+                horizontal_epsg=int(params.epsg),
+                roughness_unsupported=None if kwargs["toggle_use_constant_mannings"] else {"method": "refuse"},
+            ),
             "SWMM_model": str(self.artifacts.swmm_model),
             "TRITONSWMM_software_directory": str(self._software_root / "triton"),
             # SINGLE-SOURCED with the provisioner. A literal here and a different literal

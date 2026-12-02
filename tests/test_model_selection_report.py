@@ -113,7 +113,7 @@ def _analysis(tmp_path):
                 ds = xr.Dataset(
                     {
                         name: (("event_iloc", "link"), [[1.0]])
-                        for name in ("max_flow_cms", "max_full_flow_ratio", "max_full_depth_ratio")
+                        for name in ("max_flow", "max_full_flow_ratio", "max_full_depth_ratio")
                     },
                     coords={"event_iloc": [0], "link": ["C1"]},
                 )

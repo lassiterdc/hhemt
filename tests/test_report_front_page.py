@@ -168,7 +168,10 @@ def _master_builder(cls, counting_fails: bool, n_events_per_member: int = 2):
         process_in_sim_rule=False,
         analysis_id="a",
     )
-    builder.sensitivity_analysis = SimpleNamespace(members=members, _materialize_target_yamls=lambda: None)
+    class_table = SimpleNamespace(write=lambda directory: None, head_keys=lambda member_id: ("tritonswmm",))
+    builder.sensitivity_analysis = SimpleNamespace(
+        members=members, class_table=class_table, _materialize_target_yamls=lambda: None
+    )
     builder.experiment = SimpleNamespace(
         analysis_paths=SimpleNamespace(analysis_dir=Path("."), analysis_log_directory=Path(".")),
         analysis_config_yaml=Path("a.yaml"),

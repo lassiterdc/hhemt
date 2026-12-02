@@ -16,7 +16,7 @@ import re
 
 import pytest
 
-from hhemt.bundle import BUNDLE_MANIFEST_FILENAME, BUNDLE_SCHEMA_VERSION, Bundle
+from hhemt.bundle import ADAPTER_LIST_LAYOUT_FLOOR, BUNDLE_MANIFEST_FILENAME, BUNDLE_SCHEMA_VERSION, Bundle
 
 # Plan-phase names in any spelling, and short ids made of a letter or acronym and a
 # number, the form a requirement or decision id takes. Matched after the bundle's own
@@ -41,7 +41,7 @@ def _message(tmp_path, manifest, exc_type):
             {}, ValueError, (r"bundle_schema_version", r"bundle_root_invariants"), id="missing-schema-version"
         ),
         pytest.param(
-            {"bundle_schema_version": BUNDLE_SCHEMA_VERSION},
+            {"bundle_schema_version": BUNDLE_SCHEMA_VERSION, "layout_version": ADAPTER_LIST_LAYOUT_FLOOR},
             FileNotFoundError,
             (r"cfg_analysis\.yaml", r"\breport\b", r"analysis[ _]config"),
             id="missing-analysis-config",

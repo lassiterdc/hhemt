@@ -1,0 +1,10 @@
+source: src/hhemt/report_renderers/model_selection.py
+entries:
+- rule: retired_word
+  string: compute_config
+  status: permitted
+  reason: dictionary key that carries the compute-configuration text from the head identity to the selection tooltip; the page prints the text under its own label and never the key
+- rule: retired_word
+  string: sa_id
+  status: permitted
+  reason: 'dictionary key of the performance rows `_collect_rows` returns (a stored layout name, so renaming it is a layout migration); not printed: the page prints the key''s value under the column header "Member"'

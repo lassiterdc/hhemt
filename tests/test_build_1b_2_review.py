@@ -8,7 +8,6 @@ The base gated these fields on a model switch and left every other path set. ``t
 from __future__ import annotations
 
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -56,8 +55,9 @@ BASE_UNGATED_MODEL_FIELDS = ("triton_swmm_cfg", "sim_tritonswmm_executable")
 
 class _System:
     def __init__(self, *, triton: bool, tritonswmm: bool, swmm: bool) -> None:
-        self.cfg_system = SimpleNamespace(
-            toggle_triton_model=triton, toggle_tritonswmm_model=tritonswmm, toggle_swmm_model=swmm
+        # The selection is the analysis's adapter list, which the analysis hands the system (ADR-4).
+        self.enabled_adapter_keys = tuple(
+            key for key, on in (("triton", triton), ("tritonswmm", tritonswmm), ("swmm", swmm)) if on
         )
         self.swmm_probes = 0
         self._swmm = swmm

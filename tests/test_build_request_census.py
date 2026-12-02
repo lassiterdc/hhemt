@@ -478,6 +478,30 @@ _EXCUSES: tuple[_Excuse, ...] = (
             "tests/test_summary_store_clearing.py::test_the_master_keeps_cleared_member_slices_on_a_rebuild_and_the_branch_read_follows_the_moved_member",
         ),
     ),
+    _Excuse(
+        _REFUSES,
+        "tests/test_license_gate.py",
+        "# No workflow builder or scenario state: refusal must precede reads of either.",
+        ("tests/test_license_gate.py::test_run_refuses_same_configuration_before_side_effects",),
+    ),
+    _Excuse(
+        _STUBBED,
+        "tests/test_retrieval_prefetch.py",
+        "_refuse_undefined_inflow_nodes=stop,",
+        ("tests/test_retrieval_prefetch.py::test_run_entry_prefetches_each_system_before_any_other_entry_check",),
+    ),
+    _Excuse(
+        _STUBBED,
+        "tests/test_runoff_source.py",
+        'run_swmm_hydro_model=lambda **kwargs: calls.append(("run_swmm_hydro_model", kwargs)),',
+        (
+            "tests/test_runoff_source.py::test_the_swmm_source_drives_the_base_steps_in_the_base_order",
+            "tests/test_runoff_source.py::test_a_different_runoff_source_drives_a_2d_run_through_the_one_interface",
+            "tests/test_runoff_source.py::test_no_runoff_source_runs_when_the_hydrology_switch_is_off",
+            "tests/test_runoff_source.py::test_the_stage_runs_its_source_once_per_call[False]",
+            "tests/test_runoff_source.py::test_the_stage_runs_its_source_once_per_call[True]",
+        ),
+    ),
 )
 
 

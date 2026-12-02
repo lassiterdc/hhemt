@@ -35,7 +35,7 @@ class CRSConfig(cfgBaseModel):
         ...,
         description=(
             "EPSG code for the vertical CRS or datum of the system's elevations, for example 5703 for NAVD88 "
-            "height in m. Required: the sources' vertical references are reconciled to it, and it drives "
+            "height in m. The sources' vertical references are reconciled to this code. The code drives "
             "elevation, WSE, and depth colorbar labels in renderers and CF-1.13 vertical_datum stamping on "
             "consolidated outputs."
         ),
@@ -87,7 +87,8 @@ class system_config(cfgBaseModel):
         default_factory=dict,
         description=(
             "Solver terms explicitly accepted, keyed by adapter key with the reviewed terms_version as value. "
-            "Only programs whose declaration requires acceptance consult this record; not legal advice."
+            "Only programs whose declaration requires acceptance consult this record. "
+            "The record is not legal advice."
         ),
     )
 
@@ -105,17 +106,19 @@ class system_config(cfgBaseModel):
     surface_preparation: SurfacePreparation = Field(
         ...,
         description=(
-            "How the terrain the solvers load is prepared: `sources` in precedence order (each a local `path` "
-            "or a retrieval `descriptor`, with its horizontal and vertical EPSG), `missing_values` (a method "
-            "for each of the three causes: inside_source, between_sources, outside_sources), `outside_watershed` "
-            "(`bathtub` with a `wall_elevation`, or `open`), and optional `footprints`. The sources are merged "
-            "on the finest source's native grid and aggregated once onto the target grid."
+            "Sets how the terrain of the solvers is prepared. `sources` lists the inputs in precedence order. "
+            "Each source is a local `path` or a retrieval `descriptor`, and each carries a horizontal and a "
+            "vertical EPSG. `missing_values` sets a method for each of 3 causes. The causes are "
+            "`inside_source`, `between_sources`, and `outside_sources`. `outside_watershed` is `bathtub` "
+            "with a `wall_elevation`, or `open`. "
+            "`footprints` is optional. The sources are merged on the finest source's native grid and "
+            "aggregated once onto the target grid."
         ),
     )
     landuse_class_mannings_overrides: dict[int, float] | None = Field(
         None,
         description="Manning's n for individual land cover classes, keyed by class id. An override wins over "
-        "the lookup table, and it supplies a class the table lacks. A class present in the land cover raster "
+        "the lookup table and supplies a class the table lacks. A class present in the land cover raster "
         "and absent from both is refused.",
         json_schema_extra=field_meta(applies_when=[when("toggle_use_constant_mannings", False)]),
     )
@@ -362,7 +365,7 @@ class system_config(cfgBaseModel):
         ...,
         description=(
             "Composite horizontal + vertical CRS for the modeled system. Both horizontal_epsg and "
-            "vertical_epsg are required; the surface sources' own references are reconciled to them. "
+            "vertical_epsg are required. The surface sources' own references are reconciled to them. "
             "See CRSConfig for full semantics."
         ),
     )

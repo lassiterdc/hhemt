@@ -59,7 +59,9 @@ def _dem(path: Path, *, nodata: float | None, low: float = 1.0) -> Path:
     return path
 
 
-def _tree(tmp_path: Path, crs: dict, *, dem: Path | None = None, name: str = "analysis") -> Path:
+def _tree(
+    tmp_path: Path, crs: dict, *, dem: Path | None = None, name: str = "analysis", extra: dict | None = None
+) -> Path:
     """A layout-35 analysis tree whose root system config and one generated target config carry ``DEM_fullres``."""
     root = tmp_path / name
     (root / "_generated").mkdir(parents=True)
@@ -67,7 +69,10 @@ def _tree(tmp_path: Path, crs: dict, *, dem: Path | None = None, name: str = "an
     dem = dem if dem is not None else _dem(tmp_path / f"{name}_dem.tif", nodata=-9999.0)
     for path in (root / "cfg_system.yaml", root / "_generated" / "target_0.yaml"):
         path.write_text(
-            yaml.safe_dump({"DEM_fullres": str(dem), "crs": dict(crs), "target_dem_resolution": 10.0}, sort_keys=False)
+            yaml.safe_dump(
+                {"DEM_fullres": str(dem), "crs": dict(crs), "target_dem_resolution": 10.0, **(extra or {})},
+                sort_keys=False,
+            )
         )
     return root
 
@@ -115,6 +120,25 @@ def test_the_vertical_code_is_kept_when_stated_and_written_only_when_absent(tmp_
             },
             "outside_watershed": {"treatment": "open"},
         }
+
+
+@pytest.mark.parametrize("config_name", ["cfg_system.yaml", "_generated/target_0.yaml"])
+def test_a_config_naming_a_land_cover_raster_gets_roughness_unsupported_refuse(tmp_path, config_name):
+    root = _tree(tmp_path, {"horizontal_epsg": 3857}, extra={"landuse_raster": str(tmp_path / "landuse.tif")})
+
+    _migrate(root)
+
+    stanza = yaml.safe_load((root / config_name).read_text())["surface_preparation"]
+    assert stanza["roughness_unsupported"] == {"method": "refuse"}
+
+
+def test_a_config_naming_no_land_cover_raster_gets_no_roughness_unsupported_field(tmp_path):
+    root = _tree(tmp_path, {"horizontal_epsg": 3857}, extra={"landuse_raster": None})
+
+    _migrate(root)
+
+    for path in (root / "cfg_system.yaml", root / "_generated" / "target_0.yaml"):
+        assert "roughness_unsupported" not in yaml.safe_load(path.read_text())["surface_preparation"]
 
 
 def test_a_nodata_less_dem_with_a_minimum_below_minus_100_is_refused_naming_the_file(tmp_path):

@@ -20,10 +20,7 @@ from tests.test_scenario_boundary_guards import _scenario_for_preparation
 def _prepared_to_the_end(tmp_path, monkeypatch, events: list[str]):
     """A scenario whose every collaborator records into ``events`` and whose preparation completes."""
     scen, _calls = _scenario_for_preparation(tmp_path, "FLOW_UNITS CMS")
-    cfg = scen._system.cfg_system
-    cfg.toggle_triton_model = True
-    cfg.toggle_tritonswmm_model = True
-    cfg.toggle_swmm_model = False
+    scen._system.enabled_adapter_keys = ("triton", "tritonswmm")
     scen._runoff_modeler = SimpleNamespace(
         write_swmm_rainfall_dat_files=lambda: None,
         write_swmm_waterlevel_dat_files=lambda: None,

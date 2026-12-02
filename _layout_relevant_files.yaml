@@ -5688,3 +5688,23 @@ non_breaking_allowlist:
     layout_signature: bb116c921100b2fa2b8d5c7a9112dc511044860651f718519c08b565625831ba
     justification: |-
       NON-BREAKING, chunk 3b.1: layout 35 already bumped in 30baa7ef (V0035 + fixtures v34/v35), and this commit only adds the tolerant module-level readers the cutover needs (system_adapter_keys / enabled_keys / model_enabled) beside the new field. No on-disk name, key, path or stamp moves: the field itself, its list and its migration are the bump commit's, and nothing here reads or writes a stored tree.
+  - path: src/hhemt/process_simulation.py
+    layout_signature: 376e17d235d21767fb589d416d3b88944fece4684d4e566ceab7ab9a63593933
+    justification: |-
+      NON-BREAKING, solver-agnostic-ensemble seam cutover (4ee0d63f) and the read_triton_grid_header import move: the module's per-model branches ask the adapter declarations (_writes_triton, _writes_swmm, _is_coupled and the stores _timeseries_attrs_by_model derives) in place of the literal names triton, tritonswmm and swmm, and read_triton_grid_header is imported from hhemt.adapters._triton_family. The three existing adapters declare the families, groups, variables and store attributes the literals named, so no stored path, file name, zarr group, variable, log field, schema or flag name changes and an old tree reads unchanged. Evidence for that last claim is the golden-regeneration test, which passes.
+  - path: src/hhemt/config/analysis.py
+    layout_signature: 1fb0cbb3f7bc4056851edb853c2bdb0f911918d16eb7536ab0ef8a5476bfd235
+    justification: |-
+      NON-BREAKING, chunks 2b.2 and 6a.1: adds two optional analysis input fields, footprint_treatment (default None) and prebuilt_model_directories (default empty), with their two pydantic helper models. An input-config schema change only: an analysis config written before the fields loads unchanged. No stored path, file name, zarr group, log field, schema or flag name changes, so no migration has anything to act on. Chunk 3b.1 then rewords field description text for the docs style rules and annotates footprint_treatment as the union of its three treatment models with the same kind discriminator, which changes no accepted value.
+  - path: src/hhemt/config/system.py
+    layout_signature: d5b71d66205066e1f9f232d2ce9c0764c5920a503f127239674507a7f82b8288
+    justification: |-
+      NON-BREAKING, chunk 3b.1: field description text only (vertical_epsg, solver_license_acceptance, surface_preparation, landuse_class_mannings_overrides, crs) reworded for the docs style rules. No field, default, validator, stored path, file name, zarr group, log field, schema or flag name changes.
+  - path: src/hhemt/sensitivity_analysis.py
+    layout_signature: d7948026e66c11b2db55e92180b09611f789b0ccd89afbbe22eab5d525c2e338
+    justification: |-
+      chunk 3b.1 restores the loud failure for a member present in neither members nor recorded_members and carries removed members' pairs from the persisted class table; no persisted layout, key or file name changes
+  - path: src/hhemt/version_migration/versions/V0036__surface_preparation_stanza.py
+    layout_signature: 38df1e01e005c8f37f222073b359fa8170943d79dc33df8da4c9ba9364297da1
+    justification: |-
+      chunk 6a.2 makes the unreleased V0036 write roughness_unsupported when a land cover raster is named; V0036 is not yet in a release, so no stored layout version changes

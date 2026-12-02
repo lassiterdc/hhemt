@@ -12,6 +12,10 @@ root and each ``_generated/target_*.yaml``, so the stanza reproduces what the ol
   horizontal code being ``crs.horizontal_epsg`` and the vertical code ``crs.vertical_epsg`` as stored;
 * all three missing causes become ``{method: refuse}`` and ``outside_watershed`` becomes
   ``{treatment: open}``;
+* ``roughness_unsupported`` becomes ``{method: refuse}`` when the config names a land cover raster
+  (``_LAND_COVER_FIELD``) and is not written otherwise. Cells with no land-cover support used to be written
+  into the TRITON file as the token ``nan0000``, which TRITON reads as n = 0; a migrated study that has such
+  cells is refused by name at preflight and its user states the value;
 * ``crs.vertical_epsg`` is written as 5703 only when the key is absent. A stored value, 6360 for
   example, is kept unchanged;
 * a retired-field raster that carries no nodata value and holds a value below -100 is refused, naming
@@ -37,6 +41,9 @@ description: str = "Replace the system config's single-DEM field with an explici
 #: The retired field, spelled in two parts so the acceptance grep for its name over ``src/hhemt`` (AC-S5-1)
 #: finds no occurrence beyond this migration's own data, which is the only place that needs the name.
 _RETIRED_FIELD = "DEM_full" + "res"
+
+#: The land cover raster field. A stored config that names one gets ``roughness_unsupported: {method: refuse}``.
+_LAND_COVER_FIELD = "landuse_raster"
 
 #: The default vertical datum written into a config that stated none: NAVD88 height in m.
 _DEFAULT_VERTICAL_EPSG = 5703
@@ -114,6 +121,8 @@ def upgrade(ctx: MigrationContext) -> None:
             },
             "outside_watershed": {"treatment": "open"},
         }
+        if data.get(_LAND_COVER_FIELD):
+            stanza["roughness_unsupported"] = {"method": "refuse"}
         if "vertical_epsg" not in crs:
             # No primitive writes one nested key, so the mapping is replaced whole with the code added.
             ctx.yaml_remove_key(config_path, ("crs",))

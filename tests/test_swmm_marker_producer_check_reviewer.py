@@ -45,6 +45,7 @@ import pytest
 
 from hhemt import run_simulation as rs
 from hhemt import swmm_markers as sm
+from hhemt.adapters.swmm import SWMMAdapter
 from hhemt.system import TRITONSWMM_system
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -510,7 +511,7 @@ def test_review_item4_the_chokepoint_is_a_single_function() -> None:
     wrapper_src = inspect.getsource(rs._warn_if_swmm_producer_drifted)
     assert "producer_check(" in wrapper_src
 
-    verdict_src = inspect.getsource(rs.TRITONSWMM_run.model_run_completed)
+    verdict_src = inspect.getsource(SWMMAdapter.judge_completion)
     # exactly one producer-check call site in the verdict function
     assert verdict_src.count("_warn_if_swmm_producer_drifted(") == 1
 
@@ -563,7 +564,7 @@ def test_review_container_arm_does_not_change_the_verdict() -> None:
     import inspect
     import re
 
-    src = inspect.getsource(rs.TRITONSWMM_run.model_run_completed)
+    src = inspect.getsource(SWMMAdapter.judge_completion)
     assert re.search(r"^\s*_warn_if_swmm_producer_drifted\(\)\s*$", src, re.MULTILINE), (
         "the producer check's result is bound somewhere; it must be a bare call so it cannot influence `success`."
     )
@@ -820,7 +821,7 @@ def test_review_fix_call_site_in_model_run_completed_is_unchanged() -> None:
     import inspect
     import re
 
-    src = inspect.getsource(rs.TRITONSWMM_run.model_run_completed)
+    src = inspect.getsource(SWMMAdapter.judge_completion)
     assert src.count("_warn_if_swmm_producer_drifted(") == 1
     assert re.search(r"^\s*_warn_if_swmm_producer_drifted\(\)\s*$", src, re.MULTILINE), (
         "the call is no longer a bare expression statement"

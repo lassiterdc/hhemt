@@ -15,10 +15,14 @@ def surface_stanza(
     horizontal_epsg: int = 3857,
     vertical_epsg: int = 5703,
     outside: str = "fill_after_aggregation",
+    roughness_unsupported: dict | None = None,
 ) -> dict:
-    """One-source stanza over ``dem`` whose cells outside the source take the legacy fill, or refuse."""
+    """One-source stanza over ``dem`` whose cells outside the source take the legacy fill, or refuse.
+
+    ``roughness_unsupported`` is written only when given: a system that configures a land cover raster must state it.
+    """
     outside_sources = {"method": "refuse"} if outside == "refuse" else {"method": outside, "value": -9999}
-    return {
+    stanza = {
         "sources": [
             {
                 "name": "dem",
@@ -34,6 +38,9 @@ def surface_stanza(
         },
         "outside_watershed": {"treatment": "open"},
     }
+    if roughness_unsupported is not None:
+        stanza["roughness_unsupported"] = roughness_unsupported
+    return stanza
 
 
 def stand_in_surface(dem):

@@ -170,7 +170,13 @@ def test_partition_caps_must_fire_control():
 
 
 def _analysis(**kw):
-    base = dict(hpc_ensemble_partition="p", n_omp_threads=2, mem_gb_per_cpu=2, run_mode="openmp")
+    base = dict(
+        hpc_ensemble_partition="p",
+        n_omp_threads=2,
+        mem_gb_per_cpu=2,
+        run_mode="openmp",
+        toggle_sensitivity_analysis=False,
+    )
     base.update(kw)
     return SimpleNamespace(**base)
 
@@ -738,6 +744,7 @@ def _depth_static(**kw):
 
 
 @pytest.mark.slow
+@pytest.mark.compile_tier
 def test_depth_render_reaches_its_clip_label_and_shared_range_reads(
     synthetic_multisim_completed_isolated, tmp_path, monkeypatch
 ):
@@ -767,6 +774,7 @@ def test_depth_render_reaches_its_clip_label_and_shared_range_reads(
 
 
 @pytest.mark.slow
+@pytest.mark.compile_tier
 def test_depth_render_independent_policy_drops_both_cross_event_ranges(
     synthetic_multisim_completed_isolated, tmp_path, monkeypatch
 ):
@@ -788,6 +796,7 @@ def test_depth_render_independent_policy_drops_both_cross_event_ranges(
 
 
 @pytest.mark.slow
+@pytest.mark.compile_tier
 def test_depth_render_quantile_strategy_takes_the_quantile_across_events_when_shared(
     synthetic_multisim_completed_isolated, tmp_path, monkeypatch
 ):
@@ -819,6 +828,7 @@ def test_depth_render_quantile_strategy_takes_the_quantile_across_events_when_sh
 
 
 @pytest.mark.slow
+@pytest.mark.compile_tier
 def test_depth_plotly_render_reaches_the_lower_clip(synthetic_multisim_completed_isolated, tmp_path, monkeypatch):
     """Property: the interactive depth figure builder applies the lower clip.
 
@@ -835,6 +845,7 @@ def test_depth_plotly_render_reaches_the_lower_clip(synthetic_multisim_completed
 
 
 @pytest.mark.slow
+@pytest.mark.compile_tier
 def test_conduit_render_reaches_its_label_and_quantile_reads(
     synthetic_multisim_completed_isolated, tmp_path, monkeypatch
 ):
@@ -864,6 +875,7 @@ def test_conduit_render_reaches_its_label_and_quantile_reads(
 
 
 @pytest.mark.slow
+@pytest.mark.compile_tier
 def test_system_overview_render_reaches_its_label(synthetic_multisim_completed_isolated, tmp_path, monkeypatch):
     """Property: a static system-overview render draws the label.
 
@@ -881,6 +893,7 @@ def test_system_overview_render_reaches_its_label(synthetic_multisim_completed_i
 
 
 @pytest.mark.slow
+@pytest.mark.compile_tier
 def test_benchmarking_static_render_reaches_the_label_and_both_encoding_reads(
     synthetic_sensitivity_completed_isolated, tmp_path, monkeypatch
 ):
@@ -912,6 +925,7 @@ def test_benchmarking_static_render_reaches_the_label_and_both_encoding_reads(
 
 
 @pytest.mark.slow
+@pytest.mark.compile_tier
 def test_benchmarking_plotly_render_reads_the_aggregation_at_the_scaling_series(
     synthetic_sensitivity_completed_isolated, tmp_path, monkeypatch
 ):

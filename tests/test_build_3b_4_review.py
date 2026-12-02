@@ -197,7 +197,7 @@ def test_a_head_is_compared_through_the_group_its_descriptor_declares(monkeypatc
 
     depth = {r["adapter"]: r for r in rows if r["quantity"] == "max_flood_depth"}
     assert depth["double"]["error"] == pytest.approx(2.0)
-    flow = [r for r in rows if r["adapter"] == "double" and r["quantity"] == "max_flow_cms"]
+    flow = [r for r in rows if r["adapter"] == "double" and r["quantity"] == "max_flow"]
     assert flow
     assert all(r["error"] is None and r["absence"] for r in flow), "an undeclared quantity must be absent"
 

@@ -572,7 +572,7 @@ def _fake_master(tmp_path: Path, *, with_view: bool = True):
         "member_3",
         master,
         df_sims=pd.DataFrame({"e": [0]}),
-        cfg_analysis=SimpleNamespace(weather_time_series_timestep_dimension_name="t"),
+        cfg_analysis=SimpleNamespace(weather_time_series_timestep_dimension_name="t", adapter_keys=["swmm"]),
         enabled_models=["swmm"],
         weather_indexer=lambda i: {"event_index": i},
         sim_run_reader=lambda i: sr.recorded_member_sim_run(master, "3", "member_3", "event_index.0"),
@@ -732,7 +732,7 @@ def _two_member_master(tmp_path: Path):
         analysis_paths=SimpleNamespace(
             analysis_dir=master / "members" / "member_4", simulation_directory=master / "members" / "member_4" / "sims"
         ),
-        cfg_analysis=SimpleNamespace(weather_time_series_timestep_dimension_name="t"),
+        cfg_analysis=SimpleNamespace(weather_time_series_timestep_dimension_name="t", adapter_keys=["swmm"]),
         _get_enabled_model_types=lambda: ["swmm"],
         _retrieve_weather_indexer_using_integer_index=lambda i: {"event_index": i},
         _retrieve_sim_runs=lambda i: run,

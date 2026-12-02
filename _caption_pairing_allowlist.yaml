@@ -1664,3 +1664,15 @@ unpaired_allowlist:
       rainfall and boundary-condition panels, which the diff leaves in place. No clause is falsified,
       weakened or left ambiguous, so the caption needs no edit. Digest recorded at the merged renderer
       content, so this exemption expires on the next change to the renderer.
+  - renderer: model_selection
+    caption: src/hhemt/report_templates/captions/model_selection.rst
+    renderer_sha256: 7212b3fe0cf5cd1dd39c5b9e5e21125a89e0217fba0d5293908fe7397cef56cb
+    justification_2026_12_02_chunk_3b1: >-
+      Re-read 2026-12-02 against this renderer's diff. The diff reads the link maximum flow under the name
+      max_flow, which layout 28 gave it, and wraps each plotly trace of the selection page in a provenance
+      block; no panel, label, unit or table column moves. The caption (read in full) states the compared
+      member and adapter, the resolved head, that shared runs are charged once, that missing declared
+      quantities are marked absent, the finer-grid raster comparison and the diamond marks, and it names
+      no variable, so no clause is falsified, weakened or left ambiguous and there is no caption edit to
+      make. Digest recorded after the last edit, so this exemption expires on the next change to the
+      renderer.

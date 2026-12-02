@@ -3,7 +3,7 @@ the third-party program which prints them still does.
 
 Item ``1b.3`` of the 2026-10-29 small-correctness fixes. Two producers, one helper:
 ``TRITONSWMM_system._compile_SWMM_locked`` emits the check into the generated
-``compile_swmm.sh`` for the native clone, and ``TRITONSWMM_run.model_run_completed`` calls it
+``compile_swmm.sh`` for the native clone, and ``SWMMAdapter.judge_completion`` calls it
 against the source tree a container image retains at ``/opt/swmm-src``.
 
 SCOPE, stated because it is a residual rather than an absence: nothing here asserts that the
@@ -31,6 +31,7 @@ import pytest
 
 from hhemt import run_simulation as rs
 from hhemt import swmm_markers as sm
+from hhemt.adapters.swmm import SWMMAdapter
 from hhemt.system import TRITONSWMM_system
 
 _SRC_ROOT = Path(__file__).resolve().parents[1] / "src" / "hhemt"
@@ -189,13 +190,13 @@ def test_the_container_warning_fires_once_per_root(tmp_path, caplog):
 
 
 def test_the_container_arm_is_wired_into_the_standalone_swmm_verdict():
-    """The check must sit in the ``swmm`` arm of the ONE verdict function, not elsewhere."""
+    """The check must sit in the standalone SWMM adapter's verdict, not elsewhere."""
     import inspect
 
-    src = inspect.getsource(rs.TRITONSWMM_run.model_run_completed)
+    src = inspect.getsource(SWMMAdapter.judge_completion)
     call_at = src.index("_warn_if_swmm_producer_drifted()")
-    # After the TRITON/TRITON-SWMM arm, i.e. inside the `else:  # swmm` branch.
-    assert call_at > src.index('success = "Simulation ends" in log_content')
+    # After the log is read, before the marker is tested.
+    assert call_at > src.index("log_content = log_file.read_text")
     assert call_at < src.index("SWMM_COMPLETION_MARKER in log_content")
 
 
