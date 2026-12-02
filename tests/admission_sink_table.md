@@ -81,6 +81,9 @@ The configuration pins pytest-admission 0.2.1, which reads the isolated-node tab
 | `src/hhemt/recompute.py::_sha_exists#1` | non-launching | Checks commit existence. |
 | `src/hhemt/recompute.py::_is_scope_pre_fix#1` | non-launching | Reads commit ancestry. |
 | `src/hhemt/report_renderers/cross_experiment_compatibility.py::_derive_version_from_sha#1` | non-launching | Derives version label from git. |
+| `src/hhemt/retrieval/descriptors/__init__.py::read_json#1` | `hhemt.retrieval.descriptors:read_json` | Reads a source catalog response over the network. |
+| `src/hhemt/retrieval/descriptors/__init__.py::download#1` | `hhemt.retrieval.descriptors:download` | Streams a source file over the network. |
+| `src/hhemt/retrieval/descriptors/noaa_crm.py::fetch#1` | `hhemt.retrieval.descriptors.noaa_crm:fetch` | Reads the NOAA coverage capabilities over the network. |
 | `src/hhemt/run_simulation.py::probe_slurm_planned_seconds#1` | non-launching | Reads scheduler planned time. |
 | `src/hhemt/run_simulation.py::probe_slurm_planned_seconds#2` | non-launching | Reads scheduler planned-time fallback. |
 | `src/hhemt/run_simulation.py::TRITONSWMM_run._create_subprocess_sim_run_launcher.launcher#1` | `hhemt.run_simulation:TRITONSWMM_run._create_subprocess_sim_run_launcher` | Returned closure starts simulation runner. |
@@ -108,6 +111,7 @@ The configuration pins pytest-admission 0.2.1, which reads the isolated-node tab
 | `src/hhemt/suite/_runner.py::warm#1` | `hhemt.suite._runner:warm` | Runs warm-up tests. |
 | `src/hhemt/suite/_runner.py::_sibling_resolution#1` | non-launching | Checks imported package location. |
 | `src/hhemt/suite/_runner.py::_run_pytest_child#1` | `hhemt.suite._runner:_run_pytest_child` | Runs test process. |
+| `src/hhemt/surface/ingest.py::prefetch_surface_inputs#1` | non-launching | Dispatches to the descriptor fetchers; their network reads are the retrieval sinks above. |
 | `src/hhemt/system.py::TRITONSWMM_system._download_tritonswmm_source._run_step#1` | `hhemt.system:TRITONSWMM_system._download_tritonswmm_source` | Fetches source through git. |
 | `src/hhemt/system.py::TRITONSWMM_system._verify_tritonswmm_pin._rev_parse#1` | non-launching | Resolves configured source pin. |
 | `src/hhemt/system.py::TRITONSWMM_system._capture_tritonswmm_provenance#1` | non-launching | Reads producing source commit. |
