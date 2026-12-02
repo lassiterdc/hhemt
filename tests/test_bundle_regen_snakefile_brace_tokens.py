@@ -29,6 +29,8 @@ import pytest
 
 from hhemt.workflow import RuleEmissionContext, RuleSpec, _emit_plot_rule
 
+pytestmark = pytest.mark.contract("bundle-regeneration-braces")
+
 _OUTPUT = "plots/x.png"
 
 # Built from fragments so the repository's anonymization guard, which refuses a literal
@@ -156,7 +158,7 @@ def _snakemake(tmp_path: Path, snakefile: Path, *extra: str) -> subprocess.Compl
         capture_output=True,
         text=True,
         check=False,
-        env={**os.environ, "HHEMT_FORBID_COMPILE": "1"},
+        env={key: value for key, value in os.environ.items() if key != "HHEMT_COMPILE_VENUE"},
     )
 
 

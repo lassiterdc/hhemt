@@ -16,6 +16,7 @@ from unittest.mock import patch
 
 import pytest
 
+from hhemt.adapters import registry
 from hhemt.config.hpc_system import hpc_system_config
 from hhemt.run_simulation import triton_launch_env
 from hhemt.triton_cfg import triton_cfg_settings
@@ -71,9 +72,7 @@ def test_prepare_simulation_command_with_no_hpc_config_exports_the_default_launc
             setattr(run._analysis.cfg_analysis, key, value)
         run._analysis.cfg_hpc_system = hpc
         with patch.object(run, "_analysis_level_model_logfile", return_value=Path("/fake/run.log")):
-            with patch.object(
-                run, "_retrieve_hotstart_file_for_incomplete_triton_or_tritonswmm_simulation", return_value=None
-            ):
+            with patch.object(registry.get("tritonswmm"), "retrieve_hotstart_cfg", return_value=None):
                 cmd, env, _logfile, _ = run.prepare_simulation_command(pickup_where_leftoff=False, verbose=False)
         envs[label] = {
             k: env[k] for k in ("MPICH_OFI_NIC_POLICY", "HSA_XNACK", "CUDA_MANAGED_FORCE_DEVICE_ALLOC") if k in env

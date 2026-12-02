@@ -32,7 +32,10 @@ def _analysis(tmp_path, units: dict, *, coupled=True):
         inp.parent.mkdir(parents=True)
         inp.write_text(f"[OPTIONS]\nFLOW_UNITS {unit}\n")
     return SimpleNamespace(
-        _system=SimpleNamespace(cfg_system=SimpleNamespace(toggle_tritonswmm_model=coupled)),
+        _system=SimpleNamespace(
+            cfg_system=SimpleNamespace(),
+            enabled_adapter_keys=("tritonswmm",) if coupled else (),
+        ),
         cfg_analysis=SimpleNamespace(toggle_sensitivity_analysis=False),
         analysis_paths=SimpleNamespace(simulation_directory=sim_dir),
         df_sims=pd.DataFrame(index=list(units)),

@@ -130,7 +130,7 @@ The EPA Storm Water Management Model for stormwater networks. hhemt compiles and
 
 ### coupled TRITON-SWMM
 
-The solver build where TRITON and SWMM exchange data during the simulation. `toggle_tritonswmm_model` enables the coupled build independently of the TRITON-only and SWMM-only models.
+The solver build where TRITON and SWMM exchange data during the simulation. The analysis config lists the `tritonswmm` adapter key to enable the coupled build, independently of the TRITON-only and SWMM-only models.
 
 ### DEM
 

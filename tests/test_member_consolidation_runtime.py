@@ -108,10 +108,11 @@ def _builder(tmp_path: Path, member_minutes: list[int | None], experiment_minute
 
     builder = object.__new__(SensitivityAnalysisWorkflowBuilder)
     builder.experiment = experiment
+    # The single-model contract reads the analysis's adapter list through the system (ADR-4): the
+    # stub states the one model this master runs, and the retired switch fields are gone.
     builder.system = SimpleNamespace(
-        cfg_system=system_config.model_construct(
-            toggle_triton_model=False, toggle_tritonswmm_model=True, toggle_swmm_model=False
-        )
+        enabled_adapter_keys=(_MODEL,),
+        cfg_system=system_config.model_construct(),
     )
     members = {str(i): _member(tmp_path, i, minutes) for i, minutes in enumerate(member_minutes)}
     builder.sensitivity_analysis = MagicMock()

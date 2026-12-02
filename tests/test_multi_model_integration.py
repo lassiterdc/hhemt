@@ -11,6 +11,7 @@ These tests verify that the toolkit can handle:
 import pytest
 
 import tests.utils_for_testing as tut
+from hhemt.config.analysis import model_enabled
 from hhemt.scenario import TRITONSWMM_scenario
 from tests.fixtures.test_case_catalog import Local_TestCases
 
@@ -113,10 +114,8 @@ class TestSWMMOnlyIntegration:
         system = swmm_only_case.system
         _ = system.analysis  # system.analysis is a property that RAISES when unset; the bind IS the check
 
-        # Verify toggles are set correctly
-        assert system.cfg_system.toggle_triton_model is False
-        assert system.cfg_system.toggle_tritonswmm_model is False
-        assert system.cfg_system.toggle_swmm_model is True
+        # The selection is the analysis's adapter list (ADR-4), carried by the system it built.
+        assert tuple(system.enabled_adapter_keys) == ("swmm",)
 
     def test_swmm_only_paths_created(self, swmm_only_case):
         """Test that SWMM-only creates correct paths."""
@@ -162,9 +161,7 @@ class TestAllModelsIntegration:
         """Test that all model toggles are enabled."""
         system = all_models_case.system
 
-        assert system.cfg_system.toggle_triton_model is True
-        assert system.cfg_system.toggle_tritonswmm_model is True
-        assert system.cfg_system.toggle_swmm_model is True
+        assert tuple(system.enabled_adapter_keys) == ("triton", "tritonswmm", "swmm")
 
     def test_all_models_paths_created(self, all_models_case):
         """Test that all model-specific paths are created."""
@@ -264,7 +261,7 @@ class TestAllModelsIntegration:
         # comment deliberately states the tier property rather than any
         # particular fixture's start_from_scratch value: the guard must be
         # correct for every caller, not for the one above it today.
-        if system.cfg_system.toggle_swmm_model and not system.compilation_swmm_successful:
+        if model_enabled(system, "swmm") and not system.compilation_swmm_successful:
             pytest.skip("SWMM compilation required but not performed - skipping prepare_scenario test")
 
         # Prepare scenario
@@ -298,7 +295,7 @@ class TestAllModelsIntegration:
         # test_all_models_cfg_output_folders: a comment that defers to another
         # comment is a second copy of a fact with nothing keeping the two in
         # step, and it keeps pointing at that explanation after it is edited.
-        if system.cfg_system.toggle_swmm_model and not system.compilation_swmm_successful:
+        if model_enabled(system, "swmm") and not system.compilation_swmm_successful:
             pytest.skip("SWMM compilation required but not performed - skipping prepare_scenario test")
 
         # Prepare scenario

@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, cast
 import pytest
 
 import hhemt
+from hhemt.adapters import registry
 from hhemt.run_simulation import TRITONSWMM_run, parse_exchange_replay_refusal
 
 if TYPE_CHECKING:
@@ -105,7 +106,7 @@ def _snapshot(root: Path) -> dict[str, bytes]:
 
 
 def _newest_cfg_the_picker_would_choose(run: TRITONSWMM_run) -> str | None:
-    cfg = run._retrieve_hotstart_file_for_incomplete_triton_or_tritonswmm_simulation("tritonswmm")
+    cfg = registry.get("tritonswmm").retrieve_hotstart_cfg(run)
     return None if cfg is None else cfg.name
 
 

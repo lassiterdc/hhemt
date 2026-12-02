@@ -61,8 +61,11 @@ def _preflight_refusals(*, coupled: bool, flux: bool) -> list:
     assert check is not None, "validation._validate_coupling_exchange_flow does not exist"
     result = validation.ValidationResult(context="test")
     check(
-        SimpleNamespace(toggle_tritonswmm_model=coupled),
-        SimpleNamespace(toggle_coupling_exchange_flow=flux),
+        SimpleNamespace(),
+        SimpleNamespace(
+            toggle_coupling_exchange_flow=flux,
+            adapter_keys=["tritonswmm"] if coupled else [],
+        ),
         result,
     )
     return [e for e in result.errors if "toggle_coupling_exchange_flow" in str(e)]

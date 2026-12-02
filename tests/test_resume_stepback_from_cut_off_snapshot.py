@@ -20,6 +20,7 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 
@@ -27,6 +28,7 @@ import hhemt
 import hhemt.scenario as scenario_mod
 from hhemt import resume_events as re_mod
 from hhemt import triton_cfg
+from hhemt.adapters import registry
 from hhemt.run_simulation import TRITONSWMM_run
 
 # --------------------------------------------------------------------------------------
@@ -139,7 +141,12 @@ def _sim(tmp_path: Path, cfg_text: str, steps=(4, 5), *, failed_replay: bool = F
     (out / "swmm").mkdir()
     for k in steps:
         (out / "cfg" / f"config_{k}.cfg").write_text(cfg_text)
-    log = SimpleNamespace(force_rerun_pending=_Field(False), n_resumes=_Field(0), resume_reporting_tsteps=_Field(None))
+    log = SimpleNamespace(
+        force_rerun_pending=_Field(False),
+        n_resumes=_Field(0),
+        resume_reporting_tsteps=_Field(None),
+        triton_launch_settings=_Field(None),
+    )
     analysis = SimpleNamespace(
         cfg_analysis=SimpleNamespace(
             multi_sim_run_method="local",
@@ -193,8 +200,12 @@ def _listing(out: Path) -> list[str]:
 
 
 def _realised_resume_step(run, log) -> int:
-    with pytest.raises(_Stop):
-        run.prepare_simulation_command(pickup_where_leftoff=True, verbose=False, model_type="tritonswmm")
+    # The launch ENVIRONMENT is not what this module measures, and its TRITON settings are
+    # config fields this stub does not carry; the sentinel in the fake system is what stops
+    # the launch, and it fires in the core after the adapter has written its cfg lines.
+    with patch("hhemt.run_simulation.triton_launch_env", return_value=({}, {})):
+        with pytest.raises(_Stop):
+            run.prepare_simulation_command(pickup_where_leftoff=True, verbose=False, model_type="tritonswmm")
     return log.resume_reporting_tsteps.get()[-1]
 
 
@@ -251,7 +262,9 @@ def test_the_picker_deletes_nothing(tmp_path):
     _snap(out, 4)
     _snap(out, 5, ".killed")
     before = _listing(out)
-    chosen = run._pick_resume_cfg_past_unusable_snapshot(out / "cfg" / "config_5.cfg", verbose=False)
+    chosen = registry.get("tritonswmm").pick_resume_cfg_past_unusable_snapshot(
+        run, out / "cfg" / "config_5.cfg", verbose=False
+    )
     assert chosen.name == "config_4.cfg"
     assert _listing(out) == before
 
@@ -282,7 +295,9 @@ def test_selects_n_when_no_step_back_is_due(tmp_path, files_at_5, published_4):
         _snap(out, 4)
     for suffix in files_at_5:
         _snap(out, 5, suffix)
-    chosen = run._pick_resume_cfg_past_unusable_snapshot(out / "cfg" / "config_5.cfg", verbose=False)
+    chosen = registry.get("tritonswmm").pick_resume_cfg_past_unusable_snapshot(
+        run, out / "cfg" / "config_5.cfg", verbose=False
+    )
     assert chosen.name == "config_5.cfg"
     assert run.stepback_record is None
 
@@ -304,7 +319,9 @@ def test_an_absent_snapshot_with_no_marker_steps_back_with_marker_absent(tmp_pat
     """
     run, out, _ = _sim(tmp_path, _QUOTED)
     _snap(out, 4)
-    chosen = run._pick_resume_cfg_past_unusable_snapshot(out / "cfg" / "config_5.cfg", verbose=False)
+    chosen = registry.get("tritonswmm").pick_resume_cfg_past_unusable_snapshot(
+        run, out / "cfg" / "config_5.cfg", verbose=False
+    )
     assert chosen.name == "config_4.cfg"
     assert run.stepback_record["marker"] == "absent"
     assert run.stepback_record["reason"] == "absent"
@@ -327,7 +344,9 @@ def test_a_failed_marker_at_n_selects_n_and_records_no_step_back(tmp_path):
     run, out, _ = _sim(tmp_path, _QUOTED)
     _snap(out, 4)
     _snap(out, 5, ".failed")
-    chosen = run._pick_resume_cfg_past_unusable_snapshot(out / "cfg" / "config_5.cfg", verbose=False)
+    chosen = registry.get("tritonswmm").pick_resume_cfg_past_unusable_snapshot(
+        run, out / "cfg" / "config_5.cfg", verbose=False
+    )
     assert chosen.name == "config_5.cfg"
     assert run.stepback_record is None
 
@@ -350,7 +369,9 @@ def test_a_failed_marker_between_the_target_and_n_selects_it(tmp_path):
     _snap(out, 3)
     _snap(out, 4, ".failed")
     _snap(out, 5, ".killed")
-    chosen = run._pick_resume_cfg_past_unusable_snapshot(out / "cfg" / "config_5.cfg", verbose=False)
+    chosen = registry.get("tritonswmm").pick_resume_cfg_past_unusable_snapshot(
+        run, out / "cfg" / "config_5.cfg", verbose=False
+    )
     assert chosen.name == "config_4.cfg"
     assert run.stepback_record is None
 
@@ -372,7 +393,9 @@ def test_a_failed_marker_with_nothing_published_below_selects_it(tmp_path):
     run, out, _ = _sim(tmp_path, _QUOTED, steps=(1, 2))
     _snap(out, 1, ".failed")
     _snap(out, 2, ".killed")
-    chosen = run._pick_resume_cfg_past_unusable_snapshot(out / "cfg" / "config_2.cfg", verbose=False)
+    chosen = registry.get("tritonswmm").pick_resume_cfg_past_unusable_snapshot(
+        run, out / "cfg" / "config_2.cfg", verbose=False
+    )
     assert chosen.name == "config_1.cfg"
     assert run.stepback_record is None
 
@@ -412,7 +435,9 @@ def test_the_output_folder_guard_is_a_two_form_whitelist_on_the_first_line(tmp_p
     run, out, _ = _sim(tmp_path, cfg_text)
     _snap(out, 4)
     _snap(out, 5, ".part")
-    chosen = run._pick_resume_cfg_past_unusable_snapshot(out / "cfg" / "config_5.cfg", verbose=False)
+    chosen = registry.get("tritonswmm").pick_resume_cfg_past_unusable_snapshot(
+        run, out / "cfg" / "config_5.cfg", verbose=False
+    )
     assert (chosen.name == "config_4.cfg") is steps_back
     if not steps_back:
         assert "REFUSED" in capsys.readouterr().out
@@ -442,7 +467,7 @@ def test_force_rerun_pending_skips_the_picker(tmp_path, prune_removes):
     _snap(out, 5, ".part")
     log.force_rerun_pending.set(True)
 
-    def _prune(model_type, *, target_step):
+    def _prune(_run, *, target_step):
         # Stands in for the real prune, which also re-stamps disk-usage accounting this fake
         # tree does not carry.
         removed = list((out / "cfg").glob("*.cfg")) if prune_removes else []
@@ -450,9 +475,10 @@ def test_force_rerun_pending_skips_the_picker(tmp_path, prune_removes):
             p.unlink()
         return len(removed)
 
-    run.prune_hotstart_cfgs_above_step = _prune
-    with pytest.raises(_Stop):
-        run.prepare_simulation_command(pickup_where_leftoff=True, verbose=False, model_type="tritonswmm")
+    with patch.object(registry.get("tritonswmm"), "prune_hotstart_cfgs_above_step", _prune):
+        with patch("hhemt.run_simulation.triton_launch_env", return_value=({}, {})):
+            with pytest.raises(_Stop):
+                run.prepare_simulation_command(pickup_where_leftoff=True, verbose=False, model_type="tritonswmm")
     assert run.stepback_record is None
     assert (log.resume_reporting_tsteps.get() or [None])[-1] in (None, 5)
 
@@ -474,8 +500,9 @@ def test_the_triton_only_model_is_unaffected(tmp_path):
         (triton_cfg_dir / f"config_{k}.cfg").write_text(_QUOTED)
     _snap(out, 4)
     _snap(out, 5, ".part")
-    with pytest.raises(_Stop):
-        run.prepare_simulation_command(pickup_where_leftoff=True, verbose=False, model_type="triton")
+    with patch("hhemt.run_simulation.triton_launch_env", return_value=({}, {})):
+        with pytest.raises(_Stop):
+            run.prepare_simulation_command(pickup_where_leftoff=True, verbose=False, model_type="triton")
     assert log.resume_reporting_tsteps.get() == [5]
     assert run.stepback_record is None
 
@@ -625,8 +652,9 @@ def _key_lines(path: Path) -> int:
 
 def _launch(run, capsys=None) -> str:
     """Run ``prepare_simulation_command`` up to the sentinel and return what it printed."""
-    with pytest.raises(_Stop):
-        run.prepare_simulation_command(pickup_where_leftoff=True, verbose=True, model_type="tritonswmm")
+    with patch("hhemt.run_simulation.triton_launch_env", return_value=({}, {})):
+        with pytest.raises(_Stop):
+            run.prepare_simulation_command(pickup_where_leftoff=True, verbose=True, model_type="tritonswmm")
     return capsys.readouterr().out if capsys is not None else ""
 
 
@@ -726,17 +754,15 @@ def test_the_completeness_rule_ignores_the_failed_replay_line(tmp_path):
     run, out, _ = _sim(tmp_path, base, steps=tuple(range(1, 11)))
     for k in (11, 12, 13):
         (out / "cfg" / f"config_{k}.cfg").write_text(base + _KEY_LINE + "\n")
-    complete = run._complete_hotstart_cfgs("tritonswmm")
+    complete = registry.get("tritonswmm").complete_hotstart_cfgs(run)
     assert [step for step, _ in complete] == list(range(1, 14))
-    assert (
-        run._retrieve_hotstart_file_for_incomplete_triton_or_tritonswmm_simulation("tritonswmm").name == "config_13.cfg"
-    )
+    assert registry.get("tritonswmm").retrieve_hotstart_cfg(run).name == "config_13.cfg"
 
     for k in range(1, 11):
         (out / "cfg" / f"config_{k}.cfg").write_text(base + _KEY_LINE + "\n")
     for k in (11, 12, 13):
         (out / "cfg" / f"config_{k}.cfg").write_text(base)
-    assert [step for step, _ in run._complete_hotstart_cfgs("tritonswmm")] == list(range(1, 14))
+    assert [step for step, _ in registry.get("tritonswmm").complete_hotstart_cfgs(run)] == list(range(1, 14))
 
     (out / "cfg" / "config_14.cfg").write_text(_QUOTED.splitlines()[0] + "\n")
-    assert [step for step, _ in run._complete_hotstart_cfgs("tritonswmm")] == list(range(1, 14))
+    assert [step for step, _ in registry.get("tritonswmm").complete_hotstart_cfgs(run)] == list(range(1, 14))

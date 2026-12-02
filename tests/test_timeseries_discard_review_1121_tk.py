@@ -127,11 +127,14 @@ def test_runner_keeps_every_series_store_under_observation_points(tmp_path):
 
 _SYS = {
     "observation_points": "points.csv",
-    "toggle_triton_model": False,
-    "toggle_tritonswmm_model": True,
-    "toggle_swmm_model": False,
 }
-_ANA = {"toggle_consolidate_timeseries": False, "clear_raw": "all", "remove_after_processing": ["timeseries"]}
+_ANA = {
+    # The selection is the analysis's adapter list (ADR-4); clear_raw "all" covers it.
+    "adapter_keys": ["tritonswmm"],
+    "toggle_consolidate_timeseries": False,
+    "clear_raw": "all",
+    "remove_after_processing": ["timeseries"],
+}
 
 
 def _refusals(system, analysis):
@@ -170,21 +173,29 @@ def test_the_refusal_follows_the_runners_predicate(monkeypatch):
 
 
 def test_the_refusal_builds_the_enabled_list_as_the_analysis_does(monkeypatch):
-    """The model list handed to the predicate equals ``TRITONSWMM_analysis._get_enabled_model_types`` on the same
-    toggles, in the same order (validation's own list is built from the same three system toggles)."""
+    """The model list handed to the predicate equals the analysis's derivation, in the same order.
+
+    The list is now the INPUT (ADR-4): the analysis states a selection and every reader orders it by
+    registration, so the two sides are compared over four selections rather than three toggles.
+    """
     import hhemt.process_simulation as ps
     from hhemt.analysis import TRITONSWMM_analysis
+    from hhemt.config.analysis import ordered_adapter_keys
 
     seen = []
     monkeypatch.setattr(ps, "timeseries_discard_arm", lambda cfg, models: seen.append(list(models)) or False)
-    for toggles in ((True, True, True), (False, True, False), (True, False, True), (False, False, False)):
-        sys_cfg = dict(
-            _SYS, toggle_triton_model=toggles[0], toggle_tritonswmm_model=toggles[1], toggle_swmm_model=toggles[2]
-        )
-        _refusals(sys_cfg, _ANA)
+    for listed in (
+        ["triton", "tritonswmm", "swmm"],
+        ["tritonswmm"],
+        ["triton", "swmm"],
+        [],
+    ):
+        _refusals(_SYS, {**_ANA, "adapter_keys": listed})
         analysis = object.__new__(TRITONSWMM_analysis)
-        analysis._system = SimpleNamespace(cfg_system=SimpleNamespace(**sys_cfg))
-        assert seen[-1] == analysis._get_enabled_model_types(), toggles
+        analysis.cfg_analysis = SimpleNamespace(adapter_keys=listed)
+        analysis._system = SimpleNamespace(cfg_system=SimpleNamespace(**_SYS))
+        assert seen[-1] == ordered_adapter_keys(analysis.cfg_analysis), listed
+        assert seen[-1] == analysis._get_enabled_model_types(), listed
 
 
 def test_preflight_validate_runs_the_refusal():
@@ -224,9 +235,6 @@ def test_consolidation_on_never_discards_in_the_runner(tmp_path):
 # ---------------------------------------------------------------------------------------------------------------
 _MEMBER_SYSTEM = {
     "observation_points": "points.csv",
-    "toggle_triton_model": False,
-    "toggle_tritonswmm_model": True,
-    "toggle_swmm_model": False,
 }
 # The master states the election with consolidation on and clear_raw all: not refused itself.
 _MEMBER_MASTER = {"clear_raw": "all", "remove_after_processing": ["timeseries", "coupled_rpt"]}

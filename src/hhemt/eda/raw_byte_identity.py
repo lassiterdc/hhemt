@@ -9,7 +9,7 @@ non-identical timestep BEGIN at the resume boundary?
 Reuse contract (Q12 / no improvised numerics — every primitive is an existing toolkit
 free function):
   * TRITON per-timestep file enumeration -> process_simulation.return_fpath_wlevels
-  * TRITON raw raster decode             -> process_simulation.load_triton_output_w_xarray
+  * TRITON raw raster decode             -> adapters._triton_family.load_triton_output_w_xarray
   * exact b4b kernel                     -> eda.cross_sim_identity.compare_variable_exact
   * coupled-SWMM parse                   -> swmm_output_parser.retrieve_SWMM_outputs_as_datasets
   * resume-boundary marker literals      -> analysis_validation._TRITON_REPLAY_MARKER
@@ -32,18 +32,19 @@ import numpy as np
 import xarray as xr
 import yaml
 
+from hhemt.adapters._triton_family import CANONICAL_TRITON_VARS, load_triton_output_w_xarray
 from hhemt.analysis_validation import _TRITON_REPLAY_MARKER, _TRITON_SNAPSHOT_RESTORE_MARKER
 from hhemt.cf_conventions import apply_cf_attributes
 from hhemt.eda.cross_sim_identity import compare_variable_exact
 from hhemt.member_identity import resolve_member_id_column, warn_missing_member_id_column
-from hhemt.process_simulation import CANONICAL_TRITON_VARS, load_triton_output_w_xarray, return_fpath_wlevels
+from hhemt.process_simulation import return_fpath_wlevels
 from hhemt.utils import write_zarr
 
 #: TRITON raw per-timestep variables, in the order load_triton_output_w_xarray tags them
 #: (MH->max_flood_depth, H->flood_depth, QX->unit_discharge_x, QY->unit_discharge_y).
-#: ALIAS, not a second list. The definition is process_simulation.CANONICAL_TRITON_VARS,
-#: beside the enumerator that produces the columns these names index. Re-declaring the
-#: literal here would be a second source that a rename in the enumerator cannot reach.
+#: ALIAS, not a second list. The definition is ``adapters._triton_family.CANONICAL_TRITON_VARS``,
+#: beside the enumerator that produces the columns these names index and beside the decoder (DR-3).
+#: Re-declaring the literal here would be a second source that a rename cannot reach.
 TRITON_VARS: tuple[str, ...] = CANONICAL_TRITON_VARS
 
 
@@ -494,16 +495,20 @@ def build_binary_timestep_figure(
 
 
 def _b4b_enabled_model(sub) -> str:
-    """The raw-raster-bearing model arm for a sub: 'tritonswmm' (coupled) or 'triton'.
+    """The raw-raster-bearing model arm for a sub: the coupled adapter when one is enabled, else
+    any other TRITON-reading one.
 
-    swmm-only subs have no TRITON raster tier and are skipped by the caller (returns '').
+    swmm-only subs have no TRITON raster tier and are skipped by the caller (returns ''). The
+    enabled set is the analysis's own, and the preference is the descriptor's, so no model name is
+    spelled here (DR-3).
     """
-    cfg_sys = getattr(getattr(sub, "_system", None), "cfg_system", None)
-    if bool(getattr(cfg_sys, "toggle_tritonswmm_model", False)):
-        return "tritonswmm"
-    if bool(getattr(cfg_sys, "toggle_triton_model", False)):
-        return "triton"
-    return ""
+    from hhemt.adapters import _triton_family, registry
+
+    enabled = [key for key in sub._get_enabled_model_types() if _triton_family.writes_triton_outputs(key)]
+    if not enabled:
+        return ""
+    coupled = [key for key in enabled if registry.descriptor(key).is_coupled]
+    return (coupled or enabled)[0]
 
 
 def _b4b_sub_raw_bin_dir(sub, model: str, raw_out_type: str) -> Path | None:
@@ -824,7 +829,8 @@ def check_raw_byte_identity(primary, *, cfg_analysis, eda_cfg):
     subs: list[tuple] = []
     for member_id, sub in _iter_members_or_self(primary):
         model = _b4b_enabled_model(sub)
-        if model not in ("tritonswmm", "triton"):
+        if not model:
+            # A sub with no TRITON-reading adapter enabled has no raster tier to compare.
             continue
         raw_bin = _b4b_sub_raw_bin_dir(sub, model, raw_out_type)
         n_res = _b4b_n_resumes(primary, member_id) if member_id is not None else 0

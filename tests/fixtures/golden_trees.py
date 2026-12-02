@@ -97,11 +97,15 @@ def dependency_tier(rel: str) -> int:
     return 0
 
 
-def extract_golden(kind: str, dest: Path) -> Path:
-    """Extract ``{kind}.zip`` into ``dest``, re-root the token, set times in dependency order; return ``dest``.
+def extract_golden(kind: str, dest: Path, *, migrate: bool = True) -> Path:
+    """Extract ``{kind}.zip`` into ``dest``, re-root the token, migrate the configs, set times; return ``dest``.
 
     ``kind`` is ``"multisim"`` or ``"sensitivity"``. ``dest`` must not already exist (``FileExistsError``), and a
-    member name that is absolute or contains ``..`` raises ``ValueError``."""
+    member name that is absolute or contains ``..`` raises ``ValueError``.
+
+    ``migrate`` moves the extracted layout-34 configs to the layout of the toolkit under test (see
+    :func:`migrate_golden_to_current_layout`). Pass ``False`` ONLY when the consumer runs the BASE toolkit, whose
+    code still reads the retired switches -- the golden-tier equality test's base side is that consumer."""
     zip_path = GOLDEN_DIR / f"{kind}.zip"
     dest.mkdir(parents=True, exist_ok=False)
     root = str(dest)
@@ -121,8 +125,90 @@ def extract_golden(kind: str, dest: Path) -> Path:
             target.write_bytes(data)
     add_swmm_only_system_stores(dest)
     add_hydrology_captures(dest)
+    if migrate:
+        migrate_golden_to_current_layout(dest)
     set_times_in_dependency_order(dest)
     return dest
+
+
+#: The retired ``system_config`` switches the archive's layout-34 configs carry, and the adapter key each
+#: selected, in REGISTRATION order (``registration.ADAPTER_MODULES``) -- the order V0035 writes the list in.
+_GOLDEN_SWITCH_TO_KEY: tuple[tuple[str, str], ...] = (
+    ("toggle_triton_model", "triton"),
+    ("toggle_tritonswmm_model", "tritonswmm"),
+    ("toggle_swmm_model", "swmm"),
+)
+
+
+def migrate_golden_to_current_layout(root: Path) -> None:
+    """Move an extracted golden's layout-34 configs to layout 35, exactly as ``V0035`` does.
+
+    The archive is a FINISHED tree written at layout 34, so its ``system_config.yaml`` still carries
+    the three per-model switches and its ``analysis_config.yaml`` carries no ``adapter_keys``. The
+    toolkit under test refuses the first (``extra="forbid"``) and requires the second, and a golden
+    is not editable in place (it is a committed fixture), so every extraction migrates the copy it
+    just made.
+
+    The surgery is TEXTUAL, deliberately. A ``yaml.safe_load``/``safe_dump`` round trip re-spells
+    every scalar (``run_mode: "serial"`` becomes ``run_mode: serial``), and the tests that unpack a
+    golden read its configs by their written text; a migration that reformatted the whole document
+    would break pins that have nothing to do with the selection. So:
+
+    * read the selection from the system config's own three lines, in registration order, an absent
+      line reading as True (the archive plant writes all three);
+    * write ``adapter_keys`` as one appended line of the analysis config;
+    * delete exactly the three switch lines from the system config, keeping every other byte,
+      including ``toggle_use_swmm_for_hydrology`` and ``toggle_use_constant_mannings``.
+    """
+    import re
+
+    system_path = root / "system_config.yaml"
+    analysis_path = root / "analysis_config.yaml"
+    if not system_path.is_file() or not analysis_path.is_file():
+        return
+    system_text = system_path.read_text()
+    stated: dict[str, bool] = {}
+    for field, _key in _GOLDEN_SWITCH_TO_KEY:
+        found = re.search(rf"^{field}:\s*(\S+)\s*$", system_text, re.MULTILINE)
+        if found is not None:
+            stated[field] = found.group(1).lower() in {"true", "yes", "on", "1"}
+    if not stated:
+        return  # already migrated (a newer archive), so the file keeps its own selection
+    selection = [key for field, key in _GOLDEN_SWITCH_TO_KEY if stated.get(field, True)]
+    for field, _key in _GOLDEN_SWITCH_TO_KEY:
+        system_text = re.sub(rf"^{field}:.*\n?", "", system_text, flags=re.MULTILINE)
+    system_path.write_text(system_text)
+
+    analysis_text = analysis_path.read_text()
+    if not re.search(r"^adapter_keys:", analysis_text, re.MULTILINE):
+        if analysis_text and not analysis_text.endswith("\n"):
+            analysis_text += "\n"
+        analysis_text += f"adapter_keys: [{', '.join(selection)}]\n"
+        analysis_path.write_text(analysis_text)
+    _relabel_layout_records(root)
+
+
+def _relabel_layout_records(root: Path) -> None:
+    """Rewrite every ``_version.json`` under ``root`` to the toolkit's layout.
+
+    The archive records layout 34, and ``stamp_new_target`` REFUSES to relabel a recorded tree
+    (``LayoutVersionError``), so a copy carrying the archive's stamp cannot be constructed at the
+    head. The stamp is part of what the migration moves: V0035's harness appends a history entry and
+    writes the new layout, and the extracted copy is ours to write.
+    """
+    import json
+
+    from hhemt.version_migration.constants import LAYOUT_VERSION
+
+    for stamp in root.rglob("_version.json"):
+        try:
+            record = json.loads(stamp.read_text())
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict) or record.get("layout_version") == LAYOUT_VERSION:
+            continue
+        record["layout_version"] = LAYOUT_VERSION
+        stamp.write_text(json.dumps(record, indent=2, sort_keys=True))
 
 
 def add_swmm_only_system_stores(root: Path) -> None:

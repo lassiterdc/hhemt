@@ -156,7 +156,7 @@ def _weather_indexer(event_iloc):
 def _analysis_stub(*, coupled=True, sensitivity=False, df=None, simlog_dir=None):
     return SimpleNamespace(
         _system=SimpleNamespace(
-            cfg_system=SimpleNamespace(toggle_tritonswmm_model=coupled),
+            enabled_adapter_keys=("tritonswmm",) if coupled else (),
         ),
         cfg_analysis=SimpleNamespace(toggle_sensitivity_analysis=sensitivity, is_experiment_member=False),
         analysis_paths=SimpleNamespace(
@@ -758,7 +758,7 @@ def test_resume_schedule_honored_warns_on_short_coupled_replay(tmp_path):
     ds.to_zarr(zpath, mode="w")
 
     analysis = SimpleNamespace(
-        _system=SimpleNamespace(cfg_system=SimpleNamespace(toggle_tritonswmm_model=True, toggle_triton_model=False)),
+        _system=SimpleNamespace(enabled_adapter_keys=("tritonswmm",)),
         cfg_analysis=SimpleNamespace(toggle_sensitivity_analysis=False),
         analysis_paths=SimpleNamespace(analysis_datatree_zarr=zpath, experiment_datatree_zarr=None),
     )
@@ -773,7 +773,7 @@ def _triton_arm_b_stub(df):
     """Pure-TRITON (Arm B) analysis stub: no sensitivity, so _iter_members_or_self
     yields (None, analysis) and the schedule is read off analysis.cfg_analysis."""
     return SimpleNamespace(
-        _system=SimpleNamespace(cfg_system=SimpleNamespace(toggle_tritonswmm_model=False, toggle_triton_model=True)),
+        _system=SimpleNamespace(enabled_adapter_keys=("triton",)),
         cfg_analysis=SimpleNamespace(
             toggle_sensitivity_analysis=False,
             resume_interruption_schedule=(36, 72, 108),
@@ -1210,7 +1210,7 @@ def test_schedule_honored_verifies_a_snapshot_restore(tmp_path):
     ds.to_zarr(zpath, mode="w")
 
     analysis = SimpleNamespace(
-        _system=SimpleNamespace(cfg_system=SimpleNamespace(toggle_tritonswmm_model=True, toggle_triton_model=False)),
+        _system=SimpleNamespace(enabled_adapter_keys=("tritonswmm",)),
         cfg_analysis=SimpleNamespace(toggle_sensitivity_analysis=False),
         analysis_paths=SimpleNamespace(analysis_datatree_zarr=zpath, experiment_datatree_zarr=None),
     )

@@ -687,6 +687,11 @@ def test_preflight_validate_checks_the_analysis_request_against_its_partition_ca
         "_validate_observation_interval",
         "_validate_swmm_threads",
         "_validate_external_boundaries",
+        "_validate_declared_role_sections",
+        # DR-12's capability refusals (chunk 3b.2): this caps test stubs both configs and judges one
+        # field, so it silences every whole-analysis check it does not drive, as it does above.
+        "_validate_run_capability",
+        "_validate_sensitivity_rows_keep_the_list",
     ):
         monkeypatch.setattr(validation, name, lambda *a, **k: None)
     hpc = SimpleNamespace(partitions={"p": PartitionSpec(max_cpus_per_task=4)})

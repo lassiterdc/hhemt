@@ -22,7 +22,7 @@ import shutil
 import stat
 import subprocess
 import warnings
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from string import Template
@@ -34,6 +34,88 @@ from platformdirs import user_data_dir
 
 if TYPE_CHECKING:
     from hhemt.config.analysis import ClearRawValue
+
+
+class CallTimeTable(Mapping):
+    """A read-only mapping that rebuilds itself from ``builder`` on every read.
+
+    The per-model tables it replaces were computed once, at import, from the adapter registry
+    (``summary_paths``, ``process_simulation``, ``timeseries_selection``, ``_combine``). Two
+    properties a frozen copy cannot have, and both are load-bearing:
+
+    * a core module must IMPORT with the shipped test double registered through
+      ``HHEMT_TEST_ADAPTER_MODULES`` (DR-3's hook), so the build may not ask a family a
+      question about an adapter that declared none of it; and
+    * AC-2.3 sentence 3 says a SWMM-family adapter registered after import needs no core edit,
+      which a copy taken at import would silently miss -- its summaries would never be
+      reported absent and its reclaim set would be empty.
+
+    Rebuilding is cheap (three adapters, one dict), and every reader already asks once per
+    scenario rather than per event, so no cache is worth the invalidation question it raises.
+    """
+
+    __slots__ = ("_builder",)
+
+    def __init__(self, builder) -> None:
+        self._builder = builder
+
+    def _current(self):
+        return self._builder()
+
+    def __getitem__(self, key):
+        return self._current()[key]
+
+    def __iter__(self):
+        return iter(self._current())
+
+    def __len__(self) -> int:
+        return len(self._current())
+
+    def __repr__(self) -> str:
+        return repr(self._current())
+
+    def __eq__(self, other) -> bool:
+        return self._current() == other
+
+    __hash__ = None
+
+
+class CallTimeSequence(tuple):
+    """A tuple-like value that rebuilds itself from ``builder`` on every read.
+
+    The ordered twin of :class:`CallTimeTable`, for a table whose readers ITERATE it as
+    pairs (``utils._SUMMARY_MODEL_TIERS``). Same two properties: an import with the shipped
+    test double registered must not fail, and a later registration must be seen.
+    """
+
+    def __new__(cls, builder):
+        obj = super().__new__(cls, ())
+        obj._builder = builder
+        return obj
+
+    def _current(self):
+        return self._builder()
+
+    def __iter__(self):
+        return iter(self._current())
+
+    def __len__(self) -> int:
+        return len(self._current())
+
+    def __getitem__(self, index):
+        return self._current()[index]
+
+    def __contains__(self, item) -> bool:
+        return item in self._current()
+
+    def __eq__(self, other) -> bool:
+        return self._current() == other
+
+    def __repr__(self) -> str:
+        return repr(self._current())
+
+    __hash__ = None
+
 
 #: Root consolidated-store names, in RESOLUTION PRIORITY order. V0021 unified BOTH prior
 #: root stores -- a regular analysis's ``analysis_datatree.zarr`` and a sensitivity
@@ -207,14 +289,43 @@ class ExperimentTreeSummary(NamedTuple):
     models: tuple[str, ...] = ()
 
 
+def _summary_model_tiers() -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """The models a member can run, in label order, with the group path that records each.
+
+    Derived from the adapters' declarations (DR-3), so no tree family is spelled here: an
+    adapter's label is its descriptor's, its family is the registry's, and the group that
+    records its tier is the group its peak-flood-depth summary lands in -- a family that
+    writes no such summary records its tier at the family root.
+
+    Mirrors ``_MODEL_TIERS`` in ``report_renderers/cross_experiment_disk_utilization.py``
+    (a test compares the two), which cannot be imported here without a cycle.
+    """
+    from hhemt.adapters import _swmm_family, _triton_family, registry
+    from hhemt.adapters._triton_family import PEAK_DEPTH_RENDERER
+
+    tiers: list[tuple[str, tuple[str, ...]]] = []
+    for key in registry.keys():
+        descriptor = registry.descriptor(key)
+        if not (_triton_family.declares(key) or _swmm_family.declares(key)):
+            # A TIER is a family a member tree can hold. An adapter that declared no family writes
+            # no member tree -- the seam's test double is one -- so it is no tier, and leaving it
+            # out is what keeps this table equal to the renderers' literal in a process where the
+            # conformance module has run (F7), without unregistering the double that the landed
+            # adapter suites rely on (F9).
+            continue
+        peak_group = descriptor.consolidated_groups.get(PEAK_DEPTH_RENDERER)
+        if peak_group:
+            # "/{family}/{kind}/summary" -> ("{family}", "{kind}")
+            tiers.append((descriptor.label, tuple(peak_group.strip("/").split("/")[:-1])))
+        else:
+            # A family that writes no peak-depth summary records its tier at its family root.
+            tiers.append((descriptor.label, (registry.family_for(key),)))
+    return tuple(tiers)
+
+
 #: The models a member can run, in label order, with the group path under the member that records
-#: each. Mirrors ``_MODEL_TIERS`` in ``report_renderers/cross_experiment_disk_utilization.py``
-#: (a test compares the two), which cannot be imported here without a cycle.
-_SUMMARY_MODEL_TIERS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("TRITON", ("triton_only", "triton")),
-    ("TRITON-SWMM", ("tritonswmm", "triton")),
-    ("SWMM", ("swmm_only",)),
-)
+#: each. Read at CALL time, so a later registration is seen.
+_SUMMARY_MODEL_TIERS: tuple[tuple[str, tuple[str, ...]], ...] = CallTimeSequence(_summary_model_tiers)
 
 
 def _is_group_chain(base: Path, *names: str) -> bool:

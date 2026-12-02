@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib
+import re
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -205,7 +206,19 @@ def _preflight_errors(cfg_system_kwargs: dict, **keeps) -> list:
 
     check = getattr(validation, "_validate_timeseries_keep", None)
     assert check is not None, "validation._validate_timeseries_keep does not exist"
+    # The selection is the analysis's adapter list (ADR-4); the kwargs dict still states which
+    # models the case means to run, so it is translated here rather than restated at every row.
+    selection = [
+        key
+        for key, field in (
+            ("triton", "toggle_triton_model"),
+            ("tritonswmm", "toggle_tritonswmm_model"),
+            ("swmm", "toggle_swmm_model"),
+        )
+        if cfg_system_kwargs.get(field)
+    ]
     cfg_analysis = SimpleNamespace(
+        adapter_keys=selection,
         timeseries_keep_swmm_node=keeps.get("node"),
         timeseries_keep_swmm_link=keeps.get("link"),
         timeseries_keep_triton_gridded=keeps.get("gridded"),
@@ -514,6 +527,13 @@ def _golden(golden_extractor, *, extra: str = ""):
 
     assert "timeseries_keep_swmm_node" in analysis_config.model_fields, "the keep fields do not exist"
     system_dir = golden_extractor("multisim")
+    # The extracted golden tree predates layout 35: its system config still carries the retired
+    # switches (extra="forbid" now), and the selection belongs on the analysis config's list.
+    system_cfg = system_dir / "system_config.yaml"
+    text = system_cfg.read_text()
+    for retired in ("toggle_triton_model", "toggle_tritonswmm_model", "toggle_swmm_model"):
+        text = re.sub(rf"^{retired}: .*$", f"# {retired}: retired at layout 35", text, flags=re.M)
+    system_cfg.write_text(text)
     cfg = system_dir / "analysis_config.yaml"
     # An explicit false keeps the per-scenario stores these rows read back; a row whose extra sets the key owns it.
     keep_copies = (
@@ -521,7 +541,9 @@ def _golden(golden_extractor, *, extra: str = ""):
         if "toggle_clear_scenario_timeseries_after_consolidation" in extra
         else "toggle_clear_scenario_timeseries_after_consolidation: false\n"
     )
-    cfg.write_text(cfg.read_text() + "toggle_consolidate_timeseries: true\n" + keep_copies + extra)
+    cfg.write_text(
+        cfg.read_text() + "adapter_keys: [tritonswmm]\n" + "toggle_consolidate_timeseries: true\n" + keep_copies + extra
+    )
     analysis = construct_golden_analysis(system_dir)
     from hhemt.scenario import TRITONSWMM_scenario, coupling_nodes_file_for
 

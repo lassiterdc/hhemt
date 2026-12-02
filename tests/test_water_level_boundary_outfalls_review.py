@@ -66,10 +66,11 @@ def test_the_outfall_decisions_are_asked_only_of_a_coupled_model(tmp_path):
     cfg_system, cfg_analysis = _preflight_configs(
         tmp_path, toggle_external_boundaries=False, swmm_outfalls_to_keep=[], dem_rim_resolution=None
     )
-    cfg_system.toggle_tritonswmm_model = True
+    # The coupled selection is the ANALYSIS's adapter list (ADR-4); the control varies it.
+    cfg_analysis.adapter_keys = ["tritonswmm"]
     coupled = [p.code for p in wlb.preflight_problems(cfg_system, cfg_analysis).problems]
     assert coupled.count("V9") == 2, "control: a coupled model with undecided outfalls is refused"
-    cfg_system.toggle_tritonswmm_model = False
+    cfg_analysis.adapter_keys = []
     uncoupled = [p.code for p in wlb.preflight_problems(cfg_system, cfg_analysis).problems]
     assert "V9" not in uncoupled
 
@@ -294,7 +295,7 @@ def test_no_edit_line_prints_an_unfilled_placeholder_or_a_none_column():
 def _coupled_configs(tmp_path, model_text=None, **analysis):
     """The preflight configs of a coupled system in ``all_junctions`` mode, over the coder's one-layer stand-in."""
     cfg_system, cfg_analysis = _preflight_configs(tmp_path, **analysis)
-    cfg_system.toggle_tritonswmm_model = True
+    cfg_analysis.adapter_keys = ["tritonswmm"]
     cfg_system.swmm_coupling_mode = "all_junctions"
     cfg_system.swmm_coupling_nodes_file = None
     if model_text is not None:

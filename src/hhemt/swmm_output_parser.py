@@ -18,6 +18,7 @@ except NameError:  # pragma: no cover
         return func
 
 
+from hhemt.adapters import _swmm_family
 from hhemt.constants import (
     FLOW_ROUTING_CONTINUITY_TERMS,
     LST_COL_HEADERS_CONDUIT_SURCHARGE_SUMMARY,
@@ -305,8 +306,15 @@ def return_swmm_outputs(
     """
     from hhemt.exceptions import ProcessingError
 
-    if family not in ("swmm", "tritonswmm"):
-        raise ValueError(f"family must be 'swmm' or 'tritonswmm', not {family!r}")
+    # The family the run was written by is a REGISTERED ADAPTER, and what it declares about
+    # its SWMM model is the one source of every per-family difference below (DR-3). The lookup
+    # also refuses an unregistered value, so the guard and the declaration read are one act
+    # rather than a key comparison beside a key table; the REFUSAL keeps the base's sentence,
+    # because a message is behaviour and the ruling freezes it.
+    try:
+        spec = _swmm_family.family_for(family)
+    except ValueError:
+        raise ValueError(f"family must be 'swmm' or 'tritonswmm', not {family!r}") from None
     out_file = Path(swmm_timeseries_result_file)
     if out_file.suffix != ".out":
         raise ProcessingError(
@@ -323,7 +331,7 @@ def return_swmm_outputs(
         out_file,
         f_inp=f_swmm_inp,
         return_quality=True,
-        capacity_name="capacity_setting" if family == "tritonswmm" else "capacity",
+        capacity_name=spec.capacity_name,
     )
     if pollutants:
         simulation_start = out_start
@@ -359,7 +367,7 @@ def return_swmm_outputs(
         # never saw, such as a reprocess of an existing analysis. Deliberately NOT in `_build_system_results`, which
         # the hydrology report summary also reaches, and the hydrology model accepts LPS and MLD because its flows
         # are converted.
-        if family == "tritonswmm" and dict_system_results["flow_units"] != "cms":
+        if spec.cms_only and dict_system_results["flow_units"] != "cms":
             raise ProcessingError(
                 operation="return_swmm_outputs",
                 filepath=rpt_file,
@@ -372,10 +380,10 @@ def return_swmm_outputs(
         if pollutants and lines_print_water_quality(head_lines):
             quality_vars.update(
                 parse_rpt_quality_summaries(
-                    head_lines, pollutants, include_runoff_quality=(family == "swmm"), filepath=rpt_file
+                    head_lines, pollutants, include_runoff_quality=spec.include_runoff_quality, filepath=rpt_file
                 )
             )
-    elif family == "tritonswmm":
+    elif spec.report_required:
         raise ProcessingError(
             operation="return_swmm_outputs",
             filepath=rpt_file,
@@ -1388,7 +1396,7 @@ def _run_level_datasets(
     The flow instability list names links and goes to the link dataset; every other variable goes to the node
     dataset. A run with no report yields two empty datasets. A table the report did not print yields NaN (or the
     empty string for an id) for every variable it feeds. The Runoff Quantity Continuity rows are read for the
-    standalone SWMM family alone (``family == "swmm"``), because the coupled hydraulics model routes no runoff.
+    families that declare they carry runoff, because the coupled hydraulics model routes no runoff.
     """
     if not has_report:
         return xr.Dataset(), xr.Dataset()
@@ -1396,7 +1404,7 @@ def _run_level_datasets(
     node_vars: dict[str, Any] = {}
     for name in LST_RUN_LEVEL_CONTINUITY_VARIABLES:
         node_vars[name] = ((), float(dict_system_results.get(name, nan)))
-    if family == "swmm":
+    if _swmm_family.family_for(family).runoff_continuity:
         for name, value in read_runoff_quantity_continuity(
             dict_section_lines.get("Runoff Quantity Continuity", []), filepath
         ).items():

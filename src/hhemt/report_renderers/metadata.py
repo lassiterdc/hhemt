@@ -149,7 +149,8 @@ _RULE_PREFIX_TO_PURPOSE: tuple[tuple[str, str], ...] = (
 _RULE_EVENT_ID_RE = re.compile(r"_evt_(.+)$")
 
 #: The rule families whose NAME carries a member id, each anchored at the start of the name.
-#: `workflow.py` mints these as `{prepare,simulation,process}_member_{member}_evt_{event}`,
+#: `workflow.py` mints `prepare_member_{member}_evt_{event}` and keyed
+#: `{simulation,process}_{key}_member_{member}_evt_{event}` rules, plus
 #: `consolidate_member_{member}` and `delete_member_{member}`; `delete_member_reprocess_*` is a
 #: different rule that names no single member. The member token is the member id with `.` and
 #: `-` replaced by `_`, and the capture is non-greedy so an id containing underscores
@@ -157,7 +158,7 @@ _RULE_EVENT_ID_RE = re.compile(r"_evt_(.+)$")
 #: figure rule `plot_per_sim_per_member_conduit_flow` that runs once per member under one name,
 #: yields no member.
 _MEMBER_RULE_FAMILIES: tuple[re.Pattern[str], ...] = (
-    re.compile(r"^(?:prepare|simulation|process)_member_(?P<m>.+?)_evt_"),
+    re.compile(r"^(?:prepare|(?:simulation|process)_[a-z][a-z0-9]*)_member_(?P<m>.+?)_evt_"),
     re.compile(r"^consolidate_member_(?P<m>.+)$"),
     re.compile(r"^delete_member_(?!reprocess_)(?P<m>.+)$"),
 )

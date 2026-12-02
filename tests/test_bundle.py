@@ -618,13 +618,17 @@ def test_legacy_manifest_no_invariants_key(tmp_path):
     from hhemt.bundle import Bundle
     from hhemt.version_migration.constants import (
         BUNDLE_SCHEMA_VERSION,
+        LAYOUT_VERSION,
     )
 
     bundle_dir = tmp_path / "legacy_bundle"
     bundle_dir.mkdir()
     legacy_manifest = {
         "bundle_schema_version": BUNDLE_SCHEMA_VERSION,
-        "layout_version": 5,
+        # The compat axis under test is the ABSENT invariants key, so this manifest states the
+        # layout the toolkit reads: the load refuses a pre-35 bundle (DR-11), and that refusal has
+        # its own test.
+        "layout_version": LAYOUT_VERSION,
         "toolkit_git_sha": "deadbeefcafe",
         "analysis_id": "legacy_test",
         "created_at_utc": "2026-01-01T00:00:00+00:00",
@@ -754,11 +758,17 @@ def test_read_static_backend_one_step(tmp_path):
     """R8 v2 (case 1): cfg_analysis.yaml carries `report.interactive.static_backend`;
     `_read_static_backend` returns that value as the sole resolution path."""
     from hhemt.bundle import Bundle
-    from hhemt.version_migration.constants import BUNDLE_SCHEMA_VERSION
+    from hhemt.version_migration.constants import BUNDLE_SCHEMA_VERSION, LAYOUT_VERSION
 
     _write_minimal_cfg_analysis(tmp_path / "cfg_analysis.yaml", static_backend="matplotlib")
     (tmp_path / "bundle_manifest.json").write_text(
-        json.dumps({"bundle_schema_version": BUNDLE_SCHEMA_VERSION, "bundle_root_invariants": {}})
+        json.dumps(
+            {
+                "bundle_schema_version": BUNDLE_SCHEMA_VERSION,
+                "layout_version": LAYOUT_VERSION,
+                "bundle_root_invariants": {},
+            }
+        )
     )
     bundle = Bundle.from_directory(tmp_path)
     assert bundle._read_static_backend() == "matplotlib"
@@ -771,11 +781,17 @@ def test_read_static_backend_raises_when_report_absent_via_from_directory(tmp_pa
     import pytest
 
     from hhemt.bundle import Bundle
-    from hhemt.version_migration.constants import BUNDLE_SCHEMA_VERSION
+    from hhemt.version_migration.constants import BUNDLE_SCHEMA_VERSION, LAYOUT_VERSION
 
     _write_minimal_cfg_analysis(tmp_path / "cfg_analysis.yaml", with_report=False)
     (tmp_path / "bundle_manifest.json").write_text(
-        json.dumps({"bundle_schema_version": BUNDLE_SCHEMA_VERSION, "bundle_root_invariants": {}})
+        json.dumps(
+            {
+                "bundle_schema_version": BUNDLE_SCHEMA_VERSION,
+                "layout_version": LAYOUT_VERSION,
+                "bundle_root_invariants": {},
+            }
+        )
     )
     from hhemt.exceptions import ConfigurationError
 

@@ -537,51 +537,36 @@ def assert_model_outputs_processed(
 
 def assert_enabled_models_match_config(analysis: TRITONSWMM_analysis):
     """
-    Assert that the enabled models in df_status match the system config toggles.
+    Assert that the enabled models in df_status match the analysis's adapter list.
 
-    This verifies that:
-    - toggle_triton_model -> model_type="triton" rows exist
-    - toggle_tritonswmm_model -> model_type="tritonswmm" rows exist
-    - toggle_swmm_model -> model_type="swmm" rows exist
+    The selection is one analysis-level list (ADR-3, ADR-4): every listed key must have
+    ``model_type`` rows and no unlisted key may have any.
     """
-    cfg_sys = analysis._system.cfg_system
     df_status = analysis.df_status
 
     if "model_type" not in df_status.columns:
         pytest.skip("model_type column not yet implemented in df_status")
 
     model_types_present = set(df_status["model_type"].unique())
-
-    expected_models = set()
-    if cfg_sys.toggle_triton_model:
-        expected_models.add("triton")
-    if cfg_sys.toggle_tritonswmm_model:
-        expected_models.add("tritonswmm")
-    if cfg_sys.toggle_swmm_model:
-        expected_models.add("swmm")
+    expected_models = set(analysis.cfg_analysis.enabled_adapter_keys)
 
     if model_types_present != expected_models:
-        pytest.fail(f"Model types in df_status ({model_types_present}) don't match enabled toggles ({expected_models})")
+        pytest.fail(
+            f"Model types in df_status ({model_types_present}) don't match the analysis's "
+            f"adapter list ({expected_models})"
+        )
 
 
 def get_enabled_model_types(analysis: TRITONSWMM_analysis) -> list[str]:
     """
-    Get list of enabled model types based on system config toggles.
+    Get the enabled model types: the analysis's adapter list, the one derivation.
 
     Returns
     -------
     list[str]
-        List of enabled model types: "triton", "tritonswmm", and/or "swmm"
+        The listed adapter keys, in the order the list states.
     """
-    cfg_sys = analysis._system.cfg_system
-    models = []
-    if cfg_sys.toggle_triton_model:
-        models.append("triton")
-    if cfg_sys.toggle_tritonswmm_model:
-        models.append("tritonswmm")
-    if cfg_sys.toggle_swmm_model:
-        models.append("swmm")
-    return models
+    return list(analysis.cfg_analysis.enabled_adapter_keys)
 
 
 def normalize_swmm_link_vars(link_vars: set[str]) -> set[str]:

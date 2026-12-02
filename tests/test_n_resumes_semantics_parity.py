@@ -82,6 +82,7 @@ _TABLE: dict[str, tuple[str, str | None]] = {
     "tests/test_experiment_tree_summary.py": ("reads-as-attempts", "536e2aa64bd60d2fc648338b6c6f02305f102594"),
     "tests/test_known_solver_defects.py": ("reads-as-attempts", None),
     "tests/test_kr_b_resume_reporting_tsteps.py": ("reads-as-attempts", None),
+    "tests/test_launch_command_check.py": ("reads-as-attempts", None),
     "tests/test_log_concurrency.py": ("reads-as-attempts", None),
     "tests/test_log_write_stale_instance.py": ("incidental mention", None),
     "tests/test_member_identity.py": ("reads-as-attempts", None),

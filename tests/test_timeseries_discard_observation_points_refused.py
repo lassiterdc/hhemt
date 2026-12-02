@@ -22,11 +22,11 @@ from hhemt.validation import ValidationResult, _validate_timeseries_discard_obse
 
 _SYSTEM = {
     "observation_points": Path("points.csv"),
-    "toggle_triton_model": False,
-    "toggle_tritonswmm_model": True,
-    "toggle_swmm_model": False,
 }
 _ANALYSIS = {
+    # The model selection is the analysis's adapter list (ADR-4); the conjunction these rows judge
+    # is "clear_raw covers every enabled model", so the list must be non-empty.
+    "adapter_keys": ["tritonswmm"],
     "toggle_consolidate_timeseries": False,
     "clear_raw": "all",
     "remove_after_processing": ["timeseries", "coupled_rpt"],

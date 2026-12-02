@@ -28,7 +28,8 @@ from typing import TYPE_CHECKING, Literal, NamedTuple
 
 import yaml
 
-from hhemt.config.analysis import ClearRawValue
+from hhemt.adapters import _swmm_family, registry
+from hhemt.config.analysis import ClearRawValue, ordered_adapter_keys
 from hhemt.config.hpc_system import (
     resolve_additional_modules,
     resolve_container_spec,
@@ -884,15 +885,44 @@ def _sanitize_rule_name(token: str) -> str:
     Snakemake rule names must be valid Python identifiers (no ``-``, ``.``).
     Sentinel rule_tokens written by :mod:`run_simulation_runner` follow the
     pattern ``run_{model_type}_evt-{event_id}`` (multisim) or
-    ``simulation_member_{member_id}_evt-{event_id}`` (sensitivity); both contain
+    ``simulation_{key}_member_{member_id}_evt-{event_id}`` (sensitivity); both contain
     literal hyphens that must be replaced for use as a Snakemake rule name.
     """
     return token.replace("-", "_").replace(".", "_")
 
 
+def _is_drainage_only(key: str) -> bool:
+    """Whether ``key``'s adapter runs no 2D surface solve: the standalone drainage model (DR-12).
+
+    The generator used to compare the key with ``"swmm"`` at two sites (the CPU-only resource
+    block and the priority ladder). What it means is that the adapter reads no surface products,
+    which its descriptor declares, so a new drainage-only adapter inherits both answers.
+    """
+    from hhemt.adapters import ScenarioInput, registry
+
+    return not registry.descriptor(key).accepts_input(ScenarioInput.SURFACE_PRODUCTS)
+
+
+def _process_which_for(key: str) -> str:
+    """The process runner's ``--which`` scope for one adapter key, read from its descriptor (DR-12).
+
+    The three values are the runner's vocabulary: a coupled adapter consolidates both sets, an
+    adapter that reads the surface products the TRITON set, and any other the SWMM set. The
+    generator used to spell the three keys in a dict and in an if/elif chain; both now ask here.
+    """
+    from hhemt.adapters import ScenarioInput, registry
+
+    declared = registry.descriptor(key)
+    if declared.is_coupled:
+        return "both"
+    if declared.accepts_input(ScenarioInput.SURFACE_PRODUCTS):
+        return "TRITON"
+    return "SWMM"
+
+
 # Pinned to the format emitted by snakemake-executor-plugin-slurm/submit_string.py:29
 # (--comment rule_{job.name}_wildcards_{...}). Bump on plugin version changes.
-_COMMENT_RULE_PREFIXES: tuple[str, ...] = ("rule_run_", "rule_simulation_member_")
+_COMMENT_RULE_PREFIXES: tuple[str, ...] = ("rule_run_", "rule_simulation_")
 
 
 # SLURM-liveness primitives (_slurm_job_is_live, _SACCT_DEAD_STATES,
@@ -1162,8 +1192,8 @@ def parse_tmux_submissions(text: str) -> dict[str, str]:
     tmux orchestrator log. Pure: text in, dict out.
 
     Tokens follow ``run_simulation_runner``'s ``_rule_token``: ``run_{model}_evt-{event_id}``
-    (multisim, rule ``run_{model}``) and ``simulation_member_{mid}_evt-{event_id}`` (sensitivity
-    master, rule ``simulation_member_{mid}_evt_{sanitized}``), both derived from the c_run FLAG
+    (multisim, rule ``run_{model}``) and ``simulation_{key}_member_{mid}_evt-{event_id}`` (sensitivity
+    master, rule ``simulation_{key}_member_{mid}_evt_{sanitized}``), both derived from the c_run FLAG
     PATH inside the block. A retried job re-prints its block, so the NEWEST submission of a token
     wins. Every column-0 line that is not ``rule X:`` closes the current block, so a ``jobid:``
     under ``Error in rule …:`` or ``Group job …`` is never attributed to a stale rule. Non-sim
@@ -1185,10 +1215,10 @@ def parse_tmux_submissions(text: str) -> dict[str, str]:
         if block is None:
             continue
         r = block["rule"]
-        if block["token"] is None and (r.startswith("run_") or r.startswith("simulation_member_")):
+        if block["token"] is None and (r.startswith("run_") or r.startswith("simulation_")):
             mm = _TMUX_MEMBER_FLAG_RE.search(line)
-            if mm and r.startswith("simulation_member_"):
-                block["token"] = f"simulation_member_{mm.group('mid')}_evt-{mm.group('e')}"
+            if mm and r.startswith("simulation_"):
+                block["token"] = f"simulation_{mm.group('m')}_member_{mm.group('mid')}_evt-{mm.group('e')}"
             elif not mm:
                 ms = _TMUX_MULTISIM_FLAG_RE.search(line)
                 if ms and r.startswith("run_"):
@@ -1649,6 +1679,7 @@ class _ReportingSetDispatchMixin:
             "disk_utilization",
             "metadata",
             "workflow_performance",
+            "model_selection",
         ):
             return {"input_flag": input_flag, "ctx": ctx}
         if builder_key in ("per_sim", "per_sim_per_member", "eda_compute_sensitivity"):
@@ -1703,6 +1734,7 @@ class _ReportingSetDispatchMixin:
             "per_sim_per_member": getattr(self, "_build_plot_rule_block_per_sim_per_member", None),
             "sensitivity_benchmarking": getattr(self, "_build_plot_rule_block_sensitivity_benchmarking", None),
             "eda_compute_sensitivity": getattr(self, "_build_plot_rule_block_eda_compute_sensitivity", None),
+            "model_selection": self._build_plot_rule_block_model_selection,
         }
         out = ""
         inputs = predicate_inputs or {}
@@ -1728,6 +1760,52 @@ class _ReportingSetDispatchMixin:
                 continue
             out += builder(**self._builder_call_kwargs(sel.builder_key, input_flag, ctx, inputs))
         return out
+
+    def _build_plot_rule_block_model_selection(self, *, input_flag, ctx=None) -> str:
+        """Emit the four model-selection templates through the standard rule writer."""
+        from hhemt.config.report import validate_model_selection_base
+
+        analysis = getattr(self, "experiment", None) or self.analysis
+        cfg_report = getattr(analysis, "_cfg_report", None) or analysis.cfg_analysis.report
+        validate_model_selection_base(cfg_report, analysis.sensitivity.class_table)
+        if ctx is None:
+            base = getattr(self, "_base_builder", self)
+            ctx = base._make_rule_emission_context(static_backend=base._get_report_cfg_static_backend())
+        return "".join(
+            _emit_plot_rule(
+                RuleSpec(
+                    rule_name=tmpl.rule_name,
+                    renderer_module=tmpl.renderer_module,
+                    input_flags=(input_flag,),
+                    output_path_template=tmpl.output_path_template,
+                    source_paths=(),
+                    sources_from_manifest=True,
+                    wildcards=(),
+                    extra_cli_flags=(),
+                    extra_params=(),
+                    report_kwargs=dict(tmpl.report_kwargs),
+                    resources_yaml=tmpl.resources_yaml,
+                    log_path_template=tmpl.log_path_template,
+                    input_label="master",
+                ),
+                ctx,
+            )
+            for tmpl in self._model_selection_templates()
+        )
+
+    def _model_selection_templates(self):
+        from hhemt.report_renderers._reporting_sets import renderer_active
+
+        analysis = getattr(self, "experiment", None) or self.analysis
+        if not renderer_active("model_selection", self._resolve_disabled_renderers(analysis)):
+            return ()
+        active = self._resolve_active_reporting_set(analysis)
+        return tuple(
+            tmpl
+            for selection in active.renderer_selection
+            if selection.builder_key == "model_selection"
+            for tmpl in selection.rule_spec_template
+        )
 
 
 class SnakemakeWorkflowBuilder(_ReportingSetDispatchMixin):
@@ -1949,8 +2027,8 @@ class SnakemakeWorkflowBuilder(_ReportingSetDispatchMixin):
                 records.append(rec)
                 seen.add(rec.get("rule_token", marker.stem))
         # A marker token names an EVENT of a sim rule (run_{model}_evt-{id}, or
-        # simulation_member_{mid}_evt-{id} for a sensitivity member), while the log names the
-        # RULE (run_{model}, or simulation_member_{mid}_evt_{id}). Equality between the two
+        # simulation_{key}_member_{mid}_evt-{id} for a sensitivity member), while the log names the
+        # RULE (run_{model}, or simulation_{key}_member_{mid}_evt_{id}). Equality between the two
         # never holds, so a sim failure that wrote a marker would otherwise be reported twice.
         marker_tokens = [tok for tok in seen if isinstance(tok, str)]
         failed_from_log, _retried = parse_snakemake_job_outcomes(snakemake_stderr)
@@ -1960,9 +2038,7 @@ class SnakemakeWorkflowBuilder(_ReportingSetDispatchMixin):
                 continue
             if any(tok.startswith(f"{name}_evt-") for tok in marker_tokens):
                 continue
-            if name.startswith("simulation_member_") and any(
-                tok.startswith("simulation_member_") for tok in marker_tokens
-            ):
+            if name.startswith("simulation_") and any(tok.startswith("simulation_") for tok in marker_tokens):
                 continue
             records.append(rec)
         return records
@@ -2422,26 +2498,15 @@ class SnakemakeWorkflowBuilder(_ReportingSetDispatchMixin):
         return recovered
 
     def _planned_sim_tokens(self) -> list[str]:
-        """Enumerate the canonical multisim sim rule-tokens the Snakefile emits
-        run-rules for (the _queued/ writer's source). Recomputes the SAME
-        (model_type x event_id) cross-product generate_snakefile_content uses:
-        event_ids via compute_event_id_slug over the integer weather indexer, enabled
-        models via the system toggles. The token form run_{model_type}_evt-{event_id}
-        is byte-identical to run_simulation_runner.py's _rule_token (literal evt-)."""
-        from hhemt.scenario import compute_event_id_slug
+        """The planned sim rule-tokens, read from the ONE run plan (ADR-4, DR-12).
 
-        n_sims = len(self.analysis.df_sims)
-        event_ids = [
-            compute_event_id_slug(self.analysis._retrieve_weather_indexer_using_integer_index(i)) for i in range(n_sims)
-        ]
-        enabled_models: list[str] = []
-        if self.system.cfg_system.toggle_triton_model:
-            enabled_models.append("triton")
-        if self.system.cfg_system.toggle_tritonswmm_model:
-            enabled_models.append("tritonswmm")
-        if self.system.cfg_system.toggle_swmm_model:
-            enabled_models.append("swmm")
-        return [f"run_{model_type}_evt-{event_id}" for model_type in enabled_models for event_id in event_ids]
+        The plan owns the (scenario, adapter) cross product, so this writer no longer recomputes
+        it: the token form ``run_{key}_evt-{event_id}`` is the registry's persisted ``run_token``
+        template, byte-identical to ``run_simulation_runner.py``'s ``_rule_token`` (literal evt-).
+        """
+        from hhemt.run_plan import run_plan
+
+        return list(run_plan(self.analysis).tokens)
 
     def _write_queued_sentinels(self, planned_tokens: list[str], alloc_jobid: str | None, analysis_dir: Path) -> None:
         """PENDING-recovery writer: at submit, AFTER the snakemake
@@ -3354,6 +3419,7 @@ class SnakemakeWorkflowBuilder(_ReportingSetDispatchMixin):
         # Local import: keeps workflow.py's module-level import set unchanged and matches
         # this file's existing habit of importing report_renderers symbols locally.
         from hhemt.report_renderers._model_arms import arm_label as _arm_label
+        from hhemt.run_plan import run_plan
 
         return RuleEmissionContext(
             python_executable=self.python_executable,
@@ -3363,17 +3429,7 @@ class SnakemakeWorkflowBuilder(_ReportingSetDispatchMixin):
             is_sensitivity=bool(getattr(self.cfg_analysis, "toggle_sensitivity_analysis", False)),
             static_backend=static_backend,
             report_tail_slurm_partition=_report_tail_partition,
-            model_arm=_arm_label(
-                [
-                    m
-                    for m, on in (
-                        ("tritonswmm", self.system.cfg_system.toggle_tritonswmm_model),
-                        ("triton", self.system.cfg_system.toggle_triton_model),
-                        ("swmm", self.system.cfg_system.toggle_swmm_model),
-                    )
-                    if on
-                ]
-            ),
+            model_arm=_arm_label(list(run_plan(self.analysis).adapter_keys)),
         )
 
     def _build_plot_rule_block_system_overview(
@@ -3844,26 +3900,27 @@ rule consolidate_scenario:
         str
             Complete Snakefile content as a string
         """
-        from hhemt.scenario import compute_event_id_slug
+        from hhemt.run_plan import run_plan
 
         # Emit report templates (CSS, captions, Jinja2 workflow description) into
         # {analysis_dir}/report/ so Snakemake's --report engine can resolve the
         # caption= / report: paths inside generated rules at report-render time.
         _emit_report_artifacts(self.analysis_paths.analysis_dir)
 
-        n_sims = len(self.analysis.df_sims)
-        all_event_ids = [
-            compute_event_id_slug(self.analysis._retrieve_weather_indexer_using_integer_index(i)) for i in range(n_sims)
-        ]
+        # ONE enumeration of what runs (ADR-4, DR-12). ``all_scenario_ids`` keeps a removed
+        # event for the report pages; ``scenario_ids`` is the planning set SIM_IDS carries.
+        plan = run_plan(self.analysis)
+        all_event_ids = list(plan.all_scenario_ids)
+        n_sims = len(all_event_ids)
         iloc_by_event_id = {all_event_ids[i]: i for i in range(n_sims)}
         # SIM_IDS holds the events that still have a per-event chain to plan: a removed event (analysis-level
         # record pending or done) is out, so no per-event rule, flag or _du.json of it is planned (D24 (g)). It is
         # read from the records only; generation performs no filesystem act. REPORT_EVENT_IDS keeps every event
         # because the per-event report pages read the tree and the records, and a render-floor force that deletes
         # every page must plan them all again.
-        from hhemt.scenario_records import event_ids_for_plan, report_event_ids
+        from hhemt.scenario_records import report_event_ids
 
-        event_ids = event_ids_for_plan(self.analysis_paths.analysis_dir, all_event_ids)
+        event_ids = list(plan.scenario_ids)
         report_ids = report_event_ids(all_event_ids)
         hpc_time_min = self.cfg_analysis.hpc_time_min_per_sim or 30
 
@@ -4149,19 +4206,12 @@ rule prepare_scenario:
             "_status/b_prepare_evt-{event_id}_complete.flag" if prepare_scenarios else "_status/a_setup_complete.flag"
         )
 
-        # Determine which model types are enabled
-        enabled_models = []
-        if self.system.cfg_system.toggle_triton_model:
-            enabled_models.append("triton")
-        if self.system.cfg_system.toggle_tritonswmm_model:
-            enabled_models.append("tritonswmm")
-        if self.system.cfg_system.toggle_swmm_model:
-            enabled_models.append("swmm")
+        # Determine which model types are enabled: the run plan's keys, the ONE enumeration
+        # (ADR-4, DR-12). The generator names no adapter of its own.
+        enabled_models = list(plan.adapter_keys)
 
         if not enabled_models:
-            raise ValueError(
-                "No model types enabled! Enable at least one of: toggle_triton_model, toggle_tritonswmm_model, toggle_swmm_model"  # noqa: E501
-            )
+            raise ValueError("No adapters listed! List at least one adapter key in the analysis config's adapter_keys.")
 
         # Generate separate simulation rule for each enabled model type
         for model_type in enabled_models:
@@ -4171,7 +4221,7 @@ rule prepare_scenario:
             # carries no --gres and a GRES-minimum QOS rejects it at submit time
             # (Rivanna -p gpu -> `sbatch: error: QOSMinGRES`, 0-byte log). See the
             # helper docstring for why a token --gres is not the answer.
-            if model_type == "swmm":
+            if _is_drainage_only(model_type):
                 swmm_cpus = self.cfg_analysis.n_omp_threads or 1
                 swmm_resources = self._build_resource_block(
                     partition=self._cpu_sim_partition(),
@@ -4193,10 +4243,10 @@ rule prepare_scenario:
             _loc = self._resolved_execution_locus
             # In-rule processing priorities. OFF => every operand collapses to today's literal.
             _sim_priority = (
-                20 if model_type == "swmm" else 0
+                20 if _is_drainage_only(model_type) else 0
             )  # priority ladder: consolidate 100 > swmm 20 > prepare 10 > TRITON 0
             if _in_rule:
-                _which_arg_by_model = {"triton": "TRITON", "tritonswmm": "both", "swmm": "SWMM"}
+                _which_arg = _process_which_for(model_type)
                 _in_rule_clear_raw_arg = (
                     f"--override-clear-raw '{json.dumps(override_clear_raw)}' "
                     if override_clear_raw is not None
@@ -4216,7 +4266,7 @@ rule prepare_scenario:
                     "            --event-iloc {params.event_iloc} \\\n"
                     f"            {config_args} \\\n"
                     f"            --model-type {model_type} \\\n"
-                    f"            --which {_which_arg_by_model[model_type]} \\\n"
+                    f"            --which {_which_arg} \\\n"
                     f"            {_in_rule_clear_raw_arg}\\\n"
                     f"            --compression-level {compression_level} \\\n"
                     "            --flag-output {output.d_process} \\\n"
@@ -4300,15 +4350,8 @@ rule run_{model_type}:
             # With in-rule processing the run rules already produce d_process;
             # a separate process rule would be a second producer of the same output.
             for model_type in [] if _in_rule else enabled_models:
-                # Determine --which flag based on model type
-                if model_type == "triton":
-                    which_arg = "TRITON"
-                elif model_type == "tritonswmm":
-                    which_arg = "both"
-                elif model_type == "swmm":
-                    which_arg = "SWMM"
-                else:
-                    raise ValueError(f"Unknown model_type: {model_type}")
+                # The runner's --which scope is the adapter's own declaration, never a key chain.
+                which_arg = _process_which_for(model_type)
 
                 snakefile_content += self._build_process_rule_block(
                     model_type,
@@ -7145,7 +7188,7 @@ exit $snakemake_status
                             _free = None
                         if _free is not None and _free < _floor:
                             _rec = self._write_du_halt_record(free_bytes=_free, floor=_floor)
-                            _res = self.analysis.cancel(verbose=verbose, rule_classes=("run_", "simulation_member_"))
+                            _res = self.analysis.cancel(verbose=verbose, rule_classes=("run_", "simulation_"))
                             # The returned mapping is the ONLY evidence about what was actually
                             # cancelled. Three states, not two: a key ABSENT means the arm that
                             # would have populated it was never reached; a key PRESENT and EMPTY
@@ -9790,24 +9833,11 @@ class SensitivityAnalysisWorkflowBuilder(_ReportingSetDispatchMixin):
                 ),
                 config_path=None,
             )
-        # Sensitivity analysis doesn't support multi-model (would explode parameter space)
-        enabled_models = []
-        if self.system.cfg_system.toggle_triton_model:
-            enabled_models.append("triton")
-        if self.system.cfg_system.toggle_tritonswmm_model:
-            enabled_models.append("tritonswmm")
-        if self.system.cfg_system.toggle_swmm_model:
-            enabled_models.append("swmm")
-
-        if len(enabled_models) == 0:
-            raise ValueError("No model types enabled in system configuration")
-        if len(enabled_models) > 1:
-            raise ValueError(
-                f"Sensitivity analysis does not support multi-model execution. "
-                f"Enabled models: {enabled_models}. Please enable only one model type."
-            )
-
-        model_type = enabled_models[0]
+        enabled_models = list(ordered_adapter_keys(self.experiment.cfg_analysis))
+        if not enabled_models:
+            raise ValueError("No model types enabled in analysis configuration")
+        class_table = self.sensitivity_analysis.class_table
+        class_table.write(self.experiment.analysis_paths.analysis_dir)
 
         log_dir_str = str(self.experiment.analysis_paths.analysis_log_directory)
         experiment_id = str(self.experiment.cfg_analysis.analysis_id)
@@ -9907,6 +9937,8 @@ onerror:
         # Build the rule all with all dependencies
         consolidation_flags = []
         for member_id in self.sensitivity_analysis.members.keys():
+            if not class_table.head_keys(member_id):
+                continue
             consolidation_flags.append(f"_status/e_consolidate_member-{member_id}_complete.flag")
 
         # Per-target setup flags. Listed explicitly in rule_all_inputs so
@@ -9969,7 +10001,9 @@ onerror:
                 member_event_pairs_member=member_event_pairs_member,
                 disabled=_disabled,
                 ext=_ext,
-                has_swmm_link_outputs=bool({"tritonswmm", "swmm"} & set(self.experiment._get_enabled_model_types())),
+                has_swmm_link_outputs=any(
+                    _swmm_family.writes_swmm_outputs(key) for key in self.experiment._get_enabled_model_types()
+                ),
                 set_carries_renderer=set_carries(_active_set, "per_sim_per_member"),
             )
         )
@@ -10001,7 +10035,7 @@ onerror:
             override_clear_raw if override_clear_raw is not None else self.experiment.cfg_analysis.clear_raw
         )
         _has_preserved_raw_outputs = _resolved_clear_raw == "none" or (
-            isinstance(_resolved_clear_raw, list) and model_type not in _resolved_clear_raw
+            isinstance(_resolved_clear_raw, list) and any(key not in _resolved_clear_raw for key in enabled_models)
         )
         # Enumerate one entry PER registry template, from the same
         # single source the emission site reads, so a four-figure family lists all four
@@ -10029,6 +10063,10 @@ onerror:
             _e_eda = _ext["eda_compute_sensitivity"]
             for _eda_tmpl in _eda_templates:
                 rule_all_inputs.append(f'"{_eda_tmpl.output_path_template.replace("__OUTPUT_EXT__", _e_eda)}"')
+        rule_all_inputs.extend(
+            f'"{tmpl.output_path_template.replace("__OUTPUT_EXT__", _ext["model_selection"])}"'
+            for tmpl in self._model_selection_templates()
+        )
         # Snapshot the plot-input list before appending the report targets — the
         # render rule uses this same set as its `input:` so Snakemake's DAG
         # planner re-fires the render whenever any plot output is newer than
@@ -10109,6 +10147,8 @@ onerror:
         # Generate simulation rules for each member
         analysis_flags = []
         for member_id, analysis in self.sensitivity_analysis.members.items():
+            if not class_table.head_keys(member_id):
+                continue
             # Extract resource requirements from member config
             n_mpi = analysis.cfg_analysis.n_mpi_procs or 1
             n_omp = analysis.cfg_analysis.n_omp_threads or 1
@@ -10229,39 +10269,32 @@ onerror:
 
 '''
 
-                # Step 2: Simulation execution
-                sim_rule_name = f"simulation_member_{member_id_rule}_evt_{event_id_rule}"
-                sim_outflag = f"_status/c_run_{model_type}_member-{member_id}_evt-{event_id}_complete.flag"
-                upstream_flag = prep_outflag if prepare_scenarios else setup_target_flag
-
-                # Graceful rerun: if this scenario is in the alive set, emit a
-                # wait-rule instead of the run-rule. The sensitivity sentinel
-                # rule_token convention (run_simulation_runner.py) is
-                # ``simulation_member_{member_id}_evt-{event_id}`` (literal hyphen). The
-                # wait-rule's ``--analysis-dir`` MUST be the per-member dir
-                # (markers live under master/members/{id}/_status/, NOT the
-                # master dir). Distinct concrete rule names mean no
-                # ``ruleorder`` is needed (unlike the multisim wildcard path).
-                _sentinel_token = f"simulation_member_{member_id}_evt-{event_id}"
-                if _sentinel_token in (alive_by_token or {}):
-                    snakefile_content += self._base_builder._emit_wait_for_sim_rule_block(
-                        rule_token=_sentinel_token,
-                        flag_output_path=sim_outflag,
-                        run_rule_inputs=[upstream_flag, f"_status/member-{member_id}_inputs.json"],
-                        wait_walltime_cap_min=analysis.cfg_analysis.hpc_max_wait_for_inflight_min,
-                        analysis_dir_override=(alive_token_to_dir or {}).get(
-                            _sentinel_token, str(analysis.analysis_paths.analysis_dir)
-                        ),
-                    )
-                else:
-                    _loc = self._base_builder._resolved_execution_locus
-                    snakefile_content += f'''rule {sim_rule_name}:
+                # Each head/key gets its own rule and sentinel; shared/skipped pairs
+                # have no run or process rule and are resolved through the class table.
+                for model_type in class_table.head_keys(member_id):
+                    sim_rule_name = f"simulation_{model_type}_member_{member_id_rule}_evt_{event_id_rule}"
+                    sim_outflag = f"_status/c_run_{model_type}_member-{member_id}_evt-{event_id}_complete.flag"
+                    upstream_flag = prep_outflag if prepare_scenarios else setup_target_flag
+                    _sentinel_token = f"simulation_{model_type}_member_{member_id}_evt-{event_id}"
+                    if _sentinel_token in (alive_by_token or {}):
+                        snakefile_content += self._base_builder._emit_wait_for_sim_rule_block(
+                            rule_token=_sentinel_token,
+                            flag_output_path=sim_outflag,
+                            run_rule_inputs=[upstream_flag, f"_status/member-{member_id}_inputs.json"],
+                            wait_walltime_cap_min=analysis.cfg_analysis.hpc_max_wait_for_inflight_min,
+                            analysis_dir_override=(alive_token_to_dir or {}).get(
+                                _sentinel_token, str(analysis.analysis_paths.analysis_dir)
+                            ),
+                        )
+                    else:
+                        _loc = self._base_builder._resolved_execution_locus
+                        snakefile_content += f'''rule {sim_rule_name}:
     input:
         "{upstream_flag}",
         "_status/member-{member_id}_inputs.json"
     output: "{sim_outflag}"
     retries: {self._base_builder._resolved_simulate_retries()}
-    priority: {20 if model_type == "swmm" else 0}
+    priority: {20 if registry.descriptor(model_type).launch_capabilities.parallel_forms == frozenset({"serial"}) else 0}
     log: "{log_dir_str}/sims/{sim_rule_name}.log"
     conda: "{conda_env_path}"
     threads: {snakemake_threads}
@@ -10283,13 +10316,12 @@ onerror:
         """
 
 '''
-
-                # Step 3: Output processing (if enabled)
-                if process_timeseries:
-                    process_rule_name = f"process_member_{member_id_rule}_evt_{event_id_rule}"
-                    process_outflag = f"_status/d_process_{model_type}_member-{member_id}_evt-{event_id}_complete.flag"
-
-                    snakefile_content += f'''rule {process_rule_name}:
+                    if process_timeseries:
+                        process_rule_name = f"process_{model_type}_member_{member_id_rule}_evt_{event_id_rule}"
+                        process_outflag = (
+                            f"_status/d_process_{model_type}_member-{member_id}_evt-{event_id}_complete.flag"
+                        )
+                        snakefile_content += f'''rule {process_rule_name}:
     input:
         "{sim_outflag}",
         "_status/member-{member_id}_inputs.json"
@@ -10316,11 +10348,10 @@ onerror:
         """
 
 '''
-                    final_flag = process_outflag
-                else:
-                    final_flag = sim_outflag
-
-                analysis_sim_flags.append(final_flag)
+                        final_flag = process_outflag
+                    else:
+                        final_flag = sim_outflag
+                    analysis_sim_flags.append(final_flag)
 
             analysis_flag = f"_status/e_consolidate_member-{member_id}_complete.flag"
             analysis_flags.append(analysis_flag)
@@ -10419,7 +10450,9 @@ onerror:
                 "member_event_pairs_member": member_event_pairs_member,
                 "has_eda_artifact": _has_eda_artifact,
                 "has_preserved_raw_outputs": _has_preserved_raw_outputs,
-                "has_swmm_link_outputs": bool({"tritonswmm", "swmm"} & set(self.experiment._get_enabled_model_types())),
+                "has_swmm_link_outputs": any(
+                    _swmm_family.writes_swmm_outputs(key) for key in self.experiment._get_enabled_model_types()
+                ),
             },
             disabled=_disabled,
             interleave_after_unconditional=lambda: self._base_builder._build_export_scenario_status_rule(
@@ -10547,22 +10580,10 @@ rule render_report:
             _report_cfg.sensitivity.group_by_var if _report_cfg.sensitivity is not None else None
         )
 
-        # Single-enabled-model contract (sensitivity does not support multi-model).
-        enabled_models = []
-        if self.system.cfg_system.toggle_triton_model:
-            enabled_models.append("triton")
-        if self.system.cfg_system.toggle_tritonswmm_model:
-            enabled_models.append("tritonswmm")
-        if self.system.cfg_system.toggle_swmm_model:
-            enabled_models.append("swmm")
-        if len(enabled_models) == 0:
-            raise ValueError("No model types enabled in system configuration")
-        if len(enabled_models) > 1:
-            raise ValueError(
-                f"Sensitivity analysis does not support multi-model execution. "
-                f"Enabled models: {enabled_models}. Please enable only one model type."
-            )
-        model_type = enabled_models[0]
+        enabled_models = list(ordered_adapter_keys(self.experiment.cfg_analysis))
+        if not enabled_models:
+            raise ValueError("No model types enabled in analysis configuration")
+        class_table = self.sensitivity_analysis.class_table
 
         log_dir_str = str(self.experiment.analysis_paths.analysis_log_directory)
         experiment_id = str(self.experiment.cfg_analysis.analysis_id)
@@ -10616,12 +10637,18 @@ rule render_report:
                 # A removed member's summaries are in the master tree: reportable on the consolidate and render
                 # paths, refused on the process path (its raw output no longer exists).
                 return start_with != "process"
-            if _analysis_summaries_complete(sub, enabled_models):
+            member_models = class_table.head_keys(member_id)
+            if not member_models:
+                return False
+            if _analysis_summaries_complete(sub, member_models):
                 return True
             if start_with == "process":
                 for _evt_iloc in sub.df_sims.index:
                     _evt = compute_event_id_slug(sub._retrieve_weather_indexer_using_integer_index(_evt_iloc))
-                    if (analysis_dir_for_pairs / sim_run_flag_per_member(model_type, str(member_id), _evt)).exists():
+                    if any(
+                        (analysis_dir_for_pairs / sim_run_flag_per_member(key, str(member_id), _evt)).exists()
+                        for key in member_models
+                    ):
                         return True
             return False
 
@@ -10738,7 +10765,9 @@ onerror:
                 member_event_pairs_member=member_event_pairs_member,
                 disabled=_disabled,
                 ext=_ext,
-                has_swmm_link_outputs=bool({"tritonswmm", "swmm"} & set(self.experiment._get_enabled_model_types())),
+                has_swmm_link_outputs=any(
+                    _swmm_family.writes_swmm_outputs(key) for key in self.experiment._get_enabled_model_types()
+                ),
                 set_carries_renderer=set_carries(_active_set, "per_sim_per_member"),
             )
         )
@@ -10766,7 +10795,7 @@ onerror:
         # is the config value alone. Same list-aware test as the master generator.
         _resolved_clear_raw = self.experiment.cfg_analysis.clear_raw
         _has_preserved_raw_outputs = _resolved_clear_raw == "none" or (
-            isinstance(_resolved_clear_raw, list) and model_type not in _resolved_clear_raw
+            isinstance(_resolved_clear_raw, list) and any(key not in _resolved_clear_raw for key in enabled_models)
         )
         # Enumerate one entry PER registry template, from the same
         # single source the emission site reads, so a four-figure family lists all four
@@ -10794,6 +10823,10 @@ onerror:
             _e_eda = _ext["eda_compute_sensitivity"]
             for _eda_tmpl in _eda_templates:
                 rule_all_inputs.append(f'"{_eda_tmpl.output_path_template.replace("__OUTPUT_EXT__", _e_eda)}"')
+        rule_all_inputs.extend(
+            f'"{tmpl.output_path_template.replace("__OUTPUT_EXT__", _ext["model_selection"])}"'
+            for tmpl in self._model_selection_templates()
+        )
         render_rule_input_items = [item for item in rule_all_inputs if not item.startswith('"_status/')]
         rule_all_inputs.extend(_render_plan.rule_all_targets)
 
@@ -10868,35 +10901,28 @@ onerror:
             consolidate_inputs: list[str] = []
             per_event_process_rules: list[str] = []
             had_conditional_process_emit = False
-            for event_iloc in analysis.df_sims.index:
-                event_id = compute_event_id_slug(analysis._retrieve_weather_indexer_using_integer_index(event_iloc))
+            from hhemt.run_plan import run_plan
+
+            event_ilocs = {
+                compute_event_id_slug(analysis._retrieve_weather_indexer_using_integer_index(i)): i
+                for i in analysis.df_sims.index
+            }
+            for entry in run_plan(analysis):
+                event_id = entry.scenario_id
+                event_iloc = event_ilocs[event_id]
+                model_type = entry.adapter_key
                 c_run_flag = sim_run_flag_per_member(model_type, str(member_id), event_id)
                 d_process_flag = process_timeseries_flag_per_member(model_type, str(member_id), event_id)
                 c_run_path = analysis_dir / c_run_flag
                 d_process_path = analysis_dir / d_process_flag
                 if not c_run_path.exists():
-                    # Sim never completed → exclude from DAG for this reprocess.
                     continue
-                # Architecture note — the emit gate below and the
-                # consolidate-input routing at the d_process/c_run append sites
-                # are CORRECT. The reprocess rebuild rule's correctness under
-                # --rerun-triggers comes from (i) the deleted/absent d_process
-                # output (missing-output reruns are trigger-independent) plus
-                # (ii) the downstream consolidate_member_* consuming the d_process
-                # flag as input: — NOT from any declared dependency on the
-                # deleted summary zarr. The d5d0084 regression was an UPSTREAM
-                # stale-flag survival on the sensitivity regenerate_existing
-                # reprocess arm (fixed in sensitivity_analysis.py), NOT a defect
-                # in this gate. Do not add a summary-zarr input: here — it would
-                # break the rerun semantics.
+                # Missing process outputs re-fire their producer; never depend on a
+                # deleted summary as an input of the rule that recreates it.
                 if start_with == "process" and not d_process_path.exists():
-                    # Conditional process emit: this (member_id, event_id) needs
-                    # process_timeseries re-fired. Build the rule and route
-                    # consolidate's input through the d_process flag it will
-                    # produce.
                     had_conditional_process_emit = True
                     event_id_rule = event_id.replace(".", "_").replace("-", "_")
-                    process_rule_name = f"process_member_{member_id_rule}_evt_{event_id_rule}"
+                    process_rule_name = f"process_{model_type}_member_{member_id_rule}_evt_{event_id_rule}"
                     fingerprint_flag = member_inputs_fingerprint_flag(str(member_id))
                     per_event_process_rules.append(f'''rule {process_rule_name}:
     input:
@@ -11056,7 +11082,9 @@ onerror:
                 "member_event_pairs_member": member_event_pairs_member,
                 "has_eda_artifact": _has_eda_artifact,
                 "has_preserved_raw_outputs": _has_preserved_raw_outputs,
-                "has_swmm_link_outputs": bool({"tritonswmm", "swmm"} & set(self.experiment._get_enabled_model_types())),
+                "has_swmm_link_outputs": any(
+                    _swmm_family.writes_swmm_outputs(key) for key in self.experiment._get_enabled_model_types()
+                ),
             },
             disabled=_disabled,
             interleave_after_unconditional=lambda: self._base_builder._build_export_scenario_status_rule(
@@ -11310,7 +11338,7 @@ ILOC_BY_EVENT_ID_BY_MEMBER = {iloc_by_event_id_by_member!r}
         # _get_enabled_model_types() so they cannot disagree — a renderer dropped
         # from emission but left enumerated yields MissingInputException, and the
         # inverse yields an orphan rule.
-        _swmm = bool({"tritonswmm", "swmm"} & set(self.experiment._get_enabled_model_types()))
+        _swmm = any(_swmm_family.writes_swmm_outputs(key) for key in self.experiment._get_enabled_model_types())
         out = helpers + _emit_plot_rule(flood_emit, ctx)
         if _swmm:
             out += _emit_plot_rule(conduit_emit, ctx)
@@ -11340,24 +11368,22 @@ ILOC_BY_EVENT_ID_BY_MEMBER = {iloc_by_event_id_by_member!r}
 
     def _write_queued_sentinels_sensitivity(self, alloc_jobid: str | None) -> None:
         """PENDING-recovery writer for the sensitivity path: write
-        _status/_queued/{simulation_member_{member_id}_evt-{event_id}}.json under EACH
+        _status/_queued/{simulation_{key}_member_{member_id}_evt-{event_id}}.json under EACH
         member's OWN analysis_dir (sensitivity markers/sentinels live per-sub,
         the master-dir reconcile would miss them), for the full planned
         per-sub sim-token set, AFTER submit-success. The sensitivity sentinel token is
-        per-(member_id, event_id) with NO model_type segment (matching
+        per-(member_id, key, event_id), including the adapter-key segment (matching
         run_simulation_runner.py's _rule_token when args.member_id is set, and the
         generate_master_snakefile_content emission gate). Toolkit-owns-sbatch (1_job)
         records the master allocation jobid; executor-owns-sbatch (batch_job) null.
         Delegates the atomic compare-and-write to the base builder's writer so the
         mtime-preserving contract is single-sourced."""
-        from hhemt.scenario import compute_event_id_slug
+        from hhemt.run_plan import run_plan
 
-        for member_id, sub in self.sensitivity_analysis.members.items():  # type: ignore[attr-defined]
-            event_ids = [
-                compute_event_id_slug(sub._retrieve_weather_indexer_using_integer_index(i))
-                for i in range(len(sub.df_sims))
+        for member_id, sub in self.sensitivity_analysis.members.items():
+            tokens = [
+                f"simulation_{entry.adapter_key}_member_{member_id}_evt-{entry.scenario_id}" for entry in run_plan(sub)
             ]
-            tokens = [f"simulation_member_{member_id}_evt-{event_id}" for event_id in event_ids]
             self._base_builder._write_queued_sentinels(tokens, alloc_jobid, sub.analysis_paths.analysis_dir)
 
     def _write_master_snakefile(
@@ -11493,7 +11519,7 @@ ILOC_BY_EVENT_ID_BY_MEMBER = {iloc_by_event_id_by_member!r}
 
         # Retry overrides: the sensitivity path emits
         # rules via _base_builder (generate_snakemake_config global baseline +
-        # _resolved_simulate_retries on the simulation_member rules), so stash the
+        # _resolved_simulate_retries on the simulation_{key}_member rules), so stash the
         # override knobs there, mirroring the diagnostics stash above.
         if overrides is None:
             from .orchestration import RunOverrides

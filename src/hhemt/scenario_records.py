@@ -46,7 +46,6 @@ MEMBER_RECORD_FILENAME = "member_record.json"
 ALL_REMOVE_CLASSES = frozenset(
     {"timeseries", "raw_swmm_binaries", "coupled_rpt", "hydro_out", "prep_inputs", "hydrographs", "standalone_rpt"}
 )
-ALL_MODELS = ("tritonswmm", "triton", "swmm")
 
 
 class ScenarioRemovedError(RuntimeError):

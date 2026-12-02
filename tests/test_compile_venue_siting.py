@@ -10,6 +10,7 @@ so `_download_tritonswmm_source` never runs. The sentinel stands in for
 `_compile_backend`, and the assertions are about whether it is REACHED.
 """
 
+import inspect
 from types import SimpleNamespace
 
 import pytest
@@ -17,10 +18,7 @@ import pytest
 import hhemt.system as sysmod
 from hhemt.exceptions import ConfigurationError
 
-# MAIN-AGENT V13 DISCLOSE-AND-PROCEED, 2026-09-07: round 33's File 4b rewired both
-# call sites to `pre_arming_entry_point(...)` and imported nothing. Second missing
-# binding in the same round; the form follows tests/conftest.py:10's convention.
-from tests.fixtures._compile_guard import pre_arming_entry_point
+pytestmark = pytest.mark.contract("compile-venue-siting")
 
 
 class _Reached(Exception):
@@ -60,7 +58,9 @@ def test_guard_fires_before_any_build_is_dispatched(monkeypatch, tmp_path):
     monkeypatch.setattr(sysmod, "refused_in_undeclared_test_venue", lambda: True)
 
     with pytest.raises(ConfigurationError):
-        pre_arming_entry_point("compile_TRITON_SWMM")(_system_double(tmp_path), backends=["cpu"], verbose=False)
+        inspect.unwrap(sysmod.TRITONSWMM_system.compile_TRITON_SWMM)(
+            _system_double(tmp_path), backends=["cpu"], verbose=False
+        )
 
 
 def test_build_is_dispatched_when_the_venue_is_declared(monkeypatch, tmp_path):
@@ -70,4 +70,6 @@ def test_build_is_dispatched_when_the_venue_is_declared(monkeypatch, tmp_path):
     monkeypatch.setattr(sysmod, "refused_in_undeclared_test_venue", lambda: False)
 
     with pytest.raises(_Reached):
-        pre_arming_entry_point("compile_TRITON_SWMM")(_system_double(tmp_path), backends=["cpu"], verbose=False)
+        inspect.unwrap(sysmod.TRITONSWMM_system.compile_TRITON_SWMM)(
+            _system_double(tmp_path), backends=["cpu"], verbose=False
+        )

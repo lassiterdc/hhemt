@@ -67,10 +67,10 @@ def _b4b_master_snakefile(tmp_path: Path, clear_raw: str) -> str:
 
     builder = object.__new__(SensitivityAnalysisWorkflowBuilder)
     builder.experiment = experiment
+    # The single-model contract reads the selection off the system (ADR-4); the stub states it.
     builder.system = SimpleNamespace(
-        cfg_system=system_config.model_construct(
-            toggle_triton_model=False, toggle_tritonswmm_model=True, toggle_swmm_model=False
-        )
+        enabled_adapter_keys=("tritonswmm",),
+        cfg_system=system_config.model_construct(),
     )
     member = SimpleNamespace(
         cfg_analysis=analysis_config.model_construct(

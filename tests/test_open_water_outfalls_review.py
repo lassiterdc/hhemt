@@ -85,8 +85,7 @@ def _cfg_system(model: Path, tmp_path: Path):
     return SimpleNamespace(
         SWMM_model=model,
         swmm_outfalls_to_couple=[],
-        toggle_tritonswmm_model=True,
-        toggle_swmm_model=False,
+        adapter_keys=["triton", "tritonswmm"],
         swmm_coupling_mode="all_junctions",
         swmm_coupling_nodes_file=None,
         system_directory=tmp_path,
@@ -257,7 +256,7 @@ def _cfg_system_promoted(model: Path, tmp_path: Path, **extra):
     return SimpleNamespace(
         SWMM_model=model,
         swmm_outfalls_to_couple=[],
-        toggle_tritonswmm_model=True,
+        adapter_keys=["triton", "tritonswmm", "swmm"],
         swmm_coupling_mode="all_junctions",
         system_directory=system,
         target_dem_resolution=10.0,

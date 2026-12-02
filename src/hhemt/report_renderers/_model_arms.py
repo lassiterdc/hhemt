@@ -1,72 +1,87 @@
-"""The `(renderer_kind, model_type) -> consolidated-DataTree group` matrix.
-
-Single source of truth for WHICH model arms each per-sim renderer can plot, and
-for the order they appear in on the composite per-scenario page.
-
-Why a table rather than the `if/elif` chains this replaces. The prior form --
-`if "tritonswmm" in enabled: ... elif "triton" in enabled: ...` in each
-renderer's `render()` -- reads as a per-model matrix and is not one: the `elif`
-is unreachable whenever the coupled arm is enabled, so a three-model analysis
-rendered the coupled arm and silently dropped the other two. A fallback chain
-can drop an arm without saying so; an enumerable table cannot.
-
-The group strings mirror `processing_analysis._MODE_TO_TREE_PATH`, which is the
-write side: every one names a `summary` branch (`{family}/{kind}/summary`), because the
-consolidated tree keeps summary statistics and time series in two branches per group.
-The asymmetry is physical, not incidental: standalone SWMM produces
-no 2D depth field and standalone TRITON produces no conduits, so `peak_flood_depth`
-has no `swmm` arm and `conduit_flow` has no `triton` arm.
-"""
+"""Renderer arms, labels and display order derived from adapter declarations."""
 
 from __future__ import annotations
 
-#: renderer_kind -> {model_type: leading-slash DataTree group path}.
-ARM_GROUPS: dict[str, dict[str, str]] = {
-    "peak_flood_depth": {
-        "tritonswmm": "/tritonswmm/triton/summary",
-        "triton": "/triton_only/triton/summary",
-    },
-    "conduit_flow": {
-        "tritonswmm": "/tritonswmm/swmm_link/summary",
-        "swmm": "/swmm_only/swmm_link/summary",
-    },
-}
+from collections.abc import Mapping, Sequence
+from types import SimpleNamespace
 
-#: Tie-break order for the LEGACY single-figure path ONLY -- NOT the page's
-#: display order, which is PAGE_MODEL_ORDER below. `resolve_arm_group` with
-#: `model_type=None` returns the first applicable arm in this tuple, so
-#: "tritonswmm" MUST stay first: that is what reproduces the historical
-#: coupled-wins choice byte-for-byte for the sensitivity per-member per-sim rules,
-#: which carry no model axis. This tuple ALSO fixes the list order of
-#: `arms_for` and `groups_for`, which the cross-arm colour-scale tests in
-#: tests/test_synth_reclaim_capture_and_arms.py assert by list equality --
-#: so reordering it is a behavioural change in three places, not a display
-#: tweak. Reorder PAGE_MODEL_ORDER instead.
-MODEL_ORDER: tuple[str, ...] = ("tritonswmm", "swmm", "triton")
+from hhemt.adapters import registry
+from hhemt.config.analysis import ordered_adapter_keys
 
-#: Section order on the composite per-scenario page, per the user's stated
-#: reading order: TRITON depth, TRITON-SWMM depth, TRITON-SWMM conduits, SWMM
-#: conduits -- which puts the two peak-flood maps adjacent and the two conduit
-#: figures adjacent. Deliberately SEPARATE from MODEL_ORDER: display order is a
-#: presentation choice, MODEL_ORDER is a behavioural contract with the legacy
-#: path, and collapsing them makes every future reordering a silent change to
-#: which arm the legacy figures plot. The two tuples MUST cover the same model
-#: set -- a model present in ARM_GROUPS but missing here vanishes from the page
-#: with no other failure, which is what
-#: `test_page_sections_reaches_every_arm_in_the_matrix` exists to catch.
-PAGE_MODEL_ORDER: tuple[str, ...] = ("triton", "tritonswmm", "swmm")
-
-#: Within one model section, the renderer order (depth before conduits).
 RENDERER_ORDER: tuple[str, ...] = ("peak_flood_depth", "conduit_flow")
 
-#: Display names for section headers. Kept here rather than in
-#: report_plot_ids._RENDERER_KIND_LABELS because those key on renderer_kind;
-#: these key on model_type.
-MODEL_DISPLAY_NAMES: dict[str, str] = {
-    "tritonswmm": "TRITON-SWMM",
-    "swmm": "SWMM",
-    "triton": "TRITON",
-}
+
+def _ordered_keys(keys) -> list[str]:
+    return ordered_adapter_keys(SimpleNamespace(adapter_keys=list(keys)))
+
+
+class _ModelOrder(Sequence[str]):
+    """A live sequence, including adapters registered after a caller imports it."""
+
+    def __init__(self, *, coupled_first: bool = False):
+        self._coupled_first = coupled_first
+
+    def _values(self) -> list[str]:
+        keys = _ordered_keys(registry.keys())
+        if self._coupled_first:
+            keys.sort(key=lambda key: not registry.descriptor(key).is_coupled)
+        return keys
+
+    def __getitem__(self, index):
+        return self._values()[index]
+
+    def __len__(self) -> int:
+        return len(registry.keys())
+
+    def __iter__(self):
+        return iter(self._values())
+
+
+class _ArmGroups(Mapping[str, dict[str, str]]):
+    """The in-tree consolidation matrix, derived on access.
+
+    External adapters own their consolidation acts rather than entries in the
+    core writer's mode table. Rendering resolves every listed adapter directly
+    from its descriptor below, including external adapters.
+    """
+
+    def __getitem__(self, kind: str) -> dict[str, str]:
+        if kind not in RENDERER_ORDER:
+            raise KeyError(kind)
+        return {
+            key: registry.descriptor(key).consolidated_groups[kind]
+            for key in _ordered_keys(registry.ADAPTER_MODULES)
+            if kind in registry.descriptor(key).consolidated_groups
+        }
+
+    def __iter__(self):
+        return iter(RENDERER_ORDER)
+
+    def __len__(self) -> int:
+        return len(RENDERER_ORDER)
+
+
+class _DisplayNames(Mapping[str, str]):
+    """Live labels for both in-tree and externally registered adapters."""
+
+    def __getitem__(self, key: str) -> str:
+        if key not in registry.keys():
+            raise KeyError(key)
+        return registry.descriptor(key).label
+
+    def __iter__(self):
+        return iter(_ordered_keys(registry.keys()))
+
+    def __len__(self) -> int:
+        return len(registry.keys())
+
+
+# Views preserve the public lookup/iteration API without freezing registry state
+# in modules that use ``from ... import``. The legacy tie-break stays coupled-first.
+PAGE_MODEL_ORDER: Sequence[str] = _ModelOrder()
+MODEL_ORDER: Sequence[str] = _ModelOrder(coupled_first=True)
+ARM_GROUPS: Mapping[str, dict[str, str]] = _ArmGroups()
+MODEL_DISPLAY_NAMES: Mapping[str, str] = _DisplayNames()
 
 
 def arms_for(renderer_kind: str, enabled_model_types) -> list[str]:
@@ -75,9 +90,10 @@ def arms_for(renderer_kind: str, enabled_model_types) -> list[str]:
     Returns [] when the renderer is not applicable to the analysis at all --
     which is the condition the callers' skip placeholder answers.
     """
-    groups = ARM_GROUPS.get(renderer_kind, {})
     enabled = set(enabled_model_types)
-    return [m for m in MODEL_ORDER if m in groups and m in enabled]
+    return [
+        key for key in MODEL_ORDER if key in enabled and renderer_kind in registry.descriptor(key).consolidated_groups
+    ]
 
 
 def resolve_arm_group(renderer_kind: str, enabled_model_types, *, model_type: str | None = None) -> str | None:
@@ -93,30 +109,26 @@ def resolve_arm_group(renderer_kind: str, enabled_model_types, *, model_type: st
     if not arms:
         return None
     if model_type is None:
-        return ARM_GROUPS[renderer_kind][arms[0]]
+        return registry.descriptor(arms[0]).consolidated_groups[renderer_kind]
     if model_type not in arms:
         return None
-    return ARM_GROUPS[renderer_kind][model_type]
+    return registry.descriptor(model_type).consolidated_groups[renderer_kind]
 
 
 def groups_for(renderer_kind: str, enabled_model_types) -> list[str]:
     """Every applicable group for this renderer -- the union a shared colour
     scale must span so one arm's range is never borrowed by another."""
-    groups = ARM_GROUPS.get(renderer_kind, {})
-    return [groups[m] for m in arms_for(renderer_kind, enabled_model_types)]
+    return [
+        registry.descriptor(key).consolidated_groups[renderer_kind]
+        for key in arms_for(renderer_kind, enabled_model_types)
+    ]
 
 
 def page_sections(enabled_model_types) -> list[tuple[str, str, str]]:
     """Ordered `(model_type, renderer_kind, group)` sections for one scenario page.
 
-    Grouped by MODEL first (so the page reads as model headers) and by
-    RENDERER_ORDER within a model, walking PAGE_MODEL_ORDER -- the DISPLAY
-    tuple -- and never MODEL_ORDER, which is the legacy tie-break. For a
-    three-model analysis this yields FOUR sections: TRITON depth, TRITON-SWMM
-    depth, TRITON-SWMM conduits, SWMM conduits, so the two depth maps sit
-    adjacent and the two conduit figures sit adjacent. The count is derived,
-    never hardcoded -- a coupled-only analysis yields two and a
-    tritonswmm+swmm analysis yields three.
+    Group by adapter in registration order, then by renderer kind. A renderer
+    section exists exactly when that adapter declares its consolidated group.
     """
     out: list[tuple[str, str, str]] = []
     enabled = set(enabled_model_types)
@@ -124,29 +136,13 @@ def page_sections(enabled_model_types) -> list[tuple[str, str, str]]:
         if model not in enabled:
             continue
         for kind in RENDERER_ORDER:
-            group = ARM_GROUPS.get(kind, {}).get(model)
+            group = registry.descriptor(model).consolidated_groups.get(kind)
             if group is not None:
                 out.append((model, kind, group))
     return out
 
 
 def arm_label(enabled_model_types) -> str:
-    """Display label for the single TRITON arm a benchmarking master carries, or "".
-
-    The `labels` channel's arm value, and the ONLY place its text is chosen. Reuses
-    MODEL_DISPLAY_NAMES so a report label and a composed per-scenario page header can
-    never disagree about what an arm is called.
-
-    Precedence is tritonswmm-first, mirroring `sensitivity_benchmarking._resolve_model_arm`
-    (which grounds it in `_find_perf_node`'s probe order) so config-truth agrees with the
-    plotted node under the single-arm invariant. Returns "" for a master carrying neither
-    TRITON arm -- a swmm-only master -- and the emitter drops the label key entirely on "",
-    because an empty facet value is what `combined_snakefile_generator._plot_id_facets`
-    refuses ("the report renders a blank index column").
-    """
-    enabled = set(enabled_model_types)
-    if "tritonswmm" in enabled:
-        return MODEL_DISPLAY_NAMES["tritonswmm"]
-    if "triton" in enabled:
-        return MODEL_DISPLAY_NAMES["triton"]
-    return ""
+    """Label the legacy single surface arm, using its coupled-first tie-break."""
+    arms = arms_for("peak_flood_depth", enabled_model_types)
+    return MODEL_DISPLAY_NAMES[arms[0]] if arms else ""

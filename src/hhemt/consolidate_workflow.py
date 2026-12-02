@@ -28,6 +28,7 @@ import sys
 import traceback
 from pathlib import Path
 
+from hhemt.adapters import registry as _registry
 from hhemt.log_utils import log_workflow_context
 from hhemt.status_flags import emit_runner_flag as _emit_runner_flag
 
@@ -134,7 +135,13 @@ def validate_resource_usage(analysis, logger=None, *, df_status=None):
 
         # A SWMM row measures the `Number of Threads` of its report, which is `swmm_threads` bounded by the OpenMP
         # count (DR-36); the row's `n_omp_threads` is the OpenMP count itself and is what a TRITON row measures.
-        if row.get("model_type") == "swmm":
+        # "A SWMM row" is the descriptor's answer (the adapter that translates the FULL SWMM role reports those
+        # threads), not a comparison with a model name (DR-3).
+        _row_model = row.get("model_type")
+        _reads_full_role = _registry.is_registered(_row_model) and (
+            "full" in _registry.descriptor(_row_model).translated_swmm_sections
+        )
+        if _reads_full_role:
             # A sensitivity member that varies `swmm_threads` carries it in the table's prefixed column; one that
             # does not runs the analysis config's value.
             _row_swmm_threads = next(
@@ -753,27 +760,14 @@ def main() -> int:
                 if c in ("hydro_out", "prep_inputs", "hydrographs", "standalone_rpt")
             )
             if _scoped:
-                # ENABLED-MODEL DERIVATION, DUPLICATED ON PURPOSE AND NAMED SO IT IS NOT
-                # MISTAKEN FOR AN OVERSIGHT. reprocess_snakefile_generator._enabled_models
-                # runs this identical three-toggle sequence in this identical order, and it
-                # is module-private, so importing it here would widen that module's surface
-                # for one caller. THE TWO MUST AGREE: _enabled_models builds the list that
-                # filters SIM_IDS via scenario_summaries_present, and the list below is what
-                # SKIP 2 passes to that SAME function object (summary_paths:44, aliased into
-                # workflow.py:68 and re-imported at reprocess_snakefile_generator.py:58). The
-                # predicate is therefore shared by construction and cannot drift; THIS
-                # derivation is the only place the two populations still can. A third and
-                # fourth copy live on TRITONSWMM_run.model_types_enabled and
-                # TRITONSWMM_scenario.model_types_enabled; consolidating all four is a
-                # separate refactor and deliberately not this change.
-                _cfg_sys = system.cfg_system
-                _enabled = []
-                if _cfg_sys.toggle_triton_model:
-                    _enabled.append("triton")
-                if _cfg_sys.toggle_tritonswmm_model:
-                    _enabled.append("tritonswmm")
-                if _cfg_sys.toggle_swmm_model:
-                    _enabled.append("swmm")
+                # ONE enumeration (ADR-4, DR-12): the run plan's adapter keys, so the
+                # consolidation reader and the Snakefile generator cannot drift. It filters
+                # SIM_IDS via scenario_summaries_present, and the list below is what SKIP 2
+                # passes to that SAME function object (summary_paths:44, aliased into
+                # workflow.py:68 and re-imported at reprocess_snakefile_generator.py:58).
+                from hhemt.run_plan import run_plan
+
+                _enabled = list(run_plan(analysis).adapter_keys)
                 reclaim_unconsolidated_scenarios(analysis, _enabled, _scoped, analysis.analysis_paths.analysis_dir)
 
             logger.info("Assembling per-scenario summaries into master DataTree...")

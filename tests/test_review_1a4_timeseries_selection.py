@@ -10,6 +10,7 @@ No solver is compiled or run.
 
 from __future__ import annotations
 
+import re
 import shutil
 from types import SimpleNamespace
 
@@ -91,7 +92,7 @@ def test_the_domain_covers_every_time_variant_variable_the_golden_stores_hold(go
     from hhemt.scenario import TRITONSWMM_scenario
 
     sel = _sel()
-    a = construct_golden_analysis(golden_extractor("multisim"))
+    a = _stripped_golden(golden_extractor)
     paths = TRITONSWMM_scenario(0, a).scen_paths
     stores = {
         "swmm_node": paths.output_tritonswmm_node_time_series,
@@ -105,12 +106,33 @@ def test_the_domain_covers_every_time_variant_variable_the_golden_stores_hold(go
         assert time_variant <= set(sel.DOMAIN[(kind, "tritonswmm")]), (kind, sorted(time_variant))
 
 
+def _stripped_golden(golden_extractor):
+    """The golden multi-sim analysis with the retired switches stripped and the list appended.
+
+    The extracted tree predates layout 35: its system config carries the three retired switches,
+    which the system model now refuses, and whose selection moved to the analysis's adapter list.
+    """
+    import re as _re
+
+    system_dir = golden_extractor("multisim")
+    system_cfg = system_dir / "system_config.yaml"
+    text = system_cfg.read_text()
+    for retired in ("toggle_triton_model", "toggle_tritonswmm_model", "toggle_swmm_model"):
+        text = _re.sub(rf"^{retired}: .*$", f"# {retired}: retired at layout 35", text, flags=_re.M)
+    system_cfg.write_text(text)
+    cfg = system_dir / "analysis_config.yaml"
+    cfg.write_text(cfg.read_text() + "adapter_keys: [tritonswmm]\n")
+    return construct_golden_analysis(system_dir)
+
+
 def _two_family_cfg_system():
-    return SimpleNamespace(toggle_tritonswmm_model=True, toggle_swmm_model=True, toggle_triton_model=False)
+    """The coupled and standalone models selected, as an analysis's adapter list (ADR-4)."""
+    return SimpleNamespace(enabled_adapter_keys=("tritonswmm", "swmm"))
 
 
 def _cfg_analysis(**keep):
     values = {
+        "adapter_keys": ["tritonswmm", "swmm"],
         "timeseries_keep_swmm_node": None,
         "timeseries_keep_swmm_link": None,
         "timeseries_keep_triton_gridded": None,
@@ -189,6 +211,13 @@ def _golden(golden_extractor, *, extra: str = ""):
     from hhemt.scenario import TRITONSWMM_scenario, coupling_nodes_file_for
 
     system_dir = golden_extractor("multisim")
+    # The extracted golden tree predates layout 35: strip the retired switches from its system
+    # config and state the selection on the analysis config.
+    system_cfg = system_dir / "system_config.yaml"
+    text = system_cfg.read_text()
+    for retired in ("toggle_triton_model", "toggle_tritonswmm_model", "toggle_swmm_model"):
+        text = re.sub(rf"^{retired}: .*$", f"# {retired}: retired at layout 35", text, flags=re.M)
+    system_cfg.write_text(text)
     cfg = system_dir / "analysis_config.yaml"
     # An explicit false keeps the per-scenario stores these rows read back; a row whose extra sets the key owns it.
     keep_copies = (
@@ -196,7 +225,9 @@ def _golden(golden_extractor, *, extra: str = ""):
         if "toggle_clear_scenario_timeseries_after_consolidation" in extra
         else "toggle_clear_scenario_timeseries_after_consolidation: false\n"
     )
-    cfg.write_text(cfg.read_text() + "toggle_consolidate_timeseries: true\n" + keep_copies + extra)
+    cfg.write_text(
+        cfg.read_text() + "adapter_keys: [tritonswmm]\n" + "toggle_consolidate_timeseries: true\n" + keep_copies + extra
+    )
     analysis = construct_golden_analysis(system_dir)
     for event_iloc in analysis.df_sims.index:
         scen = TRITONSWMM_scenario(event_iloc, analysis)
@@ -346,7 +377,7 @@ def test_a_zarr_prune_changes_nothing_but_the_removed_arrays_and_the_record(gold
     Killed by: rewriting through a copy or skipping the re-consolidation. Passes under a second correct
     implementation that deletes through the zarr API in any order.
     """
-    a = construct_golden_analysis(golden_extractor("multisim"))
+    a = _stripped_golden(golden_extractor)
     source = _paths(a, 0).output_tritonswmm_node_time_series
     copy = tmp_path / "node.zarr"
     shutil.copytree(source, copy)

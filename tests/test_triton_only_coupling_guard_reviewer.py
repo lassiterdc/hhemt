@@ -44,7 +44,7 @@ def _generate_cfg(tmp_path, monkeypatch, *, coupled, rim_from_dem, environment, 
         branch_key=pin if environment == "container" else None,
         recorded_sha=pin if environment == "container" else None,
     )
-    scen._system.cfg_system.toggle_tritonswmm_model = coupled
+    scen._system.enabled_adapter_keys = ("tritonswmm",) if coupled else ("triton",)
     scen._generate_TRITON_SWMM_cfg()
     return cfg
 

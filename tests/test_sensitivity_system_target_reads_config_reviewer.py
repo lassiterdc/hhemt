@@ -103,9 +103,6 @@ def _cfg_dict(base: Path, system_directory: Path, dem_resolution: float, softwar
         "toggle_use_swmm_for_hydrology": False,
         "toggle_use_constant_mannings": True,
         "constant_mannings": 0.03,
-        "toggle_triton_model": False,
-        "toggle_tritonswmm_model": True,
-        "toggle_swmm_model": False,
         "target_dem_resolution": dem_resolution,
     }
 

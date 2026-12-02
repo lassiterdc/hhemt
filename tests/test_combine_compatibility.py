@@ -17,7 +17,7 @@ def test_classify_buckets():
     # The hpc branch is unit-tested DIRECTLY (no HPC field reaches the checker via
     # a real read, so it must not be exercised through a _field_bucket path).
     assert C._classify("gpu_hardware", "hpc") is S.INFORMATIONAL
-    assert C._classify("toggle_triton_model", "experiment") is S.BLOCKING  # model-family identity
+    assert C._classify("adapter_keys", "experiment") is S.BLOCKING  # model-family identity
     assert C._classify("case_name", "experiment") is S.BLOCKING  # defensive identity entry
     assert C._classify("target_dem_resolution", "experiment") is S.WARNING  # sensitivity axis
 
@@ -25,7 +25,7 @@ def test_classify_buckets():
 def test_report_blocking_property():
     rep = C.CompatibilityReport(
         divergences=[
-            C.CompatibilityDivergence("toggle_triton_model", "experiment", S.BLOCKING, "a", "b", True, False),
+            C.CompatibilityDivergence("adapter_keys", "experiment", S.BLOCKING, "a", "b", ["triton"], ["swmm"]),
             C.CompatibilityDivergence("gpu_hardware", "hpc", S.INFORMATIONAL, "a", "b", "x", "y"),
         ]
     )
@@ -37,8 +37,8 @@ def test_check_pairwise_warning(monkeypatch):
     # Two bundles differing only on a sensitivity axis -> one WARNING, compatible.
     # analysis_id differs (always) but is reserved -> must NOT produce a divergence.
     cores = {
-        "a": {"analysis_id": "a", "toggle_triton_model": True, "target_dem_resolution": 1.0},
-        "b": {"analysis_id": "b", "toggle_triton_model": True, "target_dem_resolution": 2.0},
+        "a": {"analysis_id": "a", "adapter_keys": ["triton"], "target_dem_resolution": 1.0},
+        "b": {"analysis_id": "b", "adapter_keys": ["triton"], "target_dem_resolution": 2.0},
     }
     monkeypatch.setattr(C, "_read_jsonld_core", lambda r: cores[r.name])
     rep = C.check_bundle_compatibility([Path("/x/a"), Path("/x/b")])
@@ -50,13 +50,13 @@ def test_check_pairwise_warning(monkeypatch):
 def test_check_pairwise_blocking(monkeypatch):
     # Two bundles differing on the model family -> BLOCKING (different experiment).
     cores = {
-        "a": {"analysis_id": "a", "toggle_triton_model": True},
-        "b": {"analysis_id": "b", "toggle_triton_model": False},
+        "a": {"analysis_id": "a", "adapter_keys": ["triton"]},
+        "b": {"analysis_id": "b", "adapter_keys": ["swmm"]},
     }
     monkeypatch.setattr(C, "_read_jsonld_core", lambda r: cores[r.name])
     rep = C.check_bundle_compatibility([Path("/x/a"), Path("/x/b")])
     assert not rep.is_compatible
-    assert rep.blocking[0].field_name == "toggle_triton_model"
+    assert rep.blocking[0].field_name == "adapter_keys"
 
 
 def _write_bundle(root: Path, *, sysd: dict, anad: dict, analysis_id: str, schema_version: str | None = None) -> Path:
@@ -80,13 +80,11 @@ def test_read_jsonld_core_sources_bundled_surface(tmp_path):
     root = _write_bundle(
         tmp_path / "exp_a",
         sysd={
-            "toggle_triton_model": False,
-            "toggle_tritonswmm_model": True,
-            "toggle_swmm_model": False,
             "target_dem_resolution": 5.0,
             "constant_mannings": 0.03,  # not a comparison field -> must be dropped
         },
         anad={
+            "adapter_keys": ["tritonswmm"],
             "weather_events_to_simulate": "weather.csv",
             "sensitivity_analysis": "sens.csv",
             "brand_theme": "brand_theme.resolved.yaml",  # not a comparison field -> dropped
@@ -95,7 +93,7 @@ def test_read_jsonld_core_sources_bundled_surface(tmp_path):
         schema_version="3",
     )
     core = C._read_jsonld_core(root)
-    assert core["toggle_tritonswmm_model"] is True
+    assert core["adapter_keys"] == ["tritonswmm"]
     assert core["target_dem_resolution"] == 5.0
     assert core["weather_events_to_simulate"] == "weather.csv"
     assert core["sensitivity_analysis"] == "sens.csv"
@@ -110,15 +108,15 @@ def test_read_jsonld_core_sources_bundled_surface(tmp_path):
 def test_read_jsonld_core_tolerates_missing_rocrate(tmp_path):
     root = _write_bundle(
         tmp_path / "exp_b",
-        sysd={"toggle_triton_model": True, "toggle_tritonswmm_model": False, "toggle_swmm_model": False},
-        anad={"weather_events_to_simulate": "w.csv"},
+        sysd={},
+        anad={"weather_events_to_simulate": "w.csv", "adapter_keys": ["triton"]},
         analysis_id="exp_b_id",
         schema_version=None,  # no ro-crate sidecar
     )
     core = C._read_jsonld_core(root)
     assert "schemaVersion" not in core  # absent sidecar -> no version field
     assert core["analysis_id"] == "exp_b_id"
-    assert core["toggle_triton_model"] is True
+    assert core["adapter_keys"] == ["triton"]
 
 
 def test_check_bundle_compatibility_end_to_end(tmp_path):
@@ -127,9 +125,6 @@ def test_check_bundle_compatibility_end_to_end(tmp_path):
     a = _write_bundle(
         tmp_path / "a",
         sysd={
-            "toggle_triton_model": True,
-            "toggle_tritonswmm_model": False,
-            "toggle_swmm_model": False,
             "target_dem_resolution": 1.0,
         },
         anad={"weather_events_to_simulate": "w.csv", "sensitivity_analysis": "sensA.csv"},
@@ -139,9 +134,6 @@ def test_check_bundle_compatibility_end_to_end(tmp_path):
     b = _write_bundle(
         tmp_path / "b",
         sysd={
-            "toggle_triton_model": True,
-            "toggle_tritonswmm_model": False,
-            "toggle_swmm_model": False,
             "target_dem_resolution": 2.0,
         },
         anad={"weather_events_to_simulate": "w.csv", "sensitivity_analysis": "sensB.csv"},

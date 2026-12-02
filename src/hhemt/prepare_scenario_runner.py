@@ -1,9 +1,16 @@
 # %%
 """
-Standalone script for preparing TRITON-SWMM scenarios in a subprocess.
+Standalone script for preparing one scenario's inputs in a subprocess.
 
 This script is designed to be executed as a subprocess (with or without srun)
 to avoid PySwmm's MultiSimulationError when preparing multiple scenarios concurrently.
+
+It is the prepare rule's entry point, and the order it drives is DR-6's: the scenario writes
+the shared inputs once (weather, the runoff dat files, the hydraulics model, the external
+boundary conditions, the hydrographs) and then calls each ENABLED adapter's build-inputs act,
+which writes the inputs that adapter's own solver reads. The act set is the registered
+adapters' -- this module names no model -- and the enablement read is
+``registry.model_switched_on`` inside ``TRITONSWMM_scenario._write_adapter_inputs``.
 
 Usage:
     python -m hhemt.prepare_scenario_runner \

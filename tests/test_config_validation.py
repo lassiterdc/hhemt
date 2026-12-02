@@ -47,9 +47,6 @@ def _minimal_system_config_dict(tmp_path: Path) -> dict:
         "SWMM_git_URL": "https://example.com/swmm.git",
         "toggle_use_swmm_for_hydrology": False,
         "toggle_use_constant_mannings": True,
-        "toggle_triton_model": False,
-        "toggle_tritonswmm_model": True,
-        "toggle_swmm_model": False,
         "target_dem_resolution": 5.0,
         "constant_mannings": 0.05,
         "crs": {"horizontal_epsg": 4326},
@@ -59,6 +56,8 @@ def _minimal_system_config_dict(tmp_path: Path) -> dict:
 def _minimal_analysis_config_dict(tmp_path: Path) -> dict:
     return {
         "analysis_id": "analysis_01",
+        # The model selection is the analysis's adapter list (ADR-4); one key is enough here.
+        "adapter_keys": ["tritonswmm"],
         "hhemt_sha": "0" * 40,  # schema-only tests; never compared to a running identity
         "weather_event_indices": ["event_id"],
         "weather_timeseries": str(_touch(tmp_path / "inputs" / "weather.nc")),
@@ -338,6 +337,7 @@ def test_reporting_sets_registry_imports_cleanly():
         "compute_sensitivity",
         "dem_resolution",
         "compute_config_byte_identity",
+        "model_selection",
     }
     assert get_reporting_set("benchmarking").validator_key == "benchmarking"
     assert get_reporting_set("default").validator_key == "none"

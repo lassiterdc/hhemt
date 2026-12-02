@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 import pytest
 
+from hhemt.adapters import registry
 from hhemt.run_simulation import triton_launch_env
 from tests.test_srun_command_construction import _make_run
 
@@ -39,9 +40,7 @@ def _launch(run_mode="serial", analysis=None, hpc=None):
     }.items():
         setattr(run._analysis.cfg_hpc_system, key, value)
     with patch.object(run, "_analysis_level_model_logfile", return_value=Path("/fake/run.log")):
-        with patch.object(
-            run, "_retrieve_hotstart_file_for_incomplete_triton_or_tritonswmm_simulation", return_value=None
-        ):
+        with patch.object(registry.get("tritonswmm"), "retrieve_hotstart_cfg", return_value=None):
             cmd, env, _logfile, _ = run.prepare_simulation_command(pickup_where_leftoff=False, verbose=False)
     return cmd[2], env
 
@@ -189,9 +188,7 @@ def test_the_resolved_settings_and_the_extra_environment_are_recorded_in_the_mod
     recorded: list = []
     run._scenario.get_log.return_value.triton_launch_settings.set.side_effect = recorded.append
     with patch.object(run, "_analysis_level_model_logfile", return_value=Path("/fake/run.log")):
-        with patch.object(
-            run, "_retrieve_hotstart_file_for_incomplete_triton_or_tritonswmm_simulation", return_value=None
-        ):
+        with patch.object(registry.get("tritonswmm"), "retrieve_hotstart_cfg", return_value=None):
             run.prepare_simulation_command(pickup_where_leftoff=False, verbose=False)
     (entry,) = recorded
     assert entry["cfg"]["COURANT"] == 0.45 and entry["cfg"]["HEXTRA"] == 0.002
