@@ -20,6 +20,7 @@ that was.
 
 from __future__ import annotations
 
+import hashlib
 import importlib.metadata
 import socket
 
@@ -33,11 +34,12 @@ from types import SimpleNamespace
 
 from rocrate.model.contextentity import ContextEntity
 
+from hhemt.adapters import registry
+from hhemt.adapters.license import NOT_LEGAL_ADVICE, provision_routes
 from hhemt.constants import LAYOUT_VERSION
 from hhemt.exceptions import StalePlotsError
 from hhemt.metadata import (
     build_analysis_crate,
-    canonical_jsonld,
     canonical_jsonld_from_doc,
     partition_core_vs_sidecar,
     resolve_dataset_license,
@@ -971,6 +973,75 @@ def _agent_id(node: str | None) -> str:
     return f"#agent-{node or socket.gethostname()}"
 
 
+def _solver_license_records(analysis, keys, user_supplied_binaries):
+    """Return DR-13's JSON-LD entities and each invocation's terms.
+
+    Source/container routing shares the license gate's ContainerSpec interpretation.
+    A user binary is explicit, never guessed from an executable's mere presence.
+    Hash it in bounded chunks once per adapter, not once per scenario.
+
+    Programs are nested declaration records, not entity references. Build these
+    entities at the plain-document boundary: rocrate's ContextEntity setter only
+    accepts dictionaries with @id, not inline field-by-field program records.
+    """
+    prebuilt = getattr(getattr(analysis, "cfg_analysis", None), "prebuilt_model_directories", None) or {}
+    default_route = next(iter(provision_routes(getattr(analysis, "cfg_hpc_system", None))))
+    records = {}
+    entities = []
+    for key in sorted(keys):
+        declaration = registry.get(key).declare().license_declaration
+        programs = [
+            {
+                "program": program.program,
+                "terms_name": program.terms_name,
+                "terms_version": program.terms_version,
+                "date_read": program.date_read,
+                "status": program.status,
+                "permitted_routes": sorted(program.permitted_routes),
+                "acceptance_required": program.acceptance_required,
+                "conditions": list(program.conditions),
+                "spdx": program.spdx,
+            }
+            for program in declaration.programs
+        ]
+        license_id = f"#license-{key}"
+        entities.append(
+            {
+                "@id": license_id,
+                "@type": "CreativeWork",
+                "programs": programs,
+                "disambiguatingDescription": NOT_LEGAL_ADVICE,
+            }
+        )
+        if key in prebuilt:
+            # DR-15: the dataset licenses of the user's prebuilt model directory, by dataset. The directory's own
+            # path is a machine-local fact and is not recorded.
+            prebuilt_id = f"#prebuilt-{key}"
+            entities.append(
+                {
+                    "@id": prebuilt_id,
+                    "@type": "CreativeWork",
+                    "name": f"Prebuilt model directory of {key}",
+                    "prebuiltContents": sorted(registry.get(key).declare().prebuilt_contents),
+                    "datasetLicenses": [
+                        {"dataset": item.dataset, "license": item.license} for item in prebuilt[key].dataset_licenses
+                    ],
+                }
+            )
+        record = {"license": {"@id": license_id}, "hhemt:route": default_route}
+        if key in prebuilt:
+            record["hhemt:prebuiltModel"] = {"@id": f"#prebuilt-{key}"}
+        if key in user_supplied_binaries:
+            record["hhemt:route"] = "user_supplied_binary"
+            digest = hashlib.sha256()
+            with Path(user_supplied_binaries[key]).open("rb") as binary:
+                for chunk in iter(lambda: binary.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            record["hhemt:binarySha256"] = digest.hexdigest()
+        records[key] = record
+    return records, entities
+
+
 def emit_provenance(
     analysis,
     *,
@@ -985,6 +1056,7 @@ def emit_provenance(
     # carries the mapping through and reads none of it. A precomputed {name: attrs} mapping is
     # the smaller of the two possible contract changes and keeps `metadata.py` free of xarray.
     emitted_attrs: dict[str, dict[str, str | None]] | None = None,
+    user_supplied_binaries: dict[str, Path] | None = None,
 ) -> tuple[str, str]:
     """Build the analysis crate + render the per-run CreateAction graph from log.py.
 
@@ -992,6 +1064,11 @@ def emit_provenance(
     tree.attrs["ro_crate_metadata"] (via cf_conventions.apply_provenance_core) and the
     second to analysis_dir/ro-crate-metadata.json (via metadata.write_rocrate_sidecar).
     log.py is the SOURCE-OF-RECORD; this reads it and NEVER writes it.
+
+    DR-13 records each adapter's complete license declaration and provisioning route.
+    ``user_supplied_binaries`` explicitly identifies a binary used by an adapter;
+    current built-in adapters do not use that route. Its bytes, not its path, are
+    recorded as a streaming sha256 digest on each corresponding CreateAction.
     """
     code_repository = (
         code_repository or _default_code_repository()
@@ -1027,7 +1104,13 @@ def emit_provenance(
         emitted_attrs=emitted_attrs,
     )
 
-    for member_id, event_id, model_type in _iter_run_units(analysis) if with_run_units else ():
+    run_units = list(_iter_run_units(analysis)) if with_run_units else []
+    license_records, license_entities = _solver_license_records(
+        analysis,
+        set(analysis._get_enabled_model_types()) | {key for _, _, key in run_units},
+        user_supplied_binaries or {},
+    )
+    for member_id, event_id, model_type in run_units:
         out_ids = _output_ids(analysis, member_id, event_id, model_type)
         action = crate.add(
             ContextEntity(
@@ -1039,6 +1122,7 @@ def emit_provenance(
                     "instrument": [{"@id": "#hhemt-app"}] + ([{"@id": sif_spec["@id"]}] if sif_spec else []),
                     "object": [{"@id": p["@id"]} for p in input_parts],
                     "result": [{"@id": oid} for oid in out_ids],
+                    **license_records[model_type],
                     # VOLATILE — present only in the sidecar full graph; stripped from the core by partition:
                     "startTime": alog.workflow_submission_time.get(),
                     "agent": {"@id": _agent_id(alog.workflow_submission_node.get())},
@@ -1052,6 +1136,7 @@ def emit_provenance(
             # else: output not yet a graph node (no summary) — skip the inverse edge
 
     full_doc = crate.metadata.generate()
-    sidecar = canonical_jsonld(crate)  # full graph (incl. volatile)
+    full_doc["@graph"].extend(license_entities)
+    sidecar = canonical_jsonld_from_doc(full_doc)  # full graph (incl. volatile)
     core = canonical_jsonld_from_doc(partition_core_vs_sidecar(full_doc))  # deterministic subset
     return core, sidecar

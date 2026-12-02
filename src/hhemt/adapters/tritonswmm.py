@@ -29,6 +29,7 @@ import logging
 from pathlib import Path
 
 from hhemt.adapters import _swmm_family, _triton_family, base, registry
+from hhemt.adapters.license import SWMM_LICENSE, TRITON_LICENSE, LicenseDeclaration
 from hhemt.swmm_runnable import SECTION_ROLE_TABLE
 
 KEY = "tritonswmm"
@@ -149,6 +150,10 @@ class TritonSWMMAdapter:
         return base.Descriptor(
             key=KEY,
             label=LABEL,
+            license_declaration=LicenseDeclaration((TRITON_LICENSE, SWMM_LICENSE)),
+            # The TRITON surface solver does not honour a nodata cell (dem_utils.h:153, triton-custom 5557064).
+            realizes_masked_cells=False,
+            footprint_treatments=_triton_family.FOOTPRINT_TREATMENTS,
             launch_capabilities=base.LaunchCapabilities(
                 frozenset(
                     {

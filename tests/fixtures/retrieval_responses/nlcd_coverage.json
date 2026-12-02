@@ -1,0 +1,10 @@
+{
+  "recorded": "2026-12-01",
+  "url": "https://www.mrlc.gov/geoserver/mrlc_display/wcs?service=WCS&request=DescribeCoverage&version=1.0.0&coverage=mrlc_display:NLCD_2021_Land_Cover_L48",
+  "note": "Selected XML text fields from the observed DescribeCoverage, not a download body.",
+  "name": "mrlc_display:NLCD_2021_Land_Cover_L48",
+  "requestResponseCRSs": "EPSG:3857",
+  "offsetVector": ["30.0 0.0", "0.0 -30.0"],
+  "defaultInterpolation": "nearest neighbor",
+  "nativeFormat": "GeoTIFF"
+}

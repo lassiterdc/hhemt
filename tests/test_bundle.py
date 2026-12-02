@@ -36,6 +36,7 @@ from hhemt.bundle._path_policy import (
     _PATH_FIELD_POLICY,
     PathPolicy,
     enumerate_path_fields,
+    get_path_field,
 )
 from hhemt.config.analysis import analysis_config
 from hhemt.config.system import system_config
@@ -85,7 +86,7 @@ def _assert_cfgs_bundle_relative(bundle_root: Path) -> None:
     ):
         cfg_dict = yaml.safe_load((bundle_root / fname).read_text())
         for name in enumerate_path_fields(cfg_model):
-            value = cfg_dict.get(name)
+            value = get_path_field(cfg_dict, name)
             policy = _PATH_FIELD_POLICY[name]
             _assert_field_conforms(
                 field_name=name,
@@ -104,7 +105,7 @@ def _assert_field_conforms(
 ) -> None:
     """Per-field assertion logic — implements Refinement R2's per-field
     type-check distinguishing ``Path`` vs ``Optional[Path]``."""
-    finfo = cfg_model.model_fields[field_name]
+    finfo = cfg_model.model_fields[field_name.split(".")[0]]
     annotation = finfo.annotation
     is_optional = type(None) in typing.get_args(annotation)
 

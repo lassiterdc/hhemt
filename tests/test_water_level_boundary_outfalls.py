@@ -25,6 +25,7 @@ from hhemt.water_level_boundary import (
     series_pairs,
     variable_problems,
 )
+from tests.fixtures.surface_stanza import stand_in_surface
 
 MODEL = """[OPTIONS]
 FLOW_ROUTING DYNWAVE
@@ -65,6 +66,18 @@ def _dem(path):
     """The same DEM as a GeoTIFF on disk."""
     DEM.rio.to_raster(path)
     return path
+
+
+def _publish_product(cfg_system, product: str, source):
+    """Place ``source`` where the surface locator says setup publishes ``product`` (``dem`` or ``merged_native``)."""
+    import shutil
+
+    from hhemt.surface.locator import SurfaceProducts
+
+    target = getattr(SurfaceProducts.for_system(cfg_system), product)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(source, target)
+    return target
 
 
 def _outfalls(text: str = MODEL):
@@ -620,15 +633,13 @@ def test_the_converted_set_adds_the_matched_outfalls_and_a_derived_role_holds_a_
 
 def _preflight_configs(tmp_path, rows=None, **analysis):
     """The two configs the preflight pass reads, over the one-layer scenario stand-in and a processed DEM on disk."""
-    import shutil
-
     scenario, _ = _scenario(tmp_path, rows if rows is not None else FOUR[:1])
     cfg_system, cfg_analysis = scenario._system.cfg_system, scenario._analysis.cfg_analysis
     cfg_system.system_directory = tmp_path / "system"
     cfg_system.system_directory.mkdir()
     cfg_system.target_dem_resolution = 10.0
-    cfg_system.DEM_fullres = tmp_path / "dem.tif"
-    shutil.copy(tmp_path / "dem.tif", cfg_system.system_directory / "elevation_10.00m.dem")
+    cfg_system.surface_preparation = stand_in_surface(tmp_path / "dem.tif")
+    _publish_product(cfg_system, "dem", tmp_path / "dem.tif")
     cfg_analysis.__dict__.update(
         external_boundary_value_attribute=None,
         swmm_outfalls_to_keep=["OF_F"],
@@ -705,7 +716,8 @@ def test_full_resolution_rims_write_every_coupling_nodes_depth_and_the_triton_ke
     cfg_system.system_directory = tmp_path / "system"
     cfg_system.swmm_coupling_mode = "all_junctions"
     (DEM + 2.0).rio.to_raster(tmp_path / "high.tif")  # ground at 2.0 m everywhere
-    cfg_system.DEM_fullres = tmp_path / "high.tif"
+    cfg_system.surface_preparation = stand_in_surface(tmp_path / "high.tif")
+    _publish_product(cfg_system, "merged_native", tmp_path / "high.tif")
     cfg_analysis.dem_rim_resolution = "full"
     cfg_analysis.swmm_node_rim_from_dem = True
     rows = {r[0]: float(r[2]) for r in _rows(swmm_role_text(cfg_system, "hydraulics", cfg_analysis), "JUNCTIONS")}
@@ -734,7 +746,8 @@ def test_the_raster_behind_the_node_depths_is_read_once_per_path_and_mtime(tmp_p
     scenario, _ = _scenario(tmp_path, FOUR[:1])
     cfg_system, cfg_analysis = scenario._system.cfg_system, scenario._analysis.cfg_analysis
     cfg_system.system_directory = tmp_path / "system"
-    cfg_system.DEM_fullres = tmp_path / "dem.tif"
+    cfg_system.surface_preparation = stand_in_surface(tmp_path / "dem.tif")
+    native = _publish_product(cfg_system, "merged_native", tmp_path / "dem.tif")
     cfg_analysis.dem_rim_resolution = "full"
     cfg_analysis.swmm_node_rim_from_dem = False
     swmm_utils._loaded_raster.cache_clear()
@@ -743,8 +756,8 @@ def test_the_raster_behind_the_node_depths_is_read_once_per_path_and_mtime(tmp_p
     monkeypatch.setattr(rioxarray, "open_rasterio", lambda *a, **k: (reads.append(str(a[0])), real(*a, **k))[1])
     for role in ("full", "hydraulics", "hydrology", "hydraulics", "hydraulics"):
         swmm_utils.swmm_role_text(cfg_system, role, cfg_analysis)
-    assert reads == [str(tmp_path / "dem.tif")]
-    stat = (tmp_path / "dem.tif").stat()
-    os.utime(tmp_path / "dem.tif", ns=(stat.st_atime_ns, stat.st_mtime_ns + 10**9))
+    assert reads == [str(native)]
+    stat = native.stat()
+    os.utime(native, ns=(stat.st_atime_ns, stat.st_mtime_ns + 10**9))
     swmm_utils.swmm_role_text(cfg_system, "hydraulics", cfg_analysis)
     assert len(reads) == 2, "control: a changed DEM is read again"

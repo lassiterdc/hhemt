@@ -35,6 +35,7 @@ import yaml
 
 from hhemt.sensitivity_analysis import TRITONSWMM_sensitivity_analysis
 from hhemt.system import TRITONSWMM_system
+from tests.fixtures.surface_stanza import surface_stanza
 
 _GPU_PARTITION = "gpu"
 _CPU_PARTITION = "cpu"
@@ -55,7 +56,7 @@ def _write_system_yaml(tmp_path: Path) -> Path:
         "crs": {"horizontal_epsg": 3857, "vertical_epsg": 5703},
         "system_directory": str(system_dir),
         "watershed_gis_polygon": str(tmp_path / "wshed.shp"),
-        "DEM_fullres": str(tmp_path / "dem.tif"),
+        "surface_preparation": surface_stanza(str(tmp_path / "dem.tif")),
         "TRITONSWMM_software_directory": str(tmp_path / "software"),
         "TRITONSWMM_git_URL": "https://example.invalid/triton.git",
         "SWMM_model": str(tmp_path / "swmm" / "model.inp"),

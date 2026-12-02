@@ -107,6 +107,12 @@ def _families_by_kind() -> dict[str, tuple[str, ...]]:
     ordered_families: list[str] = []
     coupled_families: set[str] = set()
     for key in registry.keys():
+        try:
+            descriptor = registry.descriptor(key)
+        except registry.AdapterLicenseError:
+            # Preflight records this refusal; a table must not resolve the refused
+            # adapter again and turn accumulated findings into an exception.
+            continue
         declares_triton = _triton_family.declares(key)
         declares_swmm = _swmm_family.declares(key)
         if not (declares_triton or declares_swmm):
@@ -121,7 +127,7 @@ def _families_by_kind() -> dict[str, tuple[str, ...]]:
             kinds.update({"swmm_node", "swmm_link"})
             if _swmm_family.family_for(key).system_series_attr is not None:
                 kinds.add("swmm_system")
-        if registry.descriptor(key).is_coupled:
+        if descriptor.is_coupled:
             coupled_families.add(family)
     rank = {family: (0 if family in coupled_families else 1, index) for index, family in enumerate(ordered_families)}
     return {
@@ -158,6 +164,12 @@ def _family_declarations() -> dict[str, dict[str, object]]:
 
     out: dict[str, dict[str, object]] = {}
     for key in registry.keys():
+        try:
+            descriptor = registry.descriptor(key)
+        except registry.AdapterLicenseError:
+            # Match the family-by-kind table: refused adapters supply no domain.
+            # Direct registry resolution remains fail-fast.
+            continue
         declares_swmm = _swmm_family.declares(key)
         declares_triton = _triton_family.declares(key)
         if not (declares_swmm or declares_triton):
@@ -168,7 +180,7 @@ def _family_declarations() -> dict[str, dict[str, object]]:
             spec = _swmm_family.family_for(key)
             entry["capacity_name"] = spec.capacity_name
             entry["system"] = bool(entry["system"]) or spec.system_series_attr is not None
-        entry["coupled"] = bool(entry["coupled"]) or registry.descriptor(key).is_coupled
+        entry["coupled"] = bool(entry["coupled"]) or descriptor.is_coupled
     return out
 
 

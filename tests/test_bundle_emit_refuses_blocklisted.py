@@ -371,7 +371,10 @@ def test_a_planted_value_of_the_analysis_own_config_refuses_the_emit_and_the_rew
     """
     world = _quiet_world(tmp_path, monkeypatch)
     dem = _put(world.out / "dem.tif", b"d")
-    world.analysis._system.cfg_system = world.analysis._system.cfg_system.model_copy(update={"DEM_fullres": dem})
+    cfg_system = world.analysis._system.cfg_system
+    stanza = cfg_system.surface_preparation
+    moved = stanza.model_copy(update={"sources": [stanza.sources[0].model_copy(update={"path": dem})]})
+    world.analysis._system.cfg_system = cfg_system.model_copy(update={"surface_preparation": moved})
     _plant_in_generated_member(world, f"cd {world.ad}\n")
     assert _emit_world(world, monkeypatch, "clean.zip").is_file()
     shutil.rmtree(world.base / "bundles")

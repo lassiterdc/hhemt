@@ -1,0 +1,9 @@
+{
+  "target_dem_resolution": 20.0,
+  "processed_xllcorner": 0.0,
+  "processed_yllcorner": 0.0,
+  "nrows": 15,
+  "ncols": 8,
+  "landuse_lookup_class_id_colname": "landuse_class_id",
+  "landuse_lookup_mannings_colname": "mannings"
+}

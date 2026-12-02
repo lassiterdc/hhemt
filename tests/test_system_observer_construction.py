@@ -31,6 +31,7 @@ from pathlib import Path
 import yaml
 
 from hhemt.system import TRITONSWMM_system
+from tests.fixtures.surface_stanza import surface_stanza
 
 _TRITON_OK = "[100%] Built target triton.exe\nBuild finished\n"
 
@@ -51,7 +52,7 @@ def _system_yaml(tmp_path: Path) -> Path:
         "crs": {"horizontal_epsg": 3857, "vertical_epsg": 5703},
         "system_directory": str(tmp_path / "system"),
         "watershed_gis_polygon": str(tmp_path / "wshed.shp"),
-        "DEM_fullres": str(tmp_path / "dem.tif"),
+        "surface_preparation": surface_stanza(str(tmp_path / "dem.tif")),
         "TRITONSWMM_software_directory": str(tmp_path / "software"),
         "TRITONSWMM_git_URL": "https://example.invalid/triton.git",
         "SWMM_model": str(tmp_path / "swmm" / "model.inp"),

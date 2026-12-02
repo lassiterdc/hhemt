@@ -22,7 +22,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Annotated, Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from hhemt.config.base import cfgBaseModel, field_meta, when
 from hhemt.config.eda import eda_config
@@ -30,6 +30,7 @@ from hhemt.config.eda import eda_config
 # One-way import: config/analysis.py imports report_config; config/report.py
 # must not import from config/analysis.py to avoid circular import.
 from hhemt.config.report import report_config as _report_config_model
+from hhemt.surface.config import FootprintTreatment
 
 # The DISTINGUISHED value the two weather_event_windows_csv column-name fields carry
 # until the user names their own columns. It is a real default rather than None so the
@@ -464,6 +465,39 @@ def triton_extra_env_refusal(name: str) -> str | None:
     return None
 
 
+class DatasetLicense(BaseModel):
+    """The license of one dataset inside a prebuilt model directory (DR-15)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    dataset: str = Field(description="Name of the dataset the license covers, as the data provider names it.")
+    license: str = Field(
+        description="An SPDX license identifier, or `unknown` when the dataset's license is not known."
+    )
+
+    @field_validator("dataset", "license")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("must be a non-empty string")
+        return value.strip()
+
+
+class PrebuiltModelEntry(BaseModel):
+    """A prebuilt model directory for one adapter, with the license of each dataset it holds (DR-15).
+
+    The directory's existence and the non-empty ``dataset_licenses`` list are preflight refusals
+    (``validation._validate_prebuilt_model_directories``), so that every problem of a config is reported together.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    path: Path = Field(description="Directory holding the products the adapter declares as prebuilt contents.")
+    dataset_licenses: list[DatasetLicense] = Field(
+        description="One `{dataset, license}` per dataset in the directory. Required and non-empty at preflight."
+    )
+
+
 class analysis_config(cfgBaseModel):
     # REQUIRED INPUTS
     analysis_id: Annotated[
@@ -655,6 +689,38 @@ class analysis_config(cfgBaseModel):
                 "not be published."
             )
         return self
+
+    footprint_treatment: FootprintTreatment | None = Field(
+        default=None,
+        description=(
+            "How this analysis treats the building-footprint layer: one of "
+            "`{kind: raise_by_height, height_m}`, `{kind: raise_to_elevation, elevation_m}` or "
+            "`{kind: remove}`, each with a required `area_fraction_threshold` in (0, 1]. A target cell is "
+            "covered when its footprint area fraction is at or above the threshold. The field is required "
+            "when the system config's `surface_preparation.footprints` names a footprint source and refused "
+            "when it does not. The processed `dem.tif` is never modified: each adapter applies the "
+            "treatment once per analysis to a DEM it owns. Two analyses sharing one system keep their own "
+            "thresholds and so their own coverage figures. The presence rule spans two config files, so "
+            "it is enforced where the system and analysis configs meet (`surface.footprints.require_treatment`), "
+            "not at analysis load."
+        ),
+        json_schema_extra=field_meta(),
+    )
+
+    prebuilt_model_directories: dict[str, PrebuiltModelEntry] = Field(
+        default_factory=dict,
+        description=(
+            "Prebuilt model directories by adapter key. Each entry is `{path, dataset_licenses}`, where "
+            "`dataset_licenses` is a required non-empty list of `{dataset, license}` and the license is an SPDX "
+            "identifier or `unknown`. An entry is accepted only for an adapter whose descriptor declares "
+            "`prebuilt_contents`; for the products it names, that adapter copies the directory's files into each "
+            "scenario's inputs instead of building them. Preflight refuses an entry for an adapter with no "
+            "prebuilt contents, an entry with no dataset licenses and a path that does not exist. The run's "
+            "RO-Crate records each entry's dataset licenses, and publishing lists every `unknown` license as a "
+            "finding."
+        ),
+        json_schema_extra=field_meta(),
+    )
 
     # COMPUTE CONFIG
     run_mode: Literal["serial", "openmp", "mpi", "hybrid", "gpu"] = Field(

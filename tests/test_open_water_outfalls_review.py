@@ -39,6 +39,7 @@ import xarray as xr
 
 from hhemt.exceptions import ConfigurationError
 from hhemt.water_level_boundary import BoundaryRecord
+from tests.fixtures.surface_stanza import stand_in_surface
 
 _MODEL = """[OPTIONS]
 FLOW_UNITS CMS
@@ -90,7 +91,7 @@ def _cfg_system(model: Path, tmp_path: Path):
         swmm_coupling_nodes_file=None,
         system_directory=tmp_path,
         target_dem_resolution=10.0,
-        DEM_fullres=tmp_path / "dem.tif",
+        surface_preparation=stand_in_surface(tmp_path / "dem.tif"),
     )
 
 
@@ -260,7 +261,7 @@ def _cfg_system_promoted(model: Path, tmp_path: Path, **extra):
         swmm_coupling_mode="all_junctions",
         system_directory=system,
         target_dem_resolution=10.0,
-        DEM_fullres=tmp_path / "dem.tif",
+        surface_preparation=stand_in_surface(tmp_path / "dem.tif"),
         **extra,
     )
 
@@ -648,14 +649,14 @@ def test_under_crown_rim_every_listed_outfall_is_converted_whether_or_not_a_reco
 
 
 def _write_dem(tmp_path: Path, ground: float) -> Path:
-    """A flat 10 by 10 DEM of 10 m cells at ``ground``: DEM_fullres, and the system directory's processed DEM."""
+    """A flat 10 by 10 DEM of 10 m cells at ``ground``: the one source, and the system directory's prepared terrain."""
     xs = np.arange(10) * 10.0 + 5.0
     ys = (np.arange(10) * 10.0 + 5.0)[::-1]
     dem = xr.DataArray(np.full((10, 10), ground, dtype="float32"), coords={"y": ys, "x": xs}, dims=("y", "x"))
     dem = dem.rio.write_crs("EPSG:32618")
     dem.rio.to_raster(tmp_path / "dem.tif")
-    (tmp_path / "system").mkdir(exist_ok=True)
-    shutil.copy(tmp_path / "dem.tif", tmp_path / "system" / "elevation_10.00m.dem")
+    (tmp_path / "system" / "surface").mkdir(parents=True, exist_ok=True)
+    shutil.copy(tmp_path / "dem.tif", tmp_path / "system" / "surface" / "dem.tif")
     return tmp_path / "dem.tif"
 
 

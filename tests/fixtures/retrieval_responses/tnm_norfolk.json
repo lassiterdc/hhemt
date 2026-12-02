@@ -1,0 +1,14 @@
+{
+  "recorded": "2026-12-01",
+  "url": "https://tnmaccess.nationalmap.gov/api/v1/products?datasets=Digital%20Elevation%20Model%20(DEM)%201%20meter&bbox=-76.31,36.84,-76.29,36.86&outputFormat=JSON&max=10",
+  "note": "Selected title/downloadURL fields from the recorded four-item response. Binary raster bodies in tests are explicitly synthetic native-header fixtures.",
+  "response": {
+    "total": 4,
+    "items": [
+      {"title": "USGS 1 Meter 18 x38y408 VA_HamptonRoads_B23", "downloadURL": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/VA_HamptonRoads_B23/TIFF/USGS_1M_18_x38y408_VA_HamptonRoads_B23.tif"},
+      {"title": "USGS 1 Meter 18 x38y409 VA_HamptonRoads_B23", "downloadURL": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/VA_HamptonRoads_B23/TIFF/USGS_1M_18_x38y409_VA_HamptonRoads_B23.tif"},
+      {"title": "USGS one meter x38y408 VA Norfolk 2013", "downloadURL": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/VA_Norfolk_2013/TIFF/USGS_one_meter_x38y408_VA_Norfolk_2013.tif"},
+      {"title": "USGS one meter x38y409 VA Norfolk 2013", "downloadURL": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/VA_Norfolk_2013/TIFF/USGS_one_meter_x38y409_VA_Norfolk_2013.tif"}
+    ]
+  }
+}

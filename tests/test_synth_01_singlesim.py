@@ -640,7 +640,7 @@ def test_hydrology_variant_local_runoff_invariant(synth_all_models_analysis_cach
     # skip_run` branch) already seeds it on every construction; this call is kept as
     # an idempotent restatement of the guard's own precondition so the test stands
     # alone even if that seed is ever re-gated. Idempotent: skips when the DEM
-    # exists and passes integrity (system.py::create_dem_for_TRITON).
+    # exists and passes integrity (system.py::process_system_level_inputs).
     analysis._system.process_system_level_inputs()
     analysis.run_prepare_scenarios_serially(
         overwrite_scenario_if_already_set_up=True,

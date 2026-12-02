@@ -51,6 +51,7 @@ import yaml
 from hhemt.config.loaders import load_system_config
 from hhemt.exceptions import ConfigurationError
 from hhemt.sensitivity_analysis import TRITONSWMM_sensitivity_analysis
+from tests.fixtures.surface_stanza import surface_stanza
 
 # Both on-disk artifacts the constructor authors into a system directory. Enumerated here
 # rather than imported so the assertions name the two files this module's docstring calls
@@ -76,7 +77,7 @@ def _system_cfg_dict(tmp_path, system_directory, software_directory, target_dem_
         "crs": {"horizontal_epsg": 3857, "vertical_epsg": 5703},
         "system_directory": str(system_directory),
         "watershed_gis_polygon": str(tmp_path / "wshed.shp"),
-        "DEM_fullres": str(tmp_path / "dem.tif"),
+        "surface_preparation": surface_stanza(str(tmp_path / "dem.tif")),
         "TRITONSWMM_software_directory": None if software_directory is None else str(software_directory),
         "TRITONSWMM_git_URL": "https://example.invalid/triton.git",
         "SWMM_model": str(tmp_path / "swmm" / "model.inp"),

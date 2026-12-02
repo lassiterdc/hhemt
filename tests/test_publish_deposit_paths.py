@@ -44,10 +44,11 @@ import yaml
 
 from hhemt import publishing
 from hhemt.bundle import _emit
-from hhemt.bundle._path_policy import enumerate_path_fields
+from hhemt.bundle._path_policy import enumerate_path_fields, get_path_field
 from hhemt.config.analysis import analysis_config
 from hhemt.config.system import system_config
 from hhemt.exceptions import ConfigurationError, PublishError
+from tests.fixtures.surface_stanza import surface_stanza
 from tests.test_config_validation import _minimal_analysis_config_dict, _minimal_system_config_dict
 
 #: Validate with the path-existence assertion off: a declared input that is absent is a case several
@@ -124,7 +125,10 @@ def _every_path_field_absolute(tmp_path: Path) -> SimpleNamespace:
         tmp_path,
         system_over={
             "watershed_gis_polygon": str(_put(sd / "gis" / "ws.shp")),
-            "DEM_fullres": str(_put(out / "dem.tif")),
+            "surface_preparation": {
+                **surface_stanza(str(_put(out / "dem.tif"))),
+                "footprints": {"path": str(_put(out / "footprints.gpkg"))},
+            },
             "landuse_lookup_file": str(_put(sd / "gis" / "lu.csv")),
             "SWMM_model": str(_put(out / "model.inp")),
             "swmm_coupling_mode": "list",
@@ -153,11 +157,17 @@ def _every_path_field_absolute(tmp_path: Path) -> SimpleNamespace:
             "TRITON_initial_qx_raster": str(_put(out / "qx.asc")),
             "TRITON_initial_qy_raster": str(_put(out / "qy.asc")),
             "manhole_table": str(_put(out / "manhole.csv", "node_id,manhole_diameter_m,manhole_loss_coefficient\n")),
+            "prebuilt_model_directories": {
+                "triton": {
+                    "path": str(_put(out / "prebuilt" / "elevation_10.dem").parent),
+                    "dataset_licenses": [{"dataset": "terrain", "license": "CC0-1.0"}],
+                }
+            },
         },
     )
     for cfg in (world.analysis._system.cfg_system, world.analysis.cfg_analysis):
         for name in enumerate_path_fields(type(cfg)):
-            value = getattr(cfg, name)
+            value = get_path_field(cfg, name)
             assert value not in (None, []), f"the builder left Path field {name!r} unset; extend it"
             for elem in value if isinstance(value, list) else [value]:
                 assert Path(elem).is_absolute(), f"{name} is not absolute in the fixture: {elem}"
@@ -179,7 +189,7 @@ def _path_values(cfg: dict, model: type) -> list[tuple[str, str]]:
     """``(field, string)`` for every string held by a Path field of ``model`` in ``cfg``."""
     out: list[tuple[str, str]] = []
     for name in enumerate_path_fields(model):
-        value = cfg.get(name)
+        value = get_path_field(cfg, name)
         out += [(name, e) for e in (value if isinstance(value, list) else [value]) if isinstance(e, str)]
     return out
 
@@ -912,7 +922,8 @@ def test_an_unpacked_data_deposit_reads_relative_to_its_own_folder(tmp_path, mon
     _write_relative_folder(world, folder)
     ctx = _load_elsewhere(folder, tmp_path, monkeypatch)
     assert Path(ctx.cfg_system.system_directory).resolve() == folder.resolve()
-    assert Path(ctx.cfg_system.DEM_fullres).resolve().is_relative_to(folder.resolve()), ctx.cfg_system.DEM_fullres
+    dem_path = ctx.cfg_system.surface_preparation.sources[0].path
+    assert Path(dem_path).resolve().is_relative_to(folder.resolve()), dem_path
     assert ctx.is_bundle is False, "is_bundle is derived from bundle_manifest.json alone"
 
 

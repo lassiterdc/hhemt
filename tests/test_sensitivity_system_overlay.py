@@ -24,6 +24,7 @@ it. Every root is under ``tmp_path``.
 
 from __future__ import annotations
 
+import json
 import typing
 from pathlib import Path
 from types import SimpleNamespace
@@ -85,12 +86,22 @@ def _alternate(tmp_path: Path, name: str, current):
     text = str(annotation)
     if name == "crs":
         return {"horizontal_epsg": 6440, "vertical_epsg": 5703}
+    if name == "surface_preparation":
+        alt = tmp_path / "alt_surface_source.tif"
+        alt.write_bytes(b"")
+        alternate = json.loads(json.dumps(current, default=str))
+        alternate["sources"][0]["path"] = str(alt)
+        return alternate
     if isinstance(current, bool):
         return not current
     if name in ("ncols", "nrows"):
         return 11
     if typing.get_args(annotation) and "Literal" in text:
         return next(choice for choice in typing.get_args(annotation) if choice != current)
+    if name == "landuse_class_mannings_overrides":
+        return {7: 0.07}
+    if name == "solver_license_acceptance":
+        return {"triton": "alt-terms-version"}
     if isinstance(current, float) or "float" in text:
         return (current if current is not None else 0.0) + 1.5
     if "Path" in text:
@@ -373,9 +384,11 @@ def test_preflight_accepts_rows_that_differ_only_in_a_member_reaching_or_compile
 def test_the_early_return_on_a_matrix_with_no_yaml_column_no_longer_hides_an_overlay_only_divergence(
     tmp_path, monkeypatch
 ):
-    """Named case for the validator: a matrix whose only per-row system column is ``system.DEM_fullres`` is refused.
+    """Named case for the validator: a matrix whose only per-row system column is ``system.surface_preparation``
+    is refused.
 
-    ``DEM_fullres`` is read once per target (the processed DEM is cut from it at setup), so a second value on a row that
+    ``surface_preparation`` is read once per target (the processed DEM is cut from it at setup), so a second value
+    on a row that
     shares the first row's target is discarded. Class: NEW CAPABILITY (red before: valid, no error). Control: the same
     matrix with ``system.SWMM_model`` is valid, so the refusal is not on any overlay.
     """
@@ -384,11 +397,15 @@ def test_the_early_return_on_a_matrix_with_no_yaml_column_no_longer_hides_an_ove
     other_inp = tmp_path / "other.inp"
     other_inp.write_bytes(b"")
 
-    refused = _preflight(tmp_path, monkeypatch, _frame({"m0": {}, "m1": {"DEM_fullres": str(other_dem)}}))
+    refused = _preflight(
+        tmp_path,
+        monkeypatch,
+        _frame({"m0": {}, "m1": _overlay_cells(tmp_path, _master(tmp_path), "surface_preparation")}),
+    )
     accepted = _preflight(tmp_path, monkeypatch, _frame({"m0": {}, "m1": {"SWMM_model": str(other_inp)}}))
 
     assert not refused.is_valid
-    assert any("DEM_fullres" in str(e) for e in refused.errors)
+    assert any("surface_preparation" in str(e) for e in refused.errors)
     assert accepted.is_valid, [str(e) for e in accepted.errors]
 
 

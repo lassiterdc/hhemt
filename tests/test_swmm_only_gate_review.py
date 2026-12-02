@@ -266,7 +266,7 @@ def test_the_dem_rim_check_still_refuses_a_coupled_node_and_an_uncoupled_system_
     assert not cfg.exists()
     scen, cfg, root = _rim_scenario(tmp_path / "swmm_only", monkeypatch, cells)
     scen._system.enabled_adapter_keys = ("swmm",)
-    (root / "system" / "elevation_10.00m.dem").unlink()
+    (root / "system" / "surface" / "dem.tif").unlink()
     scen._generate_TRITON_SWMM_cfg()
     assert not cfg.exists()
     # A TRITON-only system keeps its coupled cfg (commit 495bf92b pins it) and is not judged for the rim.

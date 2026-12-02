@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from hhemt.adapters import registry
+from hhemt.adapters.license import license_refusals, provision_routes
 from hhemt.config.analysis import adapter_listed, analysis_config, enabled_keys
 from hhemt.config.system import system_config
 from hhemt.exceptions import ConfigurationError
@@ -239,7 +240,7 @@ def _validate_system_paths(cfg: system_config, result: ValidationResult):
     required_paths = {
         "system_directory": cfg.system_directory,
         "watershed_gis_polygon": cfg.watershed_gis_polygon,
-        "DEM_fullres": cfg.DEM_fullres,
+        # the surface sources' own files are judged below, one per stanza entry
         "SWMM_model": cfg.SWMM_model,
         "TRITONSWMM_software_directory": cfg.TRITONSWMM_software_directory,
     }
@@ -269,6 +270,24 @@ def _validate_system_paths(cfg: system_config, result: ValidationResult):
                 message=f"Path does not exist for {field_name}: {path_val}",
                 current_value=str(path_val),
                 fix_hint="Create the file/directory or correct the path in system config",
+            )
+
+    stanza = getattr(cfg, "surface_preparation", None)
+    sources = list(stanza.sources) if stanza is not None else []
+    if stanza is not None and stanza.footprints is not None:
+        sources.append(stanza.footprints)
+    for index, entry in enumerate(sources):
+        if entry.path is not None and not Path(entry.path).exists():
+            label = (
+                f"surface_preparation.sources[{index}].path"
+                if index < len(stanza.sources)
+                else ("surface_preparation.footprints.path")
+            )
+            result.add_error(
+                field=f"system.{label}",
+                message=f"Path does not exist for {label}: {entry.path}",
+                current_value=str(entry.path),
+                fix_hint="Create the file or correct the path in system config",
             )
 
 
@@ -543,7 +562,7 @@ def _validate_model_selection(cfg: analysis_config, result: ValidationResult):
 #: that produce it. The run-capability check reads this table rather than restating the inputs.
 _SCENARIO_INPUT_SOURCES: dict[str, tuple[str, ...]] = {
     "swmm_network": ("SWMM_model",),
-    "surface_products": ("DEM_fullres", "watershed_gis_polygon"),
+    "surface_products": ("surface_preparation", "watershed_gis_polygon"),
 }
 
 
@@ -557,10 +576,28 @@ def _scenario_inputs_present(cfg_system: Any) -> frozenset[str]:
     """
     present: set[str] = set()
     for scenario_input, fields in _SCENARIO_INPUT_SOURCES.items():
-        paths = [getattr(cfg_system, field, None) for field in fields]
+        paths = [path for field in fields for path in _scenario_input_paths(cfg_system, field)]
         if paths and all(isinstance(path, Path) and path.is_file() for path in paths):
             present.add(scenario_input)
     return frozenset(present)
+
+
+def _scenario_input_paths(cfg_system: Any, field: str) -> list[Any]:
+    """The path(s) a scenario-input field names: the stanza's local source files for ``surface_preparation``.
+
+    A descriptor-keyed source names no file until it is fetched, at the entry of the run, so it adds none here.
+    """
+    if field == "surface_preparation":
+        stanza = getattr(cfg_system, field, None)
+        return [entry.path for entry in stanza.sources if entry.path is not None] if stanza is not None else [None]
+    return [getattr(cfg_system, field, None)]
+
+
+def _surface_source_files_exist(cfg_system: Any) -> bool:
+    """Whether every surface source is a local file that exists, so a raster read can be attempted now."""
+    return all(
+        entry.path is not None and Path(entry.path).is_file() for entry in cfg_system.surface_preparation.sources
+    )
 
 
 def _validate_run_capability(cfg_system: Any, cfg_analysis: analysis_config, result: ValidationResult) -> None:
@@ -572,7 +609,6 @@ def _validate_run_capability(cfg_system: Any, cfg_analysis: analysis_config, res
     after the scenario has been prepared. An unregistered key is skipped -- the list-level
     refusal in ``_validate_model_selection`` names it and this check cannot resolve it.
     """
-    from hhemt.adapters import registry
 
     # A stand-in config that states none of the scenario-input fields predates the run set and is
     # not judged: preflight is also called with partial configs, and a refusal there would report
@@ -585,10 +621,7 @@ def _validate_run_capability(cfg_system: Any, cfg_analysis: analysis_config, res
     missing = frozenset(_SCENARIO_INPUT_SOURCES) - present
     if not missing:
         return
-    for key in enabled_keys(cfg_analysis):
-        if not registry.is_registered(key):
-            continue
-        descriptor = registry.descriptor(key)
+    for key, descriptor in _licensed_adapter_descriptors(cfg_analysis):
         unsupported = sorted(set(descriptor.accepted_scenario_inputs) & missing)
         for scenario_input in unsupported:
             sources = ", ".join(f"system.{field}" for field in _SCENARIO_INPUT_SOURCES[scenario_input])
@@ -2027,7 +2060,7 @@ def _validate_external_boundaries(
         return
     if adapter_listed(cfg_analysis, "tritonswmm"):
         _validate_converted_outfalls_are_coupled(cfg_system, cfg_analysis, converted, result)
-    if cfg_analysis.dem_rim_resolution is not None and Path(cfg_system.DEM_fullres).is_file():
+    if cfg_analysis.dem_rim_resolution is not None and _surface_source_files_exist(cfg_system):
         problems, provisional = node_depth_problems(cfg_system, cfg_analysis)
         if provisional:
             problems = [
@@ -2069,13 +2102,13 @@ def _validate_open_water_outfalls(
         or not driven
         or not adapter_listed(cfg_analysis, "tritonswmm")  # an uncoupled system reads no TRITON grid
         or not Path(cfg_system.SWMM_model).is_file()
-        or not Path(cfg_system.DEM_fullres).is_file()
+        or not _surface_source_files_exist(cfg_system)
     ):
         return
+    from hhemt.adapters._triton_family import triton_grid_header
     from hhemt.scenario import _swmm_fold, nodes_outside_triton_grid
     from hhemt.swmm_runnable import _parse
     from hhemt.swmm_utils import _read_model_text, processed_dem_grid
-    from hhemt.system import triton_grid_header
 
     coordinates = wlb.model_coordinates(_parse(_read_model_text(Path(cfg_system.SWMM_model))))
     unplaced = [n for n in driven if _swmm_fold(n) not in coordinates]
@@ -2148,7 +2181,7 @@ def _validate_converted_outfalls_are_coupled(
     if not junctions:
         return
     grid, _provisional = processed_dem_grid(cfg_system)
-    from hhemt.system import triton_grid_header
+    from hhemt.adapters._triton_family import triton_grid_header
 
     outside = nodes_outside_triton_grid(
         [(name, x, y) for name, x, y in junctions if name in converted], triton_grid_header(grid)
@@ -3016,7 +3049,10 @@ def _validate_timeseries_keep(cfg_system: system_config, cfg_analysis: analysis_
     # tolerates any registered adapter, including a family this file has never heard of. An
     # unregistered key is skipped: the list-level refusal has already named it, and resolving it
     # here would raise instead of reporting.
-    enabled_families = {registry.family_for(key) for key in enabled_keys(cfg_analysis) if registry.is_registered(key)}
+    enabled_families = {
+        registry.resolve_tree_family(key, descriptor.tree_family)
+        for key, descriptor in _licensed_adapter_descriptors(cfg_analysis)
+    }
     for kind in FAMILIES_BY_KIND:
         value = keep_setting(cfg_analysis, kind)
         if (
@@ -3141,7 +3177,7 @@ def _validate_declared_role_sections(cfg_analysis: analysis_config, result: Vali
     role model has already dropped a section the solver needed, so the check belongs here. The
     selection read is the analysis's adapter list, the one derivation.
     """
-    enabled = [(key, registry.descriptor(key)) for key in enabled_keys(cfg_analysis) if registry.is_registered(key)]
+    enabled = list(_licensed_adapter_descriptors(cfg_analysis))
     for finding in _declared_role_section_findings(enabled):
         result.add_error(
             field="SWMM_model",
@@ -3151,6 +3187,335 @@ def _validate_declared_role_sections(cfg_analysis: analysis_config, result: Vali
                 "(translated_swmm_sections), or stop reading that role"
             ),
         )
+
+
+def _licensed_adapter_descriptors(cfg_analysis: analysis_config):
+    """Skip keys already refused by model selection or license validation.
+
+    Other preflight checks must not turn an accumulated license error into a
+    fail-fast registry exception, nor inspect a refused adapter.
+    """
+    for key in enabled_keys(cfg_analysis):
+        if not registry.is_registered(key):
+            continue
+        try:
+            descriptor = registry.descriptor(key)
+        except registry.AdapterLicenseError:
+            continue
+        yield key, descriptor
+
+
+def _validate_surface_preparation_reads(
+    cfg_system: Any, cfg_analysis: analysis_config, result: ValidationResult
+) -> None:
+    """DR-3, DR-4 and DR-5: the surface refusals that read the source rasters, and the printed missing-cell audit.
+
+    Every refusal is accumulated beside the other preflight errors. The mask check reads only the listed
+    adapters' descriptors and the vertical check only the source entries, so both run for a descriptor-keyed
+    source too. The resampling check and the audit open the source files, so they wait until every source is a
+    local file that exists, and the audit also waits until this check has found nothing else to refuse.
+    """
+    stanza = getattr(cfg_system, "surface_preparation", None)
+    if stanza is None:
+        return
+    from hhemt.surface.ingest import fill_from_descriptor, unset_vertical_message
+    from hhemt.surface.missing import validate_mask_support
+    from hhemt.surface.vertical import check_availability
+
+    refused = len(result.errors)
+    try:
+        validate_mask_support(stanza.missing_values, [d for _key, d in _licensed_adapter_descriptors(cfg_analysis)])
+    except ConfigurationError as exc:
+        result.add_error(
+            field="system.surface_preparation.missing_values",
+            message=str(exc),
+            fix_hint="Choose refuse, constant or interpolate for the cause, or drop the adapter from adapter_keys",
+        )
+    for index, declared in enumerate(stanza.sources):
+        try:
+            entry = fill_from_descriptor(declared)
+        except ConfigurationError as exc:
+            result.add_error(
+                field=f"system.surface_preparation.sources[{index}].descriptor",
+                message=str(exc),
+                current_value=declared.descriptor,
+                fix_hint="Name a registered descriptor and, for a descriptor with variants, descriptor_options.variant",
+            )
+            continue
+        if entry.vertical_epsg is None:
+            result.add_error(
+                field=f"system.surface_preparation.sources[{index}].vertical_epsg",
+                message=unset_vertical_message(entry),
+                fix_hint="Set vertical_epsg on the source",
+            )
+            continue
+        try:
+            check_availability(entry, cfg_system)
+        except ConfigurationError as exc:
+            result.add_error(
+                field=f"system.surface_preparation.sources[{index}].vertical_epsg",
+                message=str(exc),
+                current_value=entry.vertical_epsg,
+                fix_hint="Prefetch the PROJ grids into the system directory or set vertical_offset_m on the source",
+            )
+    if not _surface_source_files_exist(cfg_system):
+        return
+    _validate_surface_resampling(cfg_system, result)
+    if len(result.errors) == refused:
+        _print_surface_missing_audit(cfg_system, result)
+
+
+def _validate_fetch_buffer(cfg_system: Any, result: ValidationResult) -> None:
+    """DR-11: ``fetch_buffer_m`` is required when a descriptor is named and the grid anchors are unset, else refused."""
+    stanza = getattr(cfg_system, "surface_preparation", None)
+    if stanza is None:
+        return
+    names_descriptor = any(entry.descriptor is not None for entry in stanza.sources) or (
+        stanza.footprints is not None and stanza.footprints.descriptor is not None
+    )
+    anchors = (cfg_system.processed_xllcorner, cfg_system.processed_yllcorner, cfg_system.nrows, cfg_system.ncols)
+    needed = names_descriptor and any(value is None for value in anchors)
+    if needed and stanza.fetch_buffer_m is None:
+        result.add_error(
+            field="system.surface_preparation.fetch_buffer_m",
+            message="A source or the footprints names a descriptor and the grid anchors are unset, so the fetch area "
+            "is the watershed bounds grown by fetch_buffer_m, which is required",
+            fix_hint="Set fetch_buffer_m in metres, or set processed_xllcorner, processed_yllcorner, ncols and nrows",
+        )
+    elif not needed and stanza.fetch_buffer_m is not None:
+        result.add_error(
+            field="system.surface_preparation.fetch_buffer_m",
+            message="fetch_buffer_m is read only when a descriptor is named and the grid anchors are unset",
+            current_value=stanza.fetch_buffer_m,
+            fix_hint="Remove fetch_buffer_m",
+        )
+
+
+def _validate_surface_resampling(cfg_system: Any, result: ValidationResult) -> None:
+    """DR-4: the finest source states no ``resampling`` and every other source states one.
+
+    The finest source is the one whose cell, in the system CRS at its native size, is smallest; a tie goes to the
+    earlier source, as ``surface.merge.validate_sources`` decides it at run time.
+    """
+    import rasterio
+    from rasterio.crs import CRS
+    from rasterio.warp import calculate_default_transform
+
+    sources = cfg_system.surface_preparation.sources
+    target = CRS.from_epsg(cfg_system.crs.horizontal_epsg)
+    areas = []
+    for index, entry in enumerate(sources):
+        try:
+            with rasterio.open(entry.path) as raster:
+                declared = CRS.from_epsg(entry.horizontal_epsg)
+                transform = (
+                    raster.transform
+                    if declared == target
+                    else calculate_default_transform(declared, target, raster.width, raster.height, *raster.bounds)[0]
+                )
+        except rasterio.errors.RasterioIOError as exc:
+            result.add_error(
+                field=f"system.surface_preparation.sources[{index}].path",
+                message=f"Cannot read {entry.path}: {exc}",
+                current_value=str(entry.path),
+                fix_hint="Point the source at a readable raster",
+            )
+            return
+        areas.append(abs(transform.determinant))
+    finest = min(range(len(sources)), key=areas.__getitem__)
+    for index, entry in enumerate(sources):
+        if index == finest and entry.resampling is not None:
+            result.add_error(
+                field=f"system.surface_preparation.sources[{index}].resampling",
+                message=f"Source {entry.name!r} is the finest, so its resampling {entry.resampling!r} is never read",
+                current_value=entry.resampling,
+                fix_hint="Remove resampling from the finest source",
+            )
+        elif index != finest and entry.resampling is None:
+            result.add_error(
+                field=f"system.surface_preparation.sources[{index}].resampling",
+                message=f"Source {entry.name!r} is not the finest source and states no resampling",
+                fix_hint="Set resampling to nearest, bilinear, cubic or average",
+            )
+
+
+def _print_surface_missing_audit(cfg_system: Any, result: ValidationResult) -> None:
+    """DR-5: print the per-cause audit, from the record once setup has published it, else from an in-memory merge."""
+    import dataclasses
+    import tempfile
+
+    from hhemt.surface.ingest import load_source
+    from hhemt.surface.locator import SurfaceProducts
+    from hhemt.surface.merge import merge_sources
+    from hhemt.surface.missing import audit_missing, print_audit
+    from hhemt.surface.record import SurfaceRecord
+
+    products = SurfaceProducts.for_system(cfg_system)
+    if products.record.exists():
+        stored = SurfaceRecord.read(products.record).missing_value_audit
+        if stored:
+            print_audit(stored)
+            return
+    try:
+        with tempfile.TemporaryDirectory(prefix=".surface-preflight-") as temporary:
+            staged = dataclasses.replace(
+                products,
+                merged_native=Path(temporary) / "merged_native.tif",
+                supplying_source=Path(temporary) / "supplying_source.tif",
+            )
+            loaded = [load_source(entry, cfg_system) for entry in cfg_system.surface_preparation.sources]
+            print_audit(audit_missing(merge_sources(loaded, staged)))
+    except ConfigurationError as exc:
+        result.add_error(
+            field="system.surface_preparation.sources",
+            message=str(exc),
+            fix_hint="Correct the source declaration the message names",
+        )
+
+
+def _validate_footprint_treatment(cfg_system: Any, cfg_analysis: analysis_config, result: ValidationResult) -> None:
+    """DR-10: the presence rule, and every listed adapter that cannot apply the configured treatment kind.
+
+    ``footprint_treatment`` is required exactly when the system names a footprints source. An adapter that
+    accepts surface products must declare the configured kind, or hold a prebuilt model entry covering them
+    (DR-15), because it then builds no DEM of its own; an adapter that accepts none (standalone SWMM)
+    reads no DEM and is outside the refusal. The refusal is accumulated beside the other preflight errors.
+    """
+    stanza = getattr(cfg_system, "surface_preparation", None)
+    if stanza is None:
+        return
+    from hhemt.adapters.base import ScenarioInput
+    from hhemt.surface.footprints import require_treatment
+
+    treatment = getattr(cfg_analysis, "footprint_treatment", None)
+    try:
+        require_treatment(stanza, treatment)
+    except ConfigurationError as exc:
+        result.add_error(field="analysis.footprint_treatment", message=str(exc), fix_hint=exc.fix_hint)
+        return
+    if treatment is None:
+        return
+    for key, descriptor in _licensed_adapter_descriptors(cfg_analysis):
+        if not descriptor.accepts_input(ScenarioInput.SURFACE_PRODUCTS):
+            continue
+        if treatment.kind in descriptor.footprint_treatments:
+            continue
+        if _prebuilt_entry_covers(cfg_analysis, key, descriptor, ScenarioInput.SURFACE_PRODUCTS):
+            continue
+        declared = sorted(descriptor.footprint_treatments) or "none"
+        result.add_error(
+            field="analysis.footprint_treatment.kind",
+            message=(
+                f"Adapter {key!r} reads the surface products and does not apply the footprint treatment "
+                f"{treatment.kind!r}; it declares {declared}"
+            ),
+            current_value=treatment.kind,
+            fix_hint=f"Choose a kind {key!r} declares, or drop {key!r} from adapter_keys",
+        )
+
+
+def _prebuilt_entry_covers(cfg_analysis: Any, key: str, descriptor: Any, product: Any) -> bool:
+    """Whether the analysis names a prebuilt entry for ``key`` and its descriptor declares ``product`` prebuilt."""
+    entries = getattr(cfg_analysis, "prebuilt_model_directories", None) or {}
+    return key in entries and str(getattr(product, "value", product)) in descriptor.prebuilt_contents
+
+
+def _validate_prebuilt_model_directories(cfg_analysis: analysis_config, result: ValidationResult) -> None:
+    """DR-15: an entry needs an adapter that declares prebuilt contents, dataset licenses, and an existing path.
+
+    Every entry is judged and every refusal accumulated, so one run reports all of them.
+    """
+    entries = getattr(cfg_analysis, "prebuilt_model_directories", None) or {}
+    for key, entry in entries.items():
+        field = f"analysis.prebuilt_model_directories[{key}]"
+        if not registry.is_registered(key):
+            result.add_error(
+                field=field,
+                message=f"Adapter {key!r} is not registered, so it declares no prebuilt contents",
+                fix_hint="Name a registered adapter key, or remove the entry",
+            )
+        else:
+            try:
+                declared = registry.descriptor(key).prebuilt_contents
+            except registry.AdapterLicenseError:
+                declared = None  # The license refusal reports this key.
+            if declared is not None and not declared:
+                result.add_error(
+                    field=field,
+                    message=f"Adapter {key!r} declares no prebuilt contents, so it takes no prebuilt model directory",
+                    fix_hint="Remove the entry, or use an adapter whose descriptor declares prebuilt_contents",
+                )
+        if not entry.dataset_licenses:
+            result.add_error(
+                field=f"{field}.dataset_licenses",
+                message=f"The prebuilt model directory of {key!r} declares no dataset licenses",
+                fix_hint="List each dataset as {dataset, license}, with an SPDX identifier or 'unknown'",
+            )
+        if not Path(entry.path).exists():
+            result.add_error(
+                field=f"{field}.path",
+                message=f"The prebuilt model directory of {key!r} does not exist: {entry.path}",
+                current_value=str(entry.path),
+                fix_hint="Point path at an existing directory",
+            )
+
+
+def provisional_footprint_fraction(cfg_system: Any, *, reuse: bool):
+    """The footprint area-fraction raster the system setup will publish, for a refusal that runs before setup.
+
+    With ``reuse`` and a published ``footprint_fraction.tif`` it is read from the system directory. Otherwise
+    the stanza's ingest, merge, aggregation and footprint stages run into a temporary directory that is
+    discarded, through the same implementations setup uses, and nothing is written under the system.
+    """
+    import dataclasses
+    import tempfile
+
+    from hhemt.surface import aggregate, footprints, outside_watershed
+    from hhemt.surface.ingest import load_source
+    from hhemt.surface.locator import SurfaceProducts
+    from hhemt.surface.merge import merge_sources
+    from hhemt.surface.missing import treat_missing
+
+    products = SurfaceProducts.for_system(cfg_system)
+    if reuse and products.footprint_fraction.exists():
+        return aggregate.read_product(products.footprint_fraction)
+    stanza = cfg_system.surface_preparation
+    with tempfile.TemporaryDirectory(prefix=".footprint-preflight-") as temporary:
+        staged = dataclasses.replace(
+            products,
+            **{
+                field.name: Path(temporary) / getattr(products, field.name).name
+                for field in dataclasses.fields(products)
+                if field.name != "_system"
+            },
+        )
+        merged = merge_sources([load_source(entry, cfg_system) for entry in stanza.sources], staged)
+        treat_missing(merged, stanza.missing_values)
+        terrain = outside_watershed.apply(aggregate.to_prepared_grid(merged, staged, stanza), cfg_system, stanza)
+        aggregate.write_product(terrain, staged.dem)
+        footprints.build(stanza, cfg_system, staged)
+        return aggregate.read_product(staged.footprint_fraction)
+
+
+def _validate_adapter_licenses(
+    cfg_system: system_config,
+    cfg_analysis: analysis_config,
+    result: ValidationResult,
+    cfg_hpc_system: Any | None = None,
+) -> None:
+    """Accumulate DR-12's declaration, provision-route and terms-acceptance refusals."""
+    routes = provision_routes(cfg_hpc_system)
+    accepted = getattr(cfg_system, "solver_license_acceptance", {})
+    for key in enabled_keys(cfg_analysis):
+        if not registry.is_registered(key):
+            continue  # The model-selection check reports unknown keys.
+        try:
+            descriptor = registry.descriptor(key)
+        except registry.AdapterLicenseError as exc:
+            result.add_error(field=f"analysis.adapter_keys[{key}].license", message=str(exc))
+            continue
+        for refusal in license_refusals(descriptor, routes=routes, accepted=accepted):
+            result.add_error(field=f"analysis.adapter_keys[{key}].license", message=refusal)
 
 
 def preflight_validate(
@@ -3188,6 +3553,7 @@ def preflight_validate(
         >>>     result.raise_if_invalid()  # Raises ConfigurationError
     """
     result = ValidationResult(context="preflight")
+    _validate_adapter_licenses(cfg_system, cfg_analysis, result, cfg_hpc_system)
 
     # Validate system config
     sys_result = validate_system_config(cfg_system)
@@ -3263,6 +3629,10 @@ def preflight_validate(
     _validate_observation_interval(cfg_system, cfg_analysis, result)
     _validate_timeseries_discard_observation_points(cfg_system, cfg_analysis, result)
     _validate_swmm_threads(cfg_system, cfg_analysis, result)
+    _validate_surface_preparation_reads(cfg_system, cfg_analysis, result)
+    _validate_fetch_buffer(cfg_system, result)
+    _validate_footprint_treatment(cfg_system, cfg_analysis, result)
+    _validate_prebuilt_model_directories(cfg_analysis, result)
     _validate_external_boundaries(cfg_system, cfg_analysis, result)
     if result.is_valid and cfg_analysis.toggle_sensitivity_analysis:
         _print_sensitivity_plan(cfg_system, cfg_analysis)

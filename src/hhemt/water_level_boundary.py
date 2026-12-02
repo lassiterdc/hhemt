@@ -1361,7 +1361,10 @@ def preflight_problems(cfg_system, cfg_analysis) -> PreflightReport:
         lines.append(FULL_RESOLUTION_NOTICE)
 
     grid = None
-    if toggle and records and Path(cfg_system.DEM_fullres).exists():
+    local_sources = all(
+        entry.path is not None and Path(entry.path).exists() for entry in cfg_system.surface_preparation.sources
+    )
+    if toggle and records and local_sources:
         grid, provisional = processed_dem_grid(cfg_system)
         snapped, snap_problems = snap_segments(records, grid)
         problems.extend(snap_problems)

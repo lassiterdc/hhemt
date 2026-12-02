@@ -23,13 +23,16 @@
     "cfg_system": {
       "bundle_relative": [
         "watershed_gis_polygon",
-        "DEM_fullres",
         "SWMM_model"
       ],
       "bundle_relative_or_None": [
+        "surface_preparation.footprints.path",
         "landuse_lookup_file",
         "landuse_raster",
         "subcatchment_raingage_mapping"
+      ],
+      "bundle_relative_list": [
+        "surface_preparation.sources[*].path"
       ],
       "forced_dot": [
         "system_directory"

@@ -20,6 +20,7 @@ import sys
 import pytest
 
 from hhemt.adapters import base, registry
+from hhemt.adapters.license import LicenseDeclaration
 from tests.adapter_double import double_adapter
 
 DOUBLE = double_adapter.DOUBLE_KEY
@@ -54,6 +55,7 @@ class _FakeAdapter:
             label="Fake",
             launch_capabilities=base.LaunchCapabilities(frozenset({base.ParallelForm.SERIAL})),
             tree_family=tree_family,
+            license_declaration=LicenseDeclaration(),
         )
 
     def declare(self) -> base.Descriptor:
@@ -265,6 +267,7 @@ _PROBE_MODULE = '''
 """A probe adapter registered on import, reached only through the registry."""
 
 from hhemt.adapters import base, registry
+from hhemt.adapters.license import LicenseDeclaration
 
 
 class ProbeAdapter:
@@ -273,6 +276,7 @@ class ProbeAdapter:
             key="{key}",
             label="{label}",
             launch_capabilities=base.LaunchCapabilities(frozenset({{base.ParallelForm.SERIAL}})),
+            license_declaration=LicenseDeclaration(),
         )
 
     def provision(self, system):

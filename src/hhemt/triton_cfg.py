@@ -419,8 +419,8 @@ def _dem_point_problems(
     ``dem_building_height`` state for the report's wall mask, less that mask's display buffer. Not established: a
     cell whose resampled elevation falls below both heights but is still mostly building is accepted.
     """
-    # Lazy: ``hhemt.system`` imports the analysis, which imports the scenario, which imports this module.
-    from hhemt.system import read_triton_grid_header
+    # Lazy: keeps this module's import light; the TRITON family module imports the adapter registry.
+    from hhemt.adapters._triton_family import read_triton_grid_header
 
     header = read_triton_grid_header(dem_path)
     extent = (
@@ -761,6 +761,8 @@ def triton_input_settings(cfg_system, cfg_analysis, *, dem_path, observation_fil
             fix_hint="Run system setup before preparing scenarios",
         )
     problems: list[str] = []
+    from hhemt.surface.outside_watershed import outside_watershed_sentinel
+
     fields: list[str] = []
     if points_path is not None:
         points, parse_problems = parse_observation_points(_read_observation_text(Path(points_path)))
@@ -771,7 +773,7 @@ def triton_input_settings(cfg_system, cfg_analysis, *, dem_path, observation_fil
                 str(dem_path),
                 (stat.st_mtime_ns, stat.st_size),
                 tuple(points),
-                getattr(cfg_system, "dem_outside_watershed_height", None),
+                outside_watershed_sentinel(cfg_system),
                 getattr(cfg_system, "dem_building_height", None),
             )
         if problems:
@@ -786,7 +788,7 @@ def triton_input_settings(cfg_system, cfg_analysis, *, dem_path, observation_fil
             settings["PRINT_OBSERVATION"] = interval
     if any(rasters.values()):
         # Lazy: see _dem_point_problems.
-        from hhemt.system import read_triton_grid_header, write_triton_ascii_grid
+        from hhemt.adapters._triton_family import read_triton_grid_header, write_triton_ascii_grid
 
         dem_header = read_triton_grid_header(dem_path)
         for placeholder, __, field in _INITIAL_CONDITIONS:

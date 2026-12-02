@@ -16,16 +16,23 @@ class TRITONSWMM_system_plotting:
         self.sys_paths = system.sys_paths
 
     def processed_dem(self, ax=None):
-        dem_outside_watershed_height = self.cfg_system.dem_outside_watershed_height
+        from hhemt.surface.locator import SurfaceProducts
+        from hhemt.surface.outside_watershed import outside_watershed_sentinel
+
+        dem_outside_watershed_height = outside_watershed_sentinel(self.cfg_system)
         dem_building_height = self.cfg_system.dem_building_height
-        dem_processed = self.sys_paths.dem_processed
-        dem_unprocessed = self.cfg_system.DEM_fullres
+        products = SurfaceProducts.for_system(self.cfg_system)
         watershed_shapefile = self.cfg_system.watershed_gis_polygon
         res = self.cfg_system.target_dem_resolution
         ax_title = f"DEM ({res}m)"
 
-        rds_dem_unprocessed = rxr.open_rasterio(dem_unprocessed)
-        rds_dem_processed = rxr.open_rasterio(dem_processed)
+        # The native terrain: the merged lattice once setup has published it, else the first local source file.
+        if products.merged_native.exists():
+            rds_dem_unprocessed = rxr.open_rasterio(products.merged_native, masked=True)
+        else:
+            first = next(entry.path for entry in self.cfg_system.surface_preparation.sources if entry.path is not None)
+            rds_dem_unprocessed = rxr.open_rasterio(first)
+        rds_dem_processed = rxr.open_rasterio(products.dem, masked=True)
 
         rds_dem_fullres_for_plotting = self._process_dem_for_plotting(
             rds_dem_unprocessed, dem_outside_watershed_height, dem_building_height

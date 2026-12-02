@@ -19,14 +19,19 @@ third TRITON-family adapter needs no edit outside its own module and ``tests/``.
 
 from __future__ import annotations
 
+import re
+import shutil
+import tempfile
 from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import xarray as xr
 
 from hhemt.adapters import registry
 from hhemt.cf_conventions import timeseries_variable_attrs
+from hhemt.exceptions import ConfigurationError
 
 #: The renderer kind a TRITON-writing adapter declares in ``Descriptor.consolidated_groups``
 #: for the peak-flood-depth arm it writes. It is how a caller asks "does this adapter read,
@@ -35,6 +40,17 @@ PEAK_DEPTH_RENDERER = "peak_flood_depth"
 
 #: Public processing-status vocabulary, not adapter identity.
 STATUS_KEY = "triton"
+
+#: The footprint treatment kinds both TRITON-family adapters declare (DR-10): ``remove`` needs a solver that
+#: honours a nodata cell, which TRITON does not (``realizes_masked_cells`` is False).
+FOOTPRINT_TREATMENTS = frozenset({"raise_by_height", "raise_to_elevation"})
+
+#: The products a TRITON-family adapter takes from a prebuilt model directory (DR-15): the ESRI-ASCII DEM and
+#: Manning's files, in TRITON's own form.
+PREBUILT_CONTENTS = frozenset({"surface_products"})
+
+#: The folder, under a scenario's ``sim_folder``, that receives the copied prebuilt surface files.
+PREBUILT_SURFACE_DIR = "prebuilt_surface"
 
 
 def resource_evidence(analysis, scen, event_iloc: int, key: str) -> dict:
@@ -276,3 +292,321 @@ def load_triton_output_w_xarray(rds_dem, f_triton_output, varname, raw_out_type)
     ).to_dataset()
 
     return ds_triton_output
+
+
+#: Decimal places of every value the grid writer formats.
+_DECIMAL_PLACES = 5
+
+#: Row-streaming block size of the ASCII grid writer.
+_ROW_BLOCK_SIZE = 1024
+
+
+def triton_grid_header(raster) -> dict:
+    """The TRITON grid header of ``raster``: ``ncols``, ``nrows``, ``xllcorner``, ``yllcorner``, ``cellsize``.
+
+    The lower-left corner is the lowest cell CENTRE less half a cell, because TRITON's header
+    names the corner, not the centre. The cell size is the geometric mean of the two cell dimensions.
+    """
+    res_xy = raster.rio.resolution()
+    cellsize = np.sqrt(abs(res_xy[0]) * abs(res_xy[1]))
+    return {
+        "ncols": raster.x.shape[0],
+        "nrows": raster.y.shape[0],
+        "xllcorner": raster.x.values.min() - cellsize / 2,
+        "yllcorner": raster.y.values.min() - cellsize / 2,
+        "cellsize": cellsize,
+    }
+
+
+def write_triton_ascii_grid(fpath_raster, arr, raster_metadata=None, *, fill_value=None) -> None:
+    """Stream-write a 2-D array, north row first, as the ESRI ASCII text TRITON reads.
+
+    TRITON reads its grids with a reader that takes no header: the column count is the number of single-space
+    tokens on the first line and the row count is the number of lines, and a token with no decimal point is read
+    as an integer. So every value is written fixed-point with a decimal point, single spaces between values and a
+    newline after each row. `write_triton_grid` (the DEM and the Manning's raster) and the initial-condition rasters
+    of `triton_cfg` both call this function, so the files cannot drift into different forms.
+
+    Row-streamed: formats each block of rows via string formatting and appends it to the file handle, which
+    keeps the peak memory at one block of rows. The file is written to a temporary name in the same directory
+    and moved over the target, so two jobs writing one DEM cannot interleave rows.
+
+    Output format:
+      - 6 header lines (when raster_metadata provided) of "key value\n"
+      - nrows data rows, each ncols space-separated fixed-point floats
+      - 5 decimal places; field width = len(str(int(max_abs))) + 5 + 1, cells right-padded with "0"
+      - line terminator = single "\n"; no trailing blank line
+
+    `arr` is already ordered north to south and west to east. Values are written to five decimal places, so a
+    finer value is rounded. A NaN cell is written as `fill_value` when one is given, the value the header names
+    as NODATA_value; the field width is measured before the fill, so the fill does not widen the other cells. With
+    no `fill_value` a NaN cell is the caller's error and is written as the token ``nan``.
+    """
+    nrows, ncols = arr.shape
+    # The widest magnitude among the real values; NaN cells are the fill's, and a bound over the grid needs no copy.
+    max_abs = 0.0
+    if arr.size and not np.isnan(arr).all():
+        max_abs = float(max(abs(np.nanmax(arr)), abs(np.nanmin(arr))))
+    longest_num = len(str(int(max_abs))) + _DECIMAL_PLACES + 1
+    fpath_raster = Path(fpath_raster)
+    fpath_raster.parent.mkdir(parents=True, exist_ok=True)
+    tmp_fd, tmp_path_str = tempfile.mkstemp(dir=fpath_raster.parent, suffix=".dem.tmp")
+    try:
+        with open(tmp_fd, "w") as f:
+            if raster_metadata is not None:
+                for key in raster_metadata:
+                    f.write(key + str(raster_metadata[key]) + "\n")
+            for start in range(0, nrows, _ROW_BLOCK_SIZE):
+                block = arr[start : min(start + _ROW_BLOCK_SIZE, nrows)]
+                if fill_value is not None:
+                    block = np.where(np.isnan(block), fill_value, block)
+                lines = [" ".join(f"{v:.{_DECIMAL_PLACES}f}".ljust(longest_num, "0") for v in row) for row in block]
+                f.write("\n".join(lines) + "\n")
+        Path(tmp_path_str).replace(fpath_raster)
+    except Exception:
+        # EXEMPT-DU: system-dir
+        Path(tmp_path_str).unlink(missing_ok=True)
+        raise
+
+
+def write_triton_grid(raster, path, *, fill_value=-9999, header: bool = False) -> None:
+    """Write a product raster as the ESRI-ASCII text TRITON reads; reads no system object.
+
+    Orders the rows north to south and the columns west to east, then hands the array to
+    `write_triton_ascii_grid`. ``header=True`` prefixes the six-line header the DEM takes; the
+    Manning's grid takes none. Every NaN or masked cell is written as ``fill_value``, the value the
+    header declares as ``NODATA_value``, so the file never holds a non-numeric token.
+    """
+    arr = np.asarray(raster.values[0] if raster.ndim == 3 else raster.values)
+    row_order = np.argsort(np.asarray(raster.y.values))[::-1]
+    col_order = np.argsort(np.asarray(raster.x.values))
+    # Reorder only when the raster is not already north-to-south and west-to-east: a copy of a whole grid is the
+    # largest allocation this writer would otherwise make.
+    if not np.array_equal(row_order, np.arange(row_order.size)):
+        arr = arr[row_order]
+    if not np.array_equal(col_order, np.arange(col_order.size)):
+        arr = arr[:, col_order]
+    metadata = None
+    if header:
+        grid = triton_grid_header(raster)
+        metadata = {
+            "ncols         ": grid["ncols"],
+            "nrows         ": grid["nrows"],
+            "xllcorner     ": grid["xllcorner"],
+            "yllcorner     ": grid["yllcorner"],
+            "cellsize      ": grid["cellsize"],
+            "NODATA_value  ": fill_value,
+        }
+    write_triton_ascii_grid(path, arr, metadata, fill_value=fill_value)
+
+
+def read_triton_grid_header(fpath_raster) -> dict:
+    """The grid header of a processed TRITON DEM on disk, keyed as `triton_grid_header` keys it.
+
+    Reads the first five header lines the DEM writer writes (``ncols``, ``nrows``,
+    ``xllcorner``, ``yllcorner``, ``cellsize``), case-insensitively, so a processed DEM can be
+    judged without rasterizing it again.
+    """
+    header: dict = {}
+    with open(fpath_raster) as f:
+        for _ in range(6):
+            key, _, value = f.readline().strip().partition(" ")
+            header[key.lower()] = value.strip()
+    return {
+        "ncols": int(header["ncols"]),
+        "nrows": int(header["nrows"]),
+        "xllcorner": float(header["xllcorner"]),
+        "yllcorner": float(header["yllcorner"]),
+        "cellsize": float(header["cellsize"]),
+    }
+
+
+def prebuilt_entry_for(analysis, key: str | None):
+    """The analysis's prebuilt model entry for adapter ``key`` when it covers the surface products, else ``None``.
+
+    An entry covers them only when the adapter's descriptor declares ``surface_products`` among its
+    ``prebuilt_contents``; preflight refuses an entry for an adapter that declares none.
+    """
+    entries = getattr(getattr(analysis, "cfg_analysis", None), "prebuilt_model_directories", None) or {}
+    if key is None or key not in entries or not registry.is_registered(key):
+        return None
+    if "surface_products" not in registry.descriptor(key).prebuilt_contents:
+        return None
+    return entries[key]
+
+
+def prebuilt_surface_files(system, entry) -> tuple[Path, Path | None]:
+    """The prebuilt DEM file, and the Manning's file unless Manning's is constant, named like the system's own."""
+    directory = Path(entry.path)
+    wanted = [Path(system.sys_paths.dem_processed).name]
+    if not system.cfg_system.toggle_use_constant_mannings:
+        wanted.append(Path(system.sys_paths.mannings_processed).name)
+    missing = [name for name in wanted if not (directory / name).is_file()]
+    if missing:
+        raise ConfigurationError(
+            field="analysis.prebuilt_model_directories",
+            message=f"The prebuilt model directory {directory} holds no {', '.join(missing)}",
+            fix_hint="Place TRITON's ASCII elevation_{res}.dem and mannings_{res}.dem in the directory",
+        )
+    return directory / wanted[0], (directory / wanted[1] if len(wanted) > 1 else None)
+
+
+def stage_prebuilt_surface(scenario, key: str) -> list[Path]:
+    """Copy the prebuilt surface files into ``scenario``'s sim folder and point its cfg at the copies (DR-15).
+
+    Nothing happens unless the analysis names a prebuilt entry covering the surface products for ``key``. The
+    cfg the adapter wrote just before is rewritten on its active ``dem_filename`` and ``n_infile`` lines only.
+    Returns the copied files.
+    """
+    entry = prebuilt_entry_for(scenario._analysis, key)
+    cfg = getattr(scenario.scen_paths, "triton_cfg", None)
+    if entry is None or cfg is None or not Path(cfg).exists():
+        return []
+    dem, mannings = prebuilt_surface_files(scenario._system, entry)
+    target = Path(cfg).parent / PREBUILT_SURFACE_DIR
+    target.mkdir(parents=True, exist_ok=True)
+    copied = [Path(shutil.copy2(source, target / source.name)) for source in (dem, mannings) if source is not None]
+    text = Path(cfg).read_text()
+    text = re.sub(r'^(\s*dem_filename\s*=\s*)".*"', lambda m: f'{m.group(1)}"{copied[0]}"', text, flags=re.MULTILINE)
+    if mannings is not None:
+        text = re.sub(r'^(\s*n_infile\s*=\s*)".*"', lambda m: f'{m.group(1)}"{copied[1]}"', text, flags=re.MULTILINE)
+    Path(cfg).write_text(text)
+    return copied
+
+
+def footprint_treatment_for(analysis, key: str | None):
+    """The analysis's footprint treatment when the adapter ``key`` applies its kind, else ``None``.
+
+    Both TRITON-family adapters declare ``FOOTPRINT_TREATMENTS``. A kind outside it (``remove``) is refused at
+    preflight for a listed adapter and never reaches a write. An adapter that takes its surface products from a
+    prebuilt model directory applies no treatment, because it builds no DEM of its own (DR-15).
+    """
+    treatment = getattr(getattr(analysis, "cfg_analysis", None), "footprint_treatment", None)
+    if key is None or treatment is None or treatment.kind not in FOOTPRINT_TREATMENTS:
+        return None
+    if prebuilt_entry_for(analysis, key) is not None:
+        return None
+    return treatment
+
+
+def triton_dem_path(system, analysis=None, key=None) -> Path:
+    """The ESRI-ASCII DEM file TRITON loads for adapter ``key``.
+
+    The system-level ``sys_paths`` file, unless ``analysis`` configures a footprint treatment that ``key``
+    applies: then it is the adapter-owned file under ``{analysis_dir}/adapter_inputs/{key}/`` (DR-10), which
+    carries the same name as the system file.
+    """
+    system_file = Path(system.sys_paths.dem_processed)
+    if footprint_treatment_for(analysis, key) is None:
+        return system_file
+    return Path(analysis.analysis_paths.analysis_dir) / "adapter_inputs" / key / system_file.name
+
+
+def triton_mannings_path(system, analysis=None, key=None) -> Path:
+    """The ESRI-ASCII Manning's file TRITON loads for ``system``; the footprint treatment never changes it."""
+    return Path(system.sys_paths.mannings_processed)
+
+
+def write_triton_inputs(system, analysis, key, *, overwrite: bool = False) -> None:
+    """Format the prepared surface products as the files the TRITON family loads.
+
+    Reads ``dem.tif`` (and ``roughness.tif`` unless Manning's is constant) through the locator and
+    writes the system-level DEM and Manning's files. An existing DEM that passes the integrity
+    check is kept unless ``overwrite``; one that fails it is regenerated. The Manning's file is kept
+    when it exists, as before. When the analysis configures a footprint treatment ``key`` applies,
+    `write_treated_dem` then writes the adapter-owned DEM.
+    """
+    from hhemt.exceptions import ProcessingError
+    from hhemt.surface.aggregate import read_product
+    from hhemt.surface.locator import SurfaceProducts
+    from hhemt.system import _assert_dem_integrity
+
+    products = SurfaceProducts.for_system(system.cfg_system)
+    dem_path = triton_dem_path(system)
+    write_dem = True
+    if dem_path.exists() and not overwrite:
+        try:
+            _assert_dem_integrity(dem_path)
+        except ProcessingError as e:
+            print(f"[Setup] DEM integrity check failed on existing file ({dem_path}): {e.reason}. Regenerating.")
+        else:
+            write_dem = False
+    if write_dem:
+        write_triton_grid(read_product(products.dem), dem_path, header=True)
+        _assert_dem_integrity(dem_path)
+    mannings_path = triton_mannings_path(system, analysis, key)
+    if not system.cfg_system.toggle_use_constant_mannings and (overwrite or not mannings_path.exists()):
+        write_triton_grid(read_product(products.roughness), mannings_path)
+    write_treated_dem(system, analysis, key)
+
+
+def nodes_in_covered_cells(nodes, header: dict, covered: np.ndarray) -> list[tuple[str, str, str]]:
+    """The ``(name, x, y)`` entries of ``nodes`` whose target cell is covered by a footprint.
+
+    ``covered`` is the north-up boolean grid of the DEM ``header`` describes (row 0 is the north row). The cell is
+    the one TRITON-SWMM places a node in, by the predicate of ``scenario.nodes_outside_triton_grid``
+    (``col = ceil((x - xllcorner) / cellsize + 1e-16) - 1`` and
+    ``row = ceil((nrows - (y - yllcorner) / cellsize) + 1e-16) - 1``). A node outside the grid is that function's
+    refusal and is not listed here.
+    """
+    import math
+
+    xll, yll, cell = float(header["xllcorner"]), float(header["yllcorner"]), float(header["cellsize"])
+    ncols, nrows = int(header["ncols"]), int(header["nrows"])
+    listed = []
+    for name, x, y in nodes:
+        col = math.ceil((float(x) - xll) / cell + 1e-16) - 1
+        row = math.ceil((nrows - (float(y) - yll) / cell) + 1e-16) - 1
+        if 0 <= col < ncols and 0 <= row < nrows and covered[row, col]:
+            listed.append((name, x, y))
+    return listed
+
+
+def treated_dem_values(dem: xr.DataArray, fraction: xr.DataArray, treatment) -> xr.DataArray:
+    """``dem`` with every covered cell treated: fraction at or above the threshold.
+
+    ``raise_by_height`` adds ``height_m`` to a covered cell and ``raise_to_elevation`` sets it to
+    ``elevation_m``; every other cell, and a cell with no value, keeps its value.
+    """
+    if dem.shape != fraction.shape:
+        raise ConfigurationError(
+            field="surface_preparation.footprints",
+            message=f"The footprint fraction raster {fraction.shape} is not on the DEM's grid {dem.shape}",
+            fix_hint="Re-run the system-level setup with overwrite so both products are rebuilt together",
+        )
+    covered = (fraction.values >= treatment.area_fraction_threshold) & np.isfinite(dem.values)
+    if treatment.kind == "raise_by_height":
+        treated = dem.values + treatment.height_m
+    elif treatment.kind == "raise_to_elevation":
+        treated = np.full(dem.shape, treatment.elevation_m, dtype=dem.dtype)
+    else:
+        raise ConfigurationError(
+            field="footprint_treatment",
+            message=f"The TRITON family does not apply the footprint treatment {treatment.kind!r}",
+            fix_hint="Choose raise_by_height or raise_to_elevation",
+        )
+    return dem.copy(data=np.where(covered, treated, dem.values))
+
+
+def write_treated_dem(system, analysis, key: str) -> Path | None:
+    """Write the adapter-owned treated DEM once for ``analysis``, and the analysis's coverage figures.
+
+    Nothing is written when the analysis configures no treatment ``key`` applies. The treated file is rebuilt
+    on every setup, because the treatment is the analysis's and may change between runs that share an
+    analysis directory. The processed ``dem.tif`` and the system DEM file are never modified.
+    """
+    from hhemt.surface import footprints
+    from hhemt.surface.aggregate import read_product
+    from hhemt.surface.locator import SurfaceProducts
+    from hhemt.system import _assert_dem_integrity
+
+    treatment = footprint_treatment_for(analysis, key)
+    if treatment is None:
+        return None
+    products = SurfaceProducts.for_system(system.cfg_system)
+    footprints.coverage(products, treatment, analysis.analysis_paths.analysis_dir)
+    path = triton_dem_path(system, analysis, key)
+    treated = treated_dem_values(read_product(products.dem), read_product(products.footprint_fraction), treatment)
+    write_triton_grid(treated, path, header=True)
+    _assert_dem_integrity(path)
+    return path

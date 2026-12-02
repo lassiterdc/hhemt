@@ -22,6 +22,7 @@ from types import SimpleNamespace
 import pytest
 
 from hhemt.adapters import _swmm_family, _triton_family, base, registry
+from hhemt.adapters.license import LicenseDeclaration
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SRC = REPO_ROOT / "src" / "hhemt"
@@ -41,6 +42,7 @@ class _SWMMFamilyDouble:
     def declare(self) -> base.Descriptor:
         return base.Descriptor(
             key=self._key,
+            license_declaration=LicenseDeclaration(),
             label="TEST-SWMM",
             launch_capabilities=base.LaunchCapabilities(frozenset({base.ParallelForm.SERIAL})),
             accepted_scenario_inputs=frozenset({base.ScenarioInput.SWMM_NETWORK}),

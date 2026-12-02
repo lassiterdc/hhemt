@@ -269,7 +269,9 @@ def _wall_threshold_m(sys_cfg, elevation_panel):
     read under `except AttributeError` with a hardcoded fallback: that fallback once
     hid a misspelled field name, so the user's buffer was silently replaced by 40 m.
     """
-    sentinels = [h for h in (sys_cfg.dem_building_height, sys_cfg.dem_outside_watershed_height) if h is not None]
+    from hhemt.surface.outside_watershed import outside_watershed_sentinel
+
+    sentinels = [h for h in (sys_cfg.dem_building_height, outside_watershed_sentinel(sys_cfg)) if h is not None]
     if not sentinels:
         return None
     return min(sentinels) - float(elevation_panel.wall_threshold_buffer_m)

@@ -981,13 +981,15 @@ def publish_analysis(
             )
 
         try:
-            return _TARGETS[target]().publish(
+            result = _TARGETS[target]().publish(
                 deposit=deposit,
                 license_spdx=license_declared,
                 software_doi=software_doi,
                 analysis_dir=analysis_dir,
                 creators=creators,
             )
+            result["findings"] = unknown_prebuilt_dataset_license_findings(analysis)
+            return result
         except PublishError as exc:
             # Attempt-and-surface backstop: if the documented constant was stale or the
             # account carries a non-default quota, the LIVE rejection lands here. Reframe it
@@ -1001,3 +1003,18 @@ def publish_analysis(
             if reframed is None:
                 raise
             raise PublishError(target=target, doi=None, status=reframed) from exc
+
+
+def unknown_prebuilt_dataset_license_findings(analysis) -> list[str]:
+    """One finding per `unknown` dataset license of an analysis's prebuilt model directories (DR-15).
+
+    A finding is reported in the publish result and refuses nothing: the license of a user's prebuilt dataset is
+    the user's to settle, and the deposit states what is known.
+    """
+    entries = getattr(analysis.cfg_analysis, "prebuilt_model_directories", None) or {}
+    return [
+        f"prebuilt model directory of {key!r}: dataset {item.dataset!r} has an unknown license"
+        for key, entry in entries.items()
+        for item in entry.dataset_licenses
+        if item.license == "unknown"
+    ]

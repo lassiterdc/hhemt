@@ -66,10 +66,12 @@ def test_exclude_config_accepts_fetchable_and_unfetchable() -> None:
     cfg = BundleExcludeConfig.model_validate(
         {
             "exclusions": {
-                "DEM_fullres": {
-                    "citation": "City LiDAR DEM",
-                    "contentUrl": "https://example.org/dem.tif",
-                    "identifier": "10.5281/zenodo.1",
+                "surface_preparation.sources[*].path": {
+                    "dem.tif": {
+                        "citation": "City LiDAR DEM",
+                        "contentUrl": "https://example.org/dem.tif",
+                        "identifier": "10.5281/zenodo.1",
+                    },
                 },
                 "SWMM_model": {
                     "citation": "Licensed network — request from County GIS",
@@ -79,7 +81,7 @@ def test_exclude_config_accepts_fetchable_and_unfetchable() -> None:
         }
     )
     # contentUrl present/absent IS the fetchable bit — there is no separate flag.
-    assert cfg.refs_for("DEM_fullres", "dem.tif").contentUrl == "https://example.org/dem.tif"
+    assert cfg.refs_for("surface_preparation.sources[*].path", "dem.tif").contentUrl == "https://example.org/dem.tif"
     assert cfg.refs_for("SWMM_model", "net.inp").contentUrl is None
 
 
@@ -97,7 +99,7 @@ def test_exclude_config_list_field_maps_by_basename() -> None:
         ({"brand_theme": {"citation": "x"}}, "NOT excludable"),
         ({"DEM_fulres": {"citation": "x"}}, "not an excludable input"),
         ({"static_plot_configs": {"citation": "x"}}, "LIST field"),
-        ({"DEM_fullres": {"contentUrl": "https://x"}}, "citation"),
+        ({"surface_preparation.sources[*].path": {"dem.tif": {"contentUrl": "https://x"}}}, "citation"),
     ],
 )
 def test_exclude_config_rejects_bad_input(payload: dict, expected: str) -> None:
@@ -118,7 +120,7 @@ def _write_bundle(root: Path, *, deposits: list[dict], cfg_value: str) -> Path:
     input that is NOT on disk (i.e. an excluded one)."""
     root.mkdir(parents=True, exist_ok=True)
     (root / "bundle_manifest.json").write_text(json.dumps({"analysis_id": "x", "input_deposit": deposits}))
-    (root / "cfg_system.yaml").write_text(f"DEM_fullres: {cfg_value}\n")
+    (root / "cfg_system.yaml").write_text(f"surface_preparation:\n  sources:\n  - path: {cfg_value}\n")
     (root / "cfg_analysis.yaml").write_text("weather_timeseries: null\n")
     return root
 

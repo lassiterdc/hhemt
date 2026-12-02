@@ -3060,6 +3060,14 @@ class TRITONSWMM_analysis:
                 recorded_sha=cfg.TRITONSWMM_branch_key if environment == "container" else None,
             )
 
+    def _refuse_unlicensed_adapters(self) -> None:
+        """Refuse, before any side effect, an enabled adapter whose license declaration the run cannot honor."""
+        from .validation import ValidationResult, _validate_adapter_licenses
+
+        license_result = ValidationResult(context="solver licenses")
+        _validate_adapter_licenses(self._system.cfg_system, self.cfg_analysis, license_result, self.cfg_hpc_system)
+        license_result.raise_if_invalid()
+
     def _refuse_manhole_table_mismatch(self) -> None:
         """Refuse, before any job is submitted, a manhole table that does not fit the coupling nodes.
 
@@ -3150,9 +3158,11 @@ class TRITONSWMM_analysis:
         would drop is refused too: the exact written set needs the per-cell grouping that runs
         at preparation, and the node does lie outside the grid.
         """
+        from .adapters._triton_family import read_triton_grid_header, triton_grid_header
         from .exceptions import ProcessingError
         from .scenario import coupling_candidate_junction_coordinates, nodes_outside_triton_grid
-        from .system import _assert_dem_integrity, read_triton_grid_header, triton_grid_header
+        from .surface.runner import prepare_in_memory
+        from .system import _assert_dem_integrity
 
         for system in _systems_run_by(self):
             cfg = system.cfg_system
@@ -3170,7 +3180,7 @@ class TRITONSWMM_analysis:
                 except ProcessingError:
                     header = None
             if header is None:
-                header = triton_grid_header(system._coarsen_dem())
+                header = triton_grid_header(prepare_in_memory(cfg))
             outside = nodes_outside_triton_grid(nodes, header)
             if not outside:
                 continue
@@ -3188,6 +3198,50 @@ class TRITONSWMM_analysis:
                     "coupling-node file (system_config.swmm_coupling_mode: list, with swmm_coupling_nodes_file)."
                 ),
                 config_path=template,
+            )
+
+    def _refuse_coupling_nodes_in_covered_cells(self, overwrite_system_inputs: bool) -> None:
+        """Refuse, before any job is submitted, a listed coupling node whose target cell a footprint covers.
+
+        Applies where the analysis configures a footprint treatment and a coupled adapter runs on a system whose
+        ``swmm_coupling_mode`` is ``list``: every node of ``swmm_coupling_nodes_file`` is placed in the TRITON cell
+        the grid predicate gives it, and a cell whose footprint fraction is at or above the analysis's own
+        threshold is covered. Raising or removing the surface there would put the exchange node inside a building.
+        The fraction raster is the one setup will use: the published file unless ``overwrite_system_inputs``,
+        otherwise one built in a discarded temporary directory.
+        """
+        from .adapters._triton_family import nodes_in_covered_cells, triton_grid_header
+        from .scenario import coupling_candidate_junction_coordinates
+        from .validation import provisional_footprint_fraction
+
+        treatment = self.cfg_analysis.footprint_treatment
+        if treatment is None:
+            return
+        for system in _systems_run_by(self):
+            cfg = system.cfg_system
+            if cfg.surface_preparation.footprints is None or cfg.swmm_coupling_mode != "list":
+                continue
+            if not any(model_enabled(system, key) and registry.descriptor(key).is_coupled for key in registry.keys()):
+                continue
+            nodes = coupling_candidate_junction_coordinates(cfg, self.cfg_analysis)
+            if not nodes:
+                continue
+            fraction = provisional_footprint_fraction(cfg, reuse=not overwrite_system_inputs)
+            covered = nodes_in_covered_cells(
+                nodes, triton_grid_header(fraction), fraction.values >= treatment.area_fraction_threshold
+            )
+            if not covered:
+                continue
+            listed = "; ".join(f"{name} ({x}, {y})" for name, x, y in covered)
+            raise ConfigurationError(
+                field="swmm_coupling_nodes_file",
+                message=(
+                    f"{len(covered)} coupling node(s) of {cfg.swmm_coupling_nodes_file} lie in a TRITON cell the "
+                    f"building footprints cover at area_fraction_threshold {treatment.area_fraction_threshold:g}: "
+                    f"{listed}. Move each node out of a covered cell, or raise the analysis's "
+                    "area_fraction_threshold above the cell's footprint fraction."
+                ),
+                config_path=Path(cfg.SWMM_model),
             )
 
     def run(
@@ -3413,10 +3467,26 @@ class TRITONSWMM_analysis:
         from .orchestration import WorkflowResult, translate_mode, translate_phases
         from .report_renderers._reporting_sets import renderer_active
 
+        self._refuse_unlicensed_adapters()
+
+        # DR-11: fetch each descriptor-keyed source and fill its omitted references, then (DR-3) fetch the PROJ
+        # grids every source's vertical transformation needs, in the submitting process and before any workflow
+        # is written; a source whose vertical CRS is the system's needs none. The fill precedes the grid fetch
+        # because a descriptor entry names its vertical CRS only after it.
+        from .surface.ingest import prefetch_surface_inputs
+        from .surface.vertical import prefetch_grids
+
+        for _system in _systems_run_by(self):
+            prefetch_surface_inputs(_system.cfg_system)
+            prefetch_grids(_system.cfg_system)
+
         self._refuse_undefined_inflow_nodes()
         self._refuse_invalid_coupling_declaration()
         self._refuse_coupled_system_with_no_coupling_candidate()
         self._refuse_coupling_nodes_outside_triton_grid(
+            overwrite_system_inputs=translate_mode("fresh" if from_scratch else "resume")["overwrite_system_inputs"]
+        )
+        self._refuse_coupling_nodes_in_covered_cells(
             overwrite_system_inputs=translate_mode("fresh" if from_scratch else "resume")["overwrite_system_inputs"]
         )
         self._refuse_coupling_the_triton_build_would_not_read()
@@ -4773,6 +4843,7 @@ class TRITONSWMM_analysis:
         self._refuse_invalid_coupling_declaration()
         self._refuse_coupled_system_with_no_coupling_candidate()
         self._refuse_coupling_nodes_outside_triton_grid(overwrite_system_inputs=overwrite_system_inputs)
+        self._refuse_coupling_nodes_in_covered_cells(overwrite_system_inputs=overwrite_system_inputs)
         self._refuse_coupling_the_triton_build_would_not_read()
         self._refuse_manhole_table_mismatch()
 

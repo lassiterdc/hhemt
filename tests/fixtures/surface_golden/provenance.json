@@ -1,0 +1,13 @@
+{
+  "legacy_commit": "4ee0d63f",
+  "legacy_module_sha256": "2be168a8cbbbc05531fb4d998137e73de08964a0bea80f110d27fdc398c3768f",
+  "producer_methods": [
+    "create_dem_for_TRITON",
+    "create_mannings_file_for_TRITON"
+  ],
+  "synthetic_inputs": [
+    "hhemt.synthetic_model.geometry.build_dem",
+    "hhemt.synthetic_model.landuse.build_landuse"
+  ],
+  "additional_inputs": "two float64 anchor-beyond-bounds variants and one float64 precision probe"
+}

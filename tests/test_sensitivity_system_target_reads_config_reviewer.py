@@ -71,6 +71,7 @@ from hhemt.config.loaders import load_system_config
 from hhemt.exceptions import ConfigurationError
 from hhemt.sensitivity_analysis import TRITONSWMM_sensitivity_analysis
 from hhemt.system import TRITONSWMM_system
+from tests.fixtures.surface_stanza import surface_stanza
 
 # The two artifacts ``TRITONSWMM_system.__init__`` authors into ``cfg_system
 # .system_directory``: the shared log (``system.py:270-284``, suppressible with
@@ -96,7 +97,7 @@ def _cfg_dict(base: Path, system_directory: Path, dem_resolution: float, softwar
         "crs": {"horizontal_epsg": 3857, "vertical_epsg": 5703},
         "system_directory": str(system_directory),
         "watershed_gis_polygon": str(base / "wshed.shp"),
-        "DEM_fullres": str(base / "dem.tif"),
+        "surface_preparation": surface_stanza(str(base / "dem.tif")),
         "TRITONSWMM_software_directory": str(software),
         "TRITONSWMM_git_URL": "https://example.invalid/triton.git",
         "SWMM_model": str(base / "swmm" / "model.inp"),

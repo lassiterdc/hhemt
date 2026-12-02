@@ -304,7 +304,7 @@ def test_expand_config_vars_resolves_and_materializes(tmp_path, monkeypatch):
     real.write_text("x", encoding="utf-8")
     monkeypatch.setenv("HHEMT_TEST_VAR", str(tmp_path))
     cfg = tmp_path / "system.yaml"
-    cfg.write_text("DEM_fullres: ${HHEMT_TEST_VAR}/dem.tif\n", encoding="utf-8")
+    cfg.write_text("watershed_gis_polygon: ${HHEMT_TEST_VAR}/dem.tif\n", encoding="utf-8")
     out = eb.expand_config_vars(cfg, dest_dir=tmp_path)
     assert out.is_file()
     text = out.read_text(encoding="utf-8")
@@ -315,7 +315,7 @@ def test_expand_config_vars_resolves_and_materializes(tmp_path, monkeypatch):
 def test_expand_config_vars_unset_raises(tmp_path, monkeypatch):
     monkeypatch.delenv("HHEMT_UNSET_VAR", raising=False)
     cfg = tmp_path / "system.yaml"
-    cfg.write_text("DEM_fullres: ${HHEMT_UNSET_VAR}/dem.tif\n", encoding="utf-8")
+    cfg.write_text("watershed_gis_polygon: ${HHEMT_UNSET_VAR}/dem.tif\n", encoding="utf-8")
     with pytest.raises(ConfigurationError, match="HHEMT_UNSET_VAR"):
         eb.expand_config_vars(cfg, dest_dir=tmp_path)
 

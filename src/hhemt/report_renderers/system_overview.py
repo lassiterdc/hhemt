@@ -259,11 +259,9 @@ def render(
             "dem_building_height",
             None,
         )
-        outside_watershed_height = getattr(
-            dem_system.cfg_system,
-            "dem_outside_watershed_height",
-            None,
-        )
+        from hhemt.surface.outside_watershed import outside_watershed_sentinel
+
+        outside_watershed_height = outside_watershed_sentinel(dem_system.cfg_system)
         return _render_plotly_branch(
             output_path=output_path,
             source_paths=source_paths,

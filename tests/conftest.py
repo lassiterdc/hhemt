@@ -1089,8 +1089,8 @@ def _overlay_folded_inputs(analysis):
     """
     import yaml
 
+    from hhemt.adapters._triton_family import read_triton_grid_header
     from hhemt.config.loaders import load_analysis_config, load_system_config
-    from hhemt.system import read_triton_grid_header
 
     system = analysis._system
     folder = Path(system.cfg_system.system_directory) / _FOLDED_INPUTS_DIR

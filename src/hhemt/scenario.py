@@ -17,6 +17,7 @@ import xarray as xr
 import hhemt.utils as utils
 from hhemt import runoff
 from hhemt.adapters import ScenarioInput, registry
+from hhemt.adapters._triton_family import triton_dem_path
 from hhemt.config.analysis import enabled_keys, model_enabled, ordered_adapter_keys
 from hhemt.exceptions import CompilationError, ConfigurationError, ProcessingError
 from hhemt.log import (
@@ -1755,7 +1756,9 @@ class TRITONSWMM_scenario:
 
         mapping = dict(
             CASE_DESC=sim_id_str,
-            DEM=dem_processed,
+            DEM=triton_dem_path(
+                self._system, self._analysis, "tritonswmm" if model_enabled(self._system, "tritonswmm") else "triton"
+            ),
             SWMM=self.scen_paths.swmm_hydraulics_inp,
             MH_DIAM=manhole_diameter,
             MH_LOSS=manhole_loss_coefficient,
@@ -1973,7 +1976,7 @@ class TRITONSWMM_scenario:
         # TRITON-only mapping - SWMM is commented out
         mapping = dict(
             CASE_DESC=f"{sim_id_str}_triton_only",
-            DEM=dem_processed,
+            DEM=triton_dem_path(self._system, self._analysis, "triton"),
             SWMM="#DISABLED_FOR_TRITON_ONLY",  # Will be commented out in post-processing
             MH_DIAM=0,  # Not used in TRITON-only
             MH_LOSS=0,  # Not used in TRITON-only

@@ -38,6 +38,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from hhemt.adapters.base import ADAPTER_ACTS, Descriptor, SolverAdapter
+from hhemt.adapters.license import license_refusals
 
 #: The one key grammar (ADR-3). Written once; the registry, the descriptor-producing
 #: adapters and the conformance suite all read it from here.
@@ -116,6 +117,10 @@ class AdapterKeyError(ValueError):
     user-facing preflight re-raises it with its field context, which is where it becomes a
     ``ConfigurationError`` and exit code 2.
     """
+
+
+class AdapterLicenseError(ValueError):
+    """An adapter whose license declaration is missing or unresolved."""
 
 
 class AdapterRegistrationError(ValueError):
@@ -237,6 +242,9 @@ def get(key: str) -> SolverAdapter:
         raise AdapterKeyError(
             f"adapter key {key!r} is not registered; registered keys: {list(_REGISTRATION_ORDER) or 'none'}"
         )
+    refusals = license_refusals(_DESCRIPTORS[key])
+    if refusals:
+        raise AdapterLicenseError("; ".join(refusals))
     return adapter
 
 

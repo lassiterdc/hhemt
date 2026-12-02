@@ -40,6 +40,8 @@ from hhemt.bundle._path_policy import (
     PathPolicy,
     RewriteResult,
     enumerate_path_fields,
+    get_path_field,
+    put_path_field,
     rebase_bundle_relative_paths,
 )
 from hhemt.bundle._placeholders import (
@@ -1290,7 +1292,7 @@ def _config_string_preimages(
     for name in enumerate_path_fields(cfg_model):
         if _PATH_FIELD_POLICY.get(name) not in _SELF_CONTAINED_POLICIES:
             continue
-        before, after = original.get(name), rewritten.get(name)
+        before, after = get_path_field(original, name), get_path_field(rewritten, name)
         if before is None:
             continue
         befores = before if isinstance(before, list) else [before]
@@ -1442,14 +1444,14 @@ def _rewrite_paths_to_relative(
                 f"bundle/_path_policy.py."
             )
         policy = _PATH_FIELD_POLICY[name]
-        value = out.get(name)
+        value = get_path_field(out, name)
         new_value = _apply_policy(
             value,
             policy=policy,
             analysis_root=analysis_root,
             system_root=system_root,
         )
-        out[name] = new_value
+        put_path_field(out, name, new_value)
         invariants[policy.value].append(name)
 
     return RewriteResult(cfg_dict=out, invariants=invariants)
@@ -1839,7 +1841,7 @@ def _plan_declared_inputs(
         for name in enumerate_path_fields(type(cfg)):
             if _PATH_FIELD_POLICY.get(name) not in _SELF_CONTAINED_POLICIES:
                 continue
-            value = getattr(cfg, name, None)
+            value = get_path_field(cfg, name)
             if value is None:
                 continue
             excluded = exclude_config is not None and exclude_config.excludes(name)

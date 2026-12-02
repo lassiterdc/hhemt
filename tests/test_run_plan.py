@@ -45,6 +45,7 @@ from hhemt.validation import (
     _validate_timeseries_keep,
     report_adapter_list_change,
 )
+from tests.fixtures.surface_stanza import stand_in_surface
 
 _EVENTS = [{"event_id": "1"}, {"event_id": "2"}]
 
@@ -106,7 +107,7 @@ def _present_scenario_inputs(tmp_path: Path) -> SimpleNamespace:
         (inputs / name).write_text("test")
     return SimpleNamespace(
         SWMM_model=inputs / "model.inp",
-        DEM_fullres=inputs / "dem.tif",
+        surface_preparation=stand_in_surface(inputs / "dem.tif"),
         watershed_gis_polygon=inputs / "watershed.shp",
     )
 

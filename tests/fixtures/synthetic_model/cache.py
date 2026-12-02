@@ -102,7 +102,7 @@ def _cache_key(params: SyntheticModelParams, *, source_raster: Path | None = Non
 
     ``source_raster_digest`` is INERT on this tree, and that is a measurement rather than a
     hope: no case supplies or fetches an external raster, the sole non-smoke caller passes
-    ``None``, and ``DEM_fullres`` is written downstream from the synthetic artifacts. So
+    ``None``, and the surface source path is written downstream from the synthetic artifacts. So
     landing the term changes no key and invalidates nothing today. What it buys is
     correctness for the first case that does supply one.
 
