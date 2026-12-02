@@ -166,11 +166,35 @@ jobs:
         path: isolated-nodes-junit/
         if-no-files-found: error
 
+  # Admission collects the full population, independently of the execution shards.
+  # Full history makes the PR base (or develop push's parent) available for changed-test checks.
+  admission:
+    name: admission
+    if: ${{ !inputs.nodes }}
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ inputs.ref || github.sha }}
+        fetch-depth: 0
+    - name: Set up Python 3.12
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Install project with test extras
+      run: |
+        python -m pip install --upgrade pip
+        pip install -e ".[test,docs]"
+    - name: Check admission over the full test population
+      env:
+        ADMISSION_BASE: ${{ github.event.pull_request.base.sha || format('{0}^', github.sha) }}
+      run: pytest-admission check --base "$ADMISSION_BASE"
+
   # THE REQUIRED CHECK. The job's display name below is the required status context, so it is spelled out
   # rather than derived from a matrix, and no shard job may carry it.
   build:
     name: build (ubuntu-latest, 3.12)
-    needs: [shard, isolated-nodes]
+    needs: [shard, isolated-nodes, admission]
     # Without `if: always()` a failed or cancelled shard SKIPS this job, and GitHub treats a skipped
     # required job as passing.
     if: ${{ always() && !inputs.nodes }}
@@ -314,11 +338,12 @@ jobs:
       env:
         SHARD_RESULT: ${{ needs.shard.result }}
         ISOLATED_RESULT: ${{ needs.isolated-nodes.result }}
+        ADMISSION_RESULT: ${{ needs.admission.result }}
       run: |
         # `needs.<job>.result` is `success` only when that job (or every shard of its matrix) succeeded, so a failed,
         # cancelled or skipped dependency all fail this step. Every job the fan-in `needs` is passed in and checked;
         # a dependency added without an entry here would be one this step never reads.
-        for result in "${SHARD_RESULT}" "${ISOLATED_RESULT}"; do
+        for result in "${SHARD_RESULT}" "${ISOLATED_RESULT}" "${ADMISSION_RESULT}"; do
           echo "needs result: ${result}"
           if [ "${result}" != "success" ]; then
             echo "::error::a job the fan-in needs concluded '${result}', not 'success'"

@@ -6,6 +6,7 @@ ci-constraints-fidelity = "Installed packages satisfy every declared experimenta
 ci-shard-partition = "Shard artifacts and fan-in agree on node identity and layout."
 admission-sink-table = "Every launch-layer call site has one current reviewed disposition."
 snakemake-process-concurrency = "Rivanna whole-suite workflows respect process and runner concurrency limits."
+ci-admission-job = "CI checks full-population admission against the change base and fails the required fan-in on refusal."
 build-request-census = "The build-request census covers all collected workflow callers without excusing real runs."
 bundle-regeneration-braces = "Recorded brace tokens survive regeneration DAG construction and argument delivery."
 compile-tier-selection = "Compile-tier markers follow static and parametrized fixture closures."
