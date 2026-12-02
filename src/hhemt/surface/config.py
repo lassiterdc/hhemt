@@ -97,6 +97,21 @@ class MissingValues(SurfaceModel):
     outside_sources: OutsideMissingPolicy
 
 
+class RefuseUnsupportedRoughness(SurfaceModel):
+    method: Literal["refuse"]
+
+
+class ConstantUnsupportedRoughness(SurfaceModel):
+    method: Literal["constant"]
+    value: float = Field(gt=0)
+
+
+RoughnessUnsupportedPolicy = Annotated[
+    RefuseUnsupportedRoughness | ConstantUnsupportedRoughness,
+    Field(discriminator="method"),
+]
+
+
 class OutsideWatershed(SurfaceModel):
     treatment: Literal["bathtub", "open"]
     wall_elevation: float | None = None
@@ -121,6 +136,13 @@ class SurfacePreparation(SurfaceModel):
     missing_values: MissingValues
     outside_watershed: OutsideWatershed
     footprints: InputReference | None = None
+    roughness_unsupported: RoughnessUnsupportedPolicy | None = Field(
+        default=None,
+        description=(
+            "Treatment of target cells with no land-cover support. Required, with no default, when a land cover "
+            "raster is configured: the roughness builder refuses a configuration that omits it."
+        ),
+    )
     fetch_buffer_m: float | None = Field(default=None, ge=0)
 
     @model_validator(mode="after")

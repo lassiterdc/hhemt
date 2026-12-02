@@ -144,6 +144,7 @@ def _template_with(tmp_path, extra):
         path.write_text("x")
         cfg[field] = str(path)
     cfg["hhemt_sha"] = "0" * 40
+    cfg.setdefault("adapter_keys", ["tritonswmm"])
     cfg.update(extra)
     return cfg
 

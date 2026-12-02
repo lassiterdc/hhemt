@@ -15,6 +15,7 @@ from pathlib import Path
 from hhemt.adapters import registry
 from hhemt.adapters.base import ScenarioInput
 from hhemt.config.analysis import ordered_adapter_keys
+from hhemt.exceptions import ProcessingError
 
 CLASS_TABLE_NAME = "sensitivity_classes.json"
 # Generated member identity is not a swept input; including it would prevent every shared class (AC-4.3).
@@ -261,3 +262,41 @@ def build_class_table(members: dict, cfg_analysis) -> ClassTable:
             head = heads.setdefault(signature, member_id)
             pairs.append(ClassPair(member_id, key, "head" if head == member_id else "shared", head))
     return ClassTable(keys, tuple(pairs))
+
+
+def carry_removed_member_pairs(
+    table: ClassTable, persisted: ClassTable | None, removed_ids, member_order
+) -> ClassTable:
+    """Add each removed member's pairs from the persisted table to a table planned over the active members.
+
+    A member whose directory was removed after the master copied its tree keeps no system config to plan
+    from, but its pairs, heads included, were written to the persisted table before the removal. An active
+    member that shares a removed member's head keeps its persisted pair, so the removal never moves a head
+    onto a member that would run again. A removed member with no persisted pair for a listed adapter is
+    refused by name, because its class cannot be recovered.
+    """
+    removed = {str(mid) for mid in removed_ids}
+    if not removed:
+        return table
+    stored = {(p.member_id, p.adapter_key): p for p in persisted.pairs} if persisted is not None else {}
+    absent = sorted(
+        f"member {mid} adapter {key}" for mid in removed for key in table.adapter_keys if (mid, key) not in stored
+    )
+    if absent:
+        raise ProcessingError(
+            operation="sensitivity_class_table",
+            reason=(
+                f"No persisted class pair for removed {', '.join(absent)}; "
+                "the table the master wrote before the removal is missing"
+            ),
+        )
+    planned = {(p.member_id, p.adapter_key): p for p in table.pairs}
+    pairs = []
+    for key in table.adapter_keys:
+        for mid in (str(m) for m in member_order):
+            old = stored.get((mid, key))
+            if mid in removed or (old is not None and old.status == "shared" and old.head in removed):
+                pairs.append(old)
+            else:
+                pairs.append(planned[(mid, key)])
+    return ClassTable(table.adapter_keys, tuple(pairs))

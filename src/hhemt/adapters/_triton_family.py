@@ -318,7 +318,7 @@ def triton_grid_header(raster) -> dict:
     }
 
 
-def write_triton_ascii_grid(fpath_raster, arr, raster_metadata=None, *, fill_value=None) -> None:
+def write_triton_ascii_grid(fpath_raster, arr, raster_metadata=None) -> None:
     """Stream-write a 2-D array, north row first, as the ESRI ASCII text TRITON reads.
 
     TRITON reads its grids with a reader that takes no header: the column count is the number of single-space
@@ -338,9 +338,8 @@ def write_triton_ascii_grid(fpath_raster, arr, raster_metadata=None, *, fill_val
       - line terminator = single "\n"; no trailing blank line
 
     `arr` is already ordered north to south and west to east. Values are written to five decimal places, so a
-    finer value is rounded. A NaN cell is written as `fill_value` when one is given, the value the header names
-    as NODATA_value; the field width is measured before the fill, so the fill does not widen the other cells. With
-    no `fill_value` a NaN cell is the caller's error and is written as the token ``nan``.
+    finer value is rounded. A NaN cell is the caller's error and is written as the non-numeric token ``nan``, which
+    TRITON reads as zero; `write_triton_grid` refuses a NaN cell before it reaches this function.
     """
     nrows, ncols = arr.shape
     # The widest magnitude among the real values; NaN cells are the fill's, and a bound over the grid needs no copy.
@@ -358,8 +357,6 @@ def write_triton_ascii_grid(fpath_raster, arr, raster_metadata=None, *, fill_val
                     f.write(key + str(raster_metadata[key]) + "\n")
             for start in range(0, nrows, _ROW_BLOCK_SIZE):
                 block = arr[start : min(start + _ROW_BLOCK_SIZE, nrows)]
-                if fill_value is not None:
-                    block = np.where(np.isnan(block), fill_value, block)
                 lines = [" ".join(f"{v:.{_DECIMAL_PLACES}f}".ljust(longest_num, "0") for v in row) for row in block]
                 f.write("\n".join(lines) + "\n")
         Path(tmp_path_str).replace(fpath_raster)
@@ -369,15 +366,29 @@ def write_triton_ascii_grid(fpath_raster, arr, raster_metadata=None, *, fill_val
         raise
 
 
-def write_triton_grid(raster, path, *, fill_value=-9999, header: bool = False) -> None:
+def write_triton_grid(raster, path, *, nodata_header=-9999, header: bool = False) -> None:
     """Write a product raster as the ESRI-ASCII text TRITON reads; reads no system object.
 
     Orders the rows north to south and the columns west to east, then hands the array to
     `write_triton_ascii_grid`. ``header=True`` prefixes the six-line header the DEM takes; the
-    Manning's grid takes none. Every NaN or masked cell is written as ``fill_value``, the value the
-    header declares as ``NODATA_value``, so the file never holds a non-numeric token.
+    Manning's grid takes none. ``nodata_header`` is only the value the header declares as ``NODATA_value``:
+    no cell is filled with it. A NaN cell, which is how a masked cell reads, is refused, naming the file and the
+    cell count, because the ASCII writer would render it as a non-numeric token that TRITON reads as zero. Every
+    missing value must be resolved by an explicit setting before the raster is written.
     """
     arr = np.asarray(raster.values[0] if raster.ndim == 3 else raster.values)
+    missing = 0
+    for start in range(0, arr.shape[0], _ROW_BLOCK_SIZE):
+        missing += int(np.count_nonzero(np.isnan(arr[start : start + _ROW_BLOCK_SIZE])))
+    if missing:
+        raise ConfigurationError(
+            field="surface_preparation",
+            message=(
+                f"{missing} NaN cell(s) in the raster written to {path}. TRITON reads the non-numeric "
+                "token an unresolved cell becomes as zero, so every missing value must be resolved by an explicit "
+                "setting (the surface_preparation missing_values and roughness_unsupported fields) first."
+            ),
+        )
     row_order = np.argsort(np.asarray(raster.y.values))[::-1]
     col_order = np.argsort(np.asarray(raster.x.values))
     # Reorder only when the raster is not already north-to-south and west-to-east: a copy of a whole grid is the
@@ -395,9 +406,9 @@ def write_triton_grid(raster, path, *, fill_value=-9999, header: bool = False) -
             "xllcorner     ": grid["xllcorner"],
             "yllcorner     ": grid["yllcorner"],
             "cellsize      ": grid["cellsize"],
-            "NODATA_value  ": fill_value,
+            "NODATA_value  ": nodata_header,
         }
-    write_triton_ascii_grid(path, arr, metadata, fill_value=fill_value)
+    write_triton_ascii_grid(path, arr, metadata)
 
 
 def read_triton_grid_header(fpath_raster) -> dict:

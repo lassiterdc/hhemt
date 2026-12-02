@@ -30,7 +30,7 @@ from hhemt.config.eda import eda_config
 # One-way import: config/analysis.py imports report_config; config/report.py
 # must not import from config/analysis.py to avoid circular import.
 from hhemt.config.report import report_config as _report_config_model
-from hhemt.surface.config import FootprintTreatment
+from hhemt.surface.config import RaiseByHeight, RaiseToElevation, RemoveFootprints
 
 # The DISTINGUISHED value the two weather_event_windows_csv column-name fields carry
 # until the user names their own columns. It is a real default rather than None so the
@@ -269,11 +269,10 @@ class ForceRerunSpec(cfgBaseModel):
     models: list[str] | None = Field(
         None,
         description=(
-            "Model arms to force, by adapter key. None, the default, means every model type enabled for "
-            "this analysis, as in the historical behaviour. Naming a subset leaves the unnamed arms' "
-            "completion state untouched, including their flags, their per-model processing-log records, "
-            "and their chapter sets, so a correct, complete arm is not invalidated by a force aimed at a "
-            "damaged arm. A key must be one the registry knows (ADR-3)."
+            "Model arms to force, by adapter key. None, the default, forces every model enabled for this "
+            "analysis. Naming a subset leaves the unnamed arms' completion state untouched, including their "
+            "flags, their per-model processing-log records, and their chapter sets. A force aimed at a "
+            "damaged arm therefore never invalidates a complete arm. A key must be one the registry knows."
         ),
     )
 
@@ -470,7 +469,7 @@ class DatasetLicense(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    dataset: str = Field(description="Name of the dataset the license covers, as the data provider names it.")
+    dataset: str = Field(description="Name of the dataset the license covers, in the wording of the data provider.")
     license: str = Field(
         description="An SPDX license identifier, or `unknown` when the dataset's license is not known."
     )
@@ -546,17 +545,16 @@ class analysis_config(cfgBaseModel):
     adapter_keys: list[str] = Field(
         ...,
         description=(
-            "The adapters this analysis runs, by registered key. The list replaces the three model "
-            "switches the system config carried before layout 35, so it is the ONE place a model "
-            "selection is stated (ADR-3, ADR-4). Every key must match the registry's grammar "
-            "(a lowercase letter followed by lowercase letters and digits), each key may appear once, "
-            "and preflight refuses a key that names no registered adapter. The selection is a SET: "
-            "every core reader orders it by the registry's registration order (a key the registry "
-            "does not know keeps its place in the list after the registered ones). The run plan "
-            "enumerates one run per scenario for each "
-            "listed adapter, and a model absent from the list writes no scenario path, no output "
-            "directory and no simulation log. `triton` is the TRITON-only surface model, `tritonswmm` "
-            "the coupled TRITON-SWMM model and `swmm` the standalone SWMM model."
+            "The adapters this analysis runs, by registered key. The list replaces the 3 model switches "
+            "that the system config carried before layout 35, and is the 1 place where a model selection is "
+            "stated. Every key must match the registry's grammar, a lowercase letter followed by lowercase "
+            "letters and digits. Each key may appear once. Preflight refuses a key that names no registered "
+            "adapter. The selection is a set. Every core reader orders the selection by the registry's "
+            "registration order, and a key that the registry lacks stays after the registered keys. The "
+            "run plan enumerates 1 run per scenario for each listed adapter. A model "
+            "absent from the list writes no scenario path, no output directory, and no simulation log. "
+            "`triton` is the TRITON-only surface model, `tritonswmm` is the coupled TRITON-SWMM model, "
+            "and `swmm` is the standalone SWMM model."
         ),
         json_schema_extra=field_meta(),
     )
@@ -690,19 +688,21 @@ class analysis_config(cfgBaseModel):
             )
         return self
 
-    footprint_treatment: FootprintTreatment | None = Field(
+    footprint_treatment: RaiseByHeight | RaiseToElevation | RemoveFootprints | None = Field(
         default=None,
+        discriminator="kind",
         description=(
-            "How this analysis treats the building-footprint layer: one of "
-            "`{kind: raise_by_height, height_m}`, `{kind: raise_to_elevation, elevation_m}` or "
-            "`{kind: remove}`, each with a required `area_fraction_threshold` in (0, 1]. A target cell is "
-            "covered when its footprint area fraction is at or above the threshold. The field is required "
-            "when the system config's `surface_preparation.footprints` names a footprint source and refused "
-            "when it does not. The processed `dem.tif` is never modified: each adapter applies the "
-            "treatment once per analysis to a DEM it owns. Two analyses sharing one system keep their own "
-            "thresholds and so their own coverage figures. The presence rule spans two config files, so "
-            "it is enforced where the system and analysis configs meet (`surface.footprints.require_treatment`), "
-            "not at analysis load."
+            "How this analysis treats the building-footprint layer. The value is "
+            "`{kind: raise_by_height, height_m}`, `{kind: raise_to_elevation, elevation_m}`, or "
+            "`{kind: remove}`. Each carries a required `area_fraction_threshold` above 0 and at most 1. "
+            "A target cell is covered when the footprint area fraction of the cell is at or above the "
+            "threshold. The field is required when the system config's `surface_preparation.footprints` "
+            "names a footprint source, and the field is refused otherwise. The processed `dem.tif` is "
+            "never modified. Each adapter applies the treatment once per analysis to a DEM that the "
+            "adapter owns. Analyses that share a system keep separate thresholds and separate coverage "
+            "figures. The presence rule spans 2 config files, so `surface.footprints.require_treatment` "
+            "enforces the rule where the system and analysis configs meet, and the load of the analysis "
+            "config alone leaves the rule unchecked."
         ),
         json_schema_extra=field_meta(),
     )
@@ -710,14 +710,14 @@ class analysis_config(cfgBaseModel):
     prebuilt_model_directories: dict[str, PrebuiltModelEntry] = Field(
         default_factory=dict,
         description=(
-            "Prebuilt model directories by adapter key. Each entry is `{path, dataset_licenses}`, where "
-            "`dataset_licenses` is a required non-empty list of `{dataset, license}` and the license is an SPDX "
-            "identifier or `unknown`. An entry is accepted only for an adapter whose descriptor declares "
-            "`prebuilt_contents`; for the products it names, that adapter copies the directory's files into each "
-            "scenario's inputs instead of building them. Preflight refuses an entry for an adapter with no "
-            "prebuilt contents, an entry with no dataset licenses and a path that does not exist. The run's "
-            "RO-Crate records each entry's dataset licenses, and publishing lists every `unknown` license as a "
-            "finding."
+            "Prebuilt model directories by adapter key. Each entry is `{path, dataset_licenses}`. "
+            "`dataset_licenses` is a required non-empty list of `{dataset, license}`, and the license is an "
+            "SPDX identifier or `unknown`. An entry is accepted only for an adapter whose descriptor "
+            "declares `prebuilt_contents`. For the products the entry names, the adapter copies the files "
+            "of the directory into the inputs of each scenario and skips the build. Preflight refuses an "
+            "entry for an adapter with no prebuilt contents, an entry with no dataset licenses, and a path "
+            "that is absent. The RO-Crate of the run records the dataset licenses of each entry, and "
+            "publishing lists every `unknown` license as a finding."
         ),
         json_schema_extra=field_meta(),
     )

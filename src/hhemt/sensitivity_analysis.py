@@ -1034,11 +1034,19 @@ class TRITONSWMM_sensitivity_analysis:
         # views of the removed ones, so no writer that iterates `members` can re-create a removed directory.
         self.recorded_members: dict = {}
         self.members = self._create_members()
-        from hhemt.sensitivity_classes import build_class_table
+        from hhemt.sensitivity_classes import build_class_table, carry_removed_member_pairs, read_class_table
 
-        all_members = {**self.members, **self.recorded_members}
-        self.class_table = build_class_table(
-            {str(mid): all_members[str(mid)] for mid in df_setup_full.index}, self.cfg_analysis
+        # The table is planned over the ACTIVE members: a removed member's read-only view carries no system
+        # config, so its pairs (heads included) come from the table the master persisted before the removal.
+        member_order = [str(mid) for mid in df_setup_full.index]
+        removed_ids = [mid for mid in member_order if mid in self.recorded_members]
+        # A member in neither map raises KeyError here: only a RECORDED removal may be absent from `members`.
+        active = {mid: self.members[mid] for mid in member_order if mid not in self.recorded_members}
+        self.class_table = carry_removed_member_pairs(
+            build_class_table(active, self.cfg_analysis),
+            read_class_table(self.analysis_paths.analysis_dir) if removed_ids else None,
+            removed_ids,
+            member_order,
         )
         from hhemt.config.report import validate_model_selection_base
 
@@ -2270,7 +2278,7 @@ class TRITONSWMM_sensitivity_analysis:
 
     @property
     def TRITON_analyses_outputs_consolidated(self):
-        """True when every planned surface head has completed its summaries."""
+        """True when the summaries exist for every surface head in the class table."""
         from hhemt.adapters import registry
         from hhemt.adapters.base import ScenarioInput
         from hhemt.summary_paths import analysis_summaries_complete
@@ -2285,7 +2293,7 @@ class TRITONSWMM_sensitivity_analysis:
 
     @property
     def SWMM_analyses_outputs_consolidated(self):
-        """True when every planned network head has completed its summaries."""
+        """True when the summaries exist for every network head in the class table."""
         from hhemt.adapters import registry
         from hhemt.adapters.base import ScenarioInput
         from hhemt.summary_paths import analysis_summaries_complete

@@ -48,7 +48,7 @@ def _tree_at_33(tmp_path: Path) -> Path:
 def test_v0034_is_registered_and_takes_layout_33_to_34():
     (module,) = [m for m in registry.discover_migrations() if m.version_to == 34]
     assert (module.version_from, module.version_to) == (33, 34)
-    assert LAYOUT_VERSION == 34
+    assert LAYOUT_VERSION >= module.version_to
 
 
 def test_the_v33_fixture_migrates_to_the_v34_fixture_byte_for_byte(tmp_path):

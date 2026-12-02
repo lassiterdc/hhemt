@@ -48,7 +48,15 @@ def test_gpu_fast_path_is_one_object_with_gpu_paths_and_a_shared_log(tmp_path, m
     stub, _ = _driver_stub(tmp_path, _GPU_PARTITION)
     df_setup_full = pd.DataFrame({"analysis.run_mode": ["mpi"]}, index=pd.Index(["0"], name="sa_id"))
     monkeypatch.setattr(TRITONSWMM_sensitivity_analysis, "_retrieve_df_setup", lambda self: df_setup_full)
-    monkeypatch.setattr(TRITONSWMM_sensitivity_analysis, "_create_members", lambda self: {})
+    monkeypatch.setattr(
+        TRITONSWMM_sensitivity_analysis, "_create_members", lambda self: {"0": SimpleNamespace(df_sims=[])}
+    )
+    # The class table is not this test's subject: stub it with the collaborators construction reads.
+    monkeypatch.setattr(
+        "hhemt.sensitivity_classes.build_class_table",
+        lambda members, cfg: SimpleNamespace(write=lambda directory: None, print_plan=lambda counts: None),
+    )
+    stub.experiment.cfg_analysis.report = SimpleNamespace(reporting_set=(), model_selection=None)
     monkeypatch.setattr(member_mod, "SensitivityAnalysisWorkflowBuilder", lambda self: None)
     analysis = SimpleNamespace(
         _system=stub._system,

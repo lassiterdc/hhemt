@@ -217,6 +217,42 @@ def test_a_process_stage_reprocess_of_a_master_of_removed_members_refuses(golden
         master.reprocess(start_with="process", dry_run=True)
 
 
+def test_a_member_in_neither_the_active_nor_the_recorded_map_fails_the_construction_loudly(tmp_path, monkeypatch):
+    """Class: a df_setup row whose member is neither constructed nor a recorded removed member (a member that failed
+    to construct). The class table must refuse it by name; planning over the members that happen to be present would
+    hand every later reader a table with no pair for the member and no error.
+
+    Why required: the removed-member path plans over the active members only, so a lookup that skips an absent member
+    would also skip a member that is absent for a real reason. Kills: filtering the planned members by presence in
+    ``members`` instead of by absence from ``recorded_members``. Control: the removed-member tests above, which
+    construct masters whose missing members are all recorded. No solver, no Snakemake, no compile.
+    """
+    from types import SimpleNamespace
+
+    import pandas as pd
+
+    from hhemt import sensitivity_analysis as member_mod
+    from hhemt.sensitivity_analysis import TRITONSWMM_sensitivity_analysis
+    from tests.test_sensitivity_gpu_target_paths import _GPU_PARTITION, _driver_stub
+
+    stub, _ = _driver_stub(tmp_path, _GPU_PARTITION)
+    stub.experiment.cfg_analysis.report = SimpleNamespace(reporting_set=(), model_selection=None)
+    df_setup_full = pd.DataFrame({"analysis.run_mode": ["mpi"]}, index=pd.Index(["0"], name="sa_id"))
+    monkeypatch.setattr(TRITONSWMM_sensitivity_analysis, "_retrieve_df_setup", lambda self: df_setup_full)
+    monkeypatch.setattr(TRITONSWMM_sensitivity_analysis, "_create_members", lambda self: {})
+    monkeypatch.setattr(member_mod, "SensitivityAnalysisWorkflowBuilder", lambda self: None)
+    analysis = SimpleNamespace(
+        _system=stub._system,
+        analysis_paths=stub.experiment.analysis_paths,
+        cfg_analysis=stub.experiment.cfg_analysis,
+        cfg_hpc_system=stub.experiment.cfg_hpc_system,
+        case_manifest_yaml=None,
+        _case_manifest=None,
+    )
+    with pytest.raises(KeyError, match="0"):
+        TRITONSWMM_sensitivity_analysis(analysis, is_main_orchestrator=True)
+
+
 def _removed_single_analysis_dir(golden_extractor) -> Path:
     from tests.fixtures.golden_trees import construct_golden_analysis
 

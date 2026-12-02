@@ -18,7 +18,8 @@ import re
 from pathlib import Path
 from types import SimpleNamespace
 
-from tests.test_b4b_rule_written_set_matches_both_sensitivity_snakefiles import _b4b_builder
+from hhemt.sensitivity_classes import ClassPair, ClassTable
+from tests.test_b4b_rule_written_set_matches_both_sensitivity_snakefiles import _MODEL, _b4b_builder
 
 #: Members 0 and 1 compile on target 0; member 2 compiles on target 1.
 _TARGET_OF_MEMBER = {"0": 0, "1": 0, "2": 1}
@@ -66,6 +67,10 @@ def test_each_member_waits_on_its_own_compile_targets_setup_flag(tmp_path: Path)
             }
         )
     builder.sensitivity_analysis.members = members
+    builder.sensitivity_analysis.class_table = ClassTable(
+        adapter_keys=(_MODEL,),
+        pairs=tuple(ClassPair(member_id=m, adapter_key=_MODEL, status="head", head=m) for m in _TARGET_OF_MEMBER),
+    )
     builder.unique_system_targets = [
         SimpleNamespace(
             target_id=target_id,

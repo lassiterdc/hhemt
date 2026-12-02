@@ -191,30 +191,6 @@ entries:
     surface: "caption"
     status: baseline
     reason: "Present when the rule was added; the page pass of the other generated surfaces repairs it."
-  - page: "src/hhemt/report_templates/captions/cross_experiment_compatibility.rst"
-    rule: "ban_its"
-    line_sha1: "ca27228af87da006cb1e52075b0c3dc944a69a1f"
-    surface: "caption"
-    status: baseline
-    reason: "Present when the rule was added; the page pass of the other generated surfaces repairs it."
-  - page: "src/hhemt/report_templates/captions/cross_experiment_compatibility.rst"
-    rule: "colon"
-    line_sha1: "ca27228af87da006cb1e52075b0c3dc944a69a1f"
-    surface: "caption"
-    status: baseline
-    reason: "Present when the rule was added; the page pass of the other generated surfaces repairs it."
-  - page: "src/hhemt/report_templates/captions/cross_experiment_compatibility.rst"
-    rule: "oxford_comma"
-    line_sha1: "ca27228af87da006cb1e52075b0c3dc944a69a1f"
-    surface: "caption"
-    status: baseline
-    reason: "Present when the rule was added; the page pass of the other generated surfaces repairs it."
-  - page: "src/hhemt/report_templates/captions/cross_experiment_compatibility.rst"
-    rule: "parenthesis"
-    line_sha1: "ca27228af87da006cb1e52075b0c3dc944a69a1f"
-    surface: "caption"
-    status: baseline
-    reason: "Present when the rule was added; the page pass of the other generated surfaces repairs it."
   - page: "src/hhemt/report_templates/captions/cross_experiment_disk_utilization.rst"
     rule: "ban_its"
     line_sha1: "1af9d3e62bb3e7d9816f0cf3b47a76870ac15dea"
@@ -762,18 +738,6 @@ entries:
     status: baseline
     reason: "Present when the rule was added; the page pass of the other generated surfaces repairs it."
   - page: "src/hhemt/report_templates/captions/per_sim_peak_flood_depth.rst"
-    rule: "parenthesis"
-    line_sha1: "1d1d8b5ce3e38c676c82ce71f0dfbbe6ff99f9fc"
-    surface: "caption"
-    status: baseline
-    reason: "Present when the rule was added; the page pass of the other generated surfaces repairs it."
-  - page: "src/hhemt/report_templates/captions/per_sim_peak_flood_depth.rst"
-    rule: "semicolon"
-    line_sha1: "1d1d8b5ce3e38c676c82ce71f0dfbbe6ff99f9fc"
-    surface: "caption"
-    status: baseline
-    reason: "Present when the rule was added; the page pass of the other generated surfaces repairs it."
-  - page: "src/hhemt/report_templates/captions/per_sim_peak_flood_depth.rst"
     rule: "ban_one_period"
     line_sha1: "2dd8e91e5d0ca68d4d63e61e1fc7bbc798572632"
     surface: "caption"
@@ -830,18 +794,6 @@ entries:
   - page: "src/hhemt/report_templates/captions/sensitivity_benchmarking.rst"
     rule: "ban_its"
     line_sha1: "7318f553d422083eba1edc67838f7641a86a570b"
-    surface: "caption"
-    status: baseline
-    reason: "Present when the rule was added; the page pass of the other generated surfaces repairs it."
-  - page: "src/hhemt/report_templates/captions/system_map.rst"
-    rule: "ban_its"
-    line_sha1: "e6a39f02ec31a0637e1ece1d4032618e26c0bc68"
-    surface: "caption"
-    status: baseline
-    reason: "Present when the rule was added; the page pass of the other generated surfaces repairs it."
-  - page: "src/hhemt/report_templates/captions/system_map.rst"
-    rule: "semicolon"
-    line_sha1: "e6a39f02ec31a0637e1ece1d4032618e26c0bc68"
     surface: "caption"
     status: baseline
     reason: "Present when the rule was added; the page pass of the other generated surfaces repairs it."

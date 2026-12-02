@@ -16,17 +16,18 @@ from hhemt.config.report import validate_model_selection_base
 from hhemt.eda._dem_resolution import regrid_to_fine
 from hhemt.exceptions import ProcessingError
 from hhemt.report_renderers._figure_emission import emit_plot_with_sources
+from hhemt.report_renderers._provenance import ProvenanceLog, ProvenanceRef
 from hhemt.report_renderers.sensitivity_benchmarking import _collect_rows
 from hhemt.scenario_records import all_members_for_reading_of
 from hhemt.sensitivity_classes import CLASS_TABLE_NAME, read_class_table
-from hhemt.utils import open_store, resolve_experiment_tree
+from hhemt.utils import EXPERIMENT_TREE_NAME, open_store, resolve_experiment_tree
 
 PAGES = ("run_matrix", "benchmarking", "hydraulic_comparison", "selection")
 # Quantities are renderer contracts, not adapter keys. An absent declared group
 # means absent physics, never a zero-valued result.
 QUANTITIES = (
     ("peak_flood_depth", "max_flood_depth", "m"),
-    ("conduit_flow", "max_flow_cms", "m³/s"),
+    ("conduit_flow", "max_flow", "m³/s"),
     ("conduit_flow", "max_full_flow_ratio", "ratio"),
     ("conduit_flow", "max_full_depth_ratio", "ratio"),
 )
@@ -133,9 +134,11 @@ def comparison_rows(tree, table, members, base):
     return rows
 
 
-def _selection(comparisons, costs, js_mode):
+def _selection(comparisons, costs, js_mode, prov=None):
     # One point per head (adapter, resolution, SWMM file, compute config),
     # never four points merely because four quantities were compared.
+    if prov is None:
+        prov = ProvenanceLog()
     points = {}
     for row in comparisons:
         identity = (row["member"], row["adapter"])
@@ -160,18 +163,20 @@ def _selection(comparisons, costs, js_mode):
                 f"{row['label']}; member {row['member']}; {row['resolution']} m; "
                 f"{row['SWMM_model']}; {row['compute_config']}"
             )
-            fig.add_trace(
-                go.Scatter(
-                    x=[cost],
-                    y=[error],
-                    mode="markers",
-                    name=text,
-                    marker={"symbol": "diamond" if efficient else "circle", "size": 12 if efficient else 8},
-                    hovertemplate=text + "<br>cost=%{x} device-hours<br>RMSE=%{y}<extra></extra>",
-                ),
-                row=panel,
-                col=1,
-            )
+            with prov.artist(axes_id=f"panel_{panel}", kind="scatter", note=text) as artist:
+                artist.add_channel("data", ProvenanceRef(source_path=EXPERIMENT_TREE_NAME))
+                fig.add_trace(
+                    go.Scatter(
+                        x=[cost],
+                        y=[error],
+                        mode="markers",
+                        name=text,
+                        marker={"symbol": "diamond" if efficient else "circle", "size": 12 if efficient else 8},
+                        hovertemplate=text + "<br>cost=%{x} device-hours<br>RMSE=%{y}<extra></extra>",
+                    ),
+                    row=panel,
+                    col=1,
+                )
             records.append({**row, "compute_hours": cost, "pareto": efficient})
         fig.update_xaxes(title_text="Compute cost (device-hours; each shared run counted once at its head)", row=panel)
         fig.update_yaxes(title_text="RMSE" if quantity is not None else "Accuracy absent", row=panel)
@@ -188,6 +193,7 @@ def render(analysis, report_cfg, output_path, **kwargs):
     if page not in PAGES:
         raise ValueError(f"Unknown model-selection page {page!r}; expected {PAGES}")
     root = Path(analysis.analysis_paths.analysis_dir)
+    prov = ProvenanceLog()
     sensitivity = analysis.sensitivity
     table = getattr(sensitivity, "class_table", None) or read_class_table(root)
     if table is None:
@@ -256,7 +262,7 @@ def render(analysis, report_cfg, output_path, **kwargs):
                     ],
                 )
             else:
-                body, points = _selection(comparisons, costs, report_cfg.interactive.plotly_js_mode)
+                body, points = _selection(comparisons, costs, report_cfg.interactive.plotly_js_mode, prov)
                 metadata["points"] = points
                 metadata["data_point_count"] = len(points)
     html = (
@@ -272,5 +278,11 @@ def render(analysis, report_cfg, output_path, **kwargs):
         "absent quantities are not zero error and are not accuracy-ranked.</p></body></html>"
     )
     return emit_plot_with_sources(
-        html, output_path, list(dict.fromkeys(sources)), root, output_format="html", manifest_data=metadata
+        html,
+        output_path,
+        list(dict.fromkeys(sources)),
+        root,
+        output_format="html",
+        manifest_data=metadata,
+        provenance=prov,
     )

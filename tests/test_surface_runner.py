@@ -21,6 +21,8 @@ import numpy as np
 import pandas as pd
 import pytest
 import rasterio
+import xarray as xr
+from pydantic import ValidationError
 from rasterio.transform import from_origin
 from shapely.geometry import box
 
@@ -39,6 +41,8 @@ from hhemt.surface.runner import checksum, input_record, prepare_surface_from, r
 
 GOLDEN_ROOT = Path(__file__).parent / "fixtures" / "surface_golden"
 LEGACY_PIN = "4ee0d63f"
+#: The roughness a wholly-outside-anchor target cell is given, in place of the pinned writer's ``nan0000`` token.
+OUTSIDE_CONSTANT = 0.015
 
 
 def write_raster(path, values, transform, dtype="float64", nodata=-9999):
@@ -156,7 +160,14 @@ def test_open_treatment_is_exact_noop(tmp_path):
     assert apply(array, cfg) is array
 
 
-def configure_roughness(cfg, tmp_path, classes, overrides=None):
+def with_unsupported(cfg, policy):
+    """``cfg`` with its stanza's ``roughness_unsupported`` set to ``policy`` (a mapping, or None for unstated)."""
+    cfg.surface_preparation = SurfacePreparation(
+        **{**cfg.surface_preparation.model_dump(), "roughness_unsupported": policy}
+    )
+
+
+def configure_roughness(cfg, tmp_path, classes, overrides=None, unsupported=None):
     cfg.toggle_use_constant_mannings = False
     cfg.landuse_raster = tmp_path / "landuse.tif"
     cfg.landuse_lookup_file = tmp_path / "lookup.csv"
@@ -165,6 +176,7 @@ def configure_roughness(cfg, tmp_path, classes, overrides=None):
     cfg.landuse_class_mannings_overrides = overrides
     write_raster(cfg.landuse_raster, classes, from_origin(0, 2, 1, 1), dtype="int32", nodata=0)
     pd.DataFrame({"class_id": [1, 2], "n_value": [0.015, 0.035]}).to_csv(cfg.landuse_lookup_file, index=False)
+    with_unsupported(cfg, unsupported if unsupported is not None else {"method": "refuse"})
 
 
 def test_unmapped_class_refused_and_explicit_override_used(tmp_path):
@@ -177,6 +189,67 @@ def test_unmapped_class_refused_and_explicit_override_used(tmp_path):
     roughness = build(cfg, merged, products)
     np.testing.assert_allclose(roughness.values, [[0.0475, 0.04]], rtol=0, atol=1e-10)
     assert roughness.dtype == np.float64
+
+
+def test_a_land_cover_raster_without_roughness_unsupported_is_refused_before_any_read(tmp_path):
+    cfg = config(tmp_path)
+    configure_roughness(cfg, tmp_path, [[1, 1, 2, 2], [1, 1, 2, 2]])
+    merged, products = native(cfg)
+    with_unsupported(cfg, None)
+    with pytest.raises(ConfigurationError, match="roughness_unsupported is required"):
+        build(cfg, merged, products)
+
+
+@pytest.mark.parametrize(
+    "policy",
+    [{"method": "constant", "value": 0}, {"method": "constant", "value": -0.01}, {"method": "constant"}],
+    ids=["zero", "negative", "no-value"],
+)
+def test_a_constant_unsupported_roughness_needs_a_positive_value(tmp_path, policy):
+    cfg = config(tmp_path)
+    with pytest.raises(ValidationError):
+        with_unsupported(cfg, policy)
+
+
+def test_a_refuse_unsupported_roughness_takes_no_value(tmp_path):
+    cfg = config(tmp_path)
+    with pytest.raises(ValidationError):
+        with_unsupported(cfg, {"method": "refuse", "value": 0.015})
+
+
+def _grid(values):
+    values = np.asarray(values, dtype="float64")
+    ys = np.arange(values.shape[0], 0, -1) - 0.5
+    xs = np.arange(values.shape[1]) + 0.5
+    return xr.DataArray(values, dims=("y", "x"), coords={"y": ys, "x": xs})
+
+
+def test_write_triton_grid_refuses_a_nan_cell_naming_the_file_and_the_count(tmp_path):
+    target = tmp_path / "mannings.dem"
+    with pytest.raises(ConfigurationError, match=r"2 NaN cell\(s\).*mannings\.dem"):
+        write_triton_grid(_grid([[0.015, np.nan], [np.nan, 0.03]]), target)
+    assert not target.exists()
+
+
+def test_write_triton_grid_refuses_a_masked_cell_read_from_a_raster_file(tmp_path):
+    import rioxarray
+
+    write_raster(tmp_path / "dem.tif", [[1, -9999], [3, 4]], from_origin(0, 2, 1, 1))
+    with rioxarray.open_rasterio(tmp_path / "dem.tif", masked=True) as raster:
+        assert raster.ndim == 3 and np.isnan(raster.values).sum() == 1
+        with pytest.raises(ConfigurationError, match=r"1 NaN cell\(s\)"):
+            write_triton_grid(raster, tmp_path / "elevation.dem", header=True)
+    assert not (tmp_path / "elevation.dem").exists()
+
+
+def test_write_triton_grid_header_names_the_nodata_value_and_fills_nothing(tmp_path):
+    raster = _grid([[1.0, 2.0], [3.0, 4.0]]).rio.write_crs("EPSG:3857")
+    write_triton_grid(raster, tmp_path / "elevation.dem", nodata_header=-1, header=True)
+    lines = (tmp_path / "elevation.dem").read_text().splitlines()
+    assert lines[5].split() == ["NODATA_value", "-1"]
+    assert [row.split() for row in lines[6:]] == [["1.00000", "2.00000"], ["3.00000", "4.00000"]]
+    with pytest.raises(TypeError):
+        write_triton_grid(raster, tmp_path / "x.dem", fill_value=-9999)
 
 
 def test_constant_manning_needs_no_landcover_read_or_product(tmp_path):
@@ -342,17 +415,16 @@ def generate_goldens():
 
 
 def legacy_normalised(variant, text):
-    """The one normalisation: wholly-outside-anchor pinned tokens beginning ``nan`` become the fill rendering."""
+    """The one normalisation: the wholly-outside-anchor pinned token beginning ``nan`` becomes the stated constant."""
     if variant != "outside":
         return text
-    return re.sub(r"nan\S*", f"{-9999:.5f}".ljust(len(str(9999)) + 6, "0"), text)
+    return re.sub(r"nan\S*", f"{OUTSIDE_CONSTANT:.5f}", text)
 
 
-@pytest.mark.parametrize("variant", ["aligned", "offset", "outside", "boundary_crossing", "float64"])
-def test_prepared_surface_written_as_triton_grids_matches_pinned_golden_bytes(tmp_path, variant):
+def golden_cfg(tmp_path, variant, unsupported):
     directory = GOLDEN_ROOT / variant
     settings = json.loads((directory / "config.json").read_text())
-    cfg = SimpleNamespace(
+    return SimpleNamespace(
         **settings,
         system_directory=tmp_path / "system",
         crs=SimpleNamespace(horizontal_epsg=3857, vertical_epsg=5703),
@@ -368,8 +440,15 @@ def test_prepared_surface_written_as_triton_grids_matches_pinned_golden_bytes(tm
                 "outside_sources": {"method": "fill_after_aggregation", "value": -9999},
             },
             outside_watershed={"treatment": "open"},
+            roughness_unsupported=unsupported,
         ),
     )
+
+
+@pytest.mark.parametrize("variant", ["aligned", "offset", "outside", "boundary_crossing", "float64"])
+def test_prepared_surface_written_as_triton_grids_matches_pinned_golden_bytes(tmp_path, variant):
+    directory = GOLDEN_ROOT / variant
+    cfg = golden_cfg(tmp_path, variant, {"method": "constant", "value": OUTSIDE_CONSTANT})
     products = SurfaceProducts.for_system(cfg)
     record = prepare_surface_from(cfg.surface_preparation, cfg, products, overwrite=True)
     assert [stage.stage for stage in record.stages] == ["ingest", "merge", "aggregate", "roughness"]
@@ -387,6 +466,52 @@ def test_only_wholly_outside_golden_holds_a_nan_token():
         for name in ("elevation.dem", "mannings.dem"):
             assert "nan" not in (GOLDEN_ROOT / variant / name).read_text()
     assert "nan0000" in (GOLDEN_ROOT / "outside" / "mannings.dem").read_text()
+
+
+def test_the_wholly_outside_roughness_is_refused_under_refuse_naming_the_unsupported_cell_count(tmp_path):
+    pinned_cells = (GOLDEN_ROOT / "outside" / "mannings.dem").read_text().split()
+    expected = sum(token.startswith("nan") for token in pinned_cells)
+    cfg = golden_cfg(tmp_path, "outside", {"method": "refuse"})
+    products = SurfaceProducts.for_system(cfg)
+    with pytest.raises(ConfigurationError, match=rf"{expected} target cell\(s\) have no land-cover support"):
+        prepare_surface_from(cfg.surface_preparation, cfg, products, overwrite=True)
+    assert not products.roughness.exists()
+
+
+def test_the_wholly_outside_roughness_under_a_constant_keeps_every_numeric_cell_and_fills_the_nan_cell(tmp_path):
+    cfg = golden_cfg(tmp_path, "outside", {"method": "constant", "value": OUTSIDE_CONSTANT})
+    products = SurfaceProducts.for_system(cfg)
+    prepare_surface_from(cfg.surface_preparation, cfg, products, overwrite=True)
+    write_triton_grid(read_product(products.roughness), tmp_path / "mannings.dem")
+    produced = (tmp_path / "mannings.dem").read_text().split()
+    pinned = (GOLDEN_ROOT / "outside" / "mannings.dem").read_text().split()
+    assert len(produced) == len(pinned)
+    assert any(token.startswith("nan") for token in pinned), "the pinned file must hold the legacy nan cell"
+    for new, old in zip(produced, pinned, strict=True):
+        assert new == (f"{OUTSIDE_CONSTANT:.5f}" if old.startswith("nan") else old)
+    assert not any(token.startswith("nan") for token in produced)
+
+
+def test_the_norfolk_template_states_roughness_unsupported_because_it_configures_a_land_cover_raster():
+    import yaml
+
+    template = Path(__file__).parent.parent / "test_data" / "norfolk_coastal_flooding" / "template_system_config.yaml"
+    settings = yaml.safe_load(template.read_text())
+    assert settings["landuse_raster"] and settings["toggle_use_constant_mannings"] is False
+    stanza = SurfacePreparation.model_validate(settings["surface_preparation"])
+    assert stanza.roughness_unsupported is not None, "roughness.build refuses a land cover system that omits it"
+    cfg = SimpleNamespace(toggle_use_constant_mannings=False, surface_preparation=stanza)
+    # With the field stated the builder gets past its required-field refusal and stops only on the absent products.
+    with pytest.raises(AttributeError):
+        build(cfg, None, None)
+
+
+def test_the_test_case_builder_stanza_carries_the_policy_it_is_given():
+    from tests.fixtures.surface_stanza import surface_stanza
+
+    stanza = surface_stanza("dem.tif", roughness_unsupported={"method": "refuse"})
+    assert SurfacePreparation.model_validate(stanza).roughness_unsupported.method == "refuse"
+    assert "roughness_unsupported" not in surface_stanza("dem.tif")
 
 
 if __name__ == "__main__" and sys.argv[1:] == ["--generate-goldens"]:

@@ -56,9 +56,8 @@ _MODEL_ARMS: dict[str, dict[str, list[str]]] = {
 def model_arm_toggles(arm: str) -> dict[str, list[str]]:
     """The analysis-config overlay for one model arm, keyed ``adapter_keys``.
 
-    The name keeps its historical spelling because it is part of the published surface
-    (``scripts/published_surface_baseline.txt``); what it overlays is now the analysis's
-    adapter list rather than the three retired system switches.
+    The published surface fixes the name, as ``scripts/published_surface_baseline.txt`` records. The overlay
+    sets the adapter list of the analysis. The adapter list replaced the retired system switches.
 
     Raises KeyError on an unknown arm and avoids defaulting, so a typo in the
     deployment config fails at case construction and produces no silently
