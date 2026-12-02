@@ -114,7 +114,13 @@ def test_h_provisions_only_the_toolchain_and_syncs_the_active_environment():
     index, install = installs[0]
     assert steps.index(provision) < index
     setup = next(step for step in steps[:index] if step.get("uses", "").startswith("astral-sh/setup-uv@"))
-    assert _commands(install) == ["uv sync --locked --active --extra test"]
+    commands = _commands(install)
+    assert 'export UV_PROJECT_ENVIRONMENT="$CONDA_PREFIX"' in commands
+    assert commands.index('export UV_PROJECT_ENVIRONMENT="$CONDA_PREFIX"') < commands.index(
+        "uv sync --locked --extra test"
+    )
+    assert commands[-1] == "uv sync --locked --extra test"
+    assert "--active" not in " ".join(commands)
     assert provision["if"] == setup["if"] == install["if"] == "steps.pass_record.outputs.cache-hit != 'true'"
     assert not install.get("continue-on-error", False)
     assert job["defaults"]["run"]["shell"] == "bash -el {0}"
