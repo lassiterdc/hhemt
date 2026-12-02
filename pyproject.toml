@@ -306,6 +306,9 @@ sinks = [
     "hhemt.publishing:_ZenodoTarget.publish",
     "hhemt.publishing:_ZenodoTarget._backfill_software_edge",
     "hhemt.publishing:_HydroShareTarget.publish",
+    "hhemt.retrieval.descriptors:read_json",
+    "hhemt.retrieval.descriptors:download",
+    "hhemt.retrieval.descriptors.noaa_crm:fetch",
 ]
 project_roots = ["src/hhemt", "tests"]
 registry = "tests/contracts.toml"
