@@ -51,6 +51,8 @@ def test_delete_dry_run_summary_does_not_delete(synth_multi_sim_analysis, capsys
     assert analysis_dir.exists()  # not deleted
 
 
+@pytest.mark.contract("delete-workflow-guard")
+@pytest.mark.requires_snakemake_subprocess
 def test_delete_removes_analysis_dir(synth_multi_sim_analysis, monkeypatch):
     """``Analysis.delete()`` with no live sentinels removes the analysis_dir
     after the distributed workflow writes all expected per-rule sentinels.
@@ -87,6 +89,8 @@ def test_delete_refuses_when_live_sentinel(synth_multi_sim_analysis, monkeypatch
     assert analysis_dir.exists()  # preserved
 
 
+@pytest.mark.contract("delete-workflow-guard")
+@pytest.mark.requires_snakemake_subprocess
 def test_delete_override_in_flight_bypasses_guard(synth_multi_sim_analysis, monkeypatch, capsys):
     """``override_in_flight=True`` bypasses the live-sentinel refusal and
     proceeds with deletion; the bypass logs a stderr-visible line naming the

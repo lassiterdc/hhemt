@@ -159,8 +159,6 @@ def test_process_concurrency_monitoring_is_enabled_but_deselected_outside_rivann
         if step.get("name") == "Compile-bearing synth render-gate tests (serial, toolchain-required)"
     )
     assert f"--deselect {node}" in step["run"]
-    recipe = (_ROOT / "justfile").read_text(encoding="utf-8").split("test-snakemake-subprocess *ARGS:", 1)[1]
-    assert f"--deselect {node}" in recipe.split("\n\n", 1)[0]
 
 
 if __name__ == "__main__":

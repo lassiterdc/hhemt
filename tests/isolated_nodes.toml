@@ -5,6 +5,10 @@
 # D excludes the entry through --isolated-nodes exclude; memory-budget.yml keeps
 # running it in its own process. Admission still counts that job's source.
 # This moves, never deletes, the test; repair or deletion remains with its owner.
+#
+# Reason `launch` (DR-20): the test starts a Snakemake subprocess, so it runs only in a session that relaxes the
+# pytest-admission refusal (HHEMT_COMPILE_VENUE=toolchain): the isolated-nodes job, and Rivanna. A test that D
+# refuses with `refused launch` is listed the same way or rewritten to double the launch; it is never relaxed in D.
 
 [[node]]
 id = "tests/test_consolidation_linear_work_review.py::test_resident_memory_of_the_verification_grows_with_the_span_and_not_with_the_slice"
@@ -80,3 +84,63 @@ reason = "time"
 id = "tests/test_zenodo_roundtrip_light_e2e.py::test_a_deposited_zip_round_trips_through_the_zenodo_fetch_by_doi"
 group = "gating"
 reason = "time"
+
+[[node]]
+id = "tests/test_defaults_clear_everything.py::test_df_status_reads_a_cleared_performance_summary_of_a_kept_directory"
+group = "gating"
+reason = "launch"
+
+[[node]]
+id = "tests/test_golden_conformance.py::test_a_mutation_in_each_layer_is_rejected"
+group = "gating"
+reason = "launch"
+
+[[node]]
+id = "tests/test_golden_conformance.py::test_a_run_flag_older_than_its_input_plans_that_scenarios_downstream_jobs"
+group = "gating"
+reason = "launch"
+
+[[node]]
+id = "tests/test_golden_conformance.py::test_fresh_multisim_extraction_plans_report_stage_jobs_only"
+group = "gating"
+reason = "launch"
+
+[[node]]
+id = "tests/test_golden_conformance.py::test_fresh_sensitivity_extraction_plans_report_stage_jobs_only"
+group = "gating"
+reason = "launch"
+
+[[node]]
+id = "tests/test_golden_conformance.py::test_multisim_golden_constructs_and_validates"
+group = "gating"
+reason = "launch"
+
+[[node]]
+id = "tests/test_golden_conformance.py::test_sensitivity_golden_constructs_and_validates"
+group = "gating"
+reason = "launch"
+
+[[node]]
+id = "tests/test_golden_conformance.py::test_the_unmutated_golden_passes_every_mutation_check"
+group = "gating"
+reason = "launch"
+
+[[node]]
+id = "tests/test_review_1e10_removed_scenario_status.py::test_the_kept_geometry_of_a_removed_event_is_the_conduit_bearing_file_the_live_scenario_holds"
+group = "gating"
+reason = "launch"
+
+[[node]]
+id = "tests/test_sensitivity_submit_stamps_master.py::test_direct_sensitivity_submit_stamps_the_master"
+group = "gating"
+reason = "launch"
+
+[[node]]
+id = "tests/test_synth_delete.py::test_delete_override_in_flight_bypasses_guard"
+group = "gating"
+reason = "launch"
+
+[[node]]
+id = "tests/test_synth_delete.py::test_delete_removes_analysis_dir"
+group = "gating"
+reason = "launch"

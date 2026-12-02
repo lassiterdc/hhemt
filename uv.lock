@@ -16,7 +16,7 @@ resolution-markers = [
 exclude-newer = "2026-11-16T17:00:00Z"
 
 [options.exclude-newer-package]
-pytest-admission = "2026-12-01T21:39:25Z"
+pytest-admission = "2026-12-02T04:21:14Z"
 
 [[package]]
 name = "aenum"
@@ -1108,7 +1108,7 @@ requires-dist = [
     { name = "pyproj" },
     { name = "pyswmm", specifier = ">=2,<2.2" },
     { name = "pytest", marker = "extra == 'test'", specifier = ">=9,<9.2" },
-    { name = "pytest-admission", marker = "extra == 'test'", specifier = "==0.2.1" },
+    { name = "pytest-admission", marker = "extra == 'test'", specifier = "==0.3.0" },
     { name = "pytest-xdist", marker = "extra == 'test'", specifier = ">=3.0" },
     { name = "pyyaml" },
     { name = "rasterio" },
@@ -2800,15 +2800,15 @@ wheels = [
 
 [[package]]
 name = "pytest-admission"
-version = "0.2.1"
+version = "0.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pytest" },
     { name = "pyyaml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/9a/79/2fa99fca9e88b12648febe9ec982bcbc3d07e301005b63d987fefdb4b61d/pytest_admission-0.2.1.tar.gz", hash = "sha256:14bb77009c86b1a2792533386ecf7eec9f5fa4d8ff92935d0ec24dead9797b48", size = 38054, upload-time = "2026-12-01T21:39:24.753Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/49/49/91aa823e6035f16d3355b184ed64e6ca1f2084945c853dd75eac02f259ee/pytest_admission-0.3.0.tar.gz", hash = "sha256:363395e198451f2f36a001fcc559fa6527668a31d5733c2302e5f05aca68e50f", size = 45960, upload-time = "2026-12-02T04:21:13.507Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/42/db/d58629ee8cf799fee1c8dc6f16ac7304cd92187aeaf1ba6daece7f54ee8e/pytest_admission-0.2.1-py3-none-any.whl", hash = "sha256:d1238b4efed061fc912b865e98c540ffbc5084bcb469b8a62acc5ef9dcf0ba6e", size = 28713, upload-time = "2026-12-01T21:39:23.518Z" },
+    { url = "https://files.pythonhosted.org/packages/9d/a3/c4e0355f44ff1e3f6c8fbf8c8cffbc0130248f6d2102a2bc9763f8aee57d/pytest_admission-0.3.0-py3-none-any.whl", hash = "sha256:7059c66abf4918b62a86165a5856fa4d29c4d9449146d79cb41bee049939c114", size = 32514, upload-time = "2026-12-02T04:21:12.453Z" },
 ]
 
 [[package]]

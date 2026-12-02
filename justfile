@@ -65,9 +65,9 @@ test-fast *ARGS:
 # test. Solver compiles and runs belong to a cluster run, so `-m "not compile_tier"` leaves them out, and
 # pytest-admission refuses any test that still reaches a declared compile sink. The tests
 # marked `requires_snakemake_subprocess` (they start Snakemake as a child process) are NOT in this tier: run serially
-# they cost several times the rest of the pool together. They run in every whole-suite array run, and in
-# `test-snakemake-subprocess` below; a `--select-tier compile_tier` run excludes them because they are not
-# `compile_tier`.
+# they cost several times the rest of the pool together. No laptop recipe runs them: they run in the CI
+# `isolated-nodes` job (its `HHEMT_COMPILE_VENUE=toolchain` relaxes the pytest-admission refusal, which refuses a
+# Snakemake launch in every other session) and in every Rivanna whole-suite array run.
 # ONE invocation: `--dist loadgroup` spreads every selected test over every core (`-n` equal to the core count) and
 # keeps each `xdist_group` on one worker, so the tests derived as `shared_runs_root` (tests/conftest.py) run together
 # on one worker while the rest are handed out one at a time, which has no consecutive-batch tail. The recipe exports
@@ -77,14 +77,6 @@ test-fast *ARGS:
 test-no-compile-no-subprocess *ARGS:
     @echo "No-compile, no-subprocess tier, with arg: {{ARGS}}"
     PYTHONPATH="${PWD}/src/hhemt/suite" HHEMT_SUITE_LOGREPORT_OUT="${PWD}/suite_ledger_no_compile_no_subprocess.jsonl" env -u VIRTUAL_ENV conda run --no-capture-output -n hhemt uv run --active --extra test --extra docs pytest -p _runner -n "$(nproc)" --dist loadgroup -m "not compile_tier and not requires_snakemake_subprocess" {{ARGS}}
-
-# The tests `test-no-compile-no-subprocess` leaves out: `requires_snakemake_subprocess` and not `compile_tier`, run
-# LOCALLY AND SERIALLY (no `-n`: a child Snakemake scheduler under xdist is nested parallelism). Same shape as the
-# other pytest recipes.
-# Process-concurrency monitoring is Rivanna whole-suite only (TCP-G13 Q1), not this laptop recipe.
-test-snakemake-subprocess *ARGS:
-    @echo "Snakemake-subprocess tests (serial), with arg: {{ARGS}}"
-    PYTHONPATH="${PWD}/src/hhemt/suite" HHEMT_SUITE_LOGREPORT_OUT="${PWD}/suite_ledger_snakemake_subprocess.jsonl" env -u VIRTUAL_ENV conda run --no-capture-output -n hhemt uv run --active --extra test --extra docs pytest -p _runner -m "requires_snakemake_subprocess and not compile_tier" --deselect tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_concurrency_and_process_monitoring {{ARGS}}
 
 # Run all the tests, but on failure, drop into the debugger
 pdb *ARGS:

@@ -604,8 +604,8 @@ def test_every_recipe_line_keeps_its_python_version_and_command_and_gains_no_ext
 @pytest.mark.contract("hook-recipe-stability")
 def test_the_docs_check_recipe_routes_through_run_with_the_wrapper_and_the_conda_recipes_and_build_are_unchanged():
     """Property: `docs-check` is exactly `RUN="scripts/hook_env.sh --python 3.12" bash scripts/docs_gates.sh`, and
-    every body line of `test-gated`, `test-fast`, `test-snakemake-subprocess`, `build` and `list` equals the base
-    commit's after removal of the retired force-arm prefix and the trunk's exact subprocess-test deselection;
+    every body line of `test-gated`, `test-fast`, `build` and `list` equals the base
+    commit's after removal of the retired force-arm prefix;
     `test-no-compile-no-subprocess` (the base commit's `test-laptop`) also substitutes its renamed display and
     ledger tokens.
 
@@ -621,19 +621,10 @@ def test_the_docs_check_recipe_routes_through_run_with_the_wrapper_and_the_conda
     base = _recipes(_base_justfile())
     now = _recipes(_JUSTFILE.read_text(encoding="utf-8"))
     retired_prefix = "HHEMT_" + "FORBID_COMPILE=1 "
-    for recipe in ("test-fast", "test-snakemake-subprocess", "test-laptop"):
+    for recipe in ("test-fast", "test-laptop"):
         base[recipe] = [line.removeprefix(retired_prefix) for line in base[recipe]]
-    # TCP-G13 Q1 moved concurrency monitoring to Rivanna whole-suite runs.
-    exclusion = (
-        "--deselect tests/test_synth_04_multisim_with_snakemake.py"
-        "::test_snakemake_workflow_concurrency_and_process_monitoring"
-    )
-    base["test-snakemake-subprocess"] = [
-        line.removesuffix(" {{ARGS}}") + f" {exclusion} {{{{ARGS}}}}" if line.endswith(" {{ARGS}}") else line
-        for line in base["test-snakemake-subprocess"]
-    ]
     assert now["docs-check"] == ['RUN="scripts/hook_env.sh --python 3.12" bash scripts/docs_gates.sh']
-    drift = [r for r in ("test-gated", "test-fast", "test-snakemake-subprocess", "build", "list") if base[r] != now[r]]
+    drift = [r for r in ("test-gated", "test-fast", "build", "list") if base[r] != now[r]]
     renamed_base = [
         line.replace("Laptop tier", "No-compile, no-subprocess tier").replace(
             "suite_ledger_laptop.jsonl", "suite_ledger_no_compile_no_subprocess.jsonl"
