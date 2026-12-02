@@ -38,9 +38,8 @@ jobs:
   shard:
     if: ${{ !inputs.nodes }}
     env:
-      PYTEST_PLUGINS: record_effective_inputs
-      PYTHONPATH: ${{ github.workspace }}/scripts/ci
       HHEMT_EFFECTIVE_INPUTS: ${{ github.workspace }}/ci-shard/effective
+      PYTHONPATH: ${{ github.workspace }}/scripts/ci
     name: shard ${{ matrix.shard }} of ${{ matrix.shard-count }}
     strategy:
       # Every shard runs to the end so the fan-in has every shard's durations and node ids.
@@ -100,7 +99,7 @@ jobs:
         mkdir -p ci-shard
         start="$(date +%s)"
         status=0
-        uv run --no-sync pytest tests -n auto --dist loadgroup \
+        uv run --no-sync pytest tests -p record_effective_inputs -n auto --dist loadgroup \
           -m "not slow and not compile_tier and not requires_snakemake_subprocess" \
           --isolated-nodes exclude \
           --ci-shard "${SHARD}/${SHARD_COUNT}" \
@@ -124,9 +123,10 @@ jobs:
   isolated-nodes:
     if: ${{ !inputs.nodes }}
     env:
-      PYTEST_PLUGINS: record_effective_inputs
       PYTHONPATH: ${{ github.workspace }}/scripts/ci
       HHEMT_EFFECTIVE_INPUTS: ${{ github.workspace }}/isolated-nodes-junit/effective
+      # DR-20's relaxation: the listed nodes run on this runner, so the compile-venue check admits them.
+      HHEMT_COMPILE_VENUE: toolchain
     name: isolated nodes (ubuntu-latest, 3.12)
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -158,6 +158,9 @@ jobs:
   # Full history makes the PR base (or develop push's parent) available for changed-test checks.
   admission:
     name: admission
+    # The source collection replays the shard step's `-p record_effective_inputs` (DR-4), so the plugin must import.
+    env:
+      PYTHONPATH: ${{ github.workspace }}/scripts/ci
     if: ${{ !inputs.nodes }}
     runs-on: ubuntu-latest
     steps:
@@ -347,7 +350,6 @@ jobs:
       NODES: ${{ inputs.nodes }}
       CONSTRAINTS: ${{ inputs.constraints }}
       ALONE: ${{ inputs.alone }}
-      PYTEST_PLUGINS: record_effective_inputs
       PYTHONPATH: ${{ github.workspace }}/harness/scripts/ci
       HHEMT_EFFECTIVE_INPUTS: ${{ github.workspace }}/diagnostic/effective
     steps:
@@ -395,7 +397,8 @@ jobs:
             command = [sys.executable, "../harness/scripts/ci/run_isolated_nodes.py",
                        "--junit-dir", "../diagnostic/junit", "--nodes", *nodes]
         else:
-            command = [sys.executable, "-m", "pytest", *nodes, "-n", "auto", "--dist", "loadgroup",
+            command = [sys.executable, "-m", "pytest", "-p", "record_effective_inputs", *nodes,
+                       "-n", "auto", "--dist", "loadgroup",
                        "--junitxml=../diagnostic/junit.xml", "-o", "junit_family=xunit1"]
         sys.exit(subprocess.call(command))
         PY
