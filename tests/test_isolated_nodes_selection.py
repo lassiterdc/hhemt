@@ -133,7 +133,7 @@ def test_every_listed_id_names_a_test_that_exists():
     Input class: every entry of tests/isolated_nodes.toml.
     Why required: a listed test that does not exist cannot be isolated, and its absence must be visible.
     What kills it: renaming or moving a listed test without moving its entry.
-    Second correct implementation: a dynamic check against collection (`admission-plugin`'s list check, chunk 3a.1,
+    Second correct implementation: a dynamic check against collection (`admission-plugin`'s list check
     is the same property over every configured list); this file reads the source because AC-2.1's gate collects a
     single selection and this property must hold for the nonrequired entries too.
     """
@@ -189,13 +189,14 @@ def test_the_workflows_select_by_the_list_and_run_each_item_through_the_launcher
     assert test_commands.count("--isolated-nodes exclude") == 2, (
         "test.yml must pass `--isolated-nodes exclude` in the shard step and in the fan-in's unsharded collection"
     )
+    launcher = "uv run --no-sync python scripts/ci/run_isolated_nodes.py -- "
     gating = _launcher_invocations(test_commands, "isolated-nodes")
     assert len(gating) == 1, gating
-    assert gating[0].startswith("python scripts/ci/run_isolated_nodes.py -- "), gating[0]
+    assert gating[0].startswith(launcher), gating[0]
     assert gating[0].endswith("--isolated-nodes only --isolated-group gating"), gating[0]
     nonrequired = _launcher_invocations(memory_commands, "memory-budget")
     assert len(nonrequired) == 1, nonrequired
-    assert nonrequired[0].startswith("python scripts/ci/run_isolated_nodes.py -- "), nonrequired[0]
+    assert nonrequired[0].startswith(launcher), nonrequired[0]
     assert nonrequired[0].endswith("--isolated-nodes only --isolated-group nonrequired"), nonrequired[0]
 
 

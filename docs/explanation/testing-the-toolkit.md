@@ -37,7 +37,7 @@ In every pytest session, `pytest-admission` replaces the declared sinks with ref
 unless `HHEMT_COMPILE_VENUE=toolchain` explicitly relaxes them. This happens before collection,
 regardless of tier selection; an unexpected solver build is refused, never launched.
 The sink table and relaxing token live in `pyproject.toml`. Solver compilation and execution
-belong on Rivanna scratch, not on a laptop. `just --list` prints the recipe names. Each recipe is a single shell
+belong on a cluster's scratch directory. `just --list` prints the recipe names. Each recipe is a single shell
 command, and the `justfile` holds the exact text, so a machine without `just` runs the
 command directly.
 
