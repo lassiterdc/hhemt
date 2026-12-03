@@ -55,7 +55,11 @@ def test_a_triton_run_reads_the_adapter_owned_treated_dem(tmp_path, monkeypatch)
     gpd.GeoDataFrame(
         geometry=[box(left, top - 3 * cell, left + 3 * cell, top)], crs=f"EPSG:{DEFAULT_PARAMS.epsg}"
     ).to_file(buildings)
-    stanza = surface_stanza(artifacts.dem, horizontal_epsg=DEFAULT_PARAMS.epsg)
+    # additional_system_configs replaces the builder's whole stanza, and the builder's default system configures a
+    # land cover raster, so the replacement states the roughness policy the builder stated for it.
+    stanza = surface_stanza(
+        artifacts.dem, horizontal_epsg=DEFAULT_PARAMS.epsg, roughness_unsupported={"method": "refuse"}
+    )
     stanza["footprints"] = {"path": str(buildings), "data_year": "2020"}
 
     analysis = retrieve_synth_TRITON_SWMM_test_case(

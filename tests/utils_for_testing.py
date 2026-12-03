@@ -1048,9 +1048,8 @@ def assert_hydraulic_components_exercised(analysis) -> None:
 
     failures: list[str] = []
 
-    enabled = [
-        mt for mt in ("triton", "tritonswmm", "swmm") if getattr(analysis._system.cfg_system, f"toggle_{mt}_model")
-    ]
+    listed = get_enabled_model_types(analysis)
+    enabled = [mt for mt in ("triton", "tritonswmm", "swmm") if mt in listed]
 
     for event_iloc in analysis.df_sims.index:
         run = analysis._retrieve_sim_runs(event_iloc)

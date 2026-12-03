@@ -18,7 +18,6 @@ import xarray as xr
 
 import tests.utils_for_testing as tst_ut
 from hhemt.adapters import registry
-from hhemt.config.analysis import PrebuiltModelEntry
 from tests.fixtures.synthetic_model import DEFAULT_PARAMS, get_or_build_synthetic_case
 from tests.fixtures.test_case_builder import _TEST_RUNS_ROOT_OVERRIDE_ENV, retrieve_synth_TRITON_SWMM_test_case
 
@@ -71,14 +70,21 @@ def test_a_prebuilt_copy_of_a_prepared_runs_triton_inputs_reproduces_that_run(tm
     for path in prepared:
         (prebuilt / path.name).write_bytes(reference_bytes[path.name])
 
+    # The entry is written into analysis_config.yaml: the scenario-preparation rule loads that file in its own
+    # process, so an attribute set on the in-memory config never reaches the cfg the solver reads.
     candidate = retrieve_synth_TRITON_SWMM_test_case(
-        analysis_name="synth_prebuilt_model_entry", adapter_keys=("triton",), start_from_scratch=True
+        analysis_name="synth_prebuilt_model_entry",
+        adapter_keys=("triton",),
+        start_from_scratch=True,
+        additional_analysis_configs={
+            "prebuilt_model_directories": {
+                "triton": {
+                    "path": str(prebuilt),
+                    "dataset_licenses": [{"dataset": "synthetic terrain", "license": "CC0-1.0"}],
+                }
+            }
+        },
     ).analysis
-    candidate.cfg_analysis.prebuilt_model_directories = {
-        "triton": PrebuiltModelEntry(
-            path=prebuilt, dataset_licenses=[{"dataset": "synthetic terrain", "license": "CC0-1.0"}]
-        )
-    }
     candidate.run()
     tst_ut.assert_analysis_workflow_completed_successfully(candidate)
 
