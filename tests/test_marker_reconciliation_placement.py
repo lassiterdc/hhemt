@@ -27,7 +27,8 @@ CASES = [
     ("_export_SWMM_summaries", "self.log.SWMM_link_summary_written"),
     ("_export_TRITON_summary", "self.log.TRITON_summary_written"),
     ("_export_TRITONSWMM_TRITON_outputs", "self.log.TRITON_timeseries_written"),
-    ("_export_TRITON_only_outputs", "self.log.TRITON_timeseries_written"),
+    # The TRITON-only reader's body is the shared surface-only export; `_export_TRITON_only_outputs` is a thin call.
+    ("_export_triton_surface_outputs", "self.log.TRITON_timeseries_written"),
     ("_export_performance_summary", "log_field"),
     ("_export_performance_tseries", "log_field"),
 ]

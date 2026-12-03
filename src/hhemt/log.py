@@ -659,6 +659,11 @@ class TRITONSWMM_scenario_log(TRITONSWMM_log):
     inp_full_model_created_successfully: LogField[bool] = Field(default_factory=LogField)
     inp_hydro_model_created_successfully: LogField[bool] = Field(default_factory=LogField)
     hydro_swmm_sim_completed: LogField[bool] = Field(default_factory=LogField)
+    # The loose model's SWMM runoff source (DR-4): its driver was written, its run completed, and whether the
+    # event left the network dry (.rpt Flooding Loss at or below 1 m3), so a dry event is recorded, not passed.
+    inp_loose_model_created_successfully: LogField[bool] = Field(default_factory=LogField)
+    loose_swmm_sim_completed: LogField[bool] = Field(default_factory=LogField)
+    loose_network_dry: LogField[bool] = Field(default_factory=LogField)
     extbc_tseries_created: LogField[bool] = Field(default_factory=LogField)
     extbc_loc_created: LogField[bool] = Field(default_factory=LogField)
     hyg_timeseries_created: LogField[bool] = Field(default_factory=LogField)
@@ -691,6 +696,9 @@ class TRITONSWMM_scenario_log(TRITONSWMM_log):
         "inp_full_model_created_successfully",
         "inp_hydro_model_created_successfully",
         "hydro_swmm_sim_completed",
+        "inp_loose_model_created_successfully",
+        "loose_swmm_sim_completed",
+        "loose_network_dry",
         "extbc_tseries_created",
         "extbc_loc_created",
         "hyg_timeseries_created",
@@ -750,6 +758,9 @@ class TRITONSWMM_scenario_log(TRITONSWMM_log):
         "inp_full_model_created_successfully",
         "inp_hydro_model_created_successfully",
         "hydro_swmm_sim_completed",
+        "inp_loose_model_created_successfully",
+        "loose_swmm_sim_completed",
+        "loose_network_dry",
         "extbc_tseries_created",
         "extbc_loc_created",
         "hyg_timeseries_created",

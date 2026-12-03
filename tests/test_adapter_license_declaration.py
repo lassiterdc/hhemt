@@ -70,7 +70,13 @@ def _contains_quote(text, quote):
 
 
 @pytest.mark.parametrize(
-    "key,programs", [("triton", ("TRITON",)), ("tritonswmm", ("TRITON", "EPA SWMM")), ("swmm", ("EPA SWMM",))]
+    "key,programs",
+    [
+        ("triton", ("TRITON",)),
+        ("tritonswmm", ("TRITON", "EPA SWMM")),
+        ("swmm", ("EPA SWMM",)),
+        ("tritonloose", ("TRITON", "EPA SWMM")),
+    ],
 )
 def test_registered_declarations_quote_the_reviewed_programs(key, programs):
     declaration = registry.get(key).declare().license_declaration

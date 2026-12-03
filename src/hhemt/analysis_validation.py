@@ -2566,16 +2566,17 @@ _RECLAIM_LOG_FIELDS: dict[str, str] = {
         "swmm_only/swmm_link/timeseries branch of analysis_datatree.zarr)"
     ),
     "consolidated_triton_timeseries_cleared": (
-        "TRITON gridded timeseries (cleared; copy in the tritonswmm/triton/timeseries or "
-        "triton_only/triton/timeseries branch of analysis_datatree.zarr)"
+        "TRITON gridded timeseries (cleared; copy in the tritonswmm/triton/timeseries, "
+        "triton_only/triton/timeseries or triton_loose/triton/timeseries branch of analysis_datatree.zarr)"
     ),
     "consolidated_system_timeseries_cleared": (
         "SWMM-only system timeseries (cleared; copy in the swmm_only/system/timeseries "
         "branch of analysis_datatree.zarr)"
     ),
     "consolidated_performance_timeseries_cleared": (
-        "performance timeseries (cleared; copy in the tritonswmm/performance/timeseries or "
-        "triton_only/performance/timeseries branch of analysis_datatree.zarr)"
+        "performance timeseries (cleared; copy in the tritonswmm/performance/timeseries, "
+        "triton_only/performance/timeseries or triton_loose/performance/timeseries branch of "
+        "analysis_datatree.zarr)"
     ),
     "raw_SWMM_binaries_reclaimed": "coupled raw SWMM .out binaries",
     "coupled_rpt_truncated": "coupled SWMM report body (truncated in place)",

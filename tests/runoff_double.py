@@ -1,7 +1,7 @@
 """A runoff source that is not SWMM hydrology, installed through the one interface (TO-17).
 
-The stage's seam is ``hhemt.runoff.runoff_source_for``: the scenario asks it for a source and
-drives whatever it returns through :class:`~hhemt.runoff.RunoffSource`. Installing this module's
+The stage's seam is ``hhemt.runoff.runoff_sources_for``: the scenario asks it for its sources and
+drives each one it returns through :class:`~hhemt.runoff.RunoffSource`. Installing this module's
 ``DoubleRunoffSource`` replaces that one function, so no adapter and no orchestration-core
 module is edited to accept it -- which is exactly what TO-17 requires and what
 ``tests/test_runoff_source.py`` exercises.
@@ -54,5 +54,5 @@ def install(monkeypatch) -> type[DoubleRunoffSource]:
     """Install the double as the one runoff source, and return its class for inspection."""
     import hhemt.runoff as runoff
 
-    monkeypatch.setattr(runoff, "runoff_source_for", lambda scenario: DoubleRunoffSource(scenario))
+    monkeypatch.setattr(runoff, "runoff_sources_for", lambda scenario: (DoubleRunoffSource(scenario),))
     return DoubleRunoffSource

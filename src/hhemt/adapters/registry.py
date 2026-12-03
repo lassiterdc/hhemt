@@ -64,6 +64,7 @@ ADAPTER_MODULES: dict[str, str] = {
     "triton": "hhemt.adapters.triton",
     "tritonswmm": "hhemt.adapters.tritonswmm",
     "swmm": "hhemt.adapters.swmm",
+    "tritonloose": "hhemt.adapters.tritonloose",
 }
 
 #: The colon-separated module list the registry imports at first use (ADR-2, DR-3), so a

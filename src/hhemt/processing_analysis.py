@@ -76,7 +76,90 @@ VARIABLE_SET_COORD: str = "variable_set_across_members"
 #: is why a two-name mirror list is acceptable here where a detection allowlist would not
 #: be. ``test_the_performance_mode_names_are_real_mode_config_keys`` fails if either name
 #: stops being a live mode, which is the drift this mirror could otherwise suffer silently.
-_PERFORMANCE_MODES: frozenset[str] = frozenset({"tritonswmm_performance", "triton_only_performance"})
+_PERFORMANCE_MODES: frozenset[str] = frozenset(
+    {"tritonswmm_performance", "triton_only_performance", "triton_loose_performance"}
+)
+
+
+#: The two surface-only TRITON families (TRITON alone, and TRITON driven by the loose SWMM flooding source) and what
+#: each names in the mode tables below (DR-9). One helper, ``_surface_triton_rows``, generates every one of their
+#: rows, so the two families cannot drift apart; each entry repeats the names its ``_triton_family.TritonFamily``
+#: record declares, and ``tests/test_tritonloose_consolidation.py`` holds the two equal.
+_SURFACE_TRITON_FAMILIES: tuple[dict[str, str], ...] = (
+    {
+        "mode": "triton_only",
+        "key": "triton",
+        "tree": "triton_only",
+        "stem": "TRITON_only",
+        "summary": "output_triton_only_summary",
+        "performance_summary": "output_triton_only_performance_summary",
+        "series": "output_triton_only_timeseries",
+        "performance_series": "output_triton_only_performance_timeseries",
+    },
+    {
+        "mode": "triton_loose",
+        "key": "tritonloose",
+        "tree": "triton_loose",
+        "stem": "TRITON_loose",
+        "summary": "output_tritonloose_summary",
+        "performance_summary": "output_tritonloose_performance_summary",
+        "series": "output_tritonloose_timeseries",
+        "performance_series": "output_tritonloose_performance_timeseries",
+    },
+)
+
+
+def _surface_triton_rows(table: str) -> dict:
+    """The rows the surface-only TRITON families contribute to one mode table of ``ProcessingAnalysis``.
+
+    ``table`` names the class table: ``mode_config`` (``_MODE_CONFIG``), ``mode_tree`` (``_MODE_TO_TREE_PATH``),
+    ``mode_stem`` (``_MODE_STEM``), ``ts_config`` (``_TIMESERIES_MODE_CONFIG``), ``ts_tree``
+    (``_TIMESERIES_MODE_TO_TREE_PATH``), ``ts_model`` (``_TIMESERIES_MODE_MODEL``), ``ts_cleared``
+    (``_TIMESERIES_CLEARED_FIELDS``) and ``by_rank`` (``_PERFORMANCE_BY_RANK_GROUPS``). The ``triton_only`` rows are
+    exactly the literals this helper replaced.
+    """
+    rows: dict = {}
+    for family in _SURFACE_TRITON_FAMILIES:
+        mode, tree, key = family["mode"], family["tree"], family["key"]
+        if table == "mode_config":
+            rows[mode] = (family["summary"], ["x", "y"])
+            rows[f"{mode}_performance"] = (family["performance_summary"], None)
+        elif table == "mode_tree":
+            rows[mode] = f"{tree}/triton/summary"
+            rows[f"{mode}_performance"] = f"{tree}/performance/summary"
+        elif table == "mode_stem":
+            rows[mode] = f"{family['stem']}_summary"
+            rows[f"{mode}_performance"] = f"{family['stem']}_perf_summary"
+        elif table == "ts_config":
+            rows[f"{mode}_triton_ts"] = family["series"]
+            rows[f"{mode}_performance_ts"] = family["performance_series"]
+            rows[f"{mode}_observation_ts"] = family["series"]
+        elif table == "ts_tree":
+            rows[f"{mode}_triton_ts"] = f"{tree}/triton/timeseries"
+            rows[f"{mode}_performance_ts"] = f"{tree}/performance/timeseries"
+            rows[f"{mode}_observation_ts"] = f"{tree}/triton_observation/timeseries"
+        elif table == "ts_model":
+            for suffix in ("triton_ts", "performance_ts", "observation_ts"):
+                rows[f"{mode}_{suffix}"] = key
+        elif table == "ts_cleared":
+            for suffix, kind in (
+                ("triton_ts", "triton"),
+                ("performance_ts", "performance"),
+                ("observation_ts", "observation"),
+            ):
+                rows[f"{mode}_{suffix}"] = (
+                    f"consolidated_{kind}_timeseries_cleared",
+                    f"consolidated_{kind}_timeseries_clearing_pending",
+                )
+        elif table == "by_rank":
+            rows[f"{mode}_performance"] = (
+                f"{tree}/performance/summary_by_rank",
+                family["performance_summary"],
+                family["performance_series"],
+            )
+        else:
+            raise KeyError(table)
+    return rows
 
 
 def _coupled_enabled(enabled_models) -> bool:
@@ -201,14 +284,7 @@ class TRITONSWMM_analysis_post_processing:
             "output_tritonswmm_link_summary",
             "link_id",
         ),
-        "triton_only": (
-            "output_triton_only_summary",
-            ["x", "y"],
-        ),
-        "triton_only_performance": (
-            "output_triton_only_performance_summary",
-            None,
-        ),
+        **_surface_triton_rows("mode_config"),
         "tritonswmm_performance": (
             "output_tritonswmm_performance_summary",
             None,
@@ -246,8 +322,7 @@ class TRITONSWMM_analysis_post_processing:
         "tritonswmm_swmm_node": "tritonswmm/swmm_node/summary",
         "tritonswmm_swmm_link": "tritonswmm/swmm_link/summary",
         "tritonswmm_performance": "tritonswmm/performance/summary",
-        "triton_only": "triton_only/triton/summary",
-        "triton_only_performance": "triton_only/performance/summary",
+        **_surface_triton_rows("mode_tree"),
         "swmm_only_node": "swmm_only/swmm_node/summary",
         "swmm_only_link": "swmm_only/swmm_link/summary",
         "swmm_only_system": "swmm_only/system/summary",
@@ -261,8 +336,7 @@ class TRITONSWMM_analysis_post_processing:
         "tritonswmm_swmm_node": "TRITONSWMM_SWMM_node_summary",
         "tritonswmm_swmm_link": "TRITONSWMM_SWMM_link_summary",
         "tritonswmm_performance": "TRITONSWMM_perf_summary",
-        "triton_only": "TRITON_only_summary",
-        "triton_only_performance": "TRITON_only_perf_summary",
+        **_surface_triton_rows("mode_stem"),
         "swmm_only_node": "SWMM_only_node_summary",
         "swmm_only_system": "SWMM_only_node_summary",
         "swmm_only_link": "SWMM_only_link_summary",
@@ -289,21 +363,21 @@ class TRITONSWMM_analysis_post_processing:
         "swmm_only_swmm_node_ts": "output_swmm_only_node_time_series",
         "swmm_only_swmm_link_ts": "output_swmm_only_link_time_series",
         "swmm_only_system_ts": "output_swmm_only_system_time_series",
-        "triton_only_triton_ts": "output_triton_only_timeseries",
+        **_surface_triton_rows("ts_config"),
         "tritonswmm_performance_ts": "output_tritonswmm_performance_timeseries",
-        "triton_only_performance_ts": "output_triton_only_performance_timeseries",
         # The observation-point series ride in the gridded store of the same model, as three more variables on their own
         # dimensions, so these four modes read the gridded store's path attribute and no store of their own exists.
         # The `summary` group is derived from the series slice (the maximum depth and its time per point), so it needs
         # no per-scenario summary stem.
         "tritonswmm_observation_ts": "output_tritonswmm_triton_timeseries",
-        "triton_only_observation_ts": "output_triton_only_timeseries",
     }
 
     # The observation modes: consolidated whenever the system config sets `observation_points`, whatever
     # `toggle_consolidate_timeseries` says, because the developer's ruling is that the points "must ultimately end up
     # consolidated in the main analysis level / experiment level .zarr".
-    _OBSERVATION_SERIES_MODES = frozenset({"tritonswmm_observation_ts", "triton_only_observation_ts"})
+    _OBSERVATION_SERIES_MODES = frozenset(
+        {"tritonswmm_observation_ts", *(f"{family['mode']}_observation_ts" for family in _SURFACE_TRITON_FAMILIES)}
+    )
     _OBSERVATION_MODES = _OBSERVATION_SERIES_MODES
 
     _TIMESERIES_MODE_TO_TREE_PATH = {
@@ -313,11 +387,9 @@ class TRITONSWMM_analysis_post_processing:
         "swmm_only_swmm_node_ts": "swmm_only/swmm_node/timeseries",
         "swmm_only_swmm_link_ts": "swmm_only/swmm_link/timeseries",
         "swmm_only_system_ts": "swmm_only/system/timeseries",
-        "triton_only_triton_ts": "triton_only/triton/timeseries",
+        **_surface_triton_rows("ts_tree"),
         "tritonswmm_performance_ts": "tritonswmm/performance/timeseries",
-        "triton_only_performance_ts": "triton_only/performance/timeseries",
         "tritonswmm_observation_ts": "tritonswmm/triton_observation/timeseries",
-        "triton_only_observation_ts": "triton_only/triton_observation/timeseries",
     }
 
     # Mode -> the model whose per-scenario log records that mode's clearing. A model has one log of its own
@@ -331,11 +403,9 @@ class TRITONSWMM_analysis_post_processing:
         "swmm_only_swmm_node_ts": "swmm",
         "swmm_only_swmm_link_ts": "swmm",
         "swmm_only_system_ts": "swmm",
-        "triton_only_triton_ts": "triton",
+        **_surface_triton_rows("ts_model"),
         "tritonswmm_performance_ts": "tritonswmm",
-        "triton_only_performance_ts": "triton",
         "tritonswmm_observation_ts": "tritonswmm",
-        "triton_only_observation_ts": "triton",
     }
 
     # Mode -> (the log bool that records the store's clearing as done, the log list that records it as pending).
@@ -364,25 +434,14 @@ class TRITONSWMM_analysis_post_processing:
             "consolidated_system_timeseries_cleared",
             "consolidated_system_timeseries_clearing_pending",
         ),
-        "triton_only_triton_ts": (
-            "consolidated_triton_timeseries_cleared",
-            "consolidated_triton_timeseries_clearing_pending",
-        ),
+        **_surface_triton_rows("ts_cleared"),
         "tritonswmm_performance_ts": (
-            "consolidated_performance_timeseries_cleared",
-            "consolidated_performance_timeseries_clearing_pending",
-        ),
-        "triton_only_performance_ts": (
             "consolidated_performance_timeseries_cleared",
             "consolidated_performance_timeseries_clearing_pending",
         ),
         # The observation series group and its summary group are cut from ONE store and cleared together, so one pair
         # of fields serves both and the pending list names the variables of both groups.
         "tritonswmm_observation_ts": (
-            "consolidated_observation_timeseries_cleared",
-            "consolidated_observation_timeseries_clearing_pending",
-        ),
-        "triton_only_observation_ts": (
             "consolidated_observation_timeseries_cleared",
             "consolidated_observation_timeseries_clearing_pending",
         ),
@@ -1020,11 +1079,7 @@ class TRITONSWMM_analysis_post_processing:
             "output_tritonswmm_performance_summary",
             "output_tritonswmm_performance_timeseries",
         ),
-        "triton_only_performance": (
-            "triton_only/performance/summary_by_rank",
-            "output_triton_only_performance_summary",
-            "output_triton_only_performance_timeseries",
-        ),
+        **_surface_triton_rows("by_rank"),
     }
 
     def _event_performance_by_rank(self, scen, mode: str, summary_attr: str, series_attr: str) -> xr.Dataset | None:
@@ -1220,8 +1275,11 @@ class TRITONSWMM_analysis_post_processing:
         """The model whose per-scenario log records ``mode``'s summary stem: the model that wrote the store."""
         if mode.startswith("tritonswmm"):
             return "tritonswmm"
-        if mode.startswith("triton"):
-            return "triton"
+        # A surface-only TRITON family names its own modes, so the model is the family whose mode is a prefix of
+        # ``mode``: ``triton_only*`` is ``triton`` and ``triton_loose*`` is ``tritonloose`` (DR-9).
+        for key, family in _triton_family.families().items():
+            if mode.startswith(family.mode):
+                return key
         return "swmm"
 
     def _mode_of_group(self, group: str) -> str | None:
@@ -2495,9 +2553,12 @@ class TRITONSWMM_analysis_post_processing:
         ds = ds.assign_coords(elapsed_s=("timestep", axis[index - 1])).swap_dims(timestep="elapsed_s")
         ds = ds.drop_vars("timestep").reindex(elapsed_s=axis, Rank=ranks).chunk({"elapsed_s": -1, "Rank": -1})
         ds.attrs = {}
-        apply_cf_attributes(
-            ds, f"{'tritonswmm' if ts_mode.startswith('tritonswmm') else 'triton_only'}_performance_tseries"
+        stamp_mode = (
+            "tritonswmm"
+            if ts_mode.startswith("tritonswmm")
+            else _triton_family.family_for(self._mode_model(ts_mode)).mode
         )
+        apply_cf_attributes(ds, f"{stamp_mode}_performance_tseries")
         ds = ds.expand_dims(event_iloc=[int(event_iloc)]).chunk({"event_iloc": 1})
         return ds.assign_coords(
             event_id=("event_iloc", [slug]),
@@ -3028,6 +3089,20 @@ class TRITONSWMM_analysis_post_processing:
         if not bool(getattr(self._analysis._system.cfg_system, "toggle_use_swmm_for_hydrology", False)):
             return None
         enabled = set(self._analysis._get_enabled_model_types())
+        # The hydrology model is written and run only when the runoff stage names it; the same predicate the stage
+        # reads, not a second copy of it (``runoff.runoff_sources_for`` reads only ``_system``). With no hydrology run
+        # there is no capture to consolidate, so there is no hydrology group and no family to hold one.
+        from types import SimpleNamespace
+
+        from hhemt import runoff
+
+        stage = SimpleNamespace(
+            _system=SimpleNamespace(
+                cfg_system=self._analysis._system.cfg_system, enabled_adapter_keys=tuple(sorted(enabled))
+            )
+        )
+        if not any(isinstance(source, runoff.SWMMHydrologyRunoff) for source in runoff.runoff_sources_for(stage)):
+            return None
         candidates = [key for key in registry.keys() if key in enabled]
         if not candidates:
             return None
@@ -3705,11 +3780,11 @@ class TRITONSWMM_analysis_post_processing:
         Parameters
         ----------
         mode : str
-            One of the nine keys in _MODE_CONFIG:
+            One of the keys of _MODE_CONFIG:
             "tritonswmm_triton", "tritonswmm_swmm_node", "tritonswmm_swmm_link",
-            "tritonswmm_performance", "triton_only", "triton_only_performance",
-            "swmm_only_node", "swmm_only_link", "swmm_only_system". An unknown mode raises ``ValueError``
-            listing the valid keys.
+            "tritonswmm_performance", "triton_only", "triton_only_performance", "triton_loose",
+            "triton_loose_performance", "swmm_only_node", "swmm_only_link", "swmm_only_system". An unknown mode
+            raises ``ValueError`` listing the valid keys.
         event_ilocs : list of int, optional
             Read only these scenarios, in this order. Default: every scenario of the analysis.
         """

@@ -109,6 +109,12 @@ def _refused_key(*parts: str) -> str:
     return "_".join(parts)
 
 
+#: The adapters an analysis that states no ``adapter_keys`` runs (DR-7). Pinned to the three keys registered
+#: before ``tritonloose``, stated once here and NOT derived from ``ADAPTER_MODULES``. Standing rule SR-1: a newly
+#: registered adapter key never enters this default; a run of it is opt-in through an explicit ``adapter_keys`` list.
+DEFAULT_ADAPTER_KEYS: tuple[str, ...] = ("triton", "tritonswmm", "swmm")
+
+
 def ordered_adapter_keys(cfg_analysis: object) -> list[str]:
     """The listed adapter keys in the toolkit's ONE order: REGISTRATION order (ADR-4).
 
@@ -122,7 +128,7 @@ def ordered_adapter_keys(cfg_analysis: object) -> list[str]:
 
     stated = getattr(cfg_analysis, "adapter_keys", None)
     if stated is None:
-        return list(ADAPTER_MODULES)
+        return list(DEFAULT_ADAPTER_KEYS)
     listed = list(stated)
     ordered = [key for key in ADAPTER_MODULES if key in listed]
     ordered.extend(key for key in listed if key not in ADAPTER_MODULES)

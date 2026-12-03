@@ -145,6 +145,21 @@ class ScenarioPaths(MainDataClass):
     # model has no such store, so there is no coupled counterpart of this path.
     output_swmm_only_system_time_series: Path | None = None
 
+    # TRITON-with-loose-coupled-SWMM-runoff model (adapter key ``tritonloose``). Each field has ONE owner, the
+    # tritonloose adapter, and is None when that adapter is not enabled (DR-5).
+    out_tritonloose: Path | None = None
+    tritonloose_cfg: Path | None = None
+    sim_tritonloose_executable: Path | None = None
+    output_tritonloose_timeseries: Path | None = None
+    output_tritonloose_summary: Path | None = None
+    output_tritonloose_performance_timeseries: Path | None = None
+    output_tritonloose_performance_summary: Path | None = None
+    swmm_loose_inp: Path | None = None
+    swmm_loose_rpt_file: Path | None = None
+    swmm_loose_out_file: Path | None = None
+    hyg_loose_timeseries: Path | None = None
+    hyg_loose_locs: Path | None = None
+
     def extbc_tseries(self, record_index: int) -> Path:
         """The TRITON level-versus-time file of one ``water_level`` record, ``extbc/tseries_{k}.txt``."""
         return self.extbc_dir / f"tseries_{record_index:03d}.txt"

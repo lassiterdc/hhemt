@@ -34,13 +34,17 @@ from hhemt.adapters import registry
 from hhemt.scenario import TRITONSWMM_scenario
 
 #: The in-tree key set, in registration order -- the population the runner loop iterates.
-THREE = tuple(registry.ADAPTER_MODULES)
+ADAPTER_KEYS = tuple(registry.ADAPTER_MODULES)
+
+#: The adapters that run the TRITON-only binary, so share its one build and its one compile flag (DR-8).
+TRITON_ONLY_BUILD_KEYS = ("triton", "tritonloose")
 
 #: The compile flags the direct invocation accepts, and the adapter that declares each.
 COMPILE_FLAGS = {
     "triton": "--compile-triton-only",
     "tritonswmm": "--compile-triton-swmm",
     "swmm": "--compile-swmm",
+    "tritonloose": "--compile-triton-only",
 }
 
 
@@ -82,7 +86,12 @@ def _switched_scenario(**switches) -> TRITONSWMM_scenario:
     scenario._system = SimpleNamespace(
         enabled_adapter_keys=tuple(
             key
-            for key, name in (("triton", "triton"), ("tritonswmm", "tritonswmm"), ("swmm", "swmm"))
+            for key, name in (
+                ("triton", "triton"),
+                ("tritonswmm", "tritonswmm"),
+                ("swmm", "swmm"),
+                ("tritonloose", "tritonloose"),
+            )
             if switches.get(name, True)
         ),
         cfg_system=SimpleNamespace(),
@@ -105,12 +114,13 @@ class _ProvisionSystem:
         # One arm named by the provision act's caller, or none.
         self.enabled_adapter_keys = (on,) if on else ()
         self._produce = produce
+        self._on = on
         self.compiled: list[str] = []
         self.available_backends = ["cpu"] if present and on == "tritonswmm" else []
         self.compilation_successful = present and on == "tritonswmm"
-        self.compilation_triton_only_cpu_successful = present and on == "triton"
-        self.compilation_triton_only_gpu_successful = present and on == "triton"
-        self.compilation_triton_only_successful = present and on == "triton"
+        self.compilation_triton_only_cpu_successful = present and on in TRITON_ONLY_BUILD_KEYS
+        self.compilation_triton_only_gpu_successful = present and on in TRITON_ONLY_BUILD_KEYS
+        self.compilation_triton_only_successful = present and on in TRITON_ONLY_BUILD_KEYS
         self.compilation_swmm_successful = present and on == "swmm"
         self.requested_builds: frozenset[str] = frozenset()
         self.recompile_if_already_done = False
@@ -122,7 +132,7 @@ class _ProvisionSystem:
         if key == "tritonswmm":
             self.available_backends = ["cpu"]
             self.compilation_successful = True
-        elif key == "triton":
+        elif key in TRITON_ONLY_BUILD_KEYS:
             self.compilation_triton_only_cpu_successful = True
             self.compilation_triton_only_successful = True
         else:
@@ -132,7 +142,9 @@ class _ProvisionSystem:
         self._leave("tritonswmm")
 
     def compile_TRITON_only(self, **_kwargs) -> None:
-        self._leave("triton")
+        # triton and tritonloose share this one build (DR-8): the compile is the system's, and the stand-in
+        # records the build-sharing adapter the caller enabled.
+        self._leave(self._on if self._on in TRITON_ONLY_BUILD_KEYS else "triton")
 
     def compile_SWMM(self, **_kwargs) -> None:
         self._leave("swmm")
@@ -148,7 +160,9 @@ def _args(**flags) -> SimpleNamespace:
         hpc_system_config=None,
     )
     for key, flag in COMPILE_FLAGS.items():
-        setattr(namespace, sw._flag_dest(flag), flags.get(key, False))
+        # Adapters that share a build share a flag, so a later key must not clear the flag an earlier one set.
+        dest = sw._flag_dest(flag)
+        setattr(namespace, dest, getattr(namespace, dest) or flags.get(key, False))
     return namespace
 
 
@@ -228,7 +242,7 @@ def test_an_unprepared_scenario_is_not_short_circuited(monkeypatch):
 
 def _spy_build_inputs(monkeypatch, called: list[str]) -> None:
     """Replace every in-tree adapter's build-inputs act with a recorder."""
-    for key in THREE:
+    for key in ADAPTER_KEYS:
 
         def _record(self, scenario, _key=key) -> None:
             called.append(_key)
@@ -249,15 +263,15 @@ def test_every_enabled_adapter_runs_its_act_once_in_registration_order(monkeypat
     # standalone SWMM act, whose unit refusal the base ran before the hydrology model. Phase 2
     # is the surface readers, in registration order. Together: each enabled act exactly once.
     assert before == ["swmm"], f"the pre-runoff phase ran {before}"
-    assert called == before + ["triton", "tritonswmm"], f"both phases ran {called}"
-    assert sorted(called) == sorted(THREE), "an enabled adapter's act ran zero or twice"
+    assert called == before + ["triton", "tritonswmm", "tritonloose"], f"both phases ran {called}"
+    assert sorted(called) == sorted(ADAPTER_KEYS), "an enabled adapter's act ran zero or twice"
 
 
 def test_a_switched_off_adapter_is_not_called(monkeypatch):
     called: list[str] = []
     _spy_build_inputs(monkeypatch, called)
 
-    _switched_scenario(triton=False, swmm=False)._write_adapter_inputs()
+    _switched_scenario(triton=False, swmm=False, tritonloose=False)._write_adapter_inputs()
 
     assert called == ["tritonswmm"], "a switched-off adapter's act must not run"
 
@@ -272,7 +286,7 @@ def test_the_coupled_act_runs_for_any_surface_model_and_only_then(monkeypatch):
     scenario = _switched_scenario(triton=True, tritonswmm=False, swmm=False)
     assert scenario._adapter_runs("tritonswmm"), "a TRITON-only system must still write the coupled cfg"
 
-    scenario = _switched_scenario(triton=False, tritonswmm=False, swmm=True)
+    scenario = _switched_scenario(triton=False, tritonswmm=False, swmm=True, tritonloose=False)
     assert not scenario._adapter_runs("tritonswmm"), "a SWMM-only system has no coupled cfg in the base"
     assert scenario._adapter_runs("swmm")
 
@@ -329,7 +343,7 @@ def test_each_adapter_declares_the_compile_flag_the_direct_invocation_uses():
         assert flag in sw._compile_tier_message(key, refused=True)
 
 
-@pytest.mark.parametrize("key", THREE)
+@pytest.mark.parametrize("key", ADAPTER_KEYS)
 def test_provision_compiles_and_verifies_when_the_build_was_requested(key):
     system = _ProvisionSystem(on=key, present=False, produce=True)
     system.requested_builds = frozenset({key})
@@ -339,7 +353,7 @@ def test_provision_compiles_and_verifies_when_the_build_was_requested(key):
     assert system.compiled == [key], "a requested build must be produced through the adapter's own compile"
 
 
-@pytest.mark.parametrize("key", THREE)
+@pytest.mark.parametrize("key", ADAPTER_KEYS)
 def test_provision_refuses_a_requested_build_that_produced_nothing(key):
     system = _ProvisionSystem(on=key, present=False, produce=False)
     system.requested_builds = frozenset({key})
@@ -349,7 +363,7 @@ def test_provision_refuses_a_requested_build_that_produced_nothing(key):
     assert system.compiled == [key]
 
 
-@pytest.mark.parametrize("key", THREE)
+@pytest.mark.parametrize("key", ADAPTER_KEYS)
 def test_provision_builds_nothing_when_no_build_was_requested(key):
     """D84: a workflow-driven setup rule asserts the tier; it never races another node's build."""
     system = _ProvisionSystem(on=key, present=True)
@@ -359,7 +373,7 @@ def test_provision_builds_nothing_when_no_build_was_requested(key):
     assert system.compiled == []
 
 
-@pytest.mark.parametrize("key", THREE)
+@pytest.mark.parametrize("key", ADAPTER_KEYS)
 def test_provision_refuses_an_absent_build_when_none_was_requested(key):
     system = _ProvisionSystem(on=key, present=False)
 
@@ -373,7 +387,7 @@ def test_provision_refuses_an_absent_build_when_none_was_requested(key):
 # ---------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("key", THREE)
+@pytest.mark.parametrize("key", ADAPTER_KEYS)
 def test_the_setup_loop_provisions_every_enabled_adapter(key):
     system = _ProvisionSystem(on=key, present=True)
 
@@ -381,7 +395,7 @@ def test_the_setup_loop_provisions_every_enabled_adapter(key):
     assert system.compiled == []
 
 
-@pytest.mark.parametrize("key", THREE)
+@pytest.mark.parametrize("key", ADAPTER_KEYS)
 def test_the_setup_loop_skips_a_build_requested_for_a_disabled_adapter(key, caplog):
     import logging
 
@@ -395,10 +409,14 @@ def test_the_setup_loop_skips_a_build_requested_for_a_disabled_adapter(key, capl
     skip_lines = [
         record.getMessage() for record in caplog.records if "the analysis does not list the" in record.getMessage()
     ]
-    assert len(skip_lines) == 1, f"a skip reason was logged for an arm nobody requested: {skip_lines}"
-    assert registry.descriptor(key).label in skip_lines[0], (
-        f"the skip reason does not name the requested arm {key}: {skip_lines[0]}"
-    )
+    # One flag requests every adapter that declares it (DR-8), so each sharer of the flag logs its own skip line.
+    sharers = [sharer for sharer, flag in COMPILE_FLAGS.items() if flag == COMPILE_FLAGS[key]]
+    assert len(skip_lines) == len(sharers), f"a skip reason was logged for an arm nobody requested: {skip_lines}"
+    for sharer in sharers:
+        skipped = f"Skipping the {registry.descriptor(sharer).label} build:"
+        assert sum(skipped in line for line in skip_lines) == 1, (
+            f"the skip reason does not name the requested arm {sharer}: {skip_lines}"
+        )
     # The base logged the skip reason only for a REQUESTED build on a switched-off arm; an arm
     # nobody asked to build logs the "Not compiling" notice and no skip reason (F8).
     caplog.clear()
@@ -422,6 +440,6 @@ def test_the_setup_loop_fails_closed_on_an_absent_build(caplog):
 
 def test_the_tier_message_resolves_a_key_and_its_family_to_one_arm():
     """Both spellings name one arm, so the rendered remedy is byte-identical."""
-    for key in THREE:
+    for key in ADAPTER_KEYS:
         family = registry.family_for(key)
         assert sw._compile_tier_message(key, refused=True) == sw._compile_tier_message(family, refused=True)

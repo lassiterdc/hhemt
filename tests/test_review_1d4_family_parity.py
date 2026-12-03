@@ -44,6 +44,7 @@ _ATTR_FAMILY = {
     "output_tritonswmm_": ("tritonswmm", "tritonswmm"),
     "output_swmm_only_": ("swmm_only", "swmm"),
     "output_triton_only_": ("triton_only", "triton"),
+    "output_tritonloose_": ("triton_loose", "tritonloose"),
 }
 
 
@@ -155,7 +156,7 @@ def test_every_series_mode_names_one_family_one_kind_and_one_clearing_record_con
         cleared, pending = fields[mode]
         assert cleared == f"consolidated_{kind}_timeseries_cleared", (mode, cleared)
         assert pending == f"consolidated_{kind}_timeseries_clearing_pending", (mode, pending)
-    assert families_seen == {"tritonswmm", "swmm_only", "triton_only"}
+    assert families_seen == {"tritonswmm", "swmm_only", "triton_only", "triton_loose"}
 
 
 def test_every_series_store_of_the_scenario_paths_has_a_consolidation_mode():
@@ -184,6 +185,7 @@ def test_every_series_store_of_the_scenario_paths_has_a_consolidation_mode():
     assert {n for n in domain if "performance" in n} == {
         "output_tritonswmm_performance_timeseries",
         "output_triton_only_performance_timeseries",
+        "output_tritonloose_performance_timeseries",
     }, "control: the performance stores are in the derived domain"
     assert domain == set(_post_processing()._TIMESERIES_MODE_CONFIG.values())
 

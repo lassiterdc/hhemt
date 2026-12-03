@@ -77,14 +77,15 @@ def test_template_has_no_unmapped_placeholder_today(tmp_path):
 def test_both_mapping_dicts_cover_every_template_placeholder():
     """R3's hazard, guarded for any FUTURE placeholder rather than only for today's set.
 
-    One template is consumed by BOTH `_generate_TRITON_SWMM_cfg` and `_generate_TRITON_cfg`.
+    One template is consumed by BOTH `_generate_TRITON_SWMM_cfg` and `_write_surface_triton_cfg`.
     A placeholder added for one mapping is emitted into the OTHER cfg as the literal `${...}`,
     silently, because `safe_substitute` does not raise on an unmapped key. This is the static
     half of that guard: every placeholder is a key of BOTH dicts.
     """
     tree = ast.parse(_SCENARIO_SRC.read_text(encoding="utf-8"))
     cls = next(n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == "TRITONSWMM_scenario")
-    wanted = {"_generate_TRITON_SWMM_cfg", "_generate_TRITON_cfg"}
+    # The TRITON-only mapping lives in the one writer every TRITON-only adapter shares (DR-6), not in its caller.
+    wanted = {"_generate_TRITON_SWMM_cfg", "_write_surface_triton_cfg"}
     found: dict[str, set[str]] = {}
     for fn in cls.body:
         if not isinstance(fn, ast.FunctionDef) or fn.name not in wanted:

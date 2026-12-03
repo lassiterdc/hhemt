@@ -1077,6 +1077,9 @@ def test_the_standalone_model_is_unit_checked_at_preparation_before_hydrology_ru
     from hhemt.exceptions import ProcessingError
 
     scen, calls = _scenario_for_preparation(tmp_path, full_options)
+    # The hydrology model runs only for an adapter that consumes the hydrology source (DR-3), and the standalone SWMM
+    # adapter accepts no surface products; list one beside it, so the unit check still precedes a hydrology run.
+    scen._system.enabled_adapter_keys = ("swmm", "triton")
     if refused:
         with pytest.raises(ProcessingError, match="full.inp"):
             scen.prepare_scenario()

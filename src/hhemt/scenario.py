@@ -1676,11 +1676,11 @@ class TRITONSWMM_scenario:
     def _swmm_inp_for_sim_duration(self) -> Path:
         """The `.inp` to read `[OPTIONS]` START/END from when computing SIM_DUR_S.
 
-        `hydro.inp` is written ONLY inside the `toggle_use_swmm_for_hydrology`
-        block of `prepare_scenario`, but both TRITON cfg generators read it
-        unconditionally -- so a hydrology-off scenario died at `swmmio.Model`
-        with a bare FileNotFoundError, one line after that same gate correctly
-        skipped the hydrograph build.
+        `hydro.inp` is written ONLY by the SWMM hydrology runoff source, which runs only when
+        `toggle_use_swmm_for_hydrology` is on AND an enabled adapter names it (`runoff.runoff_sources_for`, DR-3).
+        Both TRITON cfg generators and the forcing-window check read a window, so a scenario in which no hydrology
+        run happens -- the toggle off, or an analysis whose adapters name only another source (a loose-only or
+        swmm-only analysis) -- died at `swmmio.Model` with a bare FileNotFoundError on a file that was never written.
 
         The fallback is the SAME NUMBER, not a substitute for it. Every
         per-scenario `.inp` is filled by `swmm_utils._swmm_fill_values`,
@@ -1692,7 +1692,7 @@ class TRITONSWMM_scenario:
         conditional in `_generate_TRITON_cfg` is the second declaration that
         drifts, which is the defect `model_logfile_for` exists to prevent.
         """
-        if self._system.cfg_system.toggle_use_swmm_for_hydrology:
+        if any(isinstance(source, runoff.SWMMHydrologyRunoff) for source in runoff.runoff_sources_for(self)):
             return Path(self.scen_paths.swmm_hydro_inp)
         return Path(self.scen_paths.swmm_hydraulics_inp)
 
@@ -1932,6 +1932,41 @@ class TRITONSWMM_scenario:
         if self.scen_paths.triton_cfg is None:
             return  # Path not configured
 
+        written = self._write_surface_triton_cfg(
+            "triton",
+            cfg_attr="triton_cfg",
+            hyg_timeseries_attr="hyg_timeseries",
+            hyg_locs_attr="hyg_locs",
+            case_suffix="_triton_only",
+            n_sources=self._n_hydrograph_sources(),
+        )
+        if written:
+            self.log.triton_cfg_created.set(True)
+        return
+
+    def _write_surface_triton_cfg(
+        self,
+        key: str,
+        *,
+        cfg_attr: str,
+        hyg_timeseries_attr: str,
+        hyg_locs_attr: str,
+        case_suffix: str,
+        n_sources: int,
+    ) -> bool:
+        """Write the TRITON-only cfg of adapter ``key`` (DR-6), and return whether one was written.
+
+        The TRITON-only cfg of every adapter that runs the TRITON-only binary on the surface products. The caller
+        passes what differs between them as arguments: the three ``ScenarioPaths`` attribute NAMES (the cfg, the
+        hydrograph series and the hydrograph locations), the case-description suffix and the source count. The DEM is
+        ``triton_dem_path`` for ``key``, so a footprint treatment the analysis configures reaches the cfg through the
+        adapter-owned DEM, and the output folder is the descriptor's ``output_dir``. Every read of the cfg path goes
+        through ``getattr(self.scen_paths, cfg_attr)``, so an analysis that does not list the adapter (cfg ``None``)
+        reads no other adapter's field. Returns False, writing nothing, when that path is ``None``.
+        """
+        cfg_path = getattr(self.scen_paths, cfg_attr)
+        if cfg_path is None:
+            return False  # Path not configured
         use_constant_mannings = self._system.cfg_system.toggle_use_constant_mannings
         dem_processed = self._system.sys_paths.dem_processed
         TRITON_raw_output_type = self._analysis.cfg_analysis.TRITON_raw_output_type
@@ -1960,7 +1995,7 @@ class TRITONSWMM_scenario:
         df_extbc_loc = pd.read_csv(self.scen_paths.extbc_loc)
         num_ext_bc = len(df_extbc_loc)
 
-        num_srcs = self._n_hydrograph_sources()
+        num_srcs = n_sources
 
         sim_id_str = self.sim_id_str
 
@@ -1970,20 +2005,20 @@ class TRITONSWMM_scenario:
             self._system.cfg_system,
             self._analysis.cfg_analysis,
             dem_path=dem_processed,
-            observation_file=self.scen_paths.triton_cfg.parent / OBSERVATION_FILE_NAME,
+            observation_file=cfg_path.parent / OBSERVATION_FILE_NAME,
         )
 
         # TRITON-only mapping - SWMM is commented out
         mapping = dict(
-            CASE_DESC=f"{sim_id_str}_triton_only",
-            DEM=triton_dem_path(self._system, self._analysis, "triton"),
+            CASE_DESC=f"{sim_id_str}{case_suffix}",
+            DEM=triton_dem_path(self._system, self._analysis, key),
             SWMM="#DISABLED_FOR_TRITON_ONLY",  # Will be commented out in post-processing
             MH_DIAM=0,  # Not used in TRITON-only
             MH_LOSS=0,  # Not used in TRITON-only
             NUM_SOURCES=num_srcs,
             OUT_FORMAT=TRITON_raw_output_type.upper(),
-            HYDROGRAPH=self.scen_paths.hyg_timeseries,
-            HYDO_SRC_LOC=self.scen_paths.hyg_locs,
+            HYDROGRAPH=getattr(self.scen_paths, hyg_timeseries_attr),
+            HYDO_SRC_LOC=getattr(self.scen_paths, hyg_locs_attr),
             MANNINGS=mannings_processed,
             CONST_MAN_TOGGLE=const_man_toggle,
             MAN_FILE_TOGGLE=man_file_toggle,
@@ -2005,16 +2040,14 @@ class TRITONSWMM_scenario:
         )
 
         # Render the cfg (inp_filename commented out for TRITON-only), then add output_folder
-        self.scen_paths.triton_cfg.parent.mkdir(parents=True, exist_ok=True)
+        cfg_path.parent.mkdir(parents=True, exist_ok=True)
         cfg_content = render_triton_cfg(mapping, coupled=False)
 
-        # hhemt owns the TRITON-only output folder.
-        cfg_content, _removed_folders = set_hhemt_output_folder(cfg_content, "out_triton")
+        # hhemt owns the TRITON-only output folder, named by the adapter's descriptor.
+        cfg_content, _removed_folders = set_hhemt_output_folder(cfg_content, registry.descriptor(key).output_dir)
 
-        self.scen_paths.triton_cfg.write_text(cfg_content)
-
-        self.log.triton_cfg_created.set(True)
-        return
+        cfg_path.write_text(cfg_content)
+        return True
 
     def _copy_tritonswmm_build_folder_to_sim(self):
         """
@@ -2075,10 +2108,21 @@ class TRITONSWMM_scenario:
 
     def _copy_triton_only_build_folder_to_sim(self):
         """Symlink TRITON-only build folder to scenario directory when enabled."""
-        if not model_enabled(self._system, "triton"):
+        from hhemt.system import build_needed
+
+        if not build_needed(self._system, "compilation_triton_only_successful"):
             return
 
-        if self.scen_paths.sim_triton_executable is None:
+        # Every adapter that runs the TRITON-only binary links the one build (DR-8).
+        executables = [
+            executable
+            for executable in (
+                self.scen_paths.sim_triton_executable,
+                self.scen_paths.sim_tritonloose_executable,
+            )
+            if executable is not None
+        ]
+        if not executables:
             return
 
         if self.backend == "cpu":
@@ -2110,12 +2154,12 @@ class TRITONSWMM_scenario:
                 return_code=1,
             )
 
-        target_build_fpath = self.scen_paths.sim_triton_executable.parent
-        self._create_strict_dir_symlink(
-            source_dir=src_build_fpath,
-            target_link=target_build_fpath,
-            label="TRITON-only build",
-        )
+        for target_build_fpath in (executable.parent for executable in executables):
+            self._create_strict_dir_symlink(
+                source_dir=src_build_fpath,
+                target_link=target_build_fpath,
+                label="TRITON-only build",
+            )
 
     def _create_strict_dir_symlink(self, source_dir, target_link, label: str) -> None:
         """
@@ -2327,21 +2371,22 @@ class TRITONSWMM_scenario:
         # those are is their descriptor's declared scenario inputs, not a list here.
         self._write_adapter_inputs(after_runoff=False)
 
-        # DR-6's runoff stage, behind the one runoff-source interface: it writes the runoff
-        # model, runs it and (below, after the boundary conditions the base wrote in between)
-        # writes the hydrographs every adapter reads at the neutral ScenarioPaths fields. No
-        # implementation is named here, which is what lets a different runoff source drive a
-        # 2D run without editing this module or any adapter (TO-17).
+        # DR-6's runoff stage, behind the one runoff-source interface: for each source the enabled
+        # adapters name (DR-3) it writes the runoff model, runs it and (below, after the boundary
+        # conditions the base wrote in between) writes the hydrographs the adapters read at their
+        # ScenarioPaths fields. No implementation is named here, which is what lets a different
+        # runoff source drive a 2D run without editing this module or any adapter (TO-17).
         runoff.prepare_runoff(self, rerun_if_exists=rerun_swmm_hydro_if_outputs_exist)
 
         # Create TRITON inputs
         self._input_generator.create_external_boundary_condition_files()
         # The runoff stage's last step, at the base's site: the hydrographs the TRITON cfgs
-        # read. It stays gated on the stage's own source, and for the base's reason -- with
-        # `toggle_use_swmm_for_hydrology=False` (a SUPPORTED config) there are no hydrographs
-        # AND no rebuild source, so hydrograph_outputs_gate would raise ProcessingError and
-        # preparation could never complete; the gate cannot succeed in any configuration in
-        # which it was reached. `runoff_source_for` is that gate, once.
+        # read, one pair per runoff source the enabled adapters name (DR-3). Each source stays
+        # gated on its own condition, and for the base's reason -- with
+        # `toggle_use_swmm_for_hydrology=False` (a SUPPORTED config) there are no hydrology
+        # hydrographs AND no rebuild source, so hydrograph_outputs_gate would raise ProcessingError
+        # and preparation could never complete; the gate cannot succeed in any configuration in
+        # which it was reached. `runoff_sources_for` holds that gate, once.
         runoff.write_runoff_hydrographs(self)
         # DR-6's runner loop, second phase: the shared inputs are written, the runoff stage
         # has produced the hydrographs, and each remaining enabled adapter writes the inputs
@@ -2456,6 +2501,8 @@ class TRITONSWMM_scenario:
         if self._analysis.cfg_analysis.execution_environment == "container":
             return
 
+        from hhemt.system import build_needed
+
         # Validate backend is available. The compilation marker depends on
         # which model the system runs — TRITON-only mode compiles into
         # build_triton_cpu/ (no swmm5 target) and must not be gated on the
@@ -2464,7 +2511,7 @@ class TRITONSWMM_scenario:
         if (
             model_enabled(self._system, "swmm")
             and not model_enabled(self._system, "tritonswmm")
-            and not model_enabled(self._system, "triton")
+            and not build_needed(self._system, "compilation_triton_only_successful")
         ):
             self._verify_swmm_only_build()
             return
@@ -2611,7 +2658,9 @@ class TRITONSWMM_scenario:
             self._copy_tritonswmm_build_folder_to_sim()
 
         # TRITON-only: Check the listing and compilation status
-        if model_enabled(self._system, "triton"):
+        from hhemt.system import build_needed
+
+        if build_needed(self._system, "compilation_triton_only_successful"):
             if not (
                 # PROPERTY, not the log field. The log field is the __init__-time
                 # snapshot written by _sync_compilation_status_on_init
@@ -2628,9 +2677,9 @@ class TRITONSWMM_scenario:
                 or self._system.compilation_triton_only_gpu_successful
             ):
                 raise RuntimeError(
-                    "triton is listed by the analysis but TRITON-only was not successfully compiled. "
-                    "Either compile TRITON-only (system.compile_TRITON_only()) or drop triton from "
-                    "adapter_keys in the analysis config."
+                    "A TRITON-only adapter is listed by the analysis but TRITON-only was not successfully "
+                    "compiled. Either compile TRITON-only (system.compile_TRITON_only()) or drop the adapter "
+                    "from adapter_keys in the analysis config."
                 )
             self._copy_triton_only_build_folder_to_sim()
 

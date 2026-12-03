@@ -228,6 +228,11 @@ class TritonAdapter:
     #: internal to the adapter's own pick, not a read the core makes, so it stays a class fact.
     EXCHANGE_REPLAY_AWARE = False
 
+    #: The ``ScenarioPaths`` fields ``compose_launch`` and ``host_executable`` read, so a sibling adapter that
+    #: runs the same TRITON-only binary on its own cfg subclasses this adapter and sets them (G5 Q2).
+    CFG_FIELD = "triton_cfg"
+    EXECUTABLE_FIELD = "sim_triton_executable"
+
     def declare(self) -> base.Descriptor:
         """DR-4's values for ``triton``."""
         return base.Descriptor(
@@ -283,7 +288,7 @@ class TritonAdapter:
         stand-ins that carry only the compile surface.
         """
         requested = getattr(system, "requested_builds", frozenset())
-        if KEY in requested:
+        if self.declare().key in requested:
             system.compile_TRITON_only(
                 recompile_if_already_done_successfully=getattr(system, "recompile_if_already_done", False),
                 verbose=True,
@@ -311,7 +316,7 @@ class TritonAdapter:
 
     def host_executable(self, run) -> Path | None:
         """The TRITON-only binary this run launches, before any container closure."""
-        return getattr(run._scenario.scen_paths, "sim_triton_executable", None)
+        return getattr(run._scenario.scen_paths, self.EXECUTABLE_FIELD, None)
 
     def output_dir(self, run) -> Path | None:
         """This adapter's per-scenario output directory, from the descriptor's name."""
@@ -368,7 +373,7 @@ class TritonAdapter:
         )
 
         key = self.declare().key
-        cfg = getattr(run._scenario.scen_paths, "triton_cfg", None)
+        cfg = getattr(run._scenario.scen_paths, self.CFG_FIELD, None)
         sim_start_reporting_tstep = 0
         # THE CONTAINER CLOSURE RUNS FIRST, exactly where the base computed it: before the
         # forced-rerun prune, before the resume pick and before this adapter writes any cfg
@@ -378,7 +383,7 @@ class TritonAdapter:
         if executable is None:
             executable = container_executable(
                 run,
-                getattr(run._scenario.scen_paths, "sim_triton_executable", None),
+                getattr(run._scenario.scen_paths, self.EXECUTABLE_FIELD, None),
                 in_sif_key=key,
                 in_sif_default=self.declare().in_sif_executable,
                 output_dir=self.output_dir(run),
@@ -427,11 +432,12 @@ class TritonAdapter:
 
     def judge_completion(self, run):
         """Read this run's files and report whether the TRITON-only run completed."""
+        key = self.declare().key
         return judge_completion_verdict(
             run,
-            KEY,
+            key,
             marker_succeeded=lambda text: "Simulation ends" in text,
-            terminal=lambda r: r._coupled_swmm_report_finalized(KEY),
+            terminal=lambda r: r._coupled_swmm_report_finalized(key),
         )
 
     def consolidate(self, scenario) -> None:
@@ -445,9 +451,10 @@ class TritonAdapter:
         """
         from hhemt.process_simulation import TRITONSWMM_sim_post_processing
 
-        TRITONSWMM_sim_post_processing(scenario.run, model_log=scenario.get_log(KEY)).write_summary_outputs(
+        key = self.declare().key
+        TRITONSWMM_sim_post_processing(scenario.run, model_log=scenario.get_log(key)).write_summary_outputs(
             which=WHICH,
-            model_type=KEY,
+            model_type=key,
             verbose=True,
         )
 

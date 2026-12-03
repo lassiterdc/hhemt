@@ -322,7 +322,7 @@ def _provision(system, args) -> int:
     system.recompile_if_already_done = args.recompile_if_already_done
     for key in _provision_order(enabled):
         label = registry.descriptor(key).label
-        building = key in requested
+        building = key in system.requested_builds
         try:
             registry.get(key).provision(system)
         except Exception as e:
@@ -342,6 +342,16 @@ def _provision(system, args) -> int:
                 logger.error(f"Failed to provision {label}: {e}")
             logger.error(traceback.format_exc())
             return 1
+        if building:
+            # Adapters that name the same compilation_success_attr share one build (DR-8): the build this key's
+            # provision just produced serves them, so their provision only asserts the tier.
+            built_attr = registry.descriptor(key).compilation_success_attr
+            if built_attr is not None:
+                system.requested_builds = frozenset(
+                    other
+                    for other in system.requested_builds
+                    if registry.descriptor(other).compilation_success_attr != built_attr
+                )
         logger.info(f"{label}: build present")
     return 0
 
@@ -395,10 +405,13 @@ def main() -> int:
     # the adapters' own declarations so this module spells no solver's name (DR-3). A
     # generated Snakefile emits NONE of them: the setup rule asserts the tier (D84), and
     # these flags exist for a caller invoking this script by hand.
+    # Adapters that share one build declare the same flag, which argparse refuses to register twice (DR-8).
+    _flags_added: set[str] = set()
     for _key in registry.ADAPTER_MODULES:
         _flag = _compile_flag(_key)
-        if _flag is None:
+        if _flag is None or _flag in _flags_added:
             continue
+        _flags_added.add(_flag)
         parser.add_argument(
             _flag, action="store_true", default=False, help=f"Compile {registry.descriptor(_key).label}"
         )

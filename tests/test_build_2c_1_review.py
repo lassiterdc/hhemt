@@ -129,8 +129,12 @@ def test_domain_tables_equal_the_bases_literals_in_value_and_order():
         ("triton_gridded", "tritonswmm"): drop,
         ("triton_gridded", "triton_only"): drop,
     }
-    assert list(ts.DOMAIN.items()) == list(expected_domain.items())
-    assert list(ts._DEFAULT_EXCLUDED.items()) == list(expected_excluded.items())
+    # The loose TRITON family (DR-9) follows the base families in registration order; the base rows keep their
+    # value-and-order check above it.
+    loose_domain = {("triton_gridded", "triton_loose"): gridded}
+    loose_excluded = {("triton_gridded", "triton_loose"): drop}
+    assert list(ts.DOMAIN.items()) == [*expected_domain.items(), *loose_domain.items()]
+    assert list(ts._DEFAULT_EXCLUDED.items()) == [*expected_excluded.items(), *loose_excluded.items()]
 
 
 def test_a_registered_family_is_accepted_by_resolve_keep_and_the_fingerprint(swmm_family_double):  # noqa: F811

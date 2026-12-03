@@ -1473,6 +1473,12 @@ def _coupled_overrides(
     return out
 
 
+# The loose TRITON family (``triton_loose``, DR-9) writes the same performance artifacts as ``triton_only``, so each of
+# its CF modes is the ``triton_only`` entry of the same suffix: one source for both families' rows.
+for _suffix in ("performance", "performance_by_rank", "performance_tseries"):
+    _CF_VARIABLE_OVERRIDES_BY_MODE[f"triton_loose_{_suffix}"] = _CF_VARIABLE_OVERRIDES_BY_MODE[f"triton_only_{_suffix}"]
+
+
 _CF_VARIABLE_OVERRIDES_BY_MODE["tritonswmm_swmm_node"] = {
     **_CF_VARIABLE_OVERRIDES_BY_MODE.get("tritonswmm_swmm_node", {}),
     **_coupled_overrides(_CF_VARIABLE_MAP, _COUPLED_MEANING_NODE),
@@ -2730,7 +2736,9 @@ _PERF_QUANTITY_PROVENANCE: dict[str, dict[str, str]] = {
 #: mode-blind resolution below AMBIGUOUS: the same thirteen names would carry two
 #: conflicting operations with nothing in the call to choose between them. A tseries
 #: overlay is therefore not a free addition; it requires revisiting the mode-blind arm.
-_PERF_SUMMARY_PROVENANCE_MODES: frozenset[str] = frozenset({"tritonswmm_performance", "triton_only_performance"})
+_PERF_SUMMARY_PROVENANCE_MODES: frozenset[str] = frozenset(
+    {"tritonswmm_performance", "triton_only_performance", "triton_loose_performance"}
+)
 
 #: Mode-scoped descriptor overlay. DERIVED over the mode set, so the thirteen descriptors
 #: have exactly one source and a new performance mode is one entry in the set above.

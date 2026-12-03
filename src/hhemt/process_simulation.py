@@ -1136,12 +1136,31 @@ class TRITONSWMM_sim_post_processing:
         comp_level: int = 5,
         verbose: bool = True,
     ):
+        self._export_triton_surface_performance_tseries("triton", comp_level=comp_level, verbose=verbose)
+
+    def _export_TRITON_loose_performance_tseries(
+        self,
+        comp_level: int = 5,
+        verbose: bool = True,
+    ):
+        self._export_triton_surface_performance_tseries("tritonloose", comp_level=comp_level, verbose=verbose)
+
+    def _export_triton_surface_performance_tseries(
+        self,
+        key: str,
+        *,
+        comp_level: int = 5,
+        verbose: bool = True,
+    ):
+        """The per-rank performance series of a surface-only TRITON adapter ``key``, named by its record (DR-6)."""
+        family = _triton_family.family_for(key)
         fname_out = self._validate_path(
-            self.scen_paths.output_triton_only_performance_timeseries,
-            "output_triton_only_performance_timeseries",
+            getattr(self.scen_paths, family.performance_attr),
+            family.performance_attr,
         )
-        # Get performance directory for TRITON-only model
-        perf_dir = self.scen_paths.out_triton / "performance" if self.scen_paths.out_triton else None
+        # Get performance directory for the TRITON-only model
+        raw_out_dir = getattr(self.scen_paths, family.raw_out_dir_attr)
+        perf_dir = raw_out_dir / "performance" if raw_out_dir else None
         self._export_performance_tseries(
             fname_out=fname_out,
             performance_dir=perf_dir,
@@ -1149,7 +1168,7 @@ class TRITONSWMM_sim_post_processing:
             verbose=verbose,
             log_field=self.log.performance_timeseries_written,
             # `_tseries`-SUFFIXED -- see the coupled sibling above for why.
-            mode="triton_only_performance_tseries",
+            mode=f"{family.mode}_performance_tseries",
         )
         return
 
@@ -1246,6 +1265,14 @@ class TRITONSWMM_sim_post_processing:
     def TRITON_only_performance_summary(self):
         return self._open(self.scen_paths.output_triton_only_performance_summary)
 
+    @property
+    def TRITON_loose_performance_tseries(self):
+        return self._open(self.scen_paths.output_tritonloose_performance_timeseries)
+
+    @property
+    def TRITON_loose_performance_summary(self):
+        return self._open(self.scen_paths.output_tritonloose_performance_summary)
+
     def _export_TRITONSWMM_performance_summary(
         self,
         compression_level: int = 5,
@@ -1271,17 +1298,37 @@ class TRITONSWMM_sim_post_processing:
         compression_level: int = 5,
         verbose: bool = True,
     ):
+        self._export_triton_surface_performance_summary("triton", compression_level=compression_level, verbose=verbose)
+
+    def _export_TRITON_loose_performance_summary(
+        self,
+        compression_level: int = 5,
+        verbose: bool = True,
+    ):
+        self._export_triton_surface_performance_summary(
+            "tritonloose", compression_level=compression_level, verbose=verbose
+        )
+
+    def _export_triton_surface_performance_summary(
+        self,
+        key: str,
+        *,
+        compression_level: int = 5,
+        verbose: bool = True,
+    ):
+        """The per-scenario performance summary of a surface-only TRITON adapter ``key`` (DR-6)."""
+        family = _triton_family.family_for(key)
         fname_out = self._validate_path(
-            self.scen_paths.output_triton_only_performance_summary,
-            "output_triton_only_performance_summary",
+            getattr(self.scen_paths, family.performance_summary_attr),
+            family.performance_summary_attr,
         )
         self._export_performance_summary(
-            ds=self.TRITON_only_performance_tseries,
+            ds=self._open(getattr(self.scen_paths, family.performance_attr)),
             fname_out=fname_out,
             compression_level=compression_level,
             verbose=verbose,
             log_field=self.log.performance_summary_written,
-            mode="triton_only_performance",
+            mode=f"{family.mode}_performance",
             verify_present=True,
         )
         return
@@ -1681,7 +1728,6 @@ class TRITONSWMM_sim_post_processing:
             self._clear_raw_outputs("tritonswmm")
         return
 
-    @_deferred_log_writes
     def _export_TRITON_only_outputs(
         self,
         *,
@@ -1690,10 +1736,37 @@ class TRITONSWMM_sim_post_processing:
         comp_level: int = 5,
     ):
         """Process TRITON-only model outputs (no SWMM coupling)."""
+        self._export_triton_surface_outputs(
+            "triton", override_clear_raw=override_clear_raw, verbose=verbose, comp_level=comp_level
+        )
+
+    def _export_TRITON_loose_outputs(
+        self,
+        *,
+        override_clear_raw: ClearRawValue | None = None,
+        verbose: bool = False,
+        comp_level: int = 5,
+    ):
+        """Process the loose TRITON model's outputs: the TRITON-only reader over the ``tritonloose`` family record."""
+        self._export_triton_surface_outputs(
+            "tritonloose", override_clear_raw=override_clear_raw, verbose=verbose, comp_level=comp_level
+        )
+
+    @_deferred_log_writes
+    def _export_triton_surface_outputs(
+        self,
+        key: str,
+        *,
+        override_clear_raw: ClearRawValue | None = None,
+        verbose: bool = False,
+        comp_level: int = 5,
+    ):
+        """Process the outputs of a surface-only TRITON adapter ``key``, named by its ``TritonFamily`` record (DR-6)."""
+        family = _triton_family.family_for(key)
         resolved_clear_raw = self._resolve_clear_raw(override_clear_raw)
         fname_out = self._validate_path(
-            self.scen_paths.output_triton_only_timeseries,
-            "output_triton_only_timeseries",
+            getattr(self.scen_paths, family.series_attr),
+            family.series_attr,
         )
 
         # A cleared store has had its `.done` flag and its `.chapters` removed with it, so the chapter writer's own
@@ -1713,16 +1786,19 @@ class TRITONSWMM_sim_post_processing:
             if self.log.TRITON_timeseries_written is not None:
                 self.log.TRITON_timeseries_written.set(True)
             # The observation series join the store BEFORE the raw reclaim below removes their text files.
-            self._export_observation_series("triton", fname_out)
-            if self._should_clear_raw_for_model(resolved_clear_raw, "triton"):
-                self._clear_raw_outputs("triton")
+            self._export_observation_series(key, fname_out)
+            if self._should_clear_raw_for_model(resolved_clear_raw, key):
+                self._clear_raw_outputs(key)
             return
 
         raw_out_type = self._analysis.cfg_analysis.TRITON_raw_output_type
-        out_triton = self._scenario.scen_paths.out_triton
-        if out_triton is None:
-            raise FileNotFoundError("out_triton path is None. Ensure TRITON-only model is enabled in system config.")
-        fldr_out_triton = out_triton / raw_out_type
+        raw_out_dir = getattr(self._scenario.scen_paths, family.raw_out_dir_attr)
+        if raw_out_dir is None:
+            raise FileNotFoundError(
+                f"{family.raw_out_dir_attr} path is None. "
+                f"Ensure {family.summary_note} model is enabled in system config."
+            )
+        fldr_out_triton = raw_out_dir / raw_out_type
 
         reporting_interval = self._analysis.cfg_analysis.TRITON_reporting_timestep_s
         rds_dem = self._system.processed_dem_rds
@@ -1731,20 +1807,23 @@ class TRITONSWMM_sim_post_processing:
 
         # Get output files
         df_outputs = triton_raw_frame_or_raise(
-            fldr_out_triton, reporting_interval, model_label="the TRITON-only model", fname_out=fname_out
+            fldr_out_triton,
+            reporting_interval,
+            model_label=f"the {family.summary_note} model",
+            fname_out=fname_out,
         )
 
         self._streaming_chunked_zarr_write(
             df_outputs,
             rds_dem,
             fname_out,
-            model_type="triton",
+            model_type=key,
             raw_out_type=raw_out_type,
             comp_level=comp_level,
             verbose=verbose,
             override_clear_raw=override_clear_raw,
         )
-        self._export_observation_series("triton", fname_out)
+        self._export_observation_series(key, fname_out)
 
         # Consolidated metadata belongs to a zarr STORE. Under nc the writer published a
         # NetCDF file at fname_out, and zarr.consolidate_metadata would raise on it.
@@ -1763,8 +1842,8 @@ class TRITONSWMM_sim_post_processing:
         if self.log.TRITON_timeseries_written is not None:
             self.log.TRITON_timeseries_written.set(True)
 
-        if self._should_clear_raw_for_model(resolved_clear_raw, "triton"):
-            self._clear_raw_outputs("triton")
+        if self._should_clear_raw_for_model(resolved_clear_raw, key):
+            self._clear_raw_outputs(key)
         return
 
     def _export_TRITON_outputs(

@@ -155,6 +155,7 @@ DEFAULT_EXCLUDE_PATTERNS = [
     "out_triton",
     "out_tritonswmm",
     "out_swmm",
+    "out_tritonloose",
 ]
 
 

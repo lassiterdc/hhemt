@@ -72,6 +72,31 @@ BASE_PATHS: dict[str, Path] = {
     "output_swmm_only_system_time_series": SIM / "processed" / f"SWMM_only_system_tseries.{OUT_TYPE}",
 }
 
+#: The twelve fields of the ``tritonloose`` model (DR-5), spelled as ``src/hhemt/paths.py`` declares them: each
+#: defaults to ``None``. The base had no such model, and no ``tritonloose`` adapter is registered among the three
+#: keys this file builds, so every one stays ``None`` here; they are a separate table so that ``BASE_PATHS`` keeps
+#: holding only what the base spelled.
+LOOSE_FIELDS: frozenset[str] = frozenset(
+    {
+        "out_tritonloose",
+        "tritonloose_cfg",
+        "sim_tritonloose_executable",
+        "output_tritonloose_timeseries",
+        "output_tritonloose_summary",
+        "output_tritonloose_performance_timeseries",
+        "output_tritonloose_performance_summary",
+        "swmm_loose_inp",
+        "swmm_loose_rpt_file",
+        "swmm_loose_out_file",
+        "hyg_loose_timeseries",
+        "hyg_loose_locs",
+    }
+)
+
+#: Every ``ScenarioPaths`` field as the builder spells it for the three base models: the base's spellings, and
+#: ``None`` for each ``tritonloose`` field.
+EXPECTED_PATHS: dict[str, Path | None] = {**BASE_PATHS, **dict.fromkeys(LOOSE_FIELDS)}
+
 #: The fields ``scenario.py`` still spells itself: every path that is not a model's own.
 NEUTRAL_FIELDS: frozenset[str] = frozenset(
     {
@@ -161,12 +186,12 @@ class _AnalysisStub:
 
 def test_the_table_covers_every_scenario_paths_field():
     """A field added to ScenarioPaths without a decision here must fail this file."""
-    assert set(BASE_PATHS) == {f.name for f in dataclasses.fields(ScenarioPaths)}
+    assert set(EXPECTED_PATHS) == {f.name for f in dataclasses.fields(ScenarioPaths)}
 
 
 def test_every_scenario_path_is_spelled_as_at_the_base():
     paths, _directories = _build()
-    assert paths.as_dict() == BASE_PATHS
+    assert paths.as_dict() == EXPECTED_PATHS
 
 
 def test_the_builder_creates_the_three_adapter_output_directories():
@@ -303,7 +328,7 @@ def test_a_test_double_that_declares_no_paths_changes_nothing():
 
     assert double_adapter.DOUBLE_KEY in registry.keys()
     paths, directories = _build()
-    assert paths.as_dict() == BASE_PATHS
+    assert paths.as_dict() == EXPECTED_PATHS
     assert directories == (SIM / "out_triton", SIM / "out_tritonswmm", SIM / "out_swmm")
 
 

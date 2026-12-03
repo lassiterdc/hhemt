@@ -37,6 +37,7 @@ _MODEL_TIERS: tuple[tuple[str, str], ...] = (
     ("TRITON", "triton_only/triton"),
     ("TRITON-SWMM", "tritonswmm/triton"),
     ("SWMM", "swmm_only"),
+    ("TRITON (loose)", "triton_loose/triton"),
 )
 
 

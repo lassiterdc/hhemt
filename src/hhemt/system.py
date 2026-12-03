@@ -61,6 +61,23 @@ def _refuse_compile_in_undeclared_test_venue(entry_point: str) -> None:
         )
 
 
+def build_needed(system: object, compilation_success_attr: str) -> bool:
+    """Whether an enabled adapter's build is the one ``compilation_success_attr`` records (DR-8).
+
+    Adapters that run one binary declare the same ``compilation_success_attr`` and share its build, so a build
+    gate asks this question and names no adapter key. A module-level function, like ``model_enabled``, so a
+    stand-in ``system`` that carries only ``enabled_adapter_keys`` answers it. The registry is read through a
+    function-local import because the adapters' own import graph reaches this module.
+    """
+    from hhemt.adapters import registry
+
+    return any(
+        registry.descriptor(key).compilation_success_attr == compilation_success_attr
+        for key in registry.keys()
+        if model_enabled(system, key)
+    )
+
+
 #: Pinned-fix shas MOVED to `model_defects.REGISTRY`, which is now the single place a
 #: fix commit is named. Both constants that lived here were duplicated (the coupled-resume
 #: one was mirrored in analysis_validation.py with an in-code note about the duplication),
@@ -1575,7 +1592,7 @@ class TRITONSWMM_system:
         """
         # TODO - if TRITON-SWMM is enabled, re-downloading should only be allowed to occur
         # once. Otherwise, previous compilations could be overwritten.
-        if not model_enabled(self, "triton"):
+        if not build_needed(self, "compilation_triton_only_successful"):
             if verbose:
                 print("[TRITON-only] Skipped (this system does not run the model)", flush=True)
             return
@@ -2341,7 +2358,7 @@ class TRITONSWMM_system:
 
         # TRITON-only (no SWMM coupling)
         print("\n--- TRITON-only (no SWMM) ---", flush=True)
-        if not model_enabled(self, "triton"):
+        if not build_needed(self, "compilation_triton_only_successful"):
             print("  (not enabled for this system)", flush=True)
         else:
             if self.compilation_triton_only_cpu_successful:

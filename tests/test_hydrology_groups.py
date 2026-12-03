@@ -297,14 +297,15 @@ def test_the_subcatchment_summary_lands_on_the_declared_axis_and_a_missing_subca
     [
         ({"tritonswmm", "triton"}, "tritonswmm"),
         ({"triton", "swmm"}, "triton_only"),
-        ({"swmm"}, "swmm_only"),
+        ({"swmm"}, None),
     ],
 )
 def test_the_hydrology_groups_have_one_home_by_the_family_placement_rule(
     golden_extractor, monkeypatch, enabled, expected
 ):
     """Property: the three groups exist under ONE family: ``tritonswmm`` when the coupled model is enabled (the
-    TRITON-only model beside it gets none), else ``triton_only``, else ``swmm_only``.
+    TRITON-only model beside it gets none), else ``triton_only``. An analysis whose adapters name no hydrology source
+    (swmm-only, G24) runs no hydrology model, so it has no capture, no group and no home.
 
     Class: NEW CAPABILITY. Plausible wrong implementations: one copy per enabled family (a duplicate of one
     result), and a fixed ``tritonswmm`` home. Reachability: the real consolidation with the enabled model set
@@ -320,7 +321,7 @@ def test_the_hydrology_groups_have_one_home_by_the_family_placement_rule(
     a.process.consolidate_hydrology()
     store = Path(a.analysis_paths.analysis_datatree_zarr)
     homes = {f for f in ("tritonswmm", "triton_only", "swmm_only") if (store / f / "swmm_node_hydro").is_dir()}
-    assert homes == {expected}
+    assert homes == ({expected} if expected is not None else set())
 
 
 def test_the_stores_are_cleared_only_after_every_slice_reads_back_and_a_failed_readback_keeps_them(
