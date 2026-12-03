@@ -97,15 +97,17 @@ def dependency_tier(rel: str) -> int:
     return 0
 
 
-def extract_golden(kind: str, dest: Path, *, migrate: bool = True) -> Path:
-    """Extract ``{kind}.zip`` into ``dest``, re-root the token, migrate the configs, set times; return ``dest``.
+def extract_golden(kind: str, dest: Path, *, measurement_layout: bool = False) -> Path:
+    """Extract ``{kind}.zip`` into ``dest``, re-root the token, set the layout of the consumer's toolkit, set times.
 
     ``kind`` is ``"multisim"`` or ``"sensitivity"``. ``dest`` must not already exist (``FileExistsError``), and a
     member name that is absolute or contains ``..`` raises ``ValueError``.
 
-    ``migrate`` moves the extracted layout-34 configs to the layout of the toolkit under test (see
-    :func:`migrate_golden_to_current_layout`). Pass ``False`` ONLY when the consumer runs the BASE toolkit, whose
-    code still reads the retired switches -- the golden-tier equality test's base side is that consumer."""
+    By default the configs end at the layout of the toolkit under test (see
+    :func:`migrate_golden_to_current_layout`, which leaves an archive already at that layout as it is).
+    ``measurement_layout=True`` is for the consumer that runs the BASE toolkit, the golden-tier equality test's base
+    side: it rebuilds the layout-34 config form that toolkit loads from the same archive (see
+    :func:`demigrate_golden_to_measurement_layout`), so both sides decode the same raw layer."""
     zip_path = GOLDEN_DIR / f"{kind}.zip"
     dest.mkdir(parents=True, exist_ok=False)
     root = str(dest)
@@ -125,7 +127,9 @@ def extract_golden(kind: str, dest: Path, *, migrate: bool = True) -> Path:
             target.write_bytes(data)
     add_swmm_only_system_stores(dest)
     add_hydrology_captures(dest)
-    if migrate:
+    if measurement_layout:
+        demigrate_golden_to_measurement_layout(dest)
+    else:
         migrate_golden_to_current_layout(dest)
     set_times_in_dependency_order(dest)
     return dest
@@ -186,6 +190,59 @@ def migrate_golden_to_current_layout(root: Path) -> None:
         analysis_text += f"adapter_keys: [{', '.join(selection)}]\n"
         analysis_path.write_text(analysis_text)
     _relabel_layout_records(root)
+
+
+#: The layout the design's measurement commit reads; ``_GOLDEN_SWITCH_TO_KEY`` names the switches the function
+#: below restores.
+MEASUREMENT_LAYOUT = 34
+
+
+def demigrate_golden_to_measurement_layout(root: Path) -> None:
+    """Rewrite an extracted golden's configs to the layout-34 form the measurement commit loads.
+
+    The archive carries the current layout: ``surface_preparation`` in the system config, ``adapter_keys`` in the
+    analysis config and the current layout in every ``_version.json``. The measurement tree requires ``DEM_fullres``
+    and the three model switches, forbids the stanza and the list, and refuses a recorded layout other than its own.
+    The archive at that commit and the current archive hold the same members and differ in exactly these three
+    places, so inverting them gives the base tree the same raw layer the head tree reads. The surgery is textual for
+    the reason ``migrate_golden_to_current_layout`` gives. An archive that carries no stanza is left as it is.
+    """
+    import json
+    import re
+
+    import yaml
+
+    system_path = root / "system_config.yaml"
+    analysis_path = root / "analysis_config.yaml"
+    system_text = system_path.read_text()
+    stanza = yaml.safe_load(system_text).get("surface_preparation")
+    if stanza is None:
+        return
+    keys = yaml.safe_load(analysis_path.read_text())["adapter_keys"]
+    system_text, replaced = re.subn(
+        r"^surface_preparation:[^\n]*\n(?:[ \t][^\n]*\n)+",
+        f'DEM_fullres: "{stanza["sources"][0]["path"]}"\n',
+        system_text,
+        flags=re.MULTILINE,
+    )
+    assert replaced == 1, "the stanza is one top-level block"
+    if not system_text.endswith("\n"):
+        system_text += "\n"
+    for field, key in _GOLDEN_SWITCH_TO_KEY:
+        system_text += f"{field}: {'true' if key in keys else 'false'}\n"
+    system_path.write_text(system_text)
+
+    analysis_text, removed = re.subn(
+        r"^adapter_keys:[^\n]*\n(?:- [^\n]*\n)*", "", analysis_path.read_text(), flags=re.MULTILINE
+    )
+    assert removed == 1, "the adapter list is one top-level block"
+    analysis_path.write_text(analysis_text)
+
+    for stamp in root.rglob("_version.json"):
+        record = json.loads(stamp.read_text())
+        if isinstance(record, dict) and record.get("layout_version") != MEASUREMENT_LAYOUT:
+            record["layout_version"] = MEASUREMENT_LAYOUT
+            stamp.write_text(json.dumps(record, indent=2, sort_keys=True))
 
 
 def _relabel_layout_records(root: Path) -> None:

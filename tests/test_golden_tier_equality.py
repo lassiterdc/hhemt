@@ -12,10 +12,11 @@ the per-scenario summaries under ``sims/{event}/processed/`` and every dataset o
 WHY IT IS TWO COPIES. The extraction re-roots the ``@GOLDEN_ROOT@`` token in every text member to the copy's
 own absolute path (``tests/goldens/SPEC.md`` section 5.2), so each side needs its own copy to be
 self-consistent; every array a side writes still lands in a path the comparison never reads, because the
-comparison keys are relative to the analysis directory. The copies also differ in LAYOUT: the head side is
-migrated to layout 35 by the extraction helper (its code reads the analysis's adapter list), while the base
-side is left at the archive's layout 34 because the code at ``BASE_COMMIT`` still reads the three system
-switches that migration removes.
+comparison keys are relative to the analysis directory. The copies also differ in LAYOUT: the head side keeps the
+archive's current layout (its code reads the surface stanza and the analysis's adapter list), while the base side
+is rebuilt by the extraction helper into the layout-34 form, because the code at ``BASE_COMMIT`` requires
+``DEM_fullres`` and the three system switches and forbids the stanza and the list. Only config text and the layout
+stamps differ; the raw layer both sides read is the archive's own.
 
 WHAT IS NOT COMPARED, AND WHY IT MUST NOT BE. Two coordinates NAME the tree that wrote an array rather than
 describe the array: ``hhemt_producing_sha`` (the toolkit's ``git rev-parse``) and ``hhemt_producing_version``
@@ -293,10 +294,10 @@ def golden_tier(tmp_path_factory):
         payloads = {}
         event_ids: tuple[str, ...] = ()
         for tag, tree in (("base", base_tree), ("head", REPO_ROOT)):
-            # The extraction migration moves the copy to layout 35 (the adapter list), which only the
-            # HEAD code reads. The BASE side runs the code at BASE_COMMIT, whose system model still
-            # requires the three switches the archive carries, so it keeps the unmigrated config.
-            system_dir = extract_golden("multisim", work / f"golden_{tag}", migrate=(tag == "head"))
+            # The archive holds the current layout, which only the HEAD code reads. The BASE side runs the
+            # code at BASE_COMMIT, whose system model requires DEM_fullres and the three switches, so its
+            # copy is rebuilt into that layout-34 form from the same archive.
+            system_dir = extract_golden("multisim", work / f"golden_{tag}", measurement_layout=(tag == "base"))
             analysis_dir = Path(system_dir) / "synth_multi_sim"
             event_ids = tuple(sorted(p.name for p in (analysis_dir / "sims").iterdir() if p.is_dir()))
             payloads[tag] = _run_driver(tree, work, system_dir, tag=tag)

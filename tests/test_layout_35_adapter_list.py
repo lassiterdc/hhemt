@@ -24,7 +24,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from hhemt.bundle import Bundle
+from hhemt.bundle import ADAPTER_LIST_LAYOUT_FLOOR, Bundle
 from hhemt.config.analysis import analysis_config
 from hhemt.exceptions import BundleSchemaError
 from hhemt.version_migration import runner
@@ -137,4 +137,4 @@ def test_a_bundle_written_below_layout_35_is_refused_naming_both_layouts(tmp_pat
 
     message = str(excinfo.value)
     assert "layout 5" in message
-    assert f"layout {LAYOUT_VERSION}" in message
+    assert f"layout {ADAPTER_LIST_LAYOUT_FLOOR}" in message

@@ -351,6 +351,7 @@ def _system(inp: Path, *, mode="all_junctions", coupled=True):
             swmm_outfalls_to_couple=[],
             swmm_coupling_mode=mode,
             swmm_coupling_nodes_file=None,
+            surface_preparation=SimpleNamespace(sources=[], footprints=None),
         ),
         sys_paths=SimpleNamespace(dem_processed=inp.parent / "processed.dem"),
     )

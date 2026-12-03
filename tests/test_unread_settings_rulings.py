@@ -699,6 +699,11 @@ def test_preflight_validate_checks_the_analysis_request_against_its_partition_ca
         "_validate_run_capability",
         "_validate_sensitivity_rows_keep_the_list",
         "_validate_adapter_licenses",
+        # The surface-preparation and prebuilt-model refusals read stanzas this caps test never configures.
+        "_validate_surface_preparation_reads",
+        "_validate_fetch_buffer",
+        "_validate_footprint_treatment",
+        "_validate_prebuilt_model_directories",
     ):
         monkeypatch.setattr(validation, name, lambda *a, **k: None)
     hpc = SimpleNamespace(partitions={"p": PartitionSpec(max_cpus_per_task=4)})

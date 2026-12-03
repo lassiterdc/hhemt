@@ -690,12 +690,6 @@ entries:
     status: baseline
     reason: "Present when the rule was added; the page pass of the other generated surfaces repairs it."
   - page: "src/hhemt/report_templates/captions/per_sim_event_page.rst"
-    rule: "parenthesis"
-    line_sha1: "cad1ea063ea0399b530d88c1e878c3ffed6243d7"
-    surface: "caption"
-    status: baseline
-    reason: "Present when the rule was added; the page pass of the other generated surfaces repairs it."
-  - page: "src/hhemt/report_templates/captions/per_sim_event_page.rst"
     rule: "ban_its"
     line_sha1: "b02de5c750026d65ca9864aa45d55dacddf7be63"
     surface: "caption"

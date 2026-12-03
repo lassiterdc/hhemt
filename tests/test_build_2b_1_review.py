@@ -18,6 +18,19 @@ from tests.test_adapter_build_inputs import _args, _ProvisionSystem, _switched_s
 from tests.test_scenario_boundary_guards import _scenario_for_preparation, _StopAfterTheChecks
 
 
+def _prebuilt_free_scenario(**switches) -> TRITONSWMM_scenario:
+    """A switched scenario whose analysis names no prebuilt model directory and whose paths hold no TRITON cfg.
+
+    ``stage_prebuilt_surface`` reads the analysis's prebuilt entries and the scenario's ``scen_paths`` after the
+    TRITON-only act writes its cfg; with neither present it copies nothing, which is the state these two tests
+    leave to the other acts they spy on.
+    """
+    scenario = _switched_scenario(**switches)
+    scenario._analysis = SimpleNamespace(cfg_analysis=SimpleNamespace())
+    scenario.scen_paths = SimpleNamespace()
+    return scenario
+
+
 def test_standalone_swmm_unit_refusal_still_precedes_the_hydrology_run(tmp_path):
     """Base wrote the standalone model and refused a non-CMS unit BEFORE the hydrology model ran.
 
@@ -53,7 +66,7 @@ def test_a_triton_only_system_still_runs_the_coupled_cfg_generator(monkeypatch):
         raising=False,
     )
 
-    _switched_scenario(triton=True, tritonswmm=False, swmm=False)._write_adapter_inputs()
+    _prebuilt_free_scenario(triton=True, tritonswmm=False, swmm=False)._write_adapter_inputs()
 
     assert "coupled cfg" in called, f"a TRITON-only system no longer reaches the coupled cfg generator: {called}"
 
@@ -101,7 +114,7 @@ def test_a_triton_only_system_neither_selects_nor_writes_a_coupling_list(monkeyp
         raising=False,
     )
 
-    _switched_scenario(triton=True, tritonswmm=False, swmm=False)._write_adapter_inputs()
+    _prebuilt_free_scenario(triton=True, tritonswmm=False, swmm=False)._write_adapter_inputs()
 
     assert rewrites == [], "a system with the coupled model off had its hydraulics model rewritten"
 

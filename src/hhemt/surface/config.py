@@ -106,10 +106,7 @@ class ConstantUnsupportedRoughness(SurfaceModel):
     value: float = Field(gt=0)
 
 
-RoughnessUnsupportedPolicy = Annotated[
-    RefuseUnsupportedRoughness | ConstantUnsupportedRoughness,
-    Field(discriminator="method"),
-]
+RoughnessUnsupportedPolicy = RefuseUnsupportedRoughness | ConstantUnsupportedRoughness
 
 
 class OutsideWatershed(SurfaceModel):
@@ -138,9 +135,10 @@ class SurfacePreparation(SurfaceModel):
     footprints: InputReference | None = None
     roughness_unsupported: RoughnessUnsupportedPolicy | None = Field(
         default=None,
+        discriminator="method",
         description=(
             "Treatment of target cells with no land-cover support. Required, with no default, when a land cover "
-            "raster is configured: the roughness builder refuses a configuration that omits it."
+            "raster is configured, and the roughness builder refuses a configuration that omits this field."
         ),
     )
     fetch_buffer_m: float | None = Field(default=None, ge=0)

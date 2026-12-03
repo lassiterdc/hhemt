@@ -1,6 +1,6 @@
 Results for event **{{ snakemake.wildcards.event_id }}**: every enabled model's panels on one page.
 
-**Peak flood depth** is TRITON's per-cell running maximum of depth (the solver's MH), updated at every solver step, so the value can sit above the largest depth printed at any output timestep (a peak between prints) and, in coupled runs at solver commits before b3820a44, below the printed depth at a manhole cell. **Water surface elevation** is that depth added to the underlying DEM. Both map panels are clipped to the watershed, so cells outside the watershed are excluded from both the display and the color range.
+**Peak flood depth** is the per-cell running maximum of depth in TRITON, the solver's MH, updated at every solver step. The value can sit above the largest depth printed at any output timestep, because a peak can fall between prints. In coupled runs at solver commits before b3820a44, the value can sit below the printed depth at a manhole cell. **Water surface elevation** is that depth added to the underlying DEM. Both map panels are clipped to the watershed, so cells outside the watershed are excluded from both the display and the color range.
 
 **Max / full flow** is the ratio of maximum flow to full-pipe flow capacity per conduit. **Peak flow** is the peak flow magnitude per conduit. The watershed boundary is an overlay only: conduit values are not masked by the boundary, so a conduit outside the boundary is still drawn with its true flow.
 

@@ -3280,7 +3280,7 @@ def _validate_fetch_buffer(cfg_system: Any, result: ValidationResult) -> None:
             field="system.surface_preparation.fetch_buffer_m",
             message="A source or the footprints names a descriptor and the grid anchors are unset, so the fetch area "
             "is the watershed bounds grown by fetch_buffer_m, which is required",
-            fix_hint="Set fetch_buffer_m in metres, or set processed_xllcorner, processed_yllcorner, ncols and nrows",
+            fix_hint="Set fetch_buffer_m in meters, or set processed_xllcorner, processed_yllcorner, ncols and nrows",
         )
     elif not needed and stanza.fetch_buffer_m is not None:
         result.add_error(

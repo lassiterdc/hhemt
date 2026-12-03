@@ -202,6 +202,19 @@ def _manifest_keys() -> set[str]:
     return set(yaml.safe_load((_CASE_DIR / "case.yaml").read_text())["manifest"])
 
 
+def _data_dir_values(node, field: str = ""):
+    """Every ``${DATA_DIR}/...`` string at any depth of a loaded config, with the dotted path that holds it."""
+    if isinstance(node, str):
+        if node.startswith("${DATA_DIR}/"):
+            yield field, node
+    elif isinstance(node, dict):
+        for key, child in node.items():
+            yield from _data_dir_values(child, f"{field}.{key}" if field else str(key))
+    elif isinstance(node, list):
+        for index, child in enumerate(node):
+            yield from _data_dir_values(child, f"{field}[{index}]")
+
+
 def test_every_template_data_dir_path_resolves_to_a_declared_manifest_key():
     """REGRESSION. Red on the pre-change tree (``shp_watershed/``, ``swmm/`` and flat names).
 
@@ -216,9 +229,7 @@ def test_every_template_data_dir_path_resolves_to_a_declared_manifest_key():
     checked = 0
     for name in ("template_system_config.yaml", "template_analysis_config.yaml"):
         cfg = yaml.safe_load((_CASE_DIR / name).read_text())
-        for field, value in cfg.items():
-            if not (isinstance(value, str) and value.startswith("${DATA_DIR}/")):
-                continue
+        for field, value in _data_dir_values(cfg):
             rel = value[len("${DATA_DIR}/") :]
             if Path(rel).name == _PLACEHOLDER:
                 continue
