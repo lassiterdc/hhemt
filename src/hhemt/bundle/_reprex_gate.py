@@ -2,8 +2,11 @@
 
 Scans the members of a bundle for producer-specific values with three layers, so a bundle
 that names the producer is refused instead of published. A text member is scanned as it is; a zarr
-array of text values is DECODED and its values scanned; any other binary member is scanned through
-its decompressor when the standard library has one, and in overlapping blocks otherwise.
+array of text values is DECODED and its values scanned; an HDF5 or NetCDF4 member is scanned outside the
+stored payload of its numeric datasets (the numeric kinds are ``_NUMERIC_PAYLOAD_KINDS``, decided by dtype
+and by the file's own structure, never by content); any other binary member is scanned through
+its decompressor when the standard library has one, and whole in overlapping blocks otherwise, so a
+NetCDF3 classic file, a ``.npy`` file, a GeoTIFF and solver output are read whole.
 
 Layer (a) is two generic pattern classes (an email address, and an absolute path under a per-user
 root) held in this file. Layer (b) is built per emit from the emitted analysis's own configs and the
@@ -29,11 +32,14 @@ import logging
 import lzma
 import os
 import re
+import shutil
 import tarfile
+import tempfile
 import warnings
 import zipfile
 import zlib
 from collections.abc import Callable, Iterable, Iterator, Mapping
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from email.utils import getaddresses
 from importlib import metadata as importlib_metadata
@@ -684,7 +690,11 @@ ZARR_SKIPPED_DATA_TYPES = frozenset(
 #: The numpy kinds of a zarr v2 array's ``dtype`` string, which names no registry entry. ``O`` is a
 #: vlen string or bytes array (object codec) and is decoded; ``V`` is raw or structured.
 _V2_TEXT_KINDS = frozenset("USOV")
-_V2_SKIPPED_KINDS = frozenset("biufcMm")
+#: The gate's one statement of which numpy kinds hold no text: boolean, signed and unsigned integer, float,
+#: complex, datetime and timedelta. Two readers: the zarr v2 branch of ``classify_zarr_array`` and
+#: ``_hdf5_numeric_payload_spans``. The set is closed (numpy fixes its kind alphabet); every other kind,
+#: and any kind numpy gains later, is scanned.
+_NUMERIC_PAYLOAD_KINDS = frozenset("biufcMm")
 
 ZARR_ARRAY_METADATA_NAMES = ("zarr.json", ".zarray")
 
@@ -758,7 +768,7 @@ def classify_zarr_array(array_dir: Path) -> str | None:
         ) from exc
     if kind in _V2_TEXT_KINDS:
         return ZARR_DECODE
-    if kind in _V2_SKIPPED_KINDS:
+    if kind in _NUMERIC_PAYLOAD_KINDS:
         return ZARR_SKIP
     raise ProcessingError(
         operation=_SCAN_OPERATION,
@@ -969,6 +979,185 @@ def _decoded_blocks(handle: Any, codec: str, overlap: int) -> Iterator[bytes]:
         carry = block[-overlap:] if overlap else ""
 
 
+#: The HDF5 superblock signature. A file with a userblock begins with the userblock, and the format allows
+#: the superblock at offset 0 or at 512 times a power of two.
+_HDF5_SIGNATURE = b"\x89HDF\r\n\x1a\n"
+
+
+def _hdf5_superblock_offset(handle: Any) -> int | None:
+    """The offset of the first HDF5 superblock signature of ``handle`` (0, 512, 1024, 2048, ...), or None.
+
+    Tested at each offset the file-format specification allows, ascending, until a read comes back short, so a
+    member with a userblock (a MATLAB v7.3 MAT-file carries 512 bytes of one) is recognised although it does
+    not begin with the signature. The seeks only move forward, so a stream that restarts decompression on a
+    backward seek pays once.
+    """
+    offset = 0
+    while True:
+        handle.seek(offset)
+        probe = handle.read(len(_HDF5_SIGNATURE))
+        if len(probe) < len(_HDF5_SIGNATURE):
+            return None
+        if probe == _HDF5_SIGNATURE:
+            return offset
+        offset = 512 if offset == 0 else offset * 2
+
+
+def _chunk_spans(dataset_id: Any) -> list[tuple[int, int]] | None:
+    """The (start, end) stored byte span of every allocated chunk of ``dataset_id``, or None without ``chunk_iter``.
+
+    ``DatasetID.chunk_iter`` is compiled into h5py only when the linked HDF5 library is new enough (1.12.3 or later,
+    or 1.10.10 and later 1.10), so the h5py version alone does not decide it. A missing attribute returns None and
+    the caller scans the dataset's bytes; it is never an exception. ``chunk_iter`` is used and never a
+    ``get_chunk_info(i)`` loop, which is quadratic in the chunk count. ``size`` is the stored (possibly
+    compressed) size.
+    """
+    chunk_iter = getattr(dataset_id, "chunk_iter", None)
+    if chunk_iter is None:
+        return None
+    spans: list[tuple[int, int]] = []
+
+    def _collect(info: Any) -> None:
+        spans.append((info.byte_offset, info.byte_offset + info.size))
+
+    chunk_iter(_collect)
+    return spans
+
+
+def _merge_spans(spans: Iterable[tuple[int, int]]) -> list[tuple[int, int]]:
+    """``spans`` sorted, with overlapping and touching spans merged and empty spans dropped."""
+    merged: list[tuple[int, int]] = []
+    for start, end in sorted(spans):
+        if end <= start:
+            continue
+        if merged and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+    return merged
+
+
+#: The exceptions h5py raises while opening or visiting a member whose structure is damaged. Caught only around
+#: the h5py calls of ``_hdf5_numeric_payload_spans``, so an implementation defect (``TypeError``,
+#: ``AttributeError``, ``NameError``, ``ImportError``, ``IndexError``, ``AssertionError``) is not hidden.
+_HDF5_STRUCTURE_ERRORS = (OSError, KeyError, RuntimeError, OverflowError, ValueError)
+
+
+def _hdf5_numeric_payload_spans(handle: Any) -> list[tuple[int, int]] | None:
+    """The sorted, merged byte spans of the stored payload of the numeric datasets of the HDF5 member ``handle``.
+
+    A byte may be withheld from the scan IF AND ONLY IF h5py opened the member, the byte lies inside the stored
+    payload of a dataset whose ``dtype.kind`` is in ``_NUMERIC_PAYLOAD_KINDS``, and its range was located (a
+    contiguous dataset with an offset, or a chunk reported by ``chunk_iter``). Every other byte is scanned:
+    the userblock, the superblock, object headers (attributes, names and compact-layout payload), heaps
+    (variable-length strings), chunk-index structures, the payload of a dataset of any other kind, the payload
+    of a numeric dataset with no located range (external, unallocated or virtual storage), and any dataset whose
+    ``dtype`` h5py cannot express in numpy. A numeric dataset whose chunks cannot be listed contributes no span
+    and one warning per member names how many.
+
+    None (the caller then scans the member whole, with one warning naming the failure class and no message text,
+    which can quote file bytes) when the structure cannot be read: phase 1 holds only h5py calls and the trivial
+    reads of their results, and an ``OSError``, ``KeyError``, ``RuntimeError``, ``OverflowError`` or ``ValueError``
+    out of it (``UnicodeDecodeError`` is a ``ValueError``) means a damaged structure; or any located span is not
+    ``0 <= start <= end <= size`` of the member. The one ``TypeError`` absorbed is the read of a single dataset's
+    ``dtype``. Phase 2, the helper's own logic, and any other exception, ``TypeError`` included, propagate.
+    """
+    import h5py
+
+    spans: list[tuple[int, int]] = []
+    unlocated = 0
+
+    def _visit(_name: str, obj: Any) -> None:
+        nonlocal unlocated
+        if not isinstance(obj, h5py.Dataset):
+            return
+        try:
+            kind = obj.dtype.kind
+        except TypeError:
+            return
+        if kind not in _NUMERIC_PAYLOAD_KINDS:
+            return
+        dataset_id = obj.id
+        plist = dataset_id.get_create_plist()
+        layout = plist.get_layout()
+        if layout == h5py.h5d.CONTIGUOUS:
+            offset = dataset_id.get_offset()
+            if offset is None or plist.get_external_count() > 0:
+                return
+            spans.append((offset, offset + dataset_id.get_storage_size()))
+        elif layout == h5py.h5d.CHUNKED:
+            chunk_spans = _chunk_spans(dataset_id)
+            if chunk_spans is None:
+                unlocated += 1
+            else:
+                spans.extend(chunk_spans)
+        # COMPACT payload lives inside the object header and VIRTUAL holds no local bytes: both stay scanned.
+
+    try:
+        with h5py.File(handle, "r") as hdf:
+            hdf.visititems(_visit)
+    except _HDF5_STRUCTURE_ERRORS as exc:
+        logger.warning("HDF5 structure could not be read (%s); the member is scanned whole", type(exc).__name__)
+        return None
+    size = handle.seek(0, 2)
+    if any(not 0 <= start <= end <= size for start, end in spans):
+        logger.warning("HDF5 structure could not be read (span outside member); the member is scanned whole")
+        return None
+    if unlocated:
+        logger.warning("%d numeric HDF5 dataset(s) could not be located; their bytes are scanned", unlocated)
+    return _merge_spans(spans)
+
+
+def _gap_blocks(handle: Any, start: int, end: int | None, overlap: int) -> Iterator[bytes]:
+    """The bytes of ``handle`` from ``start`` to ``end`` (to the end of the member when None) in overlapping blocks."""
+    handle.seek(start)
+    remaining = None if end is None else end - start
+    carry = b""
+    while remaining is None or remaining > 0:
+        want = _BLOCK_BYTES if remaining is None else min(_BLOCK_BYTES, remaining)
+        chunk = handle.read(want)
+        if not chunk:
+            return
+        if remaining is not None:
+            remaining -= len(chunk)
+        block = carry + chunk
+        yield block
+        carry = block[-overlap:] if overlap else b""
+
+
+def _blocks_outside(handle: Any, spans: list[tuple[int, int]], overlap: int) -> Iterator[bytes]:
+    """The bytes of ``handle`` outside ``spans`` (sorted, merged), in blocks that overlap within a gap only.
+
+    Knows no format: any format's payload locator can feed it. The carry is empty at the start of each gap, so no
+    match is formed across a withheld span, and only one block is held at a time.
+    """
+    position = 0
+    for start, end in spans:
+        if start > position:
+            yield from _gap_blocks(handle, position, start, overlap)
+        position = max(position, end)
+    yield from _gap_blocks(handle, position, None, overlap)
+
+
+def _scan_hdf5_member(scanner: ZeroUserInfoScanner, member: str, handle: Any, *, nested: bool) -> None:
+    """Scan the HDF5 member ``handle`` outside its numeric payload; the whole member when its structure is unreadable.
+
+    A handle inside a deflated zip entry or a compressed stream (``nested``) restarts decompression on every
+    backward seek, which h5py makes constantly, so it is copied once into a spooled temporary file first (64 MiB
+    in memory, then disk); a bare member is never copied.
+    """
+    with tempfile.SpooledTemporaryFile(max_size=_BLOCK_BYTES * 64) if nested else nullcontext(handle) as source:
+        if nested:
+            handle.seek(0)
+            shutil.copyfileobj(handle, source, _BLOCK_BYTES)
+        spans = _hdf5_numeric_payload_spans(source)
+        if spans is None:
+            source.seek(0)
+            scanner.record_blocks(member, _blocks(source, scanner.overlap_chars()))
+        else:
+            scanner.record_blocks(member, _blocks_outside(source, spans, scanner.overlap_chars()))
+
+
 def scan_binary_member(
     scanner: ZeroUserInfoScanner, member: str, handle: Any, *, _depth: int = 0, consumer: bool = False
 ) -> None:
@@ -978,9 +1167,15 @@ def scan_binary_member(
     compressed bytes (a zip, tar, gzip, bzip2 or xz stream; the entries of a zip or a tar are recorded as
     ``{member}!{entry}``, a decompressed stream as ``{member}!(decompressed)``), and a container inside a
     container is opened the same way. A member that begins with a UTF-16 or UTF-32 byte-order mark and decodes
-    strictly is scanned as the decoded text (a mark whose body does not decode is an opaque binary). Any other
-    binary member is scanned in blocks that overlap by the longest configured pattern, so no member is held
-    whole. A container that fails to open refuses with
+    strictly is scanned as the decoded text (a mark whose body does not decode is an opaque binary). An HDF5
+    or NetCDF4 member (recognised by its superblock signature, at offset 0 or after a userblock) is scanned
+    outside the stored payload of its numeric datasets, which ``_NUMERIC_PAYLOAD_KINDS`` decides by dtype and
+    never by content; attributes, names, headers, heaps and every non-numeric dataset are scanned, and so is the
+    whole member when its HDF5 structure cannot be read (h5py cannot open it, raises while visiting it, or a
+    located range lies outside it). Any other binary member is read whole, in blocks that overlap by the
+    longest configured pattern, so no member is held whole: a NetCDF3 classic file, a ``.npy`` file, a GeoTIFF
+    and solver output are in this class, so a data value that spells an address or a path can refuse the emit.
+    A container that fails to open refuses with
     ``ProcessingError`` naming the member; it is never scanned as its compressed bytes.
 
     ``handle`` must be a seekable binary file object positioned anywhere; it is rewound first. ``consumer`` words
@@ -998,7 +1193,10 @@ def scan_binary_member(
             handle.seek(0)
             scanner.record_blocks(member, _decoded_blocks(handle, codec, scanner.overlap_chars()))
             return
-        # No container and no decodable mark (a mark whose body does not decode is an opaque binary).
+        if _hdf5_superblock_offset(handle) is not None:
+            _scan_hdf5_member(scanner, member, handle, nested=_depth > 0)
+            return
+        # No container, no decodable mark and no HDF5 superblock: an opaque binary, read whole.
         handle.seek(0)
         scanner.record_blocks(member, _blocks(handle, scanner.overlap_chars()))
         return
