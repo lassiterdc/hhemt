@@ -369,7 +369,7 @@ def test_python_version_and_extras_are_part_of_the_key(tmp_path):
         seen[version] = result.stdout.strip()
         env = _current_env_for(tree, root, "--python", version)
         cfg = (env / "pyvenv.cfg").read_text(encoding="utf-8")
-        assert re.search(rf"^version_info = {re.escape(version)}\.", cfg, re.M), cfg
+        assert re.search(rf"^version_info = {re.escape(version)}(\.\d+)*$", cfg, re.M), cfg
     assert seen == {"3.11": "(3, 11)", "3.12": "(3, 12)"}
     assert len(_keys(root)) == 2
     assert _run(tree, root, "--extra", "test", "python", "-c", "pass").returncode == 0

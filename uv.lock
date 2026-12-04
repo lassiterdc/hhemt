@@ -1078,7 +1078,7 @@ requires-dist = [
     { name = "globus-sdk", specifier = ">=3.0" },
     { name = "griffelib", marker = "extra == 'docs'", specifier = ">=2,<3" },
     { name = "h5netcdf" },
-    { name = "h5py" },
+    { name = "h5py", specifier = ">=3.8" },
     { name = "hsclient" },
     { name = "ipywidgets" },
     { name = "jinja2", specifier = ">=3.1" },

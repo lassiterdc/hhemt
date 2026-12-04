@@ -25,6 +25,7 @@ import pytest
 import zarr
 
 from hhemt.bundle._reprex import _scan_zero_user_info
+from tests.test_bundle_emit_scans_hdf5_numeric_payload import damaged_member_bytes, weather_netcdf
 
 
 def _planted() -> str:
@@ -316,3 +317,71 @@ def test_a_zarr_json_holding_an_empty_list_passes_the_emit_and_a_planted_text_me
     with pytest.raises(ProcessingError) as info:
         _emit_bundle_zip(bad, tmp_path / "bad.zip", scanner=ZeroUserInfoScanner.for_consume())
     assert "a_notes.txt" in info.value.reason and PLANTED not in info.value.reason
+
+
+# --------------------------------------------------------------------------------------
+# HDF5 members: the consume side reaches the same verdict as the emit (AC-C3-4)
+# --------------------------------------------------------------------------------------
+
+
+def test_consume_passes_a_netcdf_member_whose_numeric_payload_spells_an_address_and_reports_a_planted_history(tmp_path):
+    """Property: ``assert_bundle_zero_user_info`` and ``_scan_zero_user_info`` over a bundle root holding a NetCDF4
+        ``external/weather.nc`` whose numeric payload spells an address and a path pass; the same bundle with a
+        per-user path in a ``history`` attribute is reported, naming ``external/weather.nc`` and never the value.
+
+    Class: REGRESSION - red before the change, which reads the NetCDF4 member whole and reports the clean one.
+    Reachability: ``reprex()`` runs the consume scan over an unpacked bundle that carries declared inputs.
+    Both-states anchor: the two bundles differ only in the ``history`` attribute, and the payload bytes are asserted
+        present in the clean member's raw bytes.
+    Invocation isolated: a fresh bundle root per case; layer (c) off.
+    What kills it: scanning the member whole; skipping HDF5 members on the consume side.
+    Second correct implementation: reading global attributes through xarray for a known format.
+    """
+    from hhemt.bundle._reprex_gate import assert_bundle_zero_user_info
+    from hhemt.exceptions import ProcessingError
+
+    clean = tmp_path / "clean"
+    member = weather_netcdf(clean / "external" / "weather.nc")
+    assert b"@" in member.read_bytes(), "unit: the member's payload holds the address"
+    assert_bundle_zero_user_info(clean)
+    assert _scan(clean) == []
+
+    planted = tmp_path / "planted"
+    weather_netcdf(planted / "external" / "weather.nc", history="created in " + PLANTED)
+    with pytest.raises(ProcessingError) as info:
+        assert_bundle_zero_user_info(planted)
+    assert "external/weather.nc" in info.value.reason and PLANTED not in info.value.reason
+    leaks = _scan(planted)
+    assert len(leaks) == 1 and "external/weather.nc" in leaks[0]
+
+
+def test_consume_and_emit_name_a_damaged_openable_member_in_a_processing_error_never_a_raw_runtime_error(tmp_path):
+    """Property: a damaged-but-openable HDF5 member (h5py opens it and raises while visiting it) carrying a planted
+        per-user path, as ``external/weather.nc``, gives ``ProcessingError`` naming that member under
+        ``assert_bundle_zero_user_info`` AND under ``_emit_bundle_zip``; neither raises the raw ``RuntimeError``.
+
+    Class: REGRESSION for DR-8 (the built helper's raw ``RuntimeError`` reached both entries, which have no handler).
+    Reachability: a bundle input damaged in transit, on the producer's machine (emit) or the consumer's (consume).
+    Both-states anchor: ``damaged_member_bytes`` asserts that h5py opens the member and that visiting it raises; the
+        refusal is the whole-member verdict (the planted path class).
+    Invocation isolated: two fresh roots holding the same bytes; deterministic bytes, no seed.
+    What kills it: an exception boundary narrower than the five types; a fallback that passes the member.
+    Second correct implementation: refusing any member h5py cannot visit, with the member name in the reason.
+    """
+    from hhemt.bundle._emit import _emit_bundle_zip
+    from hhemt.bundle._reprex_gate import ZeroUserInfoScanner, assert_bundle_zero_user_info
+    from hhemt.exceptions import ProcessingError
+
+    data = damaged_member_bytes()
+    consumer_root = tmp_path / "bundle"
+    staging = tmp_path / "staging"
+    for root in (consumer_root, staging):
+        (root / "external").mkdir(parents=True)
+        (root / "external" / "weather.nc").write_bytes(data)
+    with pytest.raises(ProcessingError) as consume:
+        assert_bundle_zero_user_info(consumer_root)
+    with pytest.raises(ProcessingError) as emit:
+        _emit_bundle_zip(staging, tmp_path / "out.zip", scanner=ZeroUserInfoScanner.for_consume())
+    for info in (consume, emit):
+        assert "external/weather.nc" in info.value.reason and "per-user absolute path" in info.value.reason
+        assert PLANTED not in info.value.reason

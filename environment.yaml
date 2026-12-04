@@ -53,7 +53,8 @@ dependencies:
   - scipy
   - pydap
   - h5netcdf
-  - h5py  # h5netcdf's default backend; scenario._write_sim_weather_nc reads weather.nc via the xarray h5netcdf engine
+  - h5py>=3.8  # h5netcdf's default backend; scenario._write_sim_weather_nc reads weather.nc via the xarray h5netcdf engine
+  - hdf5>=1.12.3  # h5py compiles chunk_iter (the reprex gate's HDF5 scan) only against HDF5 1.12.3 or later; h5py 3.8 builds on hdf5 1.12.2 lack it
   - cftime
   - bottleneck
   - dask
