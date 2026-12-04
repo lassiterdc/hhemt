@@ -5,21 +5,27 @@ description: Distinguish template-based case acquisition from runnable-bundle in
 tags: [reproducibility, doi, case-study, bundle, container]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T16:34:19.743Z
+    at: 2026-12-04T05:13:37.917Z
 sources:
   - id: openwiki-source-7a81d87b7263dea117027463
     resource: repo://docs/how-to/doi-roundtrip-e2e.md
+  - id: openwiki-source-21b9d8cf4c93042742d6c138
+    resource: repo://src/hhemt/analysis.py
   - id: openwiki-source-1e6bf8fb0554c9f030b787ad
     resource: repo://src/hhemt/bundle/__init__.py
   - id: openwiki-source-a894331b70fe7231b86aa5ca
     resource: repo://src/hhemt/bundle/_archive.py
+  - id: openwiki-source-ea7b56af0faf7307f82de86d
+    resource: repo://src/hhemt/bundle/_emit.py
+  - id: openwiki-source-8ff8b8461603e28cd76778f9
+    resource: repo://src/hhemt/bundle/_path_policy.py
   - id: openwiki-source-2a8f0de7a696992562ec0be3
     resource: repo://src/hhemt/bundle/_reprex_gate.py
   - id: openwiki-source-e94703da1784a74c27edf7bb
     resource: repo://src/hhemt/bundle/_reprex.py
   - id: openwiki-source-4acf236050b6b0f83a798bc5
     resource: repo://src/hhemt/experiments.py
-generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
+generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
 ---
 
 # Case studies and DOI reproduction
@@ -49,6 +55,12 @@ The post-extraction gate runs in this order:
 7. The experiment is constructed and, when validation is enabled, `analysis.validate().raise_if_invalid()` runs.
 
 These are ingest guards, not a claim that every low-level archive or bundle read materializes missing inputs. A render-only bundle reader has a different responsibility.
+
+### Nested surface inputs
+
+The same path policy drives bundle emission, rebasing, and the ingest existence check. The check visits every configured local terrain source (`surface_preparation.sources[*].path`), the optional local footprint file (`surface_preparation.footprints.path`), and directories keyed by adapter (`prebuilt_model_directories.{*}.path`) alongside top-level carried inputs. Relative values become absolute under the extracted root. A descriptor-backed source has no local `.path` to materialize at ingest; its retrieval belongs to the ensemble's submission prefetch, not this gate.
+
+A missing nested path follows the same `input_deposit` lookup as a top-level path: the rebased absolute target must match the deposit's bundle-relative location. A directly fetchable input is downloaded to that location with the manifest's digest pin when present. Otherwise ingest reports the missing path and available citation before constructing the config models. An existing shapefile without its required `.shx` or `.dbf` sidecar is rejected as unreadable.
 
 Operator forms, with real identifiers and local profile substituted:
 
@@ -92,6 +104,7 @@ The consume-side producer-information scan is informational. Emit-time scanning 
 - [Reporting and portable bundles](reporting-and-portable-bundles.md): emission and render-only use.
 - [Solver builds and containers](../integrations/solver-builds-and-containers.md): image identity and build machinery.
 - [Provenance and publication](../integrations/provenance-and-publication.md): deposit and evidence ownership.
+- [Surface preparation and retrieval](../integrations/surface-preparation-and-retrieval.md): submit-side descriptor retrieval and setup-side ingestion.
 - [Quickstart](../quickstart.md): task routing.
 
 No deposit, remote acquisition, image build, reprex check, or solver execution was performed for this page.

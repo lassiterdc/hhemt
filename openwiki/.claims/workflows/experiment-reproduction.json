@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:d07270a7c208aaba4b8c38ee759a725070087e7f948528ed03937db68cce4a3e",
+  "pageVersion": "sha256:e91efd1f4446dda873b01dec4e390b32f8e173f19e2994895fb08d078b186902",
   "claims": [
     {
       "id": "claim_966ed46410344115aa1d34f7a0a24b19",
@@ -155,7 +155,7 @@
       "statement": "HydroShare ingest can fetch one listed ZIP directly using a resource ID, verifies any listed plain MD5, and refuses a multipart checksum without a SHA-256 pin.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/experiments.py#L1472-L1525",
+          "resource": "repo://src/hhemt/experiments.py#L1473-L1526",
           "version": "repo-lines-v1:sha256:4f8e59d37ba1f33dddfa3945503c1e80b7fe12712e3dc95d38dfcb6a243671b8:eyJzZWxlY3RlZExpbmVDb3VudCI6NTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM5OWE2MDIxNDg3NWEzMzI0ZjFiNDYwZDJlMDBkMjZlMmIzNzg2NmQ2M2Y3OWUxZWVhZDQyZjU2YjUyYWFjNjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdiYzI5ZTJhMjQzNmViMmUwNjUzMDkxODQyODU3NWM5NmU0ZjgxMzgyZDI3OTNkMjQ1NWY0NmFmODM3ZDRmZjIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFmYzg0Nzg5OWExMDM3NTIxZTkzOTA4ODI0MzM4YzU3MTFkNjkxODA1ZmQ2ZDk0OTFiZDAwYzBmODdiZGIxMjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlmZTM1ZjAxM2NiNDgxNTYzZGZjMWE3NzcyYjdmNTMzNTBmYWY5YzA3NzcwOWYwMTdmMDJmZTdjZDcxMmIyNTEifQ"
         },
         {
@@ -169,11 +169,11 @@
       "statement": "HydroShare BagIt readiness polling has a configurable positive finite timeout defaulting to 600 seconds; timeout errors name the resource and the last reported bag status and task ID.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/experiments.py#L1390-L1417",
+          "resource": "repo://src/hhemt/experiments.py#L1391-L1418",
           "version": "repo-lines-v1:sha256:cbedf4a1ae640435e8b3f1b999775dcea8feceb6ccf38dec2ea4bf56250cf464:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY1OWY4MTRiZDhkNDM4NjE1ZDFhNzE3N2M3Y2QyNzhiOWU5OTBmYjk4MzkyM2EzYTEzNDNhZTBjMGZhYThmNWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFlM2NmY2ViMzNlMDExZjliNjk1MDg4ZTBiM2FhODNiMTYwM2Q2OWRiNGRjNjU4MDNhYTgzNjM1M2U4MWIwZDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE0Y2FiZmY4NjExYmU0NDk1MmMyODcwZTZmOTk0ZWJiZDg1ZjIwZTU3YTkyOTM0YzBkYjAwNTExYTk3ZTc0MTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBmNWQyZmM4MzhkYWM3YjM5MzZjODA1OTdhNzlmNDBmYzA0ZWNjMzI2YThiMTAxODAwOGNlNzliNDRmNGIxN2UifQ"
         },
         {
-          "resource": "repo://src/hhemt/experiments.py#L1431-L1469",
+          "resource": "repo://src/hhemt/experiments.py#L1432-L1470",
           "version": "repo-lines-v1:sha256:4d6fc3e08f85a824998f2932b2ab178d5ae121bf4184a779ebdcb39e0ca1a555:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNiNGE0ZTQyMTdmYzkyMjQ0NDVmYTA3MjkzYWJhMzc0NjZiOWFmODQ0MTdhZTYyMTc0ODZlNmFmZjQ5OGNhYmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNjZmEyZGVmYjk1OTJmNzgzMzNiNjI1ZGJkYjBkZWYwNmYyNDIxYzgxYTY5NTQ5ZjMzZDM1OTA3ZWRmOTVhN2UiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk4MDk1M2E5MDc0Zjg2NWYwNTQ3YzY2NWQ5MTYyNjA3ZGU5YzU1Y2I5YTlhZDYxZGZmYjZhNzYzYjZiODIwMWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRmNTdjMGE1NzkyMDgwYjE5ZTNhOTJhMmY5MjBjYmMwZmQ4ZDliYzQ0NTI5YmZmNDkxN2I3YjJmYWE4YjA5OTkifQ"
         }
       ]
@@ -183,11 +183,11 @@
       "statement": "HydroShare BagIt fallback still validates the bag before locating the ZIP; a bundle ZIP pin is distinct from a case per-file SHA-256 manifest, which allows checking bag completeness followed by per-file digest verification.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/experiments.py#L1362-L1378",
+          "resource": "repo://src/hhemt/experiments.py#L1363-L1379",
           "version": "repo-lines-v1:sha256:ea325356b05c42c42d79699bcb41abf1d0fa864a17a8c58c80eb3f56c36c6184:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBkZjc5OTJjZDlkMGRjZDE4OGFmOTFiZDVjYTc4MGQ4MzNlYzZiOTVmOWUxMDk3Yjc2Mzg4YWZlNDNlM2QwYTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ0MjEwOTU5YjdhMjg2MzI4ZmNhMWI5Y2M5ZDRjYWU1NGM3MGI4NDg5ODg4YjA0MTZiODlhN2U0YjFkYWFjOTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ0OWMyOGEwNDI4MTMwMTdhMjY2MDE5MGU4NDJmNDU1ZWFjNzFiNWUyNzNmNjkwOGYzYjNjNjcyOTAxMmJlMTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdlMmRhNWVmNmFkNDVmZWY0ZTc5NTAwYzNiYTJkYTAwMzBkMzE2NGYzNDM3ZmNjZmVhMThkZjU2ODM3N2QxNGUifQ"
         },
         {
-          "resource": "repo://src/hhemt/experiments.py#L1533-L1587",
+          "resource": "repo://src/hhemt/experiments.py#L1534-L1588",
           "version": "repo-lines-v1:sha256:801334ec71ac35ca3506ade2fb2a6e7fc51bc31c6803ef72649d8b789d64a21d:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUwOTU0YjE1NTBmMDI4MzliMTc3YWI4MTQ2YmFiNzM0YjhkYjQ3MDFiMzIzNGFkNzMyMTE5Njk5MWE3ZmY3YTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MDMyZTk2NGQwOTMyMzUxZTVkMTg1MjY5MjgxYjE3MWEzYTA5YjA4YjI4NmU2NjFlYTQ3MDMyM2M4MmViNGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVjMGRlMjVjYjY0ZjQ1YmJjYjFiMTg0YTUyNjZjZTY2OTlhOGFjYzMzOWE1ZmM4NTI5ZWU5OGU2NjYyMDAxY2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNhMDZmN2MwNTUxNGI3YTkyOTU1MmJjOTlhZjU4NjQ1MzdjYmI0YWNjNjRkZDc5MjkyNDM4ZGE5NGIzMTIxNjUifQ"
         },
         {
@@ -223,10 +223,58 @@
           "version": "repo-lines-v1:sha256:6a33ddf9a19fdcae80246d44d7f96776fe2e3110e9c03f8a5592daaebf9e1af3:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZThjNDU2NWFkMzE0NGFlOTM2ZThlZTEwYWM2YzUyNDViZDYxYjNmYzFhNTgxYjcyZmFjZjM2ZjMxZjVmOGJiYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWYzNDQ2NWY1Njk5NGJlNzI0NzhmZWU2ZTEzMWM3NzUzOGE1MzNjNzYzMGM1N2E2OGEzMGY0YWViZmIzMTIyNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzdhOTJjNjg1MmFlMzI2Y2YwMjZjYjU4MjRlYTIyZGRkNTY0ZjRmZTdmMzRlNGIyODJlN2I0MTk3ODFlNGU3NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGU1MzQ2OWQzYTY1Nzg5NDM1ZDg1ZDE4ZDQwMjdmNzc0ZTA2Mzg0YzM2OTVmNjMxN2UwZjA3OWIxNDU1ZjJmMiJ9"
         }
       ]
+    },
+    {
+      "id": "claim_dcfd376e9b054b75baa5a1bf5dc67aac",
+      "statement": "Bundle emission, rebasing, and ingest share path enumeration for nested local terrain and footprint files and adapter-keyed prebuilt model directories; absent path values such as descriptor-based terrain entries are not materialized by ingest, and configured relative paths are rebased to the extracted root before checking.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/analysis.py#L3472-L3481",
+          "version": "repo-lines-v1:sha256:8c60bcc99e534e2789cfdea2819b482d93a7fb3b52d9fbf9b386077034681d6f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg1OGFmY2VlNTQ4Yjc2MGU1YThjMGVhOTQ4OGNlNTRlOWQ4Mjg3YTcxMWJiYTIxNTlmZWMzYWJjY2RkMzUxZDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM3OWY0ZDBmNjE1YTQ4ZDBlZjMzM2JmNWMxYTJjMGNlNWU4MmQ0MjY4Yzc4YmUxYzk2N2Y5OTQ3YTU0YTc0NWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA0YzliZjlmYjRhODAzMjczMTUxM2UxZDEwYzgwYTRmODE0MGMyODkyYjNiYjFiNjFkZDUzOWJhYjVhZDkyNGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc4NDM0N2U4NDE1Yjg4NWU4Y2FjYjYzNTNjMzM2Njc1YzUwM2YxZGUwYzU2MjcxNzVhZjUyZWMyZmVkMzExNDAifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/bundle/_emit.py#L1432-L1457",
+          "version": "repo-lines-v1:sha256:47b681c2d9e2825e2ed58ae2edc00646d6740f4ccd264737707c8165f2bb7fb2:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0ZGJlMzZhZTU4ODM2NDdiNWRiY2E4MmU4ODU3MTgyZWQ0YTQxNzZhYWEwMmJhODNjNGYxOTMyOWJlMTUxOGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyMjAyNTgwM2Q1MDBhODdhZDgxZjI3OTNhMWFhMzk4NDU3YWYzNDdhMzRlOTJhYTkwNGYzZDY4YzU0NDFkYzciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdlODA5NzdiZjE1MTIyMzJmMDkxNjVhODY3Y2VlNzIwMjM2NzhhNDUxNzIyZjg4ZDU0MmNiYTM4Mzg0ZWYwMjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZjMTcxMzBlZWY5ZTQ1Mzg4ODhmMzM0ZmIzMTcwZDU1ODQ1MDU1MjY5MDA0MDFhMWI4OTU1NmY2MmZmYWNiY2QifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/bundle/_path_policy.py#L324-L376",
+          "version": "repo-lines-v1:sha256:1fc89fe35d92591d62d80e85205794544a97263a16d43b4619821c637a702a25:eyJzZWxlY3RlZExpbmVDb3VudCI6NTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdlMDU1N2Q1YTU4ODQ4YTgwOTY2MjA2MzU2ODVkMWM0MGY1NzUyNWJkNzhmMTBmZTZiN2M4ZDJhMzIwNmZkNmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQwMDQ4Nzg3NTNhMzYwNzViYjk3NjdiZmE4NTA3MTAzNDEwMzk1NWUwZTk4OTk1MTEzNTc3YjFiOWYxMmNhZTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllNzcyNWVkOGVkNzFkY2M4YTE3MTdkZDU5MmE1MmNmY2E2MzE2Nzc2N2Y5OTI4NGQ1ZjhkNjkyZjQzNDZiZGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRhZjdjMDdhNTJhMzVlZDdlOGMwNWJhMDcwNzFkNTcxZWJjNGExNGFlYWQ2YjM1NzlhOTMyYjEzMjhlMjM2NTgifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/bundle/_path_policy.py#L413-L441",
+          "version": "repo-lines-v1:sha256:07fc3190054274632a9744a02ba2794c7c3c6e8f78e5aae7e02ec26f3408f3a3:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIyYWRkZTA4NTY1MjUxOTU1NDIxZjI5M2Y4NDFjZTE0ZjFiNDdkNGIyNWQxMGIyMDVlMmRmZWE3MTViNGZiNzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0NTI2YWZkNzhlMmJiZGM0N2QwODZmNjliOTdhZjYwZTQ5MjAzZDNjNDlhMTAwMDNmNTQxNzEyODlmOTYxZTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImExMjBmNjlmZWQ3YWI0N2U0ZWE3MTAwYjhlZjNiYmVkZWVlODM0N2NjMmRmNmUyMWQyNGI2NjViY2M4ZGNiMzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI5OWYzMjhkYjM1MDMwZTJiNmRkMTc3OWMzNDhkMGU0ZjQ0ODQ3MzQ5MmU0MmQ3MjE1NTJhOGM0NGQyMDJhMzIifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/bundle/_path_policy.py#L68-L83",
+          "version": "repo-lines-v1:sha256:5aed812f6da26c00d73631157a0a171e1ec38e1478c2fae1d66b95ac18abe7c8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxMWQzYzZmNzM4YTg2N2E2OTQ5ODcwYmJmOTBjODQ4ZWIwY2FmZTIxNDFiMzZhNDY0YmZiOGNjNmViMDRkZmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZkZDhmMDAxYmIzY2Y2MjY1ZDQxMTYxMzQwN2IxZWJmNzBjZGZiZDdlMzUzNzgwZTUxNzIzMzdiZTYxNjYyOTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAyYjI1NzhkODVmMDU0N2ZhOTE3ZGE3YjE4ZDIwNzg5OTE4MjlhNTM4MmM3OTEyOGJlMTZmNmYxMDg4ZjdhYjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdhYWRhNzVlZmZjMzRhNTU1YWFjMTMyNjIwY2ZhM2NmYjRmYmJmZDI0NTBlYjhjMTM5Y2FmYmI1MWY0ZTllOWIifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/experiments.py#L994-L1022",
+          "version": "repo-lines-v1:sha256:e573a86198272ad1129e3dffa38d78da2bc58fbe4768b9c3c1ff8bb5e3af39e2:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMxZmM0ODBjM2E3NDExNWVhOGZiMmIzNWEzMzZhZDcyYTEzMThlMGE3M2EwOWQxYzEwZWU5M2JmNjg3ZmVmNGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY4MTcyZWIxMzJjMjk1YzAzMTQ5ZmUzMTk4N2UwY2Q3M2FjYzc5MzIxN2VlMWM3NGUwMTg0OGNlMGYxOWQ5ZjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFhZWE5MDRmZWY1YThlMmM4NDhkODI2ZjJlNWRjZjdkMDFhNmNmYTRlMDg3MDIxMGIxOTI5N2Y2NzZmMjFiZmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQzYTAwYzFlMjcyMjg4ZTJjMDFhN2FlZGY1NjFlNmI1NDBiZGUzYzI3YTBkYWIxNGZjNDM4NDY0MDk4MDI4MmQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5c847828285f44cab1ed58c7900e21b1",
+      "statement": "A missing nested carried path is matched to an input_deposit entry by the absolute rebased target, just like a top-level input; existing shapefiles without required sidecars are rejected by the same preconstruction gate.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/experiments.py#L1001-L1041",
+          "version": "repo-lines-v1:sha256:69774c73ecd35630171204751bd13d14a546c6b6a473c8a37d7de0ced60d5e43:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVmZGRjYThkZTRjZWIzODZhNGUzNzM4ZjI1NmQ0ODUyZDlhYzZiZjg4ZGQ3MWRjODZiODM0MDg4MjdmZWFkOTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMDhmY2EzYTg3ZGM5OWY4NmY1YzBhZGZmMjE2YTNmZjkzYjg5YmFmYTQ1NWQ1NDNkMGExMmJhNDllMjQ4YjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZmNDRiMTJmYmM2MThmNGJiNzJjMmJjY2M5YTE2OWU1NjRlM2Q3NzU5MTE4OTIzZmJmOWU1ZDkzODhjY2JiZTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZhZWI1MjVjOTU0NDE0OTgyODlmOGQwMmUxN2ViMmYzYTUwMjE2OWJlNGMyNWUxZWNhOGVmZDk2NWE2NTQ2ZTUifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/experiments.py#L517-L532",
+          "version": "repo-lines-v1:sha256:00a1e54f405d3884d2da97fea97fea532d511ddc0253bf91253261be4b47f49f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJmMmVhMDJiNDJkN2NlMzgxNzU2YTcwNWJlZjI4NGQ3NzMzMjUxMDUxYmYxODk5Y2M2MTZhZGNkNzlmM2FjYzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVmYTBiMDg1OTI5MTk4OGNlMmY3MGJiMTY4ZWQ2MTEzNTAwZWQ3M2QxZTZmYzQ1YWUyNTIyOGQxMWI1NmRlNDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFiNzBhMDMyNTE3OTk3ZWYyNWVhOTJjNjI3YTAyMTU2YzViNDJmZDAxNTI3YTFhYzZjN2Y1MDNiMDA2MWEwMzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjczODAyMWViYTc1MzBiZTIzNmQxMTZkMDZkNGU0MTkwOWU3MDYyMmEwNmY4OGJkNzcwMGE0N2VmOWM0MzY5YzEifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/experiments.py#L916-L953",
+          "version": "repo-lines-v1:sha256:996b45e527718a4faa08ae7bdd59ffa40c55aaa80e51a8cc37ac79035008fbaa:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2MjhjNmEwYmQyMWU3M2M1OTJkM2ExYTkwMWYyMzRlMGI1YzYxZDE1MTdhOTM0ODI1OWVhMDQ1ZjI3ODQ4NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM2ZTlhYjQ1MjNhMjgxODNhMmVhMTc1ZThhODEwYTY0MDNhOGY0NmE4NmMzMTYwYmVkMjM3Y2U5N2M3ZmUwZDEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc0NzM0M2VkMzgwNzk0YjVlMDM2NmUxM2Y3ZWUxZDcxZjMyODY0MzEwZjQ0ZTA1NDE0ZTQyZjBiOWZlYzAyYjEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIzYjRiNzNkNzM0ZDVhYjQ0ZWJmMDE3N2Y2NmYyNTA4MGU0MzFlNGNlYzNiNDFmYjUyYzQ3YmJjNWVjMTMzN2YifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-02T16:34:19.743Z"
+    "at": "2026-12-04T05:13:37.917Z"
   }
 }

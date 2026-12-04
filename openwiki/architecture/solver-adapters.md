@@ -5,12 +5,16 @@ description: Traces adapter selection through preflight, scenario preparation, e
 tags: [architecture, solver-adapters, orchestration, sensitivity]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T16:34:19.743Z
+    at: 2026-12-04T05:13:37.917Z
 sources:
   - id: openwiki-source-a342decbf98cd6d81c16811d
     resource: repo://src/hhemt/adapters/base.py
+  - id: openwiki-source-a1a58a4305a84c6533b8a485
+    resource: repo://src/hhemt/adapters/license.py
   - id: openwiki-source-6d908241e06edc8c89a26aeb
     resource: repo://src/hhemt/adapters/registry.py
+  - id: openwiki-source-8eb86505dd5d79a25ac5bae9
+    resource: repo://src/hhemt/adapters/tritonloose.py
   - id: openwiki-source-5431e03c2c45d821378132c1
     resource: repo://src/hhemt/adapters/tritonswmm.py
   - id: openwiki-source-21b9d8cf4c93042742d6c138
@@ -27,6 +31,8 @@ sources:
     resource: repo://src/hhemt/run_simulation_runner.py
   - id: openwiki-source-76507eb2d2ecd573f79f8fd2
     resource: repo://src/hhemt/run_simulation.py
+  - id: openwiki-source-42f09cf054486a12425dd94b
+    resource: repo://src/hhemt/runoff.py
   - id: openwiki-source-0b4adb1ce413cf639f14defe
     resource: repo://src/hhemt/scenario_records.py
   - id: openwiki-source-92b126da4e4928a37957abfc
@@ -39,18 +45,18 @@ sources:
     resource: repo://src/hhemt/validation.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
+generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
 ---
 
 # Solver adapters and the ensemble run plan
 
 ## Identity, capabilities, and storage
 
-The adapter key identifies a run. The built-in keys, in configured ordering, are `triton` (surface-only), `tritonswmm` (coupled), and `swmm` (standalone drainage). The registry loads their modules on demand. Registration checks the six callable acts, the descriptor, the key grammar, and compatibility with pinned tree families; two different instances cannot register the same key.
+The adapter key identifies a run. The built-in registration order is `triton` (surface-only), `tritonswmm` (coupled), `swmm` (standalone drainage), then `tritonloose` (one-way SWMM flooding into TRITON). The fallback used by selection helpers when no list is supplied remains the first three; `tritonloose` is opt-in through an explicit `adapter_keys` list. The registry loads modules on demand. Registration checks the six callable acts, the descriptor, the key grammar, and compatibility with pinned tree families; two different instances cannot register the same key.
 
-A descriptor declares the inputs and parallel forms an adapter accepts, plus output, checkpoint, and reader metadata. Preflight distinguishes registration from input compatibility: it rejects an unknown key and checks declared inputs against system files (`SWMM_model` for the network; `DEM_fullres` and `watershed_gis_polygon` for surface products). A path alone is not a selection: common scenario paths come from the scenario, while model paths come from optional adapter-module declarations, and historical compatibility fields can remain populated when a model is not selected.
+A descriptor declares the inputs and parallel forms an adapter accepts, plus output, checkpoint, and reader metadata. Preflight rejects unknown keys separately from input compatibility. The capability check tests `SWMM_model` for the network and the local paths from `surface_preparation` plus `watershed_gis_polygon` for surface products; descriptor-keyed sources add no local path to that check. A path alone is not a selection: common scenario paths come from the scenario, while model paths come from optional adapter-module declarations, and historical compatibility fields can remain populated when a model is not selected.
 
-The **tree family** is the top-level output branch, not the adapter key. Existing branches stay `/triton_only`, `/tritonswmm`, and `/swmm_only`; a new key defaults to its own family unless it declares another. Descriptors can also name the groups that report renderers read. **Persisted run names** instead use the key: for example `run_{key}_evt-{event_id}` and `_status/c_run_{key}_evt-{event_id}_complete.flag`. The registry's name templates validate event/member fragments and preserve existing spellings.
+The **tree family** is the top-level output branch, not the adapter key. The three original branches stay pinned to `/triton_only`, `/tritonswmm`, and `/swmm_only`; an unpinned key defaults to its own family unless it declares another. `tritonloose` declares `/triton_loose`. Descriptors can also name the groups that report renderers read. **Persisted run names** instead use the key: for example `run_{key}_evt-{event_id}` and `_status/c_run_{key}_evt-{event_id}_complete.flag`. The registry's name templates validate event/member fragments and preserve existing spellings.
 
 ## How the run set becomes workflow work
 
@@ -59,6 +65,16 @@ The **tree family** is the top-level output branch, not the adapter key. Existin
 A sensitivity member with a persisted class table restricts its adapter keys to the pairs for which that member is the class head. Child runners read the same table from the primary's directory; other members of that class are not duplicate launches for the adapter. Workflow generation takes active and report event lists from this plan; worker handoff tokens and reprocessing also consume plan-derived names or keys.
 
 For a regular launch, the adapter-list check reports a change before submission and records the new list in `_status/_adapter_list.json`; an identical list does not rewrite the file. Dropping a key stops planning runs for it without deleting its existing model outputs.
+
+## One-way runoff and shared provisioning
+
+`tritonloose` runs standalone EPA SWMM during preparation, groups non-outfall flooding by DEM cell, and passes the resulting hydrographs to the TRITON-only binary. There is no flow back into SWMM during the surface run. In contrast, `tritonswmm` gives the coupled solver both the network and the surface products. The loose adapter reads only surface products at the solver boundary; its flooding source is independent of `toggle_use_swmm_for_hydrology`.
+
+The loose adapter shares the TRITON-only compile flag and build state. When native setup successfully builds a solver, it removes further build requests for adapters with the same compilation-success field; their provision acts then check that build instead of rebuilding it.
+
+## License checks
+
+Registration and `is_registered()` establish identity, not license clearance. Resolving an adapter with `get()` (also used by `descriptor()`) refuses a missing declaration or unresolved terms. The contextual gate used by preflight and the analysis run also checks every declared program against the configured route and any required terms-version acceptance in `system.solver_license_acceptance`. The route is source build or container image according to the HPC container configuration. `tritonloose` declares both TRITON and SWMM even though its solver descriptor is not coupled.
 
 ## Six acts and their callers
 

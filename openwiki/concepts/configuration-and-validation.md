@@ -5,10 +5,12 @@ description: Explains configuration ownership, strict input-path loading, condit
 tags: [configuration, validation, preflight]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T16:34:19.743Z
+    at: 2026-12-04T05:13:37.917Z
 sources:
   - id: openwiki-source-7c7ce9fe78fdbc933b114210
     resource: repo://hooks/config_reference.py
+  - id: openwiki-source-6d908241e06edc8c89a26aeb
+    resource: repo://src/hhemt/adapters/registry.py
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
   - id: openwiki-source-15bc8d0cbe6b4bd1d7c8f314
@@ -23,9 +25,13 @@ sources:
     resource: repo://src/hhemt/config/loaders.py
   - id: openwiki-source-88825e64a5247cf5e2aa69d7
     resource: repo://src/hhemt/config/system.py
+  - id: openwiki-source-b51a8bc30a6bc6410c75a4e0
+    resource: repo://src/hhemt/surface/config.py
   - id: openwiki-source-5fee4361564019699ffd6a76
     resource: repo://src/hhemt/validation.py
-generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
+  - id: openwiki-source-b0702e80b7bd8c48e4c854da
+    resource: repo://src/hhemt/version_migration/versions/V0035__analysis_adapter_list.py
+generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
 ---
 
 # Configuration loading and preflight validation
@@ -45,7 +51,7 @@ The common loader reads YAML with `safe_load`, rejects an empty/top-level-null d
 
 For models inheriting `cfgBaseModel`, extra fields are forbidden. Conditional `required_when` declarations are enforced before field conversion; omitted trigger fields use their declared defaults, so omission cannot evade a conditional requirement.
 
-`adapter_keys` must be nonempty and contain distinct keys matching `^[a-z][a-z0-9]*$`. The built-ins are `triton`, `tritonswmm`, and `swmm`. The loader checks list shape and key syntax; registry membership is checked at preflight. The old system `toggle_*_model` fields are gone; layout migration V0035 transfers their selection into each analysis. YAML list order does not control run order. See [solver adapters](../architecture/solver-adapters.md).
+`adapter_keys` must be nonempty and contain distinct keys matching `^[a-z][a-z0-9]*$`. The built-ins are `triton`, `tritonswmm`, `swmm`, and the opt-in `tritonloose`. The loader checks list shape and key syntax; registry membership is checked at preflight. The old system `toggle_*_model` fields are gone; layout migration V0035 transfers their selection into each analysis. YAML list order does not control run order. See [solver adapters](../architecture/solver-adapters.md).
 
 Existence modes describe the current read, not a promise of later validation:
 
@@ -57,13 +63,21 @@ Existence modes describe the current read, not a promise of later validation:
 
 The wildcard path validator runs **after** Pydantic conversion, so YAML strings typed as `Path` receive the check. It expands `~` and skips toolkit-owned output fields; output/build directories need not already exist. Lists of paths are outside this scalar validator and need their owning field's validation. These functions do not rebase relative paths against the YAML file's directory: the path is checked as supplied after user expansion. Template mode is not an environment-variable substitution mechanism.
 
+The required system `surface_preparation` stanza lists uniquely named sources and declares missing-value and outside-watershed policies. Each source or footprint reference names exactly one local `path` or retrieval `descriptor`. Local terrain sources must supply horizontal and vertical EPSG codes; a descriptor can fill omitted references. In runnable mode a dedicated nested validator checks local source and footprint paths without trying to fetch descriptor inputs.
+
 `assert_both_configs_load()` attempts both system and analysis loaders and collects their `ConfigurationError`s into one diagnostic. It deliberately does not aggregate missing-file or empty-document errors into schema errors.
 
 ## Preflight is a second layer
 
 `preflight_validate()` returns a combined `ValidationResult` rather than stopping at the first issue. It merges system, analysis, and data-consistency checks, then checks sensitivity definitions/member configs, selected forcing extents and event windows, partition caps, report runtime dependencies, container configuration, retention settings, and model/boundary compatibility. Some checks warn rather than refuse; for example setup memory sizing is advisory, whereas an unavailable Plotly static-export backend is an error.
 
-Preflight rejects an unregistered key and reports the system fields needed when a selected adapter lacks a scenario input. Surface products need existing `DEM_fullres` and `watershed_gis_polygon` files; a drainage network needs `SWMM_model`. Preflight also rejects a sensitivity row that changes the primary adapter list and checks that enabled adapters declare the SWMM sections for the roles they read.
+Preflight rejects unregistered adapters and reports the system fields needed when a selected adapter lacks a declared scenario input. The capability probe uses `SWMM_model` for the drainage network; for surface products it checks `watershed_gis_polygon` and any local source files in `surface_preparation`. Descriptor sources contribute no file to that probe. Preflight also rejects a sensitivity row that changes the primary adapter list and checks the SWMM role sections declared by enabled adapters.
+
+### Surface and prebuilt input checks
+
+- Before retrieval, preflight can resolve descriptor metadata, check vertical transform availability and adapter mask support, and enforce the fetch-area contract. A descriptor-backed source or footprint requires `fetch_buffer_m` when any target grid anchor is unset; otherwise preflight rejects that field.
+- Preflight only opens source rasters for the finest-source resampling check and missing-cell audit when every source is a local file. The finest source must omit `resampling`; the others must specify it. At run entry, hhemt checks solver licenses, fetches descriptor inputs, then fetches the PROJ grids needed for their resolved vertical references before writing the workflow.
+- `footprint_treatment` is required exactly when the system names a footprint source. A surface adapter must support the chosen treatment or have a prebuilt entry covering surface products. Preflight checks each `prebuilt_model_directories` entry for a registered adapter that declares prebuilt contents, an existing path, and a nonempty dataset-license list.
 
 The CLI run path schema-checks both files, constructs and links the objects, and calls `analysis.validate(build_sifs=...)` before dispatch. A normal workflow preview is:
 

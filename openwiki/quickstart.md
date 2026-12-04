@@ -5,7 +5,7 @@ description: Install the supported environment, enter through CLI or Toolkit, pr
 tags: [quickstart, navigation, installation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T16:34:19.743Z
+    at: 2026-12-04T05:13:37.917Z
 sources:
   - id: openwiki-source-701ea48ca27e88217baaad35
     resource: repo://docs/_snippets/install-commands.md
@@ -19,17 +19,27 @@ sources:
     resource: repo://pyproject.toml
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
+  - id: openwiki-source-6d908241e06edc8c89a26aeb
+    resource: repo://src/hhemt/adapters/registry.py
+  - id: openwiki-source-8eb86505dd5d79a25ac5bae9
+    resource: repo://src/hhemt/adapters/tritonloose.py
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
   - id: openwiki-source-15bc8d0cbe6b4bd1d7c8f314
     resource: repo://src/hhemt/cli.py
   - id: openwiki-source-84f2133a4654ea7ea78b4b50
     resource: repo://src/hhemt/config/analysis.py
+  - id: openwiki-source-88825e64a5247cf5e2aa69d7
+    resource: repo://src/hhemt/config/system.py
   - id: openwiki-source-7fd07cc22d36c0fc9ee2b50c
     resource: repo://src/hhemt/run_plan.py
+  - id: openwiki-source-42f09cf054486a12425dd94b
+    resource: repo://src/hhemt/runoff.py
+  - id: openwiki-source-b51a8bc30a6bc6410c75a4e0
+    resource: repo://src/hhemt/surface/config.py
   - id: openwiki-source-b0507628fb9723a5ed011ffa
     resource: repo://src/hhemt/toolkit.py
-generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
+generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
 ---
 
 # Quickstart and task routing
@@ -55,13 +65,15 @@ Installing Python tooling does not compile solver binaries. Native execution exp
 
 An analysis minimally takes a system YAML and an analysis YAML. A separate HPC system profile supplies partition capacities, GPU targets, and account information for cluster use. `Toolkit.from_configs` validates both schemas, constructs linked system/analysis objects, and runs preflight by default. Configurations also need real input files and valid identity pins; examples below assume those are already filled, not that two empty YAML files suffice.
 
+The system YAML requires a `surface_preparation` stanza: ordered terrain sources, a policy for each of the three missing-data causes, and an outside-watershed treatment. Use [Surface preparation and source retrieval](integrations/surface-preparation-and-retrieval.md) to configure local rasters or retrieval descriptors.
+
 Select the solver in `analysis.yaml` with the required top-level `adapter_keys` list. For the coupled example below:
 
 ```yaml
 adapter_keys: [tritonswmm]
 ```
 
-Use `triton` for surface-only or `swmm` for standalone drainage. A regular ensemble plans one run per event for each listed adapter. The system YAML supplies inputs and solver source paths; it does not select which adapters run.
+Use `triton` for surface-only flow, `swmm` for standalone drainage, or explicitly list `tritonloose` for one-way forcing of TRITON by flooding from a separate SWMM run. The internal fallback for callers without a selection still contains only `triton`, `tritonswmm`, and `swmm`; it does not make `adapter_keys` optional in analysis YAML. A regular ensemble plans one run per event for each listed adapter. The system YAML supplies inputs and solver source paths; it does not select which adapters run.
 
 ```bash
 hhemt --help
@@ -84,7 +96,7 @@ status = tk.get_status()
 
 Compile the solver matching your enabled model and hardware; the coupled compile call is not the build recipe for every model. `tk.run` is a supported high-level facade. For controls it does not expose, use `tk.analysis.run(...)`, whose fresh/resume control is `from_scratch`, not `mode`. The facade maps `mode="fresh"` to a full-tree fresh start and defaults to resume. Existing work makes a fresh wipe refuse without explicit authorization. Use scoped force-rerun rather than a wipe to redo selected work.
 
-For native builds of other selections, use `python -m hhemt.setup_workflow` with the same `--system-config` and `--analysis-config`, plus `--compile-triton-only` for `triton` or `--compile-swmm` for `swmm`. For GPU builds, also pass the HPC profile and target partition.
+For native builds of other selections, use `python -m hhemt.setup_workflow` with the same `--system-config` and `--analysis-config`, plus `--compile-triton-only` for `triton` or `tritonloose` (they share the same build), or `--compile-swmm` for `swmm`. For GPU builds, also pass `--hpc-system-config` and `--target-partition`.
 
 The repository's `docs/quickstart.md` also provides a Norfolk example through `NorfolkIreneExperiment.load(hhemt_sha=...)`. It requires your actual full toolkit commit and can fetch the public case-study data; this page has not fetched it. The example's serial/local configuration requires no HPC. Auto execution follows configuration, not merely the presence of a SLURM environment.
 
@@ -99,6 +111,7 @@ The repository's `docs/quickstart.md` also provides a Norfolk example through `N
 | Read DataTrees, summaries, time series, and dimensions | [Output data model](concepts/output-data-model.md) |
 | Configure optional coupled exchange captures | [Coupling diagnostics](concepts/coupling-diagnostics.md) |
 | Prepare weather, GIS, SWMM inputs and coupling boundaries | [Scenario inputs and SWMM](integrations/scenario-inputs-and-swmm.md) |
+| Configure terrain sources, retrieval, missing cells, or building footprints | [Surface preparation and source retrieval](integrations/surface-preparation-and-retrieval.md) |
 | Compile native solvers or build/resolve SIFs | [Solver builds and containers](integrations/solver-builds-and-containers.md) |
 | Run or resume a normal ensemble | [Ensemble lifecycle](workflows/ensemble-lifecycle.md) |
 | Reproduce a published or descriptor-based experiment | [Experiment reproduction](workflows/experiment-reproduction.md) |

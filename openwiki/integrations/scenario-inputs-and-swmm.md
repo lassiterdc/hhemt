@@ -5,12 +5,16 @@ description: Event forcing, runnable SWMM role derivation, runoff generation, an
 tags: [scenario, swmm, forcing, coupling, preparation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T16:34:19.743Z
+    at: 2026-12-04T05:13:37.917Z
 sources:
+  - id: openwiki-source-a6e64a9e870fd90853fbe3e5
+    resource: repo://src/hhemt/adapters/_triton_family.py
   - id: openwiki-source-9760498c3e46b9bbad0459f1
     resource: repo://src/hhemt/adapters/swmm.py
   - id: openwiki-source-a88bc56cd570e4f0b6a0fd60
     resource: repo://src/hhemt/adapters/triton.py
+  - id: openwiki-source-8eb86505dd5d79a25ac5bae9
+    resource: repo://src/hhemt/adapters/tritonloose.py
   - id: openwiki-source-5431e03c2c45d821378132c1
     resource: repo://src/hhemt/adapters/tritonswmm.py
   - id: openwiki-source-a4d8f719ac710d6d204d0826
@@ -25,7 +29,9 @@ sources:
     resource: repo://src/hhemt/swmm_runnable.py
   - id: openwiki-source-ca40d3b1e19cec7df122de70
     resource: repo://src/hhemt/swmm_runoff_modeling.py
-generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
+  - id: openwiki-source-5fee4361564019699ffd6a76
+    resource: repo://src/hhemt/validation.py
+generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
 ---
 
 # Scenario inputs and SWMM model preparation
@@ -36,9 +42,9 @@ A scenario joins an indexed weather event to the system's terrain and runnable S
 
 The preparation entrypoint is `python -m hhemt.prepare_scenario_runner`. Its subprocess boundary isolates PySWMM preparation to avoid concurrent-simulation conflicts; it can be launched with or without `srun`. It resolves the GPU target from `--target-partition` or, if absent, the analysis's ensemble partition. It creates observer system and analysis objects with `skip_log_update=True` and only returns preparation success after refreshing the event's log and observing `scenario_creation_complete`. Missing config paths return 2; exceptions or incomplete preparation return 1.
 
-Shared preparation writes weather, rainfall and water-level files, and the hydraulics model once. Network-only adapters build their inputs before runoff: the standalone SWMM adapter writes and checks the full model at this point. The shared stage then prepares runoff, writes the external-boundary files, and publishes any hydrographs before surface adapters build their inputs. TRITON writes its own configuration; the coupled adapter writes `TRITONSWMM.cfg` for either surface model but writes the coupling selection only when the coupled model is enabled.
+Shared preparation writes weather, rainfall and water-level files, and the hydraulics model once. Network-only adapters build their inputs before runoff: the standalone SWMM adapter writes and checks the full model at this point. The shared stage then prepares runoff, writes the external-boundary files, and publishes any hydrographs before surface adapters build their inputs. TRITON and `tritonloose` write their own configurations. The coupled adapter writes `TRITONSWMM.cfg` for any enabled surface model, but writes the coupling selection only when the coupled model itself is enabled.
 
-`RunoffSource` separates writing a runoff model, running it, and publishing hydrographs. The current source is the optional SWMM hydrology role; it publishes locations and series through the shared scenario paths `hyg_locs` and `hyg_timeseries`. Disabling `toggle_use_swmm_for_hydrology` skips both runoff preparation and hydrograph publication; it does not select a different source.
+`RunoffSource` separates model writing, execution, and hydrograph publication. Enabled surface adapters choose a source; each distinct source runs once in registration order. SWMM hydrology produces the `hyg_locs` and `hyg_timeseries` pair. Turning off `toggle_use_swmm_for_hydrology` omits that source without substituting another; it does not disable the flooding source selected by `tritonloose`.
 
 ## Weather event identity and extent
 
@@ -57,6 +63,14 @@ Writing scenario weather selects the event and clips to that window. Zero select
 Requested outfalls become junctions in hydraulics and hydrology, with supplied DEM-derived depths; an unknown outfall name raises `ConfigurationError`. If no outfall remains, a reserved `hhemt_dummy_*` chain is inserted so SWMM has an outlet. Series pointers and outfall stage-series retargeting are handled during derivation; event timing and forcing rewriting are a separate responsibility.
 
 Preparation refuses non-CMS hydraulics and standalone inputs, and US-unit hydrology inputs. Gauge rainfall files come from the event dataset using unique mapped gauge IDs. Optional hydrology execution uses `Simulation.execute()`, resets completion before running, and sets it only afterwards; the validated SWMM-stack and declared-test-venue checks run before solver execution.
+
+## Loose flooding driver and prebuilt surface
+
+`tritonloose` runs a separate full-role SWMM driver with `ALLOW_PONDING NO`, CMS units, and reporting starting at the simulation start. It groups non-outfall node flooding from `loose.out` by DEM cell and feeds the separate `strmflow_loose` hydrographs to `TRITON_loose.cfg`. This is one-way forcing: TRITON does not feed water back into the SWMM network.
+
+Preparation compares the integrated loose hydrographs with `loose.rpt` Flooding Loss and fails on a mismatch beyond the greater of 5% and 1 m³. At or below 1 m³ reported loss it requires the hydrograph volume to stay at or below 1 m³ and records `loose_network_dry`. If no cells receive flooding, the files still carry the time axis and location header; the TRITON source count is zero.
+
+Prebuilt model directories are adapter-specific. Preflight requires a registered adapter that declares accepted contents, an existing path, and per-dataset license entries. `triton` copies the prebuilt DEM and any Manning's file into the scenario and points its configuration at the copies instead of applying an analysis footprint treatment to that surface. `tritonloose` declares no prebuilt contents. For generated terrain, see [surface preparation and retrieval](surface-preparation-and-retrieval.md).
 
 ## Runoff versus exchange declarations
 

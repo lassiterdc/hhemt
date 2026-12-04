@@ -1,14 +1,22 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:ead2ef9952b12724ed4e7aed54f95ca0ff7d3602c432f8342d99076ff201a3f3",
+  "pageVersion": "sha256:36ab400b801c37a39d77225a628b7247df823deaac9f5e4ccf96fdfa6f64f02d",
   "claims": [
     {
       "id": "claim_c541ab370aac45898adf99e4615da7fc",
-      "statement": "Development recipes separate filtered fast, parallel no-compile/no-subprocess, serial subprocess, and unfiltered gated runs; qa also mutates formatting and lint findings.",
+      "statement": "Development recipes separate filtered fast, parallel no-compile/no-subprocess, and unfiltered gated runs; qa also mutates formatting and lint findings. The dedicated Snakemake-subprocess selection runs in CI and cluster suite runs, not a local recipe.",
       "evidence": [
         {
-          "resource": "repo://justfile#L8-L86",
-          "version": "repo-lines-v1:sha256:6a2c7949e03ebc7267febe9f7d93b9870a8be293ea64caa008f0fcf27003a5ce:eyJzZWxlY3RlZExpbmVDb3VudCI6NzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyYzU1MTU0Mjc3MzFjMTRhNzVjZTZjNTljODdkZmFkMzExOGY3ZTViNjA3YzJjMjMxZjI4MDkyYzAwMTMxNTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJhZTE3Mjg3NDkzMjU4NmE2OWE2ZjdlNmRiYTUyNDk0YjVmZTU4MDY5NDg4OTQ1NTMxZDI1YTNlZmI5NmVkMjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFjNGE3YWE1MmFlM2UyOWI4OGE2NjliNzc0MzkzODRhMDhkMWQzYjVmYzUzNzNlYTIyNzFhMWI0N2U0ZDhiZjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJmYjk4YWRjZTE4ODQ3Zjg3Njc5MTIyNDY5OGJmYWUyODhjNTVkNmE4Y2NkMWY0ODI3ZTkzNDc5ODE0MTAxMTAifQ"
+          "resource": "repo://.github/workflows/test.yml#L123-L149",
+          "version": "repo-lines-v1:sha256:7e11d7b82d58d7b0a8c432a3621c5d8321f8445bb6656bda848ad7e605b5a317:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZmZDJmMDFlNTQyZTU0NTI5NjhiMjZkMTg5M2UxNzhlNDEwNzJjMTY1OTUyMGVlMjY3MjI0M2IzZWE4M2Q0YTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjllYmIxN2Q4MDBlZWY1MmEyMGVlNjBhYzFjM2RjOTg5OTA0MTZhYzI2ZmM5OWIwNThiOWJiZDM1ODBmZTg1ZDYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBkY2ExZGUxNGYyNTE0MDZmNzdiYTZmZTE4ZjY5Njk1YmY4ZTk0Mjg3MDkyNzI2YWI3YjYxZjRiNDdiYjE3NWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ5MzQwZGU0MDk3Y2YxM2JjNmJmODQ2MmRkOGYwZGJlNjllZDQ1OWQ2OTdjZGY5OTA2ODU2NjZkY2M2NDE0YjMifQ"
+        },
+        {
+          "resource": "repo://justfile#L40-L81",
+          "version": "repo-lines-v1:sha256:2d28b8e04fad196fba06e051572869c48f3e28c5c4fc0a9227cc14ec4d3807fe:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0YjVmOGIxYmM2NGJmZjI2ODNhM2YwZjJjOWFhMjlhMjU3MTllZTg1ZjAyMzlmMmI5MGQ1N2I0MGZhODg5OTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI0YjNkY2E1NjEyYjhiYWY4MzliMmYxOTI3MTBlNDExOWM2ZmRmOWRhZGJlNGFkYjhkMmEwYTMyMDE4ZDgwZjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ2MmRlNzg3NTlhMzcwOWZkYjE0YjJlOTZkY2RhNmUxYmVkMTcwNjUzOWYzNTYwN2RlZWJhNGVjODJmZWJlNjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJmYjk4YWRjZTE4ODQ3Zjg3Njc5MTIyNDY5OGJmYWUyODhjNTVkNmE4Y2NkMWY0ODI3ZTkzNDc5ODE0MTAxMTAifQ"
+        },
+        {
+          "resource": "repo://justfile#L8-L22",
+          "version": "repo-lines-v1:sha256:167da4c12d5329f6a19799fa288918bbf99c4769ff4cc1549dc0d5d82e7af5e5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyYzU1MTU0Mjc3MzFjMTRhNzVjZTZjNTljODdkZmFkMzExOGY3ZTViNjA3YzJjMjMxZjI4MDkyYzAwMTMxNTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjExODFmNTJkYzI5Mzg3NDJmZDk0NGNiMDRmY2RiZDg1YzZlOGZhYjc2NDQ3NTViODM4ZWY2ZDRhNjg3Y2M1MGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFjNGE3YWE1MmFlM2UyOWI4OGE2NjliNzc0MzkzODRhMDhkMWQzYjVmYzUzNzNlYTIyNzFhMWI0N2U0ZDhiZjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI5OTU3NWUzNjY4MTQzZTQ1ZTAyYTQ5NjI2MDJmYjFhM2NmYWJkYjI3NDBiYWMyZDY2MTEyNTlmMzhiMGYwYzIifQ"
         }
       ]
     },
@@ -17,40 +25,36 @@
       "statement": "Python support is 3.11 and 3.12, and pytest discovers tests under tests, retains failed temporary directories, and configures a non-killing 300-second traceback timeout.",
       "evidence": [
         {
-          "resource": "repo://pyproject.toml#L115-L125",
-          "version": "repo-lines-v1:sha256:02626c3c6ff028f563f12bcde10bda5fdb9e88f09ad08782c14be42eb602db6f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUxMWMwZTc1OGJkNGJjZmNkYzVhY2E0MjQ1NDJkNWE0ZGJjMTgzMTlmYjljNjExZTc3ZjMwMGVjY2Q2ZWU4ZDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliYjA4YzAzOTViNzczOTUzMWJkZDg4OTU0MzkzZjE1ZDdkMzM1MTQ5MTBlMzkxMzY1N2U4OGY2NWM0OThmZDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJkNjA5NDNhZDQyYjI0NmM4ODEyMmMxNDk0OTBjYzMxMDg0OWNlYmJkOWM1ZDk4NDhmMzgwZjU0NTQ0ZWRjMjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAwN2RiZmZkYzE0ZTczMGViNGNkZmNhZDYzNWQ4NmJiZDhiYzNiODhhYjBlZDQwYzdhMTE4OTZkNmUyMjdjOTgifQ"
+          "resource": "repo://pyproject.toml#L106-L106",
+          "version": "repo-lines-v1:sha256:e11c0e758bd4bcfcdc5aca424542d5a4dbc18319fb9c611e77f300eccd6ee8d6:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTExYzBlNzU4YmQ0YmNmY2RjNWFjYTQyNDU0MmQ1YTRkYmMxODMxOWZiOWM2MTFlNzdmMzAwZWNjZDZlZThkNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTExYzBlNzU4YmQ0YmNmY2RjNWFjYTQyNDU0MmQ1YTRkYmMxODMxOWZiOWM2MTFlNzdmMzAwZWNjZDZlZThkNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmQ2MDk0M2FkNDJiMjQ2Yzg4MTIyYzE0OTQ5MGNjMzEwODQ5Y2ViYmQ5YzVkOTg0OGYzODBmNTQ1NDRlZGMyNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDQxZmE4YTg2ZjI3MDEwNGIzYzgyZjFlYTlkODYwZmFjMzNjMmUyZWMwNDVkNzhkMWZjMDhkYTliOWMwZDAwYSJ9"
         },
         {
-          "resource": "repo://pyproject.toml#L273-L303",
-          "version": "repo-lines-v1:sha256:229d5e6fce222451d20912fe0b85c0d9c700ac2567e43cb5522928540905f64b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2NzZlNjQxNDY1YTY1NTFlOWU5Y2ZmZDdmYWExZTZhNDJmOWI3MjQ4MDk4MTNjOTAzZDdlZGNiNTJmMzAwNmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImExNzBkODBlNGRjZDVhZWFkNWY4MGNkN2IwYWZjMDIzNTY4N2M5ZTY0ZTg2ZjhmZjhkY2Y1ZjQ3YTg3MTZkNjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY5MmNiYTAyYjZlZGE0NTk4ZWVkMjU5OWVjMmEwYjAwNmMxMDhkNDgxYzE1OWFlODI3YjY0MDVhOTA2YzQzZjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUyMDZmY2JjYjE2MjA3NWY2ODc1MzY3YjdiOGY1NGVmYjFhNDQ2YTJhMTE3OTk3OTcwMjliZjYwZjcyODAwNzAifQ"
+          "resource": "repo://pyproject.toml#L364-L395",
+          "version": "repo-lines-v1:sha256:19914a13a07f76656eea161fba02865c4b36614a6fac4b497b192a6ce9c49c29:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2NzZlNjQxNDY1YTY1NTFlOWU5Y2ZmZDdmYWExZTZhNDJmOWI3MjQ4MDk4MTNjOTAzZDdlZGNiNTJmMzAwNmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImExNzBkODBlNGRjZDVhZWFkNWY4MGNkN2IwYWZjMDIzNTY4N2M5ZTY0ZTg2ZjhmZjhkY2Y1ZjQ3YTg3MTZkNjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEwMWFhYzAwZjBlNWZkMWEzZDExYTMzYWZkODI3ZTViY2IwNWM4N2YwNDA3NmU5MjQ3NWMzNTQ1YzFlY2NkZGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUyMDZmY2JjYjE2MjA3NWY2ODc1MzY3YjdiOGY1NGVmYjFhNDQ2YTJhMTE3OTk3OTcwMjliZjYwZjcyODAwNzAifQ"
         }
       ]
     },
     {
       "id": "claim_722a2fb5b2114b4395b865c0801945f2",
-      "statement": "Compile venue permission and compile-tier requirement are independent tokens, with toolchain the permitted venue and exact value 1 enabling required-tier behavior.",
+      "statement": "Compile venue permission and compile-tier requirement are independent tokens, with toolchain the permitted venue and exact value 1 enabling required-tier behavior; just test-gated sets only the requirement.",
       "evidence": [
         {
-          "resource": "repo://justfile#L51-L53",
-          "version": "repo-lines-v1:sha256:abad05992bf77c1a31c4b3463c54009fa8cdef5266f2aa27311c61b9af85c41e:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2U3YzBiMmViMzQxNDEzYmNhNmQ4NmYwOTEyODNhNTc1YmI2ODBkZDA0OTczZWEzYWY4YmYyZjRjMzk0NTAyNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmQ4YTEzNjU3ODRlMjhmZGMxOWJlNmExNjgyNDIwMDNkM2FkNGYzOWZiMjllZTQwZjE5MWE3NWMzOWEzZWM1MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWNmMzgwYmY4ODhhOGQyYTRkMTE4OGM4Y2FhN2VjZjE5OTQ5MWI0OTBhNzA0NTI5NjkzMmRkODhiMzJlMTRkMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDRiYmMzMzQ1YTQ1ZWZmYjA5MGI4ZDE5YTY3OWNmNmM3NjM2MzRkMzQxYTcyMjA5ODZjY2M0MmU5MDE3MDQyYyJ9"
+          "resource": "repo://justfile#L40-L55",
+          "version": "repo-lines-v1:sha256:2085eae6129f7d082793876f2ecb3869828be45963a16b22c7cc7ca13e7e640c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0YjVmOGIxYmM2NGJmZjI2ODNhM2YwZjJjOWFhMjlhMjU3MTllZTg1ZjAyMzlmMmI5MGQ1N2I0MGZhODg5OTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE4NDEyOGRmYTEzMWE1NDRjOTNjZWIwNWU0Y2M5NTdkNjE0YmZjMTlmNzBhMGY4NWZlYjViNDczMDdlNjNkZGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ2MmRlNzg3NTlhMzcwOWZkYjE0YjJlOTZkY2RhNmUxYmVkMTcwNjUzOWYzNTYwN2RlZWJhNGVjODJmZWJlNjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ0YmJjMzM0NWE0NWVmZmIwOTBiOGQxOWE2NzljZjZjNzYzNjM0ZDM0MWE3MjIwOTg2Y2NjNDJlOTAxNzA0MmMifQ"
         },
         {
-          "resource": "repo://src/hhemt/_compile_venue.py#L38-L107",
-          "version": "repo-lines-v1:sha256:2ecf9c389770406fa129622506490eb6ba6ba5b15cff9078b92b0d2e48399fff:eyJzZWxlY3RlZExpbmVDb3VudCI6NzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyNzg4OGI5ZDVhMjhhZmMzODI2N2YxMDQ4MDM0MmVlMzg2YWJjZTk3NmVlZjk5NWQ0OGJjYTlkMWMyZjgyMmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkMjRiNGQxYTFlMjQ3ZGQ3OTg1NjVlMjliZmQ0NDhjMzc4MzA4YWFjMmZlZDhmMTk5ZGU4YWI0NjZjMjU4YmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJhZmU0N2ZiMGJlZGZhMGI0NWYwYTgzNjg1ODgwYmE2MjIzZjRmNjRkOTUwODg2YmNiNWRkYmZjZTZlOWIzOTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://src/hhemt/_compile_venue.py#L38-L73",
+          "version": "repo-lines-v1:sha256:36734179def49797a251bd3cd24bf64e667808cd76c5466538886ab48abfd419:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyNzg4OGI5ZDVhMjhhZmMzODI2N2YxMDQ4MDM0MmVlMzg2YWJjZTk3NmVlZjk5NWQ0OGJjYTlkMWMyZjgyMmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjYmNhMzNlMTNjYmI0MmVjNmE0YjEyODhkZmEzNzg4MjcxZmE1NWYxNzJmYTUwMzI5N2ZlMGIzZjM1ZGY1NDEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJhZmU0N2ZiMGJlZGZhMGI0NWYwYTgzNjg1ODgwYmE2MjIzZjRmNjRkOTUwODg2YmNiNWRkYmZjZTZlOWIzOTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA0MGM2ZmQxZmViZDIyNDNmMTI1N2YxYjg4ZGM3Y2ZjODE2N2E2Y2E1ODcxNjZiYjY1YjdjNWY0OTY4MjlhMGMifQ"
         }
       ]
     },
     {
       "id": "claim_eeadad828c1c440e90457fff4056f353",
-      "statement": "Root pytest guarding prioritizes checkout imports and exports PYTHONPATH to children; mismatches exit 99 unless explicitly allowed, and collection fixture guarding returns early if its support module is absent.",
+      "statement": "Root pytest guarding prioritizes checkout imports and exports PYTHONPATH to children; with the guard enabled, an import mismatch exits 99 unless explicitly allowed.",
       "evidence": [
         {
-          "resource": "repo://conftest.py#L63-L89",
-          "version": "repo-lines-v1:sha256:80efa9ab3b547b7502b41b4c65695bbb9362301276fd0e1976506707dc4c221e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1OGFmM2FkZjljNmU3Njc0OTRhY2U1MmI4MDk4ZGI4NTk3ZjhmNDgwZWRkOGQxMzAwODRhNzRjYjNlNjkyNjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJjZTFiOGIwNjJkYWQ5OTA4N2YyOWQ1MjVhOTY4ZWNmMmE0YzcyNWVhZjYyYjNmNjBmM2ZhYzZjYjdjMjEyZTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlhNGZlYjBjYjNlNmM1ZDcxNDU5NTAzOGI3M2I4YjZmYWE1NTU3ZWJjZGMwMTU3ZDg3MmQwNjM4NWE1ZDJmNDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
-        },
-        {
           "resource": "repo://conftest.py#L7-L50",
-          "version": "repo-lines-v1:sha256:75a9c38c8e33b79f4fe835efc0780a7793a57a7397fa93ec82edb7cf72135267:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIwZmIxMjU2ZjUwMTIxYzJiZDdjYmQzZTFkYzUxZDFkYzA3ODg4NjM0YjFmNjI2ODJiNWI1MWYyZDEwNzYwOGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM5NTY4NjhjNDQ0YjFiOTNiODA4MmM5MDIwOWQzOTRiYTI3ZGZjZjQ3NmNkMzk2ZjNjODAxMThiOTQwNjEwMzUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5ZjFiZmEyMjNiOGU0OGIwMTRmNzY1MjIxZWMxNDM0Zjk3NWNiMjVmNGVjMzYzMjkwNjcxNzk4NWIxMDY0MzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY2MDhmYjVlZGZmNDQ2ZmY5NDE5ZTY3NDUxZmY4YjJhYTBlYzM3MzkyOGQ1ZjIxYWVkYTlkZGY2ODFlNzM1YzgifQ"
+          "version": "repo-lines-v1:sha256:75a9c38c8e33b79f4fe835efc0780a7793a57a7397fa93ec82edb7cf72135267:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIwZmIxMjU2ZjUwMTIxYzJiZDdjYmQzZTFkYzUxZDFkYzA3ODg4NjM0YjFmNjI2ODJiNWI1MWYyZDEwNzYwOGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM5NTY4NjhjNDQ0YjFiOTNiODA4MmM5MDIwOWQzOTRiYTI3ZGZjZjQ3NmNkMzk2ZjNjODAxMThiOTQwNjEwMzUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5ZjFiZmEyMjNiOGU0OGIwMTRmNzY1MjIxZWMxNDM0Zjk3NWNiMjVmNGVjMzYzMjkwNjcxNzk4NWIxMDY0MzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
     },
@@ -141,7 +145,7 @@
           "version": "repo-lines-v1:sha256:be2d0de89788494c2180df347566231d11c732a73cc69c027387fc3e924cc40a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3ZDk5YTE1NWViZjkzMzQ5YjY1MDI0MTI4YmUzMTQ0N2E0YzA4NGRkY2E5Y2RhODM5OWE0ZmNlODRmM2VlN2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1OTkyMGE4MTU5MjE2NWQwMzk5NjNhMTNjZDA0NjNkYzJiM2IzNzNiZTYzYzIzN2QyYTYxMjM2MmI1OGRkMTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVlZTE1NjdmNGZkMTIwZjc4MDE4MmNmZjc0OTQyYjIyNjUxNmQyY2Y0ZWExN2E1ZTBiOGMxYmNiYzU2NGZmZTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY4MjA2YjdiN2NkYjExMGZkMjNkYjhmMmQ2ODE2ZGQ5MTZlMDZlYzNhZmIxNjkyYTgxNTkwZmM4NmZhZDk1MDAifQ"
         },
         {
-          "resource": "repo://docs/explanation/testing-the-toolkit.md#L54-L85",
+          "resource": "repo://docs/explanation/testing-the-toolkit.md#L57-L88",
           "version": "repo-lines-v1:sha256:5b132afd290d4f287567ea88bccb6ffa08dcf24e58a0ce83837a3c84aea983a2:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg4MDFjNzk2NjQ4M2E4YzUyMjNiODdiMmYwYjYwNTg2NzM0MjA2MjMzNmY5MGRmZGI1ODM0NDAwMTE3YjAxYmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBjYzkxZTY3MzU3OGIwOTVhZWQ5MzdhNzE5ZjRmMDFlZDY3NDEwNGMxMjExOTM3MjVkYTRlZjUwYmI1MjM4NmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhiYzIyOWI4YzkxZTE2ODM4MjJhOGQxZDg2YWQ2MDM0NWU0NDU4MTZiMGU0MzUzM2MyMTI5NDMwNmIyMWY1ZWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc0NjQ1MjQzY2JiNzIyNmM0MjVmMWJhM2EwMDk1Y2FlNGZlMTBhYTkwZjQxMWFmZWFkMmNhZmQzOGViZGE1MmQifQ"
         }
       ]
@@ -158,29 +162,117 @@
     },
     {
       "id": "claim_4c2c7f4d0f7f4f4f982cca6f44109c2d",
-      "statement": "CI excludes the memory-budget measurements from both xdist shards and their unsharded reference selection, running them in one pytest process in a separate, non-required check that still reports failures.",
+      "statement": "CI excludes the isolated memory-budget nodes from both xdist shards and the unsharded reference; a separate non-required check runs the fast-tier nonrequired group in one pytest process per node and reports failures.",
       "evidence": [
         {
           "resource": "repo://.github/workflows/memory-budget.yml#L1-L5",
-          "version": "repo-lines-v1:sha256:90be0eb2c5c7910ccc721f35acdeab216fb32822014b76eef41b17acadad100f:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjMwNTljOGY0YmJjYzZjOGNkNzRhMzc4ZGQ4N2EyMTY4NzkyNjQxODlmZDllMjE3ZWRmMWU4YTQ3ZTY4YWQ0OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2MxZmJiYmNmNWUwNTk0Y2EyNTY5OTVlMjliZjE0MGU3NzBmZDRiNGFmNmRhMjNmNzZhYjA5ZWM1MjBlMDY1OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDMzNjJjMTlmYWVkZDcwNDMxNWY1ODg4MzBlNGE1ZDA4MTllNjlkODkyMDc2MDJkYzY1N2FjZWFkNDNhNTIxYSJ9"
+          "version": "repo-lines-v1:sha256:df7faf857a5ecfb751ac617bc46156e1ad248456f4db1018a33218538dbb97e2:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2VmN2I5MjhmZDhhYjE5ZjRiMjQ2NmRhYmRlMTJkZTYwNzcxNDJiMmMxY2U5YzFkMjk4MmJhYWU3Y2Q5YjNkNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2Q1NmIwYjdmNzAzZTkzMGYyMDQ0YTFmYTAwZTE5NGQ2NGY5OTZkNDllOTRiYWJiNjI1NDQwMmFkNjQ0MDVmZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTM4M2Q2Mzk3MmNkMzJlNTRhMDVmZTgyNmZlNGE4YWUxYTc1YTBiY2I2YjRmZTY0Y2ZiOTUzOGRhYjJjZjY4MyJ9"
         },
         {
-          "resource": "repo://.github/workflows/memory-budget.yml#L34-L43",
-          "version": "repo-lines-v1:sha256:da1bc6368e178f03e8f3410da21fff58078c9ef7fb6768cca735a5390a83fbce:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVjYzc1OTZkNTE2YTBmMzJmYzgzNGY5OWRhZDZlN2FhY2EwYWRhZmYzMDk4Njk2MTk3ZThkNzNmMTBmNTcxYTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYxZGRiNzQwM2FmNTMwMzkzY2E4NDcyZGQ1MTQ3N2UxYjUwMmY2NjZiYWMxNzhkNDk2YzNmMGUwODkwZWRiYTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY0OWViZGIxM2Y1ZWQ3NDI5NzZmN2EzODI3ZTdjODY1ODI1NzYxMTgzZDI0OWQzYmI4MzlhNjRmNmNkNzQzMGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://.github/workflows/memory-budget.yml#L34-L41",
+          "version": "repo-lines-v1:sha256:780ce5fd2ea6ca93fb5f5f3b51eccdd70ee6f5a1ed4c677e709c2d94c69accae:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmVjOWQwZGYwMTRiOWVmODI2MjU2NmY5MDUwOGEyZWI0NWM0MWZkYzg4ZjUyZGVmNThkY2FjNTQzMjM4YjNmMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWQxOTBhMjMzMzQ5MWZlNmNlODY3ZGQ4ODA1YTE5NDRmZDg5M2Y1Y2U1ZGY4NGFhYjVmNzY5ZTI1YzI5YTBjNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDI4ZGJmYTM1MWNkYzkwYmVhNDU2NzgyMjY5MzE0MzE1M2E2YWM3MGViODQ2NDBlNzdjZmIwMjI5YmNlZWIwZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
         },
         {
-          "resource": "repo://.github/workflows/test.yml#L145-L152",
-          "version": "repo-lines-v1:sha256:92e8e3fc43d45280bcb7a9b9695199aafabb76b41ed1ee0dc8de9231487cf1c0:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODc4ODdkMDUzMzdiMTYwNGVkM2Q4YmQ2ZmYzNjFjZDIzZGM5YjUxMTJiZWQ3ZmMyMjFlMDQ4ZGU3NzVmOGE5NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2NmZjI4NjA0MDRiYTQ0MWM2ZDcwMzY0YjljYWMxZTgwYzMzYmY2ZWNjZGJjNGRiY2QzZGM3Njk0NzAxNDk5ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGMyNmUzNzI5ZDY5NDJlMTUzNDJkODk4NDAxYjhhY2YwM2ZlZWJiYjA4NGM2NWY2Y2FkOTJiNDdkZGIyMTJlOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDI3N2UwMDBlMjhmYzM3NjBiMTdkMTE4MTQ3NWRkZjg2NDkzYjNjMGI3ZTA5YTRlNWExZWYwOTNiMGY5NDg4MiJ9"
+          "resource": "repo://.github/workflows/test.yml#L220-L228",
+          "version": "repo-lines-v1:sha256:d4214eacd0d928c0bf7cc80d2c35dceff1b0f88491a8edceaeb124687e11aee5:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTBjY2EzZmIxODM4YTc5ZGJiMjJhZTNmMzQ5Mzc1NzBiNDU1M2YwMGYwZTdiNzliMDdjZjBlMDg3MzM4MjY5MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWRjMjFkOGYzM2Y3NGMzNjcwYjRjYjQ3NGRhZGMzZTY0NjIwMTA3Y2JkMzMxZTcyZjYyY2VmYmVhZWE5YmU5OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWMwZjNkNTY4MDllMTE1NzZkNzg0YjkzOGI2ZDQxYjU5OWRhNmNhZjgwZjI4OThmNjRmMTFmZDlkMzIyOGMzMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDI3N2UwMDBlMjhmYzM3NjBiMTdkMTE4MTQ3NWRkZjg2NDkzYjNjMGI3ZTA5YTRlNWExZWYwOTNiMGY5NDg4MiJ9"
         },
         {
-          "resource": "repo://.github/workflows/test.yml#L79-L94",
-          "version": "repo-lines-v1:sha256:c67b1d5dc65a05825225c415857e3503fbd2a6915bcbe88cf5cdaabbc3385fd2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5ZDEyYzY5ZjVmNTE2NWZkNzliMzk0ZDJmZDQ3ZGVmYTg2MDNkM2MzNTMwMzIwZmIxYjNmZDRmOGY3M2IzOGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE4OWI3MTBmOTNkODJiYjllMWE3YjM4MTA0MTNlOTBiNjVhNmY0OGVhOGIwZjUzMjNmYWY2NDYxYTgwZDdjYWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVmY2QwYjZjYWE5YTJiZDQ3MjIwYzZhMDVjZmEyYTBjZTBmMjM0NTIwNjc1YTBiNzNiN2FmMmJiOThmNjY2YmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE2NmM2N2JlNzc5M2QyYmZhZDRlOTYxNzg5YzI1ZGRmZjE2YWRlNWEzZjJmNGJmMmMzOTI4MjY2YWQxMmY3ZDkifQ"
+          "resource": "repo://.github/workflows/test.yml#L94-L109",
+          "version": "repo-lines-v1:sha256:efd47ccecc47f4ad743227cab09120c74ed3dca7b3355e1454f09f617b35bf73:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5ZDEyYzY5ZjVmNTE2NWZkNzliMzk0ZDJmZDQ3ZGVmYTg2MDNkM2MzNTMwMzIwZmIxYjNmZDRmOGY3M2IzOGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI1MDdmOWRjZWQzMTA2ZTQ4MDU5MjEwNDUwNzRkZjA1MTc1YWJhNWFhZTEwNmJjZTg5ZDcwM2EyYTExNTg0MjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVmY2QwYjZjYWE5YTJiZDQ3MjIwYzZhMDVjZmEyYTBjZTBmMjM0NTIwNjc1YTBiNzNiN2FmMmJiOThmNjY2YmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE3ZWY2OWExNDJiNTQ1NjBmZmE4OTk0OTBhYzU1NWE4YzA1NmVhOGE0YjVjMDE4NzI5OWE1NTMzYjQ1NTc2ZTcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_46a340cb38824a2db776ad69e18363ef",
+      "statement": "The separate admission job checks the full test population against the PR base or push parent; plugin configuration assigns contracts and an admission record and maps developer, toolchain, and non-required test destinations to workflow jobs.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/test.yml#L157-L181",
+          "version": "repo-lines-v1:sha256:684af0cfe98cff5c9bfbf904cb6a18d4c500e9585818d78a18f74f4ff51cc444:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJhNWNiMGY3N2U3ZDcwZTc1NDdiNWIwZGFlMDJmNjE2MjM0YzBlZjAxMTE3MThjOTIxYzUxZTI1Y2M5OTg5MjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY0OGRkM2MxNTBhMGM2MTczNmMwNjFlYmJlYWIyOTA2NDhiNTgyMjU1NjEzNGNhMWJhZGJmMTk5MTkzYmNmOGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUwYzBiZTY1YWU4MWRlZWEyZDE4NzYzOWY5MTMxYjk4ZTdkNmY0MTZkOWE2ZTVlMWQ3OWE0ZDZmYTNiMjE2YTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFkOTBmZmUwNGJkYWE5MjllZmJiMjJhYzgwMmI2YzQ0YTg5MDZkNzY1ZjIzZDVmZDNhYmNhMjU0M2E2OTE3MGYifQ"
+        },
+        {
+          "resource": "repo://pyproject.toml#L313-L348",
+          "version": "repo-lines-v1:sha256:fcf672b4df957058f915ffc190a58cefc947568daaedbf0d938054f3a7336199:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMzYwY2Y3OGUxODAyNTg0NGJmODQ0OWYwZmZmODQ0MzZmZmRkZWYxMDY4OWI4N2U3MDBhZGI5YjUyNmM0MDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEwOTA0ZGIxOTcxZGZhZTdhYTRjYWVlZWExOGZkODA1NzM1NjEzODc4MTViMDI3OGE2ZGFmMzQxMmRiZDNlODUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVlM2QyOTFlYzM0MzM1OTMzZDdlZmVhZDQ1NDhiM2QxYjZjODlkOTFhNjZjYTRhNGI5N2YzZmQ2YjNiYzA4MzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIyMTY5Mjc0MmI2OGZiMjk5MjQwNGYyNDMwNjdhN2RlNWY5NmFiMmJkNDkyNGI2Nzg3NDU4YzU3NzI4NGI3ZTcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1b0d06e45ea74f799c38f250681d27e2",
+      "statement": "The required developer fan-in checks the shard partition against the unsharded fast-tier collection and fails if shards, admission, or the gating isolated-node job did not succeed.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/test.yml#L183-L191",
+          "version": "repo-lines-v1:sha256:57db2fd840b146e37abe72d598bc44b80c7fee3324367e95013b621ae6d30796:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTJmMjMxOGUwNTkyMzVlNzBhYmNkMTU3MTRkZmIyNTVlZTRhYjM2OTI0ZGJhZjI0NTNiZmRlZDg2YmNiOWI5ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzMzNzMzNGFlYzBkY2IyNGU0MGUzYzIwZGMwOWQ1OWFmNjc0M2QwMjdkYmZmNTBjMWFjYTA4OTc0NzExNzY3MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTc4ZjM5MjdkOTZhNGMxYzdlOGNiMGExYmE2MmRhMDAyNDI3ZjA3YmExNTY0NzhlNjY5OTMyZTE1YTRiMzUyYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTY1MTgzZGQ5YWU2ZGY4NDhjZDBiODNmODViMjJmOWRmMTVjM2JlMjFkYWM0OWQyMmRlZjAxYjAyNTcwNTgxZCJ9"
+        },
+        {
+          "resource": "repo://.github/workflows/test.yml#L220-L292",
+          "version": "repo-lines-v1:sha256:3d6aeae0d0cecbc62b73cd013b1ef905009354d44bbeff33020767c5b21fc63c:eyJzZWxlY3RlZExpbmVDb3VudCI6NzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUwY2NhM2ZiMTgzOGE3OWRiYjIyYWUzZjM0OTM3NTcwYjQ1NTNmMDBmMGU3Yjc5YjA3Y2YwZTA4NzMzODI2OTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU5ZDkzZTA3NWE2MTdjZGUwYzU0NDE4ZTYxNmJjMDUzMDBmYTE5MzA4MTlmOTRkYTgyMzdkMWE1NTg5YzRmZjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVjMGYzZDU2ODA5ZTExNTc2ZDc4NGI5MzhiNmQ0MWI1OTlkYTZjYWY4MGYyODk4ZjY0ZjExZmQ5ZDMyMjhjMzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU0NjBiOGU1MTgyMmY1OTRmMTdiZGNmZjQ3MDY1ZTBmNWFjZGYzOGYyZDNjNjIwZGRlN2JiYjMyZTI3Nzg0NTcifQ"
+        },
+        {
+          "resource": "repo://.github/workflows/test.yml#L319-L341",
+          "version": "repo-lines-v1:sha256:e077417eaf9b0a64de97696c21fc7212e3e9edb3f4f1046ddbf20b45459d4fb7:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFjNWJkZGE5ODZjZGJhYTM0MzBjODdmZWIzZTE0MzE2ODY4NGRmNWZlZWFkZGE1MjUzOGRjNDA1MDYwZjczZTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5NDAzOGUzNWYxNGY1YmU0ZGZiMDJkNmU2NmJjYzdiMzUwYmM5Y2NmZmZmZWI4N2YxNzRmZDgwMGM4NTQ1MDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYzMjM3ZTdkZmRhNjA4OTA3YzFmMDNjYTU4ODhkNzgyMzRkYWY3MjZjYmIyMTQ2YTI3ZDU3NGEzNGQ3OTg1NDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQyYjMxM2IwNGY4YWI2OTllYmY4MzZiZTc4ODhmNzk4NTc5ZTFjZmQ1YTc1YmM5NjhhYjMwZjlmYWZmZGIyYWYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_9e158b8463d04a6cbd8d259e080bd0b2",
+      "statement": "The gating isolation job declares a toolchain venue and runs the gating list one pytest process per node without xdist, producing individual JUnit files; unsuccessful or empty collection is not a green result.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/test.yml#L119-L155",
+          "version": "repo-lines-v1:sha256:c4e8103d1b278c333bfc672e6ddb99d17b6f0a865bf36e1303b1c2756b1fe8fa:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI0ZmZmMmY2MzY1YWFiMTYzNTk0ODU0NDRhY2VjM2M2NGYwMjE2NGE5ZmUwMDFkMWJhYjZmNzJiYjhjMzdlNjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxODMyOTBhY2IwYWUzMjlkYjc1NmQxNzc2Y2Y0ZGE4ODQ0NjUwNWU4NjhmNzYxYTI3NjZiMGVhMWI5YmVlZTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiYzRiNTIwNzY3ZTczNDI5NGMyMmM2MmI3YWYwOTM0Y2Y4NmNjODgyMGJkMzljNGIyNjRlYzQ5NTI3NWJmNjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNiNzA3MDU0OTQ5ZThkYzY3MWEzZGMyNGE0MjE1ODBmN2IyYzY2NTQ1MWE3ZmViNDVkNzg3YTg5ZTQwNjI2YWEifQ"
+        },
+        {
+          "resource": "repo://scripts/ci/run_isolated_nodes.py#L83-L140",
+          "version": "repo-lines-v1:sha256:131f0749e83140e48c49b2433dd4c7e072aa8da9c05542824db1d76ca86f81c5:eyJzZWxlY3RlZExpbmVDb3VudCI6NTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ1OTZmMDFmYzcxYjcwZWI1ZjYxZmM2ODE2MDllNzJjOWE5YWY1MTI1ZTVjODJjNDBmZDg3MzVhZWJiMzYwODEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2MTEwMmE4YzU1NTBlODg4MGJhODFkZTcwMTNkNDQ1YmYyYWRiNTBmZWI4NWMxM2NhNGRkZDI2NzZkOTk1NDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ1YmMwNjMwZjY5MDk4MDY3MWZkYzZjOTU4ZDU1OWY2MGU5MzI4YjQ0NzQyYzk0ZDk5MDRkNDA4MWM4MzYzMDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkNDEzNDBjYzIzOWExNTljZTliNjAyMmU5ZjYzMjI4MzJlMmVhZDc2Y2FlOWU0NzU0ZDIxMGViOGZiNmQ1ZTgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d6a3ee2573f24847a71bcfd5d27c24c0",
+      "statement": "Required CI jobs install from the lock, with a conda toolchain for the compile job; named-node diagnostics instead can install and verify an experimental constrained set in the subject checkout using separate harness scripts.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/compile-tests.yml#L112-L151",
+          "version": "repo-lines-v1:sha256:55f380a9dc280cb1ad4873fcef253f2d396c57e6cb8ad6d1dfb2a30fb2aba94d:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRiMzI4NWM1ZDZmODY1YjM0MGNkNDYzYzlmNDg1MjNiZmZiMjUwNjM1NjZhZDgyYmNiNWU4ZmYxYzc1NzE4YjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJhNGQ3ZjdjMjkyN2JmNGZkYmU0ZmJkMTM5M2E0YzhjYmRmYjFmN2JlY2IzOGIwZjMxNjJjMDE0NTA4NmE2NzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQyY2U1NjQwMTc0NWFmMDM3YWQwN2JmZGQ2NzI2MDc3YWMxMWRiNGJlMTdlZDRkYzE1YzhmYjg1Y2M0ZjJjNDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRlYjBkZjk4ODM4ODZlODYxOWZmNjBmZDhhOWQ5Zjg3ZDExYzEyOWViZDQxZGJmMjU3OWY0YjFiYzYyYzNjMWMifQ"
+        },
+        {
+          "resource": "repo://.github/workflows/test.yml#L198-L205",
+          "version": "repo-lines-v1:sha256:9bfafa867bc32d17e8e22ee0fed5d437eeda93f0d03b159f12193fe198eca83d:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWY1ZWY2N2ViYzMxNmFlNjdiZjM3NjVhMGE4ZTZhYzk4N2E1YjI5ZWZhNjQzNTlmMzQxOTE1MGE4NzNiZTI1MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDM1NDI1NDMwZThlNTFkYmQ2MmU4ZTY4YzljZWFjZDdmNjk0MjYwMzdlOGFkMmVjMzY4ZDU0NWY0NDVhYTUyZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTFjNzhkY2RiZDFkY2U1OWQ4MTUzYWVhNTFjMDVmNmRiMzQ0NDFkZjdiNjZkODQ1YTJmNzY1NDJiN2Q0ZmJhNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzlhMzE0MzA1NDEyZWQ5YTdhZDE1ZThhOWZlOTYzOTViNjM4NWNhMzllMDQ3YzUxOTI4YzU5MTEzZDRhYjZkYiJ9"
+        },
+        {
+          "resource": "repo://.github/workflows/test.yml#L343-L404",
+          "version": "repo-lines-v1:sha256:cb43fd60425303dbe929804d5a33f720d4f0a20995cbd9b2e60e477dd63303c3:eyJzZWxlY3RlZExpbmVDb3VudCI6NjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZDY1YWE1ZmY5MDE5NGI3ZDNlYTU5OTQyNjQ3YWM5YjMyY2JlZjdmYWViYjUyNTQ0ODU1MTVlMmIyN2VmZjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEwODdiYjc2Y2QwNTU0NjE1MGEzMWQxNjQ3MGM3NTkyYWEyODBhMjlkYTg3ZmMyNmEyZDhlYWRjN2VmOThiNjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAyOTMxZGQ3YmM4OWI4NGY0OGQ1NDViNjg3MzE0ZDM4YWZmM2U2ZGJlNjMzMTA2YTAzYzI2ZmU1NjYzN2I4OGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ5MzQwZGU0MDk3Y2YxM2JjNmJmODQ2MmRkOGYwZGJlNjllZDQ1OWQ2OTdjZGY5OTA2ODU2NjZkY2M2NDE0YjMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f2da9d1e439043d4aebc880247c404d4",
+      "statement": "Determinism reruns resolve the subject ref once to a commit, then compare artifacts from repeated runs of that subject.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/determinism-rerun.yml#L32-L94",
+          "version": "repo-lines-v1:sha256:44620e64612c0af6a9ba469fef7d7b43519f7100210dd067e76d9ab39fbcfaeb:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU5ZDgwMTU0ZWQ0MmZjNWM3NzliMTMzMTU3OGI1OGI4OWM4MDFlYWNlNzRmMjRjZDQ4ZWI0YTIzNTc5NDBhOTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwMGU1NDg1ZGFjNzA2YTZmMThhZGM1OGE1N2Y1NmEyYmM2NTk3YmVlNDg5OTM4ZjQ0ZmFiOTJiZTljN2FiODQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZmMWQ3MGQ3MmJhZDIzMWQ0M2M1NzVhY2VmNjk0NjU4MGU0MzljODc5Nzk0ZWQyZWExZjRhNDAzNDAyNDUxNzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1da2cbf574b84710bb5b49acc72c8c29",
+      "statement": "Pytest admission configures test-time launch refusal for declared sinks and executable/module lists, relaxed by the toolchain venue, independently of the application-side predicate for guarded SWMM execution.",
+      "evidence": [
+        {
+          "resource": "repo://pyproject.toml#L267-L333",
+          "version": "repo-lines-v1:sha256:3aab27e3f817eda768d65be34489b1664257537de42134dcd5ed56ee2e112998:eyJzZWxlY3RlZExpbmVDb3VudCI6NjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRmMTM0ODFmN2RlOTJlNjQ4NWZkNmMzMTYzYjc4NDI1OGU5MDU5M2M4YTE4YjVhYjQ1MTAzYzZmYjRlOTYxNDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRiYTQyNzZjMzY5MjZjYTg0MGFjZmMwOTIyNDJkZWZlOWQ2MDkxY2YwMzEwMTZjNDMxYzBhODkwNTcxYTkwNGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY5MmNiYTAyYjZlZGE0NTk4ZWVkMjU5OWVjMmEwYjAwNmMxMDhkNDgxYzE1OWFlODI3YjY0MDVhOTA2YzQzZjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY5YjI0Zjk5M2NiNWJhMGZmMjNkNjJkMGFkMWY2NDk0MjBkZjQ0NGU0YWY1OTk5OWI5MTcwMmY2Yzc0NmQ4ZTcifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/_compile_venue.py#L76-L107",
+          "version": "repo-lines-v1:sha256:12502850ab27de50634bbce5a7ea3a2621c402fbede4fdee589b40c59ce9631a:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM4OTU0YWRlOGFmZjY0ZTQ0M2U5Y2ViMWFmNWVkZDExMmUzYjAyYzUyZTNjMjU4MzZlYTVhZmM5NGQ0YWZlNDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkMjRiNGQxYTFlMjQ3ZGQ3OTg1NjVlMjliZmQ0NDhjMzc4MzA4YWFjMmZlZDhmMTk5ZGU4YWI0NjZjMjU4YmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ2MDQ1M2ZiMzFjZGFlYTAwMmQ2ODI3MmYwMGFkMGI4MGUyMDIyMWQwOGY0MmRlN2E4MGZhM2NjOTVkYzY4N2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-02T16:34:19.743Z"
+    "at": "2026-12-04T05:13:37.917Z"
   }
 }

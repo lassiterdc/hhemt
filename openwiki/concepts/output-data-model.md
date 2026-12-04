@@ -5,12 +5,14 @@ description: Traces solver outputs through scenario datasets into analysis and e
 tags: [outputs, datatree, zarr, netcdf, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T16:34:19.743Z
+    at: 2026-12-04T05:13:37.917Z
 sources:
   - id: openwiki-source-50e34414937b57290a25c934
     resource: repo://docs/reference/output-data-model.md
   - id: openwiki-source-6d908241e06edc8c89a26aeb
     resource: repo://src/hhemt/adapters/registry.py
+  - id: openwiki-source-8eb86505dd5d79a25ac5bae9
+    resource: repo://src/hhemt/adapters/tritonloose.py
   - id: openwiki-source-5b4f508510e1ffb89526853a
     resource: repo://src/hhemt/cf_conventions.py
   - id: openwiki-source-51e3de6ce2768ffa36863efa
@@ -25,7 +27,7 @@ sources:
     resource: repo://src/hhemt/timeseries_selection.py
   - id: openwiki-source-62130579e62e37fb95f361a6
     resource: repo://src/hhemt/utils.py
-generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
+generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
 ---
 
 # Processed stores and consolidated DataTree
@@ -51,15 +53,18 @@ The processing runner produces time series before summaries. The SWMM parser com
 
 ## Navigating an analysis tree
 
-Summary groups follow `{family}/{kind}/summary`. An adapter key selects the model; its tree family names the persisted branch. The built-in families are pinned so registry changes cannot rename existing branches.
+Summary groups follow `{family}/{kind}/summary`. An adapter key selects the model; its tree family names the persisted branch. The original three families are pinned; `tritonloose` explicitly declares its own family.
 
 | Adapter key | Persisted family | Kinds |
 | --- | --- | --- |
 | `tritonswmm` | `tritonswmm` | `triton`, `swmm_node`, `swmm_link`, `performance` |
 | `triton` | `triton_only` | `triton`, `performance` |
 | `swmm` | `swmm_only` | `swmm_node`, `swmm_link`, `system` |
+| `tritonloose` | `triton_loose` | `triton`, `performance` |
 
 Summaries combine scenarios along `event_iloc`; spatial results retain `x/y`, `node_id`, or `link_id` as appropriate. Standalone system reductions share a scenario source store with node reductions but are selected into a separate group, avoiding duplicate variable placement.
+
+The loose adapter writes distinct `TRITON_loose_*` scenario artifacts. Consolidation gives them the same gridded and performance group layout as TRITON-only, including the observation-series group when configured. The loose performance CF modes reuse TRITON-only variable metadata.
 
 Corresponding `timeseries` branches are appended scenario by scenario. Current source also consolidates per-rank performance series; do not rely on the older reference-page sentence saying performance has no time-series branch. Time series use `elapsed_s` relative to event start, with axes established from configured event windows rather than whichever source files happen to remain. SWMM can use a different report interval; observations have their own axis. Unavailable values after reindexing are not additional measurements.
 
@@ -93,7 +98,7 @@ The experiment `parameters` dataset describes every defined member; only complet
 
 The experiment prefixes every copied data group with `member_{id}/`, including per-rank summaries and coupling diagnostics. The copy follows the groups present in the member tree rather than a fixed list of branch names.
 
-Across scenario joins, differing variable sets are recorded as an `event_iloc` coordinate, `variable_set_across_members`. Missing variables are NaN-filled, so cross-event statistics may cover only a subset. Dimensioned evidence survives attribute conflict dropping. Solver-build causality is attributed only to performance modes, not to every heterogeneous variable set.
+Across scenario joins, variable-set comparison runs for every summary mode, not only performance. The `event_iloc` coordinate `variable_set_across_members` preserves the finding through attribute conflict dropping. Missing variables are NaN-filled, so cross-event statistics may cover only a subset. The cause text is separate: only the coupled, TRITON-only, and loose performance modes suggest differing solver builds as the likely cause. Other modes do not diagnose the cause.
 
 ## Metadata and provenance ownership
 

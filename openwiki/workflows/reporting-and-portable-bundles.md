@@ -5,7 +5,7 @@ description: Select report renderer sets, consume portable bundles without rerun
 tags: [reporting, bundles, portability]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T16:34:19.743Z
+    at: 2026-12-04T05:13:37.917Z
 sources:
   - id: openwiki-source-5875ee0e4ad357ecdc2127d4
     resource: repo://docs/how-to/model-selection-procedure.md
@@ -15,6 +15,8 @@ sources:
     resource: repo://src/hhemt/bundle/__init__.py
   - id: openwiki-source-faeebb5f7c329d37d48cc997
     resource: repo://src/hhemt/bundle/_combine.py
+  - id: openwiki-source-ea7b56af0faf7307f82de86d
+    resource: repo://src/hhemt/bundle/_emit.py
   - id: openwiki-source-8ff8b8461603e28cd76778f9
     resource: repo://src/hhemt/bundle/_path_policy.py
   - id: openwiki-source-f284df848939c12549e95bd9
@@ -25,7 +27,7 @@ sources:
     resource: repo://src/hhemt/report_renderers/_reporting_sets.py
   - id: openwiki-source-8a6a2682e3af41ba344a0e7a
     resource: repo://src/hhemt/report_renderers/model_selection.py
-generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
+generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
 ---
 
 # Reporting, render bundles, and experiment combination
@@ -44,6 +46,8 @@ Use the `model_selection` set on a sensitivity analysis; it can be composed with
 
 The four pages cover the run matrix, device-hour benchmarking, hydraulic RMSE against the modeled base, and accuracy versus cost. Read the requested pair and resolved head on each page before interpreting the comparison. The modeled base is a reference for agreement, not observational truth. See `docs/how-to/model-selection-procedure.md` for a worked configuration.
 
+The renderer resolves each quantity through the adapter descriptor's consolidated-group map. Not declaring a quantity means absent physics for that comparison, not a zero-valued result. A declared group or variable missing from the consolidated tree is a processing error. The selection page separates quantities into panels and keeps configurations with no common declared quantity in an unranked cost-only panel.
+
 ## Consume results, not an executable analysis
 
 `Bundle` is deliberately separate from `TRITONSWMM_analysis`: a completed bundle supports report regeneration and EDA, not `Analysis.run()`. Typical Python consumption is:
@@ -59,6 +63,8 @@ Construction requires a manifest and validated `cfg_analysis.yaml`. Bundle schem
 The loader also requires a layout stamp of at least 35, when `adapter_keys` moved model selection into the analysis config. Render bundles are not migrated at load time. For a missing or older stamp, re-emit from the source analysis with the current toolkit; this is separate from migrating a runnable analysis.
 
 Portable archived configuration uses explicit per-field path policies. Carried inputs become bundle-relative paths, roots become `.` where required, and host-specific binary paths can become `None`. Consumers rebase relative `Path` fields against the bundle root before model validation. This validation checks archive shape, not universal file existence: each consuming operation owns its actual input requirements. In particular, regeneration checks a declared branding file before opening it.
+
+For self-contained emission, the same enumeration drives both the config rewrite and the input copy plan. It visits local terrain source paths individually (`surface_preparation.sources[*].path`), the optional footprint path, and the paths in the per-adapter prebuilt-model mapping. Descriptor-only entries carry no local path to copy. The plan stages existing inputs at the rewritten locations, including adjacent shapefile sidecars for carried files. Excluded files instead need citation coordinates and get digest-pinned `input_deposit` records; excluded directories are refused because this mechanism hashes files, not directory trees.
 
 ## Regenerate a report locally
 
@@ -86,6 +92,7 @@ The default output is a ZIP, with child bundle archives and refreshed child figu
 - [Output data model](../concepts/output-data-model.md): consolidated trees consumed by reports.
 - [Provenance and publication](../integrations/provenance-and-publication.md): identity and publication contracts.
 - [Experiment reproduction](experiment-reproduction.md): executing an experiment rather than merely rendering its outputs.
+- [Surface preparation and retrieval](../integrations/surface-preparation-and-retrieval.md): local and descriptor-backed inputs.
 - [Exploratory analysis](exploratory-analysis.md): EDA artifact production and bundle consumption.
 
 This page documents source behavior; no solver execution, report rendering, remote API call, or test execution was performed while writing it.

@@ -5,14 +5,14 @@ description: Trace sensitivity member identities and reusable system targets, pr
 tags: [sensitivity, synthetic-models, experiments]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T16:34:19.743Z
+    at: 2026-12-04T05:13:37.917Z
 sources:
   - id: openwiki-source-dd57620d9cc3d063f1be32a1
     resource: repo://docs/how-to/running-an-experiment-definition.md
   - id: openwiki-source-ceb95076c798426aadbb39e4
     resource: repo://scripts/experiments/synth_compute_config.py
-  - id: openwiki-source-15bc8d0cbe6b4bd1d7c8f314
-    resource: repo://src/hhemt/cli.py
+  - id: openwiki-source-88825e64a5247cf5e2aa69d7
+    resource: repo://src/hhemt/config/system.py
   - id: openwiki-source-d09e93f9eb5acb46f8a03c17
     resource: repo://src/hhemt/experiment_definition.py
   - id: openwiki-source-c3394bd8f68a2ad12edd49b3
@@ -27,7 +27,11 @@ sources:
     resource: repo://src/hhemt/synthetic_experiment.py
   - id: openwiki-source-edd6ec14540e8b482b2323f8
     resource: repo://src/hhemt/synthetic_model/_build.py
-generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
+  - id: openwiki-source-b0507628fb9723a5ed011ffa
+    resource: repo://src/hhemt/toolkit.py
+  - id: openwiki-source-5fee4361564019699ffd6a76
+    resource: repo://src/hhemt/validation.py
+generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
 ---
 
 # Sensitivity members and synthetic experiments
@@ -42,13 +46,17 @@ The input table requires unique wildcard-safe `member_id` values matching `^[A-Z
 
 A row can supply a separate `system_config_yaml`, use `system.*` overlays, or inherit the primary system. A row cannot combine the first two mechanisms. Reusable compile targets are keyed by DEM resolution, extra coupled compiler flags, solver checkout (URL, branch key and software directory), and the GPU hardware/backend derived from the row's partition. Distinct partitions can share a target if these inputs match. Sharing a compile target does not replace the member's own system configuration with the first row's.
 
+`surface_preparation` is a required system stanza. Setup reads it once per compile target, so preflight rejects rows sharing a target that disagree on it. Changing the stanza alone does not create a separate target. See [Surface preparation and retrieval](../integrations/surface-preparation-and-retrieval.md) for its inputs and policies.
+
 `hpc.partition` and `hpc.setup_partition` alias analysis resource selectors. Each row's ensemble partition determines its GPU target. The main orchestrator owns generated target YAML refresh; runner reconstruction avoids purging that shared directory. Member YAML materialization similarly avoids repeated writes by reader subprocesses.
 
 ## Plan runs by adapter class
 
-The primary evaluates each member against every adapter in `adapter_keys`. Unsupported parallel forms are skipped, with a reason. For each adapter, the first CSV member with a given effective-input signature is its class head. The signature uses validated configuration filtered by the adapter's input capabilities and digests of the SWMM role texts it reads. A later member with the same signature shares the head instead of rerunning its events. Class identity is separate from the compile-target grouping above.
+The primary evaluates active members against every selected adapter. Unsupported parallel forms are skipped, with a reason. For each adapter, the first active CSV member with a given effective-input signature is its class head. The signature uses validated configuration filtered by the adapter's input capabilities and digests of the SWMM role texts it reads. For example, `system.surface_preparation` and `analysis.footprint_treatment` contribute to the signature for surface adapters. Later members with the same signature share the head instead of rerunning its events. Class identity is separate from the compile-target grouping above.
 
 The main orchestrator writes `sensitivity_classes.json` and prints head, shared, and skipped pairs before launch. Member run plans, including those built by runner subprocesses, read that table and plan events only for the member's head adapters. Inspect it before launching a sweep if a requested member/adapter pair must run independently.
+
+When the master has removed a member directory after a verified copy, reconstruction carries forward that member's persisted pairs and the persisted pairs that share its heads. It refuses to proceed if a removed member has no stored pair for a selected adapter.
 
 ## Scheduling and aggregation
 
@@ -66,7 +74,7 @@ hhemt synth-experiment --config synth_experiment.yaml \
   --hpc-system-config hpc_system_config_uva.yaml --dest-dir runs/synth_cc/
 ```
 
-The synthetic command prepares inputs and a matrix; it is not the full ensemble runner. The repository driver `scripts/experiments/synth_compute_config.py` executes the clean/resume experiments. This driver keeps its coupled and surface arms in separate sensitivity primaries, each with a single-key `adapter_keys` overlay. That is a choice of this experiment, not a limit of sensitivity analysis. Combine their completed bundles for cross-arm reporting.
+The synthetic command validates the configuration and builds the matrix in memory on a dry run. Otherwise it writes `experiment_matrix.csv` and generates raw case inputs under `model/`; it does not write a runnable ensemble configuration or execute one. The repository compute-config driver `scripts/experiments/synth_compute_config.py` is the clean/resume runner, not the generic generator. It selects separate coupled (`tritonswmm`) and surface (`triton`) sensitivity primaries through single-key `adapter_keys` overlays. That is a choice of this experiment, not a limit of sensitivity analysis. Combine their completed bundles for cross-arm reporting.
 
 `experiment_matrix_rows` is shared by matrix emission and capacity validation. A DEM-resolution ladder switches the matrix from compute configurations to resolution rows; its construction checks whether in-line coupling nodes collapse onto the same DEM cell before emitting rows. The generic generator passes grid dimensions, cell size, and rainfall peak to `SyntheticModelParams`; richer production event shaping belongs to the repository driver, not implicitly to every generic generation call.
 

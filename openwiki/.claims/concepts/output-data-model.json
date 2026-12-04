@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:f38bee46dae5706f8528d4b945419139f66cf2ebc21468671efb4cf44744b3d0",
+  "pageVersion": "sha256:c2ec9f83c4fef6d0bdfe2c98b61df99186623bb3afb01530ac6e0a5104515a92",
   "claims": [
     {
       "id": "claim_4252b04304d44fbbadb7fed27bc70c58",
@@ -21,7 +21,7 @@
       "statement": "The processed output writer applies mode-specific CF metadata, attaches producing SHA/version on event_iloc, records timestamps and writes the configured Zarr or NetCDF format.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/process_simulation.py#L1940-L2000",
+          "resource": "repo://src/hhemt/process_simulation.py#L2019-L2079",
           "version": "repo-lines-v1:sha256:86996bdadff4a193b769d34ba6ad3c8ad7c1b80a2248e109c036623000abf8a6:eyJzZWxlY3RlZExpbmVDb3VudCI6NjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJjMTk4Y2IyZTAzOWY3OTA4OWUwMjc2ZjQ4YjdiOGNjYmFjYWY3NDYxODE0M2Y0Y2JiZWU4NzBiMWU0YTk0NjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiNWM4MjYzMmZjODJkNGIyYzM0MGY0MjU1OGJhM2RmYTMxYzc2NTVkZjZmY2MxNjhiNGZkY2U1N2ZhYzYwNDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzM2FlY2VjYTgzYzQ1NTkwOWQxNTNlMDZjOTRjZmI1ODNhNWEyYTkwYjFlODA5ZWU1ZjQxYWZkYTliOTgxZTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg5OTUyMjkyMDVlYWYyNDY0ZGMxZjQ4MTM1NTMyNWVjZmE0Mzc4OWExMmI5ZGFiOGEzODUzOTVmN2NjNDU5YzcifQ"
         }
       ]
@@ -31,8 +31,16 @@
       "statement": "Analysis summary groups are organized by model family and artifact, with event_iloc and relevant spatial identity; standalone system reductions are separated from their shared node-summary source and current source also consolidates performance time series.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/processing_analysis.py#L183-L280",
-          "version": "repo-lines-v1:sha256:9683f2bc3e2c5053565b54073af0e61e16c8416f8da61d681442f514c0779d54:eyJzZWxlY3RlZExpbmVDb3VudCI6OTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxYmFmMzAyNTAzZGIwNWI5ODdlNjFkNTQxZDI2YTdmYTY0MjZlZTdhYTdmYjhkMmQzYjZhYWM0MzAyZjgxMWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM2YTViNWVkYjBmMGVmMTE4MDRjMjgxMGQzM2IyNjk4OGUwZTU2ODJhYWE4MWQ4NTBlMDQ3ZDA3OWY1NDU1ZGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ3NTA1NDNiZTU0YzM3M2IzMjMxZTc3OGQ2ZDE3ZTE0NzRkZDhkYTg0Y2U3NzNjNzEwMjFmMWU3MmM1YjhjZDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBlMjdjNTAwMjBlZDIwNTBlMzc1ODk3OWU5MWJiMTU4ZTFmMjNhZjFhOTY1ZDQ0MTQ3YWZkMDBiMjZhYWY2OGIifQ"
+          "resource": "repo://src/hhemt/processing_analysis.py#L124-L159",
+          "version": "repo-lines-v1:sha256:88dcc544ab1fc398ab8502f658dc74747fffd600a69b2ce0abf765d384656ea6:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZiMzhkMmIzMDA0ZjE0NmMxZGRkNjJkOTMzNDFjMGY4YjE3MTcxMTUzZTUzNGRkYzc5MjZmZTM5ZWZmOTg0YjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MDMyZTk2NGQwOTMyMzUxZTVkMTg1MjY5MjgxYjE3MWEzYTA5YjA4YjI4NmU2NjFlYTQ3MDMyM2M4MmViNGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE4ZWY1MTkwMDAyYjYxM2NhZmQxOWIyZmMxZDFhMzU4NzQyZDU2NDgwOGRlZWIwNWIwNjM3ZWU1NzdiYTAzNDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI4N2QxMWZkNDY4ZTEwZTUxNTNlMGY4MjQzOGIxZDMyM2ZlN2RjMGFhZTkxODlhZjViY2RjYzQxNWU1Yzk2YzMifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/processing_analysis.py#L266-L329",
+          "version": "repo-lines-v1:sha256:01c514d3621ae84a6cf9fe2e5524d964cc5c5245ee22d61bb84f1e8c7e17eb2f:eyJzZWxlY3RlZExpbmVDb3VudCI6NjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxYmFmMzAyNTAzZGIwNWI5ODdlNjFkNTQxZDI2YTdmYTY0MjZlZTdhYTdmYjhkMmQzYjZhYWM0MzAyZjgxMWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ3NTA1NDNiZTU0YzM3M2IzMjMxZTc3OGQ2ZDE3ZTE0NzRkZDhkYTg0Y2U3NzNjNzEwMjFmMWU3MmM1YjhjZDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg1NjYzMDE3Mjc0MmNhYzI0ZDQwOWYxMmUxNTRjOGY1NDY5NGU5ZmQ5YTQyZmJhOGU3OGMxYTZlZTIzOGIwZmYifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/processing_analysis.py#L383-L393",
+          "version": "repo-lines-v1:sha256:5e5316019dda8b3663f67809b09f16650978579eb443d9c898c4a5a5cdb0d77e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcxNTI0NzNlNmMyZWE4NjBkNzljOWZjNzQxZDBkNjY0N2Y2NzBjMGQyYjFlMzMxMDliMGZkYjA5YzVhOTgxM2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI0YmVhMzRiZGVkMjA2ZjRlNzQ1NTc5NzFhMGViOTE2MTNkNTdiZDQ2Nzk5NTNkNTVkNzI3MTZjYWVhMDJiNTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBkNDUxYmYwOTVjYzg4ZTZjOTkwZTUwNDQ3NGQ1YzY2OTQ3MDQ1OTk2Y2U0OWI1OWIzMTQ3NzNiOGUyZmQyNzkifQ"
         }
       ]
     },
@@ -41,11 +49,11 @@
       "statement": "Consolidated timeseries axes are established from configured event durations and report intervals, and the owned DataTree reader refreshes completion state before opening lazily.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/processing_analysis.py#L1948-L1977",
+          "resource": "repo://src/hhemt/processing_analysis.py#L2006-L2035",
           "version": "repo-lines-v1:sha256:e010b5cff8c3c7731b892ae161fd644ea5ee7c0fd8bace1cf3775abde63e9ef0:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImExN2QzMjY1YjgyYjQxMWFmOWMwNjc4Mzk4NzU4MmI3ZTRkZWQ2MDRhYWU2ZjVlMDc2YWFiNjU5ZGNhMDFjZDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2MzAyMTUxOWQxMWZhYzcwY2NiNzhiNmY2ZjQ0ZjVkZjJiMDQzMDAwYWZhMTdkZGIyZTYxZTEwY2JiZWQ0YTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVmODZiNDBkMTgwODk1ZGNlNWU5ZjZjYWU5ZWRiYjA5YjVhZWRhOGY4NGVlM2FkMWJlYWUxOTAyNDJkNmJlZTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA5NDA2NjJiZDQ5NjZhN2NkZDgyOTVlMTZhYWFlY2IzYmQ2MmQ1YmEyMjkzODQ2ZjYyYmY3NDBkYzRhOWY5MzAifQ"
         },
         {
-          "resource": "repo://src/hhemt/processing_analysis.py#L2014-L2047",
+          "resource": "repo://src/hhemt/processing_analysis.py#L2072-L2105",
           "version": "repo-lines-v1:sha256:2dca24a61278afbf3b2b13cc7eb6253d163621bfd670f1aa0bbd1cdc9085417c:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY4ZjQ1YWNkYzdmOWNlYWI3NjUxZDFkYWU3MmUzODBlMjE3MDdmZDdhYmFlZjA3YzViMDdjZmJlNGU2NTAzZWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBlMmU3NmRhNTQyYTNmMzgzYTliNmVmYzFmNDIwMTk3MmIzZTIwY2YxMmJjYzZmNjE4MDE0Yzg5OTc1MDcyZTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjljZGE2ZWM4Mjc2NWEyNmUwMWQxYzk5YzdmNzg3Y2M0ODM5NmEyNjc2NzhiYzg3ZjI2YjY2NmYzY2VkZjU1MjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBmNTE0YjFiZTU4NmNlYjM0M2NhOGY1MjNmZGMyOTcxYjk2Nzc0NGM4MGViOGVjN2QxYjk0OTI2YTdhZDQyMTIifQ"
         }
       ]
@@ -55,7 +63,7 @@
       "statement": "Gridded series resume uses covered timestep coordinates, Zarr merging refuses noncontiguous chapter indexes, and unified completion flags follow publication before chapter cleanup; NetCDF uses the same publish-flag-cleanup ordering.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/process_simulation.py#L4695-L4698",
+          "resource": "repo://src/hhemt/process_simulation.py#L4774-L4777",
           "version": "repo-lines-v1:sha256:c40f4d91fa1820a006e46df3535c26e3f81e35fbcef37708ad8bda460461696c:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGZlODk1ODNjNGJiZDVkOWZiY2U4OWJlNzFmNTc4Y2U1YjAwN2I5NDNhMDZhNzNjOTg2N2NmYjU3NzNlNzAxYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjA1YzExMzllNjkyNGVmOTgxZjZjNTJiNjZhNzE1M2Y0YTk5MjA4NzIzNTVkZGI4MzAzY2MwNTJkZmUzOTBhMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmU3MzI3NDg4NDMxODk1ODIyZjQwN2I4YmQyODQ3MDY5YTBlMDcwMTFhMjk3ZDA3NjEwYzg3ZjIwNjI0NGU2YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDBlNmE4ZTM4OWM2Yzg2MzFlMTlhYzg2YTZjYmJhZDc0ZTZlMTMxOGM1ZDY2NGM4NTQ1OGZiODk3ODk2MThiYSJ9"
         },
         {
@@ -77,11 +85,11 @@
       "statement": "Analysis consolidation updates the store in place to preserve append-only series, removes the root stamp before writing, restores it last, rebuilds the metadata index and refuses loss of cleared events; reuse also requires a current root stamp, log completion, input fingerprint and build compatibility.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/processing_analysis.py#L574-L625",
+          "resource": "repo://src/hhemt/processing_analysis.py#L633-L684",
           "version": "repo-lines-v1:sha256:e2e05d2d43bfd519f6af59d1629967ea63d28da4ce30f4f6dc486bd49cac609d:eyJzZWxlY3RlZExpbmVDb3VudCI6NTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ0ZDc4ZjRiYTE4YWFjYmY0ZTY5YzAyY2RlNTMxMTI0ZTI4ZGVjNGY3NGM0MzFiZWE2MWQwMTIyOTIyYmY4MGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJmZDA1ODEyNGI2ZDQyMzdlODk4MGNlODE0YjFhZmYxZDk4ODYxZmRmMzcyOGNiOGE5OTBmMDJmNmM5NTZhMjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllMTYwNTE3MzZhZDE1ZTliMjU2Zjg2ZWJjMTc5MzIxMTQ4Y2I5YWYxZjI5NzZlM2RjZTkwZWRiMmJhNWYxNzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA4YjcyYTllYjY5OTg1ZDE3ZjFjM2IxOGQ0MzEyNDgyNDRmODcwMDVhNGE3ODFkNjEyY2U5NWUyMDZjYTA5YjIifQ"
         },
         {
-          "resource": "repo://src/hhemt/processing_analysis.py#L830-L888",
+          "resource": "repo://src/hhemt/processing_analysis.py#L889-L947",
           "version": "repo-lines-v1:sha256:b4245f1c0970c99c1b4b28fd98f2f57af08c60768a6049f6cf1f820caa81540c:eyJzZWxlY3RlZExpbmVDb3VudCI6NTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmNDAyY2I5NjYzOWE2NGJiM2E4MmVhOWI3ZTQxNjQ4ODQzNjJhY2QxN2ZjNjA3OTdmNWIwNmE3YzFiNDg3ZDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2NDExMDBmZjY3ZTkwZjY4ZmZhZDkyMGM5MDhkMTcwYjEzN2EzN2M3ODE4MTcxYjNiMjE3NTYxZWEwY2MwOTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBlYWYwZjFkNGE1MWI0MTkxZDZmNTM0MTU1MzYxNmRiY2U5YjY0MTg0N2NiMjIzZTU0NjFmZTEwNDJmYjNmZWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ4MTQzZDFjOGU2MDcyYjE2M2RjNjJiOWYwYjI3Njk5MTMyZWNlODhlZGIyOTlmOGVmOGZjOGE2ZWFjYmIzMWUifQ"
         }
       ]
@@ -91,19 +99,27 @@
       "statement": "Timeseries selection derives kind/family-specific names and capabilities from adapter declarations; blank/all keep everything, and post-summary pruning excludes static and observation-axis variables. Zarr records intent before array deletion; NetCDF publishes a stamped replacement by rename.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/timeseries_selection.py#L150-L208",
-          "version": "repo-lines-v1:sha256:1a25d1bf9e658ae12e01403038304b98728b447123252157040440b17980d4d1:eyJzZWxlY3RlZExpbmVDb3VudCI6NTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiZDk5Y2Q3MDJmODY0YmVhMTU0ZGRkOGJkYWE3MTEyYjhhNDI4NjNjYTQzOGJhNTgzZTVlMDA0MzRjMzRiZDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUzOGY3ZjI0YTFkZjFkZTJlZTAxZDA1NmE5YTVkOGE0ZGFkNWQxMzYwODFjNTBkNDlmZjlhNjUyYmNlNGIwN2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE2ZWM5Y2Q3OGVlYTU0NGI3ZmZhNzkzN2I1MTkyNGJiNmU3NThjOGJmZTY3NGJkNzRiMGVjOGNkYzNhYjEwYjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdkYzk5MTJlMTRhNmE0ODZmYmQ0ZTYxMmNmNjBmMjI3NWJjNzJhNmE5MzE2NGJkNTIxMjE3ZDE5YjkxOWI1MTQifQ"
+          "resource": "repo://src/hhemt/timeseries_selection.py#L104-L137",
+          "version": "repo-lines-v1:sha256:f6a3e8c82da1795ff389c8f8484f91d7575dcbf3d600bbebaf9ec4305848ffa8:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhNDUyYjQ3Yjk4MjA0ZTYzMDU0OTY2Nzc5ZjY2MGNhMzA2MDE2ZmQ3MTk3Njc2MjBkZjY3MmFmZTAwZTExYzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJlOTU4MzFmNWNhOTFjYTE5MDgwOWIxNTQ2OTU4YmI5NGNiOTM5MWM3MjYwNDk0MDBlZjIzNmFmYzM5ODFmNzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjllZjBmY2JkNTk1NDVhMjljNWViZjViYTJhNjI5ZGQwMjZlNWE0MDkxYmJkNjM0ZGU5N2EyMjg1OWM1MWQ4YTgifQ"
         },
         {
-          "resource": "repo://src/hhemt/timeseries_selection.py#L267-L309",
-          "version": "repo-lines-v1:sha256:6dfb3ffb28e988c56b1c7bcf667c6256c32c23a90c171312690ea6e21d152543:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1YjE5ODRjOWFlZDVhOGIwZTgxMjI0NGZlZGI0ZTgzMDUxYzk4NGIwYjI5NTg0MDAyMDQ0MjE4YmFkNzI0NzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwZWE5NDFjYzMwOWI3M2U4N2ZlMmNiOTBjMTUzNGQxNjYwNmQzOTIwNGZlZDlmNTg3OGEzYmE1ZTgzZTA2NDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI5ZWUxOTMyODRlODJmYjc2YWY0ZjRmNTgzZTQzZjA1MDdiNWYxMzJiMTY0ZTZkMzUyM2JhZmI5NGMwYzdiMWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNhMjFkODIyMzU4YTJhNjg5M2ZjNTMyZDEyNWRjOTBkYzAzOGQxNTYxNzUzMzU1NzgyNjMxZjQ1NjYyMGVmMzAifQ"
+          "resource": "repo://src/hhemt/timeseries_selection.py#L156-L220",
+          "version": "repo-lines-v1:sha256:b638c198a2d651434f35b4a2bcc85a9053bf682683057a032f6e8abe82dfd3db:eyJzZWxlY3RlZExpbmVDb3VudCI6NjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiZDk5Y2Q3MDJmODY0YmVhMTU0ZGRkOGJkYWE3MTEyYjhhNDI4NjNjYTQzOGJhNTgzZTVlMDA0MzRjMzRiZDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUzOGY3ZjI0YTFkZjFkZTJlZTAxZDA1NmE5YTVkOGE0ZGFkNWQxMzYwODFjNTBkNDlmZjlhNjUyYmNlNGIwN2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE2ZWM5Y2Q3OGVlYTU0NGI3ZmZhNzkzN2I1MTkyNGJiNmU3NThjOGJmZTY3NGJkNzRiMGVjOGNkYzNhYjEwYjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdkYzk5MTJlMTRhNmE0ODZmYmQ0ZTYxMmNmNjBmMjI3NWJjNzJhNmE5MzE2NGJkNTIxMjE3ZDE5YjkxOWI1MTQifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/timeseries_selection.py#L268-L321",
+          "version": "repo-lines-v1:sha256:7b811e75435cb45b2ec7e371456eadf0f54b9aac196a30781265f3f17adf9492:eyJzZWxlY3RlZExpbmVDb3VudCI6NTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBlOGI3MTk3MjU0NWI4NDU1M2Q2MThhZmMyOWMxNTQ0MzFkMDYyZjgxODRjZTkxZGY0MzM4ZjY4MDgyZjUxZmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwZWE5NDFjYzMwOWI3M2U4N2ZlMmNiOTBjMTUzNGQxNjYwNmQzOTIwNGZlZDlmNTg3OGEzYmE1ZTgzZTA2NDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM2OWI2N2U0YzNjNzRkNjA1MzFhNWQ4YThhZGI0ZTgyYjIxM2VjYmViNmRlNDYyNDUwOTVmNGYwN2Y0ZmMwZWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNhMjFkODIyMzU4YTJhNjg5M2ZjNTMyZDEyNWRjOTBkYzAzOGQxNTYxNzUzMzU1NzgyNjMxZjQ1NjYyMGVmMzAifQ"
         },
         {
           "resource": "repo://src/hhemt/timeseries_selection.py#L29-L41",
           "version": "repo-lines-v1:sha256:e8765f72eb0ed92143535f8f692bb8b6299bb9c9efbb8f5e891274b90d660e71:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUzODQzYTE4OGRiOWQ2NTVkZDdjYTgwYTVhYWMyOGU4ZjEzOGM2ODFkYWIwZDAzYWRhMzJkMTA2MTVhZDA4ZjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRlYmQzZDg5MmJjNmE1NzA2ZmFjMWNmOWIzZjNhNDU2MTRmMDI3YjcwYzhhMmI1MjlhMzQ0YTQzZGRhNjhjZDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU3NDhjY2NiNWNjMmViOTU4MTY5Mjc0OGM1ODcwZDk3MTc0NWUxMThmZjVhNGUwZGI1ZTUyYTZlNGZmMmI5OWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhYWY3NjM3Y2I2ZTdlNWRiODVkNjM0Mjc0NjAxNGRmMDQxY2NkNTU4YTkyMGIyOWViNmFjNzE5ZDdiYWY1YzIifQ"
         },
         {
-          "resource": "repo://src/hhemt/timeseries_selection.py#L403-L442",
+          "resource": "repo://src/hhemt/timeseries_selection.py#L341-L345",
+          "version": "repo-lines-v1:sha256:e38afcd4f0dc13cba8ce3bba075fcfa56e305ce321f45ee5575564b8e0e0409f:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDcxMjU4ZGQ5OGMwMDI4Yzk4NzRiMDIwYjhiZWQ4ZTc0NzBmZmFkMzNjNWFlMjM1NzRlOTQxNzgxNzdjMzFmMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmI1MjQxNzBjYTYzNmUyOGJjNjE4ZjU2YTBlYzYzY2FlOWYyNzM3ZWRlMTc5MzgzYzlmYzljNmVlYTMyMjBlNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTU2NDRhMjNlYjdhODg0ZjU1M2IwMDU0YWEyZGVhNGZlNjdjMGVjNWQxYjk4YzdkNjE3ZjYwNjk2YWNjYzMzZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTk2YTY0Nzc0M2YxZDQ0M2IzNWI0ZjFhYWQxNWRhMDQ4YjBiYmYxOGFiODIyODQxYWMwYjQ4ZDJhMjFkZWQ1ZiJ9"
+        },
+        {
+          "resource": "repo://src/hhemt/timeseries_selection.py#L415-L454",
           "version": "repo-lines-v1:sha256:bc86525168528abf24c58d93926b130a55f345a2a710c58effa486912d6fa5a8:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMzYzRlMjcyMzE3MzhjNjJkYmJlYzRmZDVkYjhiNWNkZTU5ZDBmODY5OTY3YWZjOTk4ZDQ2MGI4ZTBhOWE4NzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYxYjYyZGIwYjg1YWFjMzk5YzIxN2YzN2E4NDU2NTliYTU4MzRhMjk4NGNkNTFjNTI0ZDA1YTA1NzBmOTJlY2EiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEwM2FhY2VlMzVjMzdhMzIwZjVhMTBkZGI4ZTljN2UyODdmNTMwYWU0MmU4YWNlNGVkYzIxODA0NmIyYTljN2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
@@ -113,30 +129,34 @@
       "statement": "Experiment parameters cover all defined members while result nodes cover completed members; incomplete members can be skipped whole, and member trees are cleared only after copied groups read back equal with pending/done records.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/sensitivity_analysis.py#L2526-L2542",
+          "resource": "repo://src/hhemt/sensitivity_analysis.py#L2539-L2555",
           "version": "repo-lines-v1:sha256:375ad71b190d53978d1f5ddf236f816cfd1a3a86cc4891fb22c115790c4a0a14:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk1NzgwNWMzZmU3YWM2MzA3NGY2OWNkYjI1YjlhY2Q3YTg2NzkyZGZlNTQwODE4YWM0Zjg3NjRiNDllN2QxNGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMxYjFhMzAxMWE4MDJhODYxM2VlZDc3OTE3MmE0ZjUxNTNjMGNlODVmN2FmNzY0MjQ4ZTUzNTZiNDhiMGU1ZTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNmNzlmNjViY2UwYzIyYTk3ODU3YzczMTVlZjQ1ZDAxZjI2ZDhkMWJjMmQ3OTBjYjM0NGUxNDM1MGMwZWRmMWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJkYTNlZDkyOGExZmJiNDViNmU0ZWJiNzBlZWRiNDAzZDY5MDgxMGNmYWM3Y2NkODBkMzI1MTc4MDgyZDUzZDUifQ"
         },
         {
-          "resource": "repo://src/hhemt/sensitivity_analysis.py#L2762-L2792",
+          "resource": "repo://src/hhemt/sensitivity_analysis.py#L2775-L2805",
           "version": "repo-lines-v1:sha256:bf1cbdf1a0ca1a991a061ae1b7a7371d3ebc60c7e46b73659661cee8cbd352f1:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJlYjg3MjhkMDVlYmMxMjk4NTcyMTU1MGQzODRhYzRiYTYyMDJlMGUzZGU0NGVjN2VkYWIxZTI3OGI0YTEzOTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZkMDRlMGY5MWIzNWMzZDJlNzU0ODhlN2M0N2JmZjk5YjQ3ZTgyNGRiZDgzMmVjYmFjODRmNDRkZGMwNTRlOWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI3ZjdjNjAzNjg0ZTFlODM5MjA2NjFmYTNkYTlkMzRhZWFiODViMzZjODBjZDQ2MzQ0M2ExNDZjZWJmZDc3NjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBkNTdlMmNkNDVmOWI0MmFiMjgyOWJkNDgxYmVmM2I4YmNmNWM3MjhiYzY5MDllZTc3MDBlYTVmNGNhMmI1NDgifQ"
         },
         {
-          "resource": "repo://src/hhemt/sensitivity_analysis.py#L722-L775",
+          "resource": "repo://src/hhemt/sensitivity_analysis.py#L727-L780",
           "version": "repo-lines-v1:sha256:24a00756dc53857a6e5a044afd76074ae16a8106dedf5e56fe3d3405dacf741c:eyJzZWxlY3RlZExpbmVDb3VudCI6NTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2Njk3YTVmZjNiZmJmNGMyOGViZGUwYTlhYWY2Mzk5Y2I4NmEyNTBlNTIyYTMzZWIyZDYwZjQ4ZDIyMmJlZmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM1NGU2ZWEwOTQ3NjQ2NjQ3ODJiNDM1OTZjZTM4YzJiOTliM2Q5ZDhlYzE5ZGJkNTA3YmNkODIwYTcyYzRjMzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJhODhjNTMxYjIwMDFiMDVmYTYyNDdlOGRjYWQxMzgxNjUxYmFkNWRkMjQ4OWMwMTQyNjI3NGJiYTljNzliODAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM0MDdhODI4ZmYzOTUyYzEwNWNjNTc5YWMxNGNmMTExOTljZmE2YTU1YjYzN2NhYzY0NWViY2RmZTBkMGMzMzIifQ"
         }
       ]
     },
     {
       "id": "claim_fa165f531a854082bf2f201862a0c99d",
-      "statement": "Variable-set heterogeneity is retained as event-dimensioned evidence, warns that NaN-filled joins yield subset statistics, and attributes solver-build causes only for performance modes.",
+      "statement": "Summary joins detect variable-set heterogeneity in every mode and retain event-dimensioned evidence warning that NaN-filled joins yield subset statistics; only the coupled, TRITON-only, and loose performance modes suggest different solver builds as the likely cause.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/processing_analysis.py#L53-L79",
-          "version": "repo-lines-v1:sha256:cdcec47a9f7774d18733dc04c79d58ad1df89615fb87b85d3500982f93c65a56:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2ODY2ODk1MjMwMjJkMGExNTkzYmU1YzliNDczNjU4NzQ2MzU2MDk1MGI2MTgyNTVkNzBhMjM0YjA3ZDY4NzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhkY2Q5YmU4NTI2OGVhYmExNWE5YjZjNjcxNjllOGIwZGViYjYwNTVkNzNiY2U5NzA5ZDczMmYwNjg3ODVjZWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAzY2M5OGM4ZDhiOTIxZGYwYzkwMzUzNGQ1NDgyNTc4YWUwY2MxZTc3ODBkMTMzMzg3MjNmYjZjYTE2MTY4NjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM0NzAxNTViNTQzZjEzOThiM2M4ZTY1MzVlMzJjYWU1YTZmMWNlN2FhNzU3MzVhOWM0NzZiMjBkM2ExNDVjZTkifQ"
+          "resource": "repo://src/hhemt/processing_analysis.py#L192-L248",
+          "version": "repo-lines-v1:sha256:3644bec8973ca3dcb5c49f149c7e267c50f78feec992767cf1ee92e830786bc8:eyJzZWxlY3RlZExpbmVDb3VudCI6NTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhhMGU3MzlhN2RkYzllOTVhNjQxOWZlNmFmYmU5YjE3MjlkZThlZDhhNTVlYmUyY2JmMGM2MGZhZDQxZGM1N2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0NTI2YWZkNzhlMmJiZGM0N2QwODZmNjliOTdhZjYwZTQ5MjAzZDNjNDlhMTAwMDNmNTQxNzEyODlmOTYxZTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFiMjc1YmJmZjVjYjM3YzNiZjk2YmEyMzRjNDliMDcxNjk4NjM2NDY3ZDZmMzJkODU0NTI1NWI2ZjNiNTczMjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYxZjk4MzQxOTY1MmZmY2MyOWZmMmQwNTgzMTY5OGZjYWMzMzI1ZjQxZjdiMmE0MzJjOGNmOGIzNGZhOWRhYzUifQ"
         },
         {
-          "resource": "repo://src/hhemt/processing_analysis.py#L124-L165",
-          "version": "repo-lines-v1:sha256:4f778e3567522b6fa63e7041d7e5f697bf2a1e7d6b933b4639e669fad5dfbbab:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRhYWZlMjFmNjFiY2QyOWYwNDcyM2RkYzVjYzQzOTI4ZmI3NmZmNWM5NDY1MjE0OWY1ODZlOTE4ZjUxNmQxZmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0NTI2YWZkNzhlMmJiZGM0N2QwODZmNjliOTdhZjYwZTQ5MjAzZDNjNDlhMTAwMDNmNTQxNzEyODlmOTYxZTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYxZjk4MzQxOTY1MmZmY2MyOWZmMmQwNTgzMTY5OGZjYWMzMzI1ZjQxZjdiMmE0MzJjOGNmOGIzNGZhOWRhYzUifQ"
+          "resource": "repo://src/hhemt/processing_analysis.py#L3863-L3875",
+          "version": "repo-lines-v1:sha256:fe77abb73022cf9905694405844752bb01cc47e6b792fe4bb9bb655442dcff9f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZDhiMzJlYjQ1ZTA3ZDI5MGNiNzAzYTc3MjQyYTM1MjdjNjE1MzNmOGNkOGFjZWQ2NTIxZDdkZTVjMjhhODEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2NTc0NDc5ODRjZTIwYzdlYTkzZjFkY2JkNTNmOTRjNThjY2NjNzU3NTMzOTQ3NTM4MGZjMzEzOGZmZTBjMGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMxODdiMzM3MmI4ZmJjMzNiNTc5YzRlOTM0NDQxMWI5M2NkODYyMDM4MDRhNGMyMDY5ZmQ4YTFmYmViOGYxZDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQwZGZjOTVjYWJmOWM4YzE3OTc5OTMwOTRmNGYyMDEzM2E1MTZkOGQzY2I2ZDkwYzg3NTA5YTg1MTVlZTU1YTIifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/processing_analysis.py#L53-L81",
+          "version": "repo-lines-v1:sha256:de5c160f932fec99f6b8161dd3522b1b24c345df09b84050ca3ce9216df7aebb:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2ODY2ODk1MjMwMjJkMGExNTkzYmU1YzliNDczNjU4NzQ2MzU2MDk1MGI2MTgyNTVkNzBhMjM0YjA3ZDY4NzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAzY2M5OGM4ZDhiOTIxZGYwYzkwMzUzNGQ1NDgyNTc4YWUwY2MxZTc3ODBkMTMzMzg3MjNmYjZjYTE2MTY4NjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEzM2RmOWM0MzNiN2I5ZjFlOTc3MmFiZDg1OTU2MTM2NmM2ZTgyMjU0OGFkMGY5ZWRiMjZkNzA5NDE5YWJlZTUifQ"
         }
       ]
     },
@@ -145,19 +165,19 @@
       "statement": "CF attributes are mode-resolved with a label-only fallback for unknown variables, mixed pollutant units use coordinate metadata, and consolidation embeds deterministic RO-Crate core metadata with descriptors derived from assembled stores while retaining per-event producing identity.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/cf_conventions.py#L2778-L2784",
+          "resource": "repo://src/hhemt/cf_conventions.py#L2786-L2792",
           "version": "repo-lines-v1:sha256:fc95cc0c53e9d28dad5bb2e941d8123e81ae0abfedb9c92a19dbf07784d93cb2:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjI5OThmMWU3MWUzYTBlMGRjMDRjOTg4M2VjZTJkN2NlOGZlNjgxNDAwYTdhMDQzN2JiNjJlNDdiMTU4NDAzMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzhlODk1YjA4NTdlZmI4ZTc2NjU2NjJlMzUwY2IyODgzMDYzMGQ2YzY0ZjZiMTkyZjg3ZThiYzBhZGEzNjYyNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmYyMzgyZjc2MzAzY2UzMDE2Mzk3ZmE5Y2MwYzcxNGY5MGEzN2RjZjU0YmQyMjUzNDdkNGM2OTZkNmIzMjA4MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTdkNDM2NzRiMzJlOTg0ZTA3ZjllMDI2OThkZTI3ZTk1NTE2YWFlNDczY2EyNWU2OTQ1ODAyY2I0MDhjZjRmNyJ9"
         },
         {
-          "resource": "repo://src/hhemt/cf_conventions.py#L3302-L3342",
+          "resource": "repo://src/hhemt/cf_conventions.py#L3310-L3350",
           "version": "repo-lines-v1:sha256:b8ed2c399f743d13677355753aca3799fc71539a9958ad362fd1a9423f01de8e:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJiNmE0MzIyOGY0ZjE1ZDZlYjc1NzExMzI4NmQwNDMyOTMxNGExOGUzMDU3ZDIyZGY1OTI1Zjg1ZjQ2MDRmODQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY1ZmQ0YjM4ZjIwOTM2NDA3OWNlYWE5ZTRhN2FhMjg2MzdkZjZjNWY4ODliMWIzNDU3ODk2YjRlZGM3MjRjNDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQxODQ3NzFhNGYyMDExOTIyZGI0YzY4YTY3YzZjOWJiMDc4OGZmYTg5YzgwMTQ2ZTA3ZDhiMTZkY2NlOThiZjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlkMjRjOGMyMTIzNWFlNjlkYWNmMGNjMzkwYzUyN2I2YWZiOGZlNGE4OTkzYmQ1M2EzY2MxNjYxYmE1NWEyMzgifQ"
         },
         {
-          "resource": "repo://src/hhemt/cf_conventions.py#L3374-L3382",
+          "resource": "repo://src/hhemt/cf_conventions.py#L3382-L3390",
           "version": "repo-lines-v1:sha256:59be7663327eb46964d95feae854bd39ee786b52b46dfbcf06badb0d65c010e4:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2RiZGVjNzA3ZjEyNzBkNTkxMjdhOWY4MTI1ZDJiZTMzYzg3NzdmYmRjM2U2Nzg1MGVkNWIyNTQ1NGE2ZWU2NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGQ0MWMwMjFhZjRhNzBlODA3MTcyYzk1MjliNWQ1Y2YwODhkOGU2MGIwYjYwZTgxZGFlMDFkN2QzMDFiN2UwYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjM4ZThkMGNhYzg5NGU3MmU3YzA0YmUwMTAyNzBiMTRhMDYxOWQyNTlhNDc1NThmNjM3M2VlOTlhYzlmNDEwYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWQ1YWE2NzFlZjNjNDMxNTNjYWU0ZGEyODE0NjExNzdmYTMxZDJhYWYyYjdhYmFiYWFlMDE2MTJhZDcxMjRlMSJ9"
         },
         {
-          "resource": "repo://src/hhemt/processing_analysis.py#L698-L735",
+          "resource": "repo://src/hhemt/processing_analysis.py#L757-L794",
           "version": "repo-lines-v1:sha256:5530d54cb85b474c2f1990f1418bef2f60e68facd3452645942f10960cc19db0:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA1MWVjNzUzZjMxN2VmZGZjMDlkY2QxNGRmNzdiMDk0Zjc2MTU0ZTk3ZWI0NWMyZjAxYzgyOGE3M2FjNmNiNmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4YzFiYjQxYWUzZGJkNGVhYjk0NTQ3OWQwMjMzMzVkYWY0ZWMxZGM4ZjhiYTgzNmYwM2FmMDU4OTkyM2EwNTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU4NGRkMTk3OGQ5OWY5OWFiNGQ4OTdkMmU4YWRhM2UzMzMyNTQxNjY5NDE4NDRkODQ4M2Y1ZjAyYWRiZmRiNTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZkMTcxYTYxYzFlNDE4MTcwNmE5ZmFiOWUwYTE0M2YwNDAzYzdlOTY2N2RmOGMxNTVhYTA4NTQ3NGVkYzkzNmEifQ"
         }
       ]
@@ -167,7 +187,7 @@
       "statement": "SWMM processing assembles binary output series with report tables, which are distinct from generic signed series reductions and report maximum magnitudes.",
       "evidence": [
         {
-          "resource": "repo://docs/reference/output-data-model.md#L171-L186",
+          "resource": "repo://docs/reference/output-data-model.md#L175-L190",
           "version": "repo-lines-v1:sha256:03f17b414892e9d357c981de7bbcfb787ed847b31661041de5fde4cfe2ad4740:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYyODI4MDVkYmE2ODdhOTEzOGVjNzkxNWJjMDMyOGUyNzNkMjY0YzA4OGJiN2ZhZGIwNmE5NTc3YzRkODY3MmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE3Y2E2Zjg1MGI1NzYxMGFmYTUxZDk3MDU5MDk0YWUzNTk3Zjk1YWEyMDY0Y2JlODE5YzM5NzIwN2EwZmZlZmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImViMTdlMTU1OGQwM2FjZjZlMDMyNDk3MGNmNmVkMzk0NmIxZWM3MzljNjY0MmUyMzgwMmY2NWIxYmVlZWM4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI4NTE3ZDlhODQ1ZjJkMDdmZjA5Y2RkNGVmZDBmOGVmYzk2MTcxNzFiOGQ4ZTE0YzIzMWUxZjQ2NjZlNjM5NzQifQ"
         },
         {
@@ -181,11 +201,11 @@
       "statement": "The built-in adapter keys triton, tritonswmm and swmm are pinned to persisted families triton_only, tritonswmm and swmm_only respectively; registration rejects a conflicting declaration.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/adapters/registry.py#L140-L159",
+          "resource": "repo://src/hhemt/adapters/registry.py#L146-L165",
           "version": "repo-lines-v1:sha256:cc6782b52d43ccd836aff22c283fb1d64a268a6f8f815f891189a47e9f447deb:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5Y2JlYmMwYWZlNGY0ZDdjZTI3M2M2MTFkZTcyNzVlMzkxZTZkMGEwZWYwMWFjZTZmYmM0NjQ4YTkzZDZhZmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImExZWJjYjI2YzRmMTAxODBkMDYyNmRmMDBjN2EyZDY4NzZmOWUwNTkzY2U4YzRhMzc2ZDFhMDBmZDAxODAxZjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZkYTJmMzYwY2M1Yjk5MzFjNGJmNWVjNjFkMTkxZjYxODhmM2UxMDRkZDBiMmVhM2FiZmEzNzhkZmZlODAwYjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJhODRmOGU3N2FlOTViOGQ0ODc4MDVhYTNkZGZjMzZlODUyZmQxNjQyY2Q0ZDk3N2RmMTM3NTMzY2FiODEyYzgifQ"
         },
         {
-          "resource": "repo://src/hhemt/adapters/registry.py#L42-L57",
+          "resource": "repo://src/hhemt/adapters/registry.py#L43-L58",
           "version": "repo-lines-v1:sha256:93b9ad15c7dea05d2403ed6ae4764a4f41a11051e6bc7534b9d1a38ba97832bb:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkMzcwNjgwNDJiMmI4MjY1MWIxNjVkNmJhYjFjZDc1NjI4ZTE5YmRjNDg1MTE1Y2YyY2EzNjA4ZTJkNmFjYTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg5MzQ2YmFmMjZhZWYzM2UyNDUwMDc1OTQ2MDk1MGFmMTVmNWI1NWM0ZDEwYTEwYjMxNDdhMjBjZGQ1ODVmMDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImExMDE1YzI0Yjc5NGUxYzUzYjM4ZjhhNWQxOTA3NWFjYWZjNjA1MWJlM2M0YzdmYjYyZTUxOTM4ZjVjMzBmZDAifQ"
         }
       ]
@@ -195,15 +215,15 @@
       "statement": "TRITON-bearing families consolidate performance totals by event and rank independently of the timeseries toggle; missing scenario sources preserve an existing group or cause a warning rather than publication of a partial group.",
       "evidence": [
         {
-          "resource": "repo://docs/reference/output-data-model.md#L113-L113",
+          "resource": "repo://docs/reference/output-data-model.md#L115-L115",
           "version": "repo-lines-v1:sha256:5967e3e40da35a7eb53ea73251f629c4d00338f0d6ab981ca22bdf48407b8453:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTk2N2UzZTQwZGEzNWE3ZWI1M2VhNzMyNTFmNjI5YzRkMDAzMzhmMGQ2YWI5ODFjYTIyYmRmNDg0MDdiODQ1MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTk2N2UzZTQwZGEzNWE3ZWI1M2VhNzMyNTFmNjI5YzRkMDAzMzhmMGQ2YWI5ODFjYTIyYmRmNDg0MDdiODQ1MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmYxYjk3ZWFhZWE3MTM4NDcwYjUwNzZmMjkzNGY4ZGQ3ZTJmNWMxN2UxNTA2MWNmYjNkOTUyNjdmZWYyZTdjZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzUyZmNjMTI4MzBjZjdiNjJhODhhMDJiZjcwYzJhN2RjMDQ2ZWNhNDQyMGE1NDFhZTRhNDFlNTY4Y2Y5MGNlNSJ9"
         },
         {
-          "resource": "repo://src/hhemt/processing_analysis.py#L1069-L1107",
+          "resource": "repo://src/hhemt/processing_analysis.py#L1124-L1162",
           "version": "repo-lines-v1:sha256:2f4c29036b4f25c384e08c8a7cfa2cc22e9a65ececd29e4b2af1ca55bfd04060:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMzZTkxZWYyODg2OTc5NDg0YTc3OTE0NmEzYWYyMDk4NmFjZTYwNDU1ZTA1MWFlOTlhYTlmN2RmZGViYzhjZmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkOGE5ZTljMzI1MjgyMGM2NWE4MTY1MjBiOGRiNDkzMjI4MDg0OWVjOGM3ZDJlYjYyNzJhZmRmZWJlMDU5YzMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY0YTg4YWYwMzhkODA2OTc4YTNiMTMxZmVkMGU0Y2QwNDcxNDcwM2I2ZTkzNzM2YjI3YTQ0MTUyNWU0MTk0YmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg5MjI3NzdkZDBjNDY4MzA4MDkyMWMzMDEyMjE1ZjdkZmZhMGRmNjZjZWNjZjc3M2RjZjAxZTFhNzAzMTVkZjEifQ"
         },
         {
-          "resource": "repo://src/hhemt/processing_analysis.py#L877-L888",
+          "resource": "repo://src/hhemt/processing_analysis.py#L936-L947",
           "version": "repo-lines-v1:sha256:c31c05c12d497a4c7e50d78df572f4a895e43a3bec49d24dfb9cde76931802cd:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEwODk0NzIyYTY5MjQwNDBlZmU5NWU2ZWQwZWU2OTZjYmJhOTRiZGNlZWZlNDlkODJlNTcyMjIxYWVjMzNkNGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2NDExMDBmZjY3ZTkwZjY4ZmZhZDkyMGM5MDhkMTcwYjEzN2EzN2M3ODE4MTcxYjNiMjE3NTYxZWEwY2MwOTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU1NmRmMDMwMzY0M2NjNTE0ZGZhOTA2ZWIzNjllYTI5NWMyZjg0ODQ5YmU0OTg4NGYxMzNhYWFiNTlmYTVmMzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ4MTQzZDFjOGU2MDcyYjE2M2RjNjJiOWYwYjI3Njk5MTMyZWNlODhlZGIyOTlmOGVmOGZjOGE2ZWFjYmIzMWUifQ"
         }
       ]
@@ -213,18 +233,50 @@
       "statement": "Experiment consolidation preserves every member data group under the member prefix, not only the named summary and timeseries branches.",
       "evidence": [
         {
-          "resource": "repo://docs/reference/output-data-model.md#L123-L127",
+          "resource": "repo://docs/reference/output-data-model.md#L127-L131",
           "version": "repo-lines-v1:sha256:42d94d7b3b4c9c77d6d6a624831fb0a7df2aee70ec7895d8f15a21d9f8b2aee2:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDIxZTUxN2IxMjQwNmU2MGM2OTkzZWVjZjY2ODJhNzUwMjhmOGYxMmJlOTZkODcwNWQ4OGJkMTkzMWY3YzFkZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzk4MzdlZGQ3MDk3NWUwYjgwMDFjZjVkMzJiZjI0OWYwMGU3ZmQwNzNkYTE4ZmFmYmExZGUyNzQ2YmRlYTJkNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmE5MmRkYTQyZTBlYTVjYWExNjk3YWI5OTQxYWZiY2NhMTVhMzc0N2QzNDA5NTZjOWJlMDQyOGRjMjZiMGRkMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWY4ZjIyMmZlNDk0YjBhOTEwODVlMzcyZmE0MTdjNjg3YmNlMzU5M2VkNDgwYmZjNGQ3YjIzNjNjYmQ4ZDUzYSJ9"
         },
         {
-          "resource": "repo://src/hhemt/sensitivity_analysis.py#L2650-L2664",
+          "resource": "repo://src/hhemt/sensitivity_analysis.py#L2663-L2677",
           "version": "repo-lines-v1:sha256:d94ab8f4ab9ae06e4aba750daa7cdaf317cce22e62b64eea95ebf6be73f513de:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmZGVmZjY1MjVhNjM3ZDNiOTlhMzBkNWQ1MTI3OGY4NWM1YzZkYTIwMmM4YmE4MjAxMDY2NDlhMDRiYjIyOTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0YjdkYjhiYWIxODkxYTI5ZGQ5ZTMwZGFhOThkY2ViZTBhNGQ5ZTU2ZGIzZjQyYzEwZjZjMTliNmFjN2RjMGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMzYmU2MzI4NjFmNTA0ZjMzM2U1ZDc5MThlYzI3YjU1MThhMDA1ZjI1ZjY3NDc0YzAwMGI5ZGNhZWQ3YmIxNjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEwNDBkMzVjOWQzNDJlOTE4NWYzNjk3ZDgxOGJhYWJhODU1YzBkMzM4MjJmZmZjNzY2ZTY0N2RkODkzNmIwZDMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8546f7759c394c04b0125434de8b6be3",
+      "statement": "The tritonloose adapter writes separate TRITON_loose scenario stores and consolidates them under triton_loose with the same gridded, performance, and configured observation group layout as TRITON-only.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/adapters/tritonloose.py#L127-L137",
+          "version": "repo-lines-v1:sha256:436ba4e758e415df780f12c872fb016e0f3734fa0eedca467ff4e5064c98f3dd:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxOWMxYjg0OTAxMzNjODAzOTNhOTlhOTVjOWE0ZjliZDQxNTI3NTM1ZjNhYTNmMjA2YjNmNmYyMDg1NzM3ZGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYyZGE3MTZhYmY2ZmQ1ZWFhODg0YmY5NWVlODMwZjUzMDk0ODNiODUwMDg1MjcyYTc1NTAxMDMwZGFlMTcwMGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMzNTIxNWZhZmYzZTZhYTY2NWFkNWYzMGNhMTcyOTk3NmVmODA4YzkyMDYyMmM4ZTc1Yjg3ZjlmMzA5MzU2YWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNlMTIxYjVkYjBiM2U5YTE5NzNlNWJiZDE1YzFkOGY5ZTk0ZmZiNmI4ZThhNTNhZWQ2YmZmYTRkYzBmMTI0N2QifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/adapters/tritonloose.py#L67-L72",
+          "version": "repo-lines-v1:sha256:27538af78d7f9b29f54d6df732c424d06fff0787ea17993d40e5d28a7a76c963:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmNkZDZhOTZmYzZhOWVmYTU5NDVjMmU4ZmIyNGMxOGM0MTUwYmEyNWU2ZWFlNTA3ZGE3Mzk3YWIxMTEzYjRhZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWU4NGIxNjQzZjA5M2FjNmFjYmYxMzU4MjM4OWFiNWY2OWZiMDUzYzc4OTgwN2ZjMjdjYTdkZTZkN2FlYWQ3YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWE5MjNkYjViM2I0N2E4MWM0OGY1ZmUzMGE2NGMwZGY1OGI1NzkwOTY0OWU3NzJiY2JkMmQ5NzM3YzA4MGIzNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGY0MGQ4M2ZjMDVjOWE0MmU2OWQ4ZGNjMmY0ZGJmMjBkN2Q0Y2U3OTY0YmViY2M1YmJmOTAwNWI1OTI4ZDVhYyJ9"
+        },
+        {
+          "resource": "repo://src/hhemt/processing_analysis.py#L2889-L2899",
+          "version": "repo-lines-v1:sha256:6ee140114d1a25a5a672abc0c3d725af1623f21a2a75a9ef91734702783e9af4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiYTNlNTA1YzZlODY2YWZmNGVhNGUzMzczODM2OGVkMWRjYTdlMGI1ZjFmZTM0NzM3YmE3MzZkMjZjOGI5OWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJhYWU4YTBjYTc2Zjk4ZjdiN2RjNzk4NDk1MWQ2M2U1N2RiM2M2NDU1NzljYTUxYmFkNmE1MzlkNjE0ZWRiYmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVjODNiZGJkYTY2NTA5ZmRkOGQyMWRiYzhhNzVlMTRiYWJhZTViNDFjMDZkMmIwYmJmYjlmYzUyYmM0MWUyZmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVkYjg4YzBlYmU2NGY3Y2NmMDFiMDc1ZTRmMDVmZWFiZmY3OGFmNmE0NDMzYzk2Njg2NDNkOGQxYmEzMjJjNTAifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/processing_analysis.py#L84-L159",
+          "version": "repo-lines-v1:sha256:00876012ba014577df6dc1c23b65e425fa153cb25e4e7c931abe2bade0340e2d:eyJzZWxlY3RlZExpbmVDb3VudCI6NzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIyOWUyMDFiOGE1YzE2NzFmNjhkYWEyZTVjZWUzNTgwN2Y5ZjY3NTYyZmRkNDE5OTljNTNkN2E4ZGYzNDliMTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MDMyZTk2NGQwOTMyMzUxZTVkMTg1MjY5MjgxYjE3MWEzYTA5YjA4YjI4NmU2NjFlYTQ3MDMyM2M4MmViNGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE5OGIwNjNkOWI0N2U2NTM3OTYyNTU3MmNjZTE5NzY2OWQ1NzY3ZTEyYzE4YmUwNzU2NTJiOGNkOTgxY2U4ZDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI4N2QxMWZkNDY4ZTEwZTUxNTNlMGY4MjQzOGIxZDMyM2ZlN2RjMGFhZTkxODlhZjViY2RjYzQxNWU1Yzk2YzMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0a9b5700183d4923a9cd2ab7f8098c6c",
+      "statement": "Loose TRITON performance CF modes reuse TRITON-only variable metadata for summary, by-rank, and time-series artifacts.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/cf_conventions.py#L1476-L1479",
+          "version": "repo-lines-v1:sha256:df3c694f6808548e122e57921d83dac012e2c9cd4c035063ef1e13ef2706d4ae:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGZiODIxM2ZiNDMyYzdlYmFmMzVlMWZiOTMxMjhjYjJlMTQyYzg1MWE1NGE0YmFhYTJiNmY3ZWRlNmVlNjg0YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjlmY2FjMmU4ZDY4NzQzZjk1NTBiZWIzOGNlOTQ3NjdiMzE5MDk0Mjc4OGE0NzgxN2YzYzE1NWMxMmE2MTNjMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGI0NjhhZDBhYmQ1ZGY4NjIwYmI5NGJkZmZlODVmNDIxMTBlY2RhOGFmNzY0YTRkNWMzYmEwNmJhYTVmNzczZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTljNjRiMjhjN2I1YTc4MzA1MWQxNjNjODQyMzkzMzU5MTNjY2Q5NDYxMDQ0OWI1OGI1OGUyYTdmMzZiZTdmMyJ9"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-02T16:34:19.743Z"
+    "at": "2026-12-04T05:13:37.917Z"
   }
 }

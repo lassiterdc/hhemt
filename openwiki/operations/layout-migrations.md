@@ -5,7 +5,7 @@ description: How HHEMT identifies persisted layouts, plans forward migrations, r
 tags: [migration, persistence, operations, compatibility]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T16:34:19.743Z
+    at: 2026-12-04T05:13:37.917Z
 sources:
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
@@ -27,14 +27,16 @@ sources:
     resource: repo://src/hhemt/version_migration/state.py
   - id: openwiki-source-b0702e80b7bd8c48e4c854da
     resource: repo://src/hhemt/version_migration/versions/V0035__analysis_adapter_list.py
-generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
+  - id: openwiki-source-bd20bfeecb28e28513bc511b
+    resource: repo://src/hhemt/version_migration/versions/V0036__surface_preparation_stanza.py
+generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
 ---
 
 # Persisted layout versions and migrations
 
 ## Version ownership and first writes
 
-`LAYOUT_VERSION` is the persisted analysis/system layout contract (currently 35), not the installed package version. Render bundles have separate contracts: member `BUNDLE_SCHEMA_VERSION` is 7 and combined-bundle schema is 8. Do not baseline an analysis to repair a bundle-reader mismatch.
+`LAYOUT_VERSION` is the persisted analysis/system layout contract (currently 36), not the installed package version. Render bundles have separate contracts: member `BUNDLE_SCHEMA_VERSION` is 7 and combined-bundle schema is 8. Do not baseline an analysis to repair a bundle-reader mismatch.
 
 Analysis execution and submission paths call `stamp_new_target` on first materialization; static-plot submission and the cleanup path also gate their work with a stamp. Stamping is not automatic migration:
 
@@ -87,6 +89,12 @@ Version-file writes use a temporary file plus `os.replace`. Writes and history r
 V0035 reads the retired model switches in root `cfg_system.yaml` and `_generated/target_*.yaml`. It refuses migration and names the conflicting files if the configs that still carry switches select different adapters. Otherwise it writes the agreed `adapter_keys` in registration order to the existing root `cfg_analysis.yaml` and YAML copies under `members/*/`, then removes the old switches from the system configs.
 
 The migration plans moves for queued `simulation_member_{member}_evt-{event}.json` records to `simulation_{key}_member_{member}_evt-{event}.json`, in adapter order, skipping destinations that already exist. These are moves, not copies: only the first available destination gets the old file. If an interrupted run left no switches, planning uses the first stored nonempty adapter list for any remaining unkeyed records.
+
+## Layout 36: replace the stored single-DEM field
+
+V0036 rewrites the existing root `cfg_system.yaml` and `_generated/target_*.yaml` copies that still carry `DEM_fullres`. It replaces that field with one local source named `dem` at the same path. The source inherits `crs.horizontal_epsg` and `crs.vertical_epsg`; a missing horizontal key is refused, and only an absent vertical key is set to EPSG:5703 (NAVD88 height in meters). The three missing-cell policies default to `refuse`, and outside-watershed treatment becomes `open`. A config naming a land-cover raster also gets `roughness_unsupported: {method: refuse}`.
+
+During planning, an existing referenced raster with no declared nodata value and a minimum below −100 is refused: those values would otherwise enter aggregation as elevations. Correct the raster's nodata declaration or fill the gaps before retrying. The migration changes stored YAML only; it does not alter the raster, produce prepared surface files, or rewrite configs without the retired field. See [surface preparation and retrieval](../integrations/surface-preparation-and-retrieval.md) for setup after migration.
 
 ## Bundle compatibility is separate
 

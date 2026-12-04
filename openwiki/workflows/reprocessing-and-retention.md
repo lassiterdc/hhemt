@@ -5,12 +5,16 @@ description: Choose a rebuild floor, understand mtime and log invalidation, and 
 tags: [reprocessing, retention, recovery]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T16:34:19.743Z
+    at: 2026-12-04T05:13:37.917Z
 sources:
   - id: openwiki-source-4cbe2a3b27f6672d80e091b7
     resource: repo://docs/how-to/forcing-reruns.md
+  - id: openwiki-source-8eb86505dd5d79a25ac5bae9
+    resource: repo://src/hhemt/adapters/tritonloose.py
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
+  - id: openwiki-source-51e3de6ce2768ffa36863efa
+    resource: repo://src/hhemt/process_simulation.py
   - id: openwiki-source-307087f14bd0c7a3cde6ea8d
     resource: repo://src/hhemt/processing_analysis.py
   - id: openwiki-source-a192b2a3fdd9f24a6b6f55d7
@@ -21,9 +25,11 @@ sources:
     resource: repo://src/hhemt/scenario_records.py
   - id: openwiki-source-8c4a3f3fad8149d3c4c10fd2
     resource: repo://src/hhemt/summary_paths.py
+  - id: openwiki-source-ac6a13e3578aa4f8c67a15aa
+    resource: repo://src/hhemt/timeseries_selection.py
   - id: openwiki-source-3484b6903eff31449250762b
     resource: repo://src/hhemt/wipe_guard.py
-generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
+generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
 ---
 
 # Reprocessing, invalidation, and data retention
@@ -67,6 +73,12 @@ Whole scenario-directory removal has stricter conditions: clearing is enabled, `
 Removal writes an atomic `pending` scenario record before deletion, deletes with disk accounting, then marks it `done`. Pending deletion resumes without using the remaining directory as data. Records preserve model logs, disk information, listings, completion verdicts, and status rows. A simulation-stage force reopens a removed event by invalidating flags before changing its record to `superseded`. Removed sensitivity members similarly retain records/config/log information under the master and are exposed as read-only views rather than reconstructed writable analyses.
 
 Once raw output has gone, a scenario-processing correction cannot be recovered by reprocessing alone. The recompute resolver explicitly maps simulation defects to rerun, scenario-processing defects to reprocess only if raw data remains (otherwise rerun), consolidation defects to reconsolidation, and cosmetic defects to rendering. Its scope is explicit, not inferred from changed source filenames. Check available rebuild inputs before discarding the only remaining consolidated copy.
+
+### Loose-coupled TRITON artifacts
+
+- `tritonloose` writes `TRITON_loose_tseries` and `TRITON_loose_perf_tseries` in the scenario's processed output directory. Their consolidated copies live at `triton_loose/triton/timeseries` and `triton_loose/performance/timeseries` in `analysis_datatree.zarr`; configured observation points use `triton_loose/triton_observation/timeseries`. With consolidation and clearing enabled, the per-scenario stores are deleted only after read-back verification. Without consolidation, explicitly electing the `timeseries` class in `remove_after_processing` with `clear_raw` covering all enabled models can discard the stores without a consolidated copy; the processing runner declines that discard if observation points still need the source.
+- `timeseries_keep_triton_gridded` filters the loose gridded series after summary generation, not the performance series or observation-point variables. Rebuilding summaries from a pruned store is refused; keep the raw output if later variable recovery or a summary rebuild may be necessary.
+- `clear_raw` for `tritonloose` targets selected solver-output subdirectories under `out_tritonloose`, not its sibling `swmm_loose/` files or `strmflow_loose/` hydrographs. The scenario-level `hydro_out` and `hydrographs` reclaim classes target the separate hydrology output and ordinary inflow hydrograph paths. This does not preserve loose inputs if the entire scenario directory is removed. A consolidated TRITON copy is not a backup of raw SWMM output or solver checkpoints.
 
 ## Resume is not a fresh wipe
 

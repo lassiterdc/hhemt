@@ -5,12 +5,16 @@ description: Native compilation boundaries, partition-resolved GPU targets, iden
 tags: [solver, compilation, containers, apptainer, identity]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T16:34:19.743Z
+    at: 2026-12-04T05:13:37.917Z
 sources:
   - id: openwiki-source-9b00d480292dea607c832ef8
     resource: repo://containers/README.md
   - id: openwiki-source-89268c2c76dccde01e70ed85
     resource: repo://docs/how-to/compiling-the-solver.md
+  - id: openwiki-source-c59fe4336a371ea1052a01dd
+    resource: repo://justfile
+  - id: openwiki-source-e4e3b234839bf932f2ec7085
+    resource: repo://src/hhemt/_compile_venue.py
   - id: openwiki-source-5431e03c2c45d821378132c1
     resource: repo://src/hhemt/adapters/tritonswmm.py
   - id: openwiki-source-8c5027a2ab5d04823b61b767
@@ -39,7 +43,7 @@ sources:
     resource: repo://src/hhemt/sif/transaction.py
   - id: openwiki-source-e026674a4e4c40d1fa882dd1
     resource: repo://src/hhemt/system.py
-generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
+generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
 ---
 
 # Solver builds and container identity
@@ -47,6 +51,10 @@ generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
 ## Native builds are a prerequisite
 
 Native setup dispatches `provision` once per enabled adapter. A workflow setup asserts the compiled tier without building it. Direct `python -m hhemt.setup_workflow` invocations can request `--compile-triton-swmm`, `--compile-triton-only`, or `--compile-swmm`: an enabled, requested adapter builds and verifies its tier; an enabled adapter without a request verifies the existing tier. Requests for disabled adapters are skipped. Container mode skips native provisioning, but `--process-system-inputs` still works independently: the image supplies binaries, not the DEM or Manning's raster.
+
+`triton` and `tritonloose` share `--compile-triton-only` and the same native build tier. The flag requests both keys, but only enabled adapters are provisioned. If both are enabled, the first successful provision clears the build request for adapters sharing its tier; the next adapter checks that tier without rebuilding it, even when recompilation was requested.
+
+The test venue is a separate boundary from normal operator builds. `just test-gated` requires the compile tier but does not declare `HHEMT_COMPILE_VENUE`. During pytest, compilation and SWMM execution require a permitted venue; set `HHEMT_COMPILE_VENUE=toolchain` only on a machine authorized to build and run the solver. Ordinary standalone invocations outside a test phase are not subject to that test-phase refusal.
 
 GPU hardware and compilation backend belong to the selected HPC partition. `resolve_gpu_target` returns that pair or `(None, None)` when no configured GPU target resolves. Setup explicitly refuses requested GPUs without a resolved backend. A workstation invocation without an HPC profile takes the CPU path. See the [compilation guide](../../docs/how-to/compiling-the-solver.md) for commands and [HPC execution](../operations/hpc-execution.md) for scheduler placement.
 

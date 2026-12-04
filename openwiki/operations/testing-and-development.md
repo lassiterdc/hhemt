@@ -1,12 +1,16 @@
 ---
 type: operations
 title: Development checks, suite campaigns, and fixture caches
-description: Check recipes, compile and worktree guards, campaign verdict scope, and safe fixture-cache handling, with explicit limits of this source snapshot.
+description: Local test selections, CI admission and execution, build venues, campaign verdicts, and fixture-cache handling.
 tags: [testing, development, cache, slurm]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T16:34:19.743Z
+    at: 2026-12-04T05:13:37.917Z
 sources:
+  - id: openwiki-source-c76dbd374b147a4d382c3c19
+    resource: repo://.github/workflows/compile-tests.yml
+  - id: openwiki-source-2882cbcad6c855772ed9aeb8
+    resource: repo://.github/workflows/determinism-rerun.yml
   - id: openwiki-source-5ce6899b10b8ff0812fc4d94
     resource: repo://.github/workflows/memory-budget.yml
   - id: openwiki-source-4f2678f93d3fd3835f9f2909
@@ -21,6 +25,8 @@ sources:
     resource: repo://justfile
   - id: openwiki-source-05ccef8d4cf1698187f20464
     resource: repo://pyproject.toml
+  - id: openwiki-source-3726d7f6ee51c134f4876b71
+    resource: repo://scripts/ci/run_isolated_nodes.py
   - id: openwiki-source-e4e3b234839bf932f2ec7085
     resource: repo://src/hhemt/_compile_venue.py
   - id: openwiki-source-96397097f3d27f30d5183c33
@@ -33,14 +39,14 @@ sources:
     resource: repo://src/hhemt/suite/aggregate.py
   - id: openwiki-source-166ee737d9669c432b59eb8b
     resource: repo://src/hhemt/suite/partition.py
-generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
+generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
 ---
 
 # Development checks, suite campaigns, and fixture caches
 
 ## Snapshot boundary
 
-This checkout contains test directories but no Python files matching `tests/**/*.py`. Root `conftest.py`, pytest settings, recipes, cache code, and campaign implementation remain available. They establish intended procedures, **not evidence of present test coverage or a passing suite**. In particular, fixture-closure marker derivation is described by configuration and documentation, but its `tests/conftest.py` implementation is absent here. Root collection guarding returns early if `tests/fixtures/_compile_guard.py` is absent.
+This checkout omits the Python test corpus and the admission and isolation manifests referenced by CI. Root `conftest.py`, recipes, workflow definitions, and suite/cache code describe the intended procedures, not present coverage or a passing suite. Fixture-closure marker derivation and list-based collection depend on the missing test-side `tests/conftest.py`.
 
 ## Environments and focused checks
 
@@ -53,20 +59,24 @@ Supported recipes, for a checkout with its test sources restored:
 | `just test path/to/test.py` | Passes a narrow pytest selection through the Python 3.12 hook environment. |
 | `just test-fast` | Conda-backed Gate A: excludes slow, compile-tier, and Snakemake-subprocess tests; forbids compile. |
 | `just test-no-compile-no-subprocess` | Includes non-slow and slow tests outside those two special tiers; xdist uses all cores with `loadgroup`. |
-| `just test-snakemake-subprocess` | Runs subprocess tests outside compile tier serially, avoiding nested schedulers under xdist. |
-| `just test-gated` | Unfiltered Gate B with permitted compile venue and required compile tier; writes a JSONL ledger. |
+| `just test-gated` | Gate B: no built-in marker filter, requires the compile tier, writes a JSONL ledger, and inherits rather than declares the build venue. |
 | `just qa` | Formatting, fixing lint/import order, type checking, two structural scripts, then Gate A's marker expression in the hook environment. This recipe mutates formatting/lint findings. |
 | `just docs-check` | Runs the same `docs_gates.sh` entrypoint as documented for CI. |
 
 The hook-backed QA environment and conda Gate A use the same marker expression, but dependency differences can affect collection before markers run. Do not equate filtered expressions with measured identical populations. Pytest uses `tests` as its discovery root, retains failed temporary directories, and emits a traceback after 300 seconds without killing the test. The gated conda recipe uses `--no-capture-output` so detached diagnostics are not trapped in conda's buffers.
 
-CI shards and their unsharded reference collection both deselect the memory-budget measurements. The separate `memory-budget.yml` workflow selects those tests under the same marker filter in one pytest process without xdist, avoiding peaks that depend on the preceding test in a worker. The repository describes that check as non-required; the job still reports failures.
+## CI checks and diagnostic runs
+
+- **Admission** runs separately from execution. `pytest-admission check --base` checks the full test population against the PR base or push parent. `pyproject.toml` points the plugin at `tests/contracts.toml` and `tests/admission_record.json` and maps the developer (`D`), toolchain (`H`), and non-required destinations to workflow jobs.
+- **Required developer execution** uses eight fast-tier shards plus a separate `isolated-nodes` job. Shards exclude the isolated list and keep `xdist_group` tests on one worker within a shard. The required `build (ubuntu-latest, 3.12)` fan-in runs even after upstream failure, checks the shard node IDs against an unsharded collection with the same exclusions, and requires all shards, admission, and isolated gating to succeed.
+- **Process isolation** is not another shard. The gating job selects `gating` entries from `tests/isolated_nodes.toml`, declares the toolchain venue, and covers the listed Snakemake-subprocess tests that have no laptop recipe. The launcher runs one pytest process per node with xdist disabled and emits one JUnit file per node. Failed or empty collection cannot read as a pass. The separate `memory-budget.yml` job applies the fast-tier marker filter to the `nonrequired` group, also one process per item. The workflow describes this check as non-required; failures still report red.
+- **Locked gating versus diagnostics.** Developer checks use `uv sync --locked --extra test --extra docs`; the separate compile gate uses a conda toolchain and a locked test install. Determinism reruns resolve the subject to one commit before repeating the workflow and comparing artifacts. Named-node diagnostics use a separate harness checkout and run in the subject environment. They can run nodes alone or deliberately install an experimental constrained package set; the workflow checks that set against the recorded environment. That arm is not a substitute for the locked required checks.
 
 ## Two independent compile declarations
 
-`HHEMT_COMPILE_VENUE=toolchain` permits compile/run capability in test sessions. Unknown or absent tokens relax nothing. `HHEMT_REQUIRE_COMPILE_TIER=1` is a separate anti-silence requirement: compile-tier skips must not count as a gated success. Neither implies the other. `just test-gated` sets both.
+`HHEMT_COMPILE_VENUE=toolchain` permits guarded launches in tests; an unknown or absent venue does not grant permission. `HHEMT_REQUIRE_COMPILE_TIER=1` is a separate anti-silence requirement: compile-tier skips must not count as a gated success. `just test-gated` sets only the requirement. The isolated CI job, compile-bearing CI step, and cluster suite scripts supply venue permission.
 
-The common execution predicate refuses solver compilation/SWMM execution during a pytest phase without a permitted venue. It does not prohibit ordinary non-pytest user runs. The root collection hook additionally arms the fixture compile guard when that fixture module is present.
+The `pytest-admission` launch guard replaces the former root collection fixture guard. The configured sink and launch lists cover test-time launches such as compilers, solver executables, MPI, and Snakemake; the toolchain token relaxes that refusal. The application-side venue predicate still refuses guarded SWMM execution in a pytest phase without permission; it does not prohibit ordinary non-pytest runs.
 
 The root worktree guard prepends this checkout's `src` to `sys.path` and exports it at the front of `PYTHONPATH` for children. An unresolved mismatch exits 99; explicit installed-package allowance warns instead. This protects against accidentally testing another checkout's editable install.
 

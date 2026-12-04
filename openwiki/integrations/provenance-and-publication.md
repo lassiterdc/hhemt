@@ -5,7 +5,7 @@ description: How consolidated analyses acquire RO-Crate provenance, how publicat
 tags: [provenance, ro-crate, publication, licensing, globus]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T16:34:19.743Z
+    at: 2026-12-04T05:13:37.917Z
 sources:
   - id: openwiki-source-d6a9eb56960e984a3cd0cce3
     resource: repo://CITATION.cff
@@ -13,6 +13,8 @@ sources:
     resource: repo://docs/how-to/doi-roundtrip-e2e.md
   - id: openwiki-source-3ec2ec210b257aa5c573d15b
     resource: repo://docs/index.md
+  - id: openwiki-source-a1a58a4305a84c6533b8a485
+    resource: repo://src/hhemt/adapters/license.py
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
   - id: openwiki-source-36d65f12e05a99a16e66e8db
@@ -25,7 +27,13 @@ sources:
     resource: repo://src/hhemt/provenance.py
   - id: openwiki-source-769d371100f2111b21c29fd2
     resource: repo://src/hhemt/publishing.py
-generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
+  - id: openwiki-source-9f5f6cd23a0768678401244b
+    resource: repo://src/hhemt/surface/record.py
+  - id: openwiki-source-bd45fd2d8ae7365075c468df
+    resource: repo://src/hhemt/surface/runner.py
+  - id: openwiki-source-5fee4361564019699ffd6a76
+    resource: repo://src/hhemt/validation.py
+generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
 ---
 
 # Provenance, licenses, publication, and transfers
@@ -45,6 +53,12 @@ Canonical JSON-LD fixes context, entity ordering, and key ordering. The core exc
 `publish_analysis` requires a recognizable license already declared by the crate. It normalizes configured and archived licenses to records, including SPDX vocabulary licenses and custom details-file licenses, and refuses mismatches before depositing. `override_dataset_license` asserts the expected archived SPDX identifier; it is not a rewrite operation.
 
 If the configuration was accidentally edited, restore the terms the archive already carries. For an intentional license change, set the new terms and regenerate consolidation with `reprocess(start_with='consolidate', regenerate_existing=True)` before publishing. The failure message explicitly requires regeneration rather than assuming that a normal consolidation revisit rewrites an existing store.
+
+Solver terms are separate from the deposited dataset license. Preflight checks each program in an enabled adapter's declaration against the selected source-build or container route and checks the exact accepted terms version when required. The crate records the declaration and links each run to its provisioning route. An explicitly supplied binary can be recorded by SHA-256 without including its path or executable bytes; the built-in adapters do not use that route. These records document what was used; they do not grant redistribution rights.
+
+For prebuilt model directories, the crate records declared contents and per-dataset licenses without the directory's local path. A successful publication reports each `unknown` prebuilt dataset license as a finding, not a refusal; the archived license check for the deposit still applies.
+
+Surface preparation keeps a separate system record. Each stage records checksummed inputs and outputs and the operations between them; the record can also hold PROJ-grid digests, missing-value audits, and footprint coverage. Each stage is validated before atomic replacement. See [surface preparation and retrieval](surface-preparation-and-retrieval.md).
 
 ## Deposit units and target boundaries
 

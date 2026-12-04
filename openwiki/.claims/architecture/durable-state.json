@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:8cf5b9af242ce3b533eea04e97a1637e69b9bf3a124aa1c57cac13b72e831115",
+  "pageVersion": "sha256:8421ede0a0615cba11c7f15f66149efedb6e0d49bcbc9aa2bea2e007e06eb4e4",
   "claims": [
     {
       "id": "claim_f589f5ad178a4abab35e862d521d3e60",
@@ -161,10 +161,66 @@
           "version": "repo-lines-v1:sha256:ff4e10b7d297a3ed6efdd4b3fb4801df497318c2d6c458eba4aff8c5ad9ef2d0:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzk5ZDA3NDNmYjNhMmMyZWFmNjZmMGViNTgxZWFkMDZkZjQ5MWQwZGI0N2Y4MGY4ZTVmMzliZmY3YzE4ZTY2MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2U3NTk2MmNmODdkYmJiMzU2Mzk0YTcxNzMzOTFkMzU4MDFjZTk0NzZhYjIzZThkOTMwZDkyODZjMDZlOGFhNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTc1NTE1MTYwMjg4ZjU4Y2M3MjFkOWJhZDAzYzU0NWM5NjkzZjUyMjU3ZGEyOWFiYjAwZWFiYzFiYWNmYzcwNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOThiYzEyYmQ1YWY4OTg4YzdmYjNmYjM4NjNiMDIxODQyYzk0ZWFlZjIxNTI3ZmE0YTk3YjI3MjNhMjJiZWQ5NCJ9"
         }
       ]
+    },
+    {
+      "id": "claim_409ca50f2bac42309f2b4685359e872b",
+      "statement": "The loose runoff source records input creation only after writing the full-role SWMM driver with ponding disabled and checking the flow unit and reporting window.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/runoff.py#L99-L113",
+          "version": "repo-lines-v1:sha256:f078c0daa568a2d417e0a72bb7a143a99397add8b2176b097a1d903acdbfbdfa:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM1NDMyOTk2ODYxMDY0NDUwZDA0MjQ5NWViMWFhYTMxMTBkOTZjM2FmOGZlNjkwMGYzMDkxYTRjMTNlNTY0ODciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA5NzAyNjIyNjdhOTRmMzIwMjBjNGM2M2FmNzY3MzBmMWY4OTExODUxYjJlZDE0ZDY2MDI3ZWMwYWJmNzJkZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY4NDIxMWUwMzc2ZWY3MjA4ZDgwMWQ2YWZlNmUwMDA0MmExNzQ3MzUzNjQ2YjM3MGQ1MTY3N2ZmYTU4OGRlNjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU3NzAzMzU3NDI1NjQ0ODM0YzhjOTM5MDc3OTdkMDRmNmYxMjEzNTBjNWQ3ZjAzNTM2NzQyODg0MGRiMTQxZDgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5811322fc2614ffc89b15fc34d39e603",
+      "statement": "The loose SWMM run skips execution on logged success unless rerun is requested; otherwise it clears its completion field before execution and sets it after PySWMM returns successfully.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/runoff.py#L115-L129",
+          "version": "repo-lines-v1:sha256:d284db158010e7d245c0d547714b65f42bfc427a3bba92a381ea4a131e57b357:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1ZmEzYTIwOTNjNmVjZDFiODY1NzMwM2FiMWNiYzk3M2U3ZWMzNzVkZWFiMWFjMTI4YjVlOTE0ZTA0MjM2NTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YmZmOTZlN2IzMmIyYmI2YjhiYmQ5Nzk3YzFiNGI3NjYyZDdlZTg4MGE1Zjg4OGQ1NDYzZDA3Y2ZiZjA3ZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM0MWQ3OTllYWEwOTRhMDJiNDBmYmQ1NjE2MWNlZjMwYmZlZGQ1NTZkMmU3Y2UzZGRkYjViNzA3NjExMzI2MDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkyODdkZjIwNWY3NTA4Mjk1ZTU1N2ZhMjcyOTI3Y2E5YjRmNzlmMzA5OTRlMWYxMTcxNTQ0MWUwMDE1MTU5YzgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0271f085bce540a2b16bfec30d3b698a",
+      "statement": "Loose network dryness is recorded after the written hydrographs pass volume closure; a reported Flooding Loss at or below 1 cubic metre requires hydrograph volume at or below that same floor, and a failure raises before the log update.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/runoff.py#L140-L159",
+          "version": "repo-lines-v1:sha256:bd67ffd1911924d2f3053a76da87db9985a25bef50b903a53ba039cddf6f2d7d:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkNDg4ZTAyMjg0MmJjMGQ1MzIxZmQ3N2Y5ODRiMGRmOWY4OTE1MjExNWJkNTQ2NjhhMzE1OTY4ZGY3Y2UzYWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3NGJmZmFkZDdjYmViMWNlNWFmNGExOTYwNzQyMTFhNjNlNDhiYjdlYWYwN2ZlYWVhZDJlMWVlZWU3Zjk1YmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5Zjk0MjJkZWQ5YjhmZWMzMmIxN2E2OTAxODZjOTAzYjk5OGE5ODU3N2NjNGY2OGFjN2MzYjQ3YWEyNTlmN2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkwYzIwZjA4NTZjZjkzNDIxNThlZDYwMTE2YjI1Yjg4OWExNmM0ZGQzMTQzYWU4ODIzZjMxOTMxZmJiNGUzM2YifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/runoff.py#L300-L325",
+          "version": "repo-lines-v1:sha256:c6e769a3fc23606075875646f8cd06a6da483f37f0f11b54495e2436efc8c3ba:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI0OTE3MjAxM2NkZWQwODhhNzI3NTQwZDJmYTRhNmVkZWIwYmQ1ODc3YWVmNWQyMTEzNjIxZDI3NDdmZjdmYmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUzOWJkMTFlYWEyYzBhMzNkNmJjZmE4ZjFkMzgxYWYzN2M0NTk4NDk4YjQyOGZkODI3Y2FkMDI2Y2Q2NWJlNTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJlM2NiYjE0ZjUzZTM2ZDI2NDI2NThiNGEwMjNjNGQxZTc2NTFmYTE4M2I2NjU3ODk4NzdhZTI0NzFkMDE2MmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcyYjRlNWQ4YTFjYTBkZGIzNzVlOTIwYWRkMGEwNTVlMjBiMDI4ZWQ2OTc2OWQwMDFhYWNmYTc3MTAwNjlhMjgifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/runoff.py#L37-L43",
+          "version": "repo-lines-v1:sha256:e211635a0066fa713ed88d2678e7a99e3c532ed5ebf71f5a47fe4a0540220ca6:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzdhMTU2YWMwNWYwZWNjNTM1Nzk5ZDk2ODEzYTZkMjFjYTIyNWMzZGI5ZjRkNjBhZTFjODI5OTEzOGQ2MDQxMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjFhZmMxNWNlYmJkYzFmM2JhMDI3NTdmOWZjZWQ0ZmJhMzYyODEzNzIxNjQxOTkzNjIzZjUyM2JjYzg0NDg0ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjAwMTdhOTE4YmNjMWRmOTFhM2EwZTQ0NWRhZGIwZmFkODFjYjBiMjU0OTRjY2IwYzkzMzE3OWVhN2Y4MWJmMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDNjNjI1ZjkxZGZiOGU0YzNkMWViMWM3Y2M0NTc1Y2M4YTU1YmE4YTY3YThmYzUyMDUyNjBhMGJkODJhODJiMiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_824f41414a45416f9d547686fd6fd26b",
+      "statement": "The upstream loose SWMM log fields are not TRITON completion evidence: the loose adapter inherits the TRITON-only completion check, keyed to its own run files.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/adapters/triton.py#L433-L441",
+          "version": "repo-lines-v1:sha256:d4469dfa774c61952d8f74deb0bbdfd1386d26e2761d55a7306688350b742003:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWRjNjQ4ZDVjMjNiMmQxMTk3MThmMWQ4OWMwZjAxNWMyMTU0YjZjM2Y5MjliNDg1NmVmYTZmZTllNTRkZmI2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTkwOWE1M2E2MThkMDI4ZTFkMzAwMGMwYTdhYmNlZWNiZTVmYjM3ZjRlNTExZWZlNDY2NDNmYWQ2ZTY2ODcyZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTdjNmY1NTU2MjUzY2IwNDcxOTUyNGYyYTI3ZTEyNzdhMTYzNzRkYWI0YmZjMzk1Zjc4ZjYwMjAwODAwMjJmYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjBjZTI1NWM5NzIyYjczYzNkZmExZjQ3NWY4M2RjZTQ1ZTI0MTY3MjQxM2E5NTVjNzIxZGQwZjQwNWYzMTJhMiJ9"
+        },
+        {
+          "resource": "repo://src/hhemt/adapters/tritonloose.py#L8-L12",
+          "version": "repo-lines-v1:sha256:ec179fdcf894b26312bf8c4c09276f4244a54992d1caffea18352ec1c540a95f:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzk1MjA5YWU2NDJiZjdkMzYxZmM0MmQ0NzI2MTA4ZTZkZWZiNDE3MGE2Y2EyYWQ1ZjZiZjNhZmI4OWNiYjFjMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWQ0NmFiY2M1NmViMGU0MmExMTZhMzcwNDFhZWFhZGM0YmI2ODkzMmI5NzFmOGYyODY2ZTM1Yjg4MDRkNmMxOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmQ2YjdmNzIzMDRmNjVmMTEwOTYzOTFiYjAwNDExOTZkNGNhOWE2NTY4NTU4OGJhN2NkZTdiNjViMzQ1MDMzNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWQ1MzIwNDE3M2UzOGQzZTE3ODJkNjNlMmVkNTE2ZjQ5YTE2NzE1ZmVmMWMzZmM2MWUyODYxNDAyNGU3YjA0NyJ9"
+        },
+        {
+          "resource": "repo://src/hhemt/log.py#L662-L666",
+          "version": "repo-lines-v1:sha256:a0c63c8e96ac2a33b191943a267a91b0b94fcc8990006011e9b47ca813d7b126:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTI3YjliOTExNDM3NDdhYzdhZDJjYjg1YWU5ZmRjOGM5MzkyOGM5ZjJhZDBiMTllM2Q0ZGNiYTY3OGFlMWM2NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzU2ZDFjODQ1NGI2MjZjZDJjODE2NTQxODM0OTdiY2Y3MmYyYzI5M2M3MWE1OGI2ZDQ2YzNiOWNmY2NkMTI5NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGUyMTYyNWViZTA1NDk3MDgxOTY3MWEzZTNjYTE1MjUyMzBmY2JjM2ZmNmVkYjM4M2JkMTNkOWU5OGVhNzgyNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGY2NmE5MjM0NjdmMmE1Yzg5NDc1YzljNDMzYzM1Y2FkNDM4YmExNDc0NWU1Y2IzZGQ1OTMyNTBiOGQ2ZjI1NSJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-02T16:34:19.743Z"
+    "at": "2026-12-04T05:13:37.917Z"
   }
 }

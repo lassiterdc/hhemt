@@ -5,7 +5,7 @@ description: Follow a configured ensemble from CLI or Toolkit through generated 
 tags: [workflow, ensemble, snakemake, execution]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T16:34:19.743Z
+    at: 2026-12-04T05:13:37.917Z
 sources:
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
@@ -29,11 +29,17 @@ sources:
     resource: repo://src/hhemt/scenario.py
   - id: openwiki-source-244df0efdde1c09a688f9ce6
     resource: repo://src/hhemt/setup_workflow.py
+  - id: openwiki-source-be1c654ceee953221555e535
+    resource: repo://src/hhemt/surface/ingest.py
+  - id: openwiki-source-bd45fd2d8ae7365075c468df
+    resource: repo://src/hhemt/surface/runner.py
+  - id: openwiki-source-e026674a4e4c40d1fa882dd1
+    resource: repo://src/hhemt/system.py
   - id: openwiki-source-b0507628fb9723a5ed011ffa
     resource: repo://src/hhemt/toolkit.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
+generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
 ---
 
 # Ensemble workflow lifecycle
@@ -51,6 +57,8 @@ The CLI maps fresh/resume to `analysis.run(from_scratch=...)`, carries overwrite
 The analysis owns preflight and orchestration policy; the workflow builder emits and launches the DAG; runner modules reload persisted configs and own stage completion checks. Config files, not the parent process's transient Python objects, cross subprocess boundaries.
 
 ## Before launch
+
+`analysis.run` checks solver-license declarations first. In the submitting process, it then prefetches descriptor-backed elevation and footprint inputs for the systems the run uses, including sensitivity target and member systems. Descriptor defaults are filled before the PROJ-grid check because they can supply the source vertical CRS. This happens before workflow generation, including for `analysis.run(dry_run=True)`.
 
 `analysis.run` refuses invalid inflow/coupling declarations before submission and resolves the report configuration from an explicit override or the required analysis report field. There is no silent default-report fallback. It can return a detached SIF-build-chain receipt before the ensemble launches when the build prestep selects that path.
 
@@ -78,7 +86,11 @@ The generator uses event IDs in wildcarded flags and maps them to integer event 
 
 Generated setup calls each enabled adapter's provision step to assert its native build; it does not request compilation into shared software directories. Build native solver targets before launching. Container execution skips the native build assertion because solver executables live in SIF images.
 
+When system-input processing is requested, setup derives shared surface products in either execution environment; a SIF carries binaries, not the DEM. Terrain ingestion works from explicit paths or the submitted retrieval cache and does not fetch. A missing descriptor manifest or a checksum mismatch is a setup error, not a trigger to download from a worker. Complete prepared products can be reused unless overwritten.
+
 `prepare_scenario_runner` runs in an isolated process to avoid PySWMM's multi-simulation limitation. It resolves GPU target information from HPC configuration, preferring the supplied target partition over the analysis partition, and reconstructs system/analysis/scenario objects without rewriting shared system logs. Scenario preparation runs adapter input writers in two phases: hydraulics-only inputs before runoff, surface-dependent inputs after runoff and boundary products. Only a true `scenario_creation_complete` in the refreshed scenario log emits the preparation flag; missing configs produce argument failure and exceptions produce a logged traceback and nonzero exit.
+
+Preparation asks the runoff interface for the sources selected by the enabled adapters, then writes external water-level boundaries and the applicable hydrographs before rendering surface-dependent solver inputs. A separate forcing-window agreement check runs before `scenario_creation_complete` is set.
 
 ### Model execution and processing
 
@@ -113,6 +125,7 @@ Partial failures and retried-to-success disclosures are collected on local block
 ## Adjacent concerns
 
 - [Ownership](../architecture/ownership.md) and [durable state](../architecture/durable-state.md)
+- [Solver adapters](../architecture/solver-adapters.md) and [surface preparation and retrieval](../integrations/surface-preparation-and-retrieval.md)
 - [HPC execution](../operations/hpc-execution.md)
 - [Reporting and portable bundles](reporting-and-portable-bundles.md)
 - [Reprocessing and retention](reprocessing-and-retention.md)

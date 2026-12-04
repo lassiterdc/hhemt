@@ -5,12 +5,18 @@ description: Distinguishes persisted logs, dependency flags, worker markers, orc
 tags: [state, recovery, orchestration, slurm]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T16:34:19.743Z
+    at: 2026-12-04T05:13:37.917Z
 sources:
+  - id: openwiki-source-a88bc56cd570e4f0b6a0fd60
+    resource: repo://src/hhemt/adapters/triton.py
+  - id: openwiki-source-8eb86505dd5d79a25ac5bae9
+    resource: repo://src/hhemt/adapters/tritonloose.py
   - id: openwiki-source-b6387de1609803d932d36116
     resource: repo://src/hhemt/log.py
   - id: openwiki-source-cbb6b02e668804cc97a4e3d1
     resource: repo://src/hhemt/run_simulation_runner.py
+  - id: openwiki-source-42f09cf054486a12425dd94b
+    resource: repo://src/hhemt/runoff.py
   - id: openwiki-source-0b4adb1ce413cf639f14defe
     resource: repo://src/hhemt/scenario_records.py
   - id: openwiki-source-25995bd0e5d97754048ca5f4
@@ -19,7 +25,7 @@ sources:
     resource: repo://src/hhemt/status_flags.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
+generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
 ---
 
 # Durable status, liveness, and recovery
@@ -49,6 +55,18 @@ These are not interchangeable completion proofs. In particular, a successful pro
 With `SLURM_JOB_ID` present, the simulation runner writes `_submitted/{rule_token}.json`, then removes the corresponding `_queued` marker. It clears an earlier failed marker when starting a new attempt. Local execution without a SLURM job identity does not take this marker path; container versus native execution does not change that identity gate. Container execution skips the native compilation-state precondition because its binary comes from the image.
 
 The runner records `simulation_completed` from `model_run_completed(model_type)` and checks that predicate again before returning success. Ordinary failure paths write `_failed`; absent either terminal marker, `finally` writes `_completed` before removing `_submitted`. An attempt-lock refusal publishes neither terminal marker. `--defer-terminal-markers` leaves completion publication and submitted cleanup to the enclosing owner; explicit simulation failures still write `_failed`. Hard termination can bypass `finally`, leaving evidence for the next reconciliation rather than proving a live worker indefinitely.
+
+## Loose SWMM runoff has its own state
+
+For `tritonloose`, the scenario log separates three upstream facts:
+
+| Field | What it records |
+| --- | --- |
+| `inp_loose_model_created_successfully` | The full-role SWMM input was written with ponding disabled and passed the flow-unit and report-window checks. |
+| `loose_swmm_sim_completed` | The standalone PySWMM execution returned successfully. A fresh attempt clears the field first; a logged success skips execution unless a rerun is requested. |
+| `loose_network_dry` | After writing the hydrographs, the volume check passed and classified the event as dry if the SWMM report's Flooding Loss was at most 1 m³. In that case the hydrograph volume must also be at most 1 m³. A closure failure raises before updating this field. |
+
+None proves TRITON completion. The loose adapter inherits the TRITON-only completion check, which reads the adapter's own run files. See [scenario inputs and SWMM](../integrations/scenario-inputs-and-swmm.md).
 
 ## Attempt exclusion is scoped to one adapter
 
