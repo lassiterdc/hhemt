@@ -5711,20 +5711,20 @@ non_breaking_allowlist:
   - path: src/hhemt/config/analysis.py
     layout_signature: fd4929f822ddb3a39ea86b2b215e75dc9d743f6996fab5c2db059d79e15f13f5
     justification: |-
-      ADDITIVE optional field swmm_standalone_threads (default None) and the helper read_swmm_threads_written; every pre-existing YAML loads unchanged; no on-disk analysis-tree artifact changes. A sweep sheet's Path cells are read and rewritten bundle-relative at emit; no analysis-tree artifact changes.
+      ADDITIVE optional field swmm_standalone_threads (default None, ge=1) and the redescribed swmm_threads (coupled SWMM only); every pre-existing YAML loads unchanged; no on-disk analysis-tree artifact changes.
   - path: src/hhemt/config/reprex_taxonomy.py
     layout_signature: a981830e0465e3ec09806b417a194c2b0affaaf6d144ada8bfe6a1f06fb71390
     justification: |-
-      ADDITIVE optional field swmm_standalone_threads (default None) and the helper read_swmm_threads_written; every pre-existing YAML loads unchanged; no on-disk analysis-tree artifact changes. A sweep sheet's Path cells are read and rewritten bundle-relative at emit; no analysis-tree artifact changes.
+      ADDITIVE bucket row swmm_standalone_threads: hpc, so the taxonomy stays total over the config fields; no stored artifact changes.
   - path: src/hhemt/cf_conventions.py
     layout_signature: c44e1736c42d8082501c2d9951607e1096084b81b5a12f61c128c63a12f7c81f
     justification: |-
-      ADDITIVE optional field swmm_standalone_threads (default None) and the helper read_swmm_threads_written; every pre-existing YAML loads unchanged; no on-disk analysis-tree artifact changes. A sweep sheet's Path cells are read and rewritten bundle-relative at emit; no analysis-tree artifact changes.
+      ADDITIVE unit row swmm_standalone_threads: 1 in the analysis field-unit table (a None default never reaches the parameters column); no stored artifact changes.
   - path: src/hhemt/log.py
     layout_signature: 97290d13c956340051639f24997389190e570cd2a588a04b8abc235afc591766
     justification: |-
-      ADDITIVE optional field swmm_standalone_threads (default None) and the helper read_swmm_threads_written; every pre-existing YAML loads unchanged; no on-disk analysis-tree artifact changes. A sweep sheet's Path cells are read and rewritten bundle-relative at emit; no analysis-tree artifact changes.
+      ADDITIVE module function read_swmm_threads_written, which reads the existing swmm_threads_written field of scenario_prep_log.json; no log field or on-disk layout changes.
   - path: src/hhemt/sensitivity_analysis.py
     layout_signature: 0c29d42a06a7e71602f016d84b0777f85dbdc60617a2b373cf17ed52e0436809
     justification: |-
-      ADDITIVE optional field swmm_standalone_threads (default None) and the helper read_swmm_threads_written; every pre-existing YAML loads unchanged; no on-disk analysis-tree artifact changes. A sweep sheet's Path cells are read and rewritten bundle-relative at emit; no analysis-tree artifact changes.
+      _retrieve_df_setup reads the sweep sheet through bundle._sheet.read_sensitivity_sheet, which resolves relative Path cells against the analysis directory (or the bundle root); the sheet's columns and the analysis-tree artifacts are unchanged.

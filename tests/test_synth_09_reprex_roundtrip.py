@@ -154,3 +154,79 @@ def test_analysis_reprex_bundle_degenerate_dispatch(rendered_synth_multi_sim, tm
     assert result.sif_reference_present is False
     assert result.problem_pairs == []
     assert result.runnable is True
+
+
+def test_reprex_roundtrip_carries_and_resolves_every_sweep_sheet_path_cell(
+    rendered_synth_sensitivity, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Change 1205-0042 item 3, end to end on the rendered synthetic sensitivity master.
+
+    Class: a sweep sheet with a ``system.SWMM_model`` Path column and an ``analysis.weather_events_to_simulate`` Path
+    column, one DISTINCT file per member, emitted, unpacked and driven through ``Bundle.reprex()`` and the ingest
+    gate from an unrelated working directory. The population is every Path cell of the carried sheet, over the
+    columns ``sheet_path_columns()`` derives. Predicate: a carried cell that is absolute before ``reprex()``, or that
+    does not resolve to an existing file inside the bundle root after it. Control that must be flagged: deleting one
+    carried file is refused naming its member and column. SIMULATION-BEARING (the rendered fixture): run on Rivanna
+    scratch only.
+    """
+    import shutil
+    import zipfile
+
+    from hhemt.bundle._emit import reconstitute_runnable_analysis_config, reconstitute_runnable_config
+    from hhemt.bundle._sheet import iter_path_cells, read_sensitivity_sheet, read_sheet, sheet_path_columns
+    from hhemt.experiments import TRITON_SWMM_experiment
+
+    sensitivity = rendered_synth_sensitivity.sensitivity
+    original = Path(sensitivity.cfg_analysis.sensitivity_analysis)
+    frame = read_sheet(original)
+    columns = ["system.SWMM_model", "analysis.weather_events_to_simulate"]
+    assert set(columns) <= set(sheet_path_columns())
+    sources = {
+        "system.SWMM_model": Path(sensitivity._system.cfg_system.SWMM_model),
+        "analysis.weather_events_to_simulate": Path(sensitivity.cfg_analysis.weather_events_to_simulate),
+    }
+    for column in columns:
+        values = []
+        for member in frame["member_id"].astype(str):
+            copy = tmp_path / "per_member" / column / member / sources[column].name
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(sources[column], copy)
+            copy.write_bytes(copy.read_bytes() + b"\n" + member.encode())  # one distinct file per member
+            values.append(str(copy))
+        frame[column] = values
+    sheet = tmp_path / ("sweep_with_paths" + original.suffix)
+    frame.to_csv(sheet, index=False) if sheet.suffix == ".csv" else frame.to_excel(sheet, index=False)
+    monkeypatch.setattr(
+        sensitivity, "cfg_analysis", sensitivity.cfg_analysis.model_copy(update={"sensitivity_analysis": sheet})
+    )
+    sensitivity.experiment.cfg_analysis = sensitivity.cfg_analysis
+
+    bundle_dir = sensitivity.reprex_bundle(output_path=tmp_path / "reprex_sweep.zip")
+    carried = bundle_dir / sheet.name
+    assert carried.is_file()
+    before = read_sheet(carried)
+    cells = list(iter_path_cells(before))
+    assert {c for _m, c, _t in cells} >= set(columns)
+    assert all(not Path(t).is_absolute() for _m, _c, t in cells), "a carried cell is absolute before reprex()"
+    # the control population: the producer sheet holds absolute cells
+    assert any(Path(t).is_absolute() for _m, _c, t in iter_path_cells(read_sheet(sheet)))
+
+    other_cwd = tmp_path / "elsewhere"
+    other_cwd.mkdir()
+    monkeypatch.chdir(other_cwd)
+    result = Bundle.from_directory(bundle_dir).reprex(_reprex_cfg(tmp_path / "unused.sif"), _target_profile(max_gpu=8))
+    assert result is not None  # preflight reached the per-member validators with no FileNotFoundError
+    after = read_sensitivity_sheet(carried)
+    for member, column, text in iter_path_cells(after):
+        resolved = Path(text)
+        assert resolved.is_file() and bundle_dir.resolve() in resolved.resolve().parents, (member, column, text)
+
+    system_yaml = reconstitute_runnable_config(bundle_dir, software_dir=bundle_dir / "software")
+    analysis_yaml = reconstitute_runnable_analysis_config(bundle_dir)
+    TRITON_SWMM_experiment._assert_declared_inputs_exist(system_yaml, analysis_yaml)
+    victim = bundle_dir / next(iter(c for _m, col, c in cells if col == "system.SWMM_model"))
+    victim.unlink()
+    with pytest.raises(ProcessingError) as raised:
+        TRITON_SWMM_experiment._assert_declared_inputs_exist(system_yaml, analysis_yaml)
+    assert "system.SWMM_model (member " in str(raised.value)
+    assert zipfile.is_zipfile(tmp_path / "reprex_sweep.zip") or bundle_dir.is_dir()
