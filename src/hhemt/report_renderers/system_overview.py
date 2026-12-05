@@ -8,8 +8,8 @@ a grid:
 - **TRITON DEM panel** (top left, always) — the elevation raster with its color range
   confined to the modeled area, wall and outside-watershed fill cells in the configured
   over-color, and the water-level boundary-condition line overlaid when one exists.
-- **Manning's n panel** (top right, always) — the processed roughness raster on the
-  DEM's grid.
+- **Manning's n panel** (top right, only when an enabled TRITON model reads the roughness
+  raster) — the processed roughness raster on the DEM's grid.
 - **Hydrology panel** (bottom left, only when a SWMM model is rendered) — subcatchment
   polygons, drainage lines from each polygon centroid to its outlet node, and outlet
   markers, all from the hydrology `.inp`.
@@ -149,6 +149,11 @@ def render(
     # `analysis._system` can point at rasters that were never written; every DEM and Manning's read
     # below goes through this system instead.
     dem_system = _system_holding_present_dem(analysis)
+    # Only an enabled TRITON-family model with a non-constant Manning's n reads the raster; a figure of any other
+    # analysis draws the DEM alone. Function-local import: system.py imports this package's analysis module.
+    from hhemt.system import mannings_unneeded_reason
+
+    mannings_needed = mannings_unneeded_reason(dem_system) is None
     sys_paths = dem_system.sys_paths
 
     # ---- Load the DEM up front so the figure can be sized to data aspect. (The
@@ -165,10 +170,12 @@ def render(
     # `open_processed_mannings_as_rds` splices the DEM's header onto it (same system
     # grid) before opening — a plain open raises "Couldn't determine X spacing". The
     # spliced raster shares the DEM's grid/extent, so it reprojects identically.
-    mannings = dem_system.mannings_rds
-    if mannings.rio.crs is not None and mannings.rio.crs != target_crs:
-        mannings = mannings.rio.reproject(target_crs)
-    mannings_res = dem_system.cfg_system.target_dem_resolution
+    mannings = mannings_res = None
+    if mannings_needed:
+        mannings = dem_system.mannings_rds
+        if mannings.rio.crs is not None and mannings.rio.crs != target_crs:
+            mannings = mannings.rio.reproject(target_crs)
+        mannings_res = dem_system.cfg_system.target_dem_resolution
 
     bc_path: Path | None = None
     if cfg_ana.toggle_external_boundaries and cfg_ana.external_boundary_gis:
@@ -195,9 +202,8 @@ def render(
             analysis_root,
         )
     dem_rel = os.path.relpath(str(Path(sys_paths.dem_processed).resolve()), analysis_root)
-    mannings_rel = os.path.relpath(
-        str(Path(sys_paths.mannings_processed).resolve()),
-        analysis_root,
+    mannings_rel = (
+        os.path.relpath(str(Path(sys_paths.mannings_processed).resolve()), analysis_root) if mannings_needed else None
     )
     bc_rel = os.path.relpath(str(Path(bc_path).resolve()), analysis_root) if bc_path is not None else None
 
@@ -231,7 +237,9 @@ def render(
     # declared unconditionally; the SWMM .inp sources are declared only when SWMM is
     # rendered, so a pure-TRITON figure's sources are a coupled figure's minus ONLY
     # the SWMM inputs.
-    source_paths: list[Path] = [sys_paths.dem_processed, sys_paths.mannings_processed]
+    source_paths: list[Path] = [sys_paths.dem_processed]
+    if mannings_needed:
+        source_paths.append(sys_paths.mannings_processed)
     if _renders_swmm:
         source_paths += [Path(hydro_inp), Path(hydraulics_inp)]
     if bc_path is not None:
@@ -244,6 +252,7 @@ def render(
         hydraulics_model=hydraulics_model,
         bc_present=bc_path is not None,
         mannings_res=mannings_res,
+        mannings_needed=mannings_needed,
     )
 
     if use_plotly:
@@ -271,6 +280,7 @@ def render(
             mannings=mannings,
             mannings_rel=mannings_rel,
             mannings_res=mannings_res,
+            mannings_needed=mannings_needed,
             hydro_model=hydro_model,
             hydraulics_model=hydraulics_model,
             hydro_rel=hydro_rel,
@@ -346,12 +356,16 @@ def render(
         dem_cmap_override=(static_cfg.dem_cmap if static_cfg is not None else None),
         dem_over_color_override=(static_cfg.dem_over_color if static_cfg is not None else None),
     )
-    # Mannings panel reuses the existing static plotter (viridis raster + watershed
-    # overlay + "Mannings ({res}m)" title) — the SAME artist the publication path uses.
-    from hhemt.plot_system import TRITONSWMM_system_plotting
+    if mannings_needed:
+        # Mannings panel reuses the existing static plotter (viridis raster + watershed
+        # overlay + "Mannings ({res}m)" title) — the SAME artist the publication path uses.
+        from hhemt.plot_system import TRITONSWMM_system_plotting
 
-    TRITONSWMM_system_plotting(dem_system).processed_mannings(ax=ax_mannings)
-    _label_static_mannings_panel(ax_mannings, dem_system.cfg_system.target_dem_resolution)
+        TRITONSWMM_system_plotting(dem_system).processed_mannings(ax=ax_mannings)
+        _label_static_mannings_panel(ax_mannings, dem_system.cfg_system.target_dem_resolution)
+    else:
+        # No enabled TRITON model reads the raster: the grid keeps its two columns and the cell stays empty.
+        ax_mannings.set_visible(False)
     if _renders_swmm:
         # Bottom row (coupled only): Hydrology (col 0) + Hydraulics (col 1).
         ax_hydro, ax_hydraulics = _axes[1][0], _axes[1][1]
@@ -393,6 +407,7 @@ def _build_manifest_data(
     hydraulics_model,
     bc_present: bool,
     mannings_res=None,
+    mannings_needed: bool = True,
 ) -> dict:
     panel_extents = {
         "xlim": [float(dem_bounds[0]), float(dem_bounds[2])],
@@ -440,14 +455,15 @@ def _build_manifest_data(
             "legend_labels": ["Water-level BC"] if bc_present else [],
         }
     )
-    # The Manning's-n panel is present for both arms (system input).
-    panels.append(
-        {
-            "name": "mannings",
-            "title": _mannings_panel_title(mannings_res),
-            "axis_extents": panel_extents,
-        }
-    )
+    # The Manning's-n panel is present when an enabled TRITON model reads the raster.
+    if mannings_needed:
+        panels.append(
+            {
+                "name": "mannings",
+                "title": _mannings_panel_title(mannings_res),
+                "axis_extents": panel_extents,
+            }
+        )
     return {"analysis_id": str(analysis_id), "panels": panels}
 
 
@@ -978,7 +994,8 @@ def _system_holding_present_dem(analysis: TRITONSWMM_analysis):
     those the run executes (``hhemt.analysis._systems_run_by``) whose pair exists. Every candidate is a grid the bundle
     itself configured, so any one is a faithful picture of the inputs, and the finest is chosen because it is the
     most detailed one and the only deterministic pick when several were built. A DEM without its Manning's
-    raster is skipped because the figure draws both. Deliberately NOT a glob of every ``elevation_*m.dem`` in the
+    raster is skipped only where an enabled model reads that raster (``mannings_unneeded_reason`` is ``None``);
+    the figure then draws both. Deliberately NOT a glob of every ``elevation_*m.dem`` in the
     system directory: that would also draw a stale raster left by an earlier configuration that no row of this
     bundle runs.
 
@@ -989,6 +1006,7 @@ def _system_holding_present_dem(analysis: TRITONSWMM_analysis):
         the system directory, so the bundle's missing build step is visible from the report log alone.
     """
     from hhemt.analysis import _systems_run_by
+    from hhemt.system import mannings_unneeded_reason
 
     master = analysis._system
     run_systems = sorted(
@@ -997,7 +1015,10 @@ def _system_holding_present_dem(analysis: TRITONSWMM_analysis):
     )
     candidates = [master, *run_systems]
     for system in candidates:
-        if Path(system.sys_paths.dem_processed).is_file() and Path(system.sys_paths.mannings_processed).is_file():
+        mannings_ok = (
+            mannings_unneeded_reason(system) is not None or Path(system.sys_paths.mannings_processed).is_file()
+        )
+        if Path(system.sys_paths.dem_processed).is_file() and mannings_ok:
             return system
 
     asked = sorted({str(Path(s.sys_paths.dem_processed)) for s in candidates})
@@ -1009,8 +1030,8 @@ def _system_holding_present_dem(analysis: TRITONSWMM_analysis):
         reason=(
             f"DEMs asked for: {', '.join(asked)}. "
             f"DEMs present in the system directory: {', '.join(present) if present else 'none'}. "
-            "Run the system setup step that writes the processed DEM and Manning's raster for a resolution "
-            "the sensitivity rows use."
+            "Run the system setup step that writes the processed DEM (and, where an enabled TRITON model reads it, "
+            "the Manning's raster) for a resolution the sensitivity rows use."
         ),
     )
 
@@ -1137,6 +1158,7 @@ def _build_system_overview_figure(
     mannings,
     mannings_rel: str,
     mannings_res,
+    mannings_needed: bool = True,
     hydro_model,
     hydraulics_model,
     hydro_rel: str,
@@ -1166,7 +1188,10 @@ def _build_system_overview_figure(
     # row-major so make_subplots' positional `subplot_titles` and the equal-aspect loop
     # index each cell correctly.
     _coupled = hydro_model is not None and hydraulics_model is not None
-    _cells: list[tuple[int, int, str]] = [(1, 1, DEM_PANEL_TITLE), (1, 2, MANNINGS_PANEL_TITLE)]
+    _cells: list[tuple[int, int, str]] = [
+        (1, 1, DEM_PANEL_TITLE),
+        (1, 2, MANNINGS_PANEL_TITLE if mannings_needed else ""),
+    ]
     if _coupled:
         _cells += [(2, 1, HYDROLOGY_PANEL_TITLE), (2, 2, HYDRAULICS_PANEL_TITLE)]
     _nrows = 2 if _coupled else 1
@@ -1205,6 +1230,12 @@ def _build_system_overview_figure(
         padding_frac=0.02,
     )
     for _pr, col, _name in _cells:
+        if not mannings_needed and (_pr, col) == (1, 2):
+            # No enabled TRITON model reads the raster: hide the empty cell, whose axes would otherwise draw a
+            # frame and anchor a scale to nothing. The other cells keep their axis ids (the grid keeps two columns).
+            fig.update_xaxes(visible=False, row=1, col=2)
+            fig.update_yaxes(visible=False, row=1, col=2)
+            continue
         # Plotly numbers subplot axes row-major: (1,1)->x1, (1,2)->x2, (2,1)->x3, (2,2)->x4.
         _axis_idx = (_pr - 1) * _ncols + col
         _is_dem = _pr == 1 and col == 1
@@ -1264,18 +1295,19 @@ def _build_system_overview_figure(
         dem_outside_watershed_height=dem_outside_watershed_height,
         vertical_crs_epsg=vertical_crs_epsg,
     )
-    _draw_mannings_panel_plotly(
-        fig,
-        mannings,
-        mannings_rel,
-        mannings_res,
-        prov,
-        row=1,
-        col=2,
-        cbar_x=1.01,
-        cbar_y=_top_cbar_y,
-        cbar_len=_top_cbar_len,
-    )
+    if mannings_needed:
+        _draw_mannings_panel_plotly(
+            fig,
+            mannings,
+            mannings_rel,
+            mannings_res,
+            prov,
+            row=1,
+            col=2,
+            cbar_x=1.01,
+            cbar_y=_top_cbar_y,
+            cbar_len=_top_cbar_len,
+        )
     if _coupled:
         _draw_hydrology_panel_plotly(
             fig,
@@ -1342,6 +1374,7 @@ def _render_plotly_branch(
     mannings,
     mannings_rel: str,
     mannings_res,
+    mannings_needed: bool = True,
     hydro_model,
     hydraulics_model,
     hydro_rel: str,
@@ -1377,6 +1410,7 @@ def _render_plotly_branch(
         mannings=mannings,
         mannings_rel=mannings_rel,
         mannings_res=mannings_res,
+        mannings_needed=mannings_needed,
         hydro_model=hydro_model,
         hydraulics_model=hydraulics_model,
         hydro_rel=hydro_rel,
@@ -1403,11 +1437,11 @@ def _render_plotly_branch(
     # iframe-embedded figure announce the document name rather than the URL.
     # The doc title names the panels actually rendered — DEM + Mannings for
     # a pure-TRITON master; DEM + Mannings + Hydrology + Hydraulics (2×2) when coupled.
-    _title_panels = (
-        "TRITON DEM, Manning's n, Hydrology, Hydraulics"
-        if (hydro_model is not None and hydraulics_model is not None)
-        else "TRITON DEM, Manning's n"
-    )
+    _title_panels = "TRITON DEM"
+    if mannings_needed:
+        _title_panels += ", Manning's n"
+    if hydro_model is not None and hydraulics_model is not None:
+        _title_panels += ", Hydrology, Hydraulics"
     html_text = html_text.replace(
         '<head><meta charset="utf-8" /></head>',
         f'<head><meta charset="utf-8" /><title>System overview: {_title_panels}</title></head>',

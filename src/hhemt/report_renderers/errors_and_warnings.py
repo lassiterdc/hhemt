@@ -51,8 +51,8 @@ if TYPE_CHECKING:
 _CHECK_VOCABULARY: dict[str, tuple[str, str]] = {
     "System setup": (
         "System setup",
-        "Every enabled model is compiled (native mode), and the processed DEM and "
-        "Manning roughness rasters exist with matching, correctly-shaped geometry.",
+        "Every enabled model is compiled (native mode), and the processed DEM exists, with the Manning "
+        "roughness raster when an enabled TRITON model reads it, in matching, correctly-shaped geometry.",
     ),
     "Analysis summaries created": (
         "Analysis summaries",

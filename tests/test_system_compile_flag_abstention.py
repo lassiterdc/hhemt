@@ -13,10 +13,12 @@ compilation_triton_gpu_successful. Both assertions FAIL against pre-fix code.
 import json
 from pathlib import Path
 
+import pytest
 import yaml
 
 from hhemt.analysis_validation import check_system_setup
 from hhemt.system import TRITONSWMM_system
+from tests.test_system_overview_present_dem import _no_kaleido_no_build_stamp  # noqa: F401  (autouse stub)
 
 _TRITON_OK = "[100%] Built target triton.exe\nBuild finished\n"
 
@@ -375,3 +377,76 @@ def test_a_triton_system_with_constant_mannings_discloses_and_does_not_fail(
     result = check_system_setup(analysis)
     assert result.passed, result.details
     assert "Manning's raster not checked: Manning's n is constant" in result.summary
+
+
+# ---------------------------------------------------------------------------
+# Who reads the Manning's raster: the predicate, the overview manifest and the overview render
+# ---------------------------------------------------------------------------
+
+
+def test_mannings_unneeded_reason_names_why_no_enabled_model_reads_the_raster():
+    from types import SimpleNamespace
+
+    from hhemt.system import mannings_unneeded_reason
+
+    def stand_in(keys, constant=False):
+        return SimpleNamespace(
+            enabled_adapter_keys=keys, cfg_system=SimpleNamespace(toggle_use_constant_mannings=constant)
+        )
+
+    assert mannings_unneeded_reason(stand_in(("swmm",))) == "no TRITON-family model is enabled"
+    assert mannings_unneeded_reason(stand_in(("triton",), constant=True)) == "Manning's n is constant"
+    assert mannings_unneeded_reason(stand_in(("triton", "swmm"))) is None
+    # control: a stand-in that states nothing enables every registered model, so the raster is read
+    assert mannings_unneeded_reason(SimpleNamespace()) is None
+
+
+def test_the_overview_manifest_omits_the_mannings_panel_only_when_no_enabled_model_reads_it():
+    import types
+
+    import pandas as pd
+
+    from hhemt.report_renderers.system_overview import _build_manifest_data
+
+    inp_h = types.SimpleNamespace(
+        polygons=pd.DataFrame({"x": [0.0, 1.0]}, index=["s1", "s1"]), subcatchments=pd.DataFrame({"a": [1]})
+    )
+    inp_x = types.SimpleNamespace(
+        junctions=pd.DataFrame({"a": [1]}), outfalls=pd.DataFrame({"a": [1]}), conduits=pd.DataFrame({"a": [1]})
+    )
+
+    def names(coupled, **kw):
+        models = (
+            {"hydro_model": types.SimpleNamespace(inp=inp_h), "hydraulics_model": types.SimpleNamespace(inp=inp_x)}
+            if coupled
+            else {"hydro_model": None, "hydraulics_model": None}
+        )
+        md = _build_manifest_data(analysis_id="a", dem_bounds=(0.0, 0.0, 10.0, 10.0), bc_present=False, **models, **kw)
+        return [p["name"] for p in md["panels"]]
+
+    assert names(False, mannings_needed=False) == ["triton_dem"]
+    assert names(True, mannings_needed=False) == ["hydrology", "hydraulics", "triton_dem"]
+    assert names(False, mannings_res=10.0) == ["triton_dem", "mannings"]  # control: the default keeps the panel
+
+
+def test_a_swmm_only_overview_draws_the_dem_without_a_mannings_raster_and_a_triton_one_refuses(tmp_path):
+    from hhemt.exceptions import ProcessingError
+    from tests.test_system_overview_present_dem import _analysis, _render, _write_raster
+
+    def tree(root):
+        (root / "system").mkdir(parents=True)
+        _write_raster(root / "system" / "elevation_3.50m.dem", 3.5)  # a DEM and NO Manning's raster
+        return _analysis(root, master_resolution=3.5)
+
+    swmm_only = tree(tmp_path / "swmm")
+    swmm_only._system.enabled_adapter_keys = ("swmm",)
+    out = tmp_path / "swmm" / "plots" / "system_overview.html"
+    manifest = _render(swmm_only, tmp_path / "swmm")
+    assert [p["name"] for p in manifest["renderer_data"]["panels"]] == ["triton_dem"]
+    assert not any("mannings_" in str(s) for s in manifest["source_paths_relative"]), manifest["source_paths_relative"]
+    assert "Manning" not in out.read_text()
+
+    triton = tree(tmp_path / "triton")
+    triton._system.enabled_adapter_keys = ("triton",)
+    with pytest.raises(ProcessingError):
+        _render(triton, tmp_path / "triton")

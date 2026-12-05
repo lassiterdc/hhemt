@@ -180,8 +180,10 @@ def check_system_setup(analysis: TRITONSWMM_analysis) -> CheckResult:
 
     # Manning's n is read only by a TRITON-family cfg, and only when it is not constant: no other enabled model
     # consumes the raster, so it is certified only then (and its absence is disclosed in the summary otherwise).
-    triton_family_enabled = any(_triton_family.declares(key) for key in system_adapter_keys(sys))
-    mannings_needed = triton_family_enabled and not sys.cfg_system.toggle_use_constant_mannings
+    from hhemt.system import mannings_unneeded_reason
+
+    mannings_skipped = mannings_unneeded_reason(sys)
+    mannings_needed = mannings_skipped is None
     dem = sys.processed_dem_rds
     manning = sys.mannings_rds if mannings_needed else None
     if dem is None:
@@ -195,9 +197,8 @@ def check_system_setup(analysis: TRITONSWMM_analysis) -> CheckResult:
 
     passed = not issues
     summary = "System setup OK" if passed else f"System setup failed ({_count(len(issues), 'issue')})"
-    if not mannings_needed:
-        _why = "no TRITON-family model is enabled" if not triton_family_enabled else "Manning's n is constant"
-        summary += f" [Manning's raster not checked: {_why}, so no enabled model reads it.]"
+    if mannings_skipped is not None:
+        summary += f" [Manning's raster not checked: {mannings_skipped}, so no enabled model reads it.]"
     # Disclosed denominator: `passed` derives from len(issues)==0 and
     # therefore cannot distinguish "evaluated and found nothing" from "did not
     # evaluate". A system that declares a GPU backend but resolves NO GPU build dir

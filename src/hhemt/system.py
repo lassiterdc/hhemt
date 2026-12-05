@@ -13,7 +13,7 @@ import hhemt.utils as ut
 from hhemt._compile_venue import COMPILE_VENUE_ENV, refused_in_undeclared_test_venue
 from hhemt._filelock_compat import resolve_filelock
 from hhemt.analysis import TRITONSWMM_analysis
-from hhemt.config.analysis import model_enabled
+from hhemt.config.analysis import model_enabled, system_adapter_keys
 from hhemt.config.loaders import load_system_config
 from hhemt.exceptions import CompilationError, ConfigurationError, ProcessingError
 from hhemt.log import TRITONSWMM_system_log
@@ -76,6 +76,23 @@ def build_needed(system: object, compilation_success_attr: str) -> bool:
         for key in registry.keys()
         if model_enabled(system, key)
     )
+
+
+def mannings_unneeded_reason(system: object) -> str | None:
+    """Why no enabled model reads the processed Manning's raster, or ``None`` when one does.
+
+    Only a TRITON-family cfg reads the raster (``MANNINGS=``), and only when Manning's n is not constant. A
+    module-level function, like ``model_enabled``, so a stand-in ``system`` that carries only
+    ``enabled_adapter_keys`` answers it. The family registry is read through a function-local import because
+    the adapters' own import graph reaches this module.
+    """
+    from hhemt.adapters import _triton_family
+
+    if not any(_triton_family.declares(key) for key in system_adapter_keys(system)):
+        return "no TRITON-family model is enabled"
+    if getattr(getattr(system, "cfg_system", None), "toggle_use_constant_mannings", False):
+        return "Manning's n is constant"
+    return None
 
 
 #: Pinned-fix shas MOVED to `model_defects.REGISTRY`, which is now the single place a
