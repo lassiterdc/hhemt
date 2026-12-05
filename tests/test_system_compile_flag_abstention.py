@@ -320,3 +320,58 @@ def test_reconstruction_does_not_clobber(synth_multi_sim_builder, tmp_path):
     for _ in range(3):
         TRITONSWMM_system(cfg_yaml)
     assert json.loads(log_path.read_text())["compilation_triton_cpu_successful"] is True
+
+
+# ---------------------------------------------------------------------------
+# The Manning's raster is certified only when an enabled TRITON-family model reads it (change 1205-0042, G48)
+# ---------------------------------------------------------------------------
+
+
+def _mannings_scoped_analysis(synth_multi_sim_builder, tmp_path, monkeypatch, *, enabled, mannings, constant=False):
+    """A real analysis carrying an isolated system with ``enabled`` adapters, a present 1-band DEM, and ``mannings``.
+
+    ``mannings`` is the value of the ``mannings_rds`` property (``None`` stands for an absent raster). Container mode
+    drops the compile terms, which are not under test.
+    """
+    from types import SimpleNamespace
+
+    system = TRITONSWMM_system(_isolated_system_yaml(synth_multi_sim_builder, tmp_path))
+    system.enabled_adapter_keys = enabled
+    system.cfg_system.toggle_use_constant_mannings = constant
+    analysis = _analysis_with(system, monkeypatch, synth_multi_sim_builder)
+    monkeypatch.setattr(analysis.cfg_analysis, "execution_environment", "container", raising=False)
+    monkeypatch.setattr(type(system), "processed_dem_rds", property(lambda self: SimpleNamespace(shape=(1, 2, 2))))
+    monkeypatch.setattr(type(system), "mannings_rds", property(lambda self: mannings))
+    return analysis
+
+
+def test_a_swmm_only_system_without_a_mannings_raster_passes_and_discloses_it(
+    synth_multi_sim_builder, tmp_path, monkeypatch
+):
+    analysis = _mannings_scoped_analysis(
+        synth_multi_sim_builder, tmp_path, monkeypatch, enabled=("swmm",), mannings=None
+    )
+    result = check_system_setup(analysis)
+    assert result.passed, result.details
+    assert "Manning's raster not checked: no TRITON-family model is enabled" in result.summary
+
+
+def test_control_a_triton_system_without_a_mannings_raster_fails(synth_multi_sim_builder, tmp_path, monkeypatch):
+    analysis = _mannings_scoped_analysis(
+        synth_multi_sim_builder, tmp_path, monkeypatch, enabled=("triton",), mannings=None
+    )
+    result = check_system_setup(analysis)
+    assert not result.passed
+    assert {"detail": "Mannings not created"} in result.details
+    assert "Manning's raster not checked" not in result.summary
+
+
+def test_a_triton_system_with_constant_mannings_discloses_and_does_not_fail(
+    synth_multi_sim_builder, tmp_path, monkeypatch
+):
+    analysis = _mannings_scoped_analysis(
+        synth_multi_sim_builder, tmp_path, monkeypatch, enabled=("triton",), mannings=None, constant=True
+    )
+    result = check_system_setup(analysis)
+    assert result.passed, result.details
+    assert "Manning's raster not checked: Manning's n is constant" in result.summary

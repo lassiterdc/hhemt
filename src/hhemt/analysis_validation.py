@@ -155,10 +155,12 @@ def check_system_setup(analysis: TRITONSWMM_analysis) -> CheckResult:
     triad certified in native mode ("a runnable binary exists") is certified MORE
     strongly downstream in container mode: the sim rung actually executes the binary
     out of the SIF, and ``check_scenarios_run`` / ``check_timeseries_processed`` /
-    ``check_analysis_summaries_created`` all fail if it did not. The DEM/Mannings half
-    below stays UNCONDITIONAL -- those artifacts are produced on the host in BOTH modes
+    ``check_analysis_summaries_created`` all fail if it did not. The DEM half
+    below stays UNCONDITIONAL -- that artifact is produced on the host in BOTH modes
     (``process_system_level_inputs`` runs in container mode too) and nothing downstream
-    re-certifies them, so gating them would genuinely weaken this check.
+    re-certifies it, so gating it would genuinely weaken this check. The Manning's half applies when an
+    enabled TRITON-family model reads a Manning's raster (Manning's n not constant), and is disclosed in the
+    summary as not checked otherwise.
     """
     sys = analysis._system
     issues: list[dict] = []
@@ -176,11 +178,15 @@ def check_system_setup(analysis: TRITONSWMM_analysis) -> CheckResult:
             if declared.compilation_success_attr and not getattr(sys, declared.compilation_success_attr):
                 issues.append({"detail": f"{declared.compilation_label} compilation failed"})
 
+    # Manning's n is read only by a TRITON-family cfg, and only when it is not constant: no other enabled model
+    # consumes the raster, so it is certified only then (and its absence is disclosed in the summary otherwise).
+    triton_family_enabled = any(_triton_family.declares(key) for key in system_adapter_keys(sys))
+    mannings_needed = triton_family_enabled and not sys.cfg_system.toggle_use_constant_mannings
     dem = sys.processed_dem_rds
-    manning = sys.mannings_rds
+    manning = sys.mannings_rds if mannings_needed else None
     if dem is None:
         issues.append({"detail": "DEM not created"})
-    if manning is None:
+    if mannings_needed and manning is None:
         issues.append({"detail": "Mannings not created"})
     if dem is not None and manning is not None and dem.shape != manning.shape:
         issues.append({"detail": f"DEM dimensions {dem.shape} != Mannings dimensions {manning.shape}"})
@@ -189,6 +195,9 @@ def check_system_setup(analysis: TRITONSWMM_analysis) -> CheckResult:
 
     passed = not issues
     summary = "System setup OK" if passed else f"System setup failed ({_count(len(issues), 'issue')})"
+    if not mannings_needed:
+        _why = "no TRITON-family model is enabled" if not triton_family_enabled else "Manning's n is constant"
+        summary += f" [Manning's raster not checked: {_why}, so no enabled model reads it.]"
     # Disclosed denominator: `passed` derives from len(issues)==0 and
     # therefore cannot distinguish "evaluated and found nothing" from "did not
     # evaluate". A system that declares a GPU backend but resolves NO GPU build dir
