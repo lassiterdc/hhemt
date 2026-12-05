@@ -39,7 +39,7 @@ def test_members_differing_only_in_generated_identity_share_every_class(tmp_path
     first = _member(tmp_path, "first", model)
     clone = _member(tmp_path, "second", model)  # new analysis_id and analysis_dir, nothing else
     table = build_class_table({"first": first, "second": clone}, first.cfg_analysis)
-    for key in registry.keys():
+    for key in first.cfg_analysis.adapter_keys:
         assert table.pair("second", key).status == "shared"
         assert table.pair("second", key).head == "first"
 
@@ -63,7 +63,7 @@ def test_the_class_table_names_a_head_for_every_shared_pair_in_table_order(tmp_p
             assert min(mids, key=order.get) == head  # the head is the first member in table order
             assert set(table.sharing_members(head, key)) == set(mids)
     # every pair of the grid appears exactly once per key (member x key), events not included
-    assert len(table.pairs) == len(members) * len(registry.keys())
+    assert len(table.pairs) == len(members) * len(next(iter(members.values())).cfg_analysis.adapter_keys)
 
 
 def test_a_skipped_pair_is_never_a_head_and_the_serial_only_swmm_is_never_skipped(tmp_path):
@@ -123,4 +123,4 @@ def test_a_member_plan_reads_the_persisted_class_table_not_its_own_list(tmp_path
     empty = tmp_path / "other"
     (empty / "members" / "member_x").mkdir(parents=True)
     lone = _member(empty, "x", _model(empty, 1))
-    assert run_plan(lone).adapter_keys == tuple(registry.keys())
+    assert run_plan(lone).adapter_keys == tuple(ordered_adapter_keys(lone.cfg_analysis))
