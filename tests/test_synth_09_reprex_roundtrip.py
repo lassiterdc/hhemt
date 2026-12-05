@@ -202,7 +202,9 @@ def test_reprex_roundtrip_carries_and_resolves_every_sweep_sheet_path_cell(
     sensitivity.experiment.cfg_analysis = sensitivity.cfg_analysis
 
     bundle_dir = sensitivity.reprex_bundle(output_path=tmp_path / "reprex_sweep.zip")
-    carried = bundle_dir / sheet.name
+    # The carried sheet is a declared input: its bundle-relative name is the value the carried cfg_analysis.yaml holds
+    # (outside the analysis directory it is external/{name}), never a guessed filename.
+    carried = bundle_dir / yaml.safe_load((bundle_dir / "cfg_analysis.yaml").read_text())["sensitivity_analysis"]
     assert carried.is_file()
     before = read_sheet(carried)
     cells = list(iter_path_cells(before))
