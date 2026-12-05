@@ -3172,6 +3172,7 @@ _ANALYSIS_FIELD_UNITS: dict[str, str] = {
     "n_mpi_procs": "1",
     "n_omp_threads": "1",
     "swmm_threads": "1",
+    "swmm_standalone_threads": "1",
     "water_level_boundary_outfall_max_distance_m": "m",
     "n_gpus": "1",
     "n_nodes": "1",

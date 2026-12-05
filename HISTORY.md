@@ -5,6 +5,9 @@
 A container run can now use the `driven_stage` open-water representation when the image's TRITON commit equals
 `TRITONSWMM_branch_key` and is listed in `SWMM_DRIVEN_OUTFALLS_CONTAINER_SHAS`. The list holds the fork commit
 `bc7936957a20`, whose `src/config_utils.h` reads `swmm_driven_outfalls`, `swmm_coupling_nodes` and `swmm_node_rim_from_dem`; the commit is listed for all three keys. Every other container commit is refused as before.
+The standalone SWMM now uses the OpenMP thread count of the run mode by default, and `swmm_standalone_threads` sets it explicitly; `swmm_threads` is now the coupled SWMM's count only. The stock SWMM member is also planned under `openmp`, `mpi`, `hybrid` and `gpu` run modes of a sweep, where it was silently skipped. The thread count written to each model, logged and checked is the effective one: 1 when the model has fewer than 4 links per thread.
+A sweep sheet's Path cells are carried under `sheet_inputs/` and rewritten bundle-relative; `hhemt ingest` and `hhemt reprex check` resolve them against the bundle. A sheet with a `system_config_yaml` cell or a Path cell naming a missing file is refused at emit. Bundles emitted from this version cannot be loaded by an older toolkit.
+The sweep-plan dry run accepts `system.*` and `system_config_yaml` columns.
 The four image recipes also pass `-DCMAKE_C_FLAGS='-O3'` to the coupled build, so the SWMM C library compiles optimised.
 
 ## v0.3.0 (2026-11-29)

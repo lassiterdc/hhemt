@@ -145,3 +145,9 @@ The function refuses a token with neither a supplied value nor a default, such a
     - **History keeps earlier values.** The public repository keeps any value committed before the check existed.
 
     On the consume side, `hhemt reprex check` repeats the generic patterns and your private list over the bundle you hold. The check reports the matches in the `zero_user_info_leaks` field of the printed result as a combined entry whose text names every match, and the check fails on no match. A consumer holds no producer configs, so the check skips the second layer there. When the variable is set to an unusable value, the entry is the diagnosis and no match, so read the entry before treating a non-empty field as a list of leaks.
+
+## Sweep sheets
+
+When the analysis is a sweep, the emit carries every file that a `system.{field}` or `analysis.{field}` Path cell of the sheet names, under `sheet_inputs/{field}/{digest}/{filename}`, and rewrites those cells in the carried sheet and in `sensitivity_analysis_definition.csv` to the bundle-relative names. The rest of the sheet keeps its text. The emit refuses a sheet with a `system_config_yaml` cell, a cell that names a missing file or a directory, a Path cell that holds a formula, and an excluded field whose cells name two different files of one name.
+
+A relative cell is relative to the folder of its sheet's bundle when the sheet is in a bundle, and to the analysis directory otherwise. The working directory plays no part, so an unpacked bundle reads the same from any directory. `hhemt ingest` reports a missing sheet input with its member and column. A bundle emitted from this version cannot be loaded by an older toolkit.

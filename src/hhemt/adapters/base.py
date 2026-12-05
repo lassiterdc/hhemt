@@ -137,6 +137,11 @@ class LaunchCapabilities:
         if not isinstance(self.host_folders, tuple) or not all(isinstance(p, Path) for p in self.host_folders):
             raise ValueError(f"LaunchCapabilities.host_folders must be a tuple of Paths; got {self.host_folders!r}")
 
+    @property
+    def serial_only(self) -> bool:
+        """True when the adapter declares only the serial form: never srun-wrapped, blind to the run mode."""
+        return set(self.parallel_forms) == {ParallelForm.SERIAL.value}
+
     def accepts(self, form: ParallelForm) -> bool:
         """Whether this adapter accepts ``form``."""
         return form.value in self.parallel_forms

@@ -66,13 +66,16 @@ def test_the_class_table_names_a_head_for_every_shared_pair_in_table_order(tmp_p
     assert len(table.pairs) == len(members) * len(registry.keys())
 
 
-def test_a_skipped_pair_is_never_a_head_and_swmm_skips_every_parallel_member(tmp_path):
-    """The skip rule: ``swmm`` declares serial only, so its openmp and mpi members are skipped with a reason."""
+def test_a_skipped_pair_is_never_a_head_and_the_serial_only_swmm_is_never_skipped(tmp_path):
+    """The skip rule: ``swmm`` declares serial only, so it is run-mode-blind and no member of it is skipped.
+
+    A pair is skipped only for an adapter that is not serial-only and lacks a form the run mode asks for
+    (``tests/test_class_table_serial_only.py`` carries that arm); every skipped pair names a reason and no head.
+    """
     members = _grid(tmp_path)
     table = build_class_table(members, next(iter(members.values())).cfg_analysis)
-    skipped = {p.member_id for p in table.pairs if p.adapter_key == "swmm" and p.status == "skipped"}
-    parallel = {mid for mid, m in members.items() if m.cfg_analysis.run_mode != "serial"}
-    assert skipped == parallel
+    assert [p for p in table.pairs if p.adapter_key == "swmm" and p.status == "skipped"] == []
+    assert {p.member_id for p in table.pairs if p.adapter_key == "swmm" and p.status == "head"}
     assert all("parallel forms" in p.reason for p in table.pairs if p.status == "skipped")
     assert not [p for p in table.pairs if p.status == "skipped" and p.head]
 

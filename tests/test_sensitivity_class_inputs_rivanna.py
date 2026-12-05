@@ -70,6 +70,7 @@ def test_class_rule_matches_prepared_inputs(
     analysis.cfg_analysis.n_omp_threads = 1
     analysis.cfg_analysis.n_gpus = 0
     analysis.cfg_analysis.swmm_threads = 1
+    analysis.cfg_analysis.swmm_standalone_threads = None
     analysis._system.cfg_system.toggle_use_constant_mannings = True
     analysis._system.cfg_system.constant_mannings = 0.03
     first = _frozen_member(analysis)

@@ -23,7 +23,8 @@ matplotlib.use("Agg")
 
 from hhemt import swmm_utils  # noqa: E402
 from hhemt.config.report import SystemMapConfig  # noqa: E402
-from hhemt.consolidate_workflow import expected_swmm_threads, validate_resource_usage  # noqa: E402
+from hhemt.consolidate_workflow import validate_resource_usage  # noqa: E402
+from hhemt.log import TRITONSWMM_scenario_log  # noqa: E402
 from hhemt.report_renderers._provenance import ProvenanceLog  # noqa: E402
 from hhemt.report_renderers.system_overview import (  # noqa: E402
     _draw_hydraulics_panel,
@@ -51,12 +52,18 @@ def test_threads_rows_reader_finds_a_row_and_is_empty_without_one():
 
 @pytest.mark.parametrize("swmm_threads", [1, 3])
 def test_write_swmm_role_model_writes_threads_only_into_hydraulics_and_full(tmp_path, monkeypatch, swmm_threads):
-    """The population is the three role models of one scenario: two carry the ``swmm_threads`` row, hydrology none."""
-    monkeypatch.setattr(swmm_utils, "swmm_role_text", lambda *a, **k: "[OPTIONS]\nFLOW_ROUTING DYNWAVE\n")
+    """The population is the three role models of one scenario: two carry the ``THREADS`` row, hydrology none."""
+    # Twelve links: SWMM keeps three threads only at four links per thread, and the writer writes the effective count.
+    links = "".join(f"C{i} J1 J2 10 0.01 0 0 0 0\n" for i in range(12))
+    model = "[OPTIONS]\nFLOW_ROUTING DYNWAVE\n[CONDUITS]\n" + links
+    monkeypatch.setattr(swmm_utils, "swmm_role_text", lambda *a, **k: model)
     monkeypatch.setattr(swmm_utils, "_swmm_fill_values", lambda scenario, destination: {})
     monkeypatch.setattr(swmm_utils, "rewrite_forcing", lambda text, fill: text)
+    cfg = SimpleNamespace(
+        run_mode="openmp", n_omp_threads=3, swmm_threads=swmm_threads, swmm_standalone_threads=swmm_threads
+    )
     scenario = SimpleNamespace(
-        _analysis=SimpleNamespace(cfg_analysis=SimpleNamespace(swmm_threads=swmm_threads)),
+        _analysis=SimpleNamespace(cfg_analysis=cfg),
         _system=SimpleNamespace(cfg_system=object()),
         log=MagicMock(),
     )
@@ -86,16 +93,8 @@ def test_derived_hydrology_role_keeps_the_base_models_threads_row_and_adds_none(
 
 
 # ---------------------------------------------------------------------------
-# Item 3: the OpenMP-thread expectation of a SWMM row
+# Item 3: the OpenMP-thread expectation of a SWMM row is the count its writer logged
 # ---------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    ("swmm_threads", "omp_threads", "expected"),
-    [(1, 3, 1), (3, 3, 3), (4, 2, 2), (None, 3, 1), (2, None, 1)],
-)
-def test_expected_swmm_threads_is_swmm_threads_bounded_by_the_openmp_count(swmm_threads, omp_threads, expected):
-    assert expected_swmm_threads(swmm_threads, omp_threads) == expected
 
 
 def _status_row(*, model_type, run_mode, n_omp_threads, actual_omp_threads, **extra):
@@ -114,51 +113,51 @@ def _status_row(*, model_type, run_mode, n_omp_threads, actual_omp_threads, **ex
     }
 
 
-def _omp_issues(row, *, swmm_threads):
-    analysis = SimpleNamespace(cfg_analysis=SimpleNamespace(swmm_threads=swmm_threads))
+def _omp_issues(row, tmp_path, *, written=None):
+    """The OMP-thread rows of one status row whose scenario log records ``written`` (no log when ``None``)."""
+    if written is not None:
+        scenario = tmp_path / "scenario"
+        scenario.mkdir(parents=True, exist_ok=True)
+        TRITONSWMM_scenario_log(logfile=scenario / "scenario_prep_log.json").swmm_threads_written.set(written)
+        row = {**row, "scenario_directory": str(scenario)}
+    analysis = SimpleNamespace(cfg_analysis=SimpleNamespace())
     passed, issues = validate_resource_usage(analysis, df_status=pd.DataFrame([row]))
     return passed, [(i["expected"], i["actual"]) for i in issues if i["resource"] == "OMP threads"]
 
 
-def test_swmm_row_expects_swmm_threads_not_the_openmp_count():
-    """A SWMM-only row of ``n_omp_threads=3`` that ran ``swmm_threads=1`` is the 2026-11-17 Rivanna red."""
+def test_swmm_row_expects_the_logged_count_not_the_openmp_count(tmp_path):
+    """A SWMM-only row of ``n_omp_threads=3`` whose writer logged 1 is the 2026-11-17 Rivanna red when it expects 3."""
     row = _status_row(model_type="swmm", run_mode="openmp", n_omp_threads=3, actual_omp_threads=1)
-    assert _omp_issues(row, swmm_threads=1) == (True, [])
-    # The control that must fire: the same row measuring the OpenMP count while swmm_threads is 1 is a mismatch.
-    assert _omp_issues({**row, "actual_omp_threads": 3}, swmm_threads=1) == (False, [(1, 3)])
+    assert _omp_issues(row, tmp_path, written={"full": 1}) == (True, [])
+    # The control that must fire: the same row measuring the OpenMP count while the log says 1 is a mismatch.
+    assert _omp_issues({**row, "actual_omp_threads": 3}, tmp_path, written={"full": 1}) == (False, [(1, 3)])
 
 
-def test_swmm_row_with_swmm_threads_three_expects_three():
+def test_swmm_row_with_a_logged_count_of_three_expects_three(tmp_path):
     row = _status_row(model_type="swmm", run_mode="openmp", n_omp_threads=3, actual_omp_threads=3)
-    assert _omp_issues(row, swmm_threads=3) == (True, [])
-    assert _omp_issues({**row, "actual_omp_threads": 1}, swmm_threads=3) == (False, [(3, 1)])
+    assert _omp_issues(row, tmp_path, written={"full": 3}) == (True, [])
+    assert _omp_issues({**row, "actual_omp_threads": 1}, tmp_path, written={"full": 3}) == (False, [(3, 1)])
 
 
-def test_swmm_row_is_bounded_by_the_run_mode_openmp_count():
-    """A serial run mode allows one OpenMP thread, so a SWMM row of that mode expects 1 whatever ``swmm_threads`` is."""
-    row = _status_row(model_type="swmm", run_mode="serial", n_omp_threads=3, actual_omp_threads=1)
-    assert _omp_issues(row, swmm_threads=3) == (True, [])
-
-
-def test_swmm_row_reads_swmm_threads_from_the_sensitivity_column_when_the_row_carries_it():
+def test_swmm_row_is_not_judged_by_the_count_columns_of_the_row(tmp_path):
+    """A serial run mode of ``n_omp_threads=3`` logged 1; a sheet column naming a count never overrides the log."""
     row = _status_row(
         model_type="swmm",
-        run_mode="openmp",
+        run_mode="serial",
         n_omp_threads=3,
-        actual_omp_threads=2,
-        **{"analysis.swmm_threads": 2},
+        actual_omp_threads=1,
+        **{"analysis.swmm_threads": 3, "analysis.swmm_standalone_threads": 3},
     )
-    # The analysis config says 1; the row's own column says 2, and the row wins.
-    assert _omp_issues(row, swmm_threads=1) == (True, [])
-    assert _omp_issues({**row, "actual_omp_threads": 1}, swmm_threads=1) == (False, [(2, 1)])
+    assert _omp_issues(row, tmp_path, written={"full": 1}) == (True, [])
+    assert _omp_issues({**row, "actual_omp_threads": 3}, tmp_path, written={"full": 1}) == (False, [(1, 3)])
 
 
-def test_triton_rows_still_expect_the_openmp_count():
+def test_triton_rows_still_expect_the_openmp_count(tmp_path):
     """The check is not weakened for TRITON rows: ``n_omp_threads=3`` measured as 1 is still a mismatch."""
     for model_type in ("tritonswmm", "triton"):
         row = _status_row(model_type=model_type, run_mode="openmp", n_omp_threads=3, actual_omp_threads=1)
-        assert _omp_issues(row, swmm_threads=1) == (False, [(3, 1)])
-        assert _omp_issues({**row, "actual_omp_threads": 3}, swmm_threads=1) == (True, [])
+        assert _omp_issues(row, tmp_path) == (False, [(3, 1)])
+        assert _omp_issues({**row, "actual_omp_threads": 3}, tmp_path) == (True, [])
 
 
 # ---------------------------------------------------------------------------

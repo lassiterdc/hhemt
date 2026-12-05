@@ -1,5 +1,8 @@
 """swmm_threads (DR-36): the field, the run-mode count, V24, V25, the written line and the report arm.
 
+``swmm_threads`` is the COUPLED SWMM's count; the standalone SWMM's own count is ``swmm_standalone_threads``
+(``tests/test_swmm_standalone_threads.py``).
+
 Every test is text or a tiny in-memory object, so each stays under the 0.15 s budget. Each docstring names its
 class: REGRESSION (red on the pre-change tree) or NEW CAPABILITY (the plausible wrong implementation is named).
 """
@@ -13,13 +16,16 @@ import pytest
 
 from hhemt.analysis_validation import swmm_thread_issues
 from hhemt.config.analysis import analysis_config
+from hhemt.log import TRITONSWMM_scenario_log
 from hhemt.run_simulation import omp_thread_count
 from hhemt.swmm_runnable import link_count, set_threads
 from hhemt.validation import ValidationResult, _validate_swmm_threads
 
 
 def _cfg(run_mode: str, n_omp: int | None, swmm_threads: int) -> SimpleNamespace:
-    return SimpleNamespace(run_mode=run_mode, n_omp_threads=n_omp, swmm_threads=swmm_threads)
+    return SimpleNamespace(
+        run_mode=run_mode, n_omp_threads=n_omp, swmm_threads=swmm_threads, swmm_standalone_threads=None
+    )
 
 
 def _model(tmp_path, n_conduits: int):
@@ -106,7 +112,7 @@ def test_set_threads_replaces_an_existing_line_and_adds_a_missing_one():
         assert rows == [["THREADS", "3"]]
 
 
-def _analysis(tmp_path, threads: int, reported: int | str | None):
+def _analysis(tmp_path, logged: int | None, reported: int | str | None):
     scen = tmp_path / "scen"
     rpt = scen / "out_tritonswmm" / "swmm"
     rpt.mkdir(parents=True)
@@ -114,22 +120,37 @@ def _analysis(tmp_path, threads: int, reported: int | str | None):
         (rpt / "hydraulics.rpt").write_text(f"  Report\n  Number of Threads ........ {reported}\n  Other 4\n")
     else:
         (rpt / "hydraulics.rpt").write_text("  Report\n")
-    cfg = _cfg("openmp", 4, threads)
+    if logged is not None:
+        TRITONSWMM_scenario_log(logfile=scen / "scenario_prep_log.json").swmm_threads_written.set(
+            {"hydraulics": logged}
+        )
+    cfg = _cfg("openmp", 4, 2)
     return SimpleNamespace(cfg_analysis=cfg), pd.DataFrame({"scenario_directory": [str(scen)]})
 
 
-def test_report_arm_flags_a_thread_count_that_differs_from_the_expected_one(tmp_path):
-    """NEW CAPABILITY. Wrong implementation: comparing with swmm_threads alone. Expected is min(2, 4) = 2."""
+def test_report_arm_flags_a_thread_count_that_differs_from_the_logged_one(tmp_path):
+    """NEW CAPABILITY. Wrong implementation: comparing with swmm_threads alone. The expectation is the logged 2."""
     analysis, df = _analysis(tmp_path, 2, 4)
     rows = swmm_thread_issues(analysis, df_status=df)
     assert [(r["resource"], r["expected"], r["actual"]) for r in rows] == [("SWMM threads", 2, 4)]
 
 
-def test_report_arm_passes_a_match_and_marks_a_missing_line_not_measured(tmp_path):
-    """NEW CAPABILITY. Wrong implementation: treating a missing line as a pass. It is an info row."""
+def test_report_arm_expects_the_effective_count_a_small_variant_model_was_clamped_to(tmp_path):
+    """NEW CAPABILITY. Wrong implementation: expecting the config's 2 where the member's model clamped to 1."""
+    analysis, df = _analysis(tmp_path, 1, 1)
+    assert analysis.cfg_analysis.swmm_threads == 2
+    assert swmm_thread_issues(analysis, df_status=df) == []
+
+
+def test_report_arm_passes_a_match_and_marks_a_missing_line_or_log_not_measured(tmp_path):
+    """NEW CAPABILITY. Wrong implementation: treating a missing line or log as a pass. Each is an info row."""
     analysis, df = _analysis(tmp_path / "a", 2, 2)
     assert swmm_thread_issues(analysis, df_status=df) == []
     analysis, df = _analysis(tmp_path / "b", 2, None)
+    (row,) = swmm_thread_issues(analysis, df_status=df)
+    assert row["severity"] == "info"
+    assert row["actual"].startswith("not measured")
+    analysis, df = _analysis(tmp_path / "c", None, 2)
     (row,) = swmm_thread_issues(analysis, df_status=df)
     assert row["severity"] == "info"
     assert row["actual"].startswith("not measured")

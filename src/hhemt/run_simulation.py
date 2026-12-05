@@ -669,12 +669,26 @@ def omp_thread_count(cfg_analysis) -> int:
     """The OpenMP thread count a run launches with, by run mode (1.h.2, DR-36).
 
     ``openmp``, ``hybrid`` and ``gpu`` runs use ``n_omp_threads``; ``serial`` and ``mpi`` runs use 1. The launch
-    environment (``OMP_NUM_THREADS``) and the ``swmm_threads`` check (V24) both call this one function, so the
-    two cannot disagree about what a run mode allows.
+    environment (``OMP_NUM_THREADS``), the standalone SWMM's default thread count (``swmm_thread_request``) and the
+    SWMM thread checks (V24) all call this one function, so they cannot disagree about what a run mode allows.
     """
     if cfg_analysis.run_mode in ("openmp", "hybrid", "gpu"):
         return int(cfg_analysis.n_omp_threads or 1)
     return 1
+
+
+def swmm_thread_request(cfg_analysis, role: str) -> int:
+    """The thread count a SWMM role model REQUESTS, before SWMM's link-count clamp.
+
+    The coupled SWMM (role ``hydraulics``) takes ``swmm_threads``. The standalone SWMM (role ``full``) takes
+    ``swmm_standalone_threads`` when it is set and the run mode's OpenMP count (``omp_thread_count``) otherwise.
+    """
+    if role == "hydraulics":
+        return int(cfg_analysis.swmm_threads)
+    if role == "full":
+        explicit = cfg_analysis.swmm_standalone_threads
+        return int(explicit) if explicit is not None else omp_thread_count(cfg_analysis)
+    raise ValueError(f"role {role!r} takes no SWMM thread count; expected 'hydraulics' or 'full'")
 
 
 def triton_launch_env(cfg_analysis, cfg_hpc_system, run_mode: str, *, cray: bool = False) -> tuple[dict, dict]:
@@ -1332,7 +1346,7 @@ class TRITONSWMM_run:
         # the bind-only container host environment below. ``using_srun`` itself is left as the
         # two-axis predicate resolved it, because the GPU environment block reads it and the
         # standalone form's env must stay exactly what it was.
-        serial_only = set(descriptor.launch_capabilities.parallel_forms) == {base.ParallelForm.SERIAL.value}
+        serial_only = descriptor.launch_capabilities.serial_only
 
         # compute config
         run_mode = self._analysis.cfg_analysis.run_mode

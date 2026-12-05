@@ -10294,7 +10294,7 @@ onerror:
         "_status/member-{member_id}_inputs.json"
     output: "{sim_outflag}"
     retries: {self._base_builder._resolved_simulate_retries()}
-    priority: {20 if registry.descriptor(model_type).launch_capabilities.parallel_forms == frozenset({"serial"}) else 0}
+    priority: {20 if registry.descriptor(model_type).launch_capabilities.serial_only else 0}
     log: "{log_dir_str}/sims/{sim_rule_name}.log"
     conda: "{conda_env_path}"
     threads: {snakemake_threads}

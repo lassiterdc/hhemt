@@ -140,18 +140,19 @@ def _threads_line(path: Path) -> str:
 
 
 def test_the_thread_count_is_written_into_the_hydraulics_and_full_roles_only_and_recorded(tmp_path, model):
-    """NEW CAPABILITY. Wrong implementation: write n_omp_threads, write the count into the hydrology role (inert), or
-    write it without recording it (DR-36)."""
+    """NEW CAPABILITY. Wrong implementation: write n_omp_threads, write the count into the hydrology role (inert), give
+    the standalone role the coupled count, or write it without recording it (DR-36)."""
     scenario = _stub(tmp_path, model)
-    scenario._analysis.cfg_analysis.swmm_threads = 3
+    cfg = scenario._analysis.cfg_analysis
+    cfg.swmm_threads, cfg.swmm_standalone_threads, cfg.run_mode, cfg.n_omp_threads = 3, 2, "openmp", 3
     recorded: dict = {}
     scenario.log.swmm_threads_written = SimpleNamespace(set=lambda written: recorded.update(written))
     paths = {role: tmp_path / "out" / f"{role}.inp" for role in ("full", "hydraulics", "hydrology")}
     for role, dest in paths.items():
         write_swmm_role_model(scenario, role, dest)
-    assert (_threads_line(paths["full"]), _threads_line(paths["hydraulics"])) == ("3", "3")
+    assert (_threads_line(paths["full"]), _threads_line(paths["hydraulics"])) == ("2", "3")
     assert _threads_line(paths["hydrology"]) == "1"  # the model's own line, untouched
-    assert recorded == {"full": 3, "hydraulics": 3}
+    assert recorded == {"full": 2, "hydraulics": 3}
 
 
 def test_no_role_the_toolkit_writes_holds_a_series_row_and_a_relative_file_series_is_made_absolute(tmp_path):

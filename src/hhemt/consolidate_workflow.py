@@ -29,6 +29,7 @@ import traceback
 from pathlib import Path
 
 from hhemt.adapters import registry as _registry
+from hhemt.log import read_swmm_threads_written
 from hhemt.log_utils import log_workflow_context
 from hhemt.status_flags import emit_runner_flag as _emit_runner_flag
 
@@ -39,15 +40,6 @@ logging.basicConfig(
     stream=sys.stderr,
 )
 logger = logging.getLogger(__name__)
-
-
-def expected_swmm_threads(swmm_threads, omp_threads) -> int:
-    """The thread count a SWMM run reports: ``swmm_threads`` bounded by the OpenMP count of its run mode.
-
-    The same bound ``analysis_validation.swmm_thread_issues`` applies (``min(swmm_threads, omp_thread_count)``).
-    ``omp_threads`` is the OpenMP count the row's run mode allows; a missing value of either is 1.
-    """
-    return min(int(swmm_threads or 1), int(omp_threads or 1))
 
 
 def validate_resource_usage(analysis, logger=None, *, df_status=None):
@@ -133,8 +125,10 @@ def validate_resource_usage(analysis, logger=None, *, df_status=None):
             expected_omp_threads = cfg.n_omp_threads or 1
             expected_gpus = cfg.n_gpus or 0
 
-        # A SWMM row measures the `Number of Threads` of its report, which is `swmm_threads` bounded by the OpenMP
-        # count (DR-36); the row's `n_omp_threads` is the OpenMP count itself and is what a TRITON row measures.
+        # A SWMM row measures the `Number of Threads` of its report. The writer wrote the EFFECTIVE count of the full
+        # role (the request, clamped to 1 below four links per thread) into the scenario's log, and that is the count
+        # SWMM reports, so a SWMM row expects the logged count; a scenario with no record is reported as not measured
+        # and never passes. The row's `n_omp_threads` is the OpenMP count itself and is what a TRITON row measures.
         # "A SWMM row" is the descriptor's answer (the adapter that translates the FULL SWMM role reports those
         # threads), not a comparison with a model name (DR-3).
         _row_model = row.get("model_type")
@@ -142,24 +136,22 @@ def validate_resource_usage(analysis, logger=None, *, df_status=None):
             "full" in _registry.descriptor(_row_model).translated_swmm_sections
         )
         if _reads_full_role:
-            # A sensitivity member that varies `swmm_threads` carries it in the table's prefixed column; one that
-            # does not runs the analysis config's value.
-            _row_swmm_threads = next(
-                (
-                    row[k]
-                    for k in (f"{_prefix}swmm_threads", "analysis.swmm_threads")
-                    if k in row.index and pd.notna(row[k])
-                ),
-                None,
-            )
-            if _row_swmm_threads is None:
-                _row_swmm_threads = getattr(getattr(analysis, "cfg_analysis", None), "swmm_threads", 1)
-            from types import SimpleNamespace
-
-            from hhemt.run_simulation import omp_thread_count
-
-            _omp_bound = omp_thread_count(SimpleNamespace(run_mode=run_mode, n_omp_threads=expected_omp_threads))
-            expected_omp_threads = expected_swmm_threads(_row_swmm_threads, _omp_bound)
+            expected_omp_threads = (read_swmm_threads_written(scenario_dir) or {}).get("full")
+            if expected_omp_threads is None:
+                issues_flat.append(
+                    {
+                        "scenario_dir": str(scenario_dir),
+                        "scenario": Path(str(scenario_dir)).name,
+                        "resource": "SWMM threads",
+                        "expected": "the thread count the writer logged",
+                        "actual": "not measured: the scenario log records no standalone SWMM thread count",
+                        "detail": (
+                            "The standalone SWMM thread count is not checked for this row (no swmm_threads_written "
+                            "record for the full role); not a pass."
+                        ),
+                        "severity": "info",
+                    }
+                )
 
         # Determine expected GPU backend (Phase-4 4c, D2): gpu_compilation_backend
         # was retired off system_config. The downstream guard is binary
@@ -185,7 +177,11 @@ def validate_resource_usage(analysis, logger=None, *, df_status=None):
             )
 
         # Check OMP threads
-        if pd.notna(row["actual_omp_threads"]) and row["actual_omp_threads"] != expected_omp_threads:
+        if (
+            expected_omp_threads is not None
+            and pd.notna(row["actual_omp_threads"])
+            and row["actual_omp_threads"] != expected_omp_threads
+        ):
             issues.append(f"  - OMP threads: expected {expected_omp_threads}, actual {row['actual_omp_threads']}")
             issues_flat.append(
                 {

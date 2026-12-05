@@ -25,8 +25,10 @@ class Config(BaseModel):
     model_config = ConfigDict(extra="allow")
 
 
-def _model(tmp_path, diameter):
-    path = tmp_path / f"network_{diameter}.inp"
+def _model(tmp_path, diameter, links=1):
+    path = tmp_path / f"network_{diameter}_{links}.inp"
+    conduits = "\n".join(f"C{i} J1 O1 10 0.01 0 0 0 0" for i in range(1, links + 1))
+    xsections = "\n".join(f"C{i} CIRCULAR {diameter} 0 0 0 1" for i in range(1, links + 1))
     path.write_text(f"""[OPTIONS]
 FLOW_UNITS CMS
 FLOW_ROUTING DYNWAVE
@@ -35,9 +37,9 @@ J1 0 2 0 0 0
 [OUTFALLS]
 O1 0 FREE NO
 [CONDUITS]
-C1 J1 O1 10 0.01 0 0 0 0
+{conduits}
 [XSECTIONS]
-C1 CIRCULAR {diameter} 0 0 0 1
+{xsections}
 [COORDINATES]
 J1 0 0
 O1 10 0
@@ -50,6 +52,7 @@ def _member(tmp_path, mid, model, resolution=1, mode="serial", **overrides):
         adapter_keys=["triton", "tritonswmm", "swmm"],
         run_mode=mode,
         swmm_threads=1,
+        swmm_standalone_threads=None,
         n_mpi_procs=2 if mode == "mpi" else 1,
         n_omp_threads=2 if mode == "openmp" else 1,
         n_gpus=0,
@@ -75,21 +78,29 @@ def _member(tmp_path, mid, model, resolution=1, mode="serial", **overrides):
 
 
 @pytest.mark.parametrize("rim", [None, "processed"])
-def test_c17_example_has_153_runs_and_57_nonhead_pairs(tmp_path, capsys, rim):
+def test_c17_example_plans_the_standalone_swmm_member_under_every_run_mode(tmp_path, capsys, rim):
     models = [_model(tmp_path, d) for d in (1, 2, 3)]
     members = {
         str(i): _member(tmp_path, str(i), model, resolution, mode, dem_rim_resolution=rim)
         for i, (model, resolution, mode) in enumerate(product(models, (1, 2, 3, 4), ("serial", "openmp", "mpi")))
     }
     table = build_class_table(members, next(iter(members.values())).cfg_analysis)
-    assert len(table.pairs) == 108
-    assert sum(p.status == "head" for p in table.pairs) == 51
-    assert sum(p.status != "head" for p in table.pairs) == 57
+    n_networks, n_resolutions, modes, n_events = 3, 4, ("serial", "openmp", "mpi"), 3
+    assert len(table.pairs) == len(members) * 3
+    # triton splits by resolution and launch config; tritonswmm also by network; the standalone swmm (serial-only, so
+    # planned under every run mode) by network and launch config, and not by surface resolution.
+    expected_heads = {
+        "triton": n_resolutions * len(modes),
+        "tritonswmm": n_networks * n_resolutions * len(modes),
+        "swmm": n_networks * len(modes),
+    }
     assert {
         key: sum(p.status == "head" and p.adapter_key == key for p in table.pairs) for key in table.adapter_keys
-    } == {"triton": 12, "tritonswmm": 36, "swmm": 3}
-    table.print_plan({mid: 3 for mid in members})
-    assert "Total: 153 planned runs" in capsys.readouterr().out
+    } == expected_heads
+    assert sum(p.status == "head" for p in table.pairs) == sum(expected_heads.values())
+    assert sum(p.status == "skipped" for p in table.pairs) == 0
+    table.print_plan({mid: n_events for mid in members})
+    assert f"Total: {sum(expected_heads.values()) * n_events} planned runs" in capsys.readouterr().out
     table.write(tmp_path)
     assert read_class_table(tmp_path) == table
     stamp = (tmp_path / "sensitivity_classes.json").stat().st_mtime_ns
@@ -97,7 +108,7 @@ def test_c17_example_has_153_runs_and_57_nonhead_pairs(tmp_path, capsys, rim):
     assert (tmp_path / "sensitivity_classes.json").stat().st_mtime_ns == stamp
     for mid, member in members.items():
         assert run_plan(member).adapter_keys == table.head_keys(mid)
-    assert sum(len(run_plan(member)) for member in members.values()) == 153
+    assert sum(len(run_plan(member)) for member in members.values()) == sum(expected_heads.values()) * n_events
 
 
 def test_outfall_conversion_separates_the_surface_only_hydrology_role(tmp_path):
@@ -131,14 +142,27 @@ def test_generated_identity_is_the_only_class_comparison_exclusion(tmp_path):
     assert all(table.pair("second", key).status == "head" for key in table.adapter_keys)
 
 
-def test_swmm_threads_only_split_the_roles_that_use_them(tmp_path):
-    model = _model(tmp_path, 1)
+def test_swmm_threads_only_split_the_coupled_role(tmp_path):
+    """``swmm_threads`` is the coupled SWMM's count: it splits tritonswmm and leaves the standalone swmm shared."""
+    model = _model(tmp_path, 1, links=8)
     a = _member(tmp_path, "first", model)
     b = _member(tmp_path, "second", model, swmm_threads=2)
     table = build_class_table({"first": a, "second": b}, a.cfg_analysis)
     assert table.pair("second", "triton").head == "first"
     assert table.pair("second", "tritonswmm").status == "head"
-    assert table.pair("second", "swmm").status == "head"
+    assert table.pair("second", "swmm").head == "first"
+
+
+def test_swmm_standalone_threads_only_split_the_standalone_role_when_the_effective_count_differs(tmp_path):
+    model = _model(tmp_path, 1, links=8)
+    inherits = _member(tmp_path, "inherits", model, mode="openmp")  # the standalone SWMM takes the 2 OpenMP threads
+    same = _member(tmp_path, "same", model, mode="openmp", swmm_standalone_threads=2)
+    pinned = _member(tmp_path, "pinned", model, mode="openmp", swmm_standalone_threads=1)
+    table = build_class_table({"inherits": inherits, "same": same, "pinned": pinned}, inherits.cfg_analysis)
+    assert table.pair("same", "swmm").head == "inherits"  # an explicit count equal to the inherited one writes one text
+    assert table.pair("pinned", "swmm").status == "head"
+    for key in ("triton", "tritonswmm"):
+        assert table.pair("pinned", key).head == "inherits"
 
 
 def test_two_key_workflow_emits_only_heads_with_keyed_rules(synth_sensitivity_analysis_cached):

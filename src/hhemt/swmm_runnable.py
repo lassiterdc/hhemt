@@ -743,5 +743,14 @@ def link_count(source_text: str) -> int:
     return sum(len(_node_rows(sections, name)) for name in ("CONDUITS", "PUMPS", "ORIFICES", "WEIRS", "OUTLETS"))
 
 
+def effective_threads(role_text: str, request: int) -> int:
+    """The thread count SWMM will use for ``request`` threads on this model: 1 when it has fewer than 4 links per thread.
+
+    SWMM clamps ``NumThreads`` to 1 below four links per thread (``project.c``) and reports the clamped value, so the
+    count a caller writes and logs is this one, derived from the exact role text SWMM will load.
+    """
+    return request if link_count(role_text) >= 4 * request else 1
+
+
 def _block_rows(block: str) -> list[str]:
     return [line for line in block.splitlines() if _tokens(line)]

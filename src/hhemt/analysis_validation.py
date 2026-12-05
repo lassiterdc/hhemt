@@ -523,16 +523,16 @@ _SWMM_THREADS_LINE = re.compile(r"^\s*Number of Threads\s*\.*\s*(\d+)\s*$", re.M
 
 
 def swmm_thread_issues(analysis: TRITONSWMM_analysis, *, df_status=None) -> list[dict]:
-    """Rows where the coupled SWMM ran with a thread count other than ``min(swmm_threads, omp_thread_count)``.
+    """Rows where the coupled SWMM ran with a thread count other than the one its writer logged.
 
-    Reads ``Number of Threads`` from each scenario's ``out_tritonswmm/swmm/hydraulics.rpt`` (DR-36). A scenario
-    with no report is not examined (it did not run the coupled model). A report with no such line is an INFO row
-    ``not measured`` and never a pass.
+    Reads ``Number of Threads`` from each scenario's ``out_tritonswmm/swmm/hydraulics.rpt`` (DR-36) and compares it
+    with the scenario's ``swmm_threads_written["hydraulics"]``: the EFFECTIVE count, which is what SWMM reports (the
+    request, clamped to 1 when that scenario's own model has fewer than four links per thread). A scenario with no
+    report is not examined (it did not run the coupled model). A report with no such line, or a scenario whose log
+    records no hydraulics count, is an INFO row ``not measured`` and never a pass.
     """
-    from hhemt.run_simulation import omp_thread_count
+    from hhemt.log import read_swmm_threads_written
 
-    cfg = analysis.cfg_analysis
-    expected = min(int(cfg.swmm_threads), omp_thread_count(cfg))
     frame = analysis.df_status if df_status is None else df_status
     if "scenario_directory" not in frame.columns:
         return []
@@ -541,9 +541,18 @@ def swmm_thread_issues(analysis: TRITONSWMM_analysis, *, df_status=None) -> list
         rpt = Path(str(scenario_dir)) / "out_tritonswmm" / "swmm" / "hydraulics.rpt"
         if not rpt.is_file():
             continue
+        expected = (read_swmm_threads_written(scenario_dir) or {}).get("hydraulics")
         match = _SWMM_THREADS_LINE.search(rpt.read_text(errors="replace"))
-        row = {"scenario_dir": str(scenario_dir), "resource": "SWMM threads", "expected": expected}
-        if match is None:
+        row = {
+            "scenario_dir": str(scenario_dir),
+            "resource": "SWMM threads",
+            "expected": "the thread count the writer logged" if expected is None else expected,
+        }
+        if expected is None:
+            issues.append(
+                {**row, "actual": "not measured: no hydraulics thread count in the scenario log", "severity": "info"}
+            )
+        elif match is None:
             issues.append({**row, "actual": "not measured: no Number of Threads line", "severity": "info"})
         elif int(match.group(1)) != expected:
             issues.append({**row, "actual": int(match.group(1))})

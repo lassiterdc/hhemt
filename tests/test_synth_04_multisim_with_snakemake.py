@@ -5,14 +5,20 @@ from pathlib import Path
 import pytest
 
 import tests.utils_for_testing as tst_ut
-from hhemt.consolidate_workflow import expected_swmm_threads
-from hhemt.run_simulation import omp_thread_count
+from hhemt.log import read_swmm_threads_written
+from hhemt.run_simulation import swmm_thread_request
+from hhemt.swmm_runnable import link_count
 from tests.fixtures.test_case_builder import _TEST_RUNS_ROOT_OVERRIDE_ENV, retrieve_synth_TRITON_SWMM_test_case
 from tests.utils_dry_run_plan import job_names_from_log, stats_total
 
 pytestmark = [
     pytest.mark.requires_snakemake_subprocess,
 ]
+
+
+def _effective_threads(request: int, role_text: str) -> int:
+    """The count SWMM uses: ``request`` threads, or 1 when the written model has fewer than four links per thread."""
+    return request if link_count(role_text) >= 4 * request else 1
 
 
 def test_snakemake_local_workflow_generation_and_write(synth_multi_sim_analysis):
@@ -351,13 +357,13 @@ def test_snakemake_workflow_end_to_end(synth_multi_sim_analysis):
 
     cfg = analysis.cfg_analysis
     assert (cfg.n_omp_threads or 1) >= 1, f"n_omp_threads must be >= 1, but got {cfg.n_omp_threads}"
-    # THREADS is the swmm_threads setting bounded by the run mode's OpenMP count (DR-36), the value
-    # analysis_validation.swmm_thread_issues computes, and not n_omp_threads itself. It is written into the
-    # hydraulics and full role models, which rewrite the row in place. The hydrology role routes by kinematic wave
-    # over one link, so the toolkit writes no thread count there: it keeps whatever row the base model carries, and
-    # that row is inert. The row is read as a value, never as a literal: a derived model keeps the base model's
-    # column spacing (swmm_runnable._set_option), which no literal here can name.
-    expected_threads = expected_swmm_threads(cfg.swmm_threads, omp_thread_count(cfg))
+    # THREADS is the role's request (swmm_threads for the coupled hydraulics model; swmm_standalone_threads, else the
+    # run mode's OpenMP count, for the standalone full model) clamped to 1 below four links per thread (DR-36), the
+    # value the scenario log records and the report shows. It is written into the hydraulics and full role models,
+    # which rewrite the row in place. The hydrology role routes by kinematic wave over one link, so the toolkit
+    # writes no thread count there: it keeps whatever row the base model carries, and that row is inert. The row is
+    # read as a value, never as a literal: a derived model keeps the base model's column spacing
+    # (swmm_runnable._set_option), which no literal here can name.
 
     for event_iloc in analysis.df_sims.index:
         proc = analysis._retrieve_sim_run_processing_object(event_iloc)
@@ -385,22 +391,27 @@ def test_snakemake_workflow_end_to_end(synth_multi_sim_analysis):
             "assert_analysis_workflow_completed_successfully passed above, so scenario "
             "preparation must have written it"
         )
-        full_rows = tst_ut.threads_rows(paths.swmm_full_inp.read_text())
-        assert full_rows == [str(expected_threads)], (
-            f"full.inp for event {event_iloc} should have exactly one THREADS row of {expected_threads}; "
-            f"got {full_rows}"
+        full_text = paths.swmm_full_inp.read_text()
+        full_rows = tst_ut.threads_rows(full_text)
+        expected_full = _effective_threads(swmm_thread_request(cfg, "full"), full_text)
+        assert full_rows == [str(expected_full)], (
+            f"full.inp for event {event_iloc} should have exactly one THREADS row of {expected_full}; got {full_rows}"
         )
+        assert (read_swmm_threads_written(paths.sim_folder) or {}).get("full") == expected_full
 
         if "tritonswmm" in enabled_models:
             assert paths.swmm_hydraulics_inp.exists(), (
                 f"hydraulics.inp missing for event {event_iloc} at {paths.swmm_hydraulics_inp}; "
                 "the coupled model is enabled on this fixture, so scenario preparation must have written it"
             )
-            hydraulics_rows = tst_ut.threads_rows(paths.swmm_hydraulics_inp.read_text())
-            assert hydraulics_rows == [str(expected_threads)], (
+            hydraulics_text = paths.swmm_hydraulics_inp.read_text()
+            hydraulics_rows = tst_ut.threads_rows(hydraulics_text)
+            expected_hydraulics = _effective_threads(swmm_thread_request(cfg, "hydraulics"), hydraulics_text)
+            assert hydraulics_rows == [str(expected_hydraulics)], (
                 f"hydraulics.inp for event {event_iloc} should have exactly one THREADS row of "
-                f"{expected_threads}; got {hydraulics_rows}"
+                f"{expected_hydraulics}; got {hydraulics_rows}"
             )
+            assert (read_swmm_threads_written(paths.sim_folder) or {}).get("hydraulics") == expected_hydraulics
 
     if "swmm" in enabled_models and "tritonswmm" in enabled_models:
         for event_iloc in analysis.df_sims.index:

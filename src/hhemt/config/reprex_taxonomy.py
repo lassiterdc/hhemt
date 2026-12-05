@@ -68,6 +68,7 @@ _FIELD_BUCKET: dict[str, Bucket] = {
     "n_mpi_procs": "hpc",
     "n_omp_threads": "hpc",
     "swmm_threads": "hpc",
+    "swmm_standalone_threads": "hpc",
     "n_gpus": "hpc",
     "n_nodes": "hpc",
     "multi_sim_run_method": "hpc",

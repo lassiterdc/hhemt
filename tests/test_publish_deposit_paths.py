@@ -1178,11 +1178,14 @@ def test_planning_copies_nothing(tmp_path):
 # (j) the staged-names table is total over the emit's writers
 # --------------------------------------------------------------------------------------
 
-#: Functions the totality pass does NOT count: the declared-input writer and its planner (the thing the
-#: table polices) and the two reads of the staged crate.
+#: Functions the totality pass does NOT count: the declared-input writer, its planner and the rewrite of the carried
+#: sweep sheet that follows it (the thing the table polices: it names files by the plan's ``rel``, and the one
+#: emit-owned name it also edits, ``sensitivity_analysis_definition.csv``, is a table row) and the two reads of the
+#: staged crate.
 _NOT_COUNTED = {
     "_copy_declared_inputs",
     "_plan_declared_inputs",
+    "_rewrite_carried_sheets",
     "_crate_license_finding",
     "_upgrade_crate_to_workflow_run_crate",
 }

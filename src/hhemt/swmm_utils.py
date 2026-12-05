@@ -1003,11 +1003,26 @@ def fixed_outfall_text(role_text: str, names: tuple[str, ...]) -> str:
     return _render(sections)
 
 
+def role_text_with_effective_threads(role_text: str, cfg_analysis, role: str) -> tuple[str, int]:
+    """``role_text`` with ``THREADS`` set to the EFFECTIVE count of ``role``, and that count.
+
+    The request is ``swmm_thread_request`` (``swmm_threads`` for the coupled hydraulics model,
+    ``swmm_standalone_threads`` or the run mode's OpenMP count for the standalone full model); the effective count is
+    the request clamped to 1 when the model has fewer than 4 links per thread, which is what SWMM reports.
+    """
+    from hhemt.run_simulation import swmm_thread_request
+    from hhemt.swmm_runnable import effective_threads
+
+    effective = effective_threads(role_text, swmm_thread_request(cfg_analysis, role))
+    return set_threads(role_text, effective), effective
+
+
 def write_swmm_role_model(scenario: "TRITONSWMM_scenario", role: str, destination: Path) -> None:
     """Write the ``role`` model of this scenario: the derived role with the scenario's forcing rewritten in.
 
-    The hydraulics and full roles take ``swmm_threads``; the hydrology role routes by kinematic wave over one link, so a
-    thread count there is inert and none is written.
+    The hydraulics and full roles take a thread count (``role_text_with_effective_threads``) and the scenario log
+    records the count written; the hydrology role routes by kinematic wave over one link, so a thread count there is
+    inert and none is written.
     """
     cfg_analysis = scenario._analysis.cfg_analysis
     text = rewrite_forcing(
@@ -1015,8 +1030,8 @@ def write_swmm_role_model(scenario: "TRITONSWMM_scenario", role: str, destinatio
         _swmm_fill_values(scenario, destination),
     )
     if role in ("hydraulics", "full"):
-        text = set_threads(text, cfg_analysis.swmm_threads)
-        scenario.log.swmm_threads_written.set({role: cfg_analysis.swmm_threads})
+        text, effective = role_text_with_effective_threads(text, cfg_analysis, role)
+        scenario.log.swmm_threads_written.set({role: effective})
     Path(destination).parent.mkdir(parents=True, exist_ok=True)
     with open(destination, "w", encoding="utf-8", newline="") as f:
         f.write(text)

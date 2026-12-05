@@ -27,7 +27,7 @@ The toolkit derives the models in the table from this file.
 
 | Model | Derivation |
 |---|---|
-| Standalone | The file, with `THREADS` set from `swmm_threads`. |
+| Standalone | The file, with `THREADS` set from `swmm_standalone_threads`, or from the OpenMP thread count of the run mode when that is unset. |
 | Hydraulics | The drainage network without the subcatchment side, with `THREADS` set from `swmm_threads`. TRITON reads this model for the coupled run. |
 | Hydrology | The subcatchment side without the network, routed with `KINWAVE`. SWMM runs this model first to produce runoff hydrographs. |
 
@@ -41,7 +41,7 @@ A section that a model keeps reaches SWMM as written. The toolkit changes only t
 
 No model that the toolkit writes holds a data row in `[TIMESERIES]`, because every series reads a file. The toolkit extracts each inline series of `SWMM_model` once into a directory of the system directory that is named for the digest of the model. Every derived model points at the extracted file. A series of `SWMM_model` that already reads a file keeps the file, and the toolkit writes the absolute path that SWMM resolves for the file. The toolkit never edits `SWMM_model`.
 
-`swmm_threads` sets the thread count of SWMM when SWMM routes the network by dynamic wave. The default is 1. SWMM never uses more threads than the OpenMP thread count of the run mode, and the check refuses a larger value. The hydrology model always runs on 1 thread.
+`swmm_threads` sets the thread count of the coupled SWMM (the hydraulics model). The default is 1. `swmm_standalone_threads` sets the thread count of the standalone SWMM; left unset, the standalone SWMM uses the OpenMP thread count of the run mode (`n_omp_threads` for `openmp`, `hybrid` and `gpu`, 1 otherwise). SWMM never uses more threads than the OpenMP thread count of the run mode, and the check refuses a larger explicit value. SWMM runs 1 thread when the model has fewer than 4 links per thread, and the toolkit writes and logs that effective count. The hydrology model always runs on 1 thread.
 
 ## 2. Map the subcatchment to rain gauges
 

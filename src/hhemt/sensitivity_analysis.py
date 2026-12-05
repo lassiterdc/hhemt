@@ -2957,14 +2957,13 @@ class TRITONSWMM_sensitivity_analysis:
     def _retrieve_df_setup(self) -> pd.DataFrame:
         import re as _re
 
+        from hhemt.bundle._sheet import read_sensitivity_sheet
+
         snstivity_definition = self.experiment.cfg_analysis.sensitivity_analysis
-        f_extension = snstivity_definition.name.lower().split(".")[-1]  # type: ignore
-        if f_extension == "csv":
-            df_setup = pd.read_csv(snstivity_definition)  # type: ignore
-        elif f_extension == "xlsx":
-            df_setup = pd.read_excel(snstivity_definition)
-        else:
-            raise ValueError("File extension not recognized for file defining sensitivity analysis.")
+        df_setup = read_sensitivity_sheet(
+            snstivity_definition,  # type: ignore[arg-type]
+            analysis_dir=self.experiment.analysis_paths.analysis_dir,
+        )
         retired = sorted(c for c in df_setup.columns if str(c).strip().lower() in _RETIRED_ID_COLUMNS)
         if retired:
             raise ConfigurationError(

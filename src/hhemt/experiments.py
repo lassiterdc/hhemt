@@ -1021,6 +1021,26 @@ class TRITON_SWMM_experiment:
                         if lacking:
                             unreadable_shapefiles.append(f"{name}: {v} (no {' or '.join(lacking)} beside it)")
 
+        # The sweep sheet's Path cells (bundle._sheet). The reconstituted analysis config names the carried sheet by an
+        # absolute path under the bundle root, and each cell of it resolves against that root, so a cell whose file the
+        # bundle does not carry is reported with its member and column and goes through the same deposit fetch.
+        from hhemt.bundle._sheet import iter_path_cells, read_sensitivity_sheet
+
+        analysis_data = yaml.safe_load(Path(analysis_config_path).read_text())
+        sheet = analysis_data.get("sensitivity_analysis")
+        if analysis_data.get("toggle_sensitivity_analysis") and sheet is not None and Path(sheet).is_file():
+            sheet_bundle_root = Path(system_config_path).parent
+            for member, column, text in iter_path_cells(read_sensitivity_sheet(sheet, bundle_root=sheet_bundle_root)):
+                label = f"{column} (member {member})"
+                if not Path(text).exists():
+                    missing.append((label, text))
+                    continue
+                from hhemt.bundle._emit import shapefile_missing_required_sidecars
+
+                lacking = shapefile_missing_required_sidecars(Path(text))
+                if lacking:
+                    unreadable_shapefiles.append(f"{label}: {text} (no {' or '.join(lacking)} beside it)")
+
         if unreadable_shapefiles:
             raise ProcessingError(
                 operation="doi_ingest_inputs",

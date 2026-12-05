@@ -751,19 +751,31 @@ class analysis_config(cfgBaseModel):
         1,
         description=(
             "Number of OpenMP threads for simulation execution. For TRITON and TRITON-SWMM models, "
-            "controls OpenMP threading in the executable. The SWMM thread count is the separate setting "
-            "swmm_threads."
+            "controls OpenMP threading in the executable. The SWMM thread counts are the separate settings "
+            "swmm_threads (coupled SWMM) and swmm_standalone_threads (standalone SWMM)."
         ),
     )
     swmm_threads: int = Field(
         1,
         ge=1,
         description=(
-            "Threads SWMM uses when SWMM routes the network by dynamic wave, in the coupled hydraulics model "
-            "and in the standalone SWMM model. The default is 1 thread, because more threads gave no "
-            "worthwhile speed-up on the Norfolk network. SWMM never uses more threads than the OpenMP thread "
-            "count of the run mode. SWMM runs a single thread when the model has fewer than 4 links per "
-            "thread. The hydrology model always runs on a single thread."
+            "Threads the COUPLED SWMM (the hydraulics model TRITON reads) uses when SWMM routes the network by "
+            "dynamic wave. The standalone SWMM model takes swmm_standalone_threads instead. The default is 1 "
+            "thread, because more threads gave no worthwhile speed-up on the Norfolk network. SWMM never uses "
+            "more threads than the OpenMP thread count of the run mode. SWMM runs a single thread when the "
+            "model has fewer than 4 links per thread. The hydrology model always runs on a single thread."
+        ),
+    )
+    swmm_standalone_threads: int | None = Field(
+        None,
+        ge=1,
+        description=(
+            "Threads the STANDALONE SWMM model uses when SWMM routes the network by dynamic wave. Left unset, "
+            "the standalone SWMM uses the OpenMP thread count of the run mode (n_omp_threads for openmp, hybrid "
+            "and gpu runs, 1 otherwise), so the pure SWMM runs of an ensemble use the cores the run mode "
+            "provides. An explicit value is bounded by that OpenMP count. SWMM runs a single thread when the "
+            "model has fewer than 4 links per thread; the value written to the model, and logged, is the one "
+            "SWMM will use. The coupled SWMM takes swmm_threads."
         ),
     )
     n_gpus: int | None = Field(0, description="Number of GPUs per simulation")

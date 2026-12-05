@@ -61,6 +61,17 @@ from hhemt.bundle._reprex_gate import (
     has_byte_order_mark,
     scan_binary_member,
 )
+from hhemt.bundle._sheet import (
+    CellKey,
+    carried_sheet_name,
+    iter_path_cells,
+    nonempty_cells,
+    read_sheet,
+    resolve_cell,
+    rewrite_sheet_file,
+    sheet_base_dir,
+    sheet_path_columns,
+)
 from hhemt.report_renderers._figure_emission import (
     harvest_metadata_only_sources,
     harvest_source_paths,
@@ -1797,15 +1808,64 @@ class _PlannedInput:
     is_dir: bool
 
 
+@dataclass(frozen=True)
+class _DeclaredPlan:
+    """What ``_plan_declared`` makes: the inputs to carry, the by-reference blocks and the sweep sheet's cell map."""
+
+    planned: list[_PlannedInput]
+    deposits: list[dict]
+    #: ``(column, cell text)`` of every Path cell of the sweep sheet -> the bundle-relative name its file is carried
+    #: under (for an excluded field, the ``relpath`` of its ``input_deposit`` block). A relative and an absolute
+    #: spelling of one file map to one name.
+    cells: dict[CellKey, str]
+    #: The bundle-relative name the sweep sheet itself is carried under; ``None`` when it is not carried.
+    sheet_rel: str | None
+
+
 def _plan_declared_inputs(
     analysis: TRITONSWMM_analysis,
     exclude_config: BundleExcludeConfig | None = None,
 ) -> tuple[list[_PlannedInput], list[dict]]:
+    """The ``(planned, deposits)`` part of ``_plan_declared``: every input to carry and every by-reference block.
+
+    What ``emit_bundle`` compares against the harvest plan, the rewritten config strings and the emit's own staged
+    names. Copies nothing.
+    """
+    plan = _plan_declared(analysis, exclude_config)
+    return plan.planned, plan.deposits
+
+
+def _refuse_system_config_yaml_cells(df) -> None:
+    """Refuse a sweep sheet with a non-empty ``system_config_yaml`` cell: the emit cannot carry what it names.
+
+    A per-member system YAML holds its own path fields, which the emit neither carries nor rewrites, so no such
+    sheet can be bundled.
+    """
+    from hhemt.exceptions import ConfigurationError
+
+    if "system_config_yaml" not in df.columns:
+        return
+    for member, text in nonempty_cells(df, "system_config_yaml"):
+        raise ConfigurationError(
+            field="sensitivity_analysis.system_config_yaml",
+            message=(
+                f"member {member}: the sweep sheet names a per-member system config ({text!r}); that file holds its "
+                "own path fields, which the bundle emit neither carries nor rewrites, so a sheet with a "
+                "system_config_yaml cell cannot be bundled."
+            ),
+            fix_hint="sweep the system fields in system.{field} columns instead of naming a system config file",
+        )
+
+
+def _plan_declared(
+    analysis: TRITONSWMM_analysis,
+    exclude_config: BundleExcludeConfig | None = None,
+) -> _DeclaredPlan:
     """PLAN every cfg-declared input -- copy nothing.
 
     Driven by the same ``_PATH_FIELD_POLICY`` table the rewrite consumes (one
     policy-driven path -- never a second source list, so ``test_all_path_fields_have_policy``'s
-    bidirectional guard already covers it). Returns ``(planned, deposits)``: ``planned`` is
+    bidirectional guard already covers it). Returns the plan: ``planned`` is
     each input that will be CARRIED, with its destination relative to the bundle root, and
     ``deposits`` is the ``input_deposit`` block of each EXCLUDED input.
 
@@ -1821,10 +1881,18 @@ def _plan_declared_inputs(
     rewrite uses, so the block's path is byte-identical to where the reconstituted cfg
     looks), ``sha256`` and ``accessed``; the operator supplies the rest.
 
+    The SWEEP SHEET. With ``toggle_sensitivity_analysis`` on, every non-empty cell of a ``system.{f}`` or
+    ``analysis.{f}`` column whose ``f`` is a top-level carried Path field (``sheet_path_columns``) is a declared
+    input too: its file is carried (or referenced) under ``sheet_inputs/{f}/{sha256[:16]}/{basename}``
+    (``carried_sheet_name``), and ``cells`` maps each cell to that name for the rewrite of the carried sheet
+    (``_rewrite_carried_sheets``). A relative cell resolves by ``sheet_base_dir``'s one rule.
+
     Raises:
         ConfigurationError: if an excluded input has no coordinate block, or resolves to a
             DIRECTORY (sha256 is undefined over a tree, so the by-reference record could not
-            be integrity-pinned). Both are fail-closed: the toolkit MUST NOT emit a bundle
+            be integrity-pinned); if a sweep-sheet cell names a missing file or a directory, or the sheet carries a
+            ``system_config_yaml`` cell; if an excluded field's sheet cells name two different files of one basename.
+            All are fail-closed: the toolkit MUST NOT emit a bundle
             that neither carries nor properly references a declared input -- that defect
             would surface only after a DOI had been minted.
     """
@@ -1836,6 +1904,68 @@ def _plan_declared_inputs(
     accessed = datetime.now(UTC).date().isoformat()
     planned: list[_PlannedInput] = []
     deposits: list[dict] = []
+    # (field, basename) -> (sha256, source, came from the sweep sheet): one coordinate block describes one file.
+    by_reference: dict[tuple[str, str], tuple[str, Path, bool]] = {}
+
+    def _carry(name: str, src: Path, rel: str, excluded: bool, *, from_sheet: bool) -> None:
+        if excluded:
+            ref = exclude_config.refs_for(name, src.name)
+            if ref is None:
+                raise ConfigurationError(
+                    field=f"bundle_exclude_config.exclusions.{name}",
+                    message=(
+                        f"'{name}' is excluded but carries no coordinates for "
+                        f"'{src.name}'. Every excluded input needs at least a "
+                        f"'citation'; add a 'contentUrl' too if a consumer can "
+                        f"download it directly. Without a block the bundle would "
+                        f"neither carry nor reference this input."
+                    ),
+                )
+            if src.is_dir():
+                raise ConfigurationError(
+                    field=f"bundle_exclude_config.exclusions.{name}",
+                    message=(
+                        f"excluded input {src} resolves to a DIRECTORY; sha256 is undefined "
+                        "over a tree, so the by-reference record cannot be "
+                        "integrity-pinned. Deposit the directory as a single archive "
+                        "and point the cfg field at that file, or carry it in-bundle."
+                    ),
+                )
+            digest = _sha256_file(src)
+            held_digest, held_src, held_from_sheet = by_reference.setdefault(
+                (name, src.name), (digest, src, from_sheet)
+            )
+            if held_digest != digest and (from_sheet or held_from_sheet):
+                raise ConfigurationError(
+                    field=f"bundle_exclude_config.exclusions.{name}",
+                    message=(
+                        f"'{name}' is excluded, and its inputs include two different files named '{src.name}' "
+                        f"({held_src} and {src}); one coordinate block cannot describe two files."
+                    ),
+                    fix_hint="rename one of the two files",
+                )
+            # BY REFERENCE a ``.shp`` is one file: the block pins the ``.shp`` and nothing else, so its
+            # sidecars are not carried and the consumer must supply them beside it. Behaviour kept; the
+            # ingest gate refuses a declared ``.shp`` that lacks its ``.shx`` or ``.dbf``.
+            block = {
+                "relpath": rel,
+                "sha256": digest,
+                "accessed": accessed,
+                "citation": ref.citation,
+            }
+            # contentUrl present/absent IS the fetchable bit -- omit the key entirely
+            # when absent rather than writing a null, so the manifest reads as a
+            # deliberate reference-only record.
+            for key in ("contentUrl", "url", "identifier"):
+                val = getattr(ref, key)
+                if val is not None:
+                    block[key] = val
+            deposits.append(block)
+            return
+
+        planned.append(_PlannedInput(src=src, rel=rel, is_dir=src.is_dir()))
+        for sidecar in shapefile_sidecars(src):
+            planned.append(_PlannedInput(src=sidecar, rel=str(Path(rel).with_suffix(sidecar.suffix)), is_dir=False))
 
     for cfg in (analysis._system.cfg_system, analysis.cfg_analysis):
         for name in enumerate_path_fields(type(cfg)):
@@ -1854,56 +1984,45 @@ def _plan_declared_inputs(
                 rel = _rewrite_absolute_to_relative(str(src), analysis_root=analysis_root, system_root=system_root)
                 if not isinstance(rel, str) or Path(rel).is_absolute():
                     continue  # unresolvable dest; leave for the ingest fail-closed gate
+                _carry(name, src, rel, excluded, from_sheet=False)
 
-                if excluded:
-                    ref = exclude_config.refs_for(name, src.name)
-                    if ref is None:
-                        raise ConfigurationError(
-                            field=f"bundle_exclude_config.exclusions.{name}",
-                            message=(
-                                f"'{name}' is excluded but carries no coordinates for "
-                                f"'{src.name}'. Every excluded input needs at least a "
-                                f"'citation'; add a 'contentUrl' too if a consumer can "
-                                f"download it directly. Without a block the bundle would "
-                                f"neither carry nor reference this input."
-                            ),
-                        )
-                    if src.is_dir():
-                        raise ConfigurationError(
-                            field=f"bundle_exclude_config.exclusions.{name}",
-                            message=(
-                                f"excluded input {src} resolves to a DIRECTORY; sha256 is undefined "
-                                "over a tree, so the by-reference record cannot be "
-                                "integrity-pinned. Deposit the directory as a single archive "
-                                "and point the cfg field at that file, or carry it in-bundle."
-                            ),
-                        )
-                    # BY REFERENCE a ``.shp`` is one file: the block pins the ``.shp`` and nothing else, so its
-                    # sidecars are not carried and the consumer must supply them beside it. Behaviour kept; the
-                    # ingest gate refuses a declared ``.shp`` that lacks its ``.shx`` or ``.dbf``.
-                    block = {
-                        "relpath": rel,
-                        "sha256": _sha256_file(src),
-                        "accessed": accessed,
-                        "citation": ref.citation,
-                    }
-                    # contentUrl present/absent IS the fetchable bit -- omit the key entirely
-                    # when absent rather than writing a null, so the manifest reads as a
-                    # deliberate reference-only record.
-                    for key in ("contentUrl", "url", "identifier"):
-                        val = getattr(ref, key)
-                        if val is not None:
-                            block[key] = val
-                    deposits.append(block)
-                    continue
-
-                planned.append(_PlannedInput(src=src, rel=rel, is_dir=src.is_dir()))
-                for sidecar in shapefile_sidecars(src):
-                    planned.append(
-                        _PlannedInput(src=sidecar, rel=str(Path(rel).with_suffix(sidecar.suffix)), is_dir=False)
-                    )
-
-    return planned, deposits
+    cells: dict[CellKey, str] = {}
+    sheet_rel: str | None = None
+    sheet_value = (
+        analysis.cfg_analysis.sensitivity_analysis if analysis.cfg_analysis.toggle_sensitivity_analysis else None
+    )
+    sheet_src = _declared_preimage(sheet_value, analysis_root) if sheet_value is not None else None
+    if sheet_src is not None and sheet_src.is_file():
+        if not (exclude_config is not None and exclude_config.excludes("sensitivity_analysis")):
+            carried = _rewrite_absolute_to_relative(
+                str(sheet_src), analysis_root=analysis_root, system_root=system_root
+            )
+            sheet_rel = carried if isinstance(carried, str) and not Path(carried).is_absolute() else None
+        df = read_sheet(sheet_src)
+        _refuse_system_config_yaml_cells(df)
+        base = sheet_base_dir(sheet_src, analysis_dir=analysis_root)
+        columns = sheet_path_columns()
+        known: set[str] = set()
+        for member, column, text in iter_path_cells(df):
+            field = columns[column][1]
+            src = Path(resolve_cell(text, base)).resolve()
+            if not src.exists() or src.is_dir():
+                raise ConfigurationError(
+                    field="sensitivity_analysis.path_cell",
+                    message=(
+                        f"member {member}, column {column}: the cell {text!r} names "
+                        + (f"a directory ({src})" if src.exists() else f"a file that does not exist ({src})")
+                        + ", so the bundle cannot carry it."
+                    ),
+                    fix_hint="correct the cell so it names an existing file",
+                )
+            rel = carried_sheet_name(field, src)
+            cells[(column, text)] = rel
+            cells[(column, str(src))] = rel
+            if rel not in known:
+                known.add(rel)
+                _carry(field, src, rel, exclude_config is not None and exclude_config.excludes(field), from_sheet=True)
+    return _DeclaredPlan(planned, deposits, cells, sheet_rel)
 
 
 def _copy_declared_inputs(
@@ -1915,7 +2034,8 @@ def _copy_declared_inputs(
     at exactly the location ``_rewrite_paths_to_relative`` writes into the cfg, so a
     reconstituted config resolves every declared input on disk.
 
-    Executes the plan ``_plan_declared_inputs`` makes. Overlaps with ``_harvest_sources``
+    Executes the plan ``_plan_declared`` makes, then rewrites the carried sweep sheet
+    (``_rewrite_carried_sheets``). Overlaps with ``_harvest_sources``
     (a renderer-declared input that is also a cfg field) resolve to this staged copy at the
     archive (``_emit_bundle_zip``: staging wins an archive-name collision); ``emit_bundle``
     has already refused the case where the two are DIFFERENT files. A declared-but-absent
@@ -1924,8 +2044,8 @@ def _copy_declared_inputs(
     Returns:
         The ``input_deposit`` blocks for the excluded inputs (empty when nothing is excluded).
     """
-    planned, deposits = _plan_declared_inputs(analysis, exclude_config)
-    for item in planned:
+    plan = _plan_declared(analysis, exclude_config)
+    for item in plan.planned:
         dest = staging / item.rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         if item.is_dir:
@@ -1937,8 +2057,29 @@ def _copy_declared_inputs(
             shutil.copytree(item.src, dest, dirs_exist_ok=True, copy_function=shutil.copyfile)
         else:
             shutil.copyfile(item.src, dest)
+    _rewrite_carried_sheets(plan, staging)
+    return plan.deposits
 
-    return deposits
+
+def _rewrite_carried_sheets(plan: _DeclaredPlan, staging: Path) -> None:
+    """Rewrite the Path cells of the carried sweep sheet and of its definition CSV to their bundle-relative names.
+
+    Two files, when they exist: the carried ``sensitivity_analysis`` file (a declared input, copied byte for byte
+    above) and ``sensitivity_analysis_definition.csv`` (an emit-owned name, copied by ``_copy_supporting_files``); a
+    file that is both is rewritten once. The archive then holds no producer path in either, and a consumer resolves
+    each cell against the unpacked bundle. The rewrite preserves the text (``bundle._sheet``): only the mapped cells
+    change. With no mapped cell the sheet stays as it was copied.
+    """
+    if not plan.cells:
+        return
+    targets = [staging / "sensitivity_analysis_definition.csv"]
+    if plan.sheet_rel is not None:
+        targets.append(staging / plan.sheet_rel)
+    done: set[Path] = set()
+    for target in targets:
+        if target.is_file() and target.resolve() not in done:
+            done.add(target.resolve())
+            rewrite_sheet_file(target, plan.cells)
 
 
 #: Bundle-root filenames for the minimal runnable set (the reprex carriage).

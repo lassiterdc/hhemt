@@ -57,7 +57,7 @@ _PRODUCT_FIELDS = {
         system.subcatchment_raingage_mapping system.subcatchment_raingage_mapping_gage_id_colname
         system.toggle_use_swmm_for_hydrology
     """,
-    "role-text": "system.SWMM_model analysis.swmm_threads",
+    "role-text": "system.SWMM_model analysis.swmm_threads analysis.swmm_standalone_threads",
     "launch": """
         analysis.run_mode analysis.n_mpi_procs analysis.n_omp_threads analysis.n_gpus analysis.n_nodes
         analysis.multi_sim_run_method analysis.hpc_total_nodes analysis.hpc_total_job_duration_min
@@ -202,8 +202,7 @@ def _reads(product: str, descriptor) -> bool:
 
 def role_digests(cfg_system, cfg_analysis, descriptor) -> tuple:
     """The actual role texts, with a conservative processed-DEM key (DR-13 conjunct 2)."""
-    from hhemt.swmm_runnable import set_threads
-    from hhemt.swmm_utils import swmm_role_text
+    from hhemt.swmm_utils import role_text_with_effective_threads, swmm_role_text
 
     roles = set(descriptor.translated_swmm_sections)
     if descriptor.accepts_input(ScenarioInput.SURFACE_PRODUCTS) and cfg_system.toggle_use_swmm_for_hydrology:
@@ -220,7 +219,7 @@ def role_digests(cfg_system, cfg_analysis, descriptor) -> tuple:
         )
         text = swmm_role_text(cfg_system, role, role_cfg, externalize=False)
         if role in ("hydraulics", "full"):
-            text = set_threads(text, cfg_analysis.swmm_threads)
+            text, _ = role_text_with_effective_threads(text, cfg_analysis, role)
         dem_key = (
             tuple((name, _dump(cfg_system).get(name.split(".", 1)[1])) for name in DEM_FIELDS) if processed else ()
         )
@@ -238,7 +237,12 @@ def build_class_table(members: dict, cfg_analysis) -> ClassTable:
         for member_id, member in members.items():
             member_id = str(member_id)
             cfg = member.cfg_analysis
-            missing = required_parallel_forms(cfg) - descriptor.launch_capabilities.parallel_forms
+            capabilities = descriptor.launch_capabilities
+            # A serial-only adapter is run-mode-blind (the launch path never srun-wraps it), so it is planned for every
+            # run mode; any other adapter is skipped when it lacks a form the run mode asks for.
+            missing = (
+                frozenset() if capabilities.serial_only else required_parallel_forms(cfg) - capabilities.parallel_forms
+            )
             if missing:
                 pairs.append(
                     ClassPair(

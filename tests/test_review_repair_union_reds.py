@@ -25,8 +25,10 @@ matplotlib.use("Agg")
 
 import swmmio  # noqa: E402
 
+from hhemt import swmm_utils  # noqa: E402
 from hhemt.config.report import SystemMapConfig  # noqa: E402
 from hhemt.consolidate_workflow import validate_resource_usage  # noqa: E402
+from hhemt.log import TRITONSWMM_scenario_log  # noqa: E402
 from hhemt.report_renderers._provenance import ProvenanceLog  # noqa: E402
 from hhemt.report_renderers._swmm_gis_layers import export_swmm_gis_layers  # noqa: E402
 from hhemt.report_renderers.system_overview import (  # noqa: E402
@@ -187,28 +189,44 @@ def _swmm_status_row(*, run_mode, n_omp_threads, actual):
 
 
 @pytest.mark.parametrize("run_mode", ["serial", "mpi", "openmp", "hybrid", "gpu"])
-def test_a_swmm_rows_expected_threads_equals_the_one_the_coupled_check_computes_for_every_valid_config(run_mode):
-    """Property: for every V24-valid config, the SWMM-row expectation equals ``min(swmm_threads, omp_thread_count)``.
+def test_a_swmm_rows_expected_threads_equals_the_count_its_writer_wrote_for_every_valid_config(
+    run_mode, tmp_path, monkeypatch
+):
+    """Property: for every V24-valid config, the SWMM-row expectation equals the ``THREADS`` the writer wrote.
 
-    Class: ``(run_mode, n_omp_threads, swmm_threads)`` with ``swmm_threads <= omp_thread_count(cfg)`` (what
-    ``validation._validate_swmm_threads`` admits), the row built as ``analysis.df_status`` builds a SWMM row (run
-    mode ``serial`` at one OpenMP thread and ``openmp`` above it, never the table's own). Why required: the two
-    instruments (``consolidate_workflow.validate_resource_usage`` and ``analysis_validation.swmm_thread_issues``)
-    must not disagree about one run. Killed by: reverting the SWMM-row expectation to the OpenMP count (the original
-    red: ``n_omp_threads`` 3 with ``swmm_threads`` 1 expects 3). A second correct implementation, and a measured
-    fact about the repair: ``expected_swmm_threads`` returning ``swmm_threads`` alone with no ``min`` bound passes
-    this grid, because V24 already refuses ``swmm_threads`` above the bound, so the bound is redundant on every valid
-    config and matters only on one V24 refuses.
+    Class: ``(run_mode, n_omp_threads, swmm_standalone_threads)`` with an explicit count ``<= omp_thread_count(cfg)``
+    (what ``validation._validate_swmm_threads`` admits) or unset, the role written by ``write_swmm_role_model`` into a
+    real scenario log and the row built as ``analysis.df_status`` builds a SWMM row. Why required: the writer, the
+    scenario log and ``consolidate_workflow.validate_resource_usage`` must not disagree about one run. Killed by:
+    reverting the SWMM-row expectation to the OpenMP count (the original red: ``n_omp_threads`` 3 with a count of 1
+    expects 3), or to ``swmm_threads`` (the coupled count) for the standalone row.
     """
+    monkeypatch.setattr(swmm_utils, "swmm_role_text", lambda *a, **k: runnable_source_text())
+    monkeypatch.setattr(swmm_utils, "_swmm_fill_values", lambda scenario, destination: {})
+    monkeypatch.setattr(swmm_utils, "rewrite_forcing", lambda text, fill: text)
     checked = 0
-    for n_omp, swmm_threads in itertools.product([1, 2, 3], [1, 2, 3]):
-        cfg = SimpleNamespace(run_mode=run_mode, n_omp_threads=n_omp, swmm_threads=swmm_threads)
-        if swmm_threads > omp_thread_count(cfg):
+    for n_omp, standalone in itertools.product([1, 2, 3], [None, 1, 2, 3]):
+        cfg = SimpleNamespace(
+            run_mode=run_mode, n_omp_threads=n_omp, swmm_threads=1, swmm_standalone_threads=standalone
+        )
+        if standalone is not None and standalone > omp_thread_count(cfg):
             continue  # refused at configuration time (V24), so no run of it exists
-        row = _swmm_status_row(run_mode="serial" if n_omp == 1 else "openmp", n_omp_threads=n_omp, actual=99)
-        analysis = SimpleNamespace(cfg_analysis=cfg)
-        _, issues = validate_resource_usage(analysis, df_status=pd.DataFrame([row]))
+        scenario_dir = tmp_path / f"{n_omp}_{standalone}"
+        scenario_dir.mkdir()
+        scenario = SimpleNamespace(
+            _analysis=SimpleNamespace(cfg_analysis=cfg),
+            _system=SimpleNamespace(cfg_system=object()),
+            log=TRITONSWMM_scenario_log(logfile=scenario_dir / "scenario_prep_log.json"),
+        )
+        destination = scenario_dir / "full.inp"
+        swmm_utils.write_swmm_role_model(scenario, "full", destination)
+        (written,) = _THREADS_ROW.findall(destination.read_text())
+        row = {
+            **_swmm_status_row(run_mode="serial" if n_omp == 1 else "openmp", n_omp_threads=n_omp, actual=99),
+            "scenario_directory": str(scenario_dir),
+        }
+        _, issues = validate_resource_usage(SimpleNamespace(cfg_analysis=cfg), df_status=pd.DataFrame([row]))
         expected = [i["expected"] for i in issues if i["resource"] == "OMP threads"]
-        assert expected == [min(swmm_threads, omp_thread_count(cfg))], (run_mode, n_omp, swmm_threads, expected)
+        assert expected == [int(written)], (run_mode, n_omp, standalone, expected, written)
         checked += 1
     assert checked >= 1  # the grid is not empty for any mode

@@ -780,6 +780,20 @@ class TRITONSWMM_scenario_log(TRITONSWMM_log):
     )(lambda self, v: v.get() if v is not None else None)
 
 
+def read_swmm_threads_written(scenario_directory: Path | str) -> dict[str, int] | None:
+    """The SWMM thread count written into each role model of the scenario in ``scenario_directory``, by role.
+
+    Read from the scenario's own preparation log (``scenario_prep_log.json``). ``None`` when the scenario has no log
+    or its log records no thread count (an older scenario, or one prepared before the roles were written): the
+    caller reports that as not measured and never as a pass.
+    """
+    path = Path(scenario_directory) / "scenario_prep_log.json"
+    if not path.is_file():
+        return None
+    written = TRITONSWMM_scenario_log.from_json(path).swmm_threads_written.get()
+    return dict(written) if written else None
+
+
 class TRITONSWMM_model_log(TRITONSWMM_log):
     """
     Processing log for a single model type (triton, tritonswmm, or swmm).

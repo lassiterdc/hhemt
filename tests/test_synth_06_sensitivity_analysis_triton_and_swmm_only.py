@@ -33,9 +33,10 @@ def test_sensitivity_analysis_swmm_only_execution(synth_sensitivity_swmm_only):
     tst_ut.assert_analysis_workflow_completed_successfully(analysis)
 
     # The resource check is part of the assertion above; this names its OpenMP-thread arm over the SWMM rows. A SWMM
-    # row measures `swmm_threads` bounded by the member's OpenMP count (default 1), never the OpenMP count itself, so
-    # a member of n_omp_threads 3 or 2 reports one thread. The rows are required to exist and to have been measured,
-    # because an empty population would pass the mismatch assertion without examining anything.
+    # row measures the standalone count its writer logged for that member (`swmm_standalone_threads`, else the
+    # member's OpenMP count, clamped to 1 below four links per thread), so a member of n_omp_threads 3 or 2 reports
+    # that count and a member whose run mode allows one OpenMP thread reports one. The rows are required to exist and
+    # to have been measured, because an empty population would pass the mismatch assertion without examining anything.
     df_status = analysis.df_status
     swmm_rows = df_status[df_status["model_type"] == "swmm"]
     assert len(swmm_rows) > 0, "no SWMM rows in the sensitivity df_status"

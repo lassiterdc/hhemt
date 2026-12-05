@@ -403,51 +403,55 @@ def _validate_observation_points_file(cfg: system_config, result: ValidationResu
 
 
 def _validate_swmm_threads(cfg_system: system_config, cfg_analysis: analysis_config, result: ValidationResult):
-    """V24 and V25: ``swmm_threads`` fits the run mode's OpenMP count and the base model's link count.
+    """V24 and V25: an explicit SWMM thread count fits the run mode's OpenMP count and the base model's link count.
 
-    V24 refuses ``swmm_threads`` above ``omp_thread_count(cfg_analysis)``, because SWMM never runs more threads
-    than the OpenMP count the run mode sets. V25 refuses ``swmm_threads`` above 1 when the base model's links
-    are fewer than ``4 * swmm_threads``, because SWMM falls back to one thread below four links per thread
-    (``project.c``). With the default of 1 neither fires.
+    Applies to ``swmm_threads`` (the coupled SWMM) and to an EXPLICIT ``swmm_standalone_threads`` (the standalone
+    SWMM; unset means the run mode's OpenMP count, which neither rule can refuse). V24 refuses a count above
+    ``omp_thread_count(cfg_analysis)``, because SWMM never runs more threads than the OpenMP count the run mode sets.
+    V25 refuses a count above 1 when the base model's links are fewer than ``4 * count``, because SWMM falls back to
+    one thread below four links per thread (``project.c``). With the default of 1 neither fires.
     """
     from hhemt.run_simulation import omp_thread_count
 
-    threads = cfg_analysis.swmm_threads
-    if threads <= 1:
-        return
     available = omp_thread_count(cfg_analysis)
-    if threads > available:
-        result.add_error(
-            field="analysis.swmm_threads",
-            message=(
-                f"swmm_threads={threads} exceeds the {available} OpenMP thread(s) run_mode={cfg_analysis.run_mode!r} "
-                "gives a run, and SWMM never uses more threads than that"
-            ),
-            current_value=threads,
-            fix_hint=(
-                f"Lower swmm_threads to at most {available}, or use run_mode openmp, hybrid or gpu with "
-                f"n_omp_threads >= {threads}"
-            ),
-            config_line=f"swmm_threads: {available}",
-        )
-    swmm_model = getattr(cfg_system, "SWMM_model", None)
-    if swmm_model is None or not Path(swmm_model).exists():
-        return
-    from hhemt.swmm_runnable import link_count
-    from hhemt.swmm_utils import _read_model_text
+    n_links: int | None = None
+    for knob in ("swmm_threads", "swmm_standalone_threads"):
+        threads = getattr(cfg_analysis, knob)
+        if threads is None or threads <= 1:
+            continue
+        if threads > available:
+            result.add_error(
+                field=f"analysis.{knob}",
+                message=(
+                    f"{knob}={threads} exceeds the {available} OpenMP thread(s) run_mode={cfg_analysis.run_mode!r} "
+                    "gives a run, and SWMM never uses more threads than that"
+                ),
+                current_value=threads,
+                fix_hint=(
+                    f"Lower {knob} to at most {available}, or use run_mode openmp, hybrid or gpu with "
+                    f"n_omp_threads >= {threads}"
+                ),
+                config_line=f"{knob}: {available}",
+            )
+        swmm_model = getattr(cfg_system, "SWMM_model", None)
+        if swmm_model is None or not Path(swmm_model).exists():
+            continue
+        if n_links is None:
+            from hhemt.swmm_runnable import link_count
+            from hhemt.swmm_utils import _read_model_text
 
-    n_links = link_count(_read_model_text(Path(swmm_model)))
-    if n_links < 4 * threads:
-        result.add_error(
-            field="analysis.swmm_threads",
-            message=(
-                f"swmm_threads={threads} needs at least {4 * threads} links in SWMM_model and it has {n_links}; "
-                "SWMM runs one thread when a model has fewer than four links per thread"
-            ),
-            current_value=threads,
-            fix_hint="Set swmm_threads to 1, or to at most the model's link count divided by 4",
-            config_line="swmm_threads: 1",
-        )
+            n_links = link_count(_read_model_text(Path(swmm_model)))
+        if n_links < 4 * threads:
+            result.add_error(
+                field=f"analysis.{knob}",
+                message=(
+                    f"{knob}={threads} needs at least {4 * threads} links in SWMM_model and it has {n_links}; "
+                    "SWMM runs one thread when a model has fewer than four links per thread"
+                ),
+                current_value=threads,
+                fix_hint=f"Set {knob} to 1, or to at most the model's link count divided by 4",
+                config_line=f"{knob}: 1",
+            )
 
 
 def _validate_observation_interval(cfg_system: system_config, cfg_analysis: analysis_config, result: ValidationResult):
@@ -685,7 +689,7 @@ def _validate_sensitivity_rows_keep_the_list(cfg_analysis: analysis_config, resu
     if not sensitivity_path.is_file():
         return
     try:
-        df = _read_sensitivity_file(sensitivity_path)
+        df = _read_sensitivity_file(sensitivity_path, getattr(cfg_analysis, "analysis_dir", None))
     except Exception:  # noqa: BLE001 -- an unparseable file is reported by its own check
         return
     listed = list(enabled_keys(cfg_analysis))
@@ -985,21 +989,18 @@ def _validate_toggle_dependencies_analysis(cfg: analysis_config, result: Validat
             )
 
 
-def _read_sensitivity_file(path: Path):
+def _read_sensitivity_file(path: Path, analysis_dir: Path | None = None):
     """Read the sensitivity file the way production does, so preflight and build accept the same files.
 
-    Production (`TRITONSWMM_sensitivity_analysis._retrieve_df_setup`) reads `.csv` and `.xlsx` by the
-    lower-cased extension and raises `ValueError` for any other, so a `.txt` file holding CSV text
-    must fail here too rather than at workflow build.
+    Production (`TRITONSWMM_sensitivity_analysis._retrieve_df_setup`) calls the same reader, ``bundle._sheet``'s
+    ``read_sensitivity_sheet``: `.csv` and `.xlsx` by the lower-cased extension, `ValueError` for any other (so a
+    `.txt` file holding CSV text must fail here too rather than at workflow build), and every relative Path cell
+    resolved against the sheet's base directory (the bundle root when the sheet is in a bundle, else
+    ``analysis_dir``), never against the process working directory.
     """
-    import pandas as pd
+    from hhemt.bundle._sheet import read_sensitivity_sheet
 
-    extension = path.name.lower().split(".")[-1]
-    if extension == "csv":
-        return pd.read_csv(path)
-    if extension == "xlsx":
-        return pd.read_excel(path)
-    raise ValueError("File extension not recognized for file defining sensitivity analysis.")
+    return read_sensitivity_sheet(path, analysis_dir=analysis_dir)
 
 
 def _validate_sensitivity_file_readable(cfg_analysis: analysis_config, result: ValidationResult):
@@ -1022,7 +1023,7 @@ def _validate_sensitivity_file_readable(cfg_analysis: analysis_config, result: V
     if not sensitivity_csv.is_file():
         return
     try:
-        _read_sensitivity_file(sensitivity_csv)
+        _read_sensitivity_file(sensitivity_csv, getattr(cfg_analysis, "analysis_dir", None))
     except Exception as exc:
         result.add_error(
             field="analysis.sensitivity_analysis",
@@ -1281,7 +1282,7 @@ def _validate_per_member_system_configs(
         # The sensitivity setup may be .csv or .xlsx; both branches in
         # downstream code use pandas. Read header-only to detect the column,
         # then full payload only when the column is present.
-        df = _read_sensitivity_file(sensitivity_csv)
+        df = _read_sensitivity_file(sensitivity_csv, getattr(cfg_analysis, "analysis_dir", None))
     except Exception:
         return
 
@@ -1479,7 +1480,7 @@ def _validate_per_row_partition_requires_batch_job(
     if not sensitivity_csv.is_file():
         return
     try:
-        df = _read_sensitivity_file(sensitivity_csv)
+        df = _read_sensitivity_file(sensitivity_csv, getattr(cfg_analysis, "analysis_dir", None))
     except Exception:
         return
 
@@ -2542,7 +2543,7 @@ def _validate_per_member_row_caps(
     import pandas as pd
 
     try:
-        df = _read_sensitivity_file(sensitivity_csv)
+        df = _read_sensitivity_file(sensitivity_csv, getattr(cfg_analysis, "analysis_dir", None))
     except Exception:
         return
 
@@ -3646,14 +3647,17 @@ def _print_sensitivity_plan(cfg_system, cfg_analysis):
     import pandas as pd
 
     from hhemt.sensitivity_analysis import (
+        _is_analysis_overlay_column,
+        _is_hpc_overlay_column,
         _is_system_overlay_column,
         _member_analysis_overlay_cells,
         _strip_system_prefix,
     )
     from hhemt.sensitivity_classes import build_class_table
 
-    df = _read_sensitivity_file(cfg_analysis.sensitivity_analysis)
+    df = _read_sensitivity_file(cfg_analysis.sensitivity_analysis, getattr(cfg_analysis, "analysis_dir", None))
     df = df.set_index("member_id")
+    overlay_columns = [c for c in df.columns if _is_hpc_overlay_column(c) or _is_analysis_overlay_column(c)]
     yaml_systems = _load_yaml_row_system_configs(df)
     members = {}
     event_counts = {}
@@ -3668,7 +3672,7 @@ def _print_sensitivity_plan(cfg_system, cfg_analysis):
         analysis = type(cfg_analysis).model_validate(
             {
                 **cfg_analysis.model_dump(),
-                **_member_analysis_overlay_cells(row),
+                **_member_analysis_overlay_cells(row[overlay_columns]),
             }
         )
         members[str(mid)] = SimpleNamespace(cfg_analysis=analysis, _system=SimpleNamespace(cfg_system=system))

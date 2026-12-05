@@ -51,6 +51,9 @@ def _scenario(tmp_path: Path, *, rain=None, storm=None, scen_paths=None, env="na
         water_level_boundary_series_source=None,
         dem_rim_resolution=None,
         swmm_threads=1,
+        swmm_standalone_threads=None,
+        run_mode="serial",
+        n_omp_threads=1,
         TRITON_reporting_timestep_s=60,
         execution_environment=env,
     )
