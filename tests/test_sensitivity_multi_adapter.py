@@ -178,3 +178,47 @@ def test_two_key_workflow_emits_only_heads_with_keyed_rules(synth_sensitivity_an
         prefix = f"rule simulation_{pair.adapter_key}_member_{member_rule}_evt_"
         assert (prefix in content) == (pair.status == "head")
     assert "Sensitivity analysis does not support multi-model" not in content
+
+
+_FOUR = ["triton", "tritonswmm", "swmm", "tritonloose"]
+
+
+def _role(member, role):
+    from hhemt.swmm_utils import swmm_role_text
+
+    return swmm_role_text(member._system.cfg_system, role, member.cfg_analysis, externalize=False)
+
+
+def _loose(tmp_path, model_a, model_b, **overrides):
+    a = _member(tmp_path, "first", model_a, adapter_keys=_FOUR, **overrides)
+    b = _member(tmp_path, "second", model_b, adapter_keys=_FOUR, **overrides)
+    return a, b
+
+
+def test_tritonloose_class_follows_the_full_role_not_the_hydrology_role(tmp_path):
+    model = _model(tmp_path, 1, links=8)
+    # outfall conversion alone: the hydrology role differs, the full role never converts
+    a, b = _loose(tmp_path, model, model)
+    b._system.cfg_system.swmm_outfalls_to_couple = ["O1"]
+    assert _role(a, "hydrology") != _role(b, "hydrology") and _role(a, "full") == _role(
+        b, "full"
+    )  # control: the old input
+    table = build_class_table({"first": a, "second": b}, a.cfg_analysis)
+    assert table.pair("second", "tritonloose").head == "first"
+    assert table.pair("second", "triton").status == "head"
+    # an XSECTIONS-only difference: the hydrology role agrees, the full role differs;
+    # the toggle does not gate the loose model
+    for toggle in (True, False):
+        a, b = _loose(tmp_path, _model(tmp_path, 1), _model(tmp_path, 2))
+        for m in (a, b):
+            m._system.cfg_system.toggle_use_swmm_for_hydrology = toggle
+        assert _role(a, "hydrology") == _role(b, "hydrology") and _role(a, "full") != _role(b, "full")  # control
+        table = build_class_table({"first": a, "second": b}, a.cfg_analysis)
+        assert table.pair("second", "tritonloose").status == "head"
+        assert table.pair("second", "swmm").status == "head"
+    # a pinned versus an inherited standalone thread count changes only the full role's THREADS line
+    a, b = _loose(tmp_path, model, model, run_mode="openmp", n_omp_threads=2)
+    a.cfg_analysis = a.cfg_analysis.model_copy(update={"swmm_standalone_threads": 1})
+    assert _role(a, "hydrology") == _role(b, "hydrology")
+    table = build_class_table({"first": a, "second": b}, a.cfg_analysis)
+    assert table.pair("second", "tritonloose").status == "head"

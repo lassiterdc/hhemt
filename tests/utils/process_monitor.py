@@ -49,34 +49,40 @@ class ProcessMonitor:
         self._stop_event = Event()
         self._monitor_thread: Thread | None = None
 
-    def _count_processes(self) -> int:
-        """Count the descendants (recursive children) of this process that match the filter.
+    #: The ``(pid, name, cmdline[:200])`` of every counted descendant at the sampled maximum (a diagnostic).
+    peak_processes: list[tuple[int, str, str]] = []
+
+    def _snapshot_processes(self) -> list[tuple[int, str, str]]:
+        """The descendants (recursive children) of this process that match the filter, as ``(pid, name, cmdline)``.
 
         Other processes of the same user on the node, and the test process itself, are never counted.
         """
-        count = 0
+        found = []
 
         for proc in psutil.Process(os.getpid()).children(recursive=True):
             try:
+                name = proc.name()
                 # Apply name filter if specified
-                if self.process_name_filter and self.process_name_filter not in proc.name():
+                if self.process_name_filter and self.process_name_filter not in name:
                     continue
 
-                count += 1
+                found.append((proc.pid, name, " ".join(proc.cmdline())[:200]))
             except (psutil.NoSuchProcess, psutil.AccessDenied):
                 pass
 
-        return count
+        return found
 
     def _monitor_loop(self):
         """Background thread that samples process counts."""
         while not self._stop_event.is_set():
-            count = self._count_processes()
+            snapshot = self._snapshot_processes()
+            count = len(snapshot)
             self.process_counts.append(count)
             self.timestamps.append(time.time())
 
             if count > self.max_processes:
                 self.max_processes = count
+                self.peak_processes = snapshot
 
             time.sleep(self.sample_interval)
 
@@ -88,10 +94,13 @@ class ProcessMonitor:
         return self
 
     def __exit__(self, _exc_type, _exc_val, _exc_tb):
-        """Stop monitoring."""
+        """Stop monitoring; when the maximum exceeded the budget, print the tree seen at that maximum."""
         self._stop_event.set()
         if self._monitor_thread:
             self._monitor_thread.join(timeout=1.0)
+        if self.max_processes > self.max_expected:
+            for pid, name, cmdline in self.peak_processes:
+                print(f"[ProcessMonitor peak] pid={pid} name={name} cmdline={cmdline}", flush=True)
 
     def assert_no_explosion(self, margin: float = 1.5):
         """
@@ -116,6 +125,7 @@ class ProcessMonitor:
             "avg_processes": sum(self.process_counts) / len(self.process_counts) if self.process_counts else 0,
             "samples": len(self.process_counts),
             "explosion_detected": self.max_processes > self.max_expected * 1.5,
+            "peak_processes": self.peak_processes,
         }
 
 

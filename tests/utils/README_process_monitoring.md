@@ -21,6 +21,9 @@ monitor.assert_no_explosion(margin=2.0)  # Allows 2x expected
 report = monitor.get_report()
 print(f"Max processes: {report['max_processes']}")
 print(f"Average: {report['avg_processes']:.1f}")
+# report keys: max_processes, max_expected, avg_processes, samples, explosion_detected, peak_processes
+# (peak_processes: (pid, name, cmdline[:200]) of every counted descendant at the maximum; when the maximum exceeds
+# max_expected the monitor also prints one '[ProcessMonitor peak]' line per process on exit)
 ```
 
 ### Detailed Runner Concurrency Tracking

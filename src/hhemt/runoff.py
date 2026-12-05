@@ -329,6 +329,13 @@ def check_flooding_closure(
 _SOURCES = {"hydrology": SWMMHydrologyRunoff, "flooding": SWMMFloodingRunoff}
 
 
+def runoff_source_name(key: str) -> str:
+    """The runoff source adapter ``key`` names: ``RUNOFF_SOURCE`` of its module, ``hydrology`` when it declares none."""
+    from hhemt.adapters import registry
+
+    return getattr(sys.modules[type(registry.get(key)).__module__], "RUNOFF_SOURCE", "hydrology")
+
+
 def runoff_sources_for(scenario: TRITONSWMM_scenario) -> tuple[RunoffSource, ...]:
     """The runoff sources ``scenario`` runs: one per distinct ``RUNOFF_SOURCE`` of its enabled surface adapters.
 
@@ -351,8 +358,7 @@ def runoff_sources_for(scenario: TRITONSWMM_scenario) -> tuple[RunoffSource, ...
             continue
         if not registry.descriptor(key).accepts_input(ScenarioInput.SURFACE_PRODUCTS):
             continue
-        module = sys.modules[type(registry.get(key)).__module__]
-        name = getattr(module, "RUNOFF_SOURCE", "hydrology")
+        name = runoff_source_name(key)
         if name not in names:
             names.append(name)
     sources: list[RunoffSource] = []

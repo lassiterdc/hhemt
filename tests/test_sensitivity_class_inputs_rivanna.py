@@ -13,10 +13,21 @@ import yaml
 
 from hhemt.adapters import registry
 from hhemt.adapters.base import ScenarioInput
+from hhemt.runoff import runoff_source_name
 from hhemt.scenario import TRITONSWMM_scenario
 from hhemt.sensitivity_classes import build_class_table
 from hhemt.swmm_runnable import _parse, _render, _tokens
 from tests._failing_fixture_helpers import clone_analysis_to_tmp
+
+
+def _outfall_only_through_hydrology(key):
+    """True for an adapter whose only outfall-sensitive input is the hydrology runoff source (no translated role)."""
+    descriptor = registry.descriptor(key)
+    return (
+        descriptor.accepts_input(ScenarioInput.SURFACE_PRODUCTS)
+        and not descriptor.translated_swmm_sections
+        and runoff_source_name(key) == "hydrology"
+    )
 
 
 def _snapshot(analysis, key):
@@ -24,9 +35,18 @@ def _snapshot(analysis, key):
     descriptor = registry.descriptor(key)
     selected = []
     if descriptor.accepts_input(ScenarioInput.SURFACE_PRODUCTS):
-        selected.extend(
-            [paths.triton_swmm_cfg if descriptor.is_coupled else paths.triton_cfg, paths.hyg_timeseries, paths.hyg_locs]
-        )
+        if runoff_source_name(key) == "flooding":
+            selected.extend(
+                [paths.tritonloose_cfg, paths.hyg_loose_timeseries, paths.hyg_loose_locs, paths.swmm_loose_inp]
+            )
+        else:
+            selected.extend(
+                [
+                    paths.triton_swmm_cfg if descriptor.is_coupled else paths.triton_cfg,
+                    paths.hyg_timeseries,
+                    paths.hyg_locs,
+                ]
+            )
         for directory in (paths.extbc_dir, paths.dir_weather_datfiles):
             selected.extend(sorted(directory.rglob("*")))
     if descriptor.accepts_input(ScenarioInput.SWMM_NETWORK):
@@ -134,7 +154,7 @@ def test_class_rule_matches_prepared_inputs(
         equal = snapshots[0][key] == snapshots[1][key]
         if pair.status == "shared":
             assert equal, (axis, key, pair)
-        elif axis == "outfalls" and key == "triton":
+        elif axis == "outfalls" and _outfall_only_through_hydrology(key):
             assert equal or drains_to_converted, (axis, key, pair)
         else:
             assert equal == (pair.status == "shared"), (axis, key, pair)
