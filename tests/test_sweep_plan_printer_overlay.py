@@ -8,10 +8,10 @@ SOLVER-FREE. Real ``system_config`` / ``analysis_config`` models over a temporar
 
 POPULATION, DERIVED. Every sheet column the toolkit accepts: ``system.{f}`` for ``f`` in ``system_config.model_fields``,
 ``analysis.{f}`` for ``f`` in ``analysis_config.model_fields``, the ``hpc.*`` aliases and ``system_config_yaml``. A
-one-member sheet per column holds a NON-NULL scalar cell (the base configuration's own value, or, where the base value is
-``None``, a valid value of the declared type the test derives): an empty cell is skipped before the unknown-column check,
-so a null member could not exercise the defect. A field whose type admits no scalar cell is excluded, and the test pins
-the excluded set so the population cannot shrink silently.
+one-member sheet per column holds a NON-NULL scalar cell (the base configuration's own value, or, where the base value
+is ``None``, a valid value of the declared type the test derives): an empty cell is skipped before the unknown-column
+check, so a null member could not exercise the defect. A field whose type admits no scalar cell is excluded, and the
+test pins the excluded set so the population cannot shrink silently.
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ _SCALARS = (str, int, float, bool, Path)
 
 
 def _is_scalar_annotation(annotation) -> bool:
-    """True when the declared type admits a scalar sheet cell: ``str | int | float | bool | Path`` or a Literal of them."""
+    """True when the declared type admits a scalar sheet cell: ``str | int | float | bool | Path`` or a Literal."""
     origin = typing.get_origin(annotation)
     if origin is typing.Literal:
         return all(isinstance(a, _SCALARS) for a in typing.get_args(annotation))
@@ -151,7 +151,7 @@ def _cell_for(root: str, field: str | None, w: _World):
     if base is not None and base != "":  # an empty string is an empty sheet cell: skipped, so not a member
         if isinstance(base, Path):
             return str(base)
-        # A digits-only string would be read back from the sheet as a number, which is the sheet's typing, not the defect.
+        # A digits-only string would be read back from the sheet as a number: the sheet's typing, not the defect.
         return f"a{base[1:]}" if isinstance(base, str) and base.isdigit() else base
     return _non_null_value(annotation, w.existing_file)
 
@@ -197,7 +197,7 @@ def _write_one_member_sheet(sheet: Path, column: str, cell) -> None:
 
 def test_population_is_derived_from_the_models(world: _World) -> None:
     members, excluded = _population(world)
-    # Excluded = exactly the columns whose declared type is not a scalar (list, dict, nested model, list-or-literal union).
+    # Excluded = exactly the columns whose declared type is not a scalar (list, dict, nested model, list-or-literal).
     for column in excluded:
         root, field = column.split(".", 1)
         annotation = (system_config if root == "system" else analysis_config).model_fields[field].annotation
@@ -242,7 +242,7 @@ def test_printer_prints_a_line_for_every_member_the_toolkit_accepts(
 
 
 def test_control_unfiltered_overlay_raises_for_every_system_member_and_for_no_analysis_member(world: _World) -> None:
-    """Control that must be flagged: the unfiltered ``_member_analysis_overlay_cells(full_row)`` is the old printer call."""
+    """Control that must be flagged: the unfiltered ``_member_analysis_overlay_cells(full_row)``, the old call."""
     members, _ = _population(world)
     flagged: set[str] = set()
     for column, cell in members.items():

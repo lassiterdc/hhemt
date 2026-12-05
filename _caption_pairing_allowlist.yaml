@@ -390,7 +390,7 @@ unpaired_allowlist:
       exemption expires on the next change to this renderer.
   - renderer: errors_and_warnings
     caption: src/hhemt/report_templates/captions/errors_and_warnings.rst
-    renderer_sha256: 2808af30e9f9a088cae81f3c630463075a9fa549a2ebd44ff2b5ce167d581359
+    renderer_sha256: e4a7a88f8a525417fdf41c7b4bab8953e8fdc6c9e3e4920823de9f372b6d06b8
     justification_2026_11_17_coupling_diagnostics: >-
       Re-read 2026-11-17 against this renderer's diff. The only hunk adds one _CHECK_VOCABULARY row for the
       aggregate-level check 'coupling diagnostics captured', which validate_analysis now runs. The caption is five
@@ -603,6 +603,13 @@ unpaired_allowlist:
       depth, peak, maximum, timestep or max_ (matcher: grep -c -i -E on those alternatives, unit
       lines, result 0), so no clause is falsified, weakened or left ambiguous and there is no
       caption edit to make. Digest recorded at the post-change renderer content, so this exemption
+      expires on the next change to the renderer.
+    justification_2026_12_05_swmm_only_setup_check: >-
+      Re-read 2026-12-05 against this renderer's diff (change 1205-0042). The only hunk rewords one _CHECK_VOCABULARY
+      description, 'System setup', to say the Manning roughness raster is checked when an enabled TRITON model reads it.
+      The caption is five lines: it says the page lists the validation check results of a completed workflow and names
+      the sources; it names no individual check and no raster, so the reworded description falsifies, weakens and leaves
+      ambiguous none of its sentences. No caption edit. Digest recorded at the post-change renderer, so this exemption
       expires on the next change to the renderer.
   - renderer: cross_experiment_disk_utilization
     caption: src/hhemt/report_templates/captions/cross_experiment_disk_utilization.rst

@@ -1,9 +1,9 @@
 """A sweep sheet's Path cells are carried and rewritten by the reprex emit (change 1205-0042, item 3, emit side).
 
 The emit used to carry the sheet byte for byte and no file its ``system.*`` / ``analysis.*`` Path cells name, so an
-absolute producer path in a cell either leaked or, once the zero-user-info scan caught it, refused the emit. The emit now
-carries each named file under ``sheet_inputs/{field}/{sha256[:16]}/{basename}`` and rewrites the cells of the carried
-sheet (and of ``sensitivity_analysis_definition.csv``) to those names, preserving the text of the sheet.
+absolute producer path in a cell either leaked or, once the zero-user-info scan caught it, refused the emit. The emit
+now carries each named file under ``sheet_inputs/{field}/{sha256[:16]}/{basename}`` and rewrites the cells of the
+carried sheet (and of ``sensitivity_analysis_definition.csv``) to those names, preserving the text of the sheet.
 
 SOLVER-FREE: the REAL ``emit_bundle`` over real config models and a temporary tree (the helpers of
 ``tests/test_publish_deposit_paths.py``).
@@ -95,27 +95,40 @@ def build_xlsx(
             cells.append(f'<c r="{letter(len(columns))}{r}"><f>2+3</f><v>5</v></c>')
         sheet_rows.append(f'<row r="{r}">' + "".join(cells) + "</row>")
     ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
-    sheet1 = f'<?xml version="1.0" encoding="UTF-8"?><worksheet {ns}><sheetData>{"".join(sheet_rows)}</sheetData></worksheet>'
+    sheet1 = (
+        f'<?xml version="1.0" encoding="UTF-8"?><worksheet {ns}><sheetData>'
+        f"{''.join(sheet_rows)}</sheetData></worksheet>"
+    )
     parts: dict[str, str] = {
         "[Content_Types].xml": (
             '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
             '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
             '<Default Extension="xml" ContentType="application/xml"/>'
-            '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
-            '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
-            '<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
-            '<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>'
-            '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
+            '<Override PartName="/xl/workbook.xml" '
+            'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+            '<Override PartName="/xl/worksheets/sheet1.xml" '
+            'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+            '<Override PartName="/xl/worksheets/sheet2.xml" '
+            'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+            '<Override PartName="/xl/sharedStrings.xml" '
+            'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>'
+            '<Override PartName="/docProps/core.xml" '
+            'ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
             "</Types>"
         ),
         "_rels/.rels": (
             '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
-            '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>'
+            '<Relationship Id="rId1" '
+            'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" '
+            'Target="xl/workbook.xml"/>'
+            '<Relationship Id="rId2" '
+            'Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" '
+            'Target="docProps/core.xml"/>'
             "</Relationships>"
         ),
         "docProps/core.xml": (
-            '<?xml version="1.0" encoding="UTF-8"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
+            '<?xml version="1.0" encoding="UTF-8"?><cp:coreProperties '
+            'xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
             'xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" '
             'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
             f"<dc:creator>{creator}</dc:creator><cp:lastModifiedBy>{creator}</cp:lastModifiedBy>"
@@ -124,13 +137,20 @@ def build_xlsx(
         ),
         "xl/workbook.xml": (
             f'<?xml version="1.0" encoding="UTF-8"?><workbook {ns} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-            '<sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/><sheet name="Other" sheetId="2" r:id="rId2"/></sheets></workbook>'
+            '<sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/><sheet name="Other" sheetId="2" '
+            'r:id="rId2"/></sheets></workbook>'
         ),
         "xl/_rels/workbook.xml.rels": (
             '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
-            '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>'
-            '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>'
+            '<Relationship Id="rId1" '
+            'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" '
+            'Target="worksheets/sheet1.xml"/>'
+            '<Relationship Id="rId2" '
+            'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" '
+            'Target="worksheets/sheet2.xml"/>'
+            '<Relationship Id="rId3" '
+            'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" '
+            'Target="sharedStrings.xml"/>'
             "</Relationships>"
         ),
         "xl/worksheets/sheet1.xml": sheet1,
@@ -139,7 +159,8 @@ def build_xlsx(
         f'<c r="A1" t="inlineStr"><is><t>{_esc(other_sheet_text)}</t></is></c>' if other_sheet_text is not None else ""
     )
     parts["xl/worksheets/sheet2.xml"] = (
-        f'<?xml version="1.0" encoding="UTF-8"?><worksheet {ns}><sheetData><row r="1">{other}</row></sheetData></worksheet>'
+        f'<?xml version="1.0" encoding="UTF-8"?><worksheet {ns}><sheetData>'
+        f'<row r="1">{other}</row></sheetData></worksheet>'
     )
     parts["xl/sharedStrings.xml"] = (
         f'<?xml version="1.0" encoding="UTF-8"?><sst {ns} count="{len(strings)}" uniqueCount="{len(strings)}">'
@@ -312,7 +333,7 @@ def test_no_cell_of_the_archived_sheet_or_definition_csv_is_absolute_dangling_or
 
 @pytest.mark.parametrize("form", FORMS)
 def test_control_the_same_predicate_flags_the_producer_sheet(tmp_path: Path, form: str) -> None:
-    """Control that must be flagged: the predicate over the PRODUCER sheet (absolute cells, names not in the archive)."""
+    """Control that must be flagged: the predicate over the PRODUCER sheet (absolute cells, names not archived)."""
     sweep = Sweep(tmp_path, form)
     archive = sweep.emit()
     producer = read_sheet_bytes(sweep.sheet.read_bytes(), form)
@@ -558,8 +579,8 @@ def _crate_ids(archive: Path) -> set[str]:
 
 
 def test_a_sheet_input_is_listed_in_the_crate_exactly_when_a_config_input_is(tmp_path: Path) -> None:
-    """Crate parity: with no case manifest naming them, a carried config input and a carried sheet input are both unlisted;
-    an excluded one of each gets its by-reference ``File``."""
+    """Crate parity: with no case manifest naming them, a carried config input and a carried sheet input are both
+    unlisted; an excluded one of each gets its by-reference ``File``."""
     sweep, model = _clean_sweep(tmp_path)
     _write_crate(sweep.world.ad)
     _rewrite_sheet(sweep, ["member_id", "system.SWMM_model"], [["m1", str(model)]])
@@ -618,7 +639,7 @@ def test_a_config_input_literally_at_a_sheet_inputs_name_refuses(tmp_path: Path)
 
 @pytest.mark.parametrize("form", FORMS)
 def test_an_absolute_cell_refuses_the_emit_before_the_change_and_passes_after(tmp_path: Path, form: str) -> None:
-    """T3-9: the scan refuses an absolute /scratch/{login}/... cell in the PRODUCER sheet; the rewrite removes it."""
+    """T3-9: the scan refuses an absolute /srv/example/... cell in the PRODUCER sheet; the rewrite removes it."""
     sweep = Sweep(tmp_path, form)
     archive = sweep.emit()
     sheet = archived_sheet(sweep, archive)

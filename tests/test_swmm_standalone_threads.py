@@ -87,7 +87,7 @@ def _population():
 
 
 def _write(tmp_path: Path, model: Path, role: str, mode: str, n_omp: int, own, other):
-    """Write one role through ``write_swmm_role_model``; return (written text, the recorded ``swmm_threads_written``)."""
+    """Write one role through ``write_swmm_role_model``; return (text, the recorded ``swmm_threads_written``)."""
     scenario = _stub(tmp_path, model)
     cfg = scenario._analysis.cfg_analysis
     cfg.run_mode, cfg.n_omp_threads = mode, n_omp

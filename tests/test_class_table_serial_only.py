@@ -1,9 +1,9 @@
 """A serial-only adapter's member is planned under every run mode (change 1205-0042, item 2a).
 
 ``required_parallel_forms`` returns ``{run_mode}`` (or ``{mpi, openmp}`` for ``hybrid``) and the standalone SWMM adapter
-declares only ``serial``, so ``build_class_table`` used to skip the stock SWMM member under ``openmp``, ``mpi``, ``hybrid``
-and ``gpu``. The launch path already treats a serial-only descriptor as run-mode-blind (never srun-wrapped), so the plan
-must too. SOLVER-FREE: real SWMM role derivation over a synthetic network, no solver.
+declares only ``serial``, so ``build_class_table`` used to skip the stock SWMM member under ``openmp``, ``mpi``,
+``hybrid`` and ``gpu``. The launch path already treats a serial-only descriptor as run-mode-blind (never
+srun-wrapped), so the plan must too. SOLVER-FREE: real SWMM role derivation over a synthetic network, no solver.
 
 POPULATION, DERIVED: every registered adapter x every ``run_mode`` literal of ``analysis_config``.
 """
