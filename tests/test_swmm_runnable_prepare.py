@@ -205,3 +205,30 @@ def test_no_role_the_toolkit_writes_holds_a_series_row_and_a_relative_file_serie
     stamps = {p: p.stat().st_mtime_ns for p in extracted}
     write_swmm_role_model(scenario, "full", tmp_path / "o" / "again.inp")
     assert {p: p.stat().st_mtime_ns for p in extracted} == stamps  # a second preparation writes no new extraction file
+
+
+def _setup_dem(tmp_path: Path, enabled: tuple[str, ...], monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Run the real ``process_system_level_inputs`` over a prepared fixture system and return the DEM path."""
+    from hhemt.system import TRITONSWMM_system
+    from tests.test_footprint_apply import stand_ins
+
+    system, analysis = stand_ins(tmp_path, None, enabled=enabled)
+    system.model_enabled = lambda key: key in enabled
+    system._analysis = analysis
+    # The fixture's surface products were prepared by ``stand_ins``; the neutral preparation is not under test.
+    monkeypatch.setattr("hhemt.surface.runner.prepare_surface", lambda *a, **k: None)
+    TRITONSWMM_system.process_system_level_inputs(system, overwrite_outputs_if_already_created=True)
+    return Path(system.sys_paths.dem_processed)
+
+
+def test_setup_writes_the_processed_dem_for_a_swmm_only_analysis(tmp_path, monkeypatch):
+    """A SWMM-only analysis enables no TRITON-family adapter, yet its scenario preparation opens the processed DEM
+    (the water-level boundary), so setup must write it; the TRITON-family path writes the same bytes."""
+    from hhemt.system import _assert_dem_integrity
+
+    swmm_dem = _setup_dem(tmp_path / "swmm", ("swmm",), monkeypatch)
+    assert swmm_dem.is_file()
+    _assert_dem_integrity(swmm_dem)
+    triton_dem = _setup_dem(tmp_path / "triton", ("triton",), monkeypatch)
+    assert triton_dem.read_text().splitlines()[6:] == swmm_dem.read_text().splitlines()[6:]
+    assert triton_dem.read_bytes() == swmm_dem.read_bytes()

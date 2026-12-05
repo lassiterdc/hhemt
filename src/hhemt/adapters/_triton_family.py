@@ -518,6 +518,30 @@ def triton_mannings_path(system, analysis=None, key=None) -> Path:
     return Path(system.sys_paths.mannings_processed)
 
 
+def write_processed_dem(system, *, overwrite: bool = False) -> None:
+    """Write the system-level ESRI-ASCII DEM from the surface products.
+
+    An existing DEM that passes the integrity check is kept unless ``overwrite``; one that fails it is regenerated.
+    Every adapter that places a node or a boundary on the DEM needs this file (the stock SWMM adapter opens it at
+    scenario preparation), so it is not specific to the TRITON family.
+    """
+    from hhemt.exceptions import ProcessingError
+    from hhemt.surface.aggregate import read_product
+    from hhemt.surface.locator import SurfaceProducts
+    from hhemt.system import _assert_dem_integrity
+
+    dem_path = triton_dem_path(system)
+    if dem_path.exists() and not overwrite:
+        try:
+            _assert_dem_integrity(dem_path)
+        except ProcessingError as e:
+            print(f"[Setup] DEM integrity check failed on existing file ({dem_path}): {e.reason}. Regenerating.")
+        else:
+            return
+    write_triton_grid(read_product(SurfaceProducts.for_system(system.cfg_system).dem), dem_path, header=True)
+    _assert_dem_integrity(dem_path)
+
+
 def write_triton_inputs(system, analysis, key, *, overwrite: bool = False) -> None:
     """Format the prepared surface products as the files the TRITON family loads.
 
@@ -527,24 +551,11 @@ def write_triton_inputs(system, analysis, key, *, overwrite: bool = False) -> No
     when it exists, as before. When the analysis configures a footprint treatment ``key`` applies,
     `write_treated_dem` then writes the adapter-owned DEM.
     """
-    from hhemt.exceptions import ProcessingError
     from hhemt.surface.aggregate import read_product
     from hhemt.surface.locator import SurfaceProducts
-    from hhemt.system import _assert_dem_integrity
 
     products = SurfaceProducts.for_system(system.cfg_system)
-    dem_path = triton_dem_path(system)
-    write_dem = True
-    if dem_path.exists() and not overwrite:
-        try:
-            _assert_dem_integrity(dem_path)
-        except ProcessingError as e:
-            print(f"[Setup] DEM integrity check failed on existing file ({dem_path}): {e.reason}. Regenerating.")
-        else:
-            write_dem = False
-    if write_dem:
-        write_triton_grid(read_product(products.dem), dem_path, header=True)
-        _assert_dem_integrity(dem_path)
+    write_processed_dem(system, overwrite=overwrite)
     mannings_path = triton_mannings_path(system, analysis, key)
     if not system.cfg_system.toggle_use_constant_mannings and (overwrite or not mannings_path.exists()):
         write_triton_grid(read_product(products.roughness), mannings_path)

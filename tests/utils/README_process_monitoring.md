@@ -16,7 +16,7 @@ with ProcessMonitor(max_expected=7, sample_interval=0.2) as monitor:
     # Run your workflow
     analysis.submit_workflow(mode="local", ...)
 
-# Check results
+# Check results (only descendants of the test process are counted)
 monitor.assert_no_explosion(margin=2.0)  # Allows 2x expected
 report = monitor.get_report()
 print(f"Max processes: {report['max_processes']}")
@@ -92,7 +92,7 @@ Catch bugs like recursive fork bombs:
 @pytest.mark.slow
 def test_no_process_explosion(analysis):
     cores = analysis.cfg_analysis.local_cpu_cores_for_workflow
-    expected_max = 1 + cores + 2  # Snakemake + workers + overhead
+    expected_max = 1 + cores + 2  # Snakemake + workers + overhead (descendants of the test process only)
 
     with ProcessMonitor(max_expected=expected_max) as monitor:
         analysis.submit_workflow(...)
@@ -146,7 +146,7 @@ plt.show()
 
 ### ProcessMonitor
 
-- **What it counts**: All Python processes owned by the current user (optionally filtered by name)
+- **What it counts**: the descendants (recursive children) of the process that created the monitor, optionally only those whose name contains the filter; the test process itself and other processes of the same user are never counted
 - **Sampling**: Background thread samples at specified interval (default: 0.1s)
 - **Overhead**: Minimal (<1% CPU) due to psutil efficiency
 - **Thread safety**: Uses threading.Event for clean shutdown

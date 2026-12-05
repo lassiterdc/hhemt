@@ -459,6 +459,10 @@ class TRITONSWMM_system:
             _triton_family.write_triton_inputs(
                 self, self._analysis, key, overwrite=overwrite_outputs_if_already_created and index == 0
             )
+        if not enabled:
+            # No TRITON-family adapter wrote the processed DEM, but an adapter that places a water-level boundary or
+            # a node on the DEM (the stock SWMM adapter) opens it at scenario preparation.
+            _triton_family.write_processed_dem(self, overwrite=overwrite_outputs_if_already_created)
         if verbose:
             print(f"prepared surface products under {Path(self.cfg_system.system_directory) / 'surface'}")
 

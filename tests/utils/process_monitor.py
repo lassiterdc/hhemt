@@ -36,7 +36,7 @@ class ProcessMonitor:
         sample_interval : float
             How often to sample process count (seconds)
         process_name_filter : str | None
-            If provided, only count processes with names containing this string
+            If provided, only count descendants with names containing this string
         """
         self.max_expected = max_expected
         self.sample_interval = sample_interval
@@ -50,20 +50,17 @@ class ProcessMonitor:
         self._monitor_thread: Thread | None = None
 
     def _count_processes(self) -> int:
-        """Count processes matching filter criteria."""
-        current_user = os.getuid()
+        """Count the descendants (recursive children) of this process that match the filter.
+
+        Other processes of the same user on the node, and the test process itself, are never counted.
+        """
         count = 0
 
-        for proc in psutil.process_iter(["pid", "name", "uids"]):
+        for proc in psutil.Process(os.getpid()).children(recursive=True):
             try:
-                # Only count processes owned by current user
-                if proc.info["uids"].real != current_user:
-                    continue
-
                 # Apply name filter if specified
-                if self.process_name_filter:
-                    if self.process_name_filter not in proc.info["name"]:
-                        continue
+                if self.process_name_filter and self.process_name_filter not in proc.name():
+                    continue
 
                 count += 1
             except (psutil.NoSuchProcess, psutil.AccessDenied):
@@ -183,7 +180,6 @@ class RunnerConcurrencyMonitor:
                 'total': 7
             }
         """
-        current_user = os.getuid()
         counts = defaultdict(int)
 
         runner_patterns = [
@@ -194,14 +190,13 @@ class RunnerConcurrencyMonitor:
             "setup_workflow",
         ]
 
-        for proc in psutil.process_iter(["pid", "cmdline", "uids", "name"]):
+        for proc in psutil.Process(os.getpid()).children(recursive=True):
             try:
-                # Only count processes owned by current user
-                if proc.info["uids"].real != current_user:
-                    continue
+                # Only the descendants of the process that created the monitor count (never other processes of the
+                # same user on the node).
 
                 # Check if it's a Python process running a runner script
-                cmdline = proc.info.get("cmdline") or []
+                cmdline = proc.cmdline() or []
                 cmdline_str = " ".join(cmdline)
 
                 for pattern in runner_patterns:
