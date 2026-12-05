@@ -116,9 +116,27 @@ def test_class_rule_matches_prepared_inputs(
         analysis._system.cfg_system = member._system.cfg_system.model_copy(deep=True)
         _prepare(analysis)
         snapshots.append({key: _snapshot(analysis, key) for key in table.adapter_keys})
+    # DR-13: a shared pair must have identical prepared inputs (soundness); a head is only a conservative split.
+    # The hydrology role converts the listed outfall to a junction and drops conduits, and the hyg inputs skip only
+    # nodes still listed as outfalls, so triton's inputs can differ only when a subcatchment drains into the
+    # converted outfall. Without such a subcatchment the split is conservative and the inputs must be identical.
+    converted = {name.lower() for name in analysis._system.cfg_system.swmm_outfalls_to_couple}
+    drains_to_converted = any(
+        (fields := _tokens(line)) and len(fields) > 2 and fields[2].lower() in converted
+        for section in _parse(first._system.cfg_system.SWMM_model.read_text())
+        if section.name == "SUBCATCHMENTS"
+        for line in section.lines
+        if not line.lstrip().startswith(";")
+    )
     for key in table.adapter_keys:
         pair = table.pair("second", key)
         assert pair.status != "skipped"
-        assert (snapshots[0][key] == snapshots[1][key]) == (pair.status == "shared"), (axis, key, pair)
+        equal = snapshots[0][key] == snapshots[1][key]
+        if pair.status == "shared":
+            assert equal, (axis, key, pair)
+        elif axis == "outfalls" and key == "triton":
+            assert equal or drains_to_converted, (axis, key, pair)
+        else:
+            assert equal == (pair.status == "shared"), (axis, key, pair)
     if axis == "outfalls":
         assert table.pair("second", "triton").status == "head"

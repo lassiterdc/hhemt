@@ -93,6 +93,35 @@ def test_a_converted_outfall_is_a_coupling_candidate_and_no_dummy_node_is(tmp_pa
     assert "dummy_outfall" not in coupling_candidates(cfg)
 
 
+def test_a_converted_outfall_that_receives_a_subcatchment_is_a_junction_of_the_hydrology_role(tmp_path):
+    """Text-level mechanism only (no SWMM run): the hydrology role lists a converted outfall under [JUNCTIONS], not
+    [OUTFALLS], and keeps the subcatchment row that drains into it, so its inflow reaches the hydrograph inputs."""
+    from hhemt.swmm_runnable import _node_rows, _parse
+
+    sections = _parse(runnable_source_text())
+    for section in sections:
+        if section.name == "SUBCATCHMENTS":
+            for i, line in enumerate(section.lines):
+                fields = line.split()
+                if len(fields) > 2 and not line.lstrip().startswith(";"):
+                    section.lines[i] = line.replace(fields[2], "dummy_outfall", 1)
+                    break
+            break
+    from hhemt.swmm_runnable import _render
+
+    drained = tmp_path / "drained.inp"
+    drained.write_text(_render(sections))
+    cfg = _stub(tmp_path, drained, outfalls=["dummy_outfall"])._system.cfg_system
+    role = _parse(swmm_role_text(cfg, "hydrology"))
+    assert "dummy_outfall" in [r[0] for r in _node_rows(role, "JUNCTIONS")]
+    assert "dummy_outfall" not in [r[0] for r in _node_rows(role, "OUTFALLS")]
+    assert any(r[2] == "dummy_outfall" for r in _node_rows(role, "SUBCATCHMENTS"))
+    # Control: unconverted, the outfall stays an outfall.
+    cfg.swmm_outfalls_to_couple = []
+    kept = _parse(swmm_role_text(cfg, "hydrology"))
+    assert "dummy_outfall" in [r[0] for r in _node_rows(kept, "OUTFALLS")]
+
+
 def test_the_node_grouper_skips_the_dummy_chain_that_has_no_coordinates(tmp_path, model):
     from hhemt.scenario import return_df_of_nodes_grouped_by_DEM_gridcell
     from tests.test_scenario_boundary_guards import _dem
