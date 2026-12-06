@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:44ddb3ef6746b86585a3a376c2f2c32b613c6c710660ba82405c112807ae1124",
+  "pageVersion": "sha256:8cc0f3319010f55da8d6362a734fa72abdc41df70989046601b0aad900abaa04",
   "claims": [
     {
       "id": "claim_9d6328c0db414b1a8b7361f741c868f0",
@@ -27,7 +27,7 @@
       "statement": "Status CSV export serializes a supplied snapshot or analysis.df_status; validation combines core and persisted EDA checks and atomically persists a stamped validation_report.json for rendering.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/analysis_validation.py#L3370-L3491",
+          "resource": "repo://src/hhemt/analysis_validation.py#L3390-L3511",
           "version": "repo-lines-v1:sha256:66ec76a338b54d50e7c02f05b2fa8e8da83d2f427be340d77c94b6d04a1d893e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwYmMxZWJiODAzY2UzMzNiZGI0ZGNiMjM1ZDgyNDRiNTA4ZDM1MzdmZWY2NjM3MTBiNTBmYWNhNmYwOGFiZDBlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI1NDUyNmFmZDc4ZTJiYmRjNDdkMDg2ZjY5Yjk3YWY2MGU0OTIwM2QzYzQ5YTEwMDAzZjU0MTcxMjg5Zjk2MWU0IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI4Y2M0YTdkMWNjNzk2YWJhM2U0NjcyMzMyN2Y1MTdlOWY4MTE5ODJkMjUwZjA3MDI5ODZlNGI1NzY0YWQ5NTg5IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIwMGY3ZTJiMGQ1MjUxOTEzMWU5NWVhNmU0NDMxNGI3NjE0OTllMjNkY2Y3Y2YzM2Y5ZDE5YmE1YTYwM2FlNjM1In0"
         },
         {
@@ -41,7 +41,7 @@
       "statement": "Resource validation summaries disclose unmeasured GPU binding, negative-signature classification and missing SWMM thread measurements separately from failures.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/analysis_validation.py#L553-L620",
+          "resource": "repo://src/hhemt/analysis_validation.py#L572-L639",
           "version": "repo-lines-v1:sha256:ee55bea7d37b0e451452fd57a1d5a766359a21ea8d1c5d45c175ae4114299b52:eyJzZWxlY3RlZExpbmVDb3VudCI6NjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3OTJlYjk2MGQyZDkyMThkNmE5NjliMjRlZTBjNmUwZTRmMjJhYzk4NDMzM2FmOWQxMTA1NmExYTYyMGEwZmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZkYzA1M2M5NmIxMTljMDA5Yzc5MjgxNjk2Zjk4YjUwMTUwYzhiNDdhY2U4ZjY2ZmFlN2UwYThiOTI5Zjk2NTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI0MGM0YjJjY2M1ZWUxN2VhZWJlZDY0MDYyYThhOTBlMzdlM2JmMjJhMTBiNDM0Njk4ZGEwZWMwOGRkYTYwYmYifQ"
         }
       ]
@@ -139,11 +139,11 @@
           "version": "repo-lines-v1:sha256:b7a3c3b3ffd4f2f72da4fc7885f7a5c83295a01e7ac57d2c2f2ac4e8b0a25be8:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJmNDMwZDFlNzAxN2ZlOWY0Y2QxNGU3ODIyYmFjNTEwYjUwOWI1MTM0YmNmM2I0ZjU4ZTIwNTVmZGY1ZjYzMmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZkMDQzMjU0NTZkMmU4NzUzYzA0NjMzNmJjYjVjNWQyZGI3OTdlNzhlMTgyOWU2NDk4NjE5ZWZjMzJiYzA4MGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM3NzgxZTVkODNhMmEzNTg2YjAyZjMxNjYyYWNjM2YzNWQzNWY5NTllNzFhM2E1OWNiMWI2MzFkNzYzMDU0N2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJmNDFkZDBmZDU4YmMxYjUzNTRhMTZiNTMyYjhhNjlkZGM1OWUzZDFkZWNlZjk3N2MyN2MyYmY0MmI3OGRmNDkifQ"
         },
         {
-          "resource": "repo://src/hhemt/adapters/tritonswmm.py#L508-L542",
+          "resource": "repo://src/hhemt/adapters/tritonswmm.py#L513-L547",
           "version": "repo-lines-v1:sha256:359899b06defdc046da9edcb697b0acc50718be87ebf9df70e311c5799d3a85b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkYzY0OGQ1YzIzYjJkMTE5NzE4ZjFkODljMGYwMTVjMjE1NGI2YzNmOTI5YjQ4NTZlZmE2ZmU5ZTU0ZGZiNmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2OTIzNmQzMzY4ZWNkM2Y3NDA5NDQzYjMyNzEyYmM4YzRkMjBlNjQ2MmE4YTY3ZTVlNjE1MThjMTc0ZDJjY2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE3YzZmNTU1NjI1M2NiMDQ3MTk1MjRmMmEyN2UxMjc3YTE2Mzc0ZGFiNGJmYzM5NWY3OGY2MDIwMDgwMDIyZmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUwZDdhYmRhNWQyZjI5OGM0ODA2ZTMzNWZjN2Q0ODIwMmFlNGEyODQxMjM1ZTM1NDIyNzA4NDZiODA3NmI4NDYifQ"
         },
         {
-          "resource": "repo://src/hhemt/run_simulation.py#L949-L958",
+          "resource": "repo://src/hhemt/run_simulation.py#L963-L972",
           "version": "repo-lines-v1:sha256:8e97faf91f3ea1d5c557344063eeffdc1b5990fd27493f4981003a506cbf5cce:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0OTc2MDg4ZDYzZjkyMjM0ZWIyZjJlNWE4YTM4NzE2NThkOGE5MjMyY2I4YWExYmJmNjlkZTU5MTBmMTE1NjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmYTlkZjhhMjk5YWE5Y2FkNzdhZWEwMmRlYmY3Y2IxYjcxMWI3YzZlZDk0ZDMxYjZhNmQ2MTc5ZjM0YjFhNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYzYzQyN2E2NjE1ZDk4MjFkMDMwZTYzZmM5Y2VmYmJiZmYwNzYwMzA3YTY2M2RkYjk5MjU5Y2M1M2M1MjcxZGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkzMGI2OGRlOTgzMGU0ODlkODU4ZDkxZTRhNGU3NjhhNDIyZGFhMTI5YjE5YjM0NmYzMjViYTQzODRmNDVhNmEifQ"
         }
       ]
@@ -157,7 +157,7 @@
           "version": "repo-lines-v1:sha256:bfd41a9554b154530efb8a5d7a26f7da8e662538b9583108c62a31801596e6f2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZhNDNiY2I1MzQyOTI4OGJmMGYzNjQ0ZGM1NWVkZWUxNjRjMTU4Njc4M2E1NzQwN2Q1NDgxMTY4ZTAyYWQ1NzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRhYzYyNWVlNGNjZDlkZjc5NTA1OGUzNGIxYTUyYmZkMzA5YThhNDY0Y2Y4OTdhYzliYzM2NWVjOWY1MTI5ODgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjExNzhhZTJkZGI2NTBmYWI1MmNjMTdhMTdmMDRiNTcxZjVmOGY5MzY0YjA3ZDE4NjQ1OGIzZThjNjA0M2M0YjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEzMDM3MDIyZTIwMzk3OTZiMGJkNWMzYzBjZDg5NzhmMTc0MjdkZjJjYzI3YmMzZGI2ZTQwMWNlYTA1NTJmOGEifQ"
         },
         {
-          "resource": "repo://src/hhemt/run_simulation.py#L744-L792",
+          "resource": "repo://src/hhemt/run_simulation.py#L758-L806",
           "version": "repo-lines-v1:sha256:eca44cc18e3be97ad559ec49a4bd886047d9b7869fd55282381e0d50bee6ce19:eyJzZWxlY3RlZExpbmVDb3VudCI6NDksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMwYjhiYjRlZGNlMjAxNWM3MGZkNTc4MGJkN2I1OTQxZDJiNWY3NDJjODM2MjNjYjAzZWMzZjIwMmI3MDc3NjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiNWM4MjYzMmZjODJkNGIyYzM0MGY0MjU1OGJhM2RmYTMxYzc2NTVkZjZmY2MxNjhiNGZkY2U1N2ZhYzYwNDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVhYWY0Yzg2MjA0MjYwZGJhNTgwNDQ5YTdhOGM3NTg2NjI0M2Q4ZWJlOTYzMzVhMGVlZTkxNjVjYmVjZjYzODUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhYjMxNDE0NzRlYTQxMzNiYzNjOWI4YzA1MTQ4ZWYzZGU4YTJiNGY0MWRlOWVhZDYwOTcyZjdiOTc1NzI2OTcifQ"
         },
         {
@@ -183,10 +183,28 @@
           "version": "repo-lines-v1:sha256:d238632227626b4e0cacbea397fc86e96b06a4ba62b1f7f942ff9de0f830bef3:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFhMDEyMWIzMGZmNmJiN2FjNjdhNjU1YTBmZDYyM2I0YjMxZjc1NmU2ODllYTZiODgzZTRjYWVhMWVkM2FlNGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjMWM0ZmViNjA2NzJlNTFhNjI0YmEwZDBkM2NkNTJiZjkxNDgyN2QzNjE3MzkwMTNkNzgyYjAxN2I2NGY5ZmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE0MTI5NzJlYWRhN2Q5MzJkMDJkYjJlMzQ1ODA0OTVkMDNmMmU3MmQwODBjYzIyNzQzYzBjOTdiNzUxMjg5OTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVjMGEwYzEyZmI3MzUyODI0NzBjNWU4NGQxYzNjNGRkODhjMWVmMTkyNTg1MjRjYTg2MDEzMjQ4OWRmZjAyOWYifQ"
         }
       ]
+    },
+    {
+      "id": "claim_b19c322ecbcb42b191776750134acc06",
+      "statement": "An absent or entirely null actual_nTasks column skips resource validation with a warning and no mismatches; the examined GPU-row count is unknown rather than zero, including after member scenario reclamation.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/consolidate_workflow.py#L338-L351",
+          "version": "repo-lines-v1:sha256:7b43d5485bce42f86dc44b9a1835b35cf503d0178ce4be0af7f2b7a4a61cb380:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI1NDVmMWRjNzk3OTVkNjhhMzAwYjVlMzlmMTIzNjNmZDY4NDhmY2M2Y2E4MGJhYTQ2ZDdjZmVlOTBhZmExNTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVlN2M5NTdiY2I0NGZiNjczYzk4YjAwNTBhNzVkMzgwODJkYjgxZDkxOGRlMzEzYTNmMDdjMTIzNTMwNmQ3ZWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJmM2QwYjljN2EwODQ0Yzg0YWIyNGJhMmI4MTkwOGNiZDI1MjViNjUwNzNlN2Y0NWI5OGM1YzkyNjU4M2MwNDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA2NTRiOGY3NTc2ZmMzNGQ4MWVmNGQ4ODExOGFiMjVjNzE2N2VkZTY3NjI0NDI2MWFlZjNmZTI4Mzk1ZGVkOWMifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/consolidate_workflow.py#L45-L54",
+          "version": "repo-lines-v1:sha256:125fdb4944f1a6e3b2db724673f99c41fedafa177a98ce881068843522d85df9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyZTdiOTFjY2EyMGIyNWQyODRkZjZhMmM5ZTQ0OTY0YmNiM2VkNmZmNjRmYzMwMzkwM2E0MzQ0YTI2NGM0OTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJiMmQ0NjBjMWU3MzFiNjMxYzViODA5ZjUxNzk2Yjk4ZjkyZGJmMGQ2YTE3ZjgyZTFhNTI0ZGYxODg2OWMwYzYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYyMDA5N2U0YWE1MDA2OGJhMTU3ZjlhMjczOWZhZDg2OTk1ZTFlMGNkY2NkYWRjNTg5N2MyMDM0Yzc0ZDNlZmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkMTQyZDRlZmVjNjM0ODZjZWE4OTBjMjZmZjY5NmI1OTM2YTQ4ZGM0YmZkMzU0Y2I4ZWZkZjAwMDEwYjExNWEifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/consolidate_workflow.py#L88-L101",
+          "version": "repo-lines-v1:sha256:1e6863277ca962820d324de0dcc1935288e47dc6967be784fb7e7a39ec8741ff:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlOGQxZjFjODcwZDBmNWU4MTFlOGFmZjllMTI0ZTU5ZTRmZDAyMzUxNmEwNzNkODUyMzMyMzVhMjRkMjM4MmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzMzU0YTk2OTQzMjg0OTgxNDJiZmZhYmU4NmJiMjVlZjlhNmYxYTY1M2RkNTBmODY2Njg4MGRmN2FlMGRiZDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlmYTgzYzE4YWRiOTgyNWFkN2E5OTlkNGRlNmM2MDgyMmFjMTE5MTcwMDBjMjc3NGUyY2JhMjhjNDMyNjYwNjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRiNWJhZmNmN2MwODg3ZTIwNmFmOGMwNmIwNWM2NjU3NTM0ZGExYTk1YWQzNTFjZGJjYzY4MTRkNmYwNDVlNDcifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-02T16:34:19.743Z"
+    "at": "2026-12-06T05:10:44.247Z"
   }
 }

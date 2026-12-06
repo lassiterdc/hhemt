@@ -5,7 +5,7 @@ description: Maps the public Toolkit facade to shared system resources, analysis
 tags: [architecture, ownership, orchestration]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-04T05:13:37.917Z
+    at: 2026-12-06T05:10:44.247Z
 sources:
   - id: openwiki-source-8eb86505dd5d79a25ac5bae9
     resource: repo://src/hhemt/adapters/tritonloose.py
@@ -25,7 +25,7 @@ sources:
     resource: repo://src/hhemt/system.py
   - id: openwiki-source-b0507628fb9723a5ed011ffa
     resource: repo://src/hhemt/toolkit.py
-generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
+generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
 ---
 
 # System, analysis, and scenario ownership
@@ -51,7 +51,7 @@ Toolkit
 
 The system owns processed DEM/Manning inputs, separate CPU/GPU build paths, compilation artifacts, `system_log.json`, and the system DataTree path. GPU hardware, compilation backend, and additional modules are injected into its constructor rather than being inferred from each scenario. Observer construction suppresses shared-log publication; `skip_layout_state` separately suppresses layout stamping.
 
-System-level preparation writes solver-neutral products beneath `system_directory/surface`, then formats solver inputs for enabled TRITON-family adapters. These products belong to the system, not to individual events.
+System-level preparation writes solver-neutral products beneath `system_directory/surface`, then formats solver inputs for enabled TRITON-family adapters. Without any enabled TRITON-family adapter, the system still writes the processed DEM for stock SWMM's scenario-local node and boundary placement. These products belong to the system, not to individual events.
 
 An analysis chooses an explicit `analysis_dir` or defaults to `system_directory / analysis_id`. It binds `sims/`, analysis logs, event selection, execution strategy, workflow builder, and post-processing. A regular analysis binds `analysis_datatree.zarr`; a sensitivity primary instead binds `experiment_datatree.zarr` and constructs the sensitivity controller. The primary's `nsims` includes members; it is not the enabled-model run count.
 

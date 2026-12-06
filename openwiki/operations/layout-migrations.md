@@ -5,7 +5,7 @@ description: How HHEMT identifies persisted layouts, plans forward migrations, r
 tags: [migration, persistence, operations, compatibility]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-04T05:13:37.917Z
+    at: 2026-12-06T05:10:44.247Z
 sources:
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
@@ -29,7 +29,7 @@ sources:
     resource: repo://src/hhemt/version_migration/versions/V0035__analysis_adapter_list.py
   - id: openwiki-source-bd20bfeecb28e28513bc511b
     resource: repo://src/hhemt/version_migration/versions/V0036__surface_preparation_stanza.py
-generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
+generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
 ---
 
 # Persisted layout versions and migrations
@@ -95,6 +95,8 @@ The migration plans moves for queued `simulation_member_{member}_evt-{event}.jso
 V0036 rewrites the existing root `cfg_system.yaml` and `_generated/target_*.yaml` copies that still carry `DEM_fullres`. It replaces that field with one local source named `dem` at the same path. The source inherits `crs.horizontal_epsg` and `crs.vertical_epsg`; a missing horizontal key is refused, and only an absent vertical key is set to EPSG:5703 (NAVD88 height in meters). The three missing-cell policies default to `refuse`, and outside-watershed treatment becomes `open`. A config naming a land-cover raster also gets `roughness_unsupported: {method: refuse}`.
 
 During planning, an existing referenced raster with no declared nodata value and a minimum below −100 is refused: those values would otherwise enter aggregation as elevations. Correct the raster's nodata declaration or fill the gaps before retrying. The migration changes stored YAML only; it does not alter the raster, produce prepared surface files, or rewrite configs without the retired field. See [surface preparation and retrieval](../integrations/surface-preparation-and-retrieval.md) for setup after migration.
+
+The nodata guard only opens a referenced DEM that exists as a file. A successful YAML migration therefore does not certify the availability of a missing source raster; that remains a prerequisite of surface setup.
 
 ## Bundle compatibility is separate
 

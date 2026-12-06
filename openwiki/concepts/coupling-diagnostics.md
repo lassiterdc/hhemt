@@ -5,10 +5,14 @@ description: Describes ordered coupling nodes, signed exchange decoding, interva
 tags: [coupling, hydraulics, diagnostics, outputs]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T16:34:19.743Z
+    at: 2026-12-06T05:10:44.247Z
 sources:
+  - id: openwiki-source-aba496d9ed9e3f204d80eb3e
+    resource: repo://docs/how-to/open-water-outfalls.md
   - id: openwiki-source-97f7ba4552e0858d5bfe3a6f
     resource: repo://docs/how-to/per-node-manhole-values.md
+  - id: openwiki-source-72b4b68e10f8e0e447896c4e
+    resource: repo://docs/reference/coupled-inflow-nodes.md
   - id: openwiki-source-61d64405d5956ae8ea9a2d7c
     resource: repo://src/hhemt/coupling_diagnostics.py
   - id: openwiki-source-fc5d469d05cd2e1bd2f0012b
@@ -19,7 +23,7 @@ sources:
     resource: repo://src/hhemt/processing_analysis.py
   - id: openwiki-source-92b126da4e4928a37957abfc
     resource: repo://src/hhemt/scenario.py
-generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
+generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
 ---
 
 # Coupled exchange and hydraulic diagnostics
@@ -27,6 +31,8 @@ generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
 ## Identity precedes decoding
 
 Scenario preparation selects coupling nodes and writes them in SWMM model node order. Selection refuses candidates that cannot be placed from their node definition and coordinates. The one-node-per-cell reduction applies only to `legacy` coupling mode; declared `list` and `all_junctions` modes retain their declared coupled set. The exchange binary's slot order is the order of `coupling_nodes.txt`, not the order a plotting consumer happens to request.
+
+Only `tritonswmm` consumes the coupling list. Without it, scenario preparation writes no list and the coupling-specific preflight checks are skipped. The loose adapter's one-way SWMM flooding inputs do not establish a two-way exchange measurement: its outputs use the TRITON-only surface reader over the `tritonloose` family.
 
 See [scenario inputs and SWMM](../integrations/scenario-inputs-and-swmm.md) for preparation and node eligibility.
 
@@ -64,6 +70,8 @@ Analysis consolidation joins each capture on `event_iloc`, aligning ragged step 
 ## Driven outfall stage is a separate measurement
 
 A configured open-water outfall appears in `is_open_water_outfall`. For `driven_stage`, processing requires the recorded `driven_outfalls.txt`, `outfall_stage.bin`, and its sidecar with matching names and order. It attaches `outfall_stage_m` and `outfall_discharge_m3s` as time-weighted report-interval means on the node axis, with NaN elsewhere. Stage is the elevation set by TRITON; discharge is positive toward open water and negative for backflow. Neither is the coupling exchange flux. Incomplete capture coverage is an error, not a reason to omit the series.
+
+For `crown_rim`, the outfall is instead converted to a coupling junction with its rim raised to the conduit crown and a generated manhole-table row. Both representations receive the open-water flag, but only `driven_stage` attaches the stage/discharge series. Processing matches outfall names by SWMM's ASCII case fold.
 
 ## Manhole values are provenance, not a guessed default
 

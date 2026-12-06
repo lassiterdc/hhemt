@@ -5,7 +5,7 @@ description: Artifact-first triage, structured validation, scheduler and resume 
 tags: [diagnostics, operations, status, recovery, liveness]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T16:34:19.743Z
+    at: 2026-12-06T05:10:44.247Z
 sources:
   - id: openwiki-source-fcae922be8b4da21a5427bac
     resource: repo://docs/how-to/diagnosing-a-failed-run.md
@@ -15,6 +15,8 @@ sources:
     resource: repo://src/hhemt/adapters/tritonswmm.py
   - id: openwiki-source-b9d0ed732962cf4f4ec1584c
     resource: repo://src/hhemt/analysis_validation.py
+  - id: openwiki-source-60f171403b0ab391199f1a82
+    resource: repo://src/hhemt/consolidate_workflow.py
   - id: openwiki-source-fe9082870bdbfebfb0dfa808
     resource: repo://src/hhemt/du_sentinels.py
   - id: openwiki-source-57c3fde4c7bb08963390ff60
@@ -31,7 +33,7 @@ sources:
     resource: repo://src/hhemt/slurm_job_recovery.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
+generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
 ---
 
 # Diagnosing and controlling analyses
@@ -63,6 +65,8 @@ These are routing rules from the [failed-run guide](../../docs/how-to/diagnosing
 `persist_validation_report` writes `validation_report.json` via a temporary file replacement, including the producing toolkit stamp. The report renderer consumes this read-model rather than re-inspecting the whole run tree. A rendered finding describes the persisted inspection generation, not continuous monitoring of live jobs. [Durable state](../architecture/durable-state.md) explains artifact ownership; [exploratory analysis](../workflows/exploratory-analysis.md) explains EDA verdicts.
 
 Resource checking distinguishes actual mismatches from informational missing measurements and negative-signature classifications. The summary separately discloses unmeasured GPU binding and SWMM threads. A passing result with missing measurements is not a measured resource certification.
+
+After member consolidation reclaims the scenario directories, the status table can lack the `actual_*` columns entirely. Resource validation treats an absent or entirely null `actual_nTasks` column as unmeasured: it warns, returns success with no mismatch rows, and reports the examined GPU-row count as unknown (`None`), not zero. This permits experiment consolidation without requiring deleted per-scenario logs.
 
 ## Resume and allocation evidence
 

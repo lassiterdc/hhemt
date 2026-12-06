@@ -5,7 +5,7 @@ description: How consolidated analyses acquire RO-Crate provenance, how publicat
 tags: [provenance, ro-crate, publication, licensing, globus]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-04T05:13:37.917Z
+    at: 2026-12-06T05:10:44.247Z
 sources:
   - id: openwiki-source-d6a9eb56960e984a3cd0cce3
     resource: repo://CITATION.cff
@@ -33,7 +33,7 @@ sources:
     resource: repo://src/hhemt/surface/runner.py
   - id: openwiki-source-5fee4361564019699ffd6a76
     resource: repo://src/hhemt/validation.py
-generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
+generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
 ---
 
 # Provenance, licenses, publication, and transfers
@@ -71,6 +71,8 @@ Three identifiers serve different purposes:
 | Runnable DOI | The emitted reprex ZIP in a deposit intended for `hhemt ingest`, not a re-zipped report directory. |
 
 `publish_analysis` selects the analysis-directory deposit set by default. It also accepts a freshly emitted reprex-bundle ZIP or an explicit artifact `Path`. Staging lives under `TMPDIR` when supplied, otherwise under the analysis directory. Size validation reports documented platform limits and warns without blocking; a subsequent storage-related `PublishError` can be reframed using the measured size. These are documented limits, not a live quota query.
+
+For the default data deposit, `_deposit_set` emits the config pair in temporary upload staging using the render bundle's relative-path writer. Paths are analysis-relative, system-relative or under `external/`; forced-dot fields become `.` and software directories become null. The live working configs remain untouched. If two distinct files map to the same config path, publication refuses before uploading.
 
 | Target | Implemented sequence | Result and limits |
 |---|---|---|

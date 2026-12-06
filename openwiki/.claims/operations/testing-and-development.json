@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:36ab400b801c37a39d77225a628b7247df823deaac9f5e4ccf96fdfa6f64f02d",
+  "pageVersion": "sha256:6ed5e037193f746564c959f5c4e3a36ebf4e3891ebcb5264b6a6918fc54b84e3",
   "claims": [
     {
       "id": "claim_c541ab370aac45898adf99e4615da7fc",
@@ -269,10 +269,38 @@
           "version": "repo-lines-v1:sha256:12502850ab27de50634bbce5a7ea3a2621c402fbede4fdee589b40c59ce9631a:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM4OTU0YWRlOGFmZjY0ZTQ0M2U5Y2ViMWFmNWVkZDExMmUzYjAyYzUyZTNjMjU4MzZlYTVhZmM5NGQ0YWZlNDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkMjRiNGQxYTFlMjQ3ZGQ3OTg1NjVlMjliZmQ0NDhjMzc4MzA4YWFjMmZlZDhmMTk5ZGU4YWI0NjZjMjU4YmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ2MDQ1M2ZiMzFjZGFlYTAwMmQ2ODI3MmYwMGFkMGI4MGUyMDIyMWQwOGY0MmRlN2E4MGZhM2NjOTVkYzY4N2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
+    },
+    {
+      "id": "claim_6835f765ac884408849875da8db1a312",
+      "statement": "The test dependency pins pytest-admission 0.3.0 with a package-specific uv cutoff while retaining the fixed global cutoff for other dependencies.",
+      "evidence": [
+        {
+          "resource": "repo://pyproject.toml#L113-L113",
+          "version": "repo-lines-v1:sha256:a87597dd67796c5e899ab060965bbc0d4cb645cfe2eddfb35f4a705587f5fd5e:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTg3NTk3ZGQ2Nzc5NmM1ZTg5OWFiMDYwOTY1YmJjMGQ0Y2I2NDVjZmUyZWRkZmIzNWY0YTcwNTU4N2Y1ZmQ1ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTg3NTk3ZGQ2Nzc5NmM1ZTg5OWFiMDYwOTY1YmJjMGQ0Y2I2NDVjZmUyZWRkZmIzNWY0YTcwNTU4N2Y1ZmQ1ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGZiYWIxNjQ3YTNlY2JiMGZmY2MzNzIzMzhmYzI0ZTAyZWMwNjY0NzIyMWNmODAxNjRlMGQ0ZjYyZGExZGM5MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTc5OTE5MzY1MTBjOTBmNDgwYmRkZjE5MDBlMjkwYzVkYjE2NzEzMDIyNDVjNDBhOWMxNmMxZDkwM2RjMzM5MCJ9"
+        },
+        {
+          "resource": "repo://pyproject.toml#L207-L221",
+          "version": "repo-lines-v1:sha256:15e0bd42cc27c6f7e403bddaf8511efe07e1e76bdf60bc1bd39f16ce5d2261af:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgzYTAwOWYwY2E1NjM0Yjc3MDIwMjA5NDJmZDE4OWNkY2Q4NGIxNjdhYjgwMTUwMTI4ZTZmNWI1ZGJmMjQwMzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBmMTIzMzQ1NDE5YTM4YzQ4MmY5OWI3NTgzNzMwYzg2MWM2ZTUyM2JmZDJiNjRhYmZjYjgxMTkyN2QxMjliYmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY1NThhNDNkMjM3YzcyMDhiNzZjNThhMmE2ZWVlZTNhODZlZWM2ZGFjYjc0ZjljMGI5OGJiNTMzM2JlNjM4MTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMwMjI5NDkyNDc3OTFhOWM1Zjk5MmQzZmZhMmZiMmYwZTNiZjNjZDBmMzllMTU4M2FmMWIzNjI2ZTc2ZGIzNmMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_46a9632f834145e38ad3e25651eb4f59",
+      "statement": "The isolated-node launcher can bypass collection with explicit ordered node IDs and adds the effective-inputs recorder to each command explicitly when requested, avoiding plugin inheritance by nested pytest launches.",
+      "evidence": [
+        {
+          "resource": "repo://scripts/ci/run_isolated_nodes.py#L101-L135",
+          "version": "repo-lines-v1:sha256:6c3a2d6500bec01f119a5ecf31a5593002240713cee897d1970fa39126ef1568:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyNThmYzFlMzQ3ZDljODNkZTliNjA2ODM3NDhmOWU5YTRhYTg1ZjczMGUxMjI0ZmFjZjNlNzcwNTJlMzhkYzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkYTc2MWJlMTI1OWZmMGFhODMwMmU1OTdhODIwMGRkMmZjOGQ3ODYzOTM1NjU2OWUzZWMzYTk1NTU1ZTUwZGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImExMTEwZWEwN2YxMGMwYTE3YmI5YWUyYmQyMzljNTg1YTFiOTcxMjk5NWQ0YmI5NmY1YjI3YjczOTU5MjlhMDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI3MGNmYzU0YmQ0N2Q3MDQ0ZDNlMzE0NTNiMTM2YzMxMzVhNmM2MDVjZjliNmZmOTkwMWNkMTI5ZjkyMjc3MTcifQ"
+        },
+        {
+          "resource": "repo://scripts/ci/run_isolated_nodes.py#L16-L26",
+          "version": "repo-lines-v1:sha256:680b586cfb33e3596e1de93a6ae5373c617bc81b442d34d3a25172caaea4c0ae:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0ZWFiOTYwZTFiODE3YTUxYWJlNWViZmE2MmQ4YjAxOWQ1NzUxYjY1MWFjMGRiNzNhODNkYTJjZWI2ZGZhNTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYxZmZlM2UwZjg3OWRiYTJlODBlZDQ0ODM0NDc0YzQzZjQ0ZTU4N2E0OTJhZWIxMTMxY2EzOGI4MDJmZDY1OGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEzZDc0YTJiMmQ4OGVjNGE1YmU5MTBjOTY3ZjNmMzk3NDJkNDJmZGQ5MmUyMDZiMDRhZGI4ODQ1N2MxY2U4ZjEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU4ZDcyODA2MjE3YTI0ZWQzNTk3OTA5OTJjNjk2MWZkN2I4N2Y0MTBjNTgxZTkwZDY1Yjc3YjU3MTE0YTVmYjAifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-04T05:13:37.917Z"
+    "at": "2026-12-06T05:10:44.247Z"
   }
 }

@@ -5,12 +5,14 @@ description: How terrain and footprints enter through local files or a submit-si
 tags: [surface, geospatial, retrieval, footprints, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-04T05:13:37.917Z
+    at: 2026-12-06T05:10:44.247Z
 sources:
   - id: openwiki-source-a6e64a9e870fd90853fbe3e5
     resource: repo://src/hhemt/adapters/_triton_family.py
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
+  - id: openwiki-source-4299f1bb81aa9ed1bcd29e14
+    resource: repo://src/hhemt/report_renderers/system_overview.py
   - id: openwiki-source-c68df29fd37ac765cd09065e
     resource: repo://src/hhemt/retrieval/fetcher.py
   - id: openwiki-source-c1fb33f86ef1e59c8344efb2
@@ -39,7 +41,7 @@ sources:
     resource: repo://src/hhemt/surface/vertical.py
   - id: openwiki-source-e026674a4e4c40d1fa882dd1
     resource: repo://src/hhemt/system.py
-generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
+generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
 ---
 
 # Surface preparation and source retrieval
@@ -68,5 +70,7 @@ Optional footprint polygons are rasterized by cell center onto the merge lattice
 ## Handoff, reuse, and evidence
 
 System setup prepares the solver-neutral products first. Enabled TRITON-family adapters format them as solver grids, and supported analysis footprint treatments can write a separate adapter-owned DEM. The shared surface runner reuses an existing valid record and present required products unless overwrite is requested; the reuse gate does not compare all input digests for freshness.
+
+Even when no TRITON-family adapter is enabled, setup writes the processed ASCII DEM for SWMM node and boundary placement. Existing ASCII DEMs are retained only when they pass integrity checks (unless overwrite is requested). The system overview reads and displays the processed Manning's raster only if an enabled TRITON-family model uses nonconstant roughness; this display gate is distinct from surface-product preparation, which checks the constant-Manning's switch.
 
 The system log carries processing flags, shapes and CRS codes. `surface/record.json` instead carries ordered stage evidence: input and output digests, operations, and extra records such as missing-cell audits and footprint measurements. Submit-side PROJ prefetch also writes its grid digests into the record at that time; a surface rebuild starts a new record. Record updates validate the payload and replace it atomically, not as a transaction over every raster. See [provenance and publication](provenance-and-publication.md).

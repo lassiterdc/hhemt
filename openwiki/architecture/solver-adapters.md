@@ -5,7 +5,7 @@ description: Traces adapter selection through preflight, scenario preparation, e
 tags: [architecture, solver-adapters, orchestration, sensitivity]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-04T05:13:37.917Z
+    at: 2026-12-06T05:10:44.247Z
 sources:
   - id: openwiki-source-a342decbf98cd6d81c16811d
     resource: repo://src/hhemt/adapters/base.py
@@ -45,7 +45,7 @@ sources:
     resource: repo://src/hhemt/validation.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
+generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
 ---
 
 # Solver adapters and the ensemble run plan
@@ -69,6 +69,8 @@ For a regular launch, the adapter-list check reports a change before submission 
 ## One-way runoff and shared provisioning
 
 `tritonloose` runs standalone EPA SWMM during preparation, groups non-outfall flooding by DEM cell, and passes the resulting hydrographs to the TRITON-only binary. There is no flow back into SWMM during the surface run. In contrast, `tritonswmm` gives the coupled solver both the network and the surface products. The loose adapter reads only surface products at the solver boundary; its flooding source is independent of `toggle_use_swmm_for_hydrology`.
+
+The runoff selector deduplicates module-declared source names across enabled surface adapters in registry order. An unknown source name raises `ProcessingError`; network-only adapters do not contribute a source.
 
 The loose adapter shares the TRITON-only compile flag and build state. When native setup successfully builds a solver, it removes further build requests for adapters with the same compilation-success field; their provision acts then check that build instead of rebuilding it.
 

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:fb7c51ac5e364a19421b2506b2cca9ec3ec6ca3d1648258971604b0485a304ec",
+  "pageVersion": "sha256:46e5f3f3cad764e780b7b903a5a6aac66550f9fd746794a488bc1ed029c72860",
   "claims": [
     {
       "id": "claim_1fa5e47e39f8451eb5306613148974f5",
@@ -21,11 +21,11 @@
       "statement": "The system owns processed terrain, backend-specific build paths, shared system log and processing helpers, with independent observer-log and layout-state gates.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/system.py#L230-L275",
+          "resource": "repo://src/hhemt/system.py#L247-L292",
           "version": "repo-lines-v1:sha256:53f2b9568d9db98f19827ba9a8a78ac1ad9e7ed089c1aa5d8f33e7c96eb3d53d:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBhMGMyYTAzMjcyZjZhMjY5NjkwZDkxNDYzYjc5ZTVmN2MzNzU4OWRkMzk4Nzk5MDdhZmQwZDNjMTAzZjVhOTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY5NWM2NmQ2OTI2ODg5NmFlNTFlYjhkNTU3ZjcyMWJiYTlkYzAyMTY1NDQ2Y2E2YWI2NDRkYjQxYzZlMzJjNjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQwM2IyNmQ5ZDRhZmIzMTZkMmM5MWZjODQxMzRiNjdkZDIzOTc4YWIxNGJlZjhkNzIzZDMyOGMwZGRlM2E5MWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIzOTYwMWJjYWU5ZjU2YjdiMDZkOTZlODAzMDM2NGVlZDZmMDRkNzZmMTFjNTk2OWE3MDE5ZjM1MmUxNTE3MmMifQ"
         },
         {
-          "resource": "repo://src/hhemt/system.py#L323-L383",
+          "resource": "repo://src/hhemt/system.py#L340-L400",
           "version": "repo-lines-v1:sha256:46921996a751713aa18646570309089ec3fdf2930119cc3534dd7f53ae369823:eyJzZWxlY3RlZExpbmVDb3VudCI6NjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE3OGY0MzUwNDJkMTQ4NDc5ZmJmMmE0MmUyNGI5NDJhODU0MzBlYWU4NGU4Yjc5Nzk1YzUwNGQwNzBhN2MyMjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIzZDA1NDBjY2I2M2Q0ZTc2NDRmYzczNzhkODM3ZjE0ZTAxYTI1ZDJjODhhMDBiOTE5NDRmYjA1M2IwODc4YTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgyYjI5NmNjMjNhMjAyZGQzNzA3ZjZjNjgyOTAyOTBlNGMyZGUwZDY2OWMwYzY4OWMxMTNlY2Q5YzMwNDcwYjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZkZGY3MzU2MWJlMjFkYWE5OTU3ZDJkNDhkODk3OTk1NDk1YzVlNmU3MTgyZGQ4MzUwOGM0MDU1ODFlYzIyNzUifQ"
         }
       ]
@@ -143,7 +143,7 @@
           "version": "repo-lines-v1:sha256:0757cd90843731f5d0cbfef640d5361c3803aeb634e87c2249d7b94617a7df2a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBlYjRjMGZlZDI2YTY5YTg1YjU3NDYwODQxODlhNjU2ODM0OTMzNzJjZDM2MDgxOWEwODFjMTNlMDQ3Y2U4NjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAyZjdkZWM5Y2E5ZDQzNmI5YWM4MDJhNzYyOTQ5OTFmZTUwMTUzZmI3ZThmZjI3ZDc0NTY1YTI0YzM0ZGM2NGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNjMzgzMjc3ZDI4MjI5MTk0NGEwZDFmNDliZmZhNzY5YWNjMmFlYzE2YWIzNDUxZDQ2ZmE5OGJmODVkNWYyMTUifQ"
         },
         {
-          "resource": "repo://src/hhemt/sensitivity_analysis.py#L3719-L3739",
+          "resource": "repo://src/hhemt/sensitivity_analysis.py#L3718-L3738",
           "version": "repo-lines-v1:sha256:c788304e2a04eb4a8881cc2fa5c9a9234e774e348edb60280b79de9dbf335df2:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMzNTlmNWEzNTI3MTJhZDQ4ZDAyNzEzZTQ3YzQ2NzJlN2ViYWM2NDE0OGNiMjFhYmUzN2YzYTg2NDg0NjliODIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MDMyZTk2NGQwOTMyMzUxZTVkMTg1MjY5MjgxYjE3MWEzYTA5YjA4YjI4NmU2NjFlYTQ3MDMyM2M4MmViNGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFhN2UxMmFkNTdlMTc3Y2JiODhlNjY0OWMzYjYxOTdhZmQyMGZiMjYzNjZhMzRiYzQ1ZjJhZmMyOTYyYmQzZmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZmZDQ4NDhkMWY3NDQ0Y2E1MDg1ZDdlNzNjYjk4ZmMzYjZjZjU1MjMzYWI1ZWQyMDFlOGI4YzI0MzM0NTUxN2EifQ"
         }
       ]
@@ -167,8 +167,8 @@
       "statement": "System-level preparation owns the solver-neutral products in system_directory/surface and formats solver inputs from them for enabled TRITON-family adapters.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/system.py#L446-L463",
-          "version": "repo-lines-v1:sha256:8a69470b38066fcc9986a3360bc58b5bfdc26051fc400b256df453b649b18ba9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJjNDBkOTFkMTE2ZGI1ZWZhNmMwYzZhNDVmYmVkMmZkODg3NzY4NTU5OTY5YjAwMzE4ZWMwMGJiMjM2YjU4ZTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI5ZDIzNzgyZjhlOTlkNjA4N2UxMGVjMzVlY2UwNTBlODgwMGQ0NTEyY2Y0NzhjYmZiY2ZiZDE1ODI5YjUwNDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE2MjZjZjllMDkyYzRiYjk1MmJkYjcyYjNjYjU5MDIxMzAzZDVjMjg0YzMyM2Q0NzFjM2I1MzhiYjQ1NmY5NmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdkMDY2MTA3ZWM2NzdkMzBhODA1ZThhM2I3NzI0NzU5NjczYTZmYTJiZWFmYmM5NTU1NDRlYTY1YWYyODBhNDAifQ"
+          "resource": "repo://src/hhemt/system.py#L463-L478",
+          "version": "repo-lines-v1:sha256:59d87fe0f5e86389bb110b78c6d5bf0e6adfba6889a53217c98963174cba57b2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJjNDBkOTFkMTE2ZGI1ZWZhNmMwYzZhNDVmYmVkMmZkODg3NzY4NTU5OTY5YjAwMzE4ZWMwMGJiMjM2YjU4ZTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MDMyZTk2NGQwOTMyMzUxZTVkMTg1MjY5MjgxYjE3MWEzYTA5YjA4YjI4NmU2NjFlYTQ3MDMyM2M4MmViNGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE2MjZjZjllMDkyYzRiYjk1MmJkYjcyYjNjYjU5MDIxMzAzZDVjMjg0YzMyM2Q0NzFjM2I1MzhiYjQ1NmY5NmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM1NmM4ODIyYmRhY2YyYmU1ZGFlYTIzNjAwZWU4ZWU3OTdlNWYyMTE0OTY5NGFmNzUwMjE1MWQ5NDYzNzcyMDMifQ"
         }
       ]
     },
@@ -189,10 +189,20 @@
           "version": "repo-lines-v1:sha256:d923faf1538df6ba7829efbaa01a2ae4ad1de324e04e5f62132a24a3054c167d:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODg1ZjRlMjY0OTUyYTE3MWI2MmU4YzYyYWZlMTJhMGZhNmVkYjYyZGE5ZTRhYTQxNGZlNWU0MzEzNTkwM2NlMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGM0YmY5ZTczNGY1ZDVmMTNkYTdkMmIzZDdiYTYxZTAyZGQ0NDVkNTQ0ODE0Y2IzM2ViMDhlOWU1MzM4ZmQ0NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjAxNGZmMzkwOTk5NjczZWNmNDc4Yzk4YzNlNDM1NjdjNjRjMzhkODdhMWQ3OGYxNjUwZThiNzljZGE0MWQ5YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjg1NjQ0MDJhM2MxNjM3MTc2MDllNjIwYzQ2NmMyNWIzZmJiOTE3MTQxYzJkZTVhOGU1N2FmN2IyNGFkYzM5NyJ9"
         }
       ]
+    },
+    {
+      "id": "claim_2b87e565d7f641ae9092e3276af636f9",
+      "statement": "When no TRITON-family adapter is enabled, system preparation still writes the processed DEM used by stock SWMM node and boundary placement.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/system.py#L479-L482",
+          "version": "repo-lines-v1:sha256:eea948726c4c4161f06964d6c2c354488a0a82b4308ab14cf9d207c0a6767a6e:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTllMTM2ODNhM2NmMzBkMmJjODVlMTQ0ZTY2ODI5ZDlkYjdhZWRjZDliN2ZlZmE2NjI4OTQ2NzZkYWRjYjA1MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzUyZWY2NWUwYjllY2ZhZGMxN2VjN2QwMzQ4MDIyNTFlNzM0MTYyZWFiZTFlMmU2ZGM0MTcwMTBkYzc1ZjdkZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWFjMmQxMmIzMWE3NzU5MjYwNTBmMDFkZDgxN2QwZjY5Yzc2ODliZTY4N2Q2ZjUyZWJkZjI1MDE0M2RiM2QxYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTNlNzQ4ODk1NDQ3NDE2ZDJiODVjZTJkODVkOTdlYmQxYzYwYTczNjZkMjBmNDlkOTE5YTE0ZTFlODMyMWNkNyJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-04T05:13:37.917Z"
+    "at": "2026-12-06T05:10:44.247Z"
   }
 }

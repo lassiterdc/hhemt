@@ -5,7 +5,7 @@ description: Local test selections, CI admission and execution, build venues, ca
 tags: [testing, development, cache, slurm]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-04T05:13:37.917Z
+    at: 2026-12-06T05:10:44.247Z
 sources:
   - id: openwiki-source-c76dbd374b147a4d382c3c19
     resource: repo://.github/workflows/compile-tests.yml
@@ -39,7 +39,7 @@ sources:
     resource: repo://src/hhemt/suite/aggregate.py
   - id: openwiki-source-166ee737d9669c432b59eb8b
     resource: repo://src/hhemt/suite/partition.py
-generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
+generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
 ---
 
 # Development checks, suite campaigns, and fixture caches
@@ -71,6 +71,10 @@ The hook-backed QA environment and conda Gate A use the same marker expression, 
 - **Required developer execution** uses eight fast-tier shards plus a separate `isolated-nodes` job. Shards exclude the isolated list and keep `xdist_group` tests on one worker within a shard. The required `build (ubuntu-latest, 3.12)` fan-in runs even after upstream failure, checks the shard node IDs against an unsharded collection with the same exclusions, and requires all shards, admission, and isolated gating to succeed.
 - **Process isolation** is not another shard. The gating job selects `gating` entries from `tests/isolated_nodes.toml`, declares the toolchain venue, and covers the listed Snakemake-subprocess tests that have no laptop recipe. The launcher runs one pytest process per node with xdist disabled and emits one JUnit file per node. Failed or empty collection cannot read as a pass. The separate `memory-budget.yml` job applies the fast-tier marker filter to the `nonrequired` group, also one process per item. The workflow describes this check as non-required; failures still report red.
 - **Locked gating versus diagnostics.** Developer checks use `uv sync --locked --extra test --extra docs`; the separate compile gate uses a conda toolchain and a locked test install. Determinism reruns resolve the subject to one commit before repeating the workflow and comparing artifacts. Named-node diagnostics use a separate harness checkout and run in the subject environment. They can run nodes alone or deliberately install an experimental constrained package set; the workflow checks that set against the recorded environment. That arm is not a substitute for the locked required checks.
+
+The test extra pins `pytest-admission==0.3.0`. The project fixes the uv resolution cutoff and grants a separate cutoff to this plugin rather than moving the cutoff for all dependencies.
+
+The isolated launcher also accepts `--nodes` to bypass collection and run explicitly supplied node IDs in order. When `HHEMT_EFFECTIVE_INPUTS` is set, it loads `record_effective_inputs` explicitly on each node's pytest command line rather than via inherited plugin environment, so a child pytest launched by a test does not inherit that setting.
 
 ## Two independent compile declarations
 

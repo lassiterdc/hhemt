@@ -5,7 +5,7 @@ description: Choose a rebuild floor, understand mtime and log invalidation, and 
 tags: [reprocessing, retention, recovery]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-04T05:13:37.917Z
+    at: 2026-12-06T05:10:44.247Z
 sources:
   - id: openwiki-source-4cbe2a3b27f6672d80e091b7
     resource: repo://docs/how-to/forcing-reruns.md
@@ -13,6 +13,8 @@ sources:
     resource: repo://src/hhemt/adapters/tritonloose.py
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
+  - id: openwiki-source-60f171403b0ab391199f1a82
+    resource: repo://src/hhemt/consolidate_workflow.py
   - id: openwiki-source-51e3de6ce2768ffa36863efa
     resource: repo://src/hhemt/process_simulation.py
   - id: openwiki-source-307087f14bd0c7a3cde6ea8d
@@ -29,7 +31,9 @@ sources:
     resource: repo://src/hhemt/timeseries_selection.py
   - id: openwiki-source-3484b6903eff31449250762b
     resource: repo://src/hhemt/wipe_guard.py
-generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
+  - id: openwiki-source-704d4ea412eaff2fb1236809
+    resource: repo://src/hhemt/workflow.py
+generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
 ---
 
 # Reprocessing, invalidation, and data retention
@@ -48,6 +52,8 @@ Render-only reentry leaves figures in place. Earlier stages also invalidate rege
 Reprocess uses `Snakefile.reprocess`, `--rerun-triggers mtime`, and `--nolock`. Driver sentinels under `_status/_orchestrator` are the concurrency authority rather than Snakemake's ordinary lock. Queued simulations alone need not block reprocessing, but process regeneration refuses submitted-work sentinels that could represent concurrent output writers. Heavy deletion can route through SLURM; processing-log invalidation still happens in the caller because deleting files without clearing the writer's completion records would skip rebuilding.
 
 `Snakefile.reprocess` takes its adapter keys from the shared run plan. The `process` floor emits processing rules for those keys; their processing scopes come from adapter descriptors. Simulation completion flags are inputs, never outputs of this DAG. The generator checks for summaries for every planned adapter; retained clearing records also count as evidence. A removed event can still have a report target, but it is excluded from per-event work. Starting at `process` refuses an analysis with removed events.
+
+The sweep master likewise narrows a `both` processing request to the individual model's declared scope when generating each member rule. A standalone drainage process job must not depend on completion of a surface solver merely because the parent analysis enables both.
 
 ## Force a stage and everything downstream
 
@@ -71,6 +77,8 @@ Some derived groups in the consolidated tree also become irreplaceable when scen
 Whole scenario-directory removal has stricter conditions: clearing is enabled, `clear_raw` covers every enabled model, every removable artifact class is selected, models completed, their summary/series stores are recorded cleared, and no processed store remains. Failed or incomplete scenarios retain diagnostic material.
 
 Removal writes an atomic `pending` scenario record before deletion, deletes with disk accounting, then marks it `done`. Pending deletion resumes without using the remaining directory as data. Records preserve model logs, disk information, listings, completion verdicts, and status rows. A simulation-stage force reopens a removed event by invalidating flags before changing its record to `superseded`. Removed sensitivity members similarly retain records/config/log information under the master and are exposed as read-only views rather than reconstructed writable analyses.
+
+Retained status is not a replacement for every live resource measurement. Consolidation skips resource validation if `actual_nTasks` is absent or entirely null, including when member consolidation has removed all scenario directories. The resulting lack of mismatches is not proof of measured resource agreement.
 
 Once raw output has gone, a scenario-processing correction cannot be recovered by reprocessing alone. The recompute resolver explicitly maps simulation defects to rerun, scenario-processing defects to reprocess only if raw data remains (otherwise rerun), consolidation defects to reconsolidation, and cosmetic defects to rendering. Its scope is explicit, not inferred from changed source filenames. Check available rebuild inputs before discarding the only remaining consolidated copy.
 

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:b21b876b76ceb361242d16feb9f8ab80ff022b4bb51f7f493c170f294663c359",
+  "pageVersion": "sha256:cf2c73772edabf162c5b95ba5526289fcf3bfb75b6d91b24b9646bc5fe7251af",
   "claims": [
     {
       "id": "claim_cb5aa883d76147698ab4f1d68d71eb1c",
@@ -163,10 +163,20 @@
           "version": "repo-lines-v1:sha256:5a076f37868f9496207a7709381f5937b429fd38a7c35cc19cc41095f4a67b68:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmQ1NjZkMGEwYjgwOThiZmU0MzcwZmFhNGIyYzZjYjRjNzY2ZDViMDFiZDZjNzAyNjJkMTFhODA1Njc5ZjliYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjk5NjBiMzVmNDE4M2RkNTZmYTYxYzM3ZTY1OGJhMmJlYjFiNWI0ZDIwNGJiZWY5MGY0ZjRjOWIyMjQ1NzY2NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDNkMTcxZGU3NTQzMWEwMjFhMGQ5NGZhNzZmYWJmMGQ3MTM5Yzg5OGMxYTBiNDRiNDNjYTYwOTAzZmExYjg0NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWViM2Y0ZWE2YTEyNGRiOGM5N2JhODU1ZmJhNmUxZmVjZTk2ZjFiMzgyMjRiMTFkOGU4NjVjZWE1N2IxNWMxYyJ9"
         }
       ]
+    },
+    {
+      "id": "claim_e0dd7522ee644a2cbb0e3ad743c0e10a",
+      "statement": "Pytest's compile venue declaration and compile-tier requirement are independent: HHEMT_COMPILE_VENUE=toolchain permits solver builds and SWMM execution, while HHEMT_REQUIRE_COMPILE_TIER=1 makes compile-tier skips fail; just test-gated sets the requirement but leaves the venue unset.",
+      "evidence": [
+        {
+          "resource": "repo://docs/contributing.md#L63-L94",
+          "version": "repo-lines-v1:sha256:f34180d63e7b8fea27461a5e883e36c3aabe7ffceb0bc83d89e51cb1e4902ce5:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg5NzJhMTYxNmVkODI2MzlmMmMzMTBkMTNkMzUwY2FlN2NlYzU3N2VhZmIzY2YwYTUxZjc1ODEzNzk2ODIzNGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyNjA2ZjBmOTJmZTM0ZDg2MzIzMjRiNmY3N2NhNDBkMmI2ZjNlODRiNzE1ZjU4YzJjMjUzMmZlNjA3M2Q4MjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQzMzQxNGU3ZDdkNjU2ODY3OWFjNjRlMzBlZWMxOTRlYTFkZDhmNDMxMTg3Yjc5YjdhMDdkMDk0ZTUzNTgyNmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ5NTk4MWI1MjlhMDJiNzU5YTU5MzBiZWE0ZjY5NGRlN2QwZGQzY2MxYjViODk0ODMyY2QwOWJmZGFiMjNkMzQifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-04T05:13:37.917Z"
+    "at": "2026-12-06T05:10:44.247Z"
   }
 }

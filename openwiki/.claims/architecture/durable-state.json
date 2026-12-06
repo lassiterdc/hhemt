@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:8421ede0a0615cba11c7f15f66149efedb6e0d49bcbc9aa2bea2e007e06eb4e4",
+  "pageVersion": "sha256:d93c0a8b364dc02e36857e0dc890df0fdb0115058c96b725c345108dabd4116f",
   "claims": [
     {
       "id": "claim_f589f5ad178a4abab35e862d521d3e60",
@@ -217,10 +217,28 @@
           "version": "repo-lines-v1:sha256:a0c63c8e96ac2a33b191943a267a91b0b94fcc8990006011e9b47ca813d7b126:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTI3YjliOTExNDM3NDdhYzdhZDJjYjg1YWU5ZmRjOGM5MzkyOGM5ZjJhZDBiMTllM2Q0ZGNiYTY3OGFlMWM2NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzU2ZDFjODQ1NGI2MjZjZDJjODE2NTQxODM0OTdiY2Y3MmYyYzI5M2M3MWE1OGI2ZDQ2YzNiOWNmY2NkMTI5NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGUyMTYyNWViZTA1NDk3MDgxOTY3MWEzZTNjYTE1MjUyMzBmY2JjM2ZmNmVkYjM4M2JkMTNkOWU5OGVhNzgyNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGY2NmE5MjM0NjdmMmE1Yzg5NDc1YzljNDMzYzM1Y2FkNDM4YmExNDc0NWU1Y2IzZGQ1OTMyNTBiOGQ2ZjI1NSJ9"
         }
       ]
+    },
+    {
+      "id": "claim_762cc601ec084ddd81161fb3d0327587",
+      "statement": "Resource validation skips absent or entirely null actual_nTasks after scenario log removal, returning pass with no issues and an unknown (None) examined GPU-row count rather than certifying measured resource use.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/consolidate_workflow.py#L338-L351",
+          "version": "repo-lines-v1:sha256:7b43d5485bce42f86dc44b9a1835b35cf503d0178ce4be0af7f2b7a4a61cb380:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI1NDVmMWRjNzk3OTVkNjhhMzAwYjVlMzlmMTIzNjNmZDY4NDhmY2M2Y2E4MGJhYTQ2ZDdjZmVlOTBhZmExNTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVlN2M5NTdiY2I0NGZiNjczYzk4YjAwNTBhNzVkMzgwODJkYjgxZDkxOGRlMzEzYTNmMDdjMTIzNTMwNmQ3ZWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJmM2QwYjljN2EwODQ0Yzg0YWIyNGJhMmI4MTkwOGNiZDI1MjViNjUwNzNlN2Y0NWI5OGM1YzkyNjU4M2MwNDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA2NTRiOGY3NTc2ZmMzNGQ4MWVmNGQ4ODExOGFiMjVjNzE2N2VkZTY3NjI0NDI2MWFlZjNmZTI4Mzk1ZGVkOWMifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/consolidate_workflow.py#L45-L54",
+          "version": "repo-lines-v1:sha256:125fdb4944f1a6e3b2db724673f99c41fedafa177a98ce881068843522d85df9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyZTdiOTFjY2EyMGIyNWQyODRkZjZhMmM5ZTQ0OTY0YmNiM2VkNmZmNjRmYzMwMzkwM2E0MzQ0YTI2NGM0OTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJiMmQ0NjBjMWU3MzFiNjMxYzViODA5ZjUxNzk2Yjk4ZjkyZGJmMGQ2YTE3ZjgyZTFhNTI0ZGYxODg2OWMwYzYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYyMDA5N2U0YWE1MDA2OGJhMTU3ZjlhMjczOWZhZDg2OTk1ZTFlMGNkY2NkYWRjNTg5N2MyMDM0Yzc0ZDNlZmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkMTQyZDRlZmVjNjM0ODZjZWE4OTBjMjZmZjY5NmI1OTM2YTQ4ZGM0YmZkMzU0Y2I4ZWZkZjAwMDEwYjExNWEifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/consolidate_workflow.py#L88-L101",
+          "version": "repo-lines-v1:sha256:1e6863277ca962820d324de0dcc1935288e47dc6967be784fb7e7a39ec8741ff:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlOGQxZjFjODcwZDBmNWU4MTFlOGFmZjllMTI0ZTU5ZTRmZDAyMzUxNmEwNzNkODUyMzMyMzVhMjRkMjM4MmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzMzU0YTk2OTQzMjg0OTgxNDJiZmZhYmU4NmJiMjVlZjlhNmYxYTY1M2RkNTBmODY2Njg4MGRmN2FlMGRiZDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlmYTgzYzE4YWRiOTgyNWFkN2E5OTlkNGRlNmM2MDgyMmFjMTE5MTcwMDBjMjc3NGUyY2JhMjhjNDMyNjYwNjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRiNWJhZmNmN2MwODg3ZTIwNmFmOGMwNmIwNWM2NjU3NTM0ZGExYTk1YWQzNTFjZGJjYzY4MTRkNmYwNDVlNDcifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-04T05:13:37.917Z"
+    "at": "2026-12-06T05:10:44.247Z"
   }
 }

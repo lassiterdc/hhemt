@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:c9d2e3c2a87794bcd81fbdb9423564a077c6d7a0e3a3196c75abbe9069570b63",
+  "pageVersion": "sha256:f5f05274b4d876976987ffa8eccafcf988b056af9f4391525bc956d4c98c047d",
   "claims": [
     {
       "id": "claim_9817018a11454e9a97b874afcc4ce091",
@@ -207,10 +207,24 @@
           "version": "repo-lines-v1:sha256:064c09846b23966b0eb9cc0ef66d9281877e0cc522ebc96e378bebf1afd3a635:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4Y2RmM2IxMzY2N2NlN2E2YzUyZGFjZWM4Yzk3ZTU0ZDVhMTlhZDc5ODcxOTliYWUxZDczOWE5Y2E0YmZmNWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMzNWE0NmZiZDVhNmVmYzJjYmQwNDhlMGE3YzIyZjk3ZDc4NWI2NzIzMDc4Njk0YzYxNDUxNjhmNzBkYmEyNzMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJhMDZjMGQ5Yzc3ZjFmYWI2NDQ1MDAxYWE4NDBlYzFkZjdkODlkOWYyZTRlZjcyM2UzY2QxZTk1MTU5MmU1MmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE0ZGQ1NWIyZjIzOGUzNDM4YTFjMDU3MWE3OTc1NmM4YmE1M2YxYjIxYTQzMmM3ZDE0MzA1YTg0YTY4MzhmNjIifQ"
         }
       ]
+    },
+    {
+      "id": "claim_543e899f27844e1daea7d91ef3ced217",
+      "statement": "V0036 skips the nodata guard for references that do not resolve to existing files, so YAML migration does not certify DEM availability.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/version_migration/versions/V0036__surface_preparation_stanza.py#L73-L88",
+          "version": "repo-lines-v1:sha256:0f9621fda290979bac99fdef41a469d9103839fc41f9796de757f0ff21b3ed0e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4Y2RmM2IxMzY2N2NlN2E2YzUyZGFjZWM4Yzk3ZTU0ZDVhMTlhZDc5ODcxOTliYWUxZDczOWE5Y2E0YmZmNWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJhMDZjMGQ5Yzc3ZjFmYWI2NDQ1MDAxYWE4NDBlYzFkZjdkODlkOWYyZTRlZjcyM2UzY2QxZTk1MTU5MmU1MmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUwZGI0NzhkYWI5ZWQ5NTlmOTEzNjFlNjE1OTdhNGJhNmQwNzFkYmYzYWQ2YWE3NWIzM2U2YmRhYTM5M2Y5NWYifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/version_migration/versions/V0036__surface_preparation_stanza.py#L95-L131",
+          "version": "repo-lines-v1:sha256:30fd43872af26aeb4b95ca6d4ef3640d4d8038a1ad078cc53e57f569923b1287:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU3MmY3Zjk4MmUwMzY2MGU5NWQ5MGQ2M2JjZGViN2VmYzQ1MWZjODc3ZTQ1YTczM2IwN2IzNzI5NzE3NjZjMmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjExZWM1ODkxMjUzNTIxZDRkZDIzMjk4ZTAxNzg1NDgxYWQ0OWMwNTc0MDI2N2M2NzljMzA4NGI2OWVhMzUyYzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg0MmQzMmNkMWRmNDBjMTNkYzAyYTUwZWY5MjNkOTQ5OWMwZTM1ZWYzNDZiZWRlNDIwMDNlYWJlOTFmZTQzNzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-04T05:13:37.917Z"
+    "at": "2026-12-06T05:10:44.247Z"
   }
 }

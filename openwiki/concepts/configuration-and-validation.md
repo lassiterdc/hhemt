@@ -5,12 +5,14 @@ description: Explains configuration ownership, strict input-path loading, condit
 tags: [configuration, validation, preflight]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-04T05:13:37.917Z
+    at: 2026-12-06T05:10:44.247Z
 sources:
   - id: openwiki-source-7c7ce9fe78fdbc933b114210
     resource: repo://hooks/config_reference.py
   - id: openwiki-source-6d908241e06edc8c89a26aeb
     resource: repo://src/hhemt/adapters/registry.py
+  - id: openwiki-source-b9d0ed732962cf4f4ec1584c
+    resource: repo://src/hhemt/analysis_validation.py
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
   - id: openwiki-source-15bc8d0cbe6b4bd1d7c8f314
@@ -31,7 +33,7 @@ sources:
     resource: repo://src/hhemt/validation.py
   - id: openwiki-source-b0702e80b7bd8c48e4c854da
     resource: repo://src/hhemt/version_migration/versions/V0035__analysis_adapter_list.py
-generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
+generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
 ---
 
 # Configuration loading and preflight validation
@@ -78,6 +80,14 @@ Preflight rejects unregistered adapters and reports the system fields needed whe
 - Before retrieval, preflight can resolve descriptor metadata, check vertical transform availability and adapter mask support, and enforce the fetch-area contract. A descriptor-backed source or footprint requires `fetch_buffer_m` when any target grid anchor is unset; otherwise preflight rejects that field.
 - Preflight only opens source rasters for the finest-source resampling check and missing-cell audit when every source is a local file. The finest source must omit `resampling`; the others must specify it. At run entry, hhemt checks solver licenses, fetches descriptor inputs, then fetches the PROJ grids needed for their resolved vertical references before writing the workflow.
 - `footprint_treatment` is required exactly when the system names a footprint source. A surface adapter must support the chosen treatment or have a prebuilt entry covering surface products. Preflight checks each `prebuilt_model_directories` entry for a registered adapter that declares prebuilt contents, an existing path, and a nonempty dataset-license list.
+
+### SWMM thread counts
+
+`swmm_threads` controls coupled SWMM; `swmm_standalone_threads` is the standalone override. An unset standalone count inherits the run mode's OpenMP count. Explicit counts above one must fit the available OpenMP count and, when the base SWMM model is available, require at least four links per thread.
+
+### Post-run setup certification
+
+The setup check always validates the processed DEM, but only opens and compares Manning's raster when an enabled TRITON-family model reads nonconstant roughness; otherwise its summary discloses the skip. Native compilation checks apply to enabled models only; container runs instead rely on subsequent execution evidence.
 
 The CLI run path schema-checks both files, constructs and links the objects, and calls `analysis.validate(build_sifs=...)` before dispatch. A normal workflow preview is:
 

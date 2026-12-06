@@ -5,10 +5,12 @@ description: In-process exploratory calculations, exact and magnitude comparison
 tags: [eda, sensitivity, validation, reproducibility, reporting]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T16:34:19.743Z
+    at: 2026-12-06T05:10:44.247Z
 sources:
   - id: openwiki-source-16a7e9a20df016cd4209c0dc
     resource: repo://docs/how-to/running-eda.md
+  - id: openwiki-source-c26c3d0fa341d015d80eb178
+    resource: repo://docs/reference/reporting-sets.md
   - id: openwiki-source-b9d0ed732962cf4f4ec1584c
     resource: repo://src/hhemt/analysis_validation.py
   - id: openwiki-source-21b9d8cf4c93042742d6c138
@@ -25,7 +27,9 @@ sources:
     resource: repo://src/hhemt/eda/cross_sim_identity.py
   - id: openwiki-source-8d801180266bd00dab7027f9
     resource: repo://src/hhemt/eda/raw_byte_identity.py
-generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
+  - id: openwiki-source-307087f14bd0c7a3cde6ea8d
+    resource: repo://src/hhemt/processing_analysis.py
+generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
 ---
 
 # EDA and sensitivity verification
@@ -33,6 +37,8 @@ generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
 ## Separate from simulation and consolidation
 
 `analysis.eda()` runs a local, in-process calculation → plot → notebook loop against existing results. It is not the ensemble consolidation DAG and does not submit an allocation or rerun simulations. The operator guide requires consolidated outputs and per-scenario summaries.
+
+The consolidated input boundary follows the member's run plan: summary groups are selected by planned output family, and optional time-series groups by their owning adapter. A missing group for an unselected solver is not itself evidence of a failed simulation.
 
 ```sh
 hhemt eda --analysis-dir ANALYSIS_DIR
@@ -92,6 +98,8 @@ The magnitude kernel measures maximum absolute difference, wetted-footprint RMSE
 The facade re-persists the whole-tree `validation_report.json` after calculations so new EDA verdicts reach Errors and Warnings. That recomputes core validation too; failure is logged non-fatally. If the Errors-and-Warnings figure already exists, the facade re-renders that single figure after refreshing the read-model, also non-fatally. Calling a report-only `render_report()` is not a substitute for executing stale figure rules.
 
 Rendering validates every enabled kind against the registry before narrowing. Missing backing artifacts ordinarily warn and skip, while enumerated report targets render degradation panels instead of leaving missing outputs. Raw identity is always-emitted; DEM-resolution renderers read the experiment tree directly and bypass the EDA-backing-store gate. `config_diff_maps` reads `eda_cross_sim_identity.zarr`, not a same-named store.
+
+Select the report question independently of running EDA. `compute_sensitivity` and `dem_resolution` require the corresponding sweep axis; `compute_config_byte_identity` requires retained raw outputs. The separate `model_selection` reporting set requires an explicit base adapter and member, and compares hydraulic accuracy and cost rather than asserting compute identity.
 
 Run EDA before bundling if its figures/data should travel: figure manifests declare the derived source artifacts for harvesting. Emitting a bundle before EDA omits that content.
 

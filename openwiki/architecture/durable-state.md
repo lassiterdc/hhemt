@@ -5,12 +5,14 @@ description: Distinguishes persisted logs, dependency flags, worker markers, orc
 tags: [state, recovery, orchestration, slurm]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-04T05:13:37.917Z
+    at: 2026-12-06T05:10:44.247Z
 sources:
   - id: openwiki-source-a88bc56cd570e4f0b6a0fd60
     resource: repo://src/hhemt/adapters/triton.py
   - id: openwiki-source-8eb86505dd5d79a25ac5bae9
     resource: repo://src/hhemt/adapters/tritonloose.py
+  - id: openwiki-source-60f171403b0ab391199f1a82
+    resource: repo://src/hhemt/consolidate_workflow.py
   - id: openwiki-source-b6387de1609803d932d36116
     resource: repo://src/hhemt/log.py
   - id: openwiki-source-cbb6b02e668804cc97a4e3d1
@@ -25,7 +27,7 @@ sources:
     resource: repo://src/hhemt/status_flags.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
+generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
 ---
 
 # Durable status, liveness, and recovery
@@ -85,6 +87,8 @@ Reprocessing acquires an orchestration claim before destructive artifact invalid
 Scenario deletion persists a `pending` record **before** deletion, finishes deletion, then persists `done`. On resume, `pending` is already authoritative: readers use its captured model logs even if part of the directory still exists. Removal resumes deletion without rebuilding facts from that partial directory.
 
 A run-stage force can set a removed record to `superseded`, returning authority to live files. Its caller must delete dependency flags first; the opposite order could leave a superseded record with completed flags and no directory. Removed sensitivity members similarly retain records under the master; a `done` member is exposed through a read-only recorded view instead of being reconstructed as an active member.
+
+Retained status is not equivalent to measured resource telemetry. The consolidation status table only carries `actual_*` columns when scenario `log.out` files were read. After member consolidation removes those directories, resource validation skips absent or entirely null `actual_nTasks`, returning a pass with no issues; the examined GPU-row count is `None` (unknown), not zero. Neither result certifies the resources used by removed runs.
 
 See [reprocessing and retention](../workflows/reprocessing-and-retention.md), [ensemble lifecycle](../workflows/ensemble-lifecycle.md), and [layout migrations](../operations/layout-migrations.md).
 

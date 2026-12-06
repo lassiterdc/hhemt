@@ -5,12 +5,14 @@ description: Trace sensitivity member identities and reusable system targets, pr
 tags: [sensitivity, synthetic-models, experiments]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-04T05:13:37.917Z
+    at: 2026-12-06T05:10:44.247Z
 sources:
   - id: openwiki-source-dd57620d9cc3d063f1be32a1
     resource: repo://docs/how-to/running-an-experiment-definition.md
   - id: openwiki-source-ceb95076c798426aadbb39e4
     resource: repo://scripts/experiments/synth_compute_config.py
+  - id: openwiki-source-503a9ab885e58522492ef290
+    resource: repo://src/hhemt/bundle/_sheet.py
   - id: openwiki-source-88825e64a5247cf5e2aa69d7
     resource: repo://src/hhemt/config/system.py
   - id: openwiki-source-d09e93f9eb5acb46f8a03c17
@@ -31,7 +33,9 @@ sources:
     resource: repo://src/hhemt/toolkit.py
   - id: openwiki-source-5fee4361564019699ffd6a76
     resource: repo://src/hhemt/validation.py
-generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
+  - id: openwiki-source-704d4ea412eaff2fb1236809
+    resource: repo://src/hhemt/workflow.py
+generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
 ---
 
 # Sensitivity members and synthetic experiments
@@ -41,6 +45,8 @@ generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
 `TRITONSWMM_sensitivity_analysis` owns the sensitivity table, member construction, primary workflow, and final cross-member consolidation. Each active member is a full analysis under `members/member_{member_id}`. Member configuration inherits the primary analysis, applies nonempty `analysis.*` and supported `hpc.*` cells, disables nested sensitivity analysis, and records the parent experiment configuration.
 
 The input table requires unique wildcard-safe `member_id` values matching `^[A-Za-z0-9_.]+$`. Retired `sa_id` table headers are rejected with a rename instruction; unknown parameter columns are rejected rather than ignored. This differs from artifact readers: `member_identity.py` accepts legacy `sa_id` in already-written output artifacts while preferring canonical `member_id`. Do not use legacy output-reader support as permission to author an old-format sensitivity table.
+
+CSV and first-sheet XLSX inputs share a Path-cell reader. Relative carried Path cells resolve against the analysis directory for ordinary sweeps and the bundle root for extracted bundles, independently of the working directory.
 
 ## System reuse and per-row hardware
 
@@ -54,6 +60,8 @@ A row can supply a separate `system_config_yaml`, use `system.*` overlays, or in
 
 The primary evaluates active members against every selected adapter. Unsupported parallel forms are skipped, with a reason. For each adapter, the first active CSV member with a given effective-input signature is its class head. The signature uses validated configuration filtered by the adapter's input capabilities and digests of the SWMM role texts it reads. For example, `system.surface_preparation` and `analysis.footprint_treatment` contribute to the signature for surface adapters. Later members with the same signature share the head instead of rerunning its events. Class identity is separate from the compile-target grouping above.
 
+Serial-only adapters are exempt from the parallel-form skip test: they are planned even for a row requesting MPI or hybrid execution. The role signature includes effective SWMM threads for hydraulic and full roles; the loose surface adapter uses the full SWMM role for flooding inputs, even when hydrology is disabled.
+
 The main orchestrator writes `sensitivity_classes.json` and prints head, shared, and skipped pairs before launch. Member run plans, including those built by runner subprocesses, read that table and plan events only for the member's head adapters. Inspect it before launching a sweep if a requested member/adapter pair must run independently.
 
 When the master has removed a member directory after a verified copy, reconstruction carries forward that member's persisted pairs and the persisted pairs that share its heads. It refuses to proceed if a removed member has no stored pair for a selected adapter.
@@ -61,6 +69,8 @@ When the master has removed a member directory after a verified copy, reconstruc
 ## Scheduling and aggregation
 
 The primary submits a Snakemake workflow spanning members and final primary consolidation. Execution locus and execution method are different controls: explicit local mode skips SLURM cross-node visibility checks, but `batch_job` and `1_job_many_srun_tasks` launch routing is determined by the method rather than the mode argument. For a local-method configuration, auto resolves locally, not from the presence of SLURM environment variables.
+
+For a master processing request covering both solver families, each member-model process rule receives its own adapter's scope rather than the master-wide scope. This keeps the process job's prerequisites aligned with the model that actually ran.
 
 Do not assume the generated setup phase compiles solvers. Native generated setup rules assert the solver tier; container rules rely on the SIF's binary. Compile or build the appropriate solver/container through the separate build workflow before execution.
 

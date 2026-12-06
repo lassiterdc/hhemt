@@ -5,7 +5,7 @@ description: Follow a configured ensemble from CLI or Toolkit through generated 
 tags: [workflow, ensemble, snakemake, execution]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-04T05:13:37.917Z
+    at: 2026-12-06T05:10:44.247Z
 sources:
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
@@ -39,7 +39,7 @@ sources:
     resource: repo://src/hhemt/toolkit.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
+generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
 ---
 
 # Ensemble workflow lifecycle
@@ -95,6 +95,8 @@ Preparation asks the runoff interface for the sources selected by the enabled ad
 ### Model execution and processing
 
 The model runner asks the selected adapter to check its native build; container mode skips that check. The solver process exiting is not enough: the runner applies the model's completion check before emitting `c_run`. Processing refuses models that have not completed, checks processing and summary log fields, verifies that expected model summary stores exist and can be loaded, then runs guarded reclaim before emitting `d_process`.
+
+In a sensitivity master Snakefile, each head adapter has its own run and process rules. For analysis-wide `which="both"`, the process rule receives the descriptor's own scope: `both` for coupled adapters, `TRITON` for surface-input adapters, and `SWMM` otherwise. A narrower explicitly requested scope is passed through unchanged. The rule depends on its own run flag and member inputs, so a standalone SWMM process step does not implicitly wait for a surface solver. Serial-only simulation rules have priority 20 versus 0 for other simulation rules; this is scheduling preference, not an additional dependency.
 
 The process-rule template supports a separate processing stage; the generator also supports a configured combined simulation/processing shell. Do not treat Snakemake grouping as synonymous with that combined shell: their retry semantics differ.
 

@@ -5,7 +5,7 @@ description: Event forcing, runnable SWMM role derivation, runoff generation, an
 tags: [scenario, swmm, forcing, coupling, preparation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-04T05:13:37.917Z
+    at: 2026-12-06T05:10:44.247Z
 sources:
   - id: openwiki-source-a6e64a9e870fd90853fbe3e5
     resource: repo://src/hhemt/adapters/_triton_family.py
@@ -29,9 +29,11 @@ sources:
     resource: repo://src/hhemt/swmm_runnable.py
   - id: openwiki-source-ca40d3b1e19cec7df122de70
     resource: repo://src/hhemt/swmm_runoff_modeling.py
+  - id: openwiki-source-456ef1d1785196c694800cc0
+    resource: repo://src/hhemt/swmm_utils.py
   - id: openwiki-source-5fee4361564019699ffd6a76
     resource: repo://src/hhemt/validation.py
-generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
+generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
 ---
 
 # Scenario inputs and SWMM model preparation
@@ -63,6 +65,8 @@ Writing scenario weather selects the event and clips to that window. Zero select
 Requested outfalls become junctions in hydraulics and hydrology, with supplied DEM-derived depths; an unknown outfall name raises `ConfigurationError`. If no outfall remains, a reserved `hhemt_dummy_*` chain is inserted so SWMM has an outlet. Series pointers and outfall stage-series retargeting are handled during derivation; event timing and forcing rewriting are a separate responsibility.
 
 Preparation refuses non-CMS hydraulics and standalone inputs, and US-unit hydrology inputs. Gauge rainfall files come from the event dataset using unique mapped gauge IDs. Optional hydrology execution uses `Simulation.execute()`, resets completion before running, and sets it only afterwards; the validated SWMM-stack and declared-test-venue checks run before solver execution.
+
+Thread requests are role-specific: `swmm_threads` for hydraulics, `swmm_standalone_threads` (or the run mode's OpenMP count when unset) for full. The writer clamps the effective count to one when there are fewer than four links per requested thread, writes `THREADS`, and records the written count in the scenario log. Hydrology uses kinematic-wave routing and receives no thread setting from this writer.
 
 ## Loose flooding driver and prebuilt surface
 

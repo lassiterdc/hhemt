@@ -5,7 +5,7 @@ description: Traces solver outputs through scenario datasets into analysis and e
 tags: [outputs, datatree, zarr, netcdf, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-04T05:13:37.917Z
+    at: 2026-12-06T05:10:44.247Z
 sources:
   - id: openwiki-source-50e34414937b57290a25c934
     resource: repo://docs/reference/output-data-model.md
@@ -27,7 +27,9 @@ sources:
     resource: repo://src/hhemt/timeseries_selection.py
   - id: openwiki-source-62130579e62e37fb95f361a6
     resource: repo://src/hhemt/utils.py
-generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
+  - id: openwiki-source-704d4ea412eaff2fb1236809
+    resource: repo://src/hhemt/workflow.py
+generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
 ---
 
 # Processed stores and consolidated DataTree
@@ -48,6 +50,8 @@ The system tier, `system_datatree.zarr`, is a separate explicit-call aggregation
 ## Processing boundary
 
 The processing runner produces time series before summaries. The SWMM parser combines binary-output series and report tables; these are different measurements, not interchangeable sources. For example, generic signed series maxima need not equal a report's maximum magnitude. Coupling flux and diagnostic decoding have their own contracts in [coupling diagnostics](coupling-diagnostics.md).
+
+In a sensitivity master Snakefile, the analysis-wide processing scope `both` resolves separately for each member-model process rule: coupled adapters use `both`, surface-only adapters use `TRITON`, and drainage-only adapters use `SWMM`. An explicit narrower scope is passed through. This keeps a standalone SWMM processing rule from requiring a completed surface solve absent from its declared inputs.
 
 `_write_output()` applies mode-specific CF attributes, attaches producing SHA/version coordinates when `event_iloc` is present, records simulation/output timestamps, and chooses the configured output format. Units and quantity descriptions belong to `cf_conventions.py`, not to variable-name suffixes or a renderer's guesses.
 

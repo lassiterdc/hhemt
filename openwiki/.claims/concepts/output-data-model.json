@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:c2ec9f83c4fef6d0bdfe2c98b61df99186623bb3afb01530ac6e0a5104515a92",
+  "pageVersion": "sha256:1c70673bdfed5c83982af0d4015a44d3c234b309f2839d5cb28e5b45803e2987",
   "claims": [
     {
       "id": "claim_4252b04304d44fbbadb7fed27bc70c58",
@@ -169,11 +169,11 @@
           "version": "repo-lines-v1:sha256:fc95cc0c53e9d28dad5bb2e941d8123e81ae0abfedb9c92a19dbf07784d93cb2:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjI5OThmMWU3MWUzYTBlMGRjMDRjOTg4M2VjZTJkN2NlOGZlNjgxNDAwYTdhMDQzN2JiNjJlNDdiMTU4NDAzMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzhlODk1YjA4NTdlZmI4ZTc2NjU2NjJlMzUwY2IyODgzMDYzMGQ2YzY0ZjZiMTkyZjg3ZThiYzBhZGEzNjYyNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmYyMzgyZjc2MzAzY2UzMDE2Mzk3ZmE5Y2MwYzcxNGY5MGEzN2RjZjU0YmQyMjUzNDdkNGM2OTZkNmIzMjA4MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTdkNDM2NzRiMzJlOTg0ZTA3ZjllMDI2OThkZTI3ZTk1NTE2YWFlNDczY2EyNWU2OTQ1ODAyY2I0MDhjZjRmNyJ9"
         },
         {
-          "resource": "repo://src/hhemt/cf_conventions.py#L3310-L3350",
+          "resource": "repo://src/hhemt/cf_conventions.py#L3311-L3351",
           "version": "repo-lines-v1:sha256:b8ed2c399f743d13677355753aca3799fc71539a9958ad362fd1a9423f01de8e:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJiNmE0MzIyOGY0ZjE1ZDZlYjc1NzExMzI4NmQwNDMyOTMxNGExOGUzMDU3ZDIyZGY1OTI1Zjg1ZjQ2MDRmODQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY1ZmQ0YjM4ZjIwOTM2NDA3OWNlYWE5ZTRhN2FhMjg2MzdkZjZjNWY4ODliMWIzNDU3ODk2YjRlZGM3MjRjNDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQxODQ3NzFhNGYyMDExOTIyZGI0YzY4YTY3YzZjOWJiMDc4OGZmYTg5YzgwMTQ2ZTA3ZDhiMTZkY2NlOThiZjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlkMjRjOGMyMTIzNWFlNjlkYWNmMGNjMzkwYzUyN2I2YWZiOGZlNGE4OTkzYmQ1M2EzY2MxNjYxYmE1NWEyMzgifQ"
         },
         {
-          "resource": "repo://src/hhemt/cf_conventions.py#L3382-L3390",
+          "resource": "repo://src/hhemt/cf_conventions.py#L3383-L3391",
           "version": "repo-lines-v1:sha256:59be7663327eb46964d95feae854bd39ee786b52b46dfbcf06badb0d65c010e4:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2RiZGVjNzA3ZjEyNzBkNTkxMjdhOWY4MTI1ZDJiZTMzYzg3NzdmYmRjM2U2Nzg1MGVkNWIyNTQ1NGE2ZWU2NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGQ0MWMwMjFhZjRhNzBlODA3MTcyYzk1MjliNWQ1Y2YwODhkOGU2MGIwYjYwZTgxZGFlMDFkN2QzMDFiN2UwYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjM4ZThkMGNhYzg5NGU3MmU3YzA0YmUwMTAyNzBiMTRhMDYxOWQyNTlhNDc1NThmNjM3M2VlOTlhYzlmNDEwYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWQ1YWE2NzFlZjNjNDMxNTNjYWU0ZGEyODE0NjExNzdmYTMxZDJhYWYyYjdhYmFiYWFlMDE2MTJhZDcxMjRlMSJ9"
         },
         {
@@ -273,10 +273,24 @@
           "version": "repo-lines-v1:sha256:df3c694f6808548e122e57921d83dac012e2c9cd4c035063ef1e13ef2706d4ae:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGZiODIxM2ZiNDMyYzdlYmFmMzVlMWZiOTMxMjhjYjJlMTQyYzg1MWE1NGE0YmFhYTJiNmY3ZWRlNmVlNjg0YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjlmY2FjMmU4ZDY4NzQzZjk1NTBiZWIzOGNlOTQ3NjdiMzE5MDk0Mjc4OGE0NzgxN2YzYzE1NWMxMmE2MTNjMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGI0NjhhZDBhYmQ1ZGY4NjIwYmI5NGJkZmZlODVmNDIxMTBlY2RhOGFmNzY0YTRkNWMzYmEwNmJhYTVmNzczZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTljNjRiMjhjN2I1YTc4MzA1MWQxNjNjODQyMzkzMzU5MTNjY2Q5NDYxMDQ0OWI1OGI1OGUyYTdmMzZiZTdmMyJ9"
         }
       ]
+    },
+    {
+      "id": "claim_3a8183a82de543879d8a811a6211a166",
+      "statement": "Sensitivity master member process rules resolve analysis-wide both to the adapter's own processing scope; explicit narrower scopes pass through, avoiding a dependency on a surface solve for standalone SWMM processing.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/workflow.py#L10320-L10345",
+          "version": "repo-lines-v1:sha256:d43afca471bc7fb32965ae3e5ae5845156cc35be304ffe057f2f0961177b00ba:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBiZTY2ZDdjOTRjNTU4NDhkNjBiZWI5MmJkZWRiZWJmZjk4MjBhZTQzMDBhMTE3Nzk3OTU2YjljOTNkMzlkM2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxZTUxYTJmMmVjMzYxMDYwNzE1YTkyM2JiYzBmYjY1OGI3Y2I1ZWNiZjdiZDY3MWQ2OTgwZWE1Mjk2MTViZmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkzZWM4Mjk4YmRkNzc2MmFlMTdjMTRhYzExMTc5ODZkM2ZkOGM5M2RiY2U1NWJlNWQ0MTIxNTRlMWYzZmIxNmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlkN2FjOGM0Mjk2ZWU3NTU1NGFlNWE2NjcwMTk5ZDg0NDFlZGIwNzYyMzAwM2I0NmM4ODI1ZjQzNGY0YTE4YmUifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/workflow.py#L906-L920",
+          "version": "repo-lines-v1:sha256:022376501049d3009e9623772cd06ecf4c31cce3a36487cde878ed9fc3b72eb8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMxZDNjMmEzZTgxNjRlZmQyMWEyZGE5NGE3OWUwNmFjNDZjYjQyYTI2ZGVjYzQ4NGM2NTFhMjUyZGJlZGU2NjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4N2JiYjRlYTAyZjBkYWE4MGI0OGM5MGRkZWNlZGExNDM5Njg0NDFkZWQ1YzM1NTkwNzY5Njg5NTM2YjNiYTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZmN2MyOTAyZmQ4N2JmNTQwNmY3NTE2ZGNmMGMwNGYwOTZmMzU0Mjg0ZjFlNGM3YTY5Zjk2NTMzMjVkNmNkNzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ2NDQwYWZmNmU2MDIwZjc0OTc2NmExOWJmNjZiMjliNWQwNDU3OWYxMGE5ZDFjN2VjYzExZTJhMDNkYTBmYjAifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-04T05:13:37.917Z"
+    "at": "2026-12-06T05:10:44.247Z"
   }
 }

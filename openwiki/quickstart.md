@@ -5,10 +5,12 @@ description: Install the supported environment, enter through CLI or Toolkit, pr
 tags: [quickstart, navigation, installation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-04T05:13:37.917Z
+    at: 2026-12-06T05:10:44.247Z
 sources:
   - id: openwiki-source-701ea48ca27e88217baaad35
     resource: repo://docs/_snippets/install-commands.md
+  - id: openwiki-source-193053215eb2d471ac4f675e
+    resource: repo://docs/contributing.md
   - id: openwiki-source-89268c2c76dccde01e70ed85
     resource: repo://docs/how-to/compiling-the-solver.md
   - id: openwiki-source-2e06aac4578f4a397547ca94
@@ -39,7 +41,7 @@ sources:
     resource: repo://src/hhemt/surface/config.py
   - id: openwiki-source-b0507628fb9723a5ed011ffa
     resource: repo://src/hhemt/toolkit.py
-generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
+generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
 ---
 
 # Quickstart and task routing
@@ -97,6 +99,8 @@ status = tk.get_status()
 Compile the solver matching your enabled model and hardware; the coupled compile call is not the build recipe for every model. `tk.run` is a supported high-level facade. For controls it does not expose, use `tk.analysis.run(...)`, whose fresh/resume control is `from_scratch`, not `mode`. The facade maps `mode="fresh"` to a full-tree fresh start and defaults to resume. Existing work makes a fresh wipe refuse without explicit authorization. Use scoped force-rerun rather than a wipe to redo selected work.
 
 For native builds of other selections, use `python -m hhemt.setup_workflow` with the same `--system-config` and `--analysis-config`, plus `--compile-triton-only` for `triton` or `tritonloose` (they share the same build), or `--compile-swmm` for `swmm`. For GPU builds, also pass `--hpc-system-config` and `--target-partition`.
+
+For tests, build capability is declared separately from the requirement that compile-tier tests pass. On a permitted toolchain machine, `HHEMT_COMPILE_VENUE=toolchain` admits solver compilation and SWMM execution in pytest; `HHEMT_REQUIRE_COMPILE_TIER=1` makes compile-tier skips fail. `just test-gated` sets the latter but does not declare the venue. See [Testing and development](operations/testing-and-development.md) for the distinction between local fast checks and release gates.
 
 The repository's `docs/quickstart.md` also provides a Norfolk example through `NorfolkIreneExperiment.load(hhemt_sha=...)`. It requires your actual full toolkit commit and can fetch the public case-study data; this page has not fetched it. The example's serial/local configuration requires no HPC. Auto execution follows configuration, not merely the presence of a SLURM environment.
 

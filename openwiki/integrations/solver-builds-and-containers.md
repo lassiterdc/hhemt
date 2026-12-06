@@ -5,7 +5,7 @@ description: Native compilation boundaries, partition-resolved GPU targets, iden
 tags: [solver, compilation, containers, apptainer, identity]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-04T05:13:37.917Z
+    at: 2026-12-06T05:10:44.247Z
 sources:
   - id: openwiki-source-9b00d480292dea607c832ef8
     resource: repo://containers/README.md
@@ -43,7 +43,7 @@ sources:
     resource: repo://src/hhemt/sif/transaction.py
   - id: openwiki-source-e026674a4e4c40d1fa882dd1
     resource: repo://src/hhemt/system.py
-generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
+generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
 ---
 
 # Solver builds and container identity
@@ -83,6 +83,8 @@ A passing image is hashed and accompanied by a manifest containing identity, rea
 Container preflight recomputes identity for each required partition. It requires the image and manifest, compares manifest identity, rehashes image bytes, and checks recorded identity/TRITON/toolkit labels plus standalone SWMM when declared. The ordinary path refuses missing images; `build_sifs=True` can downgrade that particular absence to a warning so a build pre-step can supply it. Existing corrupt or mismatched images are not thereby accepted. Runtime preflight uses the transaction's recorded label set; the build transaction is where fresh image label inspection occurs.
 
 The launcher core resolves the partition-specific image and wraps the adapter's executable with `apptainer exec`. It adds the configured GPU flag only in GPU mode and binds the adapter's writable output directory if it declares one, so TRITON writes go to the host rather than the read-only image. Both launch forms get configured, system, and analysis binds; serial-only adapters get no pre-exec modules or injected libraries. Other adapters use the host profile's pre-exec modules, optional Cray ABI setup, and library injection.
+
+Executable closure and image identity resolution occur before the already-completed run gate, forced-rerun pruning, or checkpoint selection. A refusal at that boundary leaves the run log and checkpoint tree untouched, even for a run that would otherwise have been skipped.
 
 Image integrity does not imply solver support for every configuration key. The coupling list, DEM-derived rims, and driven-stage outfalls are separate feature gates; the Norfolk commit `bc7936957a20` appears in each corresponding container allowlist. The driven-stage check requires the image's recorded TRITON SHA to equal the configured pin and be explicitly listed, not merely be newer. This is not approval for unrelated switches such as a per-node manhole table.
 

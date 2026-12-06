@@ -5,7 +5,7 @@ description: Select report renderer sets, consume portable bundles without rerun
 tags: [reporting, bundles, portability]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-04T05:13:37.917Z
+    at: 2026-12-06T05:10:44.247Z
 sources:
   - id: openwiki-source-5875ee0e4ad357ecdc2127d4
     resource: repo://docs/how-to/model-selection-procedure.md
@@ -19,6 +19,8 @@ sources:
     resource: repo://src/hhemt/bundle/_emit.py
   - id: openwiki-source-8ff8b8461603e28cd76778f9
     resource: repo://src/hhemt/bundle/_path_policy.py
+  - id: openwiki-source-503a9ab885e58522492ef290
+    resource: repo://src/hhemt/bundle/_sheet.py
   - id: openwiki-source-f284df848939c12549e95bd9
     resource: repo://src/hhemt/bundle/combined_snakefile_generator.py
   - id: openwiki-source-0939f8f536ea2d1f3219be0f
@@ -27,7 +29,7 @@ sources:
     resource: repo://src/hhemt/report_renderers/_reporting_sets.py
   - id: openwiki-source-8a6a2682e3af41ba344a0e7a
     resource: repo://src/hhemt/report_renderers/model_selection.py
-generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
+generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
 ---
 
 # Reporting, render bundles, and experiment combination
@@ -65,6 +67,8 @@ The loader also requires a layout stamp of at least 35, when `adapter_keys` move
 Portable archived configuration uses explicit per-field path policies. Carried inputs become bundle-relative paths, roots become `.` where required, and host-specific binary paths can become `None`. Consumers rebase relative `Path` fields against the bundle root before model validation. This validation checks archive shape, not universal file existence: each consuming operation owns its actual input requirements. In particular, regeneration checks a declared branding file before opening it.
 
 For self-contained emission, the same enumeration drives both the config rewrite and the input copy plan. It visits local terrain source paths individually (`surface_preparation.sources[*].path`), the optional footprint path, and the paths in the per-adapter prebuilt-model mapping. Descriptor-only entries carry no local path to copy. The plan stages existing inputs at the rewritten locations, including adjacent shapefile sidecars for carried files. Excluded files instead need citation coordinates and get digest-pinned `input_deposit` records; excluded directories are refused because this mechanism hashes files, not directory trees.
+
+An enabled sweep extends this plan to nonempty carried-Path cells in `system.*` and `analysis.*` columns. Cell files are named under `sheet_inputs/{field}/{digest}/{basename}`, with a truncated SHA-256 directory to distinguish content. The carried sheet and `sensitivity_analysis_definition.csv` use these bundle-relative names; ordinary cell text is preserved. Missing files, directory cells, per-member `system_config_yaml` cells and ambiguous same-name excluded files are refused. Ingest resolves the rewritten cells from the bundle root.
 
 ## Regenerate a report locally
 

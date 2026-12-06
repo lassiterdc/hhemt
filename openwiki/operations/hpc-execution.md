@@ -5,7 +5,7 @@ description: Configuration-selected execution locus, per-rule versus single-allo
 tags: [hpc, slurm, resources, mpi, gpu]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T16:34:19.743Z
+    at: 2026-12-06T05:10:44.247Z
 sources:
   - id: openwiki-source-285b1969e3dfb9f60551e7ab
     resource: repo://docs/how-to/hpc-profile-setup.md
@@ -23,11 +23,13 @@ sources:
     resource: repo://src/hhemt/resource_management.py
   - id: openwiki-source-76507eb2d2ecd573f79f8fd2
     resource: repo://src/hhemt/run_simulation.py
+  - id: openwiki-source-bae0507f05524397f6961f98
+    resource: repo://src/hhemt/sensitivity_classes.py
   - id: openwiki-source-5fee4361564019699ffd6a76
     resource: repo://src/hhemt/validation.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-02T16:34:19.743Z" }
+generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
 ---
 
 # SLURM execution and resource contracts
@@ -71,6 +73,8 @@ When `max_concurrent_cpus` is set, each resource block carries `hhemt_cpus`. CPU
 The adapter declares its supported parallel forms and returns a `LaunchDescription` with the executable, arguments, solver-specific environment, resume step, and optional GPU guard record key. The runner owns scheduler/MPI wrapping, the container host environment, module loads, and process startup. A serial-only adapter such as standalone SWMM runs directly even at a SLURM locus. Other adapters use `srun` for either HPC family or a resolved SLURM locus; without `srun`, MPI/hybrid uses `mpirun` and the other forms run directly.
 
 The batch-job GRES multi-GPU inner launch uses explicit `--ntasks=N --gpus-per-task=1`, drops `--overlap`, and inserts the GPU guard when the adapter supplies a record key. The same multi-GPU branch at a SLURM locus outside `batch_job` keeps `--overlap` and has no wrapper. Single-GPU and shared-allocation GRES retain `--ntasks-per-gpu=1`; the `gpus` flavor uses explicit tasks with per-task GPUs and keeps `--overlap`.
+
+Sweep class planning applies the same serial-only distinction: a serial-only adapter is eligible for every member regardless of the member's run mode. Other adapters are skipped for a member if any required parallel form is unsupported. Eligibility is separate from whether the member shares an equivalent class head.
 
 ## Guard layers and limits
 

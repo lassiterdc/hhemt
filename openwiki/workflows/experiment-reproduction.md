@@ -5,7 +5,7 @@ description: Distinguish template-based case acquisition from runnable-bundle in
 tags: [reproducibility, doi, case-study, bundle, container]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-04T05:13:37.917Z
+    at: 2026-12-06T05:10:44.247Z
 sources:
   - id: openwiki-source-7a81d87b7263dea117027463
     resource: repo://docs/how-to/doi-roundtrip-e2e.md
@@ -23,9 +23,11 @@ sources:
     resource: repo://src/hhemt/bundle/_reprex_gate.py
   - id: openwiki-source-e94703da1784a74c27edf7bb
     resource: repo://src/hhemt/bundle/_reprex.py
+  - id: openwiki-source-503a9ab885e58522492ef290
+    resource: repo://src/hhemt/bundle/_sheet.py
   - id: openwiki-source-4acf236050b6b0f83a798bc5
     resource: repo://src/hhemt/experiments.py
-generated: { by: "omp", at: "2026-12-04T05:13:37.917Z" }
+generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
 ---
 
 # Case studies and DOI reproduction
@@ -61,6 +63,8 @@ These are ingest guards, not a claim that every low-level archive or bundle read
 The same path policy drives bundle emission, rebasing, and the ingest existence check. The check visits every configured local terrain source (`surface_preparation.sources[*].path`), the optional local footprint file (`surface_preparation.footprints.path`), and directories keyed by adapter (`prebuilt_model_directories.{*}.path`) alongside top-level carried inputs. Relative values become absolute under the extracted root. A descriptor-backed source has no local `.path` to materialize at ingest; its retrieval belongs to the ensemble's submission prefetch, not this gate.
 
 A missing nested path follows the same `input_deposit` lookup as a top-level path: the rebased absolute target must match the deposit's bundle-relative location. A directly fetchable input is downloaded to that location with the manifest's digest pin when present. Otherwise ingest reports the missing path and available citation before constructing the config models. An existing shapefile without its required `.shx` or `.dbf` sidecar is rejected as unreadable.
+
+An enabled sweep also uses the shared sheet reader during ingest. Relative Path cells resolve against the bundle root (against the analysis directory outside a bundle), not the working directory. Missing cell inputs enter the same deposit lookup with the member and column in the diagnostic; existing shapefiles receive the same sidecar check.
 
 Operator forms, with real identifiers and local profile substituted:
 
@@ -98,6 +102,8 @@ The check finds a crate SIF reference and requires its digest to match a locally
 Next, the check reconstitutes configs, optionally redirects only output `analysis_dir` to scratch, overlays target partition selectors, and runs preflight. If full preflight raises, it falls back to isolated per-member row-cap checking. `runnable` means **no extracted sensitivity row-cap problem pairs**, not successful simulation, complete validation, or identical outputs. Partition amendments are `validated` only when a deterministic target lookup exists; resource replacements remain advisory decisions.
 
 The consume-side producer-information scan is informational. Emit-time scanning is a hard gate using generic patterns, producer config/login values, and an optional private blocklist. Current scanner code handles text, decoded text arrays, and supported binary/container scanning; do not rely on older guide prose claiming that all binary members are outside the scan. An unusable configured private list fails the gate; an absent list means that layer was not checked. No scan establishes safety for executing a fetched workflow.
+
+For HDF5/NetCDF4, the privacy scan distinguishes numeric data from metadata and text to reduce false positives from scientific arrays. An unreadable structure falls back to scanning the whole member. This is a producer-information diagnostic, not a guarantee that the archive is free of sensitive data.
 
 ## Related pages
 

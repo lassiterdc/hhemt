@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:3cf5fdfd72a1b1465de00a7597f284425deab11d47fb45604b851674af58e0c9",
+  "pageVersion": "sha256:5bb8a444153f78d1b8e35add854e6e6c6bc95c1caca88f4015757e5fde9452eb",
   "claims": [
     {
       "id": "claim_e273c98de3734c80a79c6a6c8a73bf36",
@@ -243,10 +243,34 @@
           "version": "repo-lines-v1:sha256:a9756c4515930c47846dd1f7ce7b03d256c121c9a5da6a96f514adf9aaffac30:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMGMyMWFlYzI4ZTY2MjBmZWMyMjQ1ODllOWEwMjQ2OTllZjNiZThlZmNhZGRhYTE2YjQzNTNiZWFiMmU1NWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3ZmZhYjc1ZGJkNjQwMDYwZTJhMDYyOTExZjNhODlkZDMzNmI5ZDc4MjdkOGNhOWQwOTA3NmUwZjkyMGMyNjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRlNzU3NWMzYjc3NzZjZjJmOWMyYmZiY2E0NGYyMTQ4MTNhNzgyN2VhYTljMzg0NTRjNzAzYjY4OWE3NDQzODYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNlMzY0YzJkOTcwNzc5ZjA1MGUzZTk3NjUxMGJiYWY3M2RiZmI5NWIxZjVlOWY5MmYxYTY2OTg5OTc1ZjQ0ZTUifQ"
         }
       ]
+    },
+    {
+      "id": "claim_086f6d7e6d364da8b8aad13a1bf7ed2e",
+      "statement": "Sweep master member processing rules narrow a both-scope request to the model's own declared scope.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/workflow.py#L10327-L10344",
+          "version": "repo-lines-v1:sha256:86161ac4f7ebebc597feb689ff9e423f2fafc13cd0b5fa8c39906b177db7d8dd:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc1MWIwMDY3YjlmODFhMjE5NzQzNTBjYzBhNTI5M2Y5YTdiNGViZTNjOTU4ZWUxOWEyMmYwY2I4NTQxZmViMWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZkNjIzZWYyYjY5ODdjYTczYmFlMGI4ZTZiZTljZjRlM2IyODM1YzVkYjhhYTYyYTg3ZjYzMmQ1YjA2Yzg3NTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ4MDM4NjQ3ZDcwMGMzNjZlMDQxYTUwYTNiMmUxNWIxZDMxOWFhNDNiNDRjNGExYWE2ODFjZjVmY2VlN2UyNGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM0YWJhOWY5YWVmMjRiNDdiNjI5NDY0OGJiZmQ4YjA0YWY1NTNlZmMyMjVjNGZjZjdmNGJkYjM4Y2IyOTU3OTkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_029b6f52576c4a7686c934d37d26fdcb",
+      "statement": "Resource validation skips status tables whose actual_nTasks column is absent or entirely null, including after member scenario directory removal; a skipped check does not establish resource agreement.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/consolidate_workflow.py#L45-L54",
+          "version": "repo-lines-v1:sha256:125fdb4944f1a6e3b2db724673f99c41fedafa177a98ce881068843522d85df9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyZTdiOTFjY2EyMGIyNWQyODRkZjZhMmM5ZTQ0OTY0YmNiM2VkNmZmNjRmYzMwMzkwM2E0MzQ0YTI2NGM0OTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJiMmQ0NjBjMWU3MzFiNjMxYzViODA5ZjUxNzk2Yjk4ZjkyZGJmMGQ2YTE3ZjgyZTFhNTI0ZGYxODg2OWMwYzYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYyMDA5N2U0YWE1MDA2OGJhMTU3ZjlhMjczOWZhZDg2OTk1ZTFlMGNkY2NkYWRjNTg5N2MyMDM0Yzc0ZDNlZmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkMTQyZDRlZmVjNjM0ODZjZWE4OTBjMjZmZjY5NmI1OTM2YTQ4ZGM0YmZkMzU0Y2I4ZWZkZjAwMDEwYjExNWEifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/consolidate_workflow.py#L88-L101",
+          "version": "repo-lines-v1:sha256:1e6863277ca962820d324de0dcc1935288e47dc6967be784fb7e7a39ec8741ff:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlOGQxZjFjODcwZDBmNWU4MTFlOGFmZjllMTI0ZTU5ZTRmZDAyMzUxNmEwNzNkODUyMzMyMzVhMjRkMjM4MmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzMzU0YTk2OTQzMjg0OTgxNDJiZmZhYmU4NmJiMjVlZjlhNmYxYTY1M2RkNTBmODY2Njg4MGRmN2FlMGRiZDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlmYTgzYzE4YWRiOTgyNWFkN2E5OTlkNGRlNmM2MDgyMmFjMTE5MTcwMDBjMjc3NGUyY2JhMjhjNDMyNjYwNjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRiNWJhZmNmN2MwODg3ZTIwNmFmOGMwNmIwNWM2NjU3NTM0ZGExYTk1YWQzNTFjZGJjYzY4MTRkNmYwNDVlNDcifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-04T05:13:37.917Z"
+    "at": "2026-12-06T05:10:44.247Z"
   }
 }
