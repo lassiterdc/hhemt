@@ -10321,6 +10321,10 @@ onerror:
                         process_outflag = (
                             f"_status/d_process_{model_type}_member-{member_id}_evt-{event_id}_complete.flag"
                         )
+                        # The analysis-wide scope "both" means "every model's own scope": a drainage-only model's
+                        # process step must not require a TRITON-writing model to have completed (a dependency
+                        # this rule's inputs do not state). An explicit TRITON or SWMM scope still applies as given.
+                        process_which = _process_which_for(model_type) if which == "both" else which
                         snakefile_content += f'''rule {process_rule_name}:
     input:
         "{sim_outflag}",
@@ -10337,7 +10341,7 @@ onerror:
             --event-iloc {event_iloc} \\
             {sub_config_args} \\
             --model-type {model_type} \\
-            --which {which} \\
+            --which {process_which} \\
             {f"--override-clear-raw '{json.dumps(override_clear_raw)}' " if override_clear_raw is not None else ""}\\
             --compression-level {compression_level} \\
             --flag-output {{output}} \\
