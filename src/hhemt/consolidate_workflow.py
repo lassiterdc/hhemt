@@ -42,6 +42,18 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
+def _has_measured_actuals(df_status) -> bool:
+    """Whether the status table holds any measured ``actual_nTasks`` value.
+
+    The table carries the ``actual_*`` columns only when a per-scenario ``log.out`` was read. An
+    experiment whose members have consolidated (which deletes each member's per-scenario
+    directories after the verified read-back) builds its table with no ``log.out`` left, and
+    then the columns are absent, not empty. Absent and all-empty are the same condition for the
+    callers: nothing was measured, so resource validation is skipped.
+    """
+    return "actual_nTasks" in df_status.columns and not df_status["actual_nTasks"].isna().all()
+
+
 def validate_resource_usage(analysis, logger=None, *, df_status=None):
     """
     Validate that actual resource usage matches expected configuration.
@@ -77,7 +89,7 @@ def validate_resource_usage(analysis, logger=None, *, df_status=None):
         df_status = analysis.df_status
 
     # Skip validation if no log.out files were found (all actual values are None)
-    if df_status["actual_nTasks"].isna().all():
+    if not _has_measured_actuals(df_status):
         msg = (
             "No log.out files found - skipping resource validation. "
             "This is normal for simulations that haven't run yet or older TRITON versions."
@@ -335,7 +347,7 @@ def count_examined_gpu_rows(analysis, *, df_status=None) -> int | None:
     """
     if df_status is None:
         df_status = analysis.df_status
-    if df_status["actual_nTasks"].isna().all():
+    if not _has_measured_actuals(df_status):
         return None
     n = 0
     for _idx, row in df_status.iterrows():
