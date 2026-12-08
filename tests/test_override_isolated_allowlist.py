@@ -88,6 +88,7 @@ OVERRIDE_ISOLATED_NODE_IDS: tuple[str, ...] = (
     "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_refuses_fast_with_live_orchestrator",
     "tests/test_synth_09_from_doi_run_proof.py::test_from_doi_reconstituted_bundle_runs_locally",
     "tests/test_synth_09_reprex_roundtrip.py::test_analysis_reprex_bundle_degenerate_dispatch",
+    "tests/test_synth_09_reprex_roundtrip.py::test_reprex_roundtrip_carries_and_resolves_every_sweep_sheet_path_cell",
     "tests/test_synth_09_reprex_roundtrip.py::test_reprex_roundtrip_native_problem_pairs_and_amendments",
     "tests/test_synth_09_reprex_roundtrip.py::test_reprex_sif_digest_match_and_mismatch",
     "tests/test_synth_analysis_test_end_to_end.py::test_synth_analysis_test_sensitivity",
