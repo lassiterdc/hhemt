@@ -1,0 +1,314 @@
+[[node]]
+id = "tests/test_cancel_worker_check.py::test_differently_positioned_only_ended_jobs_reads_all_canceled"
+capability = "scheduler"
+evidence = "src/hhemt/analysis.py::TRITONSWMM_analysis.cancel::subprocess.run#1; src/hhemt/workflow.py::_squeue_live_jobids::subprocess.run#1"
+
+[[node]]
+id = "tests/test_cancel_worker_check.py::test_failed_lookup_is_reported_as_unverified"
+capability = "scheduler"
+evidence = "src/hhemt/analysis.py::TRITONSWMM_analysis.cancel::subprocess.run#1; src/hhemt/workflow.py::_squeue_live_jobids::subprocess.run#1"
+
+[[node]]
+id = "tests/test_cancel_worker_check.py::test_failed_lookup_returns_workers_not_canceled"
+capability = "scheduler"
+evidence = "src/hhemt/analysis.py::TRITONSWMM_analysis.cancel::subprocess.run#1; src/hhemt/workflow.py::_squeue_live_jobids::subprocess.run#1"
+
+[[node]]
+id = "tests/test_cancel_worker_check.py::test_lookup_that_cannot_run_returns_workers_not_canceled[missing-binary]"
+capability = "scheduler"
+evidence = "src/hhemt/analysis.py::TRITONSWMM_analysis.cancel::subprocess.run#1; src/hhemt/workflow.py::_squeue_live_jobids::subprocess.run#1; tests/test_cancel_worker_check.py::test_lookup_that_cannot_run_returns_workers_not_canceled::subprocess.TimeoutExpired#1"
+
+[[node]]
+id = "tests/test_cancel_worker_check.py::test_lookup_that_cannot_run_returns_workers_not_canceled[timeout]"
+capability = "scheduler"
+evidence = "src/hhemt/analysis.py::TRITONSWMM_analysis.cancel::subprocess.run#1; src/hhemt/workflow.py::_squeue_live_jobids::subprocess.run#1; tests/test_cancel_worker_check.py::test_lookup_that_cannot_run_returns_workers_not_canceled::subprocess.TimeoutExpired#1"
+
+[[node]]
+id = "tests/test_cancel_worker_check.py::test_no_recorded_run_uuid_returns_workers_not_canceled"
+capability = "scheduler"
+evidence = "src/hhemt/analysis.py::TRITONSWMM_analysis.cancel::subprocess.run#1; src/hhemt/workflow.py::_squeue_live_jobids::subprocess.run#1"
+
+[[node]]
+id = "tests/test_cancel_worker_check.py::test_surviving_hidden_partition_job_is_counted"
+capability = "scheduler"
+evidence = "src/hhemt/analysis.py::TRITONSWMM_analysis.cancel::subprocess.run#1; src/hhemt/workflow.py::_squeue_live_jobids::subprocess.run#1"
+
+[[node]]
+id = "tests/test_cancel_worker_check_counts_executor_named_jobs.py::test_live_worker_named_by_the_executor_run_uuid_is_counted"
+capability = "scheduler"
+evidence = "src/hhemt/analysis.py::TRITONSWMM_analysis.cancel::subprocess.run#1; src/hhemt/workflow.py::_squeue_live_jobids::subprocess.run#1"
+
+[[node]]
+id = "tests/test_combine_bundle.py::test_blocking_aborts"
+capability = "scheduler"
+evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+
+[[node]]
+id = "tests/test_combine_bundle.py::test_requires_two_bundles"
+capability = "scheduler"
+evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+
+[[node]]
+id = "tests/test_combine_child_rerender.py::test_child_rerender_erases_a_planted_sentinel"
+capability = "scheduler"
+evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_a_combine_leaves_every_input_directory_and_zip_unchanged"
+capability = "scheduler"
+evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_a_directory_and_a_zip_of_the_same_bundle_give_identical_combined_root_files"
+capability = "scheduler"
+evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_a_failed_render_leaves_no_output_and_no_working_folder"
+capability = "scheduler"
+evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_a_metadata_only_member_zip_is_refused_before_the_working_folder_or_output_exists"
+capability = "scheduler"
+evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_a_zip_input_that_is_not_a_bundle_archive_is_refused_with_a_clear_error"
+capability = "scheduler"
+evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_an_input_without_a_manifest_is_reported_by_the_bundle_loader_and_leaves_no_working_folder"
+capability = "scheduler"
+evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_an_output_ending_zip_is_used_as_given_and_a_rerun_replaces_it_without_a_partial"
+capability = "scheduler"
+evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_each_child_tree_is_opened_once_across_the_combine"
+capability = "scheduler"
+evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_from_zip_unpacks_root_files_and_each_members_render_set_with_refreshed_figures[False]"
+capability = "scheduler"
+evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_from_zip_unpacks_root_files_and_each_members_render_set_with_refreshed_figures[True]"
+capability = "scheduler"
+evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_read_models_are_identical_between_full_members_and_the_render_set"
+capability = "scheduler"
+evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_regenerate_report_on_an_archive_handle_and_on_from_zip_render_in_the_unpacked_folder"
+capability = "scheduler"
+evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_report_from_bundle_routes_a_combined_zip_to_combinedbundle"
+capability = "scheduler"
+evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_the_combined_zip_is_deterministic_for_one_set_of_inputs"
+capability = "scheduler"
+evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_the_default_output_is_one_zip_with_member_zips_root_files_and_refreshed_figures"
+capability = "scheduler"
+evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_the_working_folder_holds_the_render_set_and_the_unzipped_output_holds_full_members"
+capability = "scheduler"
+evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_two_inputs_with_one_experiment_id_get_distinct_child_folders"
+capability = "scheduler"
+evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_unzipped_replaces_an_existing_folder_and_holds_refreshed_figures_over_full_members"
+capability = "scheduler"
+evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+
+[[node]]
+id = "tests/test_combine_zip_output_reviewer.py::test_combine_command_called_from_python_passes_real_values_for_every_option"
+capability = "scheduler"
+evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+
+[[node]]
+id = "tests/test_cross_solver_provenance_reviewer.py::test_a_one_pin_two_builds_refusal_precedes_the_merge_and_every_write_and_no_flag_waives_it[date-False]"
+capability = "scheduler"
+evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+
+[[node]]
+id = "tests/test_cross_solver_provenance_reviewer.py::test_a_one_pin_two_builds_refusal_precedes_the_merge_and_every_write_and_no_flag_waives_it[date-True]"
+capability = "scheduler"
+evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+
+[[node]]
+id = "tests/test_cross_solver_provenance_reviewer.py::test_a_one_pin_two_builds_refusal_precedes_the_merge_and_every_write_and_no_flag_waives_it[sha-False]"
+capability = "scheduler"
+evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+
+[[node]]
+id = "tests/test_cross_solver_provenance_reviewer.py::test_a_one_pin_two_builds_refusal_precedes_the_merge_and_every_write_and_no_flag_waives_it[sha-True]"
+capability = "scheduler"
+evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+
+[[node]]
+id = "tests/test_launched_step_id.py::test_no_slurm_job_id_is_a_no_op"
+capability = "scheduler"
+evidence = "src/hhemt/run_simulation_runner.py::_read_launched_step_id::subprocess.run#1"
+
+[[node]]
+id = "tests/test_native_gpu_link_rivanna.py::test_the_launchers_ld_library_path_resolves_mpi_to_the_modules_and_libstdcpp_to_conda"
+capability = "gpu"
+evidence = "tests/test_native_gpu_link_rivanna.py::_a100_visible::shutil.which#1; tests/test_native_gpu_link_rivanna.py::_a100_visible::subprocess.run#1; tests/test_native_gpu_link_rivanna.py::_nvcc_after_module_load::subprocess.run#1; tests/test_native_gpu_link_rivanna.py::test_the_launchers_ld_library_path_resolves_mpi_to_the_modules_and_libstdcpp_to_conda::subprocess.run#1"
+
+[[node]]
+id = "tests/test_native_gpu_link_rivanna.py::test_the_rendered_a100_script_builds_triton_exe"
+capability = "gpu"
+evidence = "tests/test_native_gpu_link_rivanna.py::_a100_visible::shutil.which#1; tests/test_native_gpu_link_rivanna.py::_a100_visible::subprocess.run#1; tests/test_native_gpu_link_rivanna.py::_nvcc_after_module_load::subprocess.run#1"
+
+[[node]]
+id = "tests/test_report_html_mode_wiring.py::test_submit_reprocess_workflow_forwards_the_override_to_the_writer[None]"
+capability = "scheduler"
+evidence = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1; src/hhemt/slurm_liveness.py::_slurm_job_is_live::subprocess.run#1; src/hhemt/workflow.py::_squeue_live_jobids::subprocess.run#1"
+
+[[node]]
+id = "tests/test_report_html_mode_wiring.py::test_submit_reprocess_workflow_forwards_the_override_to_the_writer[override1]"
+capability = "scheduler"
+evidence = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1; src/hhemt/slurm_liveness.py::_slurm_job_is_live::subprocess.run#1; src/hhemt/workflow.py::_squeue_live_jobids::subprocess.run#1"
+
+[[node]]
+id = "tests/test_report_html_mode_wiring.py::test_submit_reprocess_workflow_forwards_the_override_to_the_writer[override2]"
+capability = "scheduler"
+evidence = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1; src/hhemt/slurm_liveness.py::_slurm_job_is_live::subprocess.run#1; src/hhemt/workflow.py::_squeue_live_jobids::subprocess.run#1"
+
+[[node]]
+id = "tests/test_review_c2_failure_message.py::test_blocking_local_failure_message_keeps_the_log_path_and_the_failing_block[one-never-finished-block]"
+capability = "scheduler"
+evidence = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1; src/hhemt/workflow.py::_squeue_live_jobids::subprocess.run#1"
+
+[[node]]
+id = "tests/test_review_c2_failure_message.py::test_blocking_local_failure_message_keeps_the_log_path_and_the_failing_block[retried-to-success-block-then-never-finished-block]"
+capability = "scheduler"
+evidence = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1; src/hhemt/workflow.py::_squeue_live_jobids::subprocess.run#1"
+
+[[node]]
+id = "tests/test_review_c2_failure_message.py::test_failure_message_reaches_the_caller_when_the_sweep_names_no_rule"
+capability = "scheduler"
+evidence = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1; src/hhemt/workflow.py::_squeue_live_jobids::subprocess.run#1"
+
+[[node]]
+id = "tests/test_slurm_job_recovery.py::test_a_requeued_job_id_retains_both_instances"
+capability = "scheduler"
+evidence = "src/hhemt/slurm_job_recovery.py::recover_rows::subprocess.run#1"
+
+[[node]]
+id = "tests/test_slurm_job_recovery.py::test_backfill_reports_coverage_rather_than_a_boolean"
+capability = "scheduler"
+evidence = "src/hhemt/slurm_job_recovery.py::recover_rows::subprocess.run#1"
+
+[[node]]
+id = "tests/test_slurm_job_recovery.py::test_recover_rows_keeps_the_two_classes_and_the_fields_that_motivated_them"
+capability = "scheduler"
+evidence = "src/hhemt/slurm_job_recovery.py::recover_rows::subprocess.run#1"
+
+[[node]]
+id = "tests/test_slurm_job_recovery.py::test_recovery_degrades_to_empty_rather_than_raising[sacct-exits-nonzero]"
+capability = "scheduler"
+evidence = "src/hhemt/slurm_job_recovery.py::recover_rows::subprocess.run#1; tests/test_slurm_job_recovery.py::test_recovery_degrades_to_empty_rather_than_raising::subprocess.TimeoutExpired#1"
+
+[[node]]
+id = "tests/test_slurm_job_recovery.py::test_recovery_degrades_to_empty_rather_than_raising[sacct-not-on-path]"
+capability = "scheduler"
+evidence = "src/hhemt/slurm_job_recovery.py::recover_rows::subprocess.run#1; tests/test_slurm_job_recovery.py::test_recovery_degrades_to_empty_rather_than_raising::subprocess.TimeoutExpired#1"
+
+[[node]]
+id = "tests/test_slurm_job_recovery.py::test_recovery_degrades_to_empty_rather_than_raising[sacct-times-out]"
+capability = "scheduler"
+evidence = "src/hhemt/slurm_job_recovery.py::recover_rows::subprocess.run#1; tests/test_slurm_job_recovery.py::test_recovery_degrades_to_empty_rather_than_raising::subprocess.TimeoutExpired#1"
+
+[[node]]
+id = "tests/test_snakemake_launch_env_guard.py::test_runner_failure_with_the_pmix_text_logs_the_remedy_and_without_it_does_not"
+capability = "scheduler"
+evidence = "src/hhemt/run_simulation.py::probe_slurm_planned_seconds::subprocess.run#1; src/hhemt/run_simulation_runner.py::_read_launched_step_id::subprocess.run#1"
+
+[[node]]
+id = "tests/test_submit_driver_claim_and_snakefile_write.py::test_a_squeue_timeout_still_reads_not_live"
+capability = "scheduler"
+evidence = "src/hhemt/slurm_liveness.py::_slurm_job_is_live::subprocess.run#1; tests/test_submit_driver_claim_and_snakefile_write.py::test_a_squeue_timeout_still_reads_not_live::subprocess.TimeoutExpired#1"
+
+[[node]]
+id = "tests/test_submit_driver_claim_and_snakefile_write.py::test_the_probe_answers_not_known_when_squeue_cannot_run"
+capability = "scheduler"
+evidence = "src/hhemt/slurm_liveness.py::_slurm_job_is_live::subprocess.run#1"
+
+[[node]]
+id = "tests/test_synth_04_multisim_with_snakemake.py::test_export_scenario_status_is_read_only_against_a_removed_analysis"
+capability = "scheduler"
+evidence = "src/hhemt/slurm_job_recovery.py::recover_rows::subprocess.run#1"
+
+[[node]]
+id = "tests/test_synth_06_submission_guard.py::TestWaitRuleInLoopLiveness::test_wait_runner_writes_failed_on_confirmed_death"
+capability = "scheduler"
+evidence = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1; src/hhemt/slurm_liveness.py::_slurm_job_is_live::subprocess.run#1; src/hhemt/wait_for_sentinel_runner.py::main::shutil.which#1"
+
+[[node]]
+id = "tests/test_synth_combine_pip2.py::test_combine_pip2_roundtrip"
+capability = "scheduler"
+evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+
+[[node]]
+id = "tests/test_synth_compute_sensitivity_report.py::test_r12_combined_report_assembles_from_two_sensitivity_masters"
+capability = "scheduler"
+evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+
+[[node]]
+id = "tests/test_synth_delete.py::test_pre_delete_guards_override_proceeds_when_recovery_holds_unconfirmed_job"
+capability = "scheduler"
+evidence = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1; src/hhemt/slurm_liveness.py::_slurm_job_is_live::subprocess.run#1; src/hhemt/workflow.py::SnakemakeWorkflowBuilder._recover_inflight_via_comment::subprocess.run#1; src/hhemt/workflow.py::_squeue_live_jobids::subprocess.run#1"
+
+[[node]]
+id = "tests/test_synth_delete.py::test_pre_delete_guards_refuses_when_recovery_holds_unconfirmed_job"
+capability = "scheduler"
+evidence = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1; src/hhemt/slurm_liveness.py::_slurm_job_is_live::subprocess.run#1; src/hhemt/workflow.py::SnakemakeWorkflowBuilder._recover_inflight_via_comment::subprocess.run#1; src/hhemt/workflow.py::_squeue_live_jobids::subprocess.run#1"
+
+[[node]]
+id = "tests/test_synth_delete.py::test_recover_inflight_holds_job_when_second_query_cannot_answer"
+capability = "scheduler"
+evidence = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1; src/hhemt/slurm_liveness.py::_slurm_job_is_live::subprocess.run#1; src/hhemt/workflow.py::SnakemakeWorkflowBuilder._recover_inflight_via_comment::subprocess.run#1"
+
+[[node]]
+id = "tests/test_synth_delete.py::test_recover_inflight_includes_job_on_non_terminal_sacct_row"
+capability = "scheduler"
+evidence = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1; src/hhemt/slurm_liveness.py::_slurm_job_is_live::subprocess.run#1; src/hhemt/workflow.py::SnakemakeWorkflowBuilder._recover_inflight_via_comment::subprocess.run#1"
+
+[[node]]
+id = "tests/test_synth_delete.py::test_recover_inflight_omits_job_on_corroborated_death"
+capability = "scheduler"
+evidence = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1; src/hhemt/slurm_liveness.py::_slurm_job_is_live::subprocess.run#1; src/hhemt/workflow.py::SnakemakeWorkflowBuilder._recover_inflight_via_comment::subprocess.run#1"
+
+[[node]]
+id = "tests/test_synth_delete.py::test_recover_inflight_stderr_reports_the_held_count"
+capability = "scheduler"
+evidence = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1; src/hhemt/slurm_liveness.py::_slurm_job_is_live::subprocess.run#1; src/hhemt/workflow.py::SnakemakeWorkflowBuilder._recover_inflight_via_comment::subprocess.run#1"
+
+[[node]]
+id = "tests/test_workflow_retry_policy.py::test_failed_dry_run_raises_workflow_planning_error"
+capability = "scheduler"
+evidence = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1; src/hhemt/workflow.py::_squeue_live_jobids::subprocess.run#1"

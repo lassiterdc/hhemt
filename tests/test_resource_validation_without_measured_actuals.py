@@ -21,7 +21,7 @@ def _status(*, with_actuals: bool, actual_ntasks: int | None = 1) -> pd.DataFram
     row = {
         "model_type": "triton",
         "run_completed": True,
-        "scenario_directory": "/scratch/example/sims/event_0",
+        "scenario_directory": "sims/event_0",
         "run_mode": "serial",
         "n_mpi_procs": 1,
         "n_omp_threads": 1,

@@ -361,6 +361,11 @@ path = "tests/test_override_isolated_allowlist.py"
 format = "python"
 field = "OVERRIDE_ISOLATED_NODE_IDS"
 
+[[tool.pytest-admission.hand_kept_lists]]
+path = "tests/cluster_only_nodes.toml"
+format = "toml"
+field = "node.id"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # `docs` is absent from this list on purpose. pytest matches these patterns against a

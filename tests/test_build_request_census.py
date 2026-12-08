@@ -80,6 +80,8 @@ carries it; a parametrize id supplies one value, so its flags are certain.
 from __future__ import annotations
 
 import ast
+import builtins
+import hashlib
 import importlib
 import importlib.util
 import inspect
@@ -92,6 +94,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from _pytest.mark.structures import ParameterSet
+from _pytest.outcomes import Skipped
 
 from tests.fixtures.golden_trees import __all__ as _GOLDEN_FIXTURE_NAMES
 
@@ -502,6 +506,20 @@ _EXCUSES: tuple[_Excuse, ...] = (
             "tests/test_runoff_source.py::test_the_stage_runs_its_source_once_per_call[True]",
         ),
     ),
+    _Excuse(
+        _STUBBED,
+        "tests/test_runoff_source.py",
+        '"flooding": lambda s: _Recorder("flooding")}',
+        ("tests/test_runoff_source.py::test_the_stage_runs_the_flooding_source_after_the_hydrology_source",),
+    ),
+    # In-process pyswmm execution of a loose network behind the SWMM venue guard: no TRITON-SWMM build is requested or
+    # needed, and the test skips before running in a venue that does not permit SWMM execution.
+    _Excuse(
+        _REFUSES,
+        "tests/test_runoff_source.py",
+        'pytest.skip("executes SWMM; the declared venue does not permit that")',
+        ("tests/test_runoff_source.py::test_the_flooding_source_closes_on_the_report_and_a_dry_event_is_recorded",),
+    ),
 )
 
 
@@ -583,12 +601,22 @@ class _Context:
 class _CallGraph:
     """Builds call graphs from live function objects and answers "what runs does this reach?"."""
 
-    def __init__(self):
-        """Resolve the scope roots; importing ``hhemt`` here is what makes its files followable."""
-        import hhemt
+    def __init__(self, scope_roots: tuple[Path, ...] | None = None, repo_root: Path | None = None):
+        """Resolve the scope roots; the default is the three this module has always read.
 
-        self._package_dir = Path(hhemt.__file__).resolve().parent
-        self._root_conftest = _REPO_ROOT / "conftest.py"
+        ``scope_roots`` are the files and directories whose calls the walk follows. The default is ``tests/``, the
+        ``hhemt`` package and the root ``conftest.py``; importing ``hhemt`` here is what makes its files followable.
+        A control that walks a synthetic tree passes its own roots and its own ``repo_root``, which every reported
+        location is made relative to.
+        """
+        self._repo_root = Path(repo_root).resolve() if repo_root is not None else _REPO_ROOT
+        if scope_roots is None:
+            import hhemt
+
+            roots = (_TESTS_DIR, Path(hhemt.__file__).resolve().parent, _REPO_ROOT / "conftest.py")
+        else:
+            roots = tuple(Path(root).resolve() for root in scope_roots)
+        self._scope_roots = roots
         self._trees: dict[str, tuple[dict[int, ast.AST], list[str]]] = {}
         self._facts: dict[object, _Facts] = {}
         self._reach: dict[object, _Reach] = {}
@@ -597,18 +625,17 @@ class _CallGraph:
         self._app_cache: dict[int, object] = {}
         self._reach_functions: dict[object, frozenset] = {}
         self._tree_cache: dict[object, tuple[str, str | None]] = {}
+        self.gates = _GateRecorder(self)
 
     # -- source access ------------------------------------------------------------------------
 
     def in_scope(self, path: str) -> bool:
-        """True when ``path`` is a file whose calls the walk follows: ``tests/``, ``hhemt``, root conftest."""
+        """True when ``path`` is a file whose calls the walk follows: under or equal to a scope root."""
         try:
             resolved = Path(path).resolve()
         except OSError:
             return False
-        if resolved == self._root_conftest:
-            return True
-        return any(base in resolved.parents for base in (_TESTS_DIR, self._package_dir))
+        return any(root == resolved or root in resolved.parents for root in self._scope_roots)
 
     def _parsed(self, path: str) -> tuple[dict[int, ast.AST], list[str]]:
         """Parse ``path`` once; return its function defs keyed by first source line, and its lines."""
@@ -629,11 +656,14 @@ class _CallGraph:
 
     def _where(self, path: str, lineno: int) -> str:
         """``path:lineno`` with ``path`` relative to the repository root when it lies under it."""
+        return f"{self.relative(path)}:{lineno}"
+
+    def relative(self, path: str) -> str:
+        """``path`` relative to the repository root when it lies under it, else as given."""
         try:
-            rel = Path(path).resolve().relative_to(_REPO_ROOT)
+            return str(Path(path).resolve().relative_to(self._repo_root))
         except ValueError:
-            rel = Path(path)
-        return f"{rel}:{lineno}"
+            return str(Path(path))
 
     # -- resolving names to objects -----------------------------------------------------------
 
@@ -1094,8 +1124,12 @@ class _CallGraph:
 
     # -- one collected item -------------------------------------------------------------------
 
-    def describe(self, item) -> dict:
-        """One collected item as plain data: its node id, coverage, run sites and tree class."""
+    def describe(self, item, gate: bool = False) -> dict:
+        """One collected item as plain data: its node id, coverage, run sites and tree class.
+
+        ``gate`` adds the record the cluster-only membership accounting reads: the item's gate roots, its
+        callspec values and its collected skip, skipif and xfail marks, under the key ``gate``.
+        """
         func = getattr(item, "function", None)
         roots = []
         extra: dict[str, list[str]] = {}
@@ -1140,54 +1174,973 @@ class _CallGraph:
         }
         if tree == _TREE_EMPTY:
             described["fixtures"] = sorted(item.fixturenames)
+        if gate:
+            described["gate"] = self.gates.describe_item(item, roots)
         return described
 
 
-class _Recorder:
-    """A pytest plugin for the child process: records every collected item and any deselection."""
+# ---- the gate record: what the cluster-only membership accounting reads from the walk --------------------------
 
-    def __init__(self, out_path: str):
-        """Remember where to write the report."""
+# Executable base names whose launch or probe names a cluster capability. A refusal aid only: a token here can make
+# a verdict refuse more, never less. Completeness rests on finding every outcome call, mark and launch by resolved
+# identity, not on this list.
+CAPABILITY_TOKENS = frozenset(
+    {
+        "sbatch",
+        "srun",
+        "salloc",
+        "squeue",
+        "sacct",
+        "scancel",
+        "mpirun",
+        "mpiexec",
+        "nvidia-smi",
+        "rocm-smi",
+        "nvcc",
+        "module",
+    }
+)
+_FS_PROBES = frozenset({"exists", "is_file", "is_dir", "isfile", "isdir"})
+_MARK_NAMES = frozenset({"skip", "skipif", "xfail"})
+_SIMPLE_TYPES = (str, int, float, bool, type(None))
+_VALUE_CALL_KINDS = {ast.Call: "call-result", ast.Subscript: "subscript", ast.Lambda: "lambda"}
+
+
+class _ModuleContext:
+    """A ``_Context`` stand-in for the top-level statements of a module: its globals and nothing local."""
+
+    def __init__(self, module):
+        """Index nothing: a module's imports are already in its globals."""
+        self.func = None
+        self.node = None
+        self.globals = module.__dict__
+        self.owner = None
+        self.imports: dict = {}
+        self.assignments: dict = {}
+        self.params: set[str] = set()
+
+
+class _Scan:
+    """The state of one scan over a function body or over a module's top-level statements."""
+
+    def __init__(self, ctx, path: str, rel: str, qual: str, facts: dict, root: ast.AST, func, module_level: bool):
+        """Index the parents of ``root`` once, and the names of the functions defined inside it."""
+        self.ctx = ctx
+        self.path = path
+        self.rel = rel
+        self.qual = qual
+        self.facts = facts
+        self.root = root
+        self.func = func
+        self.module_level = module_level
+        self.guards: list[tuple[ast.AST, bool]] = []
+        self.depth = 0
+        self.import_handlers: list[list[str] | None] = []
+        self.parents = {child: parent for parent in ast.walk(root) for child in ast.iter_child_nodes(parent)}
+        self.nested = {
+            n.name for n in ast.walk(root) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n is not root
+        }
+
+
+class _GateRecorder:
+    """Records, for every function the walk reaches, the sites and holes the membership accounting needs.
+
+    A SITE is a place where a test can skip, xfail or probe for a cluster capability: an outcome call (``pytest.skip``,
+    ``pytest.importorskip``, ``pytest.xfail`` or a raise of ``Skipped``), a module-level outcome call, the static
+    construction of a skip, skipif or xfail mark, or a launch or probe of a capability token. Each is found by the
+    walk's own resolver, so an alias is found by the object it names. A HOLE is a path the walk cannot follow: a call
+    whose callee does not resolve, a value call, a ``getfixturevalue`` whose argument is not a literal, and a call
+    that resolves outside the walk's scope. This class records the facts; the verdicts live in
+    ``tests/_cluster_membership.py``.
+    """
+
+    def __init__(self, graph: _CallGraph):
+        """Bind to the graph whose resolver and scope the recording uses."""
+        import shutil
+
+        self.graph = graph
+        self._cache: dict[object, dict] = {}
+        self._callee_objs: dict[object, list] = {}
+        self._value_ref_objs: dict[object, list] = {}
+        self._sources: dict[str, str] = {}
+        self._outcomes = (
+            (pytest.skip, "pytest.skip"),
+            (pytest.importorskip, "pytest.importorskip"),
+            (pytest.xfail, "pytest.xfail"),
+        )
+        self._which = shutil.which
+
+    # -- keys and text ------------------------------------------------------------------------
+
+    def function_key(self, func) -> str:
+        """``path::qualname`` of ``func``, ``path`` relative to the repository root."""
+        return f"{self.graph.relative(func.__code__.co_filename)}::{func.__qualname__}"
+
+    def _source(self, path: str) -> str:
+        """The text of ``path``, read once."""
+        if path not in self._sources:
+            self._sources[path] = Path(path).read_text(encoding="utf-8")
+        return self._sources[path]
+
+    def _segment(self, path: str, node: ast.AST) -> str:
+        """The source text of ``node`` with its whitespace collapsed, at most 600 characters."""
+        return " ".join((ast.get_source_segment(self._source(path), node) or "").split())[:600]
+
+    def all_facts(self) -> list[dict]:
+        """The facts of every function recorded so far."""
+        return list(self._cache.values())
+
+    # -- names --------------------------------------------------------------------------------
+
+    def _base_name(self, name: str, ctx) -> str:
+        """The dotted identity of the object ``name`` is bound to, or a ``<local>`` / ``<name>`` marker."""
+        if name in ctx.params or name in ("self", "cls"):
+            return f"<local>.{name}"
+        obj = self.graph.resolve(ast.Name(id=name, ctx=ast.Load()), ctx)
+        if inspect.ismodule(obj):
+            return obj.__name__
+        if obj is os.environ:
+            return "os.environ"
+        if obj is None:
+            return f"<name>.{name}"
+        module, qualname = getattr(obj, "__module__", None), getattr(obj, "__qualname__", None)
+        return f"{module}.{qualname}" if module and qualname else f"<name>.{name}"
+
+    def norm(self, expr: ast.AST, ctx) -> str:
+        """``expr`` as a dotted name whose root is resolved: ``os.getenv`` however it was imported."""
+        attrs: list[str] = []
+        cur = expr
+        while isinstance(cur, ast.Attribute):
+            attrs.append(cur.attr)
+            cur = cur.value
+        attrs.reverse()
+        base = self._base_name(cur.id, ctx) if isinstance(cur, ast.Name) else "<expr>"
+        return ".".join([base, *attrs])
+
+    @staticmethod
+    def _chain(expr: ast.AST) -> list[str]:
+        """The attribute and name parts of a call target from its root: ``mock.patch.object`` is three parts."""
+        parts: list[str] = []
+        cur = expr
+        while isinstance(cur, ast.Attribute):
+            parts.append(cur.attr)
+            cur = cur.value
+        if isinstance(cur, ast.Name):
+            parts.append(cur.id)
+        return parts[::-1]
+
+    def _top_module(self, expr: ast.AST, obj, ctx) -> str | None:
+        """The top-level module an out-of-scope object comes from, or None when it is in scope or unknown."""
+        cur = expr
+        while isinstance(cur, ast.Attribute):
+            cur = cur.value
+        root = self.graph.resolve(cur, ctx) if isinstance(cur, ast.Name) else None
+        target = root if inspect.ismodule(root) else obj
+        try:
+            located = inspect.getfile(inspect.unwrap(getattr(target, "__func__", target)))
+        except (TypeError, OSError):
+            located = None
+        if located is not None and self.graph.in_scope(located):
+            return None
+        name = target.__name__ if inspect.ismodule(target) else getattr(target, "__module__", None)
+        return str(name).split(".")[0] if name else None
+
+    # -- expression facts ---------------------------------------------------------------------
+
+    def _expr_facts(self, expr: ast.AST, ctx, path: str) -> dict:
+        """What a guard expression calls, reads, looks up in the environment and probes on the file system."""
+        inner = {id(sub.value) for sub in ast.walk(expr) if isinstance(sub, ast.Attribute)}
+        calls, reads, env, literals, probes, specs = set(), set(), set(), set(), [], set()
+        for sub in ast.walk(expr):
+            if isinstance(sub, ast.Call):
+                name = self.norm(sub.func, ctx)
+                calls.add(name)
+                first = sub.args[0] if sub.args else None
+                literal = first.value if isinstance(first, ast.Constant) and isinstance(first.value, str) else None
+                if name in ("os.getenv", "os.environ.get") and literal:
+                    env.add(literal)
+                if name.endswith("find_spec") and literal:
+                    specs.add(literal)
+                if name.rsplit(".", 1)[-1] in _FS_PROBES:
+                    probes.append(
+                        {
+                            "text": self._segment(path, sub),
+                            "literals": [
+                                c.value
+                                for c in ast.walk(sub)
+                                if isinstance(c, ast.Constant) and isinstance(c.value, str)
+                            ],
+                        }
+                    )
+            elif isinstance(sub, ast.Subscript):
+                key = sub.slice
+                if self.norm(sub.value, ctx) == "os.environ" and isinstance(key, ast.Constant):
+                    env.add(str(key.value))
+            elif isinstance(sub, ast.Compare):
+                for op, other in zip(sub.ops, sub.comparators, strict=True):
+                    left = sub.left
+                    if (
+                        isinstance(op, (ast.In, ast.NotIn))
+                        and self.norm(other, ctx) == "os.environ"
+                        and isinstance(left, ast.Constant)
+                        and isinstance(left.value, str)
+                    ):
+                        env.add(left.value)
+            elif isinstance(sub, (ast.Attribute, ast.Name)) and id(sub) not in inner and isinstance(sub.ctx, ast.Load):
+                reads.add(self.norm(sub, ctx))
+            elif isinstance(sub, ast.Constant) and isinstance(sub.value, str):
+                literals.add(sub.value)
+        return {
+            "calls": sorted(calls),
+            "reads": sorted(reads),
+            "env": sorted(env),
+            "literals": sorted(literals),
+            "fs": probes,
+            "find_spec": sorted(specs),
+        }
+
+    def _has_exit(self, nodes: list[ast.AST], ctx) -> bool:
+        """True when ``nodes`` hold a raise or a ``pytest.skip``, ``importorskip`` or ``xfail`` call."""
+        for stmt in nodes:
+            for sub in ast.walk(stmt):
+                if isinstance(sub, ast.Raise):
+                    return True
+                if isinstance(sub, ast.Call) and any(self.graph.resolve(sub.func, ctx) is o for o, _ in self._outcomes):
+                    return True
+        return False
+
+    def _guard(self, test: ast.AST, orelse: bool, st: _Scan, exits: bool = False) -> dict:
+        """One enclosing guard: its source, its facts, whether the site sits in its else branch, and whether the
+        other branch holds an outcome call or a raise."""
+        return {
+            "expr": self._segment(st.path, test),
+            "orelse": orelse,
+            "other_branch_exits": exits,
+            **self._expr_facts(test, st.ctx, st.path),
+        }
+
+    def _site(self, st: _Scan, kind: str, callee: str, node: ast.AST, **extra) -> dict:
+        """Record one site with the guards that enclose it."""
+        site = {
+            "kind": kind,
+            "file": st.rel,
+            "qualname": st.qual,
+            "callee": callee,
+            "line": node.lineno,
+            "col": node.col_offset,
+            "quote": self.graph._line(st.path, node.lineno),
+            "text": self._segment(st.path, node),
+            "guards": [self._guard(test, orelse, st, exits) for test, orelse, exits in st.guards],
+            "depth": st.depth,
+            **extra,
+        }
+        st.facts["sites"].append(site)
+        return site
+
+    # -- the scan -----------------------------------------------------------------------------
+
+    def facts(self, func) -> dict:
+        """The gate facts of one function's own body, cached."""
+        if func in self._cache:
+            return self._cache[func]
+        code = func.__code__
+        rel = self.graph.relative(code.co_filename)
+        out = {
+            "key": self.function_key(func),
+            "file": rel,
+            "qualname": func.__qualname__,
+            "sites": [],
+            "callees": [],
+            "fixture_refs": [],
+            "unresolved": {},
+            "value_calls": [],
+            "value_refs": {"functions": [], "outside": []},
+            "outside_calls": [],
+            "patches": [],
+        }
+        self._cache[func] = out
+        self._callee_objs[func] = []
+        self._value_ref_objs[func] = []
+        ctx = self.graph._context(func)
+        if ctx is not None:
+            st = _Scan(ctx, code.co_filename, rel, func.__qualname__, out, ctx.node, func, False)
+            self._scan(ctx.node, st)
+        self._finish(out)
+        return out
+
+    def module_facts(self, module, path: str) -> dict:
+        """The sites among a test file's top-level statements, its class bodies and class decorators."""
+        rel = self.graph.relative(path)
+        out = {
+            "key": f"{rel}::<module>",
+            "file": rel,
+            "qualname": "<module>",
+            "sites": [],
+            "callees": [],
+            "fixture_refs": [],
+            "unresolved": {},
+            "value_calls": [],
+            "value_refs": {"functions": [], "outside": []},
+            "outside_calls": [],
+            "patches": [],
+        }
+        tree = ast.parse(self._source(path))
+        st = _Scan(_ModuleContext(module), path, rel, "<module>", out, tree, None, True)
+        for stmt in tree.body:
+            self._scan(stmt, st)
+        self._finish(out)
+        return out
+
+    @staticmethod
+    def _finish(out: dict) -> None:
+        """Number the sites per (function, callee) in source order and make the lists unique and sorted."""
+        counts: dict[tuple[str, str], int] = {}
+        for site in sorted(out["sites"], key=lambda s: (s["line"], s["col"])):
+            slot = (site["qualname"], site["callee"])
+            counts[slot] = counts.get(slot, 0) + 1
+            site["ordinal"] = counts[slot]
+            site["key"] = f"{site['file']}::{site['qualname']}::{site['callee']}#{site['ordinal']}"
+        out["callees"] = sorted(set(out["callees"]))
+        out["value_refs"] = {key: sorted(set(values)) for key, values in out["value_refs"].items()}
+
+    def _scan(self, node: ast.AST, st: _Scan) -> None:
+        """Walk ``node``, keeping the enclosing guards, and record what each call, raise and mark means."""
+        if st.module_level and isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            return
+        if st.module_level and isinstance(node, ast.ClassDef):
+            outer = st.qual
+            st.qual = node.name if outer == "<module>" else f"{outer}.{node.name}"
+            for child in [*node.decorator_list, *node.body]:
+                self._scan(child, st)
+            st.qual = outer
+            return
+        if isinstance(node, (ast.If, ast.IfExp)):
+            self._scan(node.test, st)
+            for orelse, branch, other in ((False, node.body, node.orelse), (True, node.orelse, node.body)):
+                exits = self._has_exit(other if isinstance(other, list) else [other], st.ctx)
+                st.guards.append((node.test, orelse, exits))
+                st.depth += 1
+                for child in branch if isinstance(branch, list) else [branch]:
+                    self._scan(child, st)
+                st.depth -= 1
+                st.guards.pop()
+            return
+        if isinstance(node, (ast.For, ast.AsyncFor, ast.While)):
+            st.depth += 1
+            for child in ast.iter_child_nodes(node):
+                self._scan(child, st)
+            st.depth -= 1
+            return
+        if isinstance(node, ast.Try):
+            for child in node.body:
+                self._scan(child, st)
+            imported = [
+                alias.name
+                for stmt in node.body
+                for sub in ast.walk(stmt)
+                if isinstance(sub, ast.Import)
+                for alias in sub.names
+            ] + [sub.module or "" for stmt in node.body for sub in ast.walk(stmt) if isinstance(sub, ast.ImportFrom)]
+            for handler in node.handlers:
+                catches = [self.graph.resolve(t, st.ctx) for t in _handler_types(handler)]
+                is_import = any(
+                    isinstance(o, type) and (o is ImportError or issubclass(o, ImportError)) for o in catches
+                )
+                st.import_handlers.append(imported if is_import else None)
+                st.depth += 1
+                for child in handler.body:
+                    self._scan(child, st)
+                st.depth -= 1
+                st.import_handlers.pop()
+            for child in [*node.orelse, *node.finalbody]:
+                self._scan(child, st)
+            return
+        if isinstance(node, ast.Call):
+            self._on_call(node, st)
+        elif isinstance(node, ast.Raise):
+            self._on_raise(node, st)
+        elif isinstance(node, ast.Attribute):
+            if node.attr in _MARK_NAMES and self.graph.resolve(node.value, st.ctx) is pytest.mark:
+                self._on_mark(node, st)
+            self._on_value_ref(node, st)
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+            self._on_value_ref(node, st)
+        for child in ast.iter_child_nodes(node):
+            self._scan(child, st)
+
+    def _on_raise(self, node: ast.Raise, st: _Scan) -> None:
+        """A raise of ``Skipped`` (``pytest.skip.Exception`` included) is an outcome site."""
+        if node.exc is None:
+            return
+        target = node.exc.func if isinstance(node.exc, ast.Call) else node.exc
+        found = self.graph.resolve(target, st.ctx) is Skipped or (
+            isinstance(target, ast.Attribute)
+            and target.attr == "Exception"
+            and self.graph.resolve(target.value, st.ctx) is pytest.skip
+        )
+        if found:
+            self._site(st, "outcome", "raise Skipped", node, handler_imports=self._handler_imports(st))
+
+    @staticmethod
+    def _handler_imports(st: _Scan) -> list[str] | None:
+        """The modules the guarded ``try`` body imports, when the innermost handler catches ``ImportError``."""
+        return st.import_handlers[-1] if st.import_handlers else None
+
+    def _on_mark(self, attr: ast.Attribute, st: _Scan) -> None:
+        """A skip, skipif or xfail mark construction: its reason, its condition, and whether it is added at run time."""
+        parent = st.parents.get(attr)
+        call = parent if isinstance(parent, ast.Call) and parent.func is attr else None
+        reason = None
+        condition = None
+        if call is not None:
+            for keyword in call.keywords:
+                if keyword.arg == "reason" and isinstance(keyword.value, ast.Constant):
+                    reason = str(keyword.value.value)
+            first = call.args[0] if call.args else None
+            if attr.attr == "skip" and reason is None and isinstance(first, ast.Constant):
+                reason = str(first.value)
+            if attr.attr in ("skipif", "xfail") and first is not None:
+                if not (isinstance(first, ast.Constant) and isinstance(first.value, str) and attr.attr == "xfail"):
+                    condition = first
+        cur, runtime = attr, False
+        while cur in st.parents:
+            cur = st.parents[cur]
+            if isinstance(cur, ast.Call) and isinstance(cur.func, ast.Attribute) and cur.func.attr == "add_marker":
+                runtime = True
+        site = self._site(st, "mark", f"pytest.mark.{attr.attr}", call or attr, reason=reason or "", runtime=runtime)
+        if condition is not None:
+            site["guards"].append(self._guard(condition, False, st))
+
+    def _on_value_ref(self, node: ast.AST, st: _Scan) -> None:
+        """A callable referenced as a value (passed or stored, not called) is recorded by what it is."""
+        parent = st.parents.get(node)
+        if isinstance(parent, ast.Call) and parent.func is node:
+            return
+        if isinstance(parent, ast.Attribute) and parent.value is node:
+            return
+        if isinstance(node, ast.Name) and (node.id in st.ctx.params or node.id in ("self", "cls")):
+            return
+        obj = self.graph.resolve(node, st.ctx)
+        if obj is None or inspect.ismodule(obj) or not callable(obj):
+            return
+        target = self.graph._followable(obj)
+        if target is not None:
+            st.facts["value_refs"]["functions"].append(self.function_key(target))
+            if st.func is not None:
+                self._value_ref_objs[st.func].append(target)
+            return
+        module = self._top_module(node, obj, st.ctx)
+        if module:
+            st.facts["value_refs"]["outside"].append(module)
+
+    def _on_call(self, call: ast.Call, st: _Scan) -> None:
+        """Classify one call: an outcome, a fixture fetch, a patch, a launch, a followable callee or a hole."""
+        graph, ctx, callee = self.graph, st.ctx, call.func
+        where = f"{st.rel}:{call.lineno}"
+        obj = graph.resolve(callee, ctx)
+        for outcome, label in self._outcomes:
+            if obj is outcome:
+                extra: dict = {"handler_imports": self._handler_imports(st)}
+                first = call.args[0] if call.args else None
+                if label == "pytest.importorskip" and isinstance(first, ast.Constant) and isinstance(first.value, str):
+                    extra["import_module"] = first.value
+                self._site(st, "module" if st.module_level else "outcome", label, call, **extra)
+                return
+        if isinstance(callee, ast.Attribute) and callee.attr == "getfixturevalue":
+            st.facts["fixture_refs"].append(self._fixture_ref(call, st, where))
+            return
+        if self._patch(call, st, where):
+            return
+        launch = graph._is_process_launch(callee, ctx) or getattr(obj, "__module__", None) == "subprocess"
+        if launch or obj is self._which:
+            tokens: list[str] = []
+            for arg in [*call.args, *(kw.value for kw in call.keywords)]:
+                graph._collect(arg, ctx, tokens, set(), 0, set())
+            matched = sorted(
+                {os.path.basename(part) for tok in tokens for part in str(tok).split()} & CAPABILITY_TOKENS
+            )
+            if matched:
+                self._site(st, "launch", self.norm(callee, ctx), call, tokens=matched)
+                return
+        if st.func is None:
+            return
+        target = graph._followable(obj)
+        if target is not None:
+            st.facts["callees"].append(self.function_key(target))
+            self._callee_objs[st.func].append(target)
+            return
+        if obj is None:
+            self._unresolved(call, st, where)
+            return
+        module = self._top_module(callee, obj, ctx)
+        if module:
+            name = callee.attr if isinstance(callee, ast.Attribute) else getattr(callee, "id", "")
+            st.facts["outside_calls"].append({"where": where, "module": module, "name": name})
+
+    def _unresolved(self, call: ast.Call, st: _Scan, where: str) -> None:
+        """A call whose callee does not resolve: by called name, or as a value call when the callee is a value."""
+        callee, ctx = call.func, st.ctx
+        if isinstance(callee, ast.Attribute):
+            st.facts["unresolved"].setdefault(callee.attr, []).append(call.lineno)
+            return
+        if not isinstance(callee, ast.Name):
+            kind = _VALUE_CALL_KINDS.get(type(callee), "other")
+            st.facts["value_calls"].append({"where": where, "kind": kind, "text": self._segment(st.path, call)})
+            return
+        name = callee.id
+        if name in st.nested:
+            return
+        if name in ctx.params:
+            kind, members = "parameter", None
+        elif hasattr(builtins, name) and name not in ctx.assignments:
+            st.facts["unresolved"].setdefault(name, []).append(call.lineno)
+            return
+        else:
+            members = self._local_members(name, st)
+            kind = "local"
+            if members is not None:
+                for member in members:
+                    st.facts["callees"].append(self.function_key(member))
+                    self._callee_objs[st.func].append(member)
+        st.facts["value_calls"].append(
+            {
+                "where": where,
+                "kind": kind,
+                "text": self._segment(st.path, call),
+                "domain": None if members is None else sorted(self.function_key(m) for m in members),
+            }
+        )
+
+    def _local_members(self, name: str, st: _Scan) -> list | None:
+        """The functions a local name is bound to by literal collections in this function, or None when unbounded."""
+        bindings = self._bindings(name, st)
+        members: list = []
+        if not bindings:
+            return None
+        for rhs in bindings:
+            literal = _collection_literal(rhs)
+            elements = list(ast.iter_child_nodes(literal)) if literal is not None else [rhs]
+            if literal is not None and isinstance(literal, ast.Dict):
+                elements = [v for v in literal.values if v is not None]
+            for element in elements:
+                found = self.graph._followable(self.graph.resolve(element, st.ctx))
+                if found is None:
+                    return None
+                members.append(found)
+        return members
+
+    @staticmethod
+    def _bindings(name: str, st: _Scan) -> list[ast.AST]:
+        """Every expression bound to ``name`` in the scanned function: assignments and the iterables of for loops."""
+        found = list(st.ctx.assignments.get(name, []))
+        for sub in ast.walk(st.root):
+            if isinstance(sub, (ast.For, ast.AsyncFor)) and isinstance(sub.target, ast.Name) and sub.target.id == name:
+                found.append(sub.iter)
+            elif isinstance(sub, ast.comprehension) and isinstance(sub.target, ast.Name) and sub.target.id == name:
+                found.append(sub.iter)
+        return found
+
+    def _literal_domain(self, expr: ast.AST, st: _Scan) -> list[str] | None:
+        """The strings a computed fixture name can take when it is bound from literals in this function, else None."""
+        if not isinstance(expr, ast.Name) or st.module_level:
+            return None
+        name = expr.id
+        if name in st.ctx.params:
+            for decorator in getattr(st.root, "decorator_list", []):
+                if isinstance(decorator, ast.Call) and getattr(decorator.func, "attr", "") == "parametrize":
+                    names = decorator.args[0] if decorator.args else None
+                    values = decorator.args[1] if len(decorator.args) > 1 else None
+                    if (
+                        isinstance(names, ast.Constant)
+                        and isinstance(names.value, str)
+                        and name in [n.strip() for n in names.value.split(",")]
+                        and isinstance(values, (ast.List, ast.Tuple))
+                        and names.value.strip() == name
+                    ):
+                        strings = [
+                            e.value for e in values.elts if isinstance(e, ast.Constant) and isinstance(e.value, str)
+                        ]
+                        if len(strings) == len(values.elts):
+                            return sorted(set(strings))
+            return None
+        bindings = self._bindings(name, st)
+        if not bindings:
+            return None
+        strings: list[str] = []
+        for rhs in bindings:
+            literal = _collection_literal(rhs)
+            if literal is None and not (isinstance(rhs, ast.Constant) and isinstance(rhs.value, str)):
+                return None
+            scope = literal if literal is not None else rhs
+            strings.extend(c.value for c in ast.walk(scope) if isinstance(c, ast.Constant) and isinstance(c.value, str))
+        return sorted(set(strings)) if strings else None
+
+    def _fixture_ref(self, call: ast.Call, st: _Scan, where: str) -> dict:
+        """One ``getfixturevalue`` call: its literal argument, or the literal domain of a computed one."""
+        arg = call.args[0] if call.args else next((kw.value for kw in call.keywords if kw.arg == "argname"), None)
+        literal = arg.value if isinstance(arg, ast.Constant) and isinstance(arg.value, str) else None
+        return {
+            "where": where,
+            "line": call.lineno,
+            "literal": literal,
+            "domain": None if literal is not None or arg is None else self._literal_domain(arg, st),
+            "text": self._segment(st.path, call),
+        }
+
+    # -- patches ------------------------------------------------------------------------------
+
+    def _patch(self, call: ast.Call, st: _Scan, where: str) -> bool:
+        """Record a ``monkeypatch.setattr``, ``mock.patch`` or ``patch.object`` call with what it replaces."""
+        parts = self._chain(call.func)
+        if not parts:
+            return False
+        if parts[-2:] == ["patch", "object"]:
+            kind = "object"
+        elif parts[-1] == "patch" and len(parts) >= 1:
+            kind = "patch"
+        elif parts[-1] == "setattr" and len(parts) >= 2 and call.args:
+            kind = "setattr"
+        else:
+            return False
+        targets: list[str] = []
+        texts: list[str] = []
+        dotted = None
+        first = call.args[0] if call.args else None
+        if kind in ("patch", "setattr") and isinstance(first, ast.Constant) and isinstance(first.value, str):
+            dotted = first.value
+        elif kind in ("object", "setattr") and len(call.args) >= 2:
+            attr = call.args[1]
+            if isinstance(attr, ast.Constant) and isinstance(attr.value, str):
+                base = self.norm(first, st.ctx)
+                dotted = f"{base}.{attr.value}"
+                found = getattr(self.graph.resolve(first, st.ctx), attr.value, None)
+                function = self.graph._followable(found)
+                if function is not None:
+                    targets.append(self.function_key(function))
+        if dotted is not None:
+            texts.append(dotted)
+            function = self.graph._followable(_import_dotted(dotted))
+            if function is not None:
+                targets.append(self.function_key(function))
+        st.facts["patches"].append(
+            {
+                "where": where,
+                "unconditional": st.depth == 0,
+                "targets": sorted(set(targets)),
+                "texts": texts,
+                "text": self._segment(st.path, call),
+            }
+        )
+        return True
+
+    # -- one item -----------------------------------------------------------------------------
+
+    def describe_item(self, item, roots: list) -> dict:
+        """The gate roots of one item, its callspec values, its collected marks and its source file.
+
+        The roots are the walk's own roots plus the fixtures a literal ``getfixturevalue`` or a literal domain adds,
+        each with its own fixture arguments, because a fetched fixture is part of what the test runs.
+        """
+        queue = list(roots)
+        seen: set = set()
+        added = set(item.fixturenames)
+        extras: list = []
+        while queue:
+            function = queue.pop()
+            if function in seen:
+                continue
+            seen.add(function)
+            record = self.facts(function)
+            queue.extend(self._callee_objs[function])
+            queue.extend(self._value_ref_objs[function])  # facts only: a value reference is not a call edge
+            for ref in record["fixture_refs"]:
+                for name in [ref["literal"]] if ref["literal"] else list(ref["domain"] or []):
+                    for extra in self._fixture_functions(item, name, added):
+                        extras.append(extra)
+                        queue.append(extra)
+        callspec = getattr(item, "callspec", None)
+        params = {k: v for k, v in (getattr(callspec, "params", None) or {}).items() if isinstance(v, _SIMPLE_TYPES)}
+        marks = []
+        for mark in item.iter_markers():
+            if mark.name in _MARK_NAMES:
+                reason = mark.kwargs.get("reason")
+                if reason is None and mark.name == "skip" and mark.args and isinstance(mark.args[0], str):
+                    reason = mark.args[0]
+                marks.append({"name": mark.name, "reason": reason if isinstance(reason, str) else ""})
+        path = getattr(item, "path", None)
+        return {
+            "roots": sorted({self.function_key(f) for f in [*roots, *extras]}),
+            "params": params,
+            "marks": marks,
+            "file": self.graph.relative(str(path)) if path is not None else None,
+        }
+
+    def _fixture_functions(self, item, name: str, added: set[str]) -> list:
+        """The functions of the fixture ``name`` and of the fixtures it requests, when ``item`` can see it."""
+        manager = getattr(getattr(item, "session", None), "_fixturemanager", None)
+        if manager is None or name in added:
+            return []
+        try:
+            definitions = manager.getfixturedefs(name, item)
+        except Exception:  # noqa: BLE001 -- a name the manager cannot answer for names no fixture
+            definitions = None
+        if not definitions:
+            return []
+        added.add(name)
+        found: list = []
+        for definition in definitions:
+            function = self.graph._followable(definition.func)
+            if function is not None:
+                found.append(function)
+            for argument in getattr(definition, "argnames", ()):
+                found.extend(self._fixture_functions(item, argument, added))
+        return found
+
+
+def _handler_types(handler: ast.ExceptHandler) -> list[ast.AST]:
+    """The exception type expressions an ``except`` clause names: none for a bare clause, each of a tuple."""
+    if handler.type is None:
+        return []
+    return list(handler.type.elts) if isinstance(handler.type, ast.Tuple) else [handler.type]
+
+
+def _collection_literal(expr: ast.AST) -> ast.AST | None:
+    """The first tuple, list, set or dict literal in ``expr``, or None."""
+    return next((n for n in ast.walk(expr) if isinstance(n, (ast.Tuple, ast.List, ast.Set, ast.Dict))), None)
+
+
+def _import_dotted(dotted: str):
+    """The object a dotted path names (module, then attributes), or None when it does not import."""
+    parts = dotted.split(".")
+    for cut in range(len(parts), 0, -1):
+        try:
+            obj = importlib.import_module(".".join(parts[:cut]))
+        except Exception:  # noqa: BLE001 -- a prefix that does not import is simply not the module
+            continue
+        for part in parts[cut:]:
+            obj = getattr(obj, part, None)
+            if obj is None:
+                return None
+        return obj
+    return None
+
+
+def _case_key(values: tuple) -> str:
+    """A digest of the repr of the values one parameter row binds; the same objects give the same digest."""
+    try:
+        text = repr(values)
+    except Exception:  # noqa: BLE001 -- an unrepresentable value still has a stable type name
+        text = f"<unrepresentable {[type(v).__name__ for v in values]}>"
+    return hashlib.sha1(text.encode("utf-8", "replace")).hexdigest()[:12]
+
+
+def _row_values(row, width: int) -> tuple:
+    """The values one ``parametrize`` row binds: a ``pytest.param`` unwrapped, a lone value wrapped, a tuple as is."""
+    if isinstance(row, ParameterSet):
+        return tuple(row.values)
+    return (row,) if width == 1 else tuple(row)
+
+
+class _Recorder:
+    """A pytest plugin for the child process: records every collected item, its generation and any deselection.
+
+    Besides the nodes, the report carries what the cluster-only membership accounting needs from the same single
+    collection: every skipped or failed collector, every item as pytest generated it (before ``modifyitems``), the
+    deselected ids, each test function's declared generation domain as snapshotted by an outermost hook wrapper before
+    any other implementation runs, the hook implementations that could rewrite that generation, the gate facts of
+    every walked function and the sites among each collected module's top-level statements.
+    """
+
+    def __init__(self, out_path: str, tests_dir: str | None = None, repo_root: str | None = None):
+        """Remember where to write the report, and the tree under it (default: this repository's ``tests/``)."""
         self.out_path = out_path
+        self.tests_dir = Path(tests_dir).resolve() if tests_dir else _TESTS_DIR
+        self.repo_root = Path(repo_root).resolve() if repo_root else _REPO_ROOT
         self.deselected = 0
+        self.deselected_ids: list[str] = []
+        self.collect_reports: list[dict] = []
+        self.generated: list[dict] = []
+        self.domains: dict[str, dict] = {}
 
     def pytest_deselected(self, items):
         """Count items the child's own options or ini dropped, so the parent can refuse a narrowed run."""
         self.deselected += len(items)
+        self.deselected_ids.extend(item.nodeid for item in items)
+
+    def pytest_collectreport(self, report):
+        """Record every collector that was skipped or failed: its tests are absent from the population."""
+        if report.outcome in ("skipped", "failed"):
+            reason = str(report.longrepr).strip().splitlines()
+            self.collect_reports.append(
+                {"id": report.nodeid, "outcome": report.outcome, "reason": reason[-1] if reason else ""}
+            )
+
+    def pytest_itemcollected(self, item):
+        """Record each item as pytest generates it, before any ``modifyitems`` hook removes or reorders it.
+
+        The item's joint case is its parameter value per declared group, as a digest of each value's repr: pytest's
+        ``callspec.indices`` holds a direct argument's position among the generated items, not its position in its own
+        axis, so a case is identified by what it binds and compared with the rows the snapshot recorded.
+        """
+        callspec = getattr(item, "callspec", None)
+        parent = getattr(item, "parent", None)
+        key = f"{parent.nodeid}::{getattr(item, 'originalname', item.name)}" if parent is not None else item.nodeid
+        params = dict(getattr(callspec, "params", None) or {})
+        groups = self.domains.get(key, {}).get("groups", [])
+        case = [
+            _case_key(tuple(params[name] for name in group["names"]))
+            if all(n in params for n in group["names"])
+            else None
+            for group in groups
+        ]
+        self.generated.append({"id": item.nodeid, "key": key, "params": sorted(params), "case": case})
+
+    @pytest.hookimpl(wrapper=True, tryfirst=True)
+    def pytest_pycollect_makeitem(self, collector, name, obj):
+        """Snapshot a test function's generation domain before any other implementation can rewrite it."""
+        self._snapshot(collector, name, obj)
+        return (yield)
+
+    def _snapshot(self, collector, name, obj) -> None:
+        """One group per parametrize mark (its argument names, one axis) and per parametrized fixture."""
+        func = getattr(obj, "__func__", obj)
+        if not (inspect.isfunction(func) and collector.funcnamefilter(name)):
+            return
+        key = f"{collector.nodeid}::{name}"
+        if key in self.domains:
+            return
+        raw = getattr(func, "pytestmark", [])
+        marks = [getattr(m, "mark", m) for m in (raw if isinstance(raw, list) else [raw])]
+        marks += list(collector.iter_markers(name="parametrize"))
+        groups: list[dict] = []
+        error = None
+        for mark in marks:
+            if getattr(mark, "name", None) != "parametrize":
+                continue
+            names = mark.args[0] if mark.args else mark.kwargs.get("argnames")
+            values = mark.args[1] if len(mark.args) > 1 else mark.kwargs.get("argvalues")
+            if isinstance(names, str):
+                names = [n.strip() for n in names.split(",") if n.strip()]
+            names = list(names or [])
+            countable = hasattr(values, "__len__")
+            groups.append(
+                {
+                    "kind": "mark",
+                    "names": names,
+                    "count": len(values) if countable else None,
+                    "rows": [_case_key(_row_values(row, len(names))) for row in values] if countable else [],
+                }
+            )
+        try:
+            cls = collector.obj if isinstance(collector, pytest.Class) else None
+            info = collector.session._fixturemanager.getfixtureinfo(node=collector, func=func, cls=cls)
+            marked = {n for g in groups for n in g["names"]}
+            for argname in info.names_closure:
+                definitions = info.name2fixturedefs.get(argname)
+                if definitions and definitions[-1].params is not None and argname not in marked:
+                    params = list(definitions[-1].params)
+                    rows = [_case_key(_row_values(p, 1)) for p in params]
+                    groups.append({"kind": "fixture", "names": [argname], "count": len(params), "rows": rows})
+        except Exception as exc:  # noqa: BLE001 -- recorded: a domain that cannot be read is unproven, not empty
+            error = f"{type(exc).__name__}: {exc}"
+        self.domains[key] = {"groups": groups, "error": error}
+
+    def _foreign_wrappers(self, config) -> list[dict]:
+        """Hook wrappers declared ``tryfirst`` on the two generation hooks that neither pytest nor this plugin owns."""
+        found = []
+        for hook_name in ("pytest_pycollect_makeitem", "pytest_generate_tests"):
+            for impl in getattr(config.pluginmanager.hook, hook_name).get_hookimpls():
+                if impl.plugin is self:
+                    continue
+                owner = getattr(impl.plugin, "__name__", type(impl.plugin).__module__)
+                if (
+                    impl.tryfirst
+                    and (impl.wrapper or impl.hookwrapper)
+                    and str(owner).split(".")[0]
+                    not in (
+                        "_pytest",
+                        "pytest",
+                    )
+                ):
+                    found.append({"hook": hook_name, "plugin": str(impl.plugin_name)})
+        return found
 
     def pytest_collection_finish(self, session):
         """Describe every item after all `pytest_collection_modifyitems` hooks (the `compile_tier` mark) ran."""
-        graph = _CallGraph()
-        nodes = [graph.describe(item) for item in session.items]
-        Path(self.out_path).write_text(json.dumps({"nodes": nodes, "deselected": self.deselected}), encoding="utf-8")
+        own = self.tests_dir != _TESTS_DIR or self.repo_root != _REPO_ROOT
+        graph = _CallGraph(
+            scope_roots=(self.tests_dir,) if own else None,
+            repo_root=self.repo_root,
+        )
+        nodes = [graph.describe(item, gate=True) for item in session.items]
+        modules: dict[str, list[dict]] = {}
+        for item in session.items:
+            module = getattr(item, "module", None)
+            path = str(getattr(item, "path", ""))
+            rel = graph.relative(path)
+            if module is not None and path and rel not in modules and path.endswith(".py"):
+                modules[rel] = graph.gates.module_facts(module, path)["sites"]
+        report = {
+            "nodes": nodes,
+            "deselected": self.deselected,
+            "deselected_ids": sorted(set(self.deselected_ids)),
+            "collect_reports": self.collect_reports,
+            "generated": self.generated,
+            "domains": self.domains,
+            "foreign_wrappers": self._foreign_wrappers(session.config),
+            "functions": {facts["key"]: facts for facts in graph.gates.all_facts()},
+            "modules": modules,
+            "capability_tokens": sorted(CAPABILITY_TOKENS),
+            "repo_root": str(self.repo_root),
+            "tests_dir": graph.relative(str(self.tests_dir)),
+        }
+        Path(self.out_path).write_text(json.dumps(report), encoding="utf-8")
 
 
-def run_child(out_path: str) -> int:
-    """Collect ``tests/`` in this process with `_Recorder` attached; return pytest's exit code."""
+def run_child(out_path: str, tests_dir: str | None = None, repo_root: str | None = None) -> int:
+    """Collect ``tests/`` (or a synthetic tree) in this process with `_Recorder` attached; return pytest's exit code."""
+    target = str(Path(tests_dir).resolve()) if tests_dir else str(_TESTS_DIR)
     return int(
-        pytest.main(["--collect-only", "-q", "-p", "no:cacheprovider", str(_TESTS_DIR)], plugins=[_Recorder(out_path)])
+        pytest.main(
+            ["--collect-only", "-q", "-p", "no:cacheprovider", target],
+            plugins=[_Recorder(out_path, tests_dir, repo_root)],
+        )
     )
 
 
-_CHILD_SNIPPET = "import sys; from tests.test_build_request_census import run_child; sys.exit(run_child(sys.argv[1]))"
+_CHILD_SNIPPET = "import sys; from tests.test_build_request_census import run_child; sys.exit(run_child(*sys.argv[1:]))"
 
 
-def _collect_in_child(out_path: Path) -> dict:
-    """Run the collecting child and return its report, failing with its output when it did not collect."""
+def _child_environment() -> dict[str, str]:
+    """The environment the collecting child starts with: no pytest options, no xdist state, no compile venue."""
     env = {
         key: value
         for key, value in os.environ.items()
         if key not in ("PYTEST_ADDOPTS", "PYTEST_CURRENT_TEST") and not key.startswith("PYTEST_XDIST")
     }
     env.pop("HHEMT_COMPILE_VENUE", None)
-    proc = subprocess.run(
+    # tests/test_model_defects.py builds a skipif reason from this path (default: under the user's home), and the
+    # membership evidence matches a collected reason by its text, so an unpinned path would make that reason differ per
+    # machine. The pinned path names no clone; the collected marks are the same ones either way.
+    env["HHEMT_TRITON_CLONE"] = "/nonexistent/triton-clone"
+    return env
+
+
+def run_collecting_child(out_path: Path) -> subprocess.CompletedProcess:
+    """Run the collecting child over this repository's ``tests/`` and return the finished process, unasserted."""
+    return subprocess.run(
         [sys.executable, "-c", _CHILD_SNIPPET, str(out_path)],
         cwd=_REPO_ROOT,
-        env=env,
+        env=_child_environment(),
         capture_output=True,
         text=True,
         timeout=900,
     )
+
+
+def _collect_in_child(out_path: Path) -> dict:
+    """Run the collecting child and return its report, failing with its output when it did not collect."""
+    proc = run_collecting_child(out_path)
     assert proc.returncode == 0 and out_path.exists(), (
         f"the collecting child exited {proc.returncode} and wrote {'a' if out_path.exists() else 'no'} report; "
         f"the census cannot run on a tree that does not collect.\n{(proc.stdout + proc.stderr)[-3000:]}"
@@ -1339,6 +2292,30 @@ def _unexcused_message(unexcused: list[dict], describe) -> str:
     return "\n".join(parts)
 
 
+def _membership_failures(report: dict) -> list[str]:
+    """The cluster-only membership verdict of the census child's one report (DR-2).
+
+    Writes the verdict artifact and the verdict summary, and returns one line per violation or blocking unproven
+    entry, none when the verdict certifies.
+    """
+    from tests import _cluster_membership as cm
+
+    c_bytes = (_REPO_ROOT / cm.CATALOGUE_PATH).read_bytes()
+    evidence_bytes = (_REPO_ROOT / cm.EVIDENCE_PATH).read_bytes()
+    catalogue = cm.read_catalogue(c_bytes.decode("utf-8"), _REPO_ROOT)
+    evidence = cm.read_evidence(evidence_bytes.decode("utf-8"))
+    kept = _child_environment()
+    identity = cm.environment_identity(
+        _REPO_ROOT, ["python", "-c", _CHILD_SNIPPET, "<report>"], sorted(k for k in os.environ if k not in kept)
+    )
+    verdict = cm.compute_verdict(report, evidence, catalogue, _REPO_ROOT, 0, identity)
+    artifact = cm.verdict_artifact(verdict, c_bytes, evidence_bytes)
+    cm.write_verdict(artifact, _REPO_ROOT / cm.VERDICT_ARTIFACT)
+    summary = cm.verdict_summary(artifact, identity["commit"], identity["tree"])
+    cm.write_summary(summary, _REPO_ROOT / cm.SUMMARY_ARTIFACT)
+    return [f"{e['kind']}: {e['id']}" for e in artifact["violations"] + artifact["unproven_blocking"]]
+
+
 def test_every_run_reaching_test_requests_the_build(tmp_path, capsys):
     """Property: a test whose call graph reaches a workflow run requests the build, or is excused.
 
@@ -1352,6 +2329,7 @@ def test_every_run_reaching_test_requests_the_build(tmp_path, capsys):
     passing node sets are asserted, not how reachability is computed.
     """
     report = _collect_in_child(tmp_path / "census.json")
+    membership = _membership_failures(report)
     nodes = {node["id"]: node for node in report["nodes"]}
     assert _RE_DERIVE_ATTRS <= _RUN_ATTRS, "the re-derive attributes must be run-reaching attributes"
     bad_categories = [e.category for e in _EXCUSES if e.category not in _CATEGORIES]
@@ -1432,13 +2410,20 @@ def test_every_run_reaching_test_requests_the_build(tmp_path, capsys):
         """One failing node with the run sites that make it run-reaching."""
         return node["id"] + "".join(f"\n      {s['where']}  {s['text']}" for s in node["sites"][:3])
 
-    assert report["deselected"] == 0, (
-        f"the collecting child deselected {report['deselected']} item(s); a deselection narrows the items it "
-        f"records, so the census would be blind to them. Look for -m/-k/--deselect in pytest addopts or in "
-        f"conftest hooks."
-    )
-    assert not unexcused, _unexcused_message(unexcused, describe)
-    assert not stale, "stale excuse-table rows (remove them):\n  " + "\n  ".join(stale)
+    failures = []
+    if report["deselected"] != 0:
+        failures.append(
+            f"the collecting child deselected {report['deselected']} item(s); a deselection narrows the items it "
+            f"records, so the census would be blind to them. Look for -m/-k/--deselect in pytest addopts or in "
+            f"conftest hooks."
+        )
+    if unexcused:
+        failures.append(_unexcused_message(unexcused, describe))
+    if stale:
+        failures.append("stale excuse-table rows (remove them):\n  " + "\n  ".join(stale))
+    if membership:
+        failures.append("cluster-only membership is not certified:\n  " + "\n  ".join(membership))
+    assert not failures, "\n\n".join(failures)
 
 
 # ---- the golden-backed rule and its must-fail control -----------------------------------------------------------

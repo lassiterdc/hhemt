@@ -23,3 +23,4 @@ sensitivity-submit-stamp = "A direct sensitivity submit stamps the master's layo
 delete-workflow-guard = "Analysis deletion removes the directory unless a live sentinel blocks it and the override bypasses that block."
 recipe-tier-selection = "The no-compile recipe's marker expression leaves out the tests that compile or start Snakemake."
 justfile-shared-env = "Recipes run through the shared-environment wrapper or the conda-hosted form, never a bare uv run."
+cluster-only-membership = "A cluster-only test missing from the exact node list, or a collected path the accounting cannot bound, fails the membership verdict instead of passing silently."
