@@ -25,7 +25,7 @@ from pathlib import Path
 import pytest
 
 from tests import _cluster_membership as cm
-from tests.test_build_request_census import _Recorder
+from tests.test_build_request_census import _collect_in_child, _Recorder
 
 pytest_plugins = ["pytester"]
 pytestmark = pytest.mark.contract("cluster-only-membership")
@@ -1320,3 +1320,133 @@ def test_remainder_a_one_test_population_with_only_an_unwitnessed_env_flag_gate_
     verdict = tree.verdict(drafted, catalogue)
     assert verdict["certified"], _entries(verdict)
     assert verdict["remainder"] == ["tests/test_lab.py::test_lab"]
+
+
+# ---- a listed member that needs no cluster --------------------------------------------------------------------------
+
+
+def _members_whose_cluster_sites_are_all_exempt(
+    report: dict, evidence: dict, catalogue: list[dict], root: Path
+) -> list[str]:
+    """The listed members that reach at least one cluster-class site and whose every reached cluster-class site
+    carries an exemption row the verifier accepts for that node.
+
+    The exemptions are read with C left out of the model: with a node in C the verifier answers "member" for its
+    exemption rows, which says nothing about whether the node needs the cluster.
+    """
+    model = cm._Model(report, root, evidence, [])
+    exempt = {(r["id"], r["site"]) for r in evidence["exemption"] if model.exemption_state(r)[0] == "ok"}
+    found = []
+    for row in catalogue:
+        node = model.nodes.get(row["id"])
+        if node is None:
+            continue
+        reached = model.reached_sites(node, model.reach(node))[0]
+        cluster = {k for k in reached if model.status(k)[0] == "cluster"}
+        if cluster and all((row["id"], k) in exempt for k in cluster):
+            found.append(row["id"])
+    return sorted(found)
+
+
+def test_no_listed_member_has_every_reached_cluster_site_exempted(tmp_path):
+    """Every node of ``tests/cluster_only_nodes.toml``, read from the real tree: none reaches cluster-class sites that
+    all carry a valid exemption, because such a node does not need the cluster and a hosted job would run it for
+    nothing."""
+    report = _collect_in_child(tmp_path / "census.json")
+    catalogue = cm.read_catalogue((cm.ROOT / cm.CATALOGUE_PATH).read_text(encoding="utf-8"), cm.ROOT)
+    evidence = cm.read_evidence((cm.ROOT / cm.EVIDENCE_PATH).read_text(encoding="utf-8"))
+    assert catalogue, "the list is empty, so the predicate would hold over no node"
+    assert _members_whose_cluster_sites_are_all_exempt(report, evidence, catalogue, cm.ROOT) == []
+
+
+_PROBED_LAUNCH = """
+    import shutil
+    import subprocess
+
+
+    def query():
+        if shutil.which("sacct"):
+            return subprocess.run(["sacct"], capture_output=True, text=True)
+        return None
+
+
+    def test_query():
+        query()
+"""
+_PROBED_NODE = "tests/test_probed.py::test_query"
+_PROBED_SITE = "tests/test_probed.py::query::subprocess.run#1"
+
+
+def _probed_inputs(tree, source: str) -> tuple[dict, dict, list[dict]]:
+    """The report, the evidence and C of a planted tree whose one node is listed as a scheduler member and exempted."""
+    tree.write({"tests/test_probed.py": source}).commit()
+    row = _site_row("tests/test_probed.py", "query", "subprocess.run", 1, "scheduler", 'subprocess.run(["sacct"]')
+    exemption = {"id": _PROBED_NODE, "site": _PROBED_SITE, "category": "guarded", "quote": 'subprocess.run(["sacct"]'}
+    report, _ = tree.collect()
+    evidence = cm.read_evidence(_evidence(sites=[row], exemptions=[exemption]))
+    catalogue = cm.read_catalogue(_c_row(_PROBED_NODE, "scheduler", _PROBED_SITE))
+    return report, evidence, catalogue
+
+
+def test_a_listed_member_whose_launch_sits_behind_a_present_probe_and_is_exempted_is_flagged(tree):
+    report, evidence, catalogue = _probed_inputs(tree, _PROBED_LAUNCH)
+    assert _members_whose_cluster_sites_are_all_exempt(report, evidence, catalogue, tree.root) == [_PROBED_NODE]
+
+
+def test_a_listed_member_whose_launch_has_no_probe_is_not_flagged(tree):
+    unprobed = _PROBED_LAUNCH.replace('if shutil.which("sacct"):', "if True:")
+    report, evidence, catalogue = _probed_inputs(tree, unprobed)
+    assert _members_whose_cluster_sites_are_all_exempt(report, evidence, catalogue, tree.root) == []
+
+
+# ---- the census reads a lookup that decides an if as that guard --------------------------------------------------
+
+
+def _recorded_callees(report: dict, qualname: str) -> list[str]:
+    """The callees of every site the census recorded in one planted function."""
+    return sorted(
+        site["callee"]
+        for facts in report["functions"].values()
+        if facts["qualname"] == qualname
+        for site in facts["sites"]
+    )
+
+
+_LOOKUPS = """
+    import shutil
+    import subprocess
+
+
+    def guarded():
+        if shutil.which("sacct"):
+            return subprocess.run(["sacct"], capture_output=True, text=True)
+        return None
+
+
+    def negated():
+        if not shutil.which("sacct"):
+            return None
+        return subprocess.run(["sacct"], capture_output=True, text=True)
+
+
+    def bare():
+        found = shutil.which("sacct")
+        return found
+
+
+    def test_all():
+        guarded()
+        negated()
+        bare()
+"""
+
+
+def test_a_cluster_binary_lookup_that_decides_an_if_is_a_guard_and_not_a_site(tree):
+    report, _ = tree.write({"tests/test_lookups.py": _LOOKUPS}).commit().collect()
+    assert _recorded_callees(report, "guarded") == ["subprocess.run"]
+    assert _recorded_callees(report, "negated") == ["subprocess.run"]
+
+
+def test_a_cluster_binary_lookup_outside_an_if_test_stays_a_site(tree):
+    report, _ = tree.write({"tests/test_lookups.py": _LOOKUPS}).commit().collect()
+    assert _recorded_callees(report, "bare") == ["shutil.which"]

@@ -209,14 +209,6 @@ quote = "xr = pytest.importorskip(\"xarray\")"
 [[site]]
 file = "tests/test_native_gpu_link_rivanna.py"
 qualname = "_a100_visible"
-callee = "shutil.which"
-ordinal = 1
-class = "gpu"
-quote = "if shutil.which(\"nvidia-smi\") is None:"
-
-[[site]]
-file = "tests/test_native_gpu_link_rivanna.py"
-qualname = "_a100_visible"
 callee = "subprocess.run"
 ordinal = 1
 class = "gpu"
@@ -1177,6 +1169,12 @@ category = "stubbed"
 quote = "monkeypatch.setattr(subprocess, \"run\", _record)"
 
 [[exemption]]
+id = "tests/test_synth_04_multisim_with_snakemake.py::test_export_scenario_status_is_read_only_against_a_removed_analysis"
+site = "src/hhemt/slurm_job_recovery.py::recover_rows::subprocess.run#1"
+category = "guarded"
+quote = "shutil.which(\"sacct\")"
+
+[[exemption]]
 id = "tests/test_synth_06_submission_guard.py::TestWaitRuleInLoopLiveness::test_job_is_dead_confirmed_absent_then_nonterminal_returns_false"
 site = "src/hhemt/slurm_liveness.py::_slurm_job_is_live::subprocess.run#1"
 category = "stubbed"
@@ -1229,6 +1227,18 @@ id = "tests/test_workflow_performance_job_set.py::test_backfill_roster_includes_
 site = "src/hhemt/slurm_job_recovery.py::recover_rows::subprocess.run#1"
 category = "stubbed"
 quote = "monkeypatch.setattr(sjr, \"recover_rows\", _stub_recover_rows)"
+
+[[exemption]]
+id = "tests/test_slurm_job_recovery.py::test_recovery_with_sacct_on_the_path_queries_it_and_returns_its_rows"
+site = "src/hhemt/slurm_job_recovery.py::recover_rows::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", lambda argv, **k: calls.append(argv) or real)"
+
+[[exemption]]
+id = "tests/test_slurm_job_recovery.py::test_recovery_without_sacct_on_the_path_warns_and_returns_empty_without_launching"
+site = "src/hhemt/slurm_job_recovery.py::recover_rows::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _launched)"
 
 [[exemption]]
 id = "tests/test_combine_zip_io.py::test_stale_working_folders_are_removed_at_start_and_live_ones_are_kept"
@@ -6897,6 +6907,7 @@ nodes = [
   "tests/test_synth_04_multisim_with_snakemake.py::test_cleanup_stale_metadata_disabled_skips_invocation",
   "tests/test_synth_04_multisim_with_snakemake.py::test_completed_default_run_leaves_no_scenario_directory_and_replans_nothing",
   "tests/test_synth_04_multisim_with_snakemake.py::test_errors_and_warnings_declares_exactly_validation_report",
+  "tests/test_synth_04_multisim_with_snakemake.py::test_export_scenario_status_is_read_only_against_a_removed_analysis",
   "tests/test_synth_04_multisim_with_snakemake.py::test_no_html_content_in_svg_file_references",
   "tests/test_synth_04_multisim_with_snakemake.py::test_plot_sources_attribution",
   "tests/test_synth_04_multisim_with_snakemake.py::test_render_report_idempotent",
@@ -7088,6 +7099,7 @@ nodes = [
   "tests/test_synth_04_multisim_with_snakemake.py::test_cleanup_stale_metadata_disabled_skips_invocation",
   "tests/test_synth_04_multisim_with_snakemake.py::test_completed_default_run_leaves_no_scenario_directory_and_replans_nothing",
   "tests/test_synth_04_multisim_with_snakemake.py::test_errors_and_warnings_declares_exactly_validation_report",
+  "tests/test_synth_04_multisim_with_snakemake.py::test_export_scenario_status_is_read_only_against_a_removed_analysis",
   "tests/test_synth_04_multisim_with_snakemake.py::test_no_html_content_in_svg_file_references",
   "tests/test_synth_04_multisim_with_snakemake.py::test_plot_sources_attribution",
   "tests/test_synth_04_multisim_with_snakemake.py::test_render_report_idempotent",

@@ -33,6 +33,7 @@ from __future__ import annotations
 import csv
 import io
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -293,64 +294,75 @@ def recover_rows(job_ids: list[str], *, timeout_s: float = 60.0) -> list[dict[st
     is returned as-is: sacct silently omits ids it no longer retains, and reporting the
     subset it DID return is more useful than discarding the batch. The caller reports
     coverage; this function does not decide that a shortfall is fatal.
+
+    sacct is launched only inside the positive branch of a `shutil.which("sacct")` probe, so a
+    machine with no scheduler reaches the warning and the empty return, never the launch.
     """
     if not job_ids:
         return []
     out: list[dict[str, str]] = []
-    for start in range(0, len(job_ids), _CHUNK):
-        chunk = job_ids[start : start + _CHUNK]
-        try:
-            proc = subprocess.run(
-                # `-D/--duplicates` is REQUIRED, not defensive. When job ids are supplied
-                # with `-j`, sacct returns only the MOST RECENT instance of each id; a
-                # requeued job's earlier execution is otherwise never returned, and this
-                # cluster requeues on node failure by default (`JobRequeue = 1`). Measured:
-                # over one campaign window `sacct -D` returned 5221 job rows against 5219
-                # without it, and the surviving row for one of the two reported
-                # `Elapsed=00:00:00, NCPUS=0` for a job that ran 07:54:22 on 8 CPUs.
-                # This flag is only safe alongside the composite `(JobID, Submit)` merge
-                # key below -- with the bare `JobID` key the two instances fuse field-wise
-                # and the cancelled one overwrites the one that did the work.
-                ["sacct", "-D", "-j", ",".join(chunk), "-n", "-P", "-o", ",".join(_SACCT_FIELDS)],
-                capture_output=True,
-                text=True,
-                timeout=timeout_s,
-            )
-        except subprocess.TimeoutExpired:
-            print(
-                f"[job-recovery] WARNING: sacct timed out after {timeout_s}s "
-                f"on {len(chunk)} job id(s); recovered nothing for this chunk",
-                file=sys.stderr,
-                flush=True,
-            )
-            continue
-        except FileNotFoundError:
-            print(
-                "[job-recovery] WARNING: sacct not found on PATH — recovery skipped",
-                file=sys.stderr,
-                flush=True,
-            )
-            return []
-        if proc.returncode != 0:
-            print(
-                f"[job-recovery] WARNING: sacct exited {proc.returncode}; recovered nothing for this chunk",
-                file=sys.stderr,
-                flush=True,
-            )
-            continue
-        for line in proc.stdout.splitlines():
-            if not line.strip():
+    if shutil.which("sacct"):
+        for start in range(0, len(job_ids), _CHUNK):
+            chunk = job_ids[start : start + _CHUNK]
+            try:
+                proc = subprocess.run(
+                    # `-D/--duplicates` is REQUIRED, not defensive. When job ids are supplied
+                    # with `-j`, sacct returns only the MOST RECENT instance of each id; a
+                    # requeued job's earlier execution is otherwise never returned, and this
+                    # cluster requeues on node failure by default (`JobRequeue = 1`). Measured:
+                    # over one campaign window `sacct -D` returned 5221 job rows against 5219
+                    # without it, and the surviving row for one of the two reported
+                    # `Elapsed=00:00:00, NCPUS=0` for a job that ran 07:54:22 on 8 CPUs.
+                    # This flag is only safe alongside the composite `(JobID, Submit)` merge
+                    # key below -- with the bare `JobID` key the two instances fuse field-wise
+                    # and the cancelled one overwrites the one that did the work.
+                    ["sacct", "-D", "-j", ",".join(chunk), "-n", "-P", "-o", ",".join(_SACCT_FIELDS)],
+                    capture_output=True,
+                    text=True,
+                    timeout=timeout_s,
+                )
+            except subprocess.TimeoutExpired:
+                print(
+                    f"[job-recovery] WARNING: sacct timed out after {timeout_s}s "
+                    f"on {len(chunk)} job id(s); recovered nothing for this chunk",
+                    file=sys.stderr,
+                    flush=True,
+                )
                 continue
-            parts = line.split("|")
-            if len(parts) != len(_SACCT_FIELDS):
+            except FileNotFoundError:
+                print(
+                    "[job-recovery] WARNING: sacct not found on PATH — recovery skipped",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                return []
+            if proc.returncode != 0:
+                print(
+                    f"[job-recovery] WARNING: sacct exited {proc.returncode}; recovered nothing for this chunk",
+                    file=sys.stderr,
+                    flush=True,
+                )
                 continue
-            record = dict(zip(_SACCT_FIELDS, parts, strict=True))
-            kind = _step_kind(record["JobID"])
-            if kind is None:
-                continue
-            record["MainJobID"] = record["JobID"].split(".", 1)[0]
-            record["StepKind"] = kind
-            out.append(record)
+            for line in proc.stdout.splitlines():
+                if not line.strip():
+                    continue
+                parts = line.split("|")
+                if len(parts) != len(_SACCT_FIELDS):
+                    continue
+                record = dict(zip(_SACCT_FIELDS, parts, strict=True))
+                kind = _step_kind(record["JobID"])
+                if kind is None:
+                    continue
+                record["MainJobID"] = record["JobID"].split(".", 1)[0]
+                record["StepKind"] = kind
+                out.append(record)
+    else:
+        print(
+            "[job-recovery] WARNING: sacct not found on PATH — recovery skipped",
+            file=sys.stderr,
+            flush=True,
+        )
+        return []
     # Sorted so the emitted file is deterministic regardless of sacct's ordering or the
     # chunk boundaries -- a byte-stable file is what makes the compare-and-write below
     # meaningful rather than accidentally re-writing on every run.

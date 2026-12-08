@@ -8,6 +8,7 @@ belong to Stage B, where the reducer travels with the declaration that names it.
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -50,10 +51,15 @@ _SACCT_OUT = "\n".join(
 )
 
 
+def _sacct_on_path(monkeypatch) -> None:
+    monkeypatch.setattr(shutil, "which", lambda name, *a, **k: f"/usr/bin/{name}" if name == "sacct" else None)
+
+
 def _fake_sacct(monkeypatch, stdout: str, returncode: int = 0) -> None:
     def _run(*_a, **_k):
         return subprocess.CompletedProcess(args=[], returncode=returncode, stdout=stdout, stderr="")
 
+    _sacct_on_path(monkeypatch)
     monkeypatch.setattr(subprocess, "run", _run)
 
 
@@ -146,6 +152,7 @@ def test_recovery_degrades_to_empty_rather_than_raising(monkeypatch, failure):
     implementation that propagates -- which would let an aged-out accounting database or an
     absent sacct take down a run that produced valid outputs.
     """
+    _sacct_on_path(monkeypatch)
     if failure == "missing":
         monkeypatch.setattr(subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(FileNotFoundError()))
     elif failure == "timeout":
@@ -155,6 +162,31 @@ def test_recovery_degrades_to_empty_rather_than_raising(monkeypatch, failure):
     else:
         _fake_sacct(monkeypatch, "", returncode=1)
     assert recover_rows(["18396137"]) == []
+
+
+def test_recovery_with_sacct_on_the_path_queries_it_and_returns_its_rows(monkeypatch):
+    """INVARIANT: the probe changes nothing when the binary is there -- sacct is called once per chunk and its rows
+    come back. What FAILS: an implementation that returns [] or skips the call whenever the probe is consulted."""
+    calls = []
+    real = subprocess.CompletedProcess(args=[], returncode=0, stdout=_SACCT_OUT, stderr="")
+    _sacct_on_path(monkeypatch)
+    monkeypatch.setattr(subprocess, "run", lambda argv, **k: calls.append(argv) or real)
+    rows = recover_rows(["18396137"])
+    assert [argv[0] for argv in calls] == ["sacct"]
+    assert rows, "the stubbed sacct output must come back as rows"
+
+
+def test_recovery_without_sacct_on_the_path_warns_and_returns_empty_without_launching(monkeypatch, capsys):
+    """INVARIANT: with no sacct binary the function launches nothing, prints the warning it printed when the launch
+    raised FileNotFoundError, and returns []. What FAILS: any launch attempt, a silent return, or an exception."""
+    monkeypatch.setattr(shutil, "which", lambda *a, **k: None)
+
+    def _launched(*_a, **_k):
+        raise AssertionError("sacct was launched although the probe found no binary")
+
+    monkeypatch.setattr(subprocess, "run", _launched)
+    assert recover_rows(["18396137"]) == []
+    assert "[job-recovery] WARNING: sacct not found on PATH — recovery skipped" in capsys.readouterr().err
 
 
 # --------------------------------------------------------------------------- idempotence

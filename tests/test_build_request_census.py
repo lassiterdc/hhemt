@@ -1235,6 +1235,7 @@ class _Scan:
         self.module_level = module_level
         self.guards: list[tuple[ast.AST, bool]] = []
         self.depth = 0
+        self.guard_lookups: set[int] = set()
         self.import_handlers: list[list[str] | None] = []
         self.parents = {child: parent for parent in ast.walk(root) for child in ast.iter_child_nodes(parent)}
         self.nested = {
@@ -1515,6 +1516,11 @@ class _GateRecorder:
             st.qual = outer
             return
         if isinstance(node, (ast.If, ast.IfExp)):
+            st.guard_lookups |= {
+                id(sub)
+                for sub in ast.walk(node.test)
+                if isinstance(sub, ast.Call) and self.graph.resolve(sub.func, st.ctx) is self._which
+            }
             self._scan(node.test, st)
             for orelse, branch, other in ((False, node.body, node.orelse), (True, node.orelse, node.body)):
                 exits = self._has_exit(other if isinstance(other, list) else [other], st.ctx)
@@ -1660,6 +1666,8 @@ class _GateRecorder:
                 {os.path.basename(part) for tok in tokens for part in str(tok).split()} & CAPABILITY_TOKENS
             )
             if matched:
+                if obj is self._which and id(call) in st.guard_lookups:
+                    return  # a lookup that decides an if is that if's guard, not a site of its own
                 self._site(st, "launch", self.norm(callee, ctx), call, tokens=matched)
                 return
         if st.func is None:

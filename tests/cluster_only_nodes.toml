@@ -176,12 +176,12 @@ evidence = "src/hhemt/run_simulation_runner.py::_read_launched_step_id::subproce
 [[node]]
 id = "tests/test_native_gpu_link_rivanna.py::test_the_launchers_ld_library_path_resolves_mpi_to_the_modules_and_libstdcpp_to_conda"
 capability = "gpu"
-evidence = "tests/test_native_gpu_link_rivanna.py::_a100_visible::shutil.which#1; tests/test_native_gpu_link_rivanna.py::_a100_visible::subprocess.run#1; tests/test_native_gpu_link_rivanna.py::_nvcc_after_module_load::subprocess.run#1; tests/test_native_gpu_link_rivanna.py::test_the_launchers_ld_library_path_resolves_mpi_to_the_modules_and_libstdcpp_to_conda::subprocess.run#1"
+evidence = "tests/test_native_gpu_link_rivanna.py::_a100_visible::subprocess.run#1; tests/test_native_gpu_link_rivanna.py::_nvcc_after_module_load::subprocess.run#1; tests/test_native_gpu_link_rivanna.py::test_the_launchers_ld_library_path_resolves_mpi_to_the_modules_and_libstdcpp_to_conda::subprocess.run#1"
 
 [[node]]
 id = "tests/test_native_gpu_link_rivanna.py::test_the_rendered_a100_script_builds_triton_exe"
 capability = "gpu"
-evidence = "tests/test_native_gpu_link_rivanna.py::_a100_visible::shutil.which#1; tests/test_native_gpu_link_rivanna.py::_a100_visible::subprocess.run#1; tests/test_native_gpu_link_rivanna.py::_nvcc_after_module_load::subprocess.run#1"
+evidence = "tests/test_native_gpu_link_rivanna.py::_a100_visible::subprocess.run#1; tests/test_native_gpu_link_rivanna.py::_nvcc_after_module_load::subprocess.run#1"
 
 [[node]]
 id = "tests/test_report_html_mode_wiring.py::test_submit_reprocess_workflow_forwards_the_override_to_the_writer[None]"
@@ -257,11 +257,6 @@ evidence = "src/hhemt/slurm_liveness.py::_slurm_job_is_live::subprocess.run#1; t
 id = "tests/test_submit_driver_claim_and_snakefile_write.py::test_the_probe_answers_not_known_when_squeue_cannot_run"
 capability = "scheduler"
 evidence = "src/hhemt/slurm_liveness.py::_slurm_job_is_live::subprocess.run#1"
-
-[[node]]
-id = "tests/test_synth_04_multisim_with_snakemake.py::test_export_scenario_status_is_read_only_against_a_removed_analysis"
-capability = "scheduler"
-evidence = "src/hhemt/slurm_job_recovery.py::recover_rows::subprocess.run#1"
 
 [[node]]
 id = "tests/test_synth_06_submission_guard.py::TestWaitRuleInLoopLiveness::test_wait_runner_writes_failed_on_confirmed_death"
