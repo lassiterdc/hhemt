@@ -95,27 +95,27 @@ def test_build_needed_for_the_triton_only_build(enabled: tuple[str, ...], expect
 
 
 def test_the_renderer_row_is_the_one_dr9_names_and_is_last() -> None:
-    assert _MODEL_TIERS[-1] == ("TRITON (loose)", "triton_loose/triton")
+    assert _MODEL_TIERS[-1] == ("TRITON (loose)", "triton_loose/surface")
     assert _MODEL_TIERS[:3] == (
-        ("TRITON", "triton_only/triton"),
-        ("TRITON-SWMM", "tritonswmm/triton"),
+        ("TRITON", "triton_only/surface"),
+        ("TRITON-SWMM", "tritonswmm/surface"),
         ("SWMM", "swmm_only"),
     )
     assert _MODEL_TIERS[-1][0] == registry.descriptor("tritonloose").label
-    assert _MODEL_TIERS[-1][1] == f"{registry.family_for('tritonloose')}/triton"
+    assert _MODEL_TIERS[-1][1] == f"{registry.family_for('tritonloose')}/surface"
 
 
 def test_the_renderer_labels_a_loose_member_and_orders_it_after_the_others() -> None:
     groups = {
         "/member_1",
         "/member_1/triton_loose",
-        "/member_1/triton_loose/triton",
-        "/member_1/triton_loose/triton/summary",
+        "/member_1/triton_loose/surface",
+        "/member_1/triton_loose/surface/summary",
         "/member_1/swmm_only",
-        "/member_1/triton_only/triton",
+        "/member_1/triton_only/surface",
     }
     assert model_from_groups(groups) == "TRITON + SWMM + TRITON (loose)"
-    assert model_from_groups({"/member_1", "/member_1/triton_loose/triton"}) == "TRITON (loose)"
+    assert model_from_groups({"/member_1", "/member_1/triton_loose/surface"}) == "TRITON (loose)"
 
 
 def test_the_base_descriptors_gain_no_loose_launch_forms_difference() -> None:

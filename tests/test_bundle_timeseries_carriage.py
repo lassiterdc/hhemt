@@ -297,7 +297,7 @@ def _write_branches(path: Path) -> None:
     summary = xr.Dataset({"max_depth": (("event_iloc", "node_id"), rng.random((2, 4)))}, coords={"event_iloc": [0, 1]})
     tree = xr.DataTree.from_dict(
         {
-            "/tritonswmm/triton/timeseries": grid,
+            "/tritonswmm/surface/timeseries": grid,
             "/tritonswmm/swmm_node/timeseries": node,
             "/tritonswmm/swmm_link/timeseries": link,
             "/tritonswmm/swmm_node/summary": summary.chunk({"event_iloc": 1}),
@@ -324,7 +324,7 @@ def test_the_zip_carries_the_series_branches_of_the_datatree_with_no_figure_decl
     _write_branches(tree.ad / CONSOLIDATED)
     tree.figure()
     branches = [
-        f"{CONSOLIDATED}/tritonswmm/triton/timeseries/flood_depth",
+        f"{CONSOLIDATED}/tritonswmm/surface/timeseries/flood_depth",
         f"{CONSOLIDATED}/tritonswmm/swmm_node/timeseries/depth",
         f"{CONSOLIDATED}/tritonswmm/swmm_link/timeseries/flow",
     ]
@@ -346,7 +346,7 @@ def test_when_the_scenario_stores_are_cleared_only_the_consolidated_store_ships(
     assert _chunk_files(_members(out), f"{CONSOLIDATED}/coupling_exchange_flow")
 
 
-def test_the_store_set_is_the_nine_output_fields_and_excludes_the_inputs_that_end_the_same_way():
+def test_the_store_set_includes_all_output_fields_and_excludes_inputs_with_the_same_suffix():
     from hhemt.paths import ScenarioPaths
 
     fields = _emit._scenario_time_series_fields()
@@ -360,6 +360,8 @@ def test_the_store_set_is_the_nine_output_fields_and_excludes_the_inputs_that_en
         "output_swmm_only_link_time_series",
         "output_swmm_only_node_time_series",
         "output_swmm_only_system_time_series",
+        "output_tritonloose_timeseries",
+        "output_tritonloose_performance_timeseries",
     )
     suffix_only = [
         f.name for f in dataclasses.fields(ScenarioPaths) if f.name.endswith(("_timeseries", "_time_series"))

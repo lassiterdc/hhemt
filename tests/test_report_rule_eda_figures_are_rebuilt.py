@@ -347,6 +347,8 @@ def _dispatched_rules(experiment, *, has_eda_artifact: bool, disabled: list[str]
     builder._base_builder = SimpleNamespace(**_quiet)
     builder._build_plot_rule_block_per_sim_per_member = lambda **_kw: ""
     builder._build_plot_rule_block_sensitivity_benchmarking = lambda *_a, **_kw: ""
+    # The DEM processing rule is not under test either; it is a mixin method, so it is replaced on the builder itself.
+    builder._build_plot_rule_block_dem_processing = lambda **_kw: ""
     ctx = RuleEmissionContext(
         python_executable="python",
         log_dir_rel="_logs",

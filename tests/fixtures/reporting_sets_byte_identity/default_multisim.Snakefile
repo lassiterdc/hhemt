@@ -48,6 +48,7 @@ rule all:
         "plots/disk_utilization.html",
         "plots/metadata.html",
         "plots/workflow_performance.html",
+        "plots/dem_processing.html",
         "analysis_report.format",
 
 # onsuccess: removed — `rule export_scenario_status` (added below) now produces
@@ -651,6 +652,31 @@ rule plot_workflow_performance:
             2>&1 | tee {log}
         """
 
+rule plot_dem_processing:
+    input:
+        consolidated = "_status/e_consolidate_complete.flag",
+    output:
+        report(
+            "plots/dem_processing.html",
+            caption="report/captions/dem_processing.rst",
+            category="System Information",
+            subcategory="DEM Processing",
+            labels={"figure": "DEM processing"},
+        )
+    params:
+        source_paths_rst = lambda w, output: __import__("hhemt.workflow", fromlist=["_sources_rst_from_manifest"])._sources_rst_from_manifest(output[0]),
+    log: "_logs/plots/dem_processing.log"
+    conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
+    resources: mem_mb=1000, time_min=5
+    shell:
+        """
+        {PYTHON} -m hhemt.report_renderers._cli dem_processing \
+            --system-config {PYTEST_TMP}/test_multisim_default_byte_ide0/synthetic_test_runs/synth_multi_sim/system_config.yaml \
+            --analysis-config {PYTEST_TMP}/test_multisim_default_byte_ide0/synthetic_test_runs/synth_multi_sim/analysis_config.yaml \
+            --output {output} \
+            2>&1 | tee {log}
+        """
+
 localrules: export_scenario_status
 
 rule export_scenario_status:
@@ -710,6 +736,7 @@ rule render_report:
         "plots/disk_utilization.html",
         "plots/metadata.html",
         "plots/workflow_performance.html",
+        "plots/dem_processing.html",
         "scenario_status.csv",
     output:
         "analysis_report.format"

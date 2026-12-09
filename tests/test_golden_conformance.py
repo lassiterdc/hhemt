@@ -50,6 +50,7 @@ EVENT = "event_index.1"
 MULTISIM_REPORT_PLAN = {
     "all": 1,
     "export_scenario_status": 1,
+    "plot_dem_processing": 1,
     "plot_disk_utilization": 1,
     "plot_errors_and_warnings": 1,
     "plot_metadata": 1,
@@ -63,6 +64,7 @@ MULTISIM_REPORT_PLAN = {
 SENSITIVITY_REPORT_PLAN = {
     "all": 1,
     "export_scenario_status": 1,
+    "plot_dem_processing": 1,
     "plot_disk_utilization": 1,
     "plot_errors_and_warnings": 1,
     "plot_metadata": 1,
@@ -201,7 +203,8 @@ def test_fresh_multisim_extraction_plans_report_stage_jobs_only(golden_multisim_
     assert _completed_stage_jobs(plan) == {}
     assert plan == MULTISIM_REPORT_PLAN
     # The total of MULTISIM_REPORT_PLAN's counts; the equality above already fixes it, so this adds no check.
-    assert sum(plan.values()) == 13
+    # 14: the 13 report-stage jobs of the pages before the DEM processing page, plus its one plot_dem_processing job.
+    assert sum(plan.values()) == 14
 
 
 def test_fresh_sensitivity_extraction_plans_report_stage_jobs_only(golden_sensitivity_analysis) -> None:
@@ -209,7 +212,8 @@ def test_fresh_sensitivity_extraction_plans_report_stage_jobs_only(golden_sensit
     assert _completed_stage_jobs(plan) == {}
     assert plan == SENSITIVITY_REPORT_PLAN
     # The total of SENSITIVITY_REPORT_PLAN's counts; the equality above already fixes it, so this adds no check.
-    assert sum(plan.values()) == 18
+    # 19: the 18 report-stage jobs of the pages before the DEM processing page, plus its one plot_dem_processing job.
+    assert sum(plan.values()) == 19
 
 
 def test_a_run_flag_older_than_its_input_plans_that_scenarios_downstream_jobs(golden_extractor) -> None:
@@ -225,5 +229,6 @@ def test_a_run_flag_older_than_its_input_plans_that_scenarios_downstream_jobs(go
     os.utime(run, (older, older))
     plan = dry_run_plan(construct_golden_analysis(root))
     assert plan == {**MULTISIM_REPORT_PLAN, **STALE_RUN_ADDS}
-    # 20 is the 13 report-stage jobs of MULTISIM_REPORT_PLAN plus the 7 jobs of STALE_RUN_ADDS.
-    assert sum(plan.values()) == 20
+    # 21 is the 14 report-stage jobs of MULTISIM_REPORT_PLAN (13 plus the plot_dem_processing job) plus the 7 jobs
+    # of STALE_RUN_ADDS.
+    assert sum(plan.values()) == 21

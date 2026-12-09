@@ -472,7 +472,10 @@ def _scenario(tmp_path, layer_rows, *, source="weather_time_series", units=None,
         swmm_threads=1,
     )
     cfg_system = SimpleNamespace(
-        SWMM_model=model, crs=SimpleNamespace(horizontal_epsg=32618), swmm_outfalls_to_couple=[]
+        SWMM_model=model,
+        crs=SimpleNamespace(horizontal_epsg=32618),
+        swmm_outfalls_to_couple=[],
+        target_dem_resolution=10.0,
     )
     recorded: dict = {}
 

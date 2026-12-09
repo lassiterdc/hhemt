@@ -12,9 +12,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
 from hhemt.surface.record import SurfaceInput, SurfaceOutput, SurfaceRecord, SurfaceStage
+from hhemt.surface.years import YEAR_TRACKED_ROLES, check_data_years
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Iterable, Mapping, Sequence
 
     from hhemt.surface.locator import SurfaceProducts
 
@@ -91,7 +92,11 @@ def _file_inputs(loaded, role: str) -> list[SurfaceInput]:
 
     An own non-null value is ``supplied``. A filled ``unknown`` data year keeps ``input_record``'s own ``unknown``.
     """
-    entry = loaded.entry
+    return _entry_inputs(loaded.entry, [source.path for source in loaded.files], role)
+
+
+def _entry_inputs(entry: Any, paths: Sequence[Path], role: str) -> list[SurfaceInput]:
+    """One input row per path of a filled source entry, stating which reference fields a descriptor filled."""
     origins = entry.origins
 
     def origin(field: str) -> Literal["read", "supplied"] | None:
@@ -102,7 +107,7 @@ def _file_inputs(loaded, role: str) -> list[SurfaceInput]:
     return [
         input_record(
             entry.name,
-            source.path,
+            path,
             role,
             horizontal_epsg=entry.horizontal_epsg,
             vertical_epsg=entry.vertical_epsg,
@@ -111,16 +116,55 @@ def _file_inputs(loaded, role: str) -> list[SurfaceInput]:
             horizontal_epsg_origin=origin("horizontal_epsg"),
             vertical_epsg_origin=origin("vertical_epsg"),
         )
-        for source in loaded.files
+        for path in paths
     ]
 
 
-def prepare_surface_from(stanza: Any, cfg_system: Any, products: SurfaceProducts, *, overwrite: bool) -> SurfaceRecord:
-    """Run ingest, merge, missing values, aggregation, watershed and roughness, then record each.
+def year_inputs(stanza: Any, cfg_system: Any) -> list[SurfaceInput]:
+    """The year-tracked rows of the stanza's inputs, built from the files alone and before any raster is loaded.
 
-    The stanza is an argument because ``cfg_system.surface_preparation`` is not wired until
-    the configuration cutover. Publishes ``dem.tif`` and, unless constant Manning's is
-    selected, ``roughness.tif``. Without ``overwrite`` an existing complete result is kept.
+    Elevation rows come from the ingest sources, the footprints row from the footprint reference, and the
+    land cover and lookup rows from the two land-use fields when Manning's n is not constant. No BC series,
+    initial-condition raster or polygon layer is a row.
+    """
+    from hhemt.surface import footprints
+    from hhemt.surface.ingest import _manifest_files, fill_from_descriptor
+
+    rows: list[SurfaceInput] = []
+    for declared in stanza.sources:
+        entry = fill_from_descriptor(declared)
+        paths = [entry.path] if entry.path is not None else [path for path, _ in _manifest_files(entry, cfg_system)]
+        rows.extend(_entry_inputs(entry, paths, "elevation"))
+    if stanza.footprints is not None:
+        rows.extend(footprints.footprint_inputs(stanza.footprints, cfg_system))
+    if not cfg_system.toggle_use_constant_mannings:
+        # An unset land-use path is no row: the config's own required-input checks and the roughness stage refuse
+        # it, and the data-year check has no file whose year it could judge.
+        # The data-year fields are read by name, which the setup-read census of the sensitivity builder matches.
+        for name, path, role, year in (
+            ("landuse", cfg_system.landuse_raster, "land_cover", getattr(cfg_system, "landuse_raster_data_year", None)),
+            (
+                "lookup",
+                cfg_system.landuse_lookup_file,
+                "lookup",
+                getattr(cfg_system, "landuse_lookup_data_year", None),
+            ),
+        ):
+            if path is not None:
+                rows.append(input_record(name, path, role, data_year=year))
+    return rows
+
+
+def _identities(rows: Iterable[SurfaceInput]) -> set[tuple[str, Path, str]]:
+    """The (name, path, sha256) identity of each year-tracked row: what makes a cached product an input's."""
+    return {(row.name, row.path, row.sha256) for row in rows if row.role in YEAR_TRACKED_ROLES}
+
+
+def prepare_surface_from(stanza: Any, cfg_system: Any, products: SurfaceProducts, *, overwrite: bool) -> SurfaceRecord:
+    """Build and record the prepared surface, or reuse its complete cached products.
+
+    The supplied stanza can differ from the system's configured stanza. Storage filling
+    publishes a separate DEM after the unfilled terrain has been written.
     """
     from hhemt.surface import aggregate, footprints, outside_watershed, roughness
     from hhemt.surface.ingest import load_source
@@ -129,19 +173,30 @@ def prepare_surface_from(stanza: Any, cfg_system: Any, products: SurfaceProducts
 
     needs_roughness = not cfg_system.toggle_use_constant_mannings
     needs_footprints = stanza.footprints is not None
+    storage_config = stanza.storage
+    rows = year_inputs(stanza, cfg_system)
+    years = check_data_years(rows, stanza)
     complete = (
         products.record.exists()
         and products.dem.exists()
         and (products.roughness.exists() or not needs_roughness)
         and (products.footprint_fraction.exists() or not needs_footprints)
+        and (storage_config is None or products.dem_storage_filled.exists())
     )
     if complete and not overwrite:
-        return SurfaceRecord.read(products.record)
+        record = SurfaceRecord.read(products.record)
+        if (storage_config is None or any(stage.stage == "storage_fill" for stage in record.stages)) and (
+            _identities(row for stage in record.stages for row in stage.inputs) == _identities(rows)
+        ):
+            if record.data_years != years:
+                record.data_years = years
+                record.write(products.record)
+            return record
     # EXEMPT-DU: system-dir
     products.record.unlink(missing_ok=True)
 
     loaded = [load_source(entry, cfg_system) for entry in stanza.sources]
-    ingest_inputs = [item for source in loaded for item in _file_inputs(source, "elevation")]
+    ingest_inputs = [row for row in rows if row.role == "elevation"]
     record_stage(
         products,
         "ingest",
@@ -170,6 +225,12 @@ def prepare_surface_from(stanza: Any, cfg_system: Any, products: SurfaceProducts
         ],
         outputs={"dem": products.dem},
     )
+    if storage_config is not None:
+        from hhemt.surface.storage import fill_dem
+
+        fill_dem(
+            terrain, products, storage_config, cfg_system.SWMM_model, horizontal_epsg=cfg_system.crs.horizontal_epsg
+        )
     if needs_footprints:
         footprints.build(stanza, cfg_system, products)
     manning = roughness.build(cfg_system, merged, products)
@@ -178,24 +239,14 @@ def prepare_surface_from(stanza: Any, cfg_system: Any, products: SurfaceProducts
         record_stage(
             products,
             "roughness",
-            inputs=[
-                input_record(
-                    "landuse",
-                    cfg_system.landuse_raster,
-                    "land_cover",
-                    data_year=getattr(cfg_system, "landuse_raster_data_year", None),
-                ),
-                input_record(
-                    "lookup",
-                    cfg_system.landuse_lookup_file,
-                    "lookup",
-                    data_year=getattr(cfg_system, "landuse_lookup_data_year", None),
-                ),
-            ],
+            inputs=[row for row in rows if row.role in {"land_cover", "lookup"}],
             operations=[{"op": "lookup_then_average", "params": {}}],
             outputs={"roughness": products.roughness},
         )
-    return SurfaceRecord.read(products.record)
+    record = SurfaceRecord.read(products.record)
+    record.data_years = years
+    record.write(products.record)
+    return record
 
 
 def prepare_surface(system: Any, overwrite: bool = False) -> SurfaceRecord:

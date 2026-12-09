@@ -273,6 +273,25 @@ _TMPL_WORKFLOW_PERFORMANCE = RuleSpecTemplate(
     resources_yaml="mem_mb=1000, time_min=5",
     log_path_template="_logs/plots/workflow_performance.log",
 )
+# dem_processing (DR-11): how the modeling surface was built, drawn from the copy of the surface provenance
+# record the analysis bound to itself. Unconditional table renderer (emits .html under both static backends).
+# Facts mirror the source-side builder (workflow.py _build_plot_rule_block_dem_processing); the `category` here
+# is cross-checked against that builder's report(category=) by tests/test_reporting_set_cosourcing.py. An
+# analysis with no bound copy renders the absent banner, so the page is always producible.
+_TMPL_DEM_PROCESSING = RuleSpecTemplate(
+    rule_name="plot_dem_processing",
+    renderer_module="dem_processing",
+    output_path_template="plots/dem_processing__OUTPUT_EXT__",
+    report_kwargs={
+        "caption": "report/captions/dem_processing.rst",
+        "category": "System Information",
+        "subcategory": "DEM Processing",
+        "labels": '{"figure": "DEM processing"}',
+    },
+    wildcards=(),
+    resources_yaml="mem_mb=1000, time_min=5",
+    log_path_template="_logs/plots/dem_processing.log",
+)
 # Cross-experiment templates, used only by the "combined" set below. INERT on the
 # analysis-side generators: workflow.py has no builder for them and the single-bundle
 # regeneration Snakefile never selects the combined set. Two readers, both on the
@@ -519,6 +538,7 @@ _STANDARD_SELECTION: tuple[RendererSelection, ...] = (
     RendererSelection("disk_utilization", rule_spec_template=(_TMPL_DISK_UTILIZATION,)),
     RendererSelection("metadata", rule_spec_template=(_TMPL_METADATA,)),
     RendererSelection("workflow_performance", rule_spec_template=(_TMPL_WORKFLOW_PERFORMANCE,)),
+    RendererSelection("dem_processing", rule_spec_template=(_TMPL_DEM_PROCESSING,)),
 )
 
 # The SWEEP set: the seven unconditional renderers the master and reprocess-master
@@ -536,6 +556,7 @@ _SWEEP_SELECTION: tuple[RendererSelection, ...] = (
     RendererSelection("disk_utilization", rule_spec_template=(_TMPL_DISK_UTILIZATION,)),
     RendererSelection("metadata", rule_spec_template=(_TMPL_METADATA,)),
     RendererSelection("workflow_performance", rule_spec_template=(_TMPL_WORKFLOW_PERFORMANCE,)),
+    RendererSelection("dem_processing", rule_spec_template=(_TMPL_DEM_PROCESSING,)),
     RendererSelection(
         "per_sim_per_member",
         predicate_key="has_member_event_pairs",
@@ -900,6 +921,38 @@ def renderer_active(builder_key: str, disabled: list[str] | None) -> bool:
     ``validate_active_reporting_set`` is where such a key raises ConfigurationError.
     """
     return builder_key not in (disabled or ())
+
+
+# The seven pages every sensitivity master enumerates in ``rule all`` and in its ``render_report`` inputs, whichever
+# reporting set is active: the master generators (``workflow.py``) and the run-entry preflight
+# (``config/report.py::validate_active_reporting_set``) both read this one definition, so a page cannot be
+# enumerated by the master without being required of the set. Order is the emitted order.
+_MASTER_COMMON_PAGES: tuple[tuple[str, RuleSpecTemplate], ...] = (
+    ("system_overview", _TMPL_SYSTEM_OVERVIEW),
+    ("per_analysis_summary", _TMPL_PER_ANALYSIS_SUMMARY),
+    ("scenario_status_appendix", _TMPL_SCENARIO_STATUS_APPENDIX),
+    ("errors_and_warnings", _TMPL_ERRORS_AND_WARNINGS),
+    ("disk_utilization", _TMPL_DISK_UTILIZATION),
+    ("metadata", _TMPL_METADATA),
+    ("workflow_performance", _TMPL_WORKFLOW_PERFORMANCE),
+)
+
+
+def master_required_builder_keys() -> tuple[str, ...]:
+    """The renderer keys a sensitivity master enumerates whatever reporting set is active, in emitted order."""
+    return tuple(key for key, _ in _MASTER_COMMON_PAGES)
+
+
+def master_common_page_targets(ext: dict[str, str], disabled: list[str] | None) -> list[str]:
+    """The ``rule all`` inputs of the sensitivity master's common pages, skipping any disabled key.
+
+    Each target is the page template's output path with ``__OUTPUT_EXT__`` replaced by ``ext[builder_key]``.
+    """
+    return [
+        template.output_path_template.replace("__OUTPUT_EXT__", ext[key])
+        for key, template in _MASTER_COMMON_PAGES
+        if renderer_active(key, disabled)
+    ]
 
 
 def set_carries(reporting_set: ReportingSet, builder_key: str) -> bool:

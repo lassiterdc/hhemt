@@ -37,6 +37,7 @@ REGEN_RULE_SET = {
     # [Q160](7): the run-timeline + SLURM-efficiency page extracted out of metadata.
     # Auto-carried into the bundle via _TMPL_WORKFLOW_PERFORMANCE, zero generator edits.
     "plot_workflow_performance",
+    "plot_dem_processing",  # DR-11: auto-carried into the bundle via _TMPL_DEM_PROCESSING, zero generator edits
     "plot_sensitivity_benchmarking",
     "plot_per_sim_per_member_peak_flood_depth",
     "plot_per_sim_per_member_conduit_flow",

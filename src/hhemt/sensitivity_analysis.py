@@ -34,6 +34,7 @@ from hhemt.config.hpc_system import resolve_additional_modules, resolve_gpu_targ
 from hhemt.config.report import REPORT_FORMAT_MARKER
 from hhemt.exceptions import ConfigurationError
 from hhemt.scenario import TRITONSWMM_scenario
+from hhemt.surface.locator import check_common_grid_id
 from hhemt.utils import current_datetime_string, open_store, zarr_store_has_index
 from hhemt.validation import assert_configs_visible_cross_node
 from hhemt.workflow import (
@@ -107,9 +108,8 @@ _SYSTEM_COMPILE_KEY_FIELDS: tuple[str, ...] = (
 # ``_SYSTEM_COMPILE_KEY_FIELDS``. A member whose row differs from its target's first row in one of these cannot be
 # honoured by giving the member its own system: the artefacts it would read are the target's. Preflight refuses that
 # divergence (``validation._validate_per_member_system_configs``).
-# Matcher for the membership: the ``cfg_system.<name>`` reads of ``src/hhemt/system.py`` (``grep -o
-# "cfg_system\.[A-Za-z_]*" src/hhemt/system.py``), less the compile-key fields above. Every other ``system_config``
-# field is read from the member's own ``cfg_system`` by scenario preparation and so reaches the member.
+# Membership follows the system and surface setup readers, less the compile-key fields above. Every other
+# ``system_config`` field reaches the member through its own ``cfg_system``.
 _SYSTEM_SETUP_SHARED_FIELDS: frozenset[str] = frozenset(
     {
         "crs",
@@ -134,6 +134,12 @@ _SYSTEM_SETUP_SHARED_FIELDS: frozenset[str] = frozenset(
         "SWMM_tag_key",
     }
 )
+_STORAGE_SETUP_SHARED_FIELDS = _SYSTEM_SETUP_SHARED_FIELDS | {"SWMM_model"}
+
+
+def _system_setup_shared_fields(*, has_storage: bool) -> frozenset[str]:
+    """Fields shared by one setup; only storage filling reads its SWMM model."""
+    return _STORAGE_SETUP_SHARED_FIELDS if has_storage else _SYSTEM_SETUP_SHARED_FIELDS
 
 
 def _system_compile_key(cfg) -> tuple:
@@ -300,6 +306,20 @@ def _member_move_state(analysis) -> str | None:
     """The member's recorded tree-move state (``pending``, ``done``) or None when no move was ever recorded."""
     field = getattr(getattr(analysis, "log", None), "member_tree_moved_to_master", None)
     return None if field is None else field.get()
+
+
+def _planned_members(master) -> dict:
+    """The active members the master consolidates: those with at least one head pair in the class table.
+
+    A member whose every pair is shared or skipped has no run rule and no process rule (ADR-18), so it has no
+    consolidated tree, no stamp and no entry in the master. One filtered set is used by every loop of
+    ``consolidate_sensitivity_datatree`` (fingerprints, owed moves, the ensure loop, provenance paths, the move and
+    the removal loops), so a headless member can neither mark the master stale nor be named by its provenance. An
+    active member with no table row at all raises by name. Removed members are not in ``master.members``; their
+    carried pairs are read where they are needed.
+    """
+    table = getattr(master, "class_table", None)
+    return dict(master.members) if table is None else table.head_bearing(master.members)
 
 
 def _member_clearing_on(analysis) -> bool:
@@ -530,7 +550,14 @@ def _member_tree_data_groups(tree_path, *, exclude=()) -> list[str]:
 
 
 def _copy_data_group(
-    src_store, src_group: str, dst_store, dst_group: str, compression_level: int, *, member_id: str
+    src_store,
+    src_group: str,
+    dst_store,
+    dst_group: str,
+    compression_level: int,
+    *,
+    member_id: str,
+    common_grid_id: str | None = None,
 ) -> None:
     """Copy one member data group into the master: by ``event_iloc`` slice when it has that dimension, else whole.
 
@@ -539,13 +566,26 @@ def _copy_data_group(
     ``deferred_consolidation(dst_store)``.
     """
     from hhemt.exceptions import ProcessingError
-    from hhemt.utils import append_zarr, deferred_consolidation, return_dic_zarr_encodings
+    from hhemt.processing_analysis import TRITONSWMM_analysis_post_processing as _post
+    from hhemt.utils import append_zarr, deferred_consolidation, return_dic_zarr_encodings, zarr_root_attrs
 
     src = xr.open_zarr(
         src_store, group=src_group, consolidated=zarr_store_has_index(src_store), chunks={}, decode_timedelta=True
     )
+    if common_grid_id is not None:
+        operation = "copy a member's consolidated surface group"
+        check_common_grid_id(src.attrs, common_grid_id, src_group, operation=operation)
+        check_common_grid_id(
+            zarr_root_attrs(Path(dst_store) / dst_group),
+            common_grid_id,
+            dst_group,
+            operation=operation,
+            allow_unstamped=True,
+        )
     if "event_iloc" in src.dims:
         _copy_series_group(src_store, src_group, dst_store, dst_group, compression_level, member_id=member_id)
+        if common_grid_id is not None:
+            _post._stamp_surface_group(dst_store, dst_group, common_grid_id)
         return
     whole = src.load().drop_encoding()
     with deferred_consolidation(dst_store):
@@ -2437,8 +2477,9 @@ class TRITONSWMM_sensitivity_analysis:
         # stamp) makes the primary stale, which is what carries a newly-added per-sub
         # node (e.g. the timeseries nodes) up through build_sensitivity_datatree's
         # subtree_with_keys graft. No separate primary-side toggle read is needed.
+        _planned = _planned_members(self)
         _subs_stale = False
-        for _member_id, _sub in self.members.items():
+        for _member_id, _sub in _planned.items():
             _sub._refresh_log()
             _cur = _sub.process._consolidation_inputs_fingerprint()
             _stamped = (
@@ -2472,7 +2513,7 @@ class TRITONSWMM_sensitivity_analysis:
             fname_out.exists()
             and zarr_root_attrs(fname_out).get("consolidation_version") == _post.CONSOLIDATION_VERSION
         )
-        _owes_move = any(_member_needs_move(_a) for _a in self.members.values())
+        _owes_move = any(_member_needs_move(_a) for _a in _planned.values())
         if (
             fname_out.exists()
             and _log_complete
@@ -2513,7 +2554,7 @@ class TRITONSWMM_sensitivity_analysis:
                 )
 
         # Ensure each member has its analysis_datatree.zarr built.
-        for member_id, analysis in self.members.items():
+        for member_id, analysis in _planned.items():
             sub_path = analysis.analysis_paths.analysis_datatree_zarr
             if sub_path is None:
                 continue
@@ -2557,7 +2598,7 @@ class TRITONSWMM_sensitivity_analysis:
         from hhemt.metadata import write_rocrate_sidecar
         from hhemt.provenance import emit_provenance
 
-        _sub_relpaths = [f"members/member_{member_id}/analysis_datatree.zarr" for member_id in self.members]
+        _sub_relpaths = [f"members/member_{member_id}/analysis_datatree.zarr" for member_id in _planned]
         # BOTH halves, from one pass, via the shared helper the regular-path caller also uses --
         # see `processing_analysis.emitted_vars_and_attrs` for the conflict policy. `emitted_attrs`
         # is what makes the crate's descriptors STORE-SOURCED rather than static-map-sourced; this
@@ -2642,7 +2683,7 @@ class TRITONSWMM_sensitivity_analysis:
         # Under the default switches a member whose tree the master now holds, and whose every scenario is removed, has
         # its whole directory removed, its records and config YAML moved to the master first (D24 (e)). Done here and
         # not inside `_move_member_trees`, which is a per-member tree move that stand-in harnesses borrow.
-        for member_id in list(self.members):
+        for member_id in list(_planned):
             self._remove_member_directory(member_id)
 
         if verbose:
@@ -2676,6 +2717,7 @@ class TRITONSWMM_sensitivity_analysis:
         member-tree-relative groups copied (also filled into ``copied`` when given, as each member completes, so the
         hook can read it).
         """
+        from hhemt.processing_analysis import is_surface_group
         from hhemt.utils import (
             CONSOLIDATION_STAMP_ATTRS,
             append_zarr,
@@ -2717,9 +2759,18 @@ class TRITONSWMM_sensitivity_analysis:
                 if source == "member_tree":
                     member_tree = Path(analysis.analysis_paths.analysis_datatree_zarr)
                     others = _member_tree_data_groups(member_tree, exclude=nodes)
+                    digest = (
+                        analysis.process._common_grid_id() if any(is_surface_group(rel) for rel in others) else None
+                    )
                     for rel in others:
                         _copy_data_group(
-                            member_tree, rel, store, f"{node_name}/{rel}", compression_level, member_id=member_id
+                            member_tree,
+                            rel,
+                            store,
+                            f"{node_name}/{rel}",
+                            compression_level,
+                            member_id=member_id,
+                            common_grid_id=digest if is_surface_group(rel) else None,
                         )
                     copied[member_id] = sorted([*nodes, *others])
                 _set_group_attrs(store, node_name, dict(tree[node_name].attrs))
@@ -2769,7 +2820,7 @@ class TRITONSWMM_sensitivity_analysis:
         verbose: bool = False,
     ) -> None:
         """Apply ``_move_member_tree`` to every member; a member already ``done`` is skipped."""
-        for member_id in self.members:
+        for member_id in _planned_members(self):
             self._move_member_tree(member_id, sources, copied, verbose=verbose)
 
     def _move_member_tree(self, member_id: str, sources: dict, copied: dict, *, verbose: bool = False) -> None:

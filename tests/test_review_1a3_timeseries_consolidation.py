@@ -33,6 +33,15 @@ class _Writer:
     _mode_of_group = _PP._mode_of_group
     _prepare_summary_group = staticmethod(_PP._prepare_summary_group)
     _write_summary_group = _PP._write_summary_group
+    _refuse_unknown_variables = _PP._refuse_unknown_variables
+    _check_surface_for_write = staticmethod(_PP._check_surface_for_write)
+
+    def __init__(self, digest: str):
+        self._digest = digest
+
+    def _common_grid_id(self) -> str:
+        """The grid identifier of the analysis whose tree the member copies, so the real surface check runs."""
+        return self._digest
 
     def _summary_records(self, mode):
         return {}
@@ -345,6 +354,7 @@ def test_the_sensitivity_master_copies_each_members_series_and_skips_a_member_wi
     for member in ("0", "1"):
         shutil.copytree(source, tmp_path / f"m{member}.zarr")
     store = tmp_path / "experiment_datatree.zarr"
+    digest = a.process._common_grid_id()
 
     def member(path):
         """A stand-in member: its tree path and the process it opens the tree through."""
@@ -354,7 +364,8 @@ def test_the_sensitivity_master_copies_each_members_series_and_skips_a_member_wi
             process=SimpleNamespace(
                 open_datatree=lambda: xr.open_datatree(path, engine="zarr", consolidated=True),
                 assert_summary_branch_layout=lambda tree, src: None,
-                _write_summary_group=_Writer()._write_summary_group,
+                _write_summary_group=_Writer(digest)._write_summary_group,
+                _common_grid_id=lambda: digest,
             ),
         )
 

@@ -122,6 +122,7 @@ _REPORT_STAGE = frozenset(
     {
         "all",
         "export_scenario_status",
+        "plot_dem_processing",
         "plot_disk_utilization",
         "plot_errors_and_warnings",
         "plot_metadata",

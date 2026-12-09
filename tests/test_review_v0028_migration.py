@@ -142,9 +142,19 @@ _SYSTEM_STORE = "SWMM_only_system_tseries.zarr"
 _TREE_ADDITIONS = ("/timeseries", "/timeseries_legacy_calendar")
 
 
+def _pre_surface_kind(path: str) -> str:
+    """The path as layout 28 spelled the group kind: ``surface`` arrived with layout 37."""
+    parts = path.split("/")
+    if len(parts) > 2 and parts[2] == "surface":
+        parts[2] = "triton"
+        return "/".join(parts)
+    return path
+
+
 def _flatten_to_layout_28(nodes: dict[str, xr.Dataset]) -> dict[str, xr.Dataset]:
     """The groups of a layout-31 tree as layout 28 held them: each ``{group}/summary`` dataset at ``{group}``, no
-    series branch, and no group a layout before 30 lacked."""
+    series branch, the group kind spelled as layout 28 spelled it, and no group a layout before 30 lacked."""
+    nodes = {_pre_surface_kind(path): ds for path, ds in nodes.items()}
     flat: dict[str, xr.Dataset] = {}
     for path, ds in nodes.items():
         if path.endswith(_TREE_ADDITIONS) or path.endswith("/system") or "/system/" in path:

@@ -77,7 +77,15 @@ def config(tmp_path, values=None, *, left=0, target=2, cols=2, rows=1, outside="
         nrows=rows,
         toggle_use_constant_mannings=True,
         surface_preparation=SurfacePreparation(
-            sources=[{"name": "dem", "path": tmp_path / "dem.tif", "horizontal_epsg": 3857, "vertical_epsg": 5703}],
+            sources=[
+                {
+                    "name": "dem",
+                    "path": tmp_path / "dem.tif",
+                    "horizontal_epsg": 3857,
+                    "vertical_epsg": 5703,
+                    "data_year": "2020/2020",
+                }
+            ],
             missing_values={
                 "inside_source": {"method": "refuse"},
                 "between_sources": {"method": "refuse"},
@@ -171,6 +179,7 @@ def configure_roughness(cfg, tmp_path, classes, overrides=None, unsupported=None
     cfg.toggle_use_constant_mannings = False
     cfg.landuse_raster = tmp_path / "landuse.tif"
     cfg.landuse_lookup_file = tmp_path / "lookup.csv"
+    cfg.landuse_raster_data_year = cfg.landuse_lookup_data_year = "2020/2020"
     cfg.landuse_lookup_class_id_colname = "class_id"
     cfg.landuse_lookup_mannings_colname = "n_value"
     cfg.landuse_class_mannings_overrides = overrides
@@ -432,8 +441,18 @@ def golden_cfg(tmp_path, variant, unsupported):
         landuse_class_mannings_overrides=None,
         landuse_raster=directory / "landuse.tif",
         landuse_lookup_file=directory / "lookup.csv",
+        landuse_raster_data_year="2020/2020",
+        landuse_lookup_data_year="2020/2020",
         surface_preparation=SurfacePreparation(
-            sources=[{"name": "dem", "path": directory / "dem.tif", "horizontal_epsg": 3857, "vertical_epsg": 5703}],
+            sources=[
+                {
+                    "name": "dem",
+                    "path": directory / "dem.tif",
+                    "horizontal_epsg": 3857,
+                    "vertical_epsg": 5703,
+                    "data_year": "2020/2020",
+                }
+            ],
             missing_values={
                 "inside_source": {"method": "refuse"},
                 "between_sources": {"method": "refuse"},

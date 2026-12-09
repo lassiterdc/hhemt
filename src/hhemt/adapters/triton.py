@@ -243,6 +243,8 @@ class TritonAdapter:
             realizes_masked_cells=False,
             footprint_treatments=_triton_family.FOOTPRINT_TREATMENTS,
             prebuilt_contents=_triton_family.PREBUILT_CONTENTS,
+            # TRITON reads an initial water depth through its h_infile cfg key (DR-5).
+            reads_initial_water_surface=True,
             launch_capabilities=base.LaunchCapabilities(
                 frozenset(
                     {
@@ -256,7 +258,7 @@ class TritonAdapter:
             accepted_scenario_inputs=frozenset({base.ScenarioInput.SURFACE_PRODUCTS}),
             # It runs no SWMM model, so it translates no SWMM section.
             translated_swmm_sections={},
-            consolidated_groups={"peak_flood_depth": "/triton_only/triton/summary"},
+            consolidated_groups={"peak_flood_depth": "/triton_only/surface/summary"},
             output_dir="out_triton",
             hotstart_cfg_dir="cfg",
             in_sif_executable="triton_only.exe",

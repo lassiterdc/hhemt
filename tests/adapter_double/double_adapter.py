@@ -63,6 +63,10 @@ class DoubleScenario:
     #: A prebuilt model directory (DR-15): ``build_inputs`` copies its files into ``prebuilt_dir`` instead of
     #: building the products the double declares as prebuilt.
     prebuilt: Path | None = None
+    #: The effective DEM file this scenario's run reads (DR-9). When set with ``analysis_dir``, ``build_inputs``
+    #: names and hashes it in ``{analysis_dir}/adapter_inputs/{key}/terrain.json``, as every adapter does.
+    terrain: Path | None = None
+    analysis_dir: Path | None = None
 
     @property
     def inputs_file(self) -> Path:
@@ -166,6 +170,10 @@ class DoubleAdapter:
         scenario.inputs_file.write_text(json.dumps({"inflow": INFLOW, "cells": CELLS}) + "\n")
         if scenario.prebuilt is not None:
             shutil.copytree(scenario.prebuilt, scenario.prebuilt_dir, dirs_exist_ok=True)
+        if scenario.terrain is not None:
+            from hhemt.comparison import write_terrain_record
+
+            write_terrain_record(scenario.analysis_dir, self.declare().key, scenario.terrain)
 
     def compose_launch(
         self,

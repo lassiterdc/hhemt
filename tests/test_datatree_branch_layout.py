@@ -24,20 +24,6 @@ SRC = Path(__file__).resolve().parents[1] / "src" / "hhemt"
 NODE_TS = "tritonswmm/swmm_node/timeseries"
 LINK_TS = "tritonswmm/swmm_link/timeseries"
 
-_PP = __import__("hhemt.processing_analysis", fromlist=["x"]).TRITONSWMM_analysis_post_processing
-
-
-class _Writer:
-    """The member's own group writer, borrowed from the real post-processing, for a member that reports no clearing."""
-
-    _MODE_TO_TREE_PATH = _PP._MODE_TO_TREE_PATH
-    _mode_of_group = _PP._mode_of_group
-    _prepare_summary_group = staticmethod(_PP._prepare_summary_group)
-    _write_summary_group = _PP._write_summary_group
-
-    def _summary_records(self, mode):
-        return {}
-
 
 def _ready(golden_extractor, *, clear: bool = False):
     """Golden analysis with series consolidation on and a coupling list beside every scenario."""
@@ -421,7 +407,8 @@ def test_the_system_tree_carries_summaries_only(consolidated, tmp_path):
     assert any(g.endswith("/summary") for g in groups)
 
 
-def _member(tree_path: Path | None, layout_ok: bool = True):
+def _member(tree_path: Path):
+    """A read-only sensitivity member backed by an on-disk tree."""
     from hhemt.processing_analysis import TRITONSWMM_analysis_post_processing as pp
 
     return SimpleNamespace(
@@ -430,7 +417,6 @@ def _member(tree_path: Path | None, layout_ok: bool = True):
         process=SimpleNamespace(
             open_datatree=lambda: xr.open_datatree(tree_path, engine="zarr", consolidated=True),
             assert_summary_branch_layout=pp.assert_summary_branch_layout,
-            _write_summary_group=_Writer()._write_summary_group,
         ),
     )
 
@@ -461,8 +447,7 @@ def test_the_sensitivity_master_holds_member_summaries_and_series_in_one_store(c
     from hhemt.processing_analysis import ProcessingError
     from hhemt.sensitivity_analysis import TRITONSWMM_sensitivity_analysis as sens
 
-    member_tree = _tree_path(consolidated)
-    master = _master({"0": _member(member_tree), "1": _member(member_tree)})
+    master = _master({"0": consolidated, "1": consolidated})
     tree = sens.build_sensitivity_datatree(master)
     paths = {p.lstrip("/") for p, n in tree.subtree_with_keys if n.has_data}
     assert any(p == "member_0/tritonswmm/swmm_node/summary" for p in paths)

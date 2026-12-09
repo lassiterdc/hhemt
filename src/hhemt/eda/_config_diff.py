@@ -436,12 +436,12 @@ def _load_subs_from_tree(dt: xr.DataTree, root: Path, *, event_iloc: int) -> dic
             continue
         node = dt[g]
         # Model-aware node resolution: coupled primaries store max_flood_depth under
-        # tritonswmm/triton/summary; a pure-TRITON primary stores it under triton_only/triton/summary
+        # tritonswmm/surface/summary; a pure-TRITON primary stores it under triton_only/surface/summary
         # (processing_analysis.py NODE_PATHS). The SWMM link (flow) tier is coupled-only —
         # absent for pure-TRITON, so it loads as None and the flow panel/columns are dropped
         # downstream (F10: rest of the figure + tables still render).
         tri = None
-        for _tri_path in (g + "/tritonswmm/triton/summary", g + "/triton_only/triton/summary"):
+        for _tri_path in (g + "/tritonswmm/surface/summary", g + "/triton_only/surface/summary"):
             try:
                 tri = dt[_tri_path]
                 break

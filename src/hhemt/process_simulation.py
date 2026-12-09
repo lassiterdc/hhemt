@@ -3018,7 +3018,7 @@ class TRITONSWMM_sim_post_processing:
                     timeseries_path,
                     "the scenario's gridded TRITON series store was deleted after consolidation "
                     "(toggle_clear_scenario_timeseries_after_consolidation); the series is in the "
-                    f"`{family}/triton/timeseries` branch of analysis_datatree.zarr and a summary cannot be "
+                    f"`{family}/surface/timeseries` branch of analysis_datatree.zarr and a summary cannot be "
                     "rebuilt from it here",
                 )
         if timeseries_path is None or not timeseries_path.exists():

@@ -214,8 +214,19 @@ class Descriptor:
     #: a subset of ``PREBUILT_CONTENT_KINDS``. An analysis may name a ``prebuilt_model_directories`` entry only for
     #: an adapter whose set is non-empty.
     prebuilt_contents: frozenset[str] = frozenset()
+    #: DR-5/DR-6: whether the solver reads an initial water surface. Preflight refuses an analysis whose
+    #: ``initial_condition`` stanza is set and which lists an adapter that declares False.
+    reads_initial_water_surface: bool = False
+    #: DR-8: the variable names this adapter consolidates beyond hhemt's CF tables, each mapped to its attribute
+    #: entry in the shape of a ``cf_conventions`` table entry. The extension is private to this adapter: the
+    #: consolidation gate reads it only for a group this adapter owns.
+    vocabulary_extension: Mapping[str, Mapping[str, str | None]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        if not isinstance(self.reads_initial_water_surface, bool):
+            raise ValueError(
+                f"Descriptor.reads_initial_water_surface must be a bool; got {self.reads_initial_water_surface!r}"
+            )
         _require_non_empty("Descriptor.key", self.key)
         _require_non_empty("Descriptor.label", self.label)
         if self.license_declaration is not None and not isinstance(self.license_declaration, LicenseDeclaration):
@@ -238,6 +249,18 @@ class Descriptor:
                 f"Descriptor.prebuilt_contents carries unknown product(s) {sorted(unknown_contents)}; "
                 f"expected a subset of {sorted(PREBUILT_CONTENT_KINDS)}"
             )
+        if not isinstance(self.vocabulary_extension, Mapping):
+            raise ValueError(f"Descriptor.vocabulary_extension must be a mapping; got {self.vocabulary_extension!r}")
+        for variable, attributes in self.vocabulary_extension.items():
+            _require_non_empty("Descriptor.vocabulary_extension variable name", variable)
+            if not isinstance(attributes, Mapping) or not all(
+                isinstance(attr, str) and (value is None or isinstance(value, str))
+                for attr, value in attributes.items()
+            ):
+                raise ValueError(
+                    f"Descriptor.vocabulary_extension[{variable!r}] must map attribute names to strings or None; "
+                    f"got {attributes!r}"
+                )
         performance = (self.performance_summary_path, self.performance_summary_reader, self.performance_summary_mode)
         if any(value is not None for value in performance):
             for name, value in zip(("path", "reader", "mode"), performance, strict=True):

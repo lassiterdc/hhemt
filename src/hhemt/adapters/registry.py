@@ -67,6 +67,11 @@ ADAPTER_MODULES: dict[str, str] = {
     "tritonloose": "hhemt.adapters.tritonloose",
 }
 
+#: The adapters an analysis that states no ``adapter_keys`` runs (DR-7), in registration order. Pinned to the three
+#: keys registered before ``tritonloose`` and NOT derived from ``ADAPTER_MODULES``. Standing rule SR-1: a newly
+#: registered adapter key never enters this default; a run of it is opt-in through an explicit ``adapter_keys`` list.
+DEFAULT_ADAPTER_KEYS: tuple[str, ...] = ("triton", "tritonswmm", "swmm")
+
 #: The colon-separated module list the registry imports at first use (ADR-2, DR-3), so a
 #: generated rule's runner child reaches a test double under ``tests/``.
 TEST_ADAPTER_MODULES_ENV = "HHEMT_TEST_ADAPTER_MODULES"
@@ -132,6 +137,8 @@ _LOCK = threading.Lock()
 _ADAPTERS: dict[str, SolverAdapter] = {}
 _DESCRIPTORS: dict[str, Descriptor] = {}
 _REGISTRATION_ORDER: list[str] = []
+#: Tree family -> the key that registered it, filled by ``register`` so that one family has one owner.
+_FAMILY_TO_KEY: dict[str, str] = {}
 _IMPORTED_MODULES: set[str] = set()
 _COMPILED_PATTERNS: dict[str, re.Pattern[str]] = {}
 
@@ -180,7 +187,7 @@ def register(adapter: SolverAdapter) -> str:
             f"{type(adapter).__name__}.declare() returned {type(declared).__name__}, not a Descriptor"
         )
     key = validate_key(declared.key)
-    resolve_tree_family(key, declared.tree_family)
+    family = resolve_tree_family(key, declared.tree_family)
 
     with _LOCK:
         existing = _ADAPTERS.get(key)
@@ -190,11 +197,32 @@ def register(adapter: SolverAdapter) -> str:
                 f"{type(existing).__module__}.{type(existing).__qualname__}; "
                 f"refused {type(adapter).__module__}.{type(adapter).__qualname__}"
             )
+        holder = _FAMILY_TO_KEY.get(family)
+        if holder is not None and holder != key and holder in _ADAPTERS:
+            raise AdapterRegistrationError(
+                f"adapter key {key!r} declares tree family {family!r}, which adapter key {holder!r} already holds; "
+                "a consolidated-tree family belongs to one adapter, so it names the owner of its groups"
+            )
         _ADAPTERS[key] = adapter
         _DESCRIPTORS[key] = declared
+        _FAMILY_TO_KEY[family] = key
         if key not in _REGISTRATION_ORDER:
             _REGISTRATION_ORDER.append(key)
     return key
+
+
+def owner_of_group(group: str) -> SolverAdapter | None:
+    """The one registered adapter whose tree family names ``group``'s tree, or ``None`` for a toolkit-owned group.
+
+    The family is a group's first path segment; a group under a sensitivity master's ``{analysis_id}/`` prefix
+    is read from the first segment that names a registered family, so the member copy keeps its adapter.
+    """
+    keys()
+    for segment in group.strip("/").split("/"):
+        key = _FAMILY_TO_KEY.get(segment)
+        if key is not None and key in _ADAPTERS and resolve_tree_family(key, _DESCRIPTORS[key].tree_family) == segment:
+            return _ADAPTERS[key]
+    return None
 
 
 def _import_test_adapter_modules() -> None:

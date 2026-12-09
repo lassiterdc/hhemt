@@ -19,16 +19,36 @@ class SurfaceModel(BaseModel):
 
 
 class InputReference(SurfaceModel):
-    """A local file or a retrieval descriptor, never both."""
+    """A local file or a retrieval descriptor, never both.
+
+    ``license`` is the license of a user-supplied file: an SPDX identifier, or the explicit value ``unknown``. Left
+    unset it is shown as ``unknown`` in the report's licensing subsection and listed as a finding by bundle and
+    publish. A descriptor-backed layer takes the license its descriptor records, so it carries none of its own.
+    """
 
     path: Path | None = None
     descriptor: str | None = Field(default=None, min_length=1)
     data_year: str | None = None
+    license: str | None = Field(
+        default=None,
+        min_length=1,
+        description=(
+            "License of a user-supplied file: an SPDX identifier, or `unknown`. Unset is reported as `unknown` "
+            "and listed as a finding when the analysis is bundled or published. Refused beside `descriptor`, "
+            "whose own record states the license."
+        ),
+    )
 
     @model_validator(mode="after")
     def _one_location(self) -> InputReference:
         if (self.path is None) == (self.descriptor is None):
             raise ValueError("Specify exactly one of path and descriptor")
+        return self
+
+    @model_validator(mode="after")
+    def _license_beside_path(self) -> InputReference:
+        if self.descriptor is not None and self.license is not None:
+            raise ValueError("license is refused beside descriptor: the descriptor records its own license")
         return self
 
 
@@ -122,17 +142,27 @@ class OutsideWatershed(SurfaceModel):
         return self
 
 
+class StorageDispositions(SurfaceModel):
+    """Storage-fill polygons and the SWMM storage nodes deliberately left unfilled."""
+
+    fill_layer: Path
+    node_attribute: str = Field(min_length=1)
+    fill_elevation_attribute: str = Field(min_length=1, description="Per-record fill elevation in meters.")
+    bypass: list[str] = Field(default_factory=list)
+
+
 class SurfacePreparation(SurfaceModel):
     """System-tier inputs and explicit treatment of all three missing causes.
 
     The system-level validator owns fetch_buffer_m's anchor-dependent presence
-    rule. Data-year interval validation belongs to surface provenance/reporting.
+    rule. The data-year check (``surface.years``) reads the year-tracked rows and ``acknowledged_data_year_intervals``.
     """
 
     sources: list[SurfaceSource] = Field(min_length=1)
     missing_values: MissingValues
     outside_watershed: OutsideWatershed
     footprints: InputReference | None = None
+    storage: StorageDispositions | None = None
     roughness_unsupported: RoughnessUnsupportedPolicy | None = Field(
         default=None,
         discriminator="method",
@@ -142,6 +172,15 @@ class SurfacePreparation(SurfaceModel):
         ),
     )
     fetch_buffer_m: float | None = Field(default=None, ge=0)
+    acknowledged_data_year_intervals: list[str] = Field(
+        default_factory=list,
+        description=(
+            "The exact set of distinct calendar-year intervals (`YYYY/YYYY`) spanned by the year-tracked inputs "
+            "whose data year is known, when that set has more than one member. Surface preparation and "
+            "preflight refuse a mixed set unless this list names it exactly, and refuse a list naming a "
+            "different set."
+        ),
+    )
 
     @model_validator(mode="after")
     def _unique_names(self) -> SurfacePreparation:
@@ -149,6 +188,17 @@ class SurfacePreparation(SurfaceModel):
         if len(names) != len(set(names)):
             raise ValueError("Surface source names must be unique")
         return self
+
+    def input_layers(self) -> list[tuple[str, InputReference]]:
+        """Every configured input layer as ``(label, reference)``: each source by its name, then ``footprints``.
+
+        The one enumeration the licensing subsection of the metadata report and the bundle's unset-license findings
+        both read, so the two cannot disagree about which layers a surface stanza holds.
+        """
+        layers: list[tuple[str, InputReference]] = [(source.name, source) for source in self.sources]
+        if self.footprints is not None:
+            layers.append(("footprints", self.footprints))
+        return layers
 
 
 class _FootprintTreatmentBase(SurfaceModel):

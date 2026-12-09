@@ -42,7 +42,7 @@ def _build_fake_sub_tree() -> xr.DataTree:
     return xr.DataTree.from_dict(
         {
             "/": xr.Dataset(attrs={"analysis_id": "sub"}),
-            "tritonswmm/triton/summary": _leaf_ds(),
+            "tritonswmm/surface/summary": _leaf_ds(),
         }
     )
 
@@ -88,7 +88,7 @@ def test_build_sensitivity_datatree_structure(tmp_path):
     assert "parameters" in tree
     assert "member_0" in tree
     assert "member_1" in tree
-    assert tree["member_0/tritonswmm/triton/summary"].dataset["max_flood_depth"].shape == (1, 2, 2)
+    assert tree["member_0/tritonswmm/surface/summary"].dataset["max_flood_depth"].shape == (1, 2, 2)
     assert tree["member_0"].attrs["run_mode"] == "gpu"
     assert tree["member_1"].attrs["n_mpi_procs"] == 2
     df = tree["parameters"].dataset.to_dataframe()

@@ -41,10 +41,10 @@ def _oracle(store: Path):
     members = tuple(sorted(g for g in groups if g.count("/") == 1 and g.startswith("/member_")))
     tier = None
     for g in members:
-        if f"{g}/tritonswmm/triton" in groups:
+        if f"{g}/tritonswmm/surface" in groups:
             tier = "tritonswmm"
             break
-        if f"{g}/triton_only/triton" in groups:
+        if f"{g}/triton_only/surface" in groups:
             tier = "triton_only"
             break
     return dict(dt.attrs), members, tier
@@ -61,8 +61,8 @@ def _same_as_full_open(store: Path) -> None:
 def test_tier_leaf_that_is_an_array_not_a_group_is_not_a_tier(tmp_path):
     """Property: a tier path counts only when it is a GROUP, as it does in ``dt.groups``.
 
-    Input class: ``member_a/tritonswmm/triton`` written as an ARRAY inside a group, with a later member
-    carrying a real ``triton_only/triton`` group. A file-existence check counts the array's ``zarr.json``
+    Input class: ``member_a/tritonswmm/surface`` written as an ARRAY inside a group, with a later member
+    carrying a real ``triton_only/surface`` group. A file-existence check counts the array's ``zarr.json``
     as a coupled tier and answers ``tritonswmm``; the full open answers ``triton_only``. Approved-shape
     row: section 5.1 row 2b.3, "inspecting every member" and the same answers as the full open.
     Why required: the model label printed in the combined report would flip to TRITON-SWMM. The change
@@ -72,8 +72,8 @@ def test_tier_leaf_that_is_an_array_not_a_group_is_not_a_tier(tmp_path):
     store = _write(
         tmp_path / "t.zarr",
         {
-            "/member_a/tritonswmm": xr.Dataset({"triton": (("y",), np.arange(3.0))}),
-            "/member_b/triton_only/triton": _ds(),
+            "/member_a/tritonswmm": xr.Dataset({"surface": (("y",), np.arange(3.0))}),
+            "/member_b/triton_only/surface": _ds(),
         },
     )
     assert _oracle(store)[2] == "triton_only"
@@ -81,7 +81,7 @@ def test_tier_leaf_that_is_an_array_not_a_group_is_not_a_tier(tmp_path):
 
 
 def test_implicit_tier_parent_without_its_own_document_is_not_a_tier(tmp_path):
-    """Property: ``tritonswmm/triton`` counts only when its parent group is itself a stored group.
+    """Property: ``tritonswmm/surface`` counts only when its parent group is itself a stored group.
 
     Input class: a store whose ``tritonswmm`` directory has lost its ``zarr.json`` (an interrupted or
     partially copied tree) while ``triton/zarr.json`` remains. The full open does not see the subtree; a
@@ -90,7 +90,7 @@ def test_implicit_tier_parent_without_its_own_document_is_not_a_tier(tmp_path):
     claim a tier the open cannot read. Killed by checking only the leaf file. Second correct
     implementation: walking each level's ``zarr.json``.
     """
-    store = _write(tmp_path / "t.zarr", {"/member_a/tritonswmm/triton": _ds(), "/member_b/triton_only/triton": _ds()})
+    store = _write(tmp_path / "t.zarr", {"/member_a/tritonswmm/surface": _ds(), "/member_b/triton_only/surface": _ds()})
     (store / "member_a" / "tritonswmm" / "zarr.json").unlink()
     assert _oracle(store)[2] == "triton_only"
     _same_as_full_open(store)
@@ -108,8 +108,8 @@ def test_member_directory_without_a_document_is_not_a_member(tmp_path):
     store = _write(
         tmp_path / "t.zarr",
         {
-            "/member_a/tritonswmm/triton": _ds(),
-            "/member_b/triton_only/triton": _ds(),
+            "/member_a/tritonswmm/surface": _ds(),
+            "/member_b/triton_only/surface": _ds(),
             "/members_y/q": _ds(),
             "/other/q": _ds(),
         },
@@ -133,7 +133,9 @@ def test_root_attributes_match_a_full_open_for_nested_non_ascii_and_consolidated
     correct implementation: ``zarr.open_group(store).attrs``.
     """
     attrs = {"triton_producing_sha": "éabc", "nested": {"a": [1, 2, {"b": None}]}, "n": 3, "f": 0.5, "t": True}
-    store = _write(tmp_path / "t.zarr", {"/member_a/triton_only/triton": _ds()}, attrs=attrs, consolidated=consolidated)
+    store = _write(
+        tmp_path / "t.zarr", {"/member_a/triton_only/surface": _ds()}, attrs=attrs, consolidated=consolidated
+    )
     _same_as_full_open(store)
 
 
@@ -146,8 +148,8 @@ def test_member_order_is_code_point_order_not_directory_listing_order(tmp_path):
     naturally sorted listing. Second correct implementation: sorting the names read from zarr's own
     member listing.
     """
-    nodes = {f"/member_{i}/triton_only/triton": _ds() for i in (2, 10, 1, 20)}
-    nodes["/member_10/tritonswmm/triton"] = _ds()
+    nodes = {f"/member_{i}/triton_only/surface": _ds() for i in (2, 10, 1, 20)}
+    nodes["/member_10/tritonswmm/surface"] = _ds()
     store = _write(tmp_path / "t.zarr", nodes)
     assert _oracle(store)[1] == ("/member_1", "/member_10", "/member_2", "/member_20")
     _same_as_full_open(store)
@@ -162,7 +164,7 @@ def test_zarr_format_2_root_and_missing_store_follow_the_full_open(tmp_path):
     a fallback that returns an empty summary. Second correct implementation: reading ``.zgroup`` and
     ``.zattrs`` directly.
     """
-    nodes = {"/member_a/tritonswmm/triton": _ds()}
+    nodes = {"/member_a/tritonswmm/surface": _ds()}
     dt = xr.DataTree.from_dict({**nodes, "/": xr.Dataset(attrs={"k": "v2"})})
     store = tmp_path / "v2.zarr"
     dt.to_zarr(store, mode="w", consolidated=False, zarr_format=2)

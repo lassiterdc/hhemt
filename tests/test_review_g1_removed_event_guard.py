@@ -16,6 +16,7 @@ Nothing here compiles or runs a solver, so it runs on the laptop.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -37,16 +38,23 @@ def swmm_only_master(golden_extractor, monkeypatch):
     from tests.fixtures.golden_trees import construct_golden_analysis
 
     system_dir = golden_extractor("sensitivity")
-    # The arm is the analysis's adapter list (layout 35): the extracted golden already carries the
-    # line, so the SWMM-only master is made by restating it, not by editing the retired switches.
+    # The arm is the analysis's adapter list (layout 35): the extracted golden already carries it, as a block list
+    # of dash lines, so the SWMM-only master is made by replacing that whole block with the flow list.
     analysis_cfg = system_dir / "analysis_config.yaml"
-    lines = analysis_cfg.read_text().splitlines(keepends=True)
-    assert any(line.startswith("adapter_keys:") for line in lines), "the golden carries the list"
-    analysis_cfg.write_text(
-        "".join("adapter_keys: [swmm]\n" if line.startswith("adapter_keys:") else line for line in lines)
+    text, replaced = re.subn(
+        r"^adapter_keys:[^\n]*\n(?:- [^\n]*\n)*",
+        "adapter_keys: [swmm]\n",
+        analysis_cfg.read_text(),
+        flags=re.MULTILINE,
     )
+    assert replaced == 1, "the adapter list is one top-level block"
+    analysis_cfg.write_text(text)
     monkeypatch.setattr(sb, "_find_perf_node", lambda tree, member_id, adapter_key: None)
-    return construct_golden_analysis(system_dir), sb
+    master = construct_golden_analysis(system_dir)
+    # The class table skips the members whose compute configuration SWMM does not declare. This file pins the row
+    # collector's reading of a removed event, so the collector reads every member of the master.
+    master.sensitivity.class_table = None
+    return master, sb
 
 
 def _member_dir(master, member_id: str) -> Path:

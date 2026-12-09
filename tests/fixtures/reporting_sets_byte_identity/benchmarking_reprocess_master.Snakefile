@@ -41,7 +41,7 @@ onerror:
 
 rule all:
     input:
-        "_status/f_consolidate_experiment_complete.flag", "plots/system_overview.html", "plots/per_analysis/summary_table.html", "plots/appendix/scenario_status.html", "plots/errors_and_warnings/validation_report.html", "plots/disk_utilization.html", "plots/metadata.html", "plots/workflow_performance.html", "scenario_status.csv", "workflow_summary.md", expand("plots/sensitivity/benchmarking/benchmarking__{independent_var}.vs.total.html", independent_var=['n_devices']), "analysis_report.format"
+        "_status/f_consolidate_experiment_complete.flag", "plots/system_overview.html", "plots/per_analysis/summary_table.html", "plots/appendix/scenario_status.html", "plots/errors_and_warnings/validation_report.html", "plots/disk_utilization.html", "plots/metadata.html", "plots/workflow_performance.html", "scenario_status.csv", "workflow_summary.md", expand("plots/sensitivity/benchmarking/benchmarking__{independent_var}.vs.total.html", independent_var=['n_devices']), "plots/dem_processing.html", "analysis_report.format"
 
 rule experiment_consolidation:
     input: 
@@ -248,6 +248,31 @@ rule plot_workflow_performance:
             2>&1 | tee {log}
         """
 
+rule plot_dem_processing:
+    input:
+        consolidated = "_status/f_consolidate_experiment_complete.flag",
+    output:
+        report(
+            "plots/dem_processing.html",
+            caption="report/captions/dem_processing.rst",
+            category="System Information",
+            subcategory="DEM Processing",
+            labels={"figure": "DEM processing"},
+        )
+    params:
+        source_paths_rst = lambda w, output: __import__("hhemt.workflow", fromlist=["_sources_rst_from_manifest"])._sources_rst_from_manifest(output[0]),
+    log: "_logs/plots/dem_processing.log"
+    conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
+    resources: mem_mb=1000, time_min=5
+    shell:
+        """
+        {PYTHON} -m hhemt.report_renderers._cli dem_processing \
+            --system-config {PYTEST_TMP}/test_reprocess_master_byte_ide0/synthetic_test_runs/synth_sensitivity/system_config.yaml \
+            --analysis-config {PYTEST_TMP}/test_reprocess_master_byte_ide0/synthetic_test_runs/synth_sensitivity/analysis_config.yaml \
+            --output {output} \
+            2>&1 | tee {log}
+        """
+
 localrules: export_scenario_status
 
 rule export_scenario_status:
@@ -339,7 +364,8 @@ rule render_report:
         "plots/workflow_performance.html",
         "scenario_status.csv",
         "workflow_summary.md",
-        expand("plots/sensitivity/benchmarking/benchmarking__{independent_var}.vs.total.html", independent_var=['n_devices'])
+        expand("plots/sensitivity/benchmarking/benchmarking__{independent_var}.vs.total.html", independent_var=['n_devices']),
+        "plots/dem_processing.html"
     output:
         "analysis_report.format"
     log: "{PYTEST_TMP}/test_reprocess_master_byte_ide0/synthetic_test_runs/synth_sensitivity/synth_sensitivity/logs/render_report.log"

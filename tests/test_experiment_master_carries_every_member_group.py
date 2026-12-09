@@ -40,14 +40,15 @@ def _first_scenario_has_a_node_summary(monkeypatch):
     monkeypatch.setattr(sa, "_first_scenario_paths", lambda analysis: SimpleNamespace(swmm_node_summary=Path("x")))
 
 
+# The variable names are names of the output vocabulary (max_depth, average_depth): consolidation refuses invented ones.
 def _events(scale: float, trailing: tuple[tuple[str, int], ...]) -> xr.Dataset:
-    """A group over ``event_iloc`` and the given trailing dimensions, one float variable ``v``."""
+    """A group over ``event_iloc`` and the given trailing dimensions, one float variable ``max_depth``."""
     dims = ("event_iloc", *(name for name, _ in trailing))
     shape = (2, *(size for _, size in trailing))
     coords: dict = {"event_iloc": [0, 1], "event_id": ("event_iloc", ["e0", "e1"])}
     for name, size in trailing:
         coords[name] = np.arange(size)
-    return xr.Dataset({"v": (dims, scale + np.arange(float(np.prod(shape))).reshape(shape))}, coords=coords)
+    return xr.Dataset({"max_depth": (dims, scale + np.arange(float(np.prod(shape))).reshape(shape))}, coords=coords)
 
 
 def _member_groups(scale: float) -> dict[str, xr.Dataset]:
@@ -57,7 +58,7 @@ def _member_groups(scale: float) -> dict[str, xr.Dataset]:
         EDGE_FLUX: _events(scale, (("record", 5),)),
         NODE_PATH3: _events(scale, (("record", 6), ("node_id", 3))),
         NOVEL: _events(scale, (("reading", 7),)),
-        STATIC: xr.Dataset({"w": (("k",), scale + np.arange(4.0))}, coords={"k": np.arange(4)}),
+        STATIC: xr.Dataset({"average_depth": (("k",), scale + np.arange(4.0))}, coords={"k": np.arange(4)}),
     }
 
 
@@ -86,6 +87,7 @@ class _Process:
     _mode_of_group = pa.TRITONSWMM_analysis_post_processing._mode_of_group
     _prepare_summary_group = staticmethod(pa.TRITONSWMM_analysis_post_processing._prepare_summary_group)
     _write_summary_group = pa.TRITONSWMM_analysis_post_processing._write_summary_group
+    _refuse_unknown_variables = pa.TRITONSWMM_analysis_post_processing._refuse_unknown_variables
 
     def _summary_records(self, mode):
         return {}

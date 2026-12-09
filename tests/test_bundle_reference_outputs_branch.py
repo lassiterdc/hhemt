@@ -21,7 +21,7 @@ from hhemt.exceptions import ProcessingError
 from tests.test_publish_deposit_paths import _world
 
 EVENTS = ["event_index.0", "event_index.1"]
-TRITON = "tritonswmm/triton/summary"
+TRITON = "tritonswmm/surface/summary"
 NODE = "tritonswmm/swmm_node/summary"
 NODE_SERIES = "tritonswmm/swmm_node/timeseries"
 SUMMARY_GROUPS = (TRITON, NODE)
@@ -104,7 +104,7 @@ def test_the_emitted_zip_carries_every_summary_group_of_a_test_tree_and_no_per_s
     names = _names(root)
     tree = "reference_outputs/group_0/analysis_datatree.zarr"
     for group, variable in (
-        ("tritonswmm/triton/summary", "max_flood_depth"),
+        ("tritonswmm/surface/summary", "max_flood_depth"),
         ("tritonswmm/swmm_node/summary", "max_depth"),
     ):
         chunks = [n for n in names if n.startswith(f"{tree}/{group}/{variable}/c/")]

@@ -35,7 +35,7 @@ def test_mode_model_maps_each_surface_family_to_its_own_key() -> None:
 
 
 def test_every_loose_row_mirrors_a_triton_only_row_with_the_family_names_swapped() -> None:
-    assert P._MODE_TO_TREE_PATH["triton_loose"] == "triton_loose/triton/summary"
+    assert P._MODE_TO_TREE_PATH["triton_loose"] == "triton_loose/surface/summary"
     assert P._MODE_TO_TREE_PATH["triton_loose_performance"] == "triton_loose/performance/summary"
     for table in TABLES:
         rows = getattr(P, table)

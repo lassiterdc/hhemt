@@ -3146,6 +3146,42 @@ class TRITONSWMM_analysis:
                 config_path=template,
             )
 
+    def bind_surface_record(self, system_record: Path, overwrite_system_inputs: bool) -> Path | None:
+        """Bind a copy of the system's surface provenance record to this analysis.
+
+        Called where the analysis takes up the prepared surface, beside the TRITON-family input writes. The copy
+        ``{analysis_dir}/surface_record.json`` carries the sha256 of the record in the sidecar
+        ``surface_record.json.sha256``. An existing copy with a sidecar is rewritten only when the analysis
+        re-binds, as ``overwrite_system_inputs`` requests. A system that prepares a new surface afterwards leaves
+        this analysis citing the surface the analysis took up, and an analysis set up after that cites the new
+        surface. Returns the copy's path, or ``None`` when the system holds no record to bind. Then the method
+        writes no file and keeps any copy the analysis already holds.
+        """
+        import hashlib
+
+        from hhemt.bundle._path_policy import SURFACE_RECORD_FILENAME, SURFACE_RECORD_SHA256_FILENAME
+
+        system_record = Path(system_record)
+        if not system_record.exists():
+            return None
+        analysis_dir = Path(self.analysis_paths.analysis_dir)
+        copy = analysis_dir / SURFACE_RECORD_FILENAME
+        sidecar = analysis_dir / SURFACE_RECORD_SHA256_FILENAME
+        if copy.exists() and sidecar.exists() and not overwrite_system_inputs:
+            return copy
+        payload = system_record.read_bytes()
+        analysis_dir.mkdir(parents=True, exist_ok=True)
+        # Each file is written whole under a temporary name and moved over its target, so a reader never sees a
+        # half-written copy; the checksum file goes last, so a copy without one is re-bound on the next call.
+        for target, content in (
+            (copy, payload),
+            (sidecar, hashlib.sha256(payload).hexdigest().encode() + b"\n"),
+        ):
+            temporary = target.with_name(f".{target.name}.tmp")
+            temporary.write_bytes(content)
+            temporary.replace(target)
+        return copy
+
     def _refuse_coupling_nodes_outside_triton_grid(self, overwrite_system_inputs: bool) -> None:
         """Refuse, before any job is submitted, a coupling candidate the TRITON grid does not contain.
 

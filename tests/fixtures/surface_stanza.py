@@ -29,6 +29,8 @@ def surface_stanza(
                 "path": str(dem),
                 "horizontal_epsg": horizontal_epsg,
                 "vertical_epsg": vertical_epsg,
+                # The synthetic DEM carries one fixed calendar year, so no mixed-year acknowledgement is owed.
+                "data_year": "2019/2019",
             }
         ],
         "missing_values": {

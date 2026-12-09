@@ -153,7 +153,7 @@ def test_an_experiment_with_no_triton_tier_is_not_labelled_with_a_triton_model(t
     coupled = tmp_path / "expC"
     coupled.mkdir()
     leaf = xr.Dataset({"depth": ("t", [0.0, 1.0])})
-    xr.DataTree.from_dict({"/member_1/tritonswmm/triton": leaf}).to_zarr(
+    xr.DataTree.from_dict({"/member_1/tritonswmm/surface": leaf}).to_zarr(
         str(coupled / "analysis_datatree.zarr"), mode="w"
     )
     assert disk._child_model(coupled) == "TRITON-SWMM"
@@ -189,7 +189,7 @@ def test_an_experiment_whose_members_ran_different_models_is_not_labelled_as_one
     the same as an experiment holding the coupled member alone. Both captions say a column or a
     row carries "its model".
 
-    Input class: a consolidated tree whose first member has a `tritonswmm/triton` tier and whose
+    Input class: a consolidated tree whose first member has a `tritonswmm/surface` tier and whose
     second has `swmm_only/swmm_node`. Plausible wrong implementation: the first member with a
     model tier decides, so the mixed experiment is labelled TRITON-SWMM. Reachable: members of a
     sweep can carry their own system configuration (`system_config_yaml` in the setup table), so
@@ -208,8 +208,8 @@ def test_an_experiment_whose_members_ran_different_models_is_not_labelled_as_one
         xr.DataTree.from_dict(groups).to_zarr(str(child / "analysis_datatree.zarr"), mode="w")
         return disk._child_model(child)
 
-    single = _label("single", {"/member_1/tritonswmm/triton": leaf})
-    mixed = _label("mixed", {"/member_1/tritonswmm/triton": leaf, "/member_2/swmm_only/swmm_node": leaf})
+    single = _label("single", {"/member_1/tritonswmm/surface": leaf})
+    mixed = _label("mixed", {"/member_1/tritonswmm/surface": leaf, "/member_2/swmm_only/swmm_node": leaf})
 
     assert single == "TRITON-SWMM"
     assert mixed != single, mixed
@@ -230,9 +230,9 @@ def test_a_mixed_experiment_lists_every_model_once_in_a_fixed_order_on_both_page
     xr.DataTree.from_dict(
         {
             "/member_1/swmm_only/swmm_node": leaf,
-            "/member_2/tritonswmm/triton": leaf,
-            "/member_3/tritonswmm/triton": leaf,
-            "/member_4/triton_only/triton": leaf,
+            "/member_2/tritonswmm/surface": leaf,
+            "/member_3/tritonswmm/surface": leaf,
+            "/member_4/triton_only/surface": leaf,
         }
     ).to_zarr(str(mixed / "analysis_datatree.zarr"), mode="w")
     _swmm_only_experiment(root, "expOne")

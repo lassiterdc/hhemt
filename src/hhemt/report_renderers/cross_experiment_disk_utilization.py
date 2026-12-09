@@ -34,10 +34,10 @@ MODEL_NOT_RECORDED = "model not recorded"
 #: The models an experiment's members can run, in the order the label lists them, each with the
 #: tier of the consolidated tree that records it.
 _MODEL_TIERS: tuple[tuple[str, str], ...] = (
-    ("TRITON", "triton_only/triton"),
-    ("TRITON-SWMM", "tritonswmm/triton"),
+    ("TRITON", "triton_only/surface"),
+    ("TRITON-SWMM", "tritonswmm/surface"),
     ("SWMM", "swmm_only"),
-    ("TRITON (loose)", "triton_loose/triton"),
+    ("TRITON (loose)", "triton_loose/surface"),
 )
 
 

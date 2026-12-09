@@ -25,13 +25,14 @@ from hhemt.exceptions import ConfigurationError
 from hhemt.report_renderers import _model_arms as arms
 from hhemt.report_renderers import model_selection as ms
 from hhemt.sensitivity_classes import ClassPair, ClassTable
+from hhemt.surface.locator import SurfaceProducts
 
 REPO = Path(__file__).resolve().parent.parent
 
 # The tables the renderer arms held at the parent commit, restated so the comparison is against the
 # base's bytes and not against the new derivation.
 BASE_ARM_GROUPS = {
-    "peak_flood_depth": {"tritonswmm": "/tritonswmm/triton/summary", "triton": "/triton_only/triton/summary"},
+    "peak_flood_depth": {"tritonswmm": "/tritonswmm/surface/summary", "triton": "/triton_only/surface/summary"},
     "conduit_flow": {"tritonswmm": "/tritonswmm/swmm_link/summary", "swmm": "/swmm_only/swmm_link/summary"},
 }
 BASE_MODEL_ORDER = ("tritonswmm", "swmm", "triton")
@@ -147,7 +148,9 @@ def test_the_launch_check_refuses_a_selected_set_with_no_base():
 def test_the_launch_check_passes_a_selected_set_with_a_base():
     from hhemt.config.report import validate_active_reporting_set
 
-    composed = validate_active_reporting_set(_cfg("triton", "a"), is_sensitivity=True, sensitivity_csv_path=None)
+    composed = validate_active_reporting_set(
+        _cfg("triton", "a", ["sensitivity", "model_selection"]), is_sensitivity=True, sensitivity_csv_path=None
+    )
     assert composed is not None
 
 
@@ -172,10 +175,10 @@ def _member(resolution=10.0):
 
 
 def _field(values):
-    return xr.DataArray(np.asarray(values, float), dims=("y", "x"), coords={"y": [0, 1], "x": [0, 1]})
+    return xr.DataArray(np.asarray(values, float), dims=("y", "x"), coords={"y": [1.5, 0.5], "x": [0.5, 1.5]})
 
 
-def test_a_head_is_compared_through_the_group_its_descriptor_declares(monkeypatch):
+def test_a_head_is_compared_through_the_group_its_descriptor_declares(tmp_path, monkeypatch):
     """The double declares only peak depth at its own group; the comparison finds it there with no key edit."""
     monkeypatch.setenv(registry.TEST_ADAPTER_MODULES_ENV, "tests.adapter_double.double_adapter")
     assert "double" in registry.keys()
@@ -184,16 +187,24 @@ def test_a_head_is_compared_through_the_group_its_descriptor_declares(monkeypatc
         (ClassPair("a", "triton", "head", "a"), ClassPair("a", "double", "head", "a")),
     )
     base_depth = _field([[1, 1], [1, 1]])
+    member = _member(resolution=1.0)
+    cfg = member._system.cfg_system
+    cfg.system_directory = tmp_path
+    cfg.processed_xllcorner = cfg.processed_yllcorner = 0
+    cfg.nrows = cfg.ncols = 2
+    stamp = SurfaceProducts.for_system(cfg).common_grid_id()
     tree = xr.DataTree.from_dict(
         {
             "/": xr.Dataset(),
-            "/member_a/triton_only/triton/summary": xr.Dataset({"max_flood_depth": base_depth}),
+            "/member_a/triton_only/surface/summary": xr.Dataset(
+                {"max_flood_depth": base_depth}, attrs={"common_grid_id": stamp}
+            ),
             "/member_a/double/double/summary": xr.Dataset({"max_flood_depth": base_depth + 2.0}),
         }
     )
     base = table.pair("a", "triton")
 
-    rows = ms.comparison_rows(tree, table, {"a": _member()}, base)
+    rows = ms.comparison_rows(tree, table, {"a": member}, base)
 
     depth = {r["adapter"]: r for r in rows if r["quantity"] == "max_flood_depth"}
     assert depth["double"]["error"] == pytest.approx(2.0)

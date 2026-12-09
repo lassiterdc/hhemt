@@ -30,6 +30,12 @@ by design, and the run-close comparison lists it as an expected difference; the 
 the record cannot agree. Nothing else is excluded: every other data variable and every other coordinate is compared,
 exactly.
 
+WHAT IS NAMED TWO WAYS. The measurement commit writes each TRITON-family arm's consolidated groups under the kind
+``triton`` (``/triton_only/triton/summary``), and this tree writes the same decoded data under the kind ``surface``.
+The base side's tree keys are translated in that one path component, for the arms' families and the ``summary``
+and ``timeseries`` branches only, before the key sets are compared; a translation that lands on a key the base
+side already holds is refused, and the full key set and every array are then compared as above.
+
 WHAT THE DRIVER REACHES, AND WHAT IT LEAVES OUT. It drives the per-scenario readers and the family tables
 through ``TRITONSWMM_sim_post_processing`` and ``consolidate_to_datatree``, which is the path
 ``process_timeseries_runner`` takes. It does NOT call the adapters' ``consolidate`` acts or the registry
@@ -73,6 +79,13 @@ ARMS: dict[str, tuple[str, str]] = {
     "tritonswmm": ("TRITONSWMM_", "tritonswmm"),
     "swmm": ("SWMM_only_", "swmm_only"),
 }
+
+#: The consolidated group kind of the TRITON-family arms at the measurement commit, the kind this tree writes, and
+#: the branches that carry it. Written here for the reason ``ARMS`` is: a check reading them from the code under
+#: test would agree with it by construction.
+BASE_SURFACE_KIND = "triton"
+SURFACE_KIND = "surface"
+SURFACE_BRANCHES = ("summary", "timeseries")
 
 #: The two coordinates that name the tree which wrote an array. See the module docstring: they must differ.
 PRODUCING_COORDS = ("hhemt_producing_sha", "hhemt_producing_version")
@@ -375,8 +388,53 @@ def _dataset_differences(tier: str, key: str, base, head) -> list[str]:
     return problems
 
 
+def _canonical_variable_set(dataset, family: str):
+    """``dataset`` with ``{family}/triton/timeseries`` read as ``{family}/surface/timeseries`` in its label coordinate.
+
+    The ``variable_set_across_members`` coordinate of a ``timeseries`` group is one sentence per event that names the
+    group by its path, so the label carries the kind component the key translation renames. Only that exact
+    substring, for the node's own family, is replaced, element by element, and the array keeps its stored dtype: a
+    different variable count, a lacks clause or another family's path still differs from the head.
+    """
+    name = "variable_set_across_members"
+    if name not in dataset.coords:
+        return dataset
+    coord = dataset[name]
+    base_path = f"{family}/{BASE_SURFACE_KIND}/timeseries"
+    head_path = f"{family}/{SURFACE_KIND}/timeseries"
+    values = coord.values
+    rewritten = np.array([str(v).replace(base_path, head_path) for v in values.ravel()], dtype=values.dtype)
+    rewritten = rewritten.reshape(values.shape)
+    return dataset.assign_coords({name: coord.copy(data=rewritten)})
+
+
+def _canonical_base_tree(tree: dict) -> dict:
+    """The base side's tree tier with each arm family's ``triton`` kind component written as ``surface``.
+
+    Only ``/{family}/triton/{summary|timeseries}`` and the nodes under it are translated, for the families of
+    ``ARMS``; no family name, branch or variable changes, and in a translated ``timeseries`` node the group path in
+    its variable-set label is translated with it (``_canonical_variable_set``). A translated key that equals another
+    key of the base side is refused, because two base datasets would then answer one head key and one of them would
+    go unread.
+    """
+    families = {family for _, family in ARMS.values()}
+    canonical: dict = {}
+    for key, dataset in tree.items():
+        parts = key.split("/")
+        if len(parts) >= 4 and parts[1] in families and parts[2] == BASE_SURFACE_KIND and parts[3] in SURFACE_BRANCHES:
+            parts[2] = SURFACE_KIND
+            if len(parts) == 4 and parts[3] == "timeseries":
+                dataset = _canonical_variable_set(dataset, parts[1])
+        translated = "/".join(parts)
+        if translated in canonical:
+            raise AssertionError(f"tree {key!r} of the base side translates onto {translated!r}, which it also holds")
+        canonical[translated] = dataset
+    return canonical
+
+
 def _differences(base: dict, head: dict) -> list[str]:
     """Every difference between the two sides' decoded arrays, over both tiers."""
+    base = {**base, "tree": _canonical_base_tree(base["tree"])}
     problems: list[str] = []
     for tier in ("stores", "tree"):
         base_keys, head_keys = set(base[tier]), set(head[tier])
@@ -502,3 +560,37 @@ def test_the_comparison_detects_one_perturbed_store_array(golden_tier):
     problems = _differences(base, perturbed)
     assert len(problems) == 1, problems
     assert key in problems[0] and name in problems[0], problems
+
+
+def test_the_variable_set_label_translation_still_reports_any_other_difference():
+    """Control for ``_canonical_variable_set``: only the node's own ``{family}/triton/timeseries`` substring moves.
+
+    The variable-set record is excluded from the array comparison (``_dataset_differences``), so the translation is
+    read off the translated base tree itself: a base label equal to the head's apart from that substring becomes
+    equal to it, with the stored dtype kept; a label that differs in any other text, or that names another family's
+    path, is still different from the head's after the translation.
+    """
+    import xarray as xr
+
+    def tree(key: str, label: str) -> dict:
+        coord = np.array([label], dtype="<U2048")
+        dataset = xr.Dataset(
+            {"depth": ("event_iloc", np.array([1.0]))},
+            coords={"event_iloc": [0], "variable_set_across_members": ("event_iloc", coord)},
+        )
+        return {key: dataset}
+
+    def translated_label(tree_: dict) -> str:
+        canonical = _canonical_base_tree(tree_)["/triton_only/surface/timeseries"]["variable_set_across_members"]
+        assert canonical.dtype == np.dtype("<U2048")
+        return str(canonical.values[0])
+
+    sentence = "uniform: this event (event_iloc 0) created {} and carries its 4 variable(s)"
+    head_label = sentence.format("triton_only/surface/timeseries")
+    key = "/triton_only/triton/timeseries"
+    assert translated_label(tree(key, sentence.format("triton_only/triton/timeseries"))) == head_label
+
+    other_text = sentence.format("triton_only/triton/timeseries").replace("4", "5")
+    other_family = sentence.format("tritonswmm/triton/timeseries")
+    for changed in (other_text, other_family):
+        assert translated_label(tree(key, changed)) != head_label

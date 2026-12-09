@@ -32,11 +32,12 @@ from hhemt.exceptions import ConfigurationError
 
 
 class synthetic_experiment_config(cfgBaseModel):
-    # `model_arms` collides with pydantic's default `model_` protected namespace
-    # (the pinned pydantic 2.7 still protects the whole `model_` prefix). The field
-    # shadows no pydantic API, and the token is fixed by the estate experiment YAML,
-    # so relax the namespace for THIS model only rather than repo-wide. Merges with
-    # cfgBaseModel's ConfigDict(extra="forbid"), which is preserved.
+    # `model_arms` collides with the `model_` protected namespace that pydantic 2.7 to
+    # 2.9 apply to the whole prefix (2.10 and later protect only `model_validate` and
+    # `model_dump`). The field shadows no pydantic API, and the token is fixed by the
+    # estate experiment YAML, so the namespace is relaxed for THIS model only rather than
+    # repo-wide, which keeps `model_arms` unprotected on every release that supports the
+    # project. Merges with cfgBaseModel's ConfigDict(extra="forbid"), which is preserved.
     model_config = ConfigDict(protected_namespaces=())
 
     # --- synthetic model knobs (grid + forcing) ---

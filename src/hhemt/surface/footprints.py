@@ -24,7 +24,7 @@ from hhemt.surface.runner import checksum, input_record, record_stage
 if TYPE_CHECKING:
     from hhemt.surface.config import FootprintTreatment, InputReference, SurfacePreparation
     from hhemt.surface.locator import SurfaceProducts
-    from hhemt.surface.record import SurfaceRecord
+    from hhemt.surface.record import SurfaceInput, SurfaceRecord
 
 COVERAGE_FILENAME = "footprint_coverage.json"
 
@@ -54,6 +54,36 @@ def footprint_files(reference: InputReference, cfg_system: Any) -> list[Path]:
 
     entry = SurfaceSource(name="footprints", descriptor=reference.descriptor)
     return [path for path, _ in _manifest_files(entry, cfg_system)]
+
+
+def footprint_inputs(
+    reference: InputReference,
+    cfg_system: Any,
+    files: list[Path] | None = None,
+    epsg_codes: list[int | None] | None = None,
+) -> list[SurfaceInput]:
+    """One year-tracked row per footprint file, before anything is built.
+
+    The data year is the reference's own (``supplied``, or ``unknown`` when it says so). A descriptor
+    reference with none takes the descriptor's, with origin ``read``. ``epsg_codes`` are the files'
+    declared EPSG codes when the polygons have been read; the rows built before the build leave them unset.
+    """
+    files = footprint_files(reference, cfg_system) if files is None else files
+    data_year = reference.data_year
+    origin = None
+    if data_year is None and reference.descriptor is not None:
+        from hhemt.surface.config import SurfaceSource
+        from hhemt.surface.ingest import fill_from_descriptor
+
+        data_year = fill_from_descriptor(SurfaceSource(name="footprints", descriptor=reference.descriptor)).data_year
+        origin = "read" if data_year not in (None, "unknown") else None
+    codes = epsg_codes if epsg_codes is not None else [None] * len(files)
+    return [
+        input_record(
+            "footprints", path, "footprints", horizontal_epsg=epsg, data_year=data_year, data_year_origin=origin
+        )
+        for path, epsg in zip(files, codes, strict=True)
+    ]
 
 
 def _polygons(files: list[Path], crs: Any) -> tuple[list[Any], list[int | None]]:
@@ -135,14 +165,10 @@ def build(stanza: SurfacePreparation, cfg_system: Any, products: SurfaceProducts
     fraction = aggregate.average_to_grid(aggregate.read_product(products.footprint_mask).astype("float64"), grid)
     aggregate.write_product(fraction, products.footprint_fraction)
 
-    reference = stanza.footprints
     record = record_stage(
         products,
         "footprints",
-        inputs=[
-            input_record("footprints", path, "footprints", horizontal_epsg=epsg, data_year=reference.data_year)
-            for path, epsg in zip(files, epsg_codes, strict=True)
-        ],
+        inputs=footprint_inputs(stanza.footprints, cfg_system, files, epsg_codes),
         operations=[
             {"op": "rasterize", "params": {"all_touched": False}},
             {"op": "average", "params": {}},

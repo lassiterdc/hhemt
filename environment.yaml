@@ -42,9 +42,9 @@ dependencies:
   - python=3.11
   - filelock
   - typer>=0.26,<1
-  - pydantic=2.7  # pyproject requires ==2.7.*; declared here because the conda env is
+  - pydantic>=2.11,<3  # pyproject requires the same; declared here because the conda env is
                   # the ONLY source of the runtime graph under `pip install -e . --no-deps`.
-                  # Until 2026-08-26 this was held only by hsmodels' transitive pin.
+                  # snakemake 9.17.0 needs sqlmodel, which needs pydantic>=2.11.
   - pyyaml
   - aenum  # swmm-toolkit imports it, and the post-create `pip install --no-deps` skips its dependencies
   - julian  # pyswmm imports it, for the same reason
@@ -152,7 +152,7 @@ dependencies:
   # will silently uninstall a conda-managed one. All three are therefore installed
   # post-create with --no-deps (see the header block at the top of this file).
   - pip:
-      - hsclient
+      - hsclient>=1.1.9
       # !=0.2.1.post1: the .post1 re-upload ships only an armv7l wheel; PEP 440
       # ranks it above 0.2.1 so the bare range picks it and pip fails on x86_64.
       - "kaleido>=0.2.1,!=0.2.1.post1,<1.0"
@@ -160,7 +160,7 @@ dependencies:
       - notebook
       - jupyter_server
       - ipywidgets
-      - snakemake==9.15.0
+      - snakemake==9.17.0
       - snakemake-executor-plugin-slurm==2.1.0
       - snakemake-executor-plugin-slurm-jobstep==0.4.0
       - snakemake-storage-plugin-fs==1.1.3

@@ -25,6 +25,7 @@ from types import SimpleNamespace
 import pytest
 
 from hhemt.exceptions import ConfigurationError
+from hhemt.surface.locator import SurfaceProducts
 from tests.fixtures.surface_stanza import stand_in_surface
 
 # Node: invert, MaxDepth, the conduit ends that raise it, and so the depth SWMM assigns.
@@ -94,8 +95,8 @@ class _AnyField:
 
 
 def _write_dem(system_dir: Path, cells: dict[str, float], *, default: float = 100.0) -> None:
-    """The prepared terrain setup publishes (``surface/dem.tif``): 10 cells by 10, 10 m each, ``default`` everywhere
-    but the node cells."""
+    """The prepared terrain setup publishes (the locator's DEM product): 10 cells by 10, 10 m each, ``default``
+    everywhere but the node cells."""
     import numpy as np
     import rasterio
     from rasterio.transform import from_origin
@@ -103,7 +104,7 @@ def _write_dem(system_dir: Path, cells: dict[str, float], *, default: float = 10
     grid = np.full((10, 10), default, dtype="float64")
     for node, z in cells.items():
         grid[0][_COLUMN[node]] = z
-    target = system_dir / "surface" / "dem.tif"
+    target = SurfaceProducts.for_system(SimpleNamespace(system_directory=system_dir, target_dem_resolution=10.0)).dem
     target.parent.mkdir(parents=True, exist_ok=True)
     with rasterio.open(
         target,

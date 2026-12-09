@@ -136,10 +136,7 @@ _FIELD_BUCKET: dict[str, Bucket] = {
     "TRITON_domain_decomposition": "experiment",
     "TRITON_domain_decomposition_check_factor": "experiment",
     "TRITON_observation_interval_s": "experiment",  # a per-analysis output cadence, beside TRITON_reporting_timestep_s
-    "TRITON_initial_depth_raster_kind": "experiment",  # what the user's depth raster holds: part of the initial state
-    "TRITON_initial_depth_raster_units": "experiment",
-    "TRITON_initial_depth_raster_datum_offset": "experiment",
-    "TRITON_initial_depth_nodata_fill": "experiment",
+    "initial_condition": "experiment",  # what the models start with: part of the initial state
     "TRITON_progress_print_iterations": "hpc",
     "TRITON_kokkos_print_configuration": "hpc",
     "TRITON_kokkos_disable_warnings": "hpc",

@@ -279,7 +279,7 @@ def test_the_gridded_series_is_consolidated_into_the_datatree_and_the_scenario_s
     request, tmp_path
 ) -> None:
     """Property: with consolidation and clearing on, after a real coupled run the consolidated tree holds
-    ``tritonswmm/triton/timeseries/flood_depth`` with one ``event_iloc`` per event and at least one finite value,
+    ``tritonswmm/surface/timeseries/flood_depth`` with one ``event_iloc`` per event and at least one finite value,
     and no per-scenario gridded time-series store remains.
 
     Class: NEW CAPABILITY. Plausible wrong implementations: a gridded mode left out of the consolidation (the group
@@ -306,7 +306,7 @@ def test_the_gridded_series_is_consolidated_into_the_datatree_and_the_scenario_s
     proc.write_summary_outputs(which="both", model_type="tritonswmm")
     analysis.process.consolidate_timeseries()
     group = xr.open_zarr(
-        analysis.analysis_paths.analysis_datatree_zarr, group="tritonswmm/triton/timeseries", consolidated=False
+        analysis.analysis_paths.analysis_datatree_zarr, group="tritonswmm/surface/timeseries", consolidated=False
     )
     assert "flood_depth" in group.data_vars
     assert [int(v) for v in group["event_iloc"].values] == [int(i) for i in analysis.df_sims.index]

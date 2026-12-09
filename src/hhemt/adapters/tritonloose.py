@@ -54,6 +54,8 @@ class TritonLooseAdapter(TritonAdapter):
             footprint_treatments=_triton_family.FOOTPRINT_TREATMENTS,
             # It takes no prebuilt model directory: stage_prebuilt_surface rewrites the literal triton_cfg.
             prebuilt_contents=frozenset(),
+            # The loose adapter reads the initial water depth through the same h_infile cfg key (DR-5).
+            reads_initial_water_surface=True,
             launch_capabilities=base.LaunchCapabilities(
                 frozenset(
                     {
@@ -67,7 +69,7 @@ class TritonLooseAdapter(TritonAdapter):
             # Surface products only, so the descriptor is not coupled.
             accepted_scenario_inputs=frozenset({base.ScenarioInput.SURFACE_PRODUCTS}),
             translated_swmm_sections={},
-            consolidated_groups={"peak_flood_depth": "/triton_loose/triton/summary"},
+            consolidated_groups={"peak_flood_depth": "/triton_loose/surface/summary"},
             tree_family="triton_loose",
             output_dir="out_tritonloose",
             hotstart_cfg_dir="cfg",

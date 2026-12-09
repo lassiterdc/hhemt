@@ -49,7 +49,7 @@ def test_bytes_that_are_not_utf8_never_escape_either_reader_of_the_observation_f
             )
             cfg_analysis = SimpleNamespace(
                 TRITON_observation_interval_s=None,
-                TRITON_initial_depth_raster=None,
+                initial_condition=None,
                 TRITON_initial_qx_raster=None,
                 TRITON_initial_qy_raster=None,
             )

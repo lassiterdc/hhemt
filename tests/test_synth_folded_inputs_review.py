@@ -37,16 +37,22 @@ _SHAPE_ALLOWED_OVERLAY_KEYS = frozenset(
         "TRITON_observation_interval_s",
         "TRITON_courant_number",
         "TRITON_kokkos_print_configuration",
-        "TRITON_initial_depth_raster",
-        "TRITON_initial_depth_raster_kind",
+        "initial_condition",
         "TRITON_initial_qx_raster",
         "TRITON_initial_qy_raster",
     }
 )
 
-# The files that name the overlaid fixture: its definition and the two consumers that census lists.
+# The files that name the overlaid fixture: its definition and the four consumers that census lists, the two
+# single-sim consumers and the two class-matrix consumers.
 _SHAPE_CONSUMER_FILES = frozenset(
-    {"tests/conftest.py", "tests/test_synth_01_singlesim.py", "tests/test_version_migration_state.py"}
+    {
+        "tests/conftest.py",
+        "tests/test_model_selection_end_to_end_rivanna.py",
+        "tests/test_sensitivity_class_inputs_rivanna.py",
+        "tests/test_synth_01_singlesim.py",
+        "tests/test_version_migration_state.py",
+    }
 )
 
 
@@ -92,7 +98,7 @@ def test_the_overlay_writes_only_triton_input_fields():
 
 
 def test_the_overlay_reaches_one_fixture_and_two_consumer_files():
-    """The overlay is applied by the cached fixture alone, and only the two census files name that fixture.
+    """The overlay is applied by the cached fixture alone, and only the four census files name that fixture.
 
     Class: NEW CAPABILITY, plausible wrong implementation: the overlay moved into the shared case builder or applied
     in the sibling fixture ``synth_all_models_analysis`` (six consumer files). Reachability: a call of the overlay in
@@ -101,7 +107,7 @@ def test_the_overlay_reaches_one_fixture_and_two_consumer_files():
     turns on call sites and file names, present before and after the fold.
 
     Input class: every function of ``tests/conftest.py``, every file under ``tests`` and every file of
-    ``tests/fixtures``. Why required: the numerics change for two consumers only, and a
+    ``tests/fixtures``. Why required: the numerics change for four consumers only, and a
     third consumer silently receiving the overlay would change a test whose author never saw it. Killed by: calling
     the overlay from ``synth_all_models_analysis``, or a new test file requesting the cached fixture. A second correct
     implementation applies the overlay through a fixture of another name and moves the consumer files with it.

@@ -66,7 +66,7 @@ def test_a_triton_only_system_still_runs_the_coupled_cfg_generator(monkeypatch):
         raising=False,
     )
 
-    _prebuilt_free_scenario(triton=True, tritonswmm=False, swmm=False)._write_adapter_inputs()
+    _prebuilt_free_scenario(triton=True, tritonswmm=False, swmm=False, tritonloose=False)._write_adapter_inputs()
 
     assert "coupled cfg" in called, f"a TRITON-only system no longer reaches the coupled cfg generator: {called}"
 
@@ -114,7 +114,7 @@ def test_a_triton_only_system_neither_selects_nor_writes_a_coupling_list(monkeyp
         raising=False,
     )
 
-    _prebuilt_free_scenario(triton=True, tritonswmm=False, swmm=False)._write_adapter_inputs()
+    _prebuilt_free_scenario(triton=True, tritonswmm=False, swmm=False, tritonloose=False)._write_adapter_inputs()
 
     assert rewrites == [], "a system with the coupled model off had its hydraulics model rewritten"
 

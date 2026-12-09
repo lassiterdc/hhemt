@@ -3207,8 +3207,6 @@ _ANALYSIS_FIELD_UNITS: dict[str, str] = {
     "open_boundaries": "1",
     "TRITON_courant_number": "1",
     "TRITON_hextra_m": "m",
-    "TRITON_initial_depth_raster_datum_offset": "m",
-    "TRITON_initial_depth_nodata_fill": "m",
     "TRITON_domain_decomposition_check_factor": "1",
     "TRITON_progress_print_iterations": "1",
     "swmm_coupling_interval": "1",
@@ -3308,6 +3306,43 @@ def _set_attrs(obj: xr.DataArray, mapping: dict[str, Any]) -> None:
             obj.attrs[key] = value
 
 
+def variable_entry(name: Any, mode: str) -> dict[str, str | None] | None:
+    """The CF table entry of variable ``name`` under ``mode``, or ``None`` when no table names it.
+
+    The one lookup chain `apply_cf_attributes` stamps from and the consolidation vocabulary gate reads:
+    the mode's override table first, then `_CF_VARIABLE_MAP`, then the water-quality table and, for a mode
+    beginning ``eda_``, the EDA table and the EDA dynamic entries.
+    """
+    return (
+        _CF_VARIABLE_OVERRIDES_BY_MODE.get(mode, {}).get(name)
+        or _CF_VARIABLE_MAP.get(name)
+        or _WATER_QUALITY_CF_VARIABLE_MAP.get(name)
+        or (_EDA_CF_VARIABLE_MAP.get(name) if mode.startswith("eda_") else None)
+        or (_eda_dynamic_entry(str(name)) if mode.startswith("eda_") else None)
+    )
+
+
+def known_variable_names(owner: Any = None) -> frozenset[str]:
+    """Every variable name consolidation accepts in a group: the toolkit tables plus ``owner``'s extension.
+
+    The toolkit part is the union of every CF variable table (`_CF_VARIABLE_MAP`, the water-quality, EDA and
+    performance tables) and every mode-override table. ``owner`` is the one registered adapter that owns the
+    group being written, or ``None`` for a toolkit-owned group; only its ``Descriptor.vocabulary_extension`` joins
+    the union, so a name one adapter declares is never known on another adapter's group.
+    """
+    names = (
+        set(_CF_VARIABLE_MAP)
+        | set(_WATER_QUALITY_CF_VARIABLE_MAP)
+        | set(_EDA_CF_VARIABLE_MAP)
+        | set(_CF_PERFORMANCE_VARIABLES)
+    )
+    for table in _CF_VARIABLE_OVERRIDES_BY_MODE.values():
+        names |= set(table)
+    if owner is not None:
+        names |= set(owner.declare().vocabulary_extension)
+    return frozenset(names)
+
+
 def apply_cf_attributes(ds: xr.Dataset, mode: str) -> xr.Dataset:
     """Apply CF-1.13 variable and coordinate attributes in place.
 
@@ -3327,15 +3362,8 @@ def apply_cf_attributes(ds: xr.Dataset, mode: str) -> xr.Dataset:
         beginning ``eda_`` names an EDA artifact and additionally consults `_EDA_CF_VARIABLE_MAP`
         and the per-variable entries of the cross-sim identity artifact.
     """
-    overrides = _CF_VARIABLE_OVERRIDES_BY_MODE.get(mode, {})
     for var_name, da in ds.data_vars.items():
-        entry = (
-            overrides.get(var_name)
-            or _CF_VARIABLE_MAP.get(var_name)
-            or _WATER_QUALITY_CF_VARIABLE_MAP.get(var_name)
-            or (_EDA_CF_VARIABLE_MAP.get(var_name) if mode.startswith("eda_") else None)
-            or (_eda_dynamic_entry(str(var_name)) if mode.startswith("eda_") else None)
-        )
+        entry = variable_entry(var_name, mode)
         if entry is None:
             da.attrs.setdefault("long_name", _auto_long_name(var_name))
             continue

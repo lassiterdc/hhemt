@@ -646,12 +646,20 @@ def test_render_report_idempotent(synth_multi_sim_analysis_cached):
         from_scratch=False,
         report_config=Path(_SYNTH_MULTISIM_REPORT_CONFIG),
     )
+    t_first = time.time()
     first_html = analysis.render_report(format="html")
+    first_elapsed = time.time() - t_first
     t0 = time.time()
     second_html = analysis.render_report(format="html")
     elapsed = time.time() - t0
     assert second_html == first_html
-    assert elapsed < 30  # generous bound for R11 design target
+    # Both renders assemble the same report over the same finished tree, so load on the node moves
+    # both and the ratio stays near 1; a re-execution of the workflow costs a full run and exceeds
+    # it. A fixed bound measured node load as well (43.25 s on a shared node, 4.5 s on an exclusive one).
+    assert elapsed <= 2.0 * first_elapsed, (
+        f"second render took {elapsed:.1f}s against {first_elapsed:.1f}s for the first; "
+        f"R11's design target is a re-assembly"
+    )
     plots_dir = analysis.analysis_paths.analysis_dir / "plots"
     # R11's PROPERTY: a re-render must not re-execute the rules that produce the
     # figures, so no figure-output mtime may move across the second render_report().

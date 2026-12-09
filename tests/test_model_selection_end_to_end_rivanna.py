@@ -80,7 +80,7 @@ def test_model_selection_procedure_end_to_end(
             "n_gpus": 0,
             "swmm_threads": 1,
             "report": {
-                "reporting_set": "model_selection",
+                "reporting_set": ["sensitivity", "model_selection"],
                 "model_selection": {"base_adapter_key": "tritonswmm", "base_member_id": "0"},
             },
         },

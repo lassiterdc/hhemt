@@ -1,6 +1,6 @@
 """`compare_reference_outputs` compares scientific variables exactly and states what it leaves out.
 
-Synthetic consolidated trees (no solver): a `tritonswmm/triton/summary` group and a `tritonswmm/performance/summary`
+Synthetic consolidated trees (no solver): a `tritonswmm/surface/summary` group and a `tritonswmm/performance/summary`
 group per side. Excluded by rule, with reasons: the build-provenance stamp coordinates and the floating-point
 wall-clock timers of the performance summary. Never excluded: any other variable, any integer or text variable of the
 performance summary, and anything missing.
@@ -43,7 +43,7 @@ def _write(root: Path, side: str, triton: xr.Dataset, perf: xr.Dataset | None) -
     store = root / side / TREE
     shutil.rmtree(store, ignore_errors=True)
     store.parent.mkdir(parents=True, exist_ok=True)
-    triton.to_zarr(store, group="tritonswmm/triton/summary", mode="w", consolidated=False, zarr_format=3)
+    triton.to_zarr(store, group="tritonswmm/surface/summary", mode="w", consolidated=False, zarr_format=3)
     if perf is not None:
         perf.to_zarr(store, group="tritonswmm/performance/summary", mode="a", consolidated=False, zarr_format=3)
 
@@ -61,7 +61,7 @@ def test_identical_trees_pass_with_no_exclusion_beyond_the_rules_and_a_changed_v
     changed = _compare(tmp_path / "b", _triton(1.5), _triton(1.6), _perf(), _perf())
     assert not changed.passed
     text = changed.summary()
-    assert "tritonswmm/triton/summary" in text and "max_flood_depth" in text
+    assert "tritonswmm/surface/summary" in text and "max_flood_depth" in text
 
 
 def test_a_changed_build_stamp_alone_passes_and_the_exclusion_is_listed(tmp_path):

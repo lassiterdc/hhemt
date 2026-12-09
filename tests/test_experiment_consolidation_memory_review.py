@@ -543,8 +543,8 @@ class _Field:
         self.value = value
 
 
-SUMMARY = "tritonswmm/triton/summary"
-SERIES = "tritonswmm/triton/timeseries"
+SUMMARY = "tritonswmm/surface/summary"
+SERIES = "tritonswmm/surface/timeseries"
 
 
 def _moved_member(root: Path, master_store: Path, member_id: str, *, capture_steps: int, summary_cells: int):
@@ -621,7 +621,7 @@ def test_building_the_master_tree_for_moved_members_holds_summaries_and_never_th
 
     Class: CHARACTERIZATION of the residual this change leaves (green before and after). It names what else the
     experiment consolidation holds: on this arm 32 members hold 32 summary groups at once, 239 MB uncompressed each on
-    the Norfolk grid (``tritonswmm/triton/summary``, 13 float64 and float32 layers of 1707 x 1751), which is 7.7 GB
+    the Norfolk grid (``tritonswmm/surface/summary``, 13 float64 and float32 layers of 1707 x 1751), which is 7.7 GB
     for the 32-member Phase B bundle, and it does not depend on the capture. Reachability: a master resumed after
     every member moved. Both-states anchor: traced bytes. Must-fire control: the member-count slope is positive
     (asserted), so the instrument sees summary bytes. Killed by: a build that loads a ``timeseries`` group. Passes

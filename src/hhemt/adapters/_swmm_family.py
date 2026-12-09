@@ -37,6 +37,15 @@ LINK_SUMMARY_RENDERER = "conduit_flow"
 #: Public processing-status vocabulary, not adapter identity.
 STATUS_KEY = "swmm"
 
+#: The variables the SWMM node and link groups of every adapter in this family carry beyond hhemt's CF tables (DR-8).
+#: ``type`` is the string column of the report's Node Inflow Summary and Link Flow Summary
+#: (``constants.LST_COL_HEADERS_NODE_FLOW_SUMMARY`` and ``LST_COL_HEADERS_LINK_FLOW_SUMMARY``), the node's or link's
+#: SWMM object type; it lands as a data variable on the entity dimension of the summary and the series stores, and the
+#: CF tables hold no string variable of the report tables.
+REPORT_VOCABULARY: Mapping[str, Mapping[str, str | None]] = {
+    "type": {"units": None, "long_name": "SWMM object type of the node or link", "standard_name": None},
+}
+
 
 def resource_evidence(analysis, scen, event_iloc: int, key: str) -> dict:
     """Expected standalone resources and the observed SWMM report threads (G28)."""

@@ -1,7 +1,7 @@
 """AC-C-1 (chunk C1): the loose export, processing and CF rows, and the hydrology skip (DR-6, DR-9, G24).
 
 No solver is compiled or run: every check reads a table, a registry declaration or a stand-in analysis. The
-simulation-bearing check (a four-key analysis that consolidates into ``/triton_loose/triton/summary``) runs where the
+simulation-bearing check (a four-key analysis that consolidates into ``/triton_loose/surface/summary``) runs where the
 venue permits it; this file holds the parts that need no solver.
 """
 
@@ -35,14 +35,14 @@ def test_the_triton_only_rows_are_the_literals_the_generator_replaced():
     p = ProcessingAnalysis
     assert p._MODE_CONFIG["triton_only"] == ("output_triton_only_summary", ["x", "y"])
     assert p._MODE_CONFIG["triton_only_performance"] == ("output_triton_only_performance_summary", None)
-    assert p._MODE_TO_TREE_PATH["triton_only"] == "triton_only/triton/summary"
+    assert p._MODE_TO_TREE_PATH["triton_only"] == "triton_only/surface/summary"
     assert p._MODE_TO_TREE_PATH["triton_only_performance"] == "triton_only/performance/summary"
     assert p._MODE_STEM["triton_only"] == "TRITON_only_summary"
     assert p._MODE_STEM["triton_only_performance"] == "TRITON_only_perf_summary"
     assert p._TIMESERIES_MODE_CONFIG["triton_only_triton_ts"] == "output_triton_only_timeseries"
     assert p._TIMESERIES_MODE_CONFIG["triton_only_performance_ts"] == "output_triton_only_performance_timeseries"
     assert p._TIMESERIES_MODE_CONFIG["triton_only_observation_ts"] == "output_triton_only_timeseries"
-    assert p._TIMESERIES_MODE_TO_TREE_PATH["triton_only_triton_ts"] == "triton_only/triton/timeseries"
+    assert p._TIMESERIES_MODE_TO_TREE_PATH["triton_only_triton_ts"] == "triton_only/surface/timeseries"
     assert p._TIMESERIES_MODE_TO_TREE_PATH["triton_only_performance_ts"] == "triton_only/performance/timeseries"
     assert p._TIMESERIES_MODE_TO_TREE_PATH["triton_only_observation_ts"] == "triton_only/triton_observation/timeseries"
     assert {
@@ -72,12 +72,12 @@ def test_the_loose_rows_name_the_loose_stores_and_the_triton_loose_tree_family()
     p = ProcessingAnalysis
     assert p._MODE_CONFIG["triton_loose"] == ("output_tritonloose_summary", ["x", "y"])
     assert p._MODE_CONFIG["triton_loose_performance"] == ("output_tritonloose_performance_summary", None)
-    assert p._MODE_TO_TREE_PATH["triton_loose"] == "triton_loose/triton/summary"
+    assert p._MODE_TO_TREE_PATH["triton_loose"] == "triton_loose/surface/summary"
     assert p._MODE_TO_TREE_PATH["triton_loose_performance"] == "triton_loose/performance/summary"
     assert p._MODE_STEM["triton_loose"] == "TRITON_loose_summary"
     assert p._MODE_STEM["triton_loose_performance"] == "TRITON_loose_perf_summary"
     assert p._TIMESERIES_MODE_CONFIG["triton_loose_triton_ts"] == "output_tritonloose_timeseries"
-    assert p._TIMESERIES_MODE_TO_TREE_PATH["triton_loose_triton_ts"] == "triton_loose/triton/timeseries"
+    assert p._TIMESERIES_MODE_TO_TREE_PATH["triton_loose_triton_ts"] == "triton_loose/surface/timeseries"
     assert (
         p._TIMESERIES_MODE_TO_TREE_PATH["triton_loose_observation_ts"] == "triton_loose/triton_observation/timeseries"
     )
@@ -226,8 +226,8 @@ def test_the_loose_performance_summary_carries_the_performance_provenance():
 def test_the_cleared_copy_messages_name_the_triton_loose_branch():
     from hhemt.analysis_validation import _RECLAIM_LOG_FIELDS
 
-    assert "triton_loose/triton/timeseries" in _RECLAIM_LOG_FIELDS["consolidated_triton_timeseries_cleared"]
-    assert "triton_only/triton/timeseries" in _RECLAIM_LOG_FIELDS["consolidated_triton_timeseries_cleared"]
+    assert "triton_loose/surface/timeseries" in _RECLAIM_LOG_FIELDS["consolidated_triton_timeseries_cleared"]
+    assert "triton_only/surface/timeseries" in _RECLAIM_LOG_FIELDS["consolidated_triton_timeseries_cleared"]
     assert "triton_loose/performance/timeseries" in _RECLAIM_LOG_FIELDS["consolidated_performance_timeseries_cleared"]
 
 

@@ -84,6 +84,21 @@ class FootprintCoverage(SurfaceModel):
     fraction_sha256: Sha256
 
 
+class DataYears(SurfaceModel):
+    """The data-year decision over the year-tracked inputs, as last made for the cached products.
+
+    ``observed`` is the sorted set of distinct calendar-year intervals of the inputs whose data year is
+    known, ``acknowledged`` the stanza's acknowledgement at the decision, ``unknown`` the names of the
+    inputs whose data year is the explicit value ``unknown``, and ``inputs`` the year-tracked rows the
+    decision was made over.
+    """
+
+    observed: list[str] = Field(default_factory=list)
+    acknowledged: list[str] = Field(default_factory=list)
+    unknown: list[str] = Field(default_factory=list)
+    inputs: list[SurfaceInput] = Field(default_factory=list)
+
+
 class SurfaceRecord(SurfaceModel):
     schema_version: Literal[1] = 1
     stages: list[SurfaceStage] = Field(default_factory=list)
@@ -92,6 +107,7 @@ class SurfaceRecord(SurfaceModel):
         default_factory=dict
     )
     footprint_coverage: FootprintCoverage | None = None
+    data_years: DataYears | None = None
 
     @classmethod
     def read(cls, path: Path | str) -> SurfaceRecord:

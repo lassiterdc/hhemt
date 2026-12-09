@@ -1342,6 +1342,27 @@ def validate_active_reporting_set(
             ),
             config_path=None,
         )
+    if is_sensitivity:
+        from hhemt.report_renderers._reporting_sets import (  # lazy: cycle-break
+            master_required_builder_keys,
+            set_carries,
+        )
+
+        # The sensitivity master enumerates these pages whatever the set (`master_common_page_targets`), so a set
+        # that does not carry them fails at the Snakemake dry run with a missing-input error. A disabled key must be
+        # carried (checked above), so it is never missing here. Run-entry only: the render-only and bundle paths
+        # resolve the set without this validator.
+        _missing = [key for key in master_required_builder_keys() if not set_carries(composed, key)]
+        if _missing:
+            raise ConfigurationError(
+                field="reporting_set",
+                message=(
+                    f"report.reporting_set '{composed.name}' does not carry the pages a sensitivity workflow "
+                    f"always builds: {_missing}. Compose it with a set that carries them, for example "
+                    "reporting_set: [sensitivity, model_selection]."
+                ),
+                config_path=None,
+            )
     if composed.validator_key == "benchmarking":
         validate_sensitivity_independent_vars(cfg, sensitivity_csv_path)
     return composed

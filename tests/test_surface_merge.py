@@ -31,7 +31,7 @@ def source(name, values, transform, resampling=None, mask=False):
 
 
 def products(tmp_path):
-    return SurfaceProducts.for_system(SimpleNamespace(system_directory=tmp_path))
+    return SurfaceProducts.for_system(SimpleNamespace(system_directory=tmp_path, target_dem_resolution=2.0))
 
 
 def read(result):

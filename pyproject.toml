@@ -34,7 +34,9 @@ license-files = ["LICENSE"]
 
 dependencies = [
     "filelock",
-    "pydantic==2.7.*",
+    # >=2.11: snakemake 9.17.0 requires sqlmodel, which requires pydantic>=2.11. The old ==2.7.* pin came from
+    # hsmodels 1.0.4, which hsclient>=1.1.9 no longer uses (hsmodels>=1.1.2 allows pydantic>=2.8).
+    "pydantic>=2.11,<3",
     "pyyaml",
     "zarr>=3.1.4",
     "netcdf4",
@@ -52,7 +54,7 @@ dependencies = [
     "geopandas",
     "pyproj",
     "shapely",
-    "hsclient",
+    "hsclient>=1.1.9",
     "setuptools<78",  # hsclient imports pkg_resources, which later setuptools releases no longer ship
     "requests>=2.25",
     # The validated SWMM engine is NOT conda-exclusive: the pre-abi3 PyPI
@@ -83,7 +85,7 @@ dependencies = [
     # performs a `snakemake` dry-run on the default (local) submission path, so a
     # `pip install hhemt` with no extras must be able to orchestrate a local workflow.
     # The SLURM executor/storage plugins stay in the `hpc` extra (HPC-only).
-    "snakemake==9.15.0",
+    "snakemake==9.17.0",
     # ro-crate-py is a CORE runtime dependency: consolidation embeds a
     # deterministic RO-Crate provenance core into every analysis DataTree and
     # writes a co-located ro-crate-metadata.json sidecar (ADR-5/6/7). Pinned for

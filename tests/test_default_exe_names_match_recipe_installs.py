@@ -47,11 +47,11 @@ def test_default_exe_names_are_installed_and_triton_maps_to_the_swmm_disabled_bu
     """Every built-in executable name is a file each shipped recipe installs, from the right build.
 
     Property: for every shipped recipe, each value of ``_DEFAULT_EXE_NAME`` is a file the
-    recipe copies into ``/opt/hhemt/bin``; the name used for the ``triton`` model is copied
-    from the SWMM-disabled build directory; and the name used for ``tritonswmm`` is copied
-    from the coupled build directory.
+    recipe copies into ``/opt/hhemt/bin``; the names used for the ``triton`` and
+    ``tritonloose`` models are copied from the SWMM-disabled build directory; and the name
+    used for ``tritonswmm`` is copied from the coupled build directory.
 
-    Class: the three model types crossed with the four shipped recipes. A recipe added
+    Class: the four model types crossed with the four shipped recipes. A recipe added
     later is read by the same loop.
 
     Why it is required: a profile that leaves ``exe_in_sif`` empty runs exactly these
@@ -68,7 +68,7 @@ def test_default_exe_names_are_installed_and_triton_maps_to_the_swmm_disabled_bu
     that file. The test keys on what each recipe copies and from where, never on the
     literal ``triton_only.exe``.
     """
-    assert set(_DEFAULT_EXE_NAME) == {"triton", "tritonswmm", "swmm"}
+    assert set(_DEFAULT_EXE_NAME) == {"triton", "tritonswmm", "swmm", "tritonloose"}
     recipes = _recipe_texts()
     # Must-be-nonzero control on the parser: a matcher that finds nothing would make
     # every membership check below fail for the wrong reason, or pass vacuously.
@@ -78,9 +78,10 @@ def test_default_exe_names_are_installed_and_triton_maps_to_the_swmm_disabled_bu
         assert len(installs) >= 3, (recipe, installs)
         for model_type, name in _DEFAULT_EXE_NAME.items():
             assert name in installs, f"{recipe} installs no {_BIN}/{name} for model type {model_type!r}"
-        triton_source = installs[_DEFAULT_EXE_NAME["triton"]]
-        assert triton_source.startswith(_TRITON_ONLY_BUILD), (
-            f"{recipe}: model type 'triton' runs {_DEFAULT_EXE_NAME['triton']}, copied from "
-            f"{triton_source}, which is not the SWMM-disabled build"
-        )
+        for model_type in ("triton", "tritonloose"):
+            source = installs[_DEFAULT_EXE_NAME[model_type]]
+            assert source.startswith(_TRITON_ONLY_BUILD), (
+                f"{recipe}: model type {model_type!r} runs {_DEFAULT_EXE_NAME[model_type]}, copied from "
+                f"{source}, which is not the SWMM-disabled build"
+            )
         assert installs[_DEFAULT_EXE_NAME["tritonswmm"]].startswith(_COUPLED_BUILD), recipe

@@ -10,6 +10,14 @@ Experiment provenance and reproduction metadata for **{{ snakemake.config.analys
   stated as not recorded.
 - **Data Availability**: whether the post-processing reclaim was recorded and is consistent.
   An absent timeseries or raw output is a recorded reclaim, not a loss.
+- **Licensing**: the license of every input dataset and every program, in a Data table and
+  a Software table, each grouped so that items sharing a license share a row. Data lists each
+  retrieved layer under the license its retrieval manifest records, with the statements the
+  manifest quotes, each user-supplied layer under the license the configuration declares,
+  and each prebuilt model directory's datasets. A license that is not recorded reads
+  *unknown*. Software lists each adapter's programs from the license declaration in the
+  provenance record, and hhemt. The tables report what was recorded and enforce nothing; the
+  declarations are the toolkit's reading of the terms and are not legal advice.
 - **Reproduction Guide**: every configuration field grouped by what a reproducer must do
   with the field: *supply* (producer-specific, never bundled), *amend* (HPC-specific, bundled but
   machine-dependent), or *keep* (experiment-defining). Values shown are schema descriptions

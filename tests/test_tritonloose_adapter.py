@@ -37,7 +37,7 @@ def test_the_descriptor_is_a_non_coupled_surface_adapter_in_its_own_family():
     assert declared.is_coupled is False
     assert declared.accepted_scenario_inputs == frozenset({base.ScenarioInput.SURFACE_PRODUCTS})
     assert registry.family_for("tritonloose") == "triton_loose"
-    assert declared.consolidated_groups == {"peak_flood_depth": "/triton_loose/triton/summary"}
+    assert declared.consolidated_groups == {"peak_flood_depth": "/triton_loose/surface/summary"}
     assert declared.output_dir == "out_tritonloose"
 
 

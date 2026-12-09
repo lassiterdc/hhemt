@@ -31,10 +31,10 @@ from hhemt.plot_utils import print_json_file_tree
 # carrying both rendered `analysis_dir` as Required when it is optional. This
 # extends that idiom rather than opening a second metadata channel.
 #
-# PINNED-VERSION CONSTRAINT: pydantic is pinned to 2.7.* (pyproject.toml). The
-# additive merge of STACKED `json_schema_extra` payloads landed in 2.9, so a
-# field must carry exactly ONE `json_schema_extra=`; build the whole payload
-# with `field_meta()`.
+# VERSION CONSTRAINT: stacked `json_schema_extra` payloads merge additively from
+# pydantic 2.9 and not before, so a field must carry exactly ONE
+# `json_schema_extra=`; build the whole payload with `field_meta()`. That keeps the
+# metadata independent of how any supported pydantic release merges stacked payloads.
 
 
 def when(field: str, *values: Any) -> dict[str, Any]:

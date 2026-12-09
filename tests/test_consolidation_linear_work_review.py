@@ -320,7 +320,7 @@ def test_halving_a_wide_capture_keeps_every_value_its_coordinate_and_stays_under
     vals = np.arange(rows * links, dtype=dtype).reshape(rows, links) * 3 + 1
     src = tmp_path / "wide.zarr"
     ds = xr.Dataset(
-        {"flow": (("step", "link"), vals), "stage": (("step",), np.arange(rows, dtype="float64") + 0.5)},
+        {"flow": (("step", "link"), vals), "dt_limiter_depth": (("step",), np.arange(rows, dtype="float64") + 0.5)},
         coords={"simtime": ("step", np.arange(rows, dtype="float64") * 2.0)},
     )
     ds.to_zarr(src, mode="w", consolidated=False)
@@ -332,7 +332,7 @@ def test_halving_a_wide_capture_keeps_every_value_its_coordinate_and_stays_under
         assert arr.chunks[untouched] == min(arr.shape[untouched], 8), f"untouched dimension was cut: {arr.chunks}"
     got = _open_capture(store, "wide")
     assert np.array_equal(got["flow"].values[0], vals)
-    assert np.array_equal(got["stage"].values[0], np.arange(rows, dtype="float64") + 0.5)
+    assert np.array_equal(got["dt_limiter_depth"].values[0], np.arange(rows, dtype="float64") + 0.5)
     assert np.array_equal(got["simtime"].values, np.arange(rows, dtype="float64") * 2.0)
 
 
@@ -375,13 +375,13 @@ def test_a_capture_with_a_shared_dimension_keeps_the_values_of_the_variable_that
     xr.Dataset(
         {
             "flow": (("step", "link"), np.arange(rows * links, dtype="float32").reshape(rows, links)),
-            "count": (("step",), np.arange(rows, dtype="int32") * 7),
-            "level": (("step",), np.linspace(0, 1, rows)),
+            "swmm_step_trials": (("step",), np.arange(rows, dtype="int32") * 7),
+            "wet_cells_mean": (("step",), np.linspace(0, 1, rows)),
         },
         coords={"simtime": ("step", np.arange(rows, dtype="float64"))},
     ).to_zarr(src, mode="w", consolidated=False)
     store = _consolidate_coupling(tmp_path, monkeypatch, {"mixed": src}, group_chunk=8, chunk_bytes=100)
     got = _open_capture(store, "mixed")
-    assert np.array_equal(got["count"].values[0], np.arange(rows, dtype="int32") * 7)
-    assert np.array_equal(got["level"].values[0], np.linspace(0, 1, rows))
+    assert np.array_equal(got["swmm_step_trials"].values[0], np.arange(rows, dtype="int32") * 7)
+    assert np.array_equal(got["wet_cells_mean"].values[0], np.linspace(0, 1, rows))
     assert np.array_equal(got["flow"].values[0], np.arange(rows * links, dtype="float32").reshape(rows, links))

@@ -1680,6 +1680,7 @@ class _ReportingSetDispatchMixin:
             "metadata",
             "workflow_performance",
             "model_selection",
+            "dem_processing",
         ):
             return {"input_flag": input_flag, "ctx": ctx}
         if builder_key in ("per_sim", "per_sim_per_member", "eda_compute_sensitivity"):
@@ -1735,6 +1736,7 @@ class _ReportingSetDispatchMixin:
             "sensitivity_benchmarking": getattr(self, "_build_plot_rule_block_sensitivity_benchmarking", None),
             "eda_compute_sensitivity": getattr(self, "_build_plot_rule_block_eda_compute_sensitivity", None),
             "model_selection": self._build_plot_rule_block_model_selection,
+            "dem_processing": self._build_plot_rule_block_dem_processing,
         }
         out = ""
         inputs = predicate_inputs or {}
@@ -1805,6 +1807,56 @@ class _ReportingSetDispatchMixin:
             for selection in active.renderer_selection
             if selection.builder_key == "model_selection"
             for tmpl in selection.rule_spec_template
+        )
+
+    def _dem_processing_templates(self):
+        """The active set's ``dem_processing`` templates, or ``()`` when the set omits it or the key is disabled.
+
+        The one answer the emission site and every ``rule all`` / ``render_report`` enumeration read, so a page
+        is enumerated exactly when a rule writes it.
+        """
+        from hhemt.report_renderers._reporting_sets import renderer_active
+
+        analysis = getattr(self, "experiment", None) or self.analysis
+        if not renderer_active("dem_processing", self._resolve_disabled_renderers(analysis)):
+            return ()
+        active = self._resolve_active_reporting_set(analysis)
+        return tuple(
+            tmpl
+            for selection in active.renderer_selection
+            if selection.builder_key == "dem_processing"
+            for tmpl in selection.rule_spec_template
+        )
+
+    def _build_plot_rule_block_dem_processing(self, *, input_flag, ctx=None) -> str:
+        """Emit the DEM processing section's rule (DR-11) from the active set's template.
+
+        The rule reads only the analysis-bound copy of the surface provenance record, ``surface_record.json``, and
+        renders an absent banner when the analysis holds none. Every fact comes from ``_TMPL_DEM_PROCESSING``, so
+        the registry and this rule cannot drift.
+        """
+        if ctx is None:
+            base = getattr(self, "_base_builder", self)
+            ctx = base._make_rule_emission_context(static_backend=base._get_report_cfg_static_backend())
+        return "".join(
+            _emit_plot_rule(
+                RuleSpec(
+                    rule_name=tmpl.rule_name,
+                    renderer_module=tmpl.renderer_module,
+                    input_flags=(input_flag,),
+                    output_path_template=tmpl.output_path_template,
+                    source_paths=(),
+                    sources_from_manifest=True,
+                    wildcards=(),
+                    extra_cli_flags=(),
+                    extra_params=(),
+                    report_kwargs=dict(tmpl.report_kwargs),
+                    resources_yaml=tmpl.resources_yaml,
+                    log_path_template=tmpl.log_path_template,
+                ),
+                ctx,
+            )
+            for tmpl in self._dem_processing_templates()
         )
 
 
@@ -4298,6 +4350,10 @@ rule {allocate_rule}:
             _plot_items.append(f'"plots/metadata{_ext["metadata"]}"')
         if renderer_active("workflow_performance", _disabled):
             _plot_items.append(f'"plots/workflow_performance{_ext["workflow_performance"]}"')
+        _plot_items.extend(
+            f'"{tmpl.output_path_template.replace("__OUTPUT_EXT__", _ext["dem_processing"])}"'
+            for tmpl in self._dem_processing_templates()
+        )
         _rule_all_input_block = ",\n        ".join(
             [
                 '"_status/e_consolidate_complete.flag"',
@@ -10167,23 +10223,11 @@ onerror:
         # renderer_active so a disabled key drops from rule all AND the derived
         # render_report subset (render_rule_input_items below); _disabled resolves
         # to [] for an unconfigured run, preserving byte-identity.
-        from hhemt.report_renderers._reporting_sets import renderer_active, set_carries
+        from hhemt.report_renderers._reporting_sets import master_common_page_targets, renderer_active, set_carries
 
         _disabled = self._resolve_disabled_renderers(self.experiment)
-        if renderer_active("system_overview", _disabled):
-            rule_all_inputs.append(f'"plots/system_overview{_ext["system_overview"]}"')
-        if renderer_active("per_analysis_summary", _disabled):
-            rule_all_inputs.append(f'"plots/per_analysis/summary_table{_ext["per_analysis_summary"]}"')
-        if renderer_active("scenario_status_appendix", _disabled):
-            rule_all_inputs.append(f'"plots/appendix/scenario_status{_ext["scenario_status_appendix"]}"')
-        if renderer_active("errors_and_warnings", _disabled):
-            rule_all_inputs.append(f'"plots/errors_and_warnings/validation_report{_ext["errors_and_warnings"]}"')
-        if renderer_active("disk_utilization", _disabled):
-            rule_all_inputs.append(f'"plots/disk_utilization{_ext["disk_utilization"]}"')
-        if renderer_active("metadata", _disabled):
-            rule_all_inputs.append(f'"plots/metadata{_ext["metadata"]}"')
-        if renderer_active("workflow_performance", _disabled):
-            rule_all_inputs.append(f'"plots/workflow_performance{_ext["workflow_performance"]}"')
+        for _page_target in master_common_page_targets(_ext, _disabled):
+            rule_all_inputs.append(f'"{_page_target}"')
         rule_all_inputs.append('"scenario_status.csv"')
         rule_all_inputs.append('"workflow_summary.md"')
 
@@ -10262,6 +10306,10 @@ onerror:
         rule_all_inputs.extend(
             f'"{tmpl.output_path_template.replace("__OUTPUT_EXT__", _ext["model_selection"])}"'
             for tmpl in self._model_selection_templates()
+        )
+        rule_all_inputs.extend(
+            f'"{tmpl.output_path_template.replace("__OUTPUT_EXT__", _ext["dem_processing"])}"'
+            for tmpl in self._dem_processing_templates()
         )
         # Snapshot the plot-input list before appending the report targets — the
         # render rule uses this same set as its `input:` so Snakemake's DAG
@@ -10956,23 +11004,11 @@ onerror:
         # site: each common-renderer append gated by renderer_active so a disabled
         # key drops from rule all AND the derived render_report subset; _disabled
         # resolves to [] for an unconfigured run, preserving byte-identity.
-        from hhemt.report_renderers._reporting_sets import renderer_active, set_carries
+        from hhemt.report_renderers._reporting_sets import master_common_page_targets, renderer_active, set_carries
 
         _disabled = self._resolve_disabled_renderers(self.experiment)
-        if renderer_active("system_overview", _disabled):
-            rule_all_inputs.append(f'"plots/system_overview{_ext["system_overview"]}"')
-        if renderer_active("per_analysis_summary", _disabled):
-            rule_all_inputs.append(f'"plots/per_analysis/summary_table{_ext["per_analysis_summary"]}"')
-        if renderer_active("scenario_status_appendix", _disabled):
-            rule_all_inputs.append(f'"plots/appendix/scenario_status{_ext["scenario_status_appendix"]}"')
-        if renderer_active("errors_and_warnings", _disabled):
-            rule_all_inputs.append(f'"plots/errors_and_warnings/validation_report{_ext["errors_and_warnings"]}"')
-        if renderer_active("disk_utilization", _disabled):
-            rule_all_inputs.append(f'"plots/disk_utilization{_ext["disk_utilization"]}"')
-        if renderer_active("metadata", _disabled):
-            rule_all_inputs.append(f'"plots/metadata{_ext["metadata"]}"')
-        if renderer_active("workflow_performance", _disabled):
-            rule_all_inputs.append(f'"plots/workflow_performance{_ext["workflow_performance"]}"')
+        for _page_target in master_common_page_targets(_ext, _disabled):
+            rule_all_inputs.append(f'"{_page_target}"')
         rule_all_inputs.append('"scenario_status.csv"')
         rule_all_inputs.append('"workflow_summary.md"')
         # ONE resolution of the active set, consumed by BOTH the enumeration below and
@@ -11044,6 +11080,10 @@ onerror:
         rule_all_inputs.extend(
             f'"{tmpl.output_path_template.replace("__OUTPUT_EXT__", _ext["model_selection"])}"'
             for tmpl in self._model_selection_templates()
+        )
+        rule_all_inputs.extend(
+            f'"{tmpl.output_path_template.replace("__OUTPUT_EXT__", _ext["dem_processing"])}"'
+            for tmpl in self._dem_processing_templates()
         )
         render_rule_input_items = [item for item in rule_all_inputs if not item.startswith('"_status/')]
         rule_all_inputs.extend(_render_plan.rule_all_targets)
@@ -11159,7 +11199,7 @@ onerror:
             --event-iloc {event_iloc} \\
             {sub_config_args} \\
             --model-type {model_type} \\
-            --which {which} \\
+            --which {_process_which_for(model_type)} \\
             --compression-level {compression_level} \\
             --flag-output {{output}} \\
             --rule-name {process_rule_name} \\

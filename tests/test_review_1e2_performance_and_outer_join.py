@@ -25,7 +25,7 @@ import xarray as xr
 from tests.fixtures.golden_trees import construct_golden_analysis
 
 _PERF = "tritonswmm/performance/timeseries"
-_GRID = "tritonswmm/triton/timeseries"
+_GRID = "tritonswmm/surface/timeseries"
 _RECORD = "variable_set_across_members"
 
 
@@ -134,9 +134,10 @@ def test_a_performance_column_the_new_event_lacks_is_padded_and_a_column_it_adds
     golden_extractor,
 ):
     """Property: D27 on the performance group. Event 1 lacks the ``Other`` timer column and event 2 carries an extra
-    column ``Extra``: both append without a refusal, ``Other`` is NaN at event 1 and equal to its source at events 0
-    and 2, ``Extra`` is NaN at events 0 and 1 and equal to its source at event 2, the group opens, and the variable-set
-    record of events 1 and 2 names the column.
+    column ``DIAG`` (a real performance column of the CF table that the golden's stores lack; the vocabulary gate
+    refuses an invented name): both append without a refusal, ``Other`` is NaN at event 1 and equal to its source at
+    events 0 and 2, ``DIAG`` is NaN at events 0 and 1 and equal to its source at event 2, the group opens, and the
+    variable-set record of events 1 and 2 names the column.
 
     Class: NEW CAPABILITY ("The gridded and the performance groups follow the same rule"). Plausible wrong
     implementation: the join wired to the node and link modes only, so the performance group refuses or becomes
@@ -147,7 +148,7 @@ def test_a_performance_column_the_new_event_lacks_is_padded_and_a_column_it_adds
     a = _ready(golden_extractor, clear=False)
     src0 = xr.open_zarr(_perf(a, 0), consolidated=False).load()
     _rewrite(_perf(a, 1), lambda ds: ds.drop_vars("Other"))
-    _rewrite(_perf(a, 2), lambda ds: ds.assign(Extra=ds["Total"] * 2))
+    _rewrite(_perf(a, 2), lambda ds: ds.assign(DIAG=ds["Total"] * 2))
     src2 = xr.open_zarr(_perf(a, 2), consolidated=False).load()
     a.process.consolidate_timeseries()
     stored = _group(a, _PERF).load()
@@ -156,11 +157,11 @@ def test_a_performance_column_the_new_event_lacks_is_padded_and_a_column_it_adds
     np.testing.assert_array_equal(other.sel(event_iloc=0).values, src0["Other"].isel(event_iloc=0, Rank=0).values)
     assert bool(other.sel(event_iloc=1).isnull().all())
     np.testing.assert_array_equal(other.sel(event_iloc=2).values, src2["Other"].isel(event_iloc=0, Rank=0).values)
-    extra = stored["Extra"].isel(Rank=0)
+    extra = stored["DIAG"].isel(Rank=0)
     assert bool(extra.sel(event_iloc=[0, 1]).isnull().all())
-    np.testing.assert_array_equal(extra.sel(event_iloc=2).values, src2["Extra"].isel(event_iloc=0, Rank=0).values)
+    np.testing.assert_array_equal(extra.sel(event_iloc=2).values, src2["DIAG"].isel(event_iloc=0, Rank=0).values)
     assert "Other" in str(stored[_RECORD].sel(event_iloc=1).values)
-    assert "Extra" in str(stored[_RECORD].sel(event_iloc=2).values)
+    assert "DIAG" in str(stored[_RECORD].sel(event_iloc=2).values)
 
 
 def test_the_gridded_group_pads_a_variable_the_new_event_lacks(golden_extractor):

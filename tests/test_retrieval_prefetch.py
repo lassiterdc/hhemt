@@ -5,6 +5,7 @@ fetcher, manifest, checksum and fill code run without a network.
 """
 
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import geopandas as gpd
@@ -108,7 +109,8 @@ def entry(**changes):
 
 
 def cache(cfg_system, key="test_dem"):
-    return SurfaceProducts.for_system(cfg_system).dem.parent / "retrieved" / key
+    # Source downloads are shared across target resolutions; only the prepared products have a per-resolution directory.
+    return Path(cfg_system.system_directory) / "surface" / "retrieved" / key
 
 
 def preflight_reads(cfg_system):

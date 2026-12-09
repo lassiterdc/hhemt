@@ -38,6 +38,7 @@ import pytest
 import xarray as xr
 
 from hhemt.exceptions import ConfigurationError
+from hhemt.surface.locator import SurfaceProducts
 from hhemt.water_level_boundary import BoundaryRecord
 from tests.fixtures.surface_stanza import stand_in_surface
 
@@ -655,8 +656,11 @@ def _write_dem(tmp_path: Path, ground: float) -> Path:
     dem = xr.DataArray(np.full((10, 10), ground, dtype="float32"), coords={"y": ys, "x": xs}, dims=("y", "x"))
     dem = dem.rio.write_crs("EPSG:32618")
     dem.rio.to_raster(tmp_path / "dem.tif")
-    (tmp_path / "system" / "surface").mkdir(parents=True, exist_ok=True)
-    shutil.copy(tmp_path / "dem.tif", tmp_path / "system" / "surface" / "dem.tif")
+    prepared = SurfaceProducts.for_system(
+        SimpleNamespace(system_directory=tmp_path / "system", target_dem_resolution=10.0)
+    ).dem
+    prepared.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(tmp_path / "dem.tif", prepared)
     return tmp_path / "dem.tif"
 
 

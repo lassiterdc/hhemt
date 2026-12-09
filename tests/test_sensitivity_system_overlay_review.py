@@ -33,8 +33,8 @@ from hhemt.config.loaders import load_system_config
 from hhemt.config.system import system_config
 from hhemt.sensitivity_analysis import (
     _SYSTEM_COMPILE_KEY_FIELDS,
-    _SYSTEM_SETUP_SHARED_FIELDS,
     TRITONSWMM_sensitivity_analysis,
+    _system_setup_shared_fields,
     _UniqueSystemTarget,
 )
 from hhemt.system import TRITONSWMM_system
@@ -108,7 +108,13 @@ def _real_system(tmp_path: Path, cfg, stem: str) -> TRITONSWMM_system:
 
 
 def _outcome(
-    tmp_path: Path, monkeypatch, name: str, *, overlay_first: bool = False, own_directory: bool = False
+    tmp_path: Path,
+    monkeypatch,
+    name: str,
+    *,
+    overlay_first: bool = False,
+    own_directory: bool = False,
+    with_storage: bool = False,
 ) -> dict:
     """Run the builder and preflight over a two-row matrix whose rows differ only in ``system.{name}``.
 
@@ -121,8 +127,16 @@ def _outcome(
     cells = _overlay_cells(tmp_path, master, name)
     if own_directory:
         cells["TRITONSWMM_software_directory"] = str(tmp_path / "own_checkout")
-    expected = getattr(system_config.model_validate({**master.model_dump(), **cells}), name)
-    rows = {"m1": cells, "m0": {}} if overlay_first else {"m0": {}, "m1": cells}
+    common = {}
+    if with_storage:
+        layer = tmp_path / "storage.geojson"
+        layer.write_text('{"type":"FeatureCollection","features":[]}')
+        stanza = master.surface_preparation.model_dump()
+        stanza["storage"] = {"fill_layer": layer, "node_attribute": "node", "fill_elevation_attribute": "fill"}
+        common["surface_preparation"] = stanza
+    expected = getattr(system_config.model_validate({**master.model_dump(), **common, **cells}), name)
+    overlaid = {**common, **cells}
+    rows = {"m1": overlaid, "m0": common} if overlay_first else {"m0": common, "m1": overlaid}
     df = _frame(rows)
     targets, _stub, _calls = _build(tmp_path, monkeypatch, df)
     if len(targets) == 2:
@@ -139,7 +153,7 @@ def _outcome(
 
 
 def test_the_setup_read_set_derived_from_the_readers_equals_the_builders_shared_set():
-    """Property: the fields the per-target setup reads, less the compile key, are exactly ``_SETUP_SHARED_FIELDS``.
+    """Property: every field per-target setup may read is a declared shared input in that setup.
 
     Input class: every ``cfg_system.NAME`` read of ``system.py`` and ``setup_workflow.py`` (matcher in the module
     docstring; unit: distinct field names). Class: REGRESSION for the entry's J1 judgement (the classification is
@@ -153,10 +167,11 @@ def test_the_setup_read_set_derived_from_the_readers_equals_the_builders_shared_
     assert "crs" in _SETUP_READS and "yaml" not in _SETUP_READS
     assert len(_SETUP_READS) > 10
     derived = _SETUP_READS - set(_SYSTEM_COMPILE_KEY_FIELDS)
-    assert derived == set(_SYSTEM_SETUP_SHARED_FIELDS), (
-        f"read by setup, not shared: {sorted(derived - set(_SYSTEM_SETUP_SHARED_FIELDS))}; "
-        f"shared, not read by setup: {sorted(set(_SYSTEM_SETUP_SHARED_FIELDS) - derived)}"
+    shared = _system_setup_shared_fields(has_storage=True)
+    assert derived == shared, (
+        f"read by setup, not shared: {sorted(derived - shared)}; shared, not read by setup: {sorted(shared - derived)}"
     )
+    assert shared - _system_setup_shared_fields(has_storage=False) == {"SWMM_model"}
 
 
 # ----------------------------------------------------------------------- the outcome over every field of the model
@@ -184,6 +199,11 @@ def test_no_system_config_field_is_discarded_in_silence_and_each_is_honored_spli
     every member passes, and so does one that refuses every non-key divergence only where the field is unreadable.
     """
     got = _outcome(tmp_path, monkeypatch, name, overlay_first=overlay_first)
+    if name == "SWMM_model":
+        assert got["build"] == "honored" and not got["refused"], "without storage, each member reads its own network"
+        with_storage = tmp_path / "with_storage"
+        with_storage.mkdir()
+        got = _outcome(with_storage, monkeypatch, name, overlay_first=overlay_first, with_storage=True)
 
     assert got["build"] != "discarded" or got["refused"], f"system.{name} is discarded in silence"
     if name in _SYSTEM_COMPILE_KEY_FIELDS:

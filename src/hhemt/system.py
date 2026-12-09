@@ -19,6 +19,7 @@ from hhemt.exceptions import CompilationError, ConfigurationError, ProcessingErr
 from hhemt.log import TRITONSWMM_system_log
 from hhemt.paths import SysPaths
 from hhemt.plot_system import TRITONSWMM_system_plotting
+from hhemt.surface.locator import SurfaceProducts, resolution_token
 from hhemt.swmm_markers import MAIN_C_RELATIVE_PATH, SWMM_MARKERS
 
 
@@ -338,9 +339,11 @@ class TRITONSWMM_system:
             )
 
         # Initialize paths with backend split
+        resolution = f"{resolution_token(self.cfg_system.target_dem_resolution)}m"
         self.sys_paths = SysPaths(
-            dem_processed=system_dir / f"elevation_{self.cfg_system.target_dem_resolution:.2f}m.dem",
-            mannings_processed=system_dir / f"mannings_{self.cfg_system.target_dem_resolution:.2f}m.dem",
+            dem_processed=system_dir / f"elevation_{resolution}.dem",
+            dem_storage_filled_processed=system_dir / f"elevation_{resolution}_storage_filled.dem",
+            mannings_processed=system_dir / f"mannings_{resolution}.dem",
             # TRITON-SWMM build dirs (coupled model)
             TRITONSWMM_build_dir_cpu=tritonswmm_dir / "build_tritonswmm_cpu",
             # TRITON-only build dirs (no SWMM coupling)
@@ -464,24 +467,36 @@ class TRITONSWMM_system:
         """Prepare the solver-neutral surface products, then format them for each enabled TRITON-family adapter.
 
         ``surface.runner.prepare_surface`` ingests, merges, aggregates and records the products under
-        ``{system_directory}/surface``; the TRITON files are written from those products only when an adapter of
-        the TRITON family is enabled.
+        ``{system_directory}/surface/{resolution token}m`` (one directory per target resolution). The TRITON-family
+        files are written from those products when an adapter of the TRITON family is enabled. The unfilled ASCII
+        DEM, which the grid and background readers need, is written for every system; the Manning's file is written
+        only where an enabled model reads it (``mannings_unneeded_reason`` is ``None``).
         """
         from hhemt.adapters import _triton_family
         from hhemt.surface.runner import prepare_surface
 
         prepare_surface(self, overwrite_outputs_if_already_created)
-        enabled = [key for key in _triton_family.families() if self.model_enabled(key)]
-        for index, key in enumerate(enabled):
-            _triton_family.write_triton_inputs(
-                self, self._analysis, key, overwrite=overwrite_outputs_if_already_created and index == 0
+        keys = self.enabled_adapter_keys
+        prepared_dems: set[Path] = set()
+        for key in _triton_family.families() if keys is None else keys:
+            if _triton_family.declares(key):
+                _triton_family.write_triton_inputs(
+                    self,
+                    self._analysis,
+                    key,
+                    overwrite=overwrite_outputs_if_already_created,
+                    prepared_dems=prepared_dems,
+                )
+        _triton_family.write_system_grids(
+            self, self._analysis, overwrite=overwrite_outputs_if_already_created, prepared_dems=prepared_dems
+        )
+        if self._analysis is not None:
+            # DR-11: the analysis takes up the surface it was just set up on; its report reads this copy only.
+            self._analysis.bind_surface_record(
+                SurfaceProducts.for_system(self.cfg_system).record, overwrite_outputs_if_already_created
             )
-        if not enabled:
-            # No TRITON-family adapter wrote the processed DEM, but an adapter that places a water-level boundary or
-            # a node on the DEM (the stock SWMM adapter) opens it at scenario preparation.
-            _triton_family.write_processed_dem(self, overwrite=overwrite_outputs_if_already_created)
         if verbose:
-            print(f"prepared surface products under {Path(self.cfg_system.system_directory) / 'surface'}")
+            print(f"prepared surface products under {SurfaceProducts.for_system(self.cfg_system).dem.parent}")
 
     def open_processed_mannings_as_rds(self):
         """The Manning's raster the TRITON family loads, opened with the DEM's header spliced on when they differ."""
@@ -509,7 +524,7 @@ class TRITONSWMM_system:
 
     @property
     def processed_dem_rds(self):
-        """The DEM file the TRITON family loads (a finished tree carries it; ``dem.tif`` is the solver-neutral twin)."""
+        """The unfilled DEM, for readers that need the system grid or terrain background."""
         from hhemt.adapters._triton_family import triton_dem_path
 
         return rxr.open_rasterio(triton_dem_path(self))

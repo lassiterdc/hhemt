@@ -21,6 +21,7 @@ import xarray as xr
 import hhemt.scenario  # noqa: F401 -- imported at collection, so no test is charged for the module's import time
 from hhemt import water_level_boundary as wlb
 from hhemt.exceptions import ProcessingError
+from hhemt.surface.locator import SurfaceProducts
 from hhemt.swmm_runnable import _parse
 from hhemt.validation import ValidationResult, _validate_external_boundaries
 from hhemt.water_level_boundary import BoundaryRecord, model_outfalls, model_series, series_identity_problems
@@ -349,7 +350,7 @@ def test_a_depth_refusal_is_marked_provisional_only_when_the_grid_was_built_in_m
     cfg_system, cfg_analysis = _coupled_configs(tmp_path, LAYER_MODEL.replace("OF_A -1.0", "OF_A 3.0"))
     messages = [m for f, m in _boundary_errors(cfg_system, cfg_analysis) if f == "analysis.dem_rim_resolution"]
     assert len(messages) == 1 and "OF_A" in messages[0] and "provisional" not in messages[0]
-    (cfg_system.system_directory / "surface" / "dem.tif").unlink()
+    SurfaceProducts.for_system(cfg_system).dem.unlink()
     cfg_system.processed_xllcorner, cfg_system.processed_yllcorner = 0.0, 0.0
     cfg_system.ncols = cfg_system.nrows = 10
     # The in-memory build runs the real stanza over the one source, so the stand-in states a real one.

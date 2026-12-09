@@ -13,11 +13,12 @@ import xarray as xr
 
 from hhemt.adapters import registry
 from hhemt.config.report import ModelSelectionConfig, report_config, validate_model_selection_base
-from hhemt.exceptions import ConfigurationError
+from hhemt.exceptions import ConfigurationError, ProcessingError
 from hhemt.report_renderers import model_selection as ms
 from hhemt.report_renderers._reporting_sets import MODEL_SELECTION_TEMPLATES, get_reporting_set
 from hhemt.report_renderers.sensitivity_benchmarking import _collect_rows, _find_perf_node
 from hhemt.sensitivity_classes import ClassPair, ClassTable
+from hhemt.surface.locator import SurfaceProducts
 
 
 def _table():
@@ -73,7 +74,7 @@ def test_performance_read_is_exactly_one_adapter():
     assert _find_perf_node(tree, "a", "swmm") is None
 
 
-def _analysis(tmp_path):
+def _analysis(tmp_path, *, surface_stamp_override=None):
     table = _table()
     table.write(tmp_path)
     cfg_path = tmp_path / "cfg_analysis.yaml"
@@ -92,12 +93,18 @@ def _analysis(tmp_path):
         df_sims=pd.DataFrame(index=[0]),
         _system=SimpleNamespace(
             cfg_system=SimpleNamespace(
+                system_directory=tmp_path,
+                processed_xllcorner=0,
+                processed_yllcorner=0,
+                nrows=2,
+                ncols=2,
                 target_dem_resolution=1.0,
                 SWMM_model="network.inp",
                 crs=SimpleNamespace(horizontal_epsg=32618),
             )
         ),
     )
+    grid_id = SurfaceProducts.for_system(member._system.cfg_system).common_grid_id()
     nodes = {}
     for key, cost in (("triton", 10.0), ("tritonswmm", 90.0), ("swmm", 2.0)):
         nodes[f"/member_a/{registry.family_for(key)}/performance/summary"] = xr.Dataset(
@@ -109,11 +116,14 @@ def _analysis(tmp_path):
                     {"max_flood_depth": (("event_iloc", "y", "x"), np.ones((1, 2, 2)))},
                     coords={"event_iloc": [0], "x": [0.5, 1.5], "y": [1.5, 0.5]},
                 )
+                stamp = grid_id if surface_stamp_override is None else surface_stamp_override.get(key, grid_id)
+                if stamp is not None:
+                    ds.attrs["common_grid_id"] = stamp
             else:
                 ds = xr.Dataset(
                     {
                         name: (("event_iloc", "link"), [[1.0]])
-                        for name in ("max_flow", "max_full_flow_ratio", "max_full_depth_ratio")
+                        for name in ("max_flow", "max_over_full_flow", "max_over_full_depth")
                     },
                     coords={"event_iloc": [0], "link": ["C1"]},
                 )
@@ -158,6 +168,22 @@ def test_four_pages_disclose_shared_base_and_all_planned_points(tmp_path):
             assert absent["error"] is None and absent["pareto"] is False
         if page == "hydraulic_comparison":
             assert "Absent: quantity not declared" in text
+
+
+@pytest.mark.parametrize("adapter, family", [("triton", "triton_only"), ("tritonswmm", "tritonswmm")])
+@pytest.mark.parametrize(
+    "stamp, message", [(None, "re-consolidate this analysis"), ("different", "differs from the prepared grid")]
+)
+def test_hydraulic_comparison_refuses_invalid_surface_grid(tmp_path, adapter, family, stamp, message):
+    analysis = _analysis(tmp_path, surface_stamp_override={adapter: stamp})
+    if stamp is None and adapter == "triton":
+        # Diagnose the missing stamp before attempting to resolve the base's unavailable grid.
+        analysis.sensitivity.members["a"]._system.cfg_system.processed_xllcorner = None
+    path = tmp_path / "plots" / "model_selection" / "model_selection__hydraulic_comparison.html"
+    with pytest.raises(ProcessingError, match=message) as error:
+        ms.render(analysis, _cfg("triton", "a"), path)
+    assert f"/member_a/{family}/surface/summary" in str(error.value)
+    assert not path.exists()
 
 
 def test_pareto_frontier_keeps_ties_and_rejects_dominated_points():

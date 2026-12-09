@@ -927,8 +927,8 @@ class TRITONSWMM_model_log(TRITONSWMM_log):
     consolidated_node_timeseries_cleared: LogField[bool] | None = None
     consolidated_link_timeseries_cleared: LogField[bool] | None = None
     # The same record for the gridded TRITON store (`TRITONSWMM_TRITON_tseries`), whose slice is read back from the
-    # `tritonswmm/triton/timeseries` branch before the store is deleted. The TRITON-only model
-    # keeps it in its own log and reads its slice back from `triton_only/triton/timeseries`.
+    # `tritonswmm/surface/timeseries` branch before the store is deleted. The TRITON-only model
+    # keeps it in its own log and reads its slice back from `triton_only/surface/timeseries`.
     consolidated_triton_timeseries_cleared: LogField[bool] | None = None
     # The same record for the standalone SWMM model's system series store (`SWMM_only_system_tseries`), whose slice is
     # read back from `swmm_only/system/timeseries` before the store is deleted. It lands in the

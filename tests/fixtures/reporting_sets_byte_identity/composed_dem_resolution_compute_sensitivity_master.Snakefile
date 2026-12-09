@@ -47,7 +47,7 @@ onerror:
 
 rule all:
     input:
-        "_status/a_setup_target_0_complete.flag", "_status/e_consolidate_member-0_complete.flag", "_status/e_consolidate_member-1_complete.flag", "_status/e_consolidate_member-2_complete.flag", "_status/e_consolidate_member-3_complete.flag", "_status/f_consolidate_experiment_complete.flag", "plots/system_overview.html", "plots/per_analysis/summary_table.html", "plots/appendix/scenario_status.html", "plots/errors_and_warnings/validation_report.html", "plots/disk_utilization.html", "plots/metadata.html", "plots/workflow_performance.html", "scenario_status.csv", "workflow_summary.md", expand("plots/sensitivity/per_sim/member-{member_id}/{event_id}/peak_flood_depth__member.{member_id}__evt.{event_id}.html", zip=True, member_id=MEMBER_EVENT_PAIRS_MEMBER, event_id=MEMBER_EVENT_PAIRS_EVT), expand("plots/sensitivity/per_sim/member-{member_id}/{event_id}/conduit_flow__member.{member_id}__evt.{event_id}.html", zip=True, member_id=MEMBER_EVENT_PAIRS_MEMBER, event_id=MEMBER_EVENT_PAIRS_EVT), expand("plots/sensitivity/benchmarking/benchmarking__{independent_var}.vs.total.html", independent_var=['n_devices']), "plots/eda/dem_resolution_cost_error.html", "plots/eda/dem_resolution_error_ecdf.html", "plots/eda/dem_resolution_diff_maps.html", "plots/eda/dem_resolution_coupling_table.html", "plots/eda/config_diff_maps.html", "analysis_report.format"
+        "_status/a_setup_target_0_complete.flag", "_status/e_consolidate_member-0_complete.flag", "_status/e_consolidate_member-1_complete.flag", "_status/e_consolidate_member-2_complete.flag", "_status/e_consolidate_member-3_complete.flag", "_status/f_consolidate_experiment_complete.flag", "plots/system_overview.html", "plots/per_analysis/summary_table.html", "plots/appendix/scenario_status.html", "plots/errors_and_warnings/validation_report.html", "plots/disk_utilization.html", "plots/metadata.html", "plots/workflow_performance.html", "scenario_status.csv", "workflow_summary.md", expand("plots/sensitivity/per_sim/member-{member_id}/{event_id}/peak_flood_depth__member.{member_id}__evt.{event_id}.html", zip=True, member_id=MEMBER_EVENT_PAIRS_MEMBER, event_id=MEMBER_EVENT_PAIRS_EVT), expand("plots/sensitivity/per_sim/member-{member_id}/{event_id}/conduit_flow__member.{member_id}__evt.{event_id}.html", zip=True, member_id=MEMBER_EVENT_PAIRS_MEMBER, event_id=MEMBER_EVENT_PAIRS_EVT), expand("plots/sensitivity/benchmarking/benchmarking__{independent_var}.vs.total.html", independent_var=['n_devices']), "plots/eda/dem_resolution_cost_error.html", "plots/eda/dem_resolution_error_ecdf.html", "plots/eda/dem_resolution_diff_maps.html", "plots/eda/dem_resolution_coupling_table.html", "plots/eda/config_diff_maps.html", "plots/dem_processing.html", "analysis_report.format"
 
 rule setup_target_0:
     output: "_status/a_setup_target_0_complete.flag"
@@ -769,6 +769,31 @@ rule plot_workflow_performance:
             2>&1 | tee {log}
         """
 
+rule plot_dem_processing:
+    input:
+        consolidated = "_status/f_consolidate_experiment_complete.flag",
+    output:
+        report(
+            "plots/dem_processing.html",
+            caption="report/captions/dem_processing.rst",
+            category="System Information",
+            subcategory="DEM Processing",
+            labels={"figure": "DEM processing"},
+        )
+    params:
+        source_paths_rst = lambda w, output: __import__("hhemt.workflow", fromlist=["_sources_rst_from_manifest"])._sources_rst_from_manifest(output[0]),
+    log: "_logs/plots/dem_processing.log"
+    conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
+    resources: mem_mb=1000, time_min=5
+    shell:
+        """
+        {PYTHON} -m hhemt.report_renderers._cli dem_processing \
+            --system-config {PYTEST_TMP}/test_composed_master_byte_iden0/synthetic_test_runs/synth_sensitivity/system_config.yaml \
+            --analysis-config {PYTEST_TMP}/test_composed_master_byte_iden0/synthetic_test_runs/synth_sensitivity/analysis_config.yaml \
+            --output {output} \
+            2>&1 | tee {log}
+        """
+
 localrules: export_scenario_status
 
 rule export_scenario_status:
@@ -1064,7 +1089,8 @@ rule render_report:
         "plots/eda/dem_resolution_error_ecdf.html",
         "plots/eda/dem_resolution_diff_maps.html",
         "plots/eda/dem_resolution_coupling_table.html",
-        "plots/eda/config_diff_maps.html"
+        "plots/eda/config_diff_maps.html",
+        "plots/dem_processing.html"
     output:
         "analysis_report.format"
     log: "{PYTEST_TMP}/test_composed_master_byte_iden0/synthetic_test_runs/synth_sensitivity/synth_sensitivity/logs/render_report.log"

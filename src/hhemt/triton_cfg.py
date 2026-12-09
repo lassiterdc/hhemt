@@ -150,10 +150,12 @@ _DEFAULTS = {
 # The two settings with no default anywhere: the analysis config requires them, so the mapping must carry them.
 _REQUIRED = ("COURANT", "HEXTRA")
 
-# Each optional initial-condition raster: its mapping key, the cfg key TRITON reads, and the analysis-config field
-# that carries it. One table, so the renderer, the grid check and the field names cannot drift apart.
+# Each optional initial-condition raster: its mapping key, the cfg key TRITON reads, and the name that labels it.
+# The depth raster comes from the analysis's `initial_condition` stanza, the two discharge rasters from the
+# analysis-config field of the same name. One table, so the renderer, the grid check and the names cannot drift apart.
+_DEPTH_FIELD = "initial_condition"
 _INITIAL_CONDITIONS = (
-    ("H_INFILE", "h_infile", "TRITON_initial_depth_raster"),
+    ("H_INFILE", "h_infile", _DEPTH_FIELD),
     ("QX_INFILE", "qx_infile", "TRITON_initial_qx_raster"),
     ("QY_INFILE", "qy_infile", "TRITON_initial_qy_raster"),
 )
@@ -477,12 +479,12 @@ _GRID_KEYS = ("ncols", "nrows", "xllcorner", "yllcorner", "cellsize")
 _HEADER_KEYS = frozenset((*_GRID_KEYS, "xllcenter", "yllcenter", "nodata_value"))
 
 # The closed set of length units a water-surface-elevation raster may be given in, each with its factor to meters.
-# `ftUS` is the US survey foot, 1200/3937 m. The analysis config's `TRITON_initial_depth_raster_units` Literal names
+# `ftUS` is the US survey foot, 1200/3937 m. The analysis config's `SuppliedRaster.units` Literal names
 # the same six keys, and a test holds the two equal.
 LEVEL_UNIT_FACTORS = {"m": 1.0, "cm": 0.01, "mm": 0.001, "in": 0.0254, "ft": 0.3048, "ftUS": 1200 / 3937}
 
 INITIAL_CONDITIONS_DIR_NAME = "triton_initial_conditions"
-_FILL_LINE = "Write: TRITON_initial_depth_nodata_fill: 0"
+_FILL_LINE = "Write: initial_condition.nodata_fill: 0"
 _WSE = "water_surface_elevation"
 
 
@@ -635,14 +637,14 @@ def _depth_values(
                 f"{label}: {int(negative.sum())} cells are negative, the first at ({_first_cell(negative)}) with "
                 f"value {_number_text(float(values[tuple(np.argwhere(negative)[0])]))}; the kind is 'depth', so a "
                 f"negative depth is refused and not clipped. If the grid holds elevations, set "
-                f"TRITON_initial_depth_raster_kind: {_WSE}"
+                f"initial_condition.kind: {_WSE}"
             )
     elif kind == _WSE:
         units, offset = options["units"], options["offset"]
         if units not in LEVEL_UNIT_FACTORS or offset is None:
             problems.append(
-                f"{label}: the kind '{_WSE}' needs TRITON_initial_depth_raster_units (one of "
-                f"{', '.join(LEVEL_UNIT_FACTORS)}) and TRITON_initial_depth_raster_datum_offset (meters)"
+                f"{label}: the kind '{_WSE}' needs initial_condition.units (one of "
+                f"{', '.join(LEVEL_UNIT_FACTORS)}) and initial_condition.datum_offset (meters)"
             )
         else:
             dem, dem_problems = parse_ascii_grid(dem_path, f"the processed DEM {dem_path.name}")
@@ -658,7 +660,7 @@ def _depth_values(
                 notes.append(f"{int(dry.sum())} cells below the ground set dry")
                 values = depth
     else:
-        problems.append(f"{label}: TRITON_initial_depth_raster_kind is {kind!r}; write 'depth' or '{_WSE}'")
+        problems.append(f"{label}: initial_condition.kind is {kind!r}; write 'depth' or '{_WSE}'")
     if nodata.any():
         if fill is None:
             problems.append(
@@ -699,7 +701,7 @@ def _initial_raster_file(field: str, source: Path, options: dict, dem_path: Path
     digest = _file_digest(source)
     digest.update(repr(sorted(options.items(), key=lambda item: item[0])).encode())
     digest.update(repr(sorted(dem_header.items())).encode())
-    if options["kind"] == _WSE and field == "TRITON_initial_depth_raster":
+    if options["kind"] == _WSE and field == _DEPTH_FIELD:
         digest.update(_file_digest(dem_path).digest())
     return dem_path.parent / INITIAL_CONDITIONS_DIR_NAME / f"{field}_{digest.hexdigest()[:12]}.txt"
 
@@ -708,8 +710,84 @@ def _initial_raster_file(field: str, source: Path, options: dict, dem_path: Path
 # The scenario's entry
 # ---------------------------------------------------------------------------------------------------------------
 
+_NO_OPTIONS = {"kind": None, "units": None, "offset": None, "fill": None}
 
-def triton_input_settings(cfg_system, cfg_analysis, *, dem_path, observation_file) -> dict:
+
+def _initial_depth_source(condition, initial_water_surface):
+    """The raster the depth cfg key is built from: the supplied raster, or the scenario's seeded one, or ``None``.
+
+    A seeded stanza needs the scenario's seeded raster, and without one the cfg cannot name an initial depth, so
+    it is refused and never read as a dry start.
+    """
+    if condition is None:
+        return None
+    if condition.source == "supplied_raster":
+        return condition.path
+    if initial_water_surface is None:
+        raise ConfigurationError(
+            field="initial_condition",
+            message="the analysis seeds the initial water surface from open water, and the scenario names no seeded "
+            "initial water-surface raster",
+            fix_hint="Run the open-water seeding stage for the scenario before its TRITON cfg is written",
+        )
+    return initial_water_surface
+
+
+def _initial_depth_options(condition) -> dict:
+    """The conversion settings of the depth raster: the stanza's own, or the seeded raster's fixed ones.
+
+    A seeded raster is a water-surface elevation in meters on the DEM's vertical datum, and a cell outside every
+    open-water polygon holds no data and starts dry.
+    """
+    if condition is None:
+        return dict(_NO_OPTIONS)
+    if condition.source == "supplied_raster":
+        return {
+            "kind": condition.kind,
+            "units": condition.units,
+            "offset": condition.datum_offset,
+            "fill": condition.nodata_fill,
+        }
+    return {"kind": _WSE, "units": "m", "offset": 0.0, "fill": 0.0}
+
+
+def _read_water_surface_raster(raster_path, label: str) -> tuple[AsciiGrid | None, list[str]]:
+    """A seeded GeoTIFF as the grid the checks read: its first band with the header keys of its own transform.
+
+    The header is derived from the raster's grid, so the shared header check compares the raster's real grid with
+    the processed DEM's. A raster that is not north-up with square cells cannot be a grid laid over the DEM and is
+    reported.
+    """
+    import rasterio
+
+    try:
+        with rasterio.open(raster_path) as source:
+            transform = source.transform
+            values = source.read(1).astype("float64")
+            header = {
+                "ncols": str(source.width),
+                "nrows": str(source.height),
+                "xllcorner": repr(source.bounds.left),
+                "yllcorner": repr(source.bounds.bottom),
+                "cellsize": repr(abs(transform.a)),
+            }
+            if source.nodata is not None:
+                header["nodata_value"] = repr(float(source.nodata))
+    except rasterio.errors.RasterioIOError as exc:
+        return None, [f"{label}: the file cannot be read as a raster ({exc})"]
+    square = math.isclose(abs(transform.a), abs(transform.e), rel_tol=1e-9)
+    if not (square and transform.b == 0 and transform.d == 0 and transform.e < 0):
+        return None, [f"{label}: the raster is not a north-up grid of square cells"]
+    return AsciiGrid(header, values), []
+
+
+def _print_initial_water_volume(depths: np.ndarray, cell_size: float) -> None:
+    """Print the volume the depth raster puts in the model: the sum of the depths times the cell area."""
+    volume = float(np.sum(depths)) * cell_size * cell_size
+    print(f"initial water volume loaded: {_number_text(volume)} m^3", flush=True)
+
+
+def triton_input_settings(cfg_system, cfg_analysis, *, dem_path, observation_file, initial_water_surface=None) -> dict:
     """The cfg mapping values for observation points and initial-condition rasters, after checking both.
 
     Returns ``TIME_SERIES_FLAG`` and ``OBSERVATION_LOC_FILE`` (the template's two observation placeholders),
@@ -722,7 +800,12 @@ def triton_input_settings(cfg_system, cfg_analysis, *, dem_path, observation_fil
     header, with a reader that splits on single spaces and reads a token without a decimal point as an integer, so
     the file is parsed here and a normalized copy is written under ``triton_initial_conditions/`` beside the
     processed DEM; the cfg names the copy. No-data cells take the depth fill, or 0 for a discharge, and a
-    water-surface-elevation depth raster is turned into depths.
+    water-surface-elevation depth raster is turned into depths. The depth raster is the analysis's
+    ``initial_condition`` stanza: its supplied raster, or, for a seeded stanza, ``initial_water_surface``, the
+    scenario's seeded GeoTIFF of water-surface elevation in meters on the DEM's vertical datum, with no data
+    outside every open-water polygon. A seeded stanza with no ``initial_water_surface`` is refused. The line
+    ``initial water volume loaded: {V} m^3`` is printed for the depth raster, V being the sum over cells of the
+    converted depth times the cell area.
 
     Raises ``ConfigurationError`` naming every offending point or raster when a point lies outside the processed
     DEM or on a cell TRITON cannot compute on, or a raster's grid differs from the DEM's, or a raster holds a
@@ -739,24 +822,20 @@ def triton_input_settings(cfg_system, cfg_analysis, *, dem_path, observation_fil
         **{placeholder: None for placeholder, __, __ in _INITIAL_CONDITIONS},
     }
     points_path = getattr(cfg_system, "observation_points", None)
+    condition = getattr(cfg_analysis, "initial_condition", None)
     # Literal names, so a reader of the config models finds each setting read here.
     rasters = {
-        "H_INFILE": getattr(cfg_analysis, "TRITON_initial_depth_raster", None),
+        "H_INFILE": _initial_depth_source(condition, initial_water_surface),
         "QX_INFILE": getattr(cfg_analysis, "TRITON_initial_qx_raster", None),
         "QY_INFILE": getattr(cfg_analysis, "TRITON_initial_qy_raster", None),
     }
-    depth_options = {
-        "kind": getattr(cfg_analysis, "TRITON_initial_depth_raster_kind", None),
-        "units": getattr(cfg_analysis, "TRITON_initial_depth_raster_units", None),
-        "offset": getattr(cfg_analysis, "TRITON_initial_depth_raster_datum_offset", None),
-        "fill": getattr(cfg_analysis, "TRITON_initial_depth_nodata_fill", None),
-    }
+    depth_options = _initial_depth_options(condition)
     if points_path is None and not any(rasters.values()):
         return settings
     dem_path = Path(dem_path)
     if not dem_path.is_file():
         raise ConfigurationError(
-            field="observation_points" if points_path is not None else "TRITON_initial_*_raster",
+            field="observation_points" if points_path is not None else "initial_condition, TRITON_initial_*_raster",
             message=f"the processed DEM {dem_path} does not exist, so the inputs cannot be checked against it",
             fix_hint="Run system setup before preparing scenarios",
         )
@@ -797,17 +876,21 @@ def triton_input_settings(cfg_system, cfg_analysis, *, dem_path, observation_fil
                 continue
             source = Path(source)
             is_depth = placeholder == "H_INFILE"
-            options = depth_options if is_depth else {"kind": None, "units": None, "offset": None, "fill": None}
+            seeded = is_depth and condition.source == "seed_from_open_water"
+            options = depth_options if is_depth else dict(_NO_OPTIONS)
             label = f"{field} ({source.name})"
-            if is_depth and options["kind"] is None:
-                fields.append(field)
-                problems.append(f"{label}: TRITON_initial_depth_raster_kind is not set; write 'depth' or '{_WSE}'")
-                continue
             target = _initial_raster_file(field, source, options, dem_path, dem_header)
             if target.is_file():
                 settings[placeholder] = str(target)
+                if is_depth:
+                    written, written_problems = parse_ascii_grid(target, label)
+                    if written is None:
+                        fields.append(field)
+                        problems += written_problems
+                    else:
+                        _print_initial_water_volume(written.values, dem_header["cellsize"])
                 continue
-            grid, raster_problems = parse_ascii_grid(source, label)
+            grid, raster_problems = (_read_water_surface_raster if seeded else parse_ascii_grid)(source, label)
             if grid is not None:
                 raster_problems = _grid_header_problems(label, grid, dem_header)
             values, note = None, ""
@@ -822,6 +905,9 @@ def triton_input_settings(cfg_system, cfg_analysis, *, dem_path, observation_fil
             target.parent.mkdir(parents=True, exist_ok=True)
             write_triton_ascii_grid(target, values)
             print(f"[TRITON inputs] {field}: wrote {target.name}" + (f"; {note}" if note else ""), flush=True)
+            if is_depth:
+                # The file holds the values rounded to 5 decimals, and the volume is of what TRITON reads.
+                _print_initial_water_volume(np.round(values, 5), dem_header["cellsize"])
             settings[placeholder] = str(target)
     if problems:
         raise ConfigurationError(

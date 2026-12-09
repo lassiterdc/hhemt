@@ -109,6 +109,9 @@ EXPECTED_LADDER: list[str] = [
     "V0034__per_record_water_level_series",
     "V0035__analysis_adapter_list",
     "V0036__surface_preparation_stanza",
+    "V0037__surface_group_kind",
+    # DR-6: the five TRITON-named initial depth fields become the initial_condition stanza.
+    "V0038__initial_condition_stanza",
 ]
 
 

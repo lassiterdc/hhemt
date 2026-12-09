@@ -98,6 +98,7 @@ class _Process:
     _mode_of_group = pa.TRITONSWMM_analysis_post_processing._mode_of_group
     _prepare_summary_group = staticmethod(pa.TRITONSWMM_analysis_post_processing._prepare_summary_group)
     _write_summary_group = pa.TRITONSWMM_analysis_post_processing._write_summary_group
+    _refuse_unknown_variables = pa.TRITONSWMM_analysis_post_processing._refuse_unknown_variables
 
     def _summary_records(self, mode):
         return {}

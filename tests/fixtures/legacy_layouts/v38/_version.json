@@ -1,0 +1,21 @@
+{
+  "created_at": "2026-12-03T21:32:41Z",
+  "layout_version": 38,
+  "migration_history": [
+    {
+      "applied_at": "2026-12-03T21:32:42Z",
+      "migration_id": "V0037__surface_group_kind",
+      "toolkit_version": "0.1.0",
+      "version_from": 36,
+      "version_to": 37
+    },
+    {
+      "applied_at": "2026-12-07T19:00:00Z",
+      "migration_id": "V0038__initial_condition_stanza",
+      "toolkit_version": "0.1.0",
+      "version_from": 37,
+      "version_to": 38
+    }
+  ],
+  "toolkit_version": "0.1.0"
+}

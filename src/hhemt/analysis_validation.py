@@ -222,6 +222,16 @@ def check_system_setup(analysis: TRITONSWMM_analysis) -> CheckResult:
     return CheckResult(name="System setup", level="system", passed=passed, summary=summary, details=issues)
 
 
+def _head_bearing(sens, members: dict) -> dict:
+    """``members`` without those whose every class-table pair is shared or skipped: they own no run or tree (ADR-18).
+
+    A member absent from the table raises by name (``ClassTable.head_bearing``). A master without a class table
+    (a bare harness) keeps every member.
+    """
+    table = getattr(sens, "class_table", None)
+    return members if table is None else table.head_bearing(members)
+
+
 def _iter_members_or_self(analysis: TRITONSWMM_analysis):
     """Yield (member_id, member) for sensitivity master, else (None, analysis)."""
     sensitivity_on = getattr(analysis.cfg_analysis, "toggle_sensitivity_analysis", False)
@@ -229,7 +239,7 @@ def _iter_members_or_self(analysis: TRITONSWMM_analysis):
     if sensitivity_on and sens is not None:
         # Every member, removed ones included (read-only views): a removed member's scenarios are listed from its
         # moved records instead of silently dropping out of the check.
-        yield from all_members_for_reading_of(sens).items()
+        yield from _head_bearing(sens, all_members_for_reading_of(sens)).items()
     else:
         yield None, analysis
 
@@ -451,7 +461,9 @@ def check_analysis_summaries_created(analysis: TRITONSWMM_analysis) -> CheckResu
         sens_zarr = analysis.analysis_paths.experiment_datatree_zarr
         if sens_zarr is None or not sens_zarr.exists():
             missing.append({"detail": f"Sensitivity DataTree zarr missing at {sens_zarr}"})
-        for member_id, sub in all_members_for_reading_of(analysis.sensitivity).items():
+        for member_id, sub in _head_bearing(
+            analysis.sensitivity, all_members_for_reading_of(analysis.sensitivity)
+        ).items():
             if getattr(sub, "is_recorded_member", False):
                 # A removed member's tree is in the master by design: test its group there. The view provides no
                 # `analysis_paths` on purpose, so a site reading it unadapted fails loudly instead of reporting a
@@ -2585,8 +2597,8 @@ _RECLAIM_LOG_FIELDS: dict[str, str] = {
         "swmm_only/swmm_link/timeseries branch of analysis_datatree.zarr)"
     ),
     "consolidated_triton_timeseries_cleared": (
-        "TRITON gridded timeseries (cleared; copy in the tritonswmm/triton/timeseries, "
-        "triton_only/triton/timeseries or triton_loose/triton/timeseries branch of analysis_datatree.zarr)"
+        "TRITON gridded timeseries (cleared; copy in the tritonswmm/surface/timeseries, "
+        "triton_only/surface/timeseries or triton_loose/surface/timeseries branch of analysis_datatree.zarr)"
     ),
     "consolidated_system_timeseries_cleared": (
         "SWMM-only system timeseries (cleared; copy in the swmm_only/system/timeseries "

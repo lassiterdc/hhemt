@@ -395,3 +395,37 @@ def test_the_resume_flag_guard_asks_for_every_scenario_including_a_removed_one(t
     # A sensitivity primary refuses without enumerating member flags.
     analysis.cfg_analysis.toggle_sensitivity_analysis = True
     assert TRITONSWMM_analysis._all_sim_flags_present(analysis) is False
+
+
+# ---------------------------------------------------------------------------------------
+# A member plans from the persisted class table; a directory that is not a member does not
+# ---------------------------------------------------------------------------------------
+def _experiment_with_table(tmp_path: Path) -> Path:
+    """An experiment root whose persisted class table gives member ``a`` the ``swmm`` head only."""
+    from hhemt.sensitivity_classes import ClassPair, ClassTable
+
+    root = tmp_path / "experiment"
+    ClassTable(
+        ("tritonswmm", "swmm"),
+        (ClassPair("a", "tritonswmm", "shared", "b"), ClassPair("a", "swmm", "head", "a")),
+    ).write(root)
+    return root
+
+
+def test_a_member_directory_plans_only_its_class_heads(tmp_path: Path) -> None:
+    root = _experiment_with_table(tmp_path)
+    analysis = _FakeAnalysis(root / "members" / "member_a", ["tritonswmm", "swmm"], _EVENTS)
+    analysis.cfg_analysis.is_experiment_member = True
+
+    assert run_plan(analysis).adapter_keys == ("swmm",)
+
+
+def test_an_experiment_flagged_analysis_outside_a_member_directory_plans_as_an_ordinary_analysis(
+    tmp_path: Path,
+) -> None:
+    """The persisted table sits two levels up, but only a ``member_*`` directory has a row in it."""
+    root = _experiment_with_table(tmp_path)
+    analysis = _FakeAnalysis(root / "members" / "standalone", ["tritonswmm", "swmm"], _EVENTS)
+    analysis.cfg_analysis.is_experiment_member = True
+
+    assert run_plan(analysis).adapter_keys == ("tritonswmm", "swmm")

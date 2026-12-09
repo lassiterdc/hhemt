@@ -83,11 +83,11 @@ If you do not agree to the terms for a particular contribution, open an issue to
       your cluster's batch scheduler.
     - **The compile venue.** The guard is armed by default. A pytest session must declare a
       permitted *venue* before the session builds the solver or executes SWMM. The recipe
-      `just test-gated` leaves `HHEMT_COMPILE_VENUE` unset, so a laptop session that runs the recipe is not a permitted
+      `just test-gated` leaves `HHEMT_COMPILE_VENUE` unset, so a session on a machine that may not build the solver is not a permitted
       venue. On a machine that may build the solver, export `HHEMT_COMPILE_VENUE=toolchain` before
       the recipe, or before a direct `pytest` call. The isolated-nodes job of `test.yml`, the
       compile-bearing step of `compile-tests.yml`, and the cluster suite scripts of the project's harness set the variable themselves.
-      The harness scripts are `submit_suite_uva.sh` and `rerun.sh`. A laptop session never sets the variable.
+      The harness scripts are `submit_suite_uva.sh` and `rerun.sh`. A session on a machine that may not build the solver never sets the variable.
       Neither export implies the other. A run with the venue declared
       and the requirement unset is green even when no compile is possible. A run with the requirement
       set and no venue declared refuses every compile. A run with neither export recorded

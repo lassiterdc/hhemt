@@ -46,7 +46,7 @@ _OVERRIDDEN_KEYS = (
 )
 # The stochastic ensemble's election: five of the seven classes, so no directory removal is involved.
 _FIVE_CLASSES = ["timeseries", "coupled_rpt", "hydro_out", "prep_inputs", "standalone_rpt"]
-_SUMMARY_GROUPS = ("tritonswmm/triton/summary", "tritonswmm/swmm_node/summary", "tritonswmm/swmm_link/summary")
+_SUMMARY_GROUPS = ("tritonswmm/surface/summary", "tritonswmm/swmm_node/summary", "tritonswmm/swmm_link/summary")
 
 
 @pytest.fixture(autouse=True)
@@ -174,7 +174,7 @@ def test_no_time_series_store_remains_for_any_scenario(golden_extractor, monkeyp
         assert _summary_stores_open(after, event_iloc), f"{event_id}: a summary store is missing or unopenable"
 
     store = Path(after.analysis_paths.analysis_datatree_zarr)
-    assert (store / "tritonswmm" / "triton" / "summary").is_dir(), "control: the summary tier is in the tree"
+    assert (store / "tritonswmm" / "surface" / "summary").is_dir(), "control: the summary tier is in the tree"
     for group in _SUMMARY_GROUPS:
         if (store / group).is_dir():
             ds = xr.open_zarr(store, group=group, consolidated=False, chunks=None).load()

@@ -45,7 +45,7 @@ def source(name, values, transform, *, mask=False, resampling=None):
 
 def merged(tmp_path, sources, transform=None, shape=None):
     first = sources[0].files[0]
-    products = SurfaceProducts.for_system(SimpleNamespace(system_directory=tmp_path))
+    products = SurfaceProducts.for_system(SimpleNamespace(system_directory=tmp_path, target_dem_resolution=2.0))
     return merge.merge_sources(
         sources,
         products,

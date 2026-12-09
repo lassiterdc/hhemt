@@ -1,7 +1,7 @@
 """Metadata report renderer (ADR-14 / C10).
 
 Renders ONE mostly-static HTML page under the "Metadata" ReportingSet category,
-with three sub-sections. It IS fully self-contained and renders with no network at view
+with four sub-sections. It IS fully self-contained and renders with no network at view
 time. That was briefly untrue -- [Q148] traded it away when the Reproduction Guide tables
 adopted CDN Tabulator -- and [Q160](7) bought it back by vendoring Tabulator and bundling
 it inline, so the retraction that used to stand here is retired rather than left behind a
@@ -16,7 +16,13 @@ later correction ([Q149]).
       SAME {analysis_dir}/validation_report.json the Errors-and-Warnings
       renderer reads (ADR-14 D1: no second read-model). Graceful-absent on a
       tree consolidated before the reclaim shipped.
-  (3) Reproduction guide  -- every config field grouped USER=Supply /
+  (3) Licensing           -- a Data table and a Software table, each grouped by
+      license (DR-12). Data: the license each retrieved layer's source descriptor
+      applied (with its quoted statements), each user-supplied surface layer's
+      declared license (unset reads `unknown`) and each prebuilt model directory's
+      dataset licenses from the crate. Software: the programs of each adapter
+      license declaration the crate records, and hhemt. Reads and enforces nothing.
+  (4) Reproduction guide  -- every config field grouped USER=Supply /
       HPC=Amend / EXPERIMENT=Keep via reprex_taxonomy.all_field_bucket
       (pure config-SCHEMA introspection; placeholders only, zero-user-info).
 
@@ -47,6 +53,7 @@ from __future__ import annotations
 
 import csv
 import html as _html
+import importlib.metadata
 import io
 import json
 import logging
@@ -3622,6 +3629,228 @@ def _build_data_availability_html(report_path: Path) -> str:
     return "\n".join(parts)
 
 
+# --- Licensing ------------------------------------------------------------------------------------------------------
+
+_UNKNOWN_LICENSE = "unknown"
+_LICENSE_ENTITY_PREFIX = "#license-"
+_PREBUILT_ENTITY_PREFIX = "#prebuilt-"
+
+
+class _LicenseItem(NamedTuple):
+    """One dataset or program with the license it is recorded under; ``detail`` lines are plain text."""
+
+    license: str
+    item: str
+    detail: tuple[str, ...]
+
+
+def _hhemt_license() -> str:
+    """hhemt's own license as its installed distribution declares it (PEP 639), ``unknown`` when it declares none."""
+    try:
+        declared = importlib.metadata.metadata("hhemt").get("License-Expression")
+    except importlib.metadata.PackageNotFoundError:
+        return _UNKNOWN_LICENSE
+    return declared or _UNKNOWN_LICENSE
+
+
+def _surface_stanza(analysis: TRITONSWMM_analysis) -> Any:
+    return getattr(getattr(getattr(analysis, "_system", None), "cfg_system", None), "surface_preparation", None)
+
+
+def _retrieved_descriptor_keys(analysis: TRITONSWMM_analysis) -> list[str]:
+    """The descriptor key of each retrieved (descriptor-backed) layer of the analysis's surface stanza."""
+    stanza = _surface_stanza(analysis)
+    layers = stanza.input_layers() if stanza is not None else []
+    return sorted({reference.descriptor for _label, reference in layers if reference.descriptor is not None})
+
+
+def _manifest_path(analysis: TRITONSWMM_analysis, key: str) -> Path:
+    """The retrieval manifest of descriptor ``key``: the live cache's when it exists, else the bundle's own copy.
+
+    A bundle archives the manifest under its descriptor key (``bundled_retrieval_manifest_rel``), so the same page
+    reads the same record live and re-rendered from a bundle. When neither exists the live path is returned, so the
+    renderer still declares the source it would have read.
+    """
+    from hhemt.bundle._path_policy import bundled_retrieval_manifest_rel
+
+    system_directory = getattr(
+        getattr(getattr(analysis, "_system", None), "cfg_system", None), "system_directory", None
+    )
+    live = Path(system_directory) / "surface" / "retrieved" / key / "manifest.json" if system_directory else None
+    bundled = Path(analysis.analysis_paths.analysis_dir) / bundled_retrieval_manifest_rel(key)
+    if live is not None and live.is_file():
+        return live
+    return bundled if bundled.is_file() or live is None else live
+
+
+def _statement_lines(statements: list[dict[str, str]], reason: str | None) -> list[str]:
+    lines = [f"“{s['text']}” ({s['url']}, read {s['read_date']})" for s in statements]
+    if reason:
+        lines.append(f"applied because: {reason}")
+    return lines
+
+
+def _descriptor_items(label: str, key: str, analysis: TRITONSWMM_analysis) -> list[_LicenseItem]:
+    """The license applied to a retrieved layer, from the manifest its retrieval wrote, with every statement it quotes.
+
+    A layer whose retrieval left no readable manifest falls back to the descriptor registry's current record, and the
+    row says so; a descriptor the registry does not know reads ``unknown``.
+    """
+    from hhemt.retrieval.registry import get_descriptor
+
+    item = f"{label}: {key}"
+    path = _manifest_path(analysis, key)
+    if path.is_file():
+        try:
+            manifest = json.loads(path.read_text())
+            return [
+                _LicenseItem(
+                    str(manifest["license_applied"]),
+                    item,
+                    tuple(_statement_lines(manifest["license_statements"], manifest.get("license_reason"))),
+                )
+            ]
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    try:
+        descriptor = get_descriptor(key)
+    except ValueError:
+        return [
+            _LicenseItem(
+                _UNKNOWN_LICENSE, item, ("no retrieval manifest was found and the descriptor is unregistered",)
+            )
+        ]
+    return [
+        _LicenseItem(
+            descriptor.license_applied,
+            item,
+            (
+                "no readable retrieval manifest was found; this is the descriptor registry's current record",
+                *_statement_lines(list(descriptor.license_statements), descriptor.license_reason),
+            ),
+        )
+    ]
+
+
+def _prebuilt_items(graph: list[dict]) -> list[_LicenseItem]:
+    """One row per dataset of each prebuilt model directory the crate records, under the license its entry declares."""
+    items: list[_LicenseItem] = []
+    for entity in graph:
+        entity_id = str(entity.get("@id", ""))
+        if not entity_id.startswith(_PREBUILT_ENTITY_PREFIX):
+            continue
+        key = entity_id.removeprefix(_PREBUILT_ENTITY_PREFIX)
+        for record in _prop(entity, "datasetLicenses") or []:
+            if isinstance(record, dict):
+                items.append(
+                    _LicenseItem(
+                        str(record.get("license") or _UNKNOWN_LICENSE),
+                        f"{record.get('dataset')} (prebuilt model directory of {key})",
+                        ("declared in the analysis configuration",),
+                    )
+                )
+    return items
+
+
+def _program_items(graph: list[dict]) -> list[_LicenseItem]:
+    """One row per program of each adapter license declaration the crate records, ending in hhemt itself."""
+    items: list[_LicenseItem] = []
+    for entity in graph:
+        entity_id = str(entity.get("@id", ""))
+        if not entity_id.startswith(_LICENSE_ENTITY_PREFIX):
+            continue
+        key = entity_id.removeprefix(_LICENSE_ENTITY_PREFIX)
+        for program in _prop(entity, "programs") or []:
+            if not isinstance(program, dict):
+                continue
+            items.append(
+                _LicenseItem(
+                    str(program.get("spdx") or program.get("terms_name") or _UNKNOWN_LICENSE),
+                    f"{program.get('program')} (adapter {key})",
+                    (
+                        f"{program.get('terms_name')}, status {program.get('status')}",
+                        f"terms {program.get('terms_version')}, read {program.get('date_read')}",
+                        "permitted routes: " + ", ".join(program.get("permitted_routes") or []),
+                    ),
+                )
+            )
+    items.append(_LicenseItem(_hhemt_license(), "hhemt", ("this toolkit",)))
+    return items
+
+
+def _license_table(items: list[_LicenseItem], column: str) -> str:
+    """One row per distinct license, naming every item recorded under it; ``unknown`` sorts last."""
+    by_license: dict[str, list[_LicenseItem]] = {}
+    for item in items:
+        by_license.setdefault(item.license, []).append(item)
+    rows = []
+    for license_name in sorted(by_license, key=lambda name: (name == _UNKNOWN_LICENSE, name)):
+        entries = "".join(
+            f"<li><strong>{_esc(item.item)}</strong>" + "".join(f"<br>{_esc(line)}" for line in item.detail) + "</li>"
+            for item in sorted(by_license[license_name], key=lambda item: item.item)
+        )
+        rows.append([_code(license_name), f"<ul>{entries}</ul>"])
+    return _grid_table(["License", column], rows)
+
+
+def _build_licensing_html(doc: dict | None, analysis: TRITONSWMM_analysis) -> str:
+    """The Licensing subsection: a Data table and a Software table, each grouped by license.
+
+    Data rows are the retrieved layers (the license each source descriptor applied, with its quoted statements), the
+    user-supplied layers (the license the configuration declares; unset reads ``unknown``) and the datasets of each
+    prebuilt model directory. Software rows are the programs of each adapter license declaration the crate records,
+    and hhemt. The subsection reads the RO-Crate and the configuration already written and enforces nothing.
+    """
+    from hhemt.adapters.license import NOT_LEGAL_ADVICE
+
+    stanza = getattr(getattr(getattr(analysis, "_system", None), "cfg_system", None), "surface_preparation", None)
+    graph = _graph(doc) if doc is not None else []
+    data_items: list[_LicenseItem] = []
+    unset_layers: list[str] = []
+    for label, reference in stanza.input_layers() if stanza is not None else []:
+        if reference.descriptor is not None:
+            data_items.extend(_descriptor_items(label, reference.descriptor, analysis))
+            continue
+        declared = reference.license
+        if declared is None:
+            unset_layers.append(label)
+        data_items.append(
+            _LicenseItem(
+                declared if declared is not None else _UNKNOWN_LICENSE,
+                f"{label}: user-supplied file",
+                ("license not declared in the configuration",)
+                if declared is None
+                else ("declared in the configuration",),
+            )
+        )
+    data_items.extend(_prebuilt_items(graph))
+
+    parts = [
+        _heading("Licensing"),
+        _banner(
+            "This subsection reports the licenses recorded for this analysis's inputs and programs and enforces "
+            f"nothing. {NOT_LEGAL_ADVICE} A license that is not recorded is registered as unknown."
+        ),
+        '<h4 id="licensing-data">Data</h4>',
+        _license_table(data_items, "Datasets") or _banner("No input dataset license is recorded."),
+    ]
+    if unset_layers:
+        parts.append(
+            _banner_html(
+                "No license is declared for the user-supplied layer(s) "
+                + ", ".join(_code(name) for name in unset_layers)
+                + "; bundle and publish list each as a finding."
+            )
+        )
+    parts.append('<h4 id="licensing-software">Software</h4>')
+    if doc is None:
+        parts.append(
+            _banner_html(f"No {_code(_SIDECAR_FILENAME)} record was found, so no adapter license declaration is shown.")
+        )
+    parts.append(_license_table(_program_items(graph), "Programs"))
+    return "\n".join(parts)
+
+
 #: The page's sections, in render order. Module-level so the jump-nav and the test's
 #: anchor coverage read ONE declaration -- a literal in each drifted silently when the
 #: Data Availability section landed and only the nav learned about it.
@@ -3635,7 +3864,7 @@ def _build_data_availability_html(report_path: Path) -> str:
 #: untouched and their emitted bytes are unchanged.
 _TABULATOR_JS_MODE = "inline"
 
-_SECTION_TITLES = ("Provenance", "Data Availability", "Reproduction Guide")
+_SECTION_TITLES = ("Provenance", "Data Availability", "Licensing", "Reproduction Guide")
 
 #: `[Q160]`(7): the run-timeline and SLURM-efficiency tables are PERFORMANCE data and
 #: render on the Workflow Performance page (`workflow_performance.py`), which owns this
@@ -3828,7 +4057,7 @@ def render(
     report_cfg: report_config,
     output_path: Path,
 ) -> Path:
-    """Render the Metadata page (provenance + data availability + reproduction guide).
+    """Render the Metadata page (provenance + data availability + licensing + reproduction guide).
 
     `[Q160]`(7): the run timeline and the SLURM-efficiency table are no longer here.
     They are PERFORMANCE data and render on the Workflow Performance page
@@ -3888,6 +4117,7 @@ def render(
             doc = json.loads(sidecar_path.read_text())
             provenance_html = _build_provenance_html(doc, analysis_dir=analysis_dir, analysis=analysis)
         else:
+            doc = None
             provenance_html = _omitted("Provenance", f"no {_code(_SIDECAR_FILENAME)} record was found")
 
     # (2) Data availability -- reads the SAME persisted validation_report.json the
@@ -3903,7 +4133,21 @@ def render(
         artist.add_channel("availability", ProvenanceRef(source_path=_VALIDATION_REPORT_FILENAME))
         data_availability_html = _build_data_availability_html(validation_report_path)
 
-    # (3) Reproduction guide -- config-schema introspection (no file read) for the
+    # (3) Licensing -- the license of every input dataset and every program, projected from the SAME sidecar the
+    # Provenance section reads (already declared above), the source descriptors, and the surface stanza of the
+    # system configuration. Reads and enforces nothing beyond that: no second record, no file of its own.
+    with prov.artist(
+        axes_id="html_section",
+        kind="table",
+        note="licensing subsection (adapter and prebuilt-directory license records in the provenance record, "
+        "retrieval manifests, surface input licenses)",
+    ) as artist:
+        artist.add_channel("licenses", ProvenanceRef(source_path=_SIDECAR_FILENAME))
+        # The manifest each retrieved layer's license is read from is declared whether or not it exists (ADR-6 D3).
+        source_paths.extend(_manifest_path(analysis, key) for key in _retrieved_descriptor_keys(analysis))
+        licensing_html = _build_licensing_html(doc, analysis)
+
+    # (4) Reproduction guide -- config-schema introspection (no file read) for the
     # descriptions / requiredness / defaults, plus in-memory config values for the
     # HPC and EXPERIMENT buckets only. `_config_field_rows` still takes no analysis,
     # so its zero-user-info guarantee stays structural rather than disciplinary.
@@ -3923,6 +4167,7 @@ def render(
         _resolve_inline_css(report_cfg),
         provenance_html,
         data_availability_html,
+        licensing_html,
         reprex_guide.html,
         fragments=reprex_guide.fragments,
     )

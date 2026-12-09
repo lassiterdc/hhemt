@@ -56,6 +56,12 @@ The per-scenario processing step `hhemt.process_timeseries_runner` writes the ti
 ??? note "Write timing and held analyses of the per-system tier"
     `system.process.consolidate_system_datatree()` writes the tier into `system_datatree.zarr` in the system directory. The tier is written only when that method is called explicitly. No workflow, command-line command, or test calls the method. The writes use append mode over the analyses bound to the system, so the store holds the analyses that were bound when some call ran. Only analyses bound at some call have a group in the store.
 
+### The prepared surface of a system
+
+System setup writes the prepared rasters and processing record to `{system_directory}/surface/{resolution}m/`. Each target resolution has a separate directory. A resolution exact to 2 decimal places keeps that spelling, such as `10.00`. Other resolutions retain the full precision of the configured value.
+
+To rebuild missing prepared rasters, call `process_system_level_inputs()` on the configured system for the analysis. The rebuild leaves scenario files and workflow flags unchanged. Plotting stops and shows the expected path when the prepared elevation grid is missing. Plotting never rebuilds the grid.
+
 ## The default state
 
 A config states `toggle_consolidate_timeseries` and `timeseries_keep_triton_gridded`, because neither has a default, and a config that omits either is refused at load with a message that names the field. With `toggle_consolidate_timeseries` set to `true`, `timeseries_keep_triton_gridded` set to `null`, and none of the 3 other keys set, a run keeps the consolidated time series in the consolidated tree of the analysis and removes every raw and intermediate output. For a sensitivity analysis, the consolidated tree is the experiment tree.
@@ -100,13 +106,13 @@ A cleared event stays as stored. An event that still has per-scenario stores is 
 
 | Group | Holds |
 |---|---|
-| `tritonswmm/triton` | Coupled model, 2D surface results |
+| `tritonswmm/surface` | Coupled model, 2D surface results |
 | `tritonswmm/swmm_node` | Coupled model, SWMM node results |
 | `tritonswmm/swmm_link` | Coupled model, SWMM link results |
 | `tritonswmm/performance` | Coupled model, performance summary |
-| `triton_only/triton` | TRITON-only model, 2D surface results |
+| `triton_only/surface` | TRITON-only model, 2D surface results |
 | `triton_only/performance` | TRITON-only model, performance summary |
-| `triton_loose/triton` | Loose TRITON model, 2D surface results |
+| `triton_loose/surface` | Loose TRITON model, 2D surface results |
 | `triton_loose/performance` | Loose TRITON model, performance summary |
 | `swmm_only/swmm_node` | SWMM-only model, node results |
 | `swmm_only/swmm_link` | SWMM-only model, link results |
@@ -114,9 +120,9 @@ A cleared event stays as stored. An event that still has per-scenario stores is 
 
 Each `performance` group of a TRITON-bearing model also holds a `summary_by_rank` group beside `summary`, at `tritonswmm/performance/summary_by_rank` and `triton_only/performance/summary_by_rank`. The group holds every column of the performance series summed over `timestep`, on the dimensions `(event_iloc, Rank)`, with `cell_methods` set to `time: sum`. The toolkit always writes the group, and no config option turns the group off. `performance/summary` is unchanged and keeps the maximum, the minimum, and the coherent value over ranks. The maximum hides the rank that paid. `summary_by_rank` keeps a value for each rank. A column that a scenario emitted for only some reporting steps reads NaN in the group and never a finite, understated total.
 
-The `summary` branch of a group sits at `{group}/summary`, so the coupled SWMM node summary is `tritonswmm/swmm_node/summary`. The group holds no data variable. `toggle_consolidate_timeseries` has no default and a config states the value, so with `true` every model that writes a series also writes a `timeseries` branch. The coupled model writes `tritonswmm/swmm_node/timeseries`, `tritonswmm/swmm_link/timeseries` and `tritonswmm/triton/timeseries`, the SWMM-only model writes `swmm_only/swmm_node/timeseries`, `swmm_only/swmm_link/timeseries` and `swmm_only/system/timeseries`, and the TRITON-only model writes `triton_only/triton/timeseries`. The `swmm_only/system` group holds 6 series that describe the whole system, `system_flooding_rate`, `system_outfall_flow`, `system_stored_volume`, `system_lateral_inflow`, `system_runoff` and `system_rainfall`, and the `summary` branch of the group holds the maximum and the last value of each.
+The `summary` branch of a group sits at `{group}/summary`, so the coupled SWMM node summary is `tritonswmm/swmm_node/summary`. The group holds no data variable. `toggle_consolidate_timeseries` has no default and a config states the value, so with `true` every model that writes a series also writes a `timeseries` branch. The coupled model writes `tritonswmm/swmm_node/timeseries`, `tritonswmm/swmm_link/timeseries` and `tritonswmm/surface/timeseries`, the SWMM-only model writes `swmm_only/swmm_node/timeseries`, `swmm_only/swmm_link/timeseries` and `swmm_only/system/timeseries`, and the TRITON-only model writes `triton_only/surface/timeseries`. The `swmm_only/system` group holds 6 series that describe the whole system, `system_flooding_rate`, `system_outfall_flow`, `system_stored_volume`, `system_lateral_inflow`, `system_runoff` and `system_rainfall`, and the `summary` branch of the group holds the maximum and the last value of each.
 
-The loose TRITON model, `tritonloose`, writes its groups under its own `triton_loose` family: `triton_loose/triton/summary`, `triton_loose/performance/summary` and `triton_loose/performance/summary_by_rank`, and `triton_loose/triton/timeseries` when `toggle_consolidate_timeseries` is `true`. A summary group of the loose model has the shape of the TRITON-only group of the same name.
+The loose TRITON model, `tritonloose`, writes the groups under the `triton_loose` family. The groups are `triton_loose/surface/summary`, `triton_loose/performance/summary` and `triton_loose/performance/summary_by_rank`, and `triton_loose/surface/timeseries` when `toggle_consolidate_timeseries` is `true`. A summary group of the loose model has the shape of the TRITON-only group of the same name.
 
 The SWMM-only node group also carries the rows of the Runoff Quantity Continuity table as `runoff_continuity_` variables in `mm`. The coupled model has neither, because the hydraulics model of the coupled build routes no runoff and holds flooded water as ponded volume. A layout-30 standalone SWMM analysis needs the scenarios reprocessed before a series consolidation, because the system series store is new in layout 31. The performance groups have no `timeseries` branch.
 

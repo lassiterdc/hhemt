@@ -99,7 +99,7 @@ def test_the_walk_reaches_every_tier_of_the_golden(golden):
     labels = [label for label, _m, _ds in datasets]
     n_numeric = sum(_is_numeric(da) for _l, _m, ds in datasets for da in ds.data_vars.values())
     assert n_numeric > 150, f"{kind}: the walk saw only {n_numeric} numeric variables"
-    for needle in ("/tritonswmm/swmm_node", "/tritonswmm/swmm_link", "/tritonswmm/triton", "perf_tseries"):
+    for needle in ("/tritonswmm/swmm_node", "/tritonswmm/swmm_link", "/tritonswmm/surface", "perf_tseries"):
         assert any(needle in label for label in labels), f"{kind}: no store or group matching {needle!r}"
     if kind == "multisim":
         # The standalone SWMM model's system series store is walked like every other store, so its units and

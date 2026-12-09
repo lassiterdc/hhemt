@@ -271,7 +271,7 @@ def test_data_availability_check_is_registered_and_graceful_absent():
         "consolidated_node_timeseries_cleared",
         "consolidated_link_timeseries_cleared",
         # The same disclosure for the gridded TRITON store, whose slice is read back from the
-        # tritonswmm/triton/timeseries branch before the store is deleted.
+        # tritonswmm/surface/timeseries branch before the store is deleted.
         "consolidated_triton_timeseries_cleared",
         # The same disclosure for the SWMM-only system series store, read back from swmm_only/system/timeseries.
         "consolidated_system_timeseries_cleared",

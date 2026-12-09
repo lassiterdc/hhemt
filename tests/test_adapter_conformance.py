@@ -149,9 +149,9 @@ def test_the_three_labels_and_tree_families_are_the_ones_the_reports_show():
 def test_the_consolidated_groups_are_the_matrix_the_renderers_read():
     """DR-4: the matrix ``report_renderers/_model_arms.py`` carried, declared per adapter."""
     assert {key: dict(registry.descriptor(key).consolidated_groups) for key in THREE_KEYS} == {
-        "triton": {"peak_flood_depth": "/triton_only/triton/summary"},
+        "triton": {"peak_flood_depth": "/triton_only/surface/summary"},
         "tritonswmm": {
-            "peak_flood_depth": "/tritonswmm/triton/summary",
+            "peak_flood_depth": "/tritonswmm/surface/summary",
             "conduit_flow": "/tritonswmm/swmm_link/summary",
         },
         "swmm": {"conduit_flow": "/swmm_only/swmm_link/summary"},

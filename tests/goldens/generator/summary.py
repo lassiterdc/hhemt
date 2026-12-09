@@ -649,12 +649,12 @@ def write_event_processed(
 # ``/{ARM_GROUP}/{leaf}/summary``, and together they are the group set of the baseline inventory in SPEC.md section 8.
 _LEAVES = {
     "tritonswmm": (
-        ("triton", "TRITONSWMM_TRITON_summary"),
+        ("surface", "TRITONSWMM_TRITON_summary"),
         ("swmm_node", "TRITONSWMM_SWMM_node_summary"),
         ("swmm_link", "TRITONSWMM_SWMM_link_summary"),
         ("performance", "TRITONSWMM_perf_summary"),
     ),
-    "triton": (("triton", "TRITON_only_summary"), ("performance", "TRITON_only_perf_summary")),
+    "triton": (("surface", "TRITON_only_summary"), ("performance", "TRITON_only_perf_summary")),
     "swmm": (("swmm_node", "SWMM_only_node_summary"), ("swmm_link", "SWMM_only_link_summary")),
 }
 

@@ -138,6 +138,55 @@ def _sections_the_role_carries(role: str) -> frozenset[str]:
     return frozenset(name for name, cells in SECTION_ROLE_TABLE.items() if not cells[role].startswith("D"))
 
 
+def _entry(units: str, long_name: str) -> dict[str, str | None]:
+    return {"units": units, "long_name": long_name, "standard_name": None}
+
+
+#: The variables the ``tritonswmm/coupling_diagnostics/{capture}`` groups carry beyond hhemt's CF tables (DR-8), one
+#: block per capture reader of ``hhemt.coupling_diagnostics`` that ``process_simulation.COUPLING_CAPTURES`` names.
+#: Their names are the keys those readers decode, which ``tests/test_vocabulary_gate.py`` re-derives from the reader
+#: source, so a decoded name missing here, or listed here and decoded by no reader, fails there.
+_COUPLING_DIAGNOSTICS_VOCABULARY: dict[str, dict[str, str | None]] = {
+    # swmm_step
+    "swmm_step_dt": _entry("s", "Length of the coupled SWMM step"),
+    "swmm_step_trials": _entry("1", "Dynamic-wave trials the SWMM step used"),
+    "swmm_step_nonconverged_nodes": _entry("1", "Non-outfall nodes left non-converged after the last trial"),
+    "swmm_step_path3_volume_pos": _entry("m3", "Domain sum of the positive part of the path-3 flooding volume"),
+    "swmm_step_path3_volume_neg": _entry("m3", "Domain sum of the negative part of the path-3 flooding volume"),
+    "swmm_step_link_volume": _entry("m3", "Domain sum of link volume at the end of the step"),
+    "nonconverged_node_index": _entry("1", "SWMM node index of a node left non-converged, step by step"),
+    # edge_flux
+    "edge_flux": _entry("m3 s-1", "Mass flux through the domain edge in the step"),
+    # domain_balance: one volume per print interval, signed positive into the domain
+    "d_storage_m3": _entry("m3", "Change of surface storage over the print interval"),
+    "runoff_m3": _entry("m3", "Runoff volume added to the surface over the print interval"),
+    "inflow_m3": _entry("m3", "Boundary inflow volume over the print interval"),
+    "extbc_m3": _entry("m3", "External boundary condition volume over the print interval"),
+    "clamp_m3": _entry("m3", "Volume added by clamping depth over the print interval"),
+    "swmm_exchange_m3": _entry("m3", "Volume exchanged with SWMM over the print interval"),
+    "outfall_backflow_m3": _entry("m3", "Volume the backflow into driven open-water outfalls added to the surface"),
+    "outfall_backflow_deficit_m3": _entry("m3", "Backflow volume the surface could not supply at driven outfalls"),
+    "edge_west_m3": _entry("m3", "Volume through the west domain edge over the print interval"),
+    "edge_east_m3": _entry("m3", "Volume through the east domain edge over the print interval"),
+    "edge_south_m3": _entry("m3", "Volume through the south domain edge over the print interval"),
+    "edge_north_m3": _entry("m3", "Volume through the north domain edge over the print interval"),
+    "residual_m3": _entry("m3", "Closure residual of the domain volume balance over the print interval"),
+    # wet_cells
+    "wet_cells_mean": _entry("1", "Mean over the interval's steps of interior wet cells"),
+    "wet_cells_at_print": _entry("1", "Interior wet cells at the print instant"),
+    # dt_limiter
+    "dt_limiter_dt": _entry("s", "Time step the limiting cell set"),
+    "dt_limiter_rank": _entry("1", "MPI rank of the step-limiting cell"),
+    "dt_limiter_row": _entry("1", "Global grid row of the step-limiting cell"),
+    "dt_limiter_col": _entry("1", "Global grid column of the step-limiting cell"),
+    "dt_limiter_reason": _entry("1", "Code of the reason the cell limited the step"),
+    "dt_limiter_depth": _entry("m", "Water depth in the step-limiting cell"),
+    "dt_limiter_celerity": _entry("m s-1", "Wave celerity in the step-limiting cell"),
+    # swmm_link_flow
+    "link_flow": _entry("m3 s-1", "Link flow at the end of the SWMM step"),
+}
+
+
 class TritonSWMMAdapter:
     """The seam's adapter for TRITON coupled to SWMM."""
 
@@ -151,9 +200,12 @@ class TritonSWMMAdapter:
             key=KEY,
             label=LABEL,
             license_declaration=LicenseDeclaration((TRITON_LICENSE, SWMM_LICENSE)),
+            vocabulary_extension={**_swmm_family.REPORT_VOCABULARY, **_COUPLING_DIAGNOSTICS_VOCABULARY},
             # The TRITON surface solver does not honour a nodata cell (dem_utils.h:153, triton-custom 5557064).
             realizes_masked_cells=False,
             footprint_treatments=_triton_family.FOOTPRINT_TREATMENTS,
+            # TRITON-SWMM reads an initial water depth through its h_infile cfg key (DR-5).
+            reads_initial_water_surface=True,
             launch_capabilities=base.LaunchCapabilities(
                 frozenset(
                     {
@@ -167,7 +219,7 @@ class TritonSWMMAdapter:
             accepted_scenario_inputs=frozenset({base.ScenarioInput.SWMM_NETWORK, base.ScenarioInput.SURFACE_PRODUCTS}),
             translated_swmm_sections={SWMM_ROLE: _sections_the_role_carries(SWMM_ROLE)},
             consolidated_groups={
-                "peak_flood_depth": "/tritonswmm/triton/summary",
+                "peak_flood_depth": "/tritonswmm/surface/summary",
                 "conduit_flow": "/tritonswmm/swmm_link/summary",
             },
             output_dir="out_tritonswmm",

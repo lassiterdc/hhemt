@@ -86,11 +86,6 @@ _UNFORMABLE_NON_NULL_CELLS = frozenset(
         "analysis.hpc_max_queue_wait_min",
         "analysis.swmm_diagnostic_links",
         "analysis.TRITON_domain_decomposition_check_factor",
-        "analysis.TRITON_initial_depth_raster",
-        "analysis.TRITON_initial_depth_raster_kind",
-        "analysis.TRITON_initial_depth_raster_units",
-        "analysis.TRITON_initial_depth_raster_datum_offset",
-        "analysis.TRITON_initial_depth_nodata_fill",
     }
 )
 

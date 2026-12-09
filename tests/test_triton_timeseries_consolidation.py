@@ -1,4 +1,4 @@
-"""The gridded TRITON series are consolidated into ``tritonswmm/triton/timeseries`` and cleared like the SWMM series.
+"""The gridded TRITON series are consolidated into ``tritonswmm/surface/timeseries`` and cleared like the SWMM series.
 
 No solver and no Snakemake: every test runs on the committed multi-sim golden (a
 finished analysis tree written by the independent generator, whose per-scenario ``TRITONSWMM_TRITON_tseries.zarr``
@@ -18,7 +18,7 @@ import xarray as xr
 
 from tests.fixtures.golden_trees import construct_golden_analysis
 
-_TRI = "tritonswmm/triton/timeseries"
+_TRI = "tritonswmm/surface/timeseries"
 _NODE = "tritonswmm/swmm_node/timeseries"
 _LINK = "tritonswmm/swmm_link/timeseries"
 _CLEARED = "consolidated_triton_timeseries_cleared"
@@ -94,7 +94,7 @@ def test_two_gridded_stores_of_different_length_and_origin_land_on_one_axis_and_
     golden_extractor,
 ):
     """Property: a gridded store that starts at ``timestep`` 0 and one that starts at one step, of different lengths,
-    land in ``tritonswmm/triton/timeseries`` on ONE ``elapsed_s`` axis at the TRITON step that includes the instant
+    land in ``tritonswmm/surface/timeseries`` on ONE ``elapsed_s`` axis at the TRITON step that includes the instant
     0, each at its own seconds, the shorter NaN-padded; a store whose times are not whole multiples of the step is
     refused naming the scenario.
 
@@ -317,7 +317,7 @@ def test_a_triton_summary_rebuild_from_a_cleared_series_refuses_and_the_same_sce
     golden_extractor,
 ):
     """Property: a scenario whose gridded series was cleared and whose summary store is gone raises
-    ``ProcessingError`` naming the cleared store and ``tritonswmm/triton/timeseries``; the same scenario before
+    ``ProcessingError`` naming the cleared store and ``tritonswmm/surface/timeseries``; the same scenario before
     clearing rebuilds the summary; and the processed-state property reads the cleared record.
 
     Class: NEW CAPABILITY. Plausible wrong implementation: letting the missing series fall through to
@@ -334,7 +334,7 @@ def test_a_triton_summary_rebuild_from_a_cleared_series_refuses_and_the_same_sce
     with pytest.raises(Exception) as err:
         proc.write_summary_outputs(which="TRITON", model_type="tritonswmm")
     assert type(err.value).__name__ == "ProcessingError"
-    assert "tritonswmm/triton/timeseries" in str(err.value) and "TRITONSWMM_TRITON_tseries" in str(err.value)
+    assert "tritonswmm/surface/timeseries" in str(err.value) and "TRITONSWMM_TRITON_tseries" in str(err.value)
     proc._set_active_model_log("tritonswmm")
     proc.log.TRITON_timeseries_written.set(False)
     assert proc.TRITON_outputs_processed is True, "the cleared record counts as processed"
@@ -361,7 +361,7 @@ def test_before_clearing_the_same_scenario_rebuilds_its_triton_summary(golden_ex
 
 def test_the_data_availability_check_reports_a_cleared_gridded_store_naming_the_branch(golden_extractor):
     """Property: after the consolidation clears the gridded stores, ``check_data_availability`` passes and its
-    summary names ``tritonswmm/triton/timeseries`` as the branch holding the copy.
+    summary names ``tritonswmm/surface/timeseries`` as the branch holding the copy.
 
     Class: NEW CAPABILITY. Plausible wrong implementation: no entry for the new log field, so a cleared gridded store
     is silent. Reachability: the real check over the real consolidation. Control: the unrecorded deletion
@@ -373,7 +373,7 @@ def test_the_data_availability_check_reports_a_cleared_gridded_store_naming_the_
     a = _ready(golden_extractor, clear=True)
     a.process.consolidate_timeseries()
     result = check_data_availability(a)
-    assert result.passed and "tritonswmm/triton/timeseries" in result.summary, result.summary
+    assert result.passed and "tritonswmm/surface/timeseries" in result.summary, result.summary
 
 
 def test_a_gridded_store_removed_by_hand_with_no_record_is_not_reported_as_cleared(golden_extractor):
@@ -390,7 +390,7 @@ def test_a_gridded_store_removed_by_hand_with_no_record_is_not_reported_as_clear
     b.process.consolidate_timeseries()
     shutil.rmtree(_own(b, 0))
     missing = check_data_availability(b)
-    assert "tritonswmm/triton/timeseries" not in missing.summary
+    assert "tritonswmm/surface/timeseries" not in missing.summary
     assert "No per-scenario artifacts were reclaimed" in missing.summary, missing.summary
 
 

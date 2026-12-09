@@ -215,8 +215,8 @@ def test_peak_flood_depth_arm_groups_carry_both_arms_when_both_enabled():
 
     enabled = ["tritonswmm", "triton", "swmm"]
     assert groups_for("peak_flood_depth", enabled) == [
-        "/tritonswmm/triton/summary",
-        "/triton_only/triton/summary",
+        "/tritonswmm/surface/summary",
+        "/triton_only/surface/summary",
     ]
 
 

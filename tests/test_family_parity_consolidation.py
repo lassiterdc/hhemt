@@ -21,10 +21,10 @@ from tests.fixtures.golden_trees import construct_golden_analysis
 
 _SWMM_NODE = "swmm_only/swmm_node/timeseries"
 _SWMM_LINK = "swmm_only/swmm_link/timeseries"
-_TRI_ONLY = "triton_only/triton/timeseries"
+_TRI_ONLY = "triton_only/surface/timeseries"
 _CPL_NODE = "tritonswmm/swmm_node/timeseries"
 _CPL_LINK = "tritonswmm/swmm_link/timeseries"
-_CPL_TRI = "tritonswmm/triton/timeseries"
+_CPL_TRI = "tritonswmm/surface/timeseries"
 _ALL_GROUPS = (_CPL_NODE, _CPL_LINK, _CPL_TRI, _SWMM_NODE, _SWMM_LINK, _TRI_ONLY)
 # What the coupled model attaches and the SWMM-only model never does (D3, D5, D18): the flag, the exchange series and
 # the eight exchange statistics.
@@ -194,14 +194,14 @@ def test_with_consolidation_off_no_family_writes_a_timeseries_branch(golden_extr
     a = _ready(golden_extractor, families=("tritonswmm", "swmm", "triton"), clear=False, consolidate=False)
     a.process.consolidate_to_datatree()
     names = _group_names(a)
-    assert {"swmm_only/swmm_node/summary", "swmm_only/swmm_link/summary", "triton_only/triton/summary"} <= names
+    assert {"swmm_only/swmm_node/summary", "swmm_only/swmm_link/summary", "triton_only/surface/summary"} <= names
     assert not [n for n in names if n.endswith("/timeseries")], sorted(n for n in names if n.endswith("/timeseries"))
 
 
 def test_the_triton_only_gridded_series_is_written_in_blocks_and_read_back_block_by_block(
     golden_extractor, monkeypatch
 ):
-    """Property: the TRITON-only gridded stores land on ``triton_only/triton/timeseries`` chunked by the block size
+    """Property: the TRITON-only gridded stores land on ``triton_only/surface/timeseries`` chunked by the block size
     (shrunk to four steps so a slice spans several chunks), with every explicit load of a Dataset or DataArray
     refused, each variable equal to the scenario's own store on the source's own times, and the coupled gridded group
     absent from this TRITON-only analysis.
@@ -470,7 +470,9 @@ def test_the_swmm_only_and_coupled_variable_sets_differ_exactly_by_the_coupled_o
     assert gap["swmm_link/summary: coupled only"] == set() and gap["swmm_link/timeseries: coupled only"] == set()
 
 
-def test_a_variable_added_to_one_family_reader_alone_is_a_difference_the_parity_assertion_rejects(golden_extractor):
+def test_a_variable_added_to_one_family_reader_alone_is_a_difference_the_parity_assertion_rejects(
+    golden_extractor, monkeypatch
+):
     """Property (must-fire control of the parity arm): one time-variant variable added to every SWMM-only node store
     appears in the SWMM-only group and in the SWMM-only-only difference, so the parity assertion would fail.
 
@@ -478,7 +480,26 @@ def test_a_variable_added_to_one_family_reader_alone_is_a_difference_the_parity_
     instance one that intersects the two sets before differencing). Reachability: the store of each of the three
     events is rewritten with an extra variable, then consolidated for real. Killed by: an intersecting comparison.
     Passes under a second correct implementation of the comparison that works on variable and coordinate sets together.
+    The extra name is declared in the SWMM adapter's vocabulary extension for this test alone, because the vocabulary
+    gate (DR-8) refuses an undeclared name at consolidation before the parity comparison could see it.
     """
+    import dataclasses
+
+    from hhemt.adapters import registry
+
+    swmm_adapter = registry.get("swmm")
+    declared = type(swmm_adapter).declare
+    monkeypatch.setattr(
+        type(swmm_adapter),
+        "declare",
+        lambda self: dataclasses.replace(
+            declared(self),
+            vocabulary_extension={
+                **declared(self).vocabulary_extension,
+                "extra_one_sided": {"units": "m", "long_name": "A variable only one family reader carries"},
+            },
+        ),
+    )
     a = _ready(golden_extractor, families=("tritonswmm", "swmm"), clear=False)
     for event_iloc in (0, 1, 2):
         path = _own(a, event_iloc, "output_swmm_only_node_time_series")

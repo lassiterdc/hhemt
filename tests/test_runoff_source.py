@@ -349,7 +349,7 @@ def test_the_hydrograph_volume_is_the_trapezoid_over_the_timestep_column_times_3
     assert runoff.hydrograph_volume_m3(pd.DataFrame({"timestep": [0.0, 1.0]})) == 0.0
 
 
-def test_the_rpt_flooding_loss_is_read_in_cubic_metres(tmp_path):
+def test_the_rpt_flooding_loss_is_read_in_cubic_meters(tmp_path):
     assert runoff.rpt_flooding_volume_m3(_rpt(tmp_path / "a.rpt", 0.250)) == pytest.approx(250.0)
 
 

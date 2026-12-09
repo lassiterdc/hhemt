@@ -215,6 +215,9 @@ def _setup_dem(tmp_path: Path, enabled: tuple[str, ...], monkeypatch: pytest.Mon
     system, analysis = stand_ins(tmp_path, None, enabled=enabled)
     system.model_enabled = lambda key: key in enabled
     system._analysis = analysis
+    # The setup binds the surface record to its analysis; the neutral preparation is patched out below, so the
+    # stand-in analysis has no record to bind and binds nothing.
+    analysis.bind_surface_record = lambda record, overwrite: None
     # The fixture's surface products were prepared by ``stand_ins``; the neutral preparation is not under test.
     monkeypatch.setattr("hhemt.surface.runner.prepare_surface", lambda *a, **k: None)
     TRITONSWMM_system.process_system_level_inputs(system, overwrite_outputs_if_already_created=True)

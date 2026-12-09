@@ -17,6 +17,7 @@ from hhemt.retrieval import registry
 from hhemt.retrieval.base import SourceDescriptor
 from hhemt.surface.config import SurfacePreparation, SurfaceSource
 from hhemt.surface.ingest import SourceRaster, load_source
+from hhemt.surface.locator import SurfaceProducts
 from hhemt.surface.record import SurfaceRecord
 from hhemt.surface.vertical import check_availability, prefetch_grids, reconcile
 
@@ -50,6 +51,7 @@ def entry(**changes):
 def config(tmp_path, vertical_epsg=5773, sources=None):
     return SimpleNamespace(
         system_directory=tmp_path,
+        target_dem_resolution=2.0,
         crs=SimpleNamespace(horizontal_epsg=26918, vertical_epsg=vertical_epsg),
         surface_preparation=SurfacePreparation(
             sources=sources or [entry()],
@@ -251,7 +253,7 @@ def test_prefetch_downloads_open_grids_and_preserves_record(tmp_path, monkeypatc
 
     group.download_grids = download_grids
     _, old_data, old_network = install_group(monkeypatch, cfg, group)
-    record_path = tmp_path / "surface" / "record.json"
+    record_path = SurfaceProducts.for_system(cfg).record
     record = SurfaceRecord()
     record.append_stage(record_path, {"stage": "existing", "inputs": [], "operations": [], "outputs": []})
     grids = prefetch_grids(cfg)

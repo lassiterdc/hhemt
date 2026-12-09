@@ -132,7 +132,8 @@ def test_no_treatment_leaves_the_system_file_as_the_only_dem(tmp_path):
     system, analysis = stand_ins(tmp_path, None)
     _triton_family.write_triton_inputs(system, analysis, "triton")
     assert _triton_family.triton_dem_path(system, analysis, "triton") == system.sys_paths.dem_processed
-    assert not (tmp_path / "analysis").exists()
+    adapter_inputs = tmp_path / "analysis" / "adapter_inputs" / "triton"
+    assert sorted(path.name for path in adapter_inputs.iterdir()) == ["terrain.json"]
 
 
 def test_remove_is_applied_by_no_triton_adapter(tmp_path):

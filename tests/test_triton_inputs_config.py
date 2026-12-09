@@ -21,7 +21,7 @@ from pydantic import ValidationError
 # Imported at collection so the lazy import inside `triton_input_settings` costs no test time.
 import hhemt.system  # noqa: F401
 from hhemt.bundle._path_policy import _EXCLUDABLE_CATALOG, _PATH_FIELD_POLICY, PathPolicy
-from hhemt.config.analysis import analysis_config
+from hhemt.config.analysis import SuppliedRaster, analysis_config
 from hhemt.config.reprex_taxonomy import _FIELD_BUCKET, field_bucket
 from hhemt.config.system import system_config
 from hhemt.exceptions import ConfigurationError
@@ -47,13 +47,6 @@ ELEVATIONS = [
     [5.0, 80.0, 7.0, -9999.0],
     [9.0, 10.0, 11.0, 12.0],
 ]
-# The four settings that shape the depth raster, read by name from the analysis config.
-_DEPTH_SETTINGS = (
-    "TRITON_initial_depth_raster_kind",
-    "TRITON_initial_depth_raster_units",
-    "TRITON_initial_depth_raster_datum_offset",
-    "TRITON_initial_depth_nodata_fill",
-)
 IN_NORTH_WEST = ("a", 1005.0, 2025.0)  # row 0, col 0
 IN_SOUTH_EAST = ("b", 1035.0, 2005.0)  # row 2, col 3
 ON_BUILDING = ("bldg", 1015.0, 2015.0)  # row 1, col 1
@@ -84,6 +77,20 @@ def _points_csv(tmp_path, points):
     return path
 
 
+def _stanza(analysis):
+    """The stand-in ``initial_condition`` for ``depth`` and its settings, unvalidated so a test can pass a bad one."""
+    if analysis.get("depth") is None:
+        return None
+    return SimpleNamespace(
+        source="supplied_raster",
+        path=analysis["depth"],
+        kind=analysis.get("kind"),
+        units=analysis.get("units"),
+        datum_offset=analysis.get("offset"),
+        nodata_fill=analysis.get("fill"),
+    )
+
+
 def _inputs(tmp_path, points=None, **analysis):
     """``triton_input_settings`` for stand-in configs: a system with ``points``, an analysis with ``analysis``."""
     cfg_system = SimpleNamespace(
@@ -93,13 +100,9 @@ def _inputs(tmp_path, points=None, **analysis):
     )
     cfg_analysis = SimpleNamespace(
         TRITON_observation_interval_s=analysis.get("interval"),
-        TRITON_initial_depth_raster=analysis.get("depth"),
+        initial_condition=_stanza(analysis),
         TRITON_initial_qx_raster=analysis.get("qx"),
         TRITON_initial_qy_raster=analysis.get("qy"),
-        TRITON_initial_depth_raster_kind=analysis.get("kind"),
-        TRITON_initial_depth_raster_units=analysis.get("units"),
-        TRITON_initial_depth_raster_datum_offset=analysis.get("offset"),
-        TRITON_initial_depth_nodata_fill=analysis.get("fill"),
     )
     return triton_input_settings(
         cfg_system,
@@ -361,8 +364,7 @@ def test_the_names_the_toolkit_reads_are_fields_of_the_real_models(tmp_path):
     for _placeholder, _key, field in _INITIAL_CONDITIONS:
         assert field in analysis_config.model_fields
     assert "TRITON_observation_interval_s" in analysis_config.model_fields
-    for field in _DEPTH_SETTINGS:
-        assert field in analysis_config.model_fields
+    assert "initial_condition" in analysis_config.model_fields
     for field in ("observation_points", "dem_outside_watershed_height", "dem_building_height"):
         assert field in system_config.model_fields
 
@@ -376,7 +378,7 @@ def test_each_new_input_has_its_bundle_and_taxonomy_row():
     """
     path_fields = (
         "observation_points",
-        "TRITON_initial_depth_raster",
+        "initial_condition.path",
         "TRITON_initial_qx_raster",
         "TRITON_initial_qy_raster",
     )
@@ -385,8 +387,7 @@ def test_each_new_input_has_its_bundle_and_taxonomy_row():
         assert _EXCLUDABLE_CATALOG[name].excludable
         assert field_bucket(name) == "experiment"
     assert _FIELD_BUCKET["TRITON_observation_interval_s"] == "experiment"
-    for name in _DEPTH_SETTINGS:
-        assert _FIELD_BUCKET[name] == "experiment"
+    assert _FIELD_BUCKET["initial_condition"] == "experiment"
 
 
 def test_a_missing_raster_or_points_file_is_refused_at_load(tmp_path):
@@ -394,12 +395,15 @@ def test_a_missing_raster_or_points_file_is_refused_at_load(tmp_path):
     the new fields fail at load and not mid-run. What kills it: marking the field toolkit-owned. Second correct
     implementation: a field validator of its own.
     """
-    with pytest.raises(ValidationError, match="TRITON_initial_depth_raster"):
-        _analysis(tmp_path, TRITON_initial_depth_raster=str(tmp_path / "absent.asc"))
     present = tmp_path / "h.asc"
     present.write_text("x")
-    loaded = _analysis(tmp_path, TRITON_initial_depth_raster=str(present), TRITON_initial_depth_raster_kind="depth")
-    assert loaded.TRITON_initial_depth_raster == present
+    with pytest.raises(ValidationError, match="File does not exist"):
+        _analysis(
+            tmp_path,
+            initial_condition={"source": "supplied_raster", "path": str(tmp_path / "absent.asc"), "kind": "depth"},
+        )
+    loaded = _analysis(tmp_path, initial_condition={"source": "supplied_raster", "path": str(present), "kind": "depth"})
+    assert loaded.initial_condition.path == present
 
 
 def _wire_inputs(scen, tmp_path, points, **analysis):
@@ -409,9 +413,9 @@ def _wire_inputs(scen, tmp_path, points, **analysis):
     scen._system.cfg_system.dem_outside_watershed_height = 90.0
     scen._system.cfg_system.dem_building_height = 80.0
     scen._analysis.cfg_analysis.TRITON_observation_interval_s = analysis.get("interval")
-    for field in ("depth", "qx", "qy"):
-        setattr(scen._analysis.cfg_analysis, f"TRITON_initial_{field}_raster", analysis.get(field))
-    scen._analysis.cfg_analysis.TRITON_initial_depth_raster_kind = analysis.get("kind")
+    scen._analysis.cfg_analysis.TRITON_initial_qx_raster = analysis.get("qx")
+    scen._analysis.cfg_analysis.TRITON_initial_qy_raster = analysis.get("qy")
+    scen._analysis.cfg_analysis.initial_condition = _stanza(analysis)
 
 
 def test_the_coupled_cfg_generator_writes_the_location_file_and_the_three_keys(tmp_path, monkeypatch):
@@ -442,7 +446,7 @@ def test_the_coupled_cfg_generator_writes_the_location_file_and_the_three_keys(t
     assert "time_series_flag=1" in lines
     assert f'observation_loc_file="{location_file}"' in lines
     assert "print_observation=90" in lines
-    normalized = next(tmp_path.glob("triton_initial_conditions/TRITON_initial_depth_raster_*.txt"))
+    normalized = next(tmp_path.glob("triton_initial_conditions/initial_condition_*.txt"))
     assert f'h_infile="{normalized}"' in lines
     assert location_file.read_text() == "1035,2005\n1005,2025\n"
 
@@ -546,7 +550,7 @@ def test_a_depth_no_data_cell_takes_the_fill_or_the_raster_is_refused_with_the_l
         _inputs(tmp_path, depth=raster, kind="depth")
     message = str(caught.value)
     assert f"{count} no-data cells, the first at ({first})" in message
-    assert "Write: TRITON_initial_depth_nodata_fill: 0" in message
+    assert "Write: initial_condition.nodata_fill: 0" in message
     settings = _inputs(tmp_path, depth=raster, kind="depth", fill=0.25)
     expected = [[0.25 if v == -9999 else float(v) for v in row] for row in rows]
     assert _float_rows(settings, "H_INFILE") == expected
@@ -641,13 +645,13 @@ def test_each_unit_of_the_closed_set_converts_by_its_own_factor(tmp_path, unit, 
 
 
 def test_the_unit_set_of_the_config_field_and_the_factor_table_are_the_same_six_names():
-    """Pin: ``TRITON_initial_depth_raster_units`` accepts exactly the keys of ``LEVEL_UNIT_FACTORS``.
+    """Pin: ``SuppliedRaster.units`` accepts exactly the keys of ``LEVEL_UNIT_FACTORS``.
 
     Why: the Literal on the field and the table in the renderer are two statements of one closed set, and a unit
     added to one alone is either refused at load or fails at preparation. What kills it: adding a unit to either.
     Second correct implementation: deriving the Literal from the table, which this comparison then confirms.
     """
-    annotation = analysis_config.model_fields["TRITON_initial_depth_raster_units"].annotation
+    annotation = SuppliedRaster.model_fields["units"].annotation
     literal = next(arg for arg in get_args(annotation) if get_origin(arg) is Literal)
     assert set(get_args(literal)) == set(LEVEL_UNIT_FACTORS)
     assert LEVEL_UNIT_FACTORS["ftUS"] == 1200 / 3937
@@ -658,7 +662,7 @@ def test_a_depth_raster_with_no_kind_is_refused_by_the_preparation_step_too(tmp_
     stand-in configs of the generator tests bypass that, so the entry refuses it as well rather than guessing.
     What kills it: defaulting to ``depth``. Second correct implementation: raising from the config only.
     """
-    with pytest.raises(ConfigurationError, match="TRITON_initial_depth_raster_kind is not set"):
+    with pytest.raises(ConfigurationError, match="initial_condition.kind is None"):
         _inputs(tmp_path, depth=_raster(tmp_path, "h.asc"))
 
 
@@ -682,23 +686,20 @@ def test_the_normalized_file_is_reused_and_a_changed_setting_names_a_new_file(tm
 @pytest.mark.parametrize(
     ("over", "named"),
     [
-        ({"TRITON_initial_depth_raster_kind": None}, "TRITON_initial_depth_raster_kind is required"),
+        ({"kind": None}, "Input should be 'depth' or 'water_surface_elevation'"),
+        ({"kind": "water_surface_elevation"}, "initial_condition.units is required"),
         (
-            {"TRITON_initial_depth_raster_kind": "water_surface_elevation"},
-            "TRITON_initial_depth_raster_units is required",
+            {"kind": "water_surface_elevation", "units": "ft"},
+            "initial_condition.datum_offset is required",
         ),
-        (
-            {"TRITON_initial_depth_raster_kind": "water_surface_elevation", "TRITON_initial_depth_raster_units": "ft"},
-            "TRITON_initial_depth_raster_datum_offset is required",
-        ),
-        ({"TRITON_initial_depth_raster_units": "ft"}, "TRITON_initial_depth_raster_units must be unset"),
-        ({"TRITON_initial_depth_raster_datum_offset": 1.0}, "TRITON_initial_depth_raster_datum_offset must be unset"),
-        ({"TRITON_initial_depth_nodata_fill": -1.0}, "TRITON_initial_depth_nodata_fill is -1.0"),
-        ({"TRITON_initial_depth_raster_kind": "elevation"}, "TRITON_initial_depth_raster_kind"),
+        ({"units": "ft"}, "initial_condition.units must be unset"),
+        ({"datum_offset": 1.0}, "initial_condition.datum_offset must be unset"),
+        ({"nodata_fill": -1.0}, "initial_condition.nodata_fill is -1.0"),
+        ({"kind": "elevation"}, "Input should be 'depth' or 'water_surface_elevation'"),
     ],
 )
 def test_the_depth_raster_settings_are_refused_at_load_when_they_do_not_fit_its_kind(tmp_path, over, named):
-    """Class: each way the four settings can disagree with the raster and its kind, from a valid depth-kind base.
+    """Class: each way the stanza's settings can disagree with the raster and its kind, from a valid depth base.
 
     Why: a grid of depths and a grid of elevations look alike, so the kind has no default, and a unit set under
     ``depth`` would be silently ignored. What kills it: defaulting the kind, or ignoring a setting that the kind
@@ -706,32 +707,36 @@ def test_the_depth_raster_settings_are_refused_at_load_when_they_do_not_fit_its_
     """
     present = tmp_path / "h.asc"
     present.write_text("x")
-    base = {"TRITON_initial_depth_raster": str(present), "TRITON_initial_depth_raster_kind": "depth"}
+    base = {"source": "supplied_raster", "path": str(present), "kind": "depth"}
     with pytest.raises(ValidationError, match=named):
-        _analysis(tmp_path, **{**base, **over})
+        _analysis(tmp_path, initial_condition={**base, **over})
     ok = _analysis(
         tmp_path,
-        TRITON_initial_depth_raster=str(present),
-        TRITON_initial_depth_raster_kind="water_surface_elevation",
-        TRITON_initial_depth_raster_units="ftUS",
-        TRITON_initial_depth_raster_datum_offset=0.0,
-        TRITON_initial_depth_nodata_fill=0,
+        initial_condition={
+            "source": "supplied_raster",
+            "path": str(present),
+            "kind": "water_surface_elevation",
+            "units": "ftUS",
+            "datum_offset": 0.0,
+            "nodata_fill": 0,
+        },
     )
-    assert ok.TRITON_initial_depth_raster_units == "ftUS"
+    assert ok.initial_condition.units == "ftUS"
 
 
-def test_a_depth_setting_with_no_depth_raster_is_refused_at_load(tmp_path):
-    """Class: each of the four settings alone, with no raster. Why: a setting with nothing to apply to is a
-    mistake in the config, not a default. What kills it: ignoring settings when the raster is unset. Second correct
-    implementation: refusing only the kind, which the loop over all four separates.
+def test_the_five_removed_depth_settings_are_refused_at_load_with_the_stanza_as_replacement(tmp_path):
+    """Class: each removed spelling alone. Why: a removed key that loaded as an extra would be ignored, and the
+    run would start dry. What kills it: dropping a spelling from the refused-key table. Second correct
+    implementation: the same refusal from ``extra="forbid"``, which would not name the replacement.
     """
     for name, value in (
+        ("TRITON_initial_depth_raster", "h.asc"),
         ("TRITON_initial_depth_raster_kind", "depth"),
         ("TRITON_initial_depth_raster_units", "m"),
         ("TRITON_initial_depth_raster_datum_offset", 0.0),
         ("TRITON_initial_depth_nodata_fill", 0.0),
     ):
-        with pytest.raises(ValidationError, match=f"{name} is set, and TRITON_initial_depth_raster is not"):
+        with pytest.raises(ValidationError, match=f"{name}.*initial_condition"):
             _analysis(tmp_path, **{name: value})
 
 

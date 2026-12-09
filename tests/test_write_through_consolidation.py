@@ -19,7 +19,7 @@ import xarray as xr
 from hhemt.exceptions import ProcessingError
 from tests.fixtures.golden_trees import construct_golden_analysis, extract_golden
 
-_GROUP = "tritonswmm/triton/timeseries"
+_GROUP = "tritonswmm/surface/timeseries"
 
 
 def _ready(golden_extractor, *, clear: bool = False):

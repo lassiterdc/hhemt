@@ -11,6 +11,7 @@ Setup now writes the processed terrain file (`elevation_{res}m.dem`) for an anal
 A sweep's `tritonloose` members are now planned by the full SWMM role its loose model reads: they share a run when only an outfall conversion differs, and split when only the network detail or the standalone thread count differs.
 The sweep-plan dry run accepts `system.*` and `system_config_yaml` columns.
 The four image recipes also pass `-DCMAKE_C_FLAGS='-O3'` to the coupled build, so the SWMM C library compiles optimised.
+The analysis config now states the initial water in one solver-neutral `initial_condition` stanza, `{source: supplied_raster, path, kind, units, datum_offset, nodata_fill}` or `{source: seed_from_open_water, polygons, outfall_attribute}`. It replaces the five TRITON-named fields `TRITON_initial_depth_raster`, `TRITON_initial_depth_raster_kind`, `TRITON_initial_depth_raster_units`, `TRITON_initial_depth_raster_datum_offset` and `TRITON_initial_depth_nodata_fill`; a config that sets any of them is refused with the stanza named as the replacement, and layout migration V0038 moves a stored analysis (layout 38). `TRITON_initial_qx_raster` and `TRITON_initial_qy_raster` keep their names. Each adapter now declares whether it reads an initial water surface: preflight refuses an analysis that sets `initial_condition` and lists one that does not (standalone SWMM), and each reading adapter prints `initial water volume loaded: {V} m^3`. Bundles emitted from this version cannot be loaded by an older toolkit.
 
 ## v0.3.0 (2026-11-29)
 

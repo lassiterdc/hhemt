@@ -376,11 +376,7 @@ def build(cell, work):
         TRITON_hextra_m=0.0,
         TRITON_progress_print_iterations=100,
         TRITON_observation_interval_s=60.0,
-        TRITON_initial_depth_raster_kind=None,
-        TRITON_initial_depth_raster_units=None,
-        TRITON_initial_depth_raster_datum_offset=0.0,
-        TRITON_initial_depth_nodata_fill=-9999.0,
-        TRITON_initial_depth_raster=None,
+        initial_condition=None,
         TRITON_initial_qx_raster=None,
         TRITON_initial_qy_raster=None,
     )

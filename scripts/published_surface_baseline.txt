@@ -18,6 +18,7 @@ hhemt.WorkflowError
 hhemt.WorkflowPlanningError
 hhemt.analysis
 hhemt.analysis.TRITONSWMM_analysis
+hhemt.analysis.TRITONSWMM_analysis.bind_surface_record
 hhemt.analysis.TRITONSWMM_analysis.bundle_report_data
 hhemt.analysis.TRITONSWMM_analysis.cancel
 hhemt.analysis.TRITONSWMM_analysis.delete

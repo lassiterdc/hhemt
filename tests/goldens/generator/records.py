@@ -32,8 +32,9 @@ TOKEN = "@GOLDEN_ROOT@"
 # SPEC.md 3: the value at the commit that regenerates the golden (29 at the commit that adds V0029, after V0028 and the
 # consolidated-metadata index of V0027; 30 at the commit that adds V0030; 31 at V0031, which moves each summary group
 # under a `summary` branch; 32 at V0032, which retires the SWMM and TRITON cfg templates; 33 at V0033, which gives
-# the boundary names no coastal term). A literal, because this module imports nothing from hhemt.
-LAYOUT_VERSION = 36
+# the boundary names no coastal term; 38 at V0038, which folds the initial depth fields into
+# `initial_condition`). A literal, because this module imports nothing from hhemt.
+LAYOUT_VERSION = 38
 CELL_SIZE_M = 10.0  # SPEC.md 2 (cell size); the config field target_dem_resolution is in the SPEC.md 5.1 table
 FIXED_TIME = "2000-01-01T00:00:00+00:00"
 MODELS = ("triton", "tritonswmm", "swmm")  # model_type values of the flag and log names

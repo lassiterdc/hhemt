@@ -25,7 +25,7 @@ from tests.fixtures.golden_trees import construct_golden_analysis
 
 _PP = pa.TRITONSWMM_analysis_post_processing
 _NODE = "tritonswmm/swmm_node/summary"
-_TRITON = "tritonswmm/triton/summary"
+_TRITON = "tritonswmm/surface/summary"
 _NODE_STEM = "TRITONSWMM_SWMM_node_summary"
 _TRITON_STEM = "TRITONSWMM_TRITON_summary"
 
@@ -409,7 +409,7 @@ def test_appending_after_clearing_creates_a_new_variable_nan_over_the_cleared_ev
     a = _two_then_three(
         golden_extractor,
         tmp_path,
-        edit_new=lambda ds: ds.assign(brand_new=ds["depth_max"] * 2.0),
+        edit_new=lambda ds: ds.assign(max_depth=ds["depth_max"] * 2.0),
     )
     assert _record(a, 0)["state"] == "done"
     held = {p: _event_chunks(_store(a), _NODE, p) for p in (0, 1)}
@@ -419,11 +419,11 @@ def test_appending_after_clearing_creates_a_new_variable_nan_over_the_cleared_ev
     a.log.datatree_consolidation_complete.set(False)
     a.process.consolidate_to_datatree()
     grown = _group(a, _NODE)
-    assert grown["brand_new"].sel(event_iloc=[0, 1]).isnull().all()
-    assert float(grown["brand_new"].sel(event_iloc=2).max()) > 0
+    assert grown["max_depth"].sel(event_iloc=[0, 1]).isnull().all()
+    assert float(grown["max_depth"].sel(event_iloc=2).max()) > 0
     for position, hashes in held.items():
         now = _event_chunks(_store(a), _NODE, position)
-        assert {k: v for k, v in now.items() if "/brand_new/" not in k} == hashes
+        assert {k: v for k, v in now.items() if "/max_depth/" not in k} == hashes
 
     piece = _PP._fit_strings(control, _NODE, piece.assign_coords(event_iloc=[2]).drop_vars("event_id", errors="ignore"))
     with pytest.raises(ValueError, match="conflicting sizes"):
@@ -1060,7 +1060,7 @@ def test_a_forced_reprocess_names_the_cleared_pairs_of_sensitivity_members_from_
 
     record = {
         "state": "done",
-        "stems": {"TRITONSWMM_TRITON_summary": {"tritonswmm/triton/summary": ["max_flood_depth"]}},
+        "stems": {"TRITONSWMM_TRITON_summary": {"tritonswmm/surface/summary": ["max_flood_depth"]}},
     }
     for member in ("0", "1"):
         sim = tmp_path / "members" / f"member_{member}" / "sims" / "event_index.0"

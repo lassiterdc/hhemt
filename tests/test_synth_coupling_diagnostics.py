@@ -749,8 +749,8 @@ def test_the_swmm_series_land_on_the_report_step_axis_while_triton_keeps_its_own
     for group in ("tritonswmm/swmm_node/timeseries", "tritonswmm/swmm_link/timeseries"):
         assert single_step(report, group) == 5.0, group
         assert single_step(off, group) == 10.0, group
-    assert single_step(report, "tritonswmm/triton/timeseries") == 10.0
-    assert single_step(off, "tritonswmm/triton/timeseries") == 10.0
+    assert single_step(report, "tritonswmm/surface/timeseries") == 10.0
+    assert single_step(off, "tritonswmm/surface/timeseries") == 10.0
 
 
 # ----------------------------------------------------------------------------------------------------------------

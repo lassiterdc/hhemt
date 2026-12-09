@@ -653,6 +653,9 @@ class retrieve_synth_TRITON_SWMM_test_case:
         system_cfg = {
             "system_directory": str(self.system_directory),
             "watershed_gis_polygon": str(self.artifacts.watershed),
+            # The same fixed year as the synthetic DEM in surface_stanza, so the year-tracked inputs agree.
+            "landuse_raster_data_year": "2019/2019",
+            "landuse_lookup_data_year": "2019/2019",
             "surface_preparation": surface_stanza(
                 self.artifacts.dem,
                 horizontal_epsg=int(params.epsg),

@@ -83,18 +83,22 @@ pip install -e . --no-deps
 
 ## Version Information
 
-**Environment Created:** January 23, 2026
-**Python Version:** 3.11.14
+**Environment Created:** December 5, 2026
+**Python Version:** 3.11.18
 **Key Packages:**
-- snakemake: 9.15.0
-- numpy: 2.3.5
-- scipy: 1.17.0
-- matplotlib: 3.10.8
-- xarray: 2025.12.0
-- dask: 2026.1.1
-- geopandas: 1.1.2
-- netcdf4: 1.7.4
+- snakemake: 9.17.0
+- numpy: 1.26.4
+- scipy: 1.17.1
+- matplotlib: 3.11.2
+- xarray: 2026.9.0
+- dask: 2026.11.0
+- geopandas: 1.1.4
+- netcdf4: 1.7.5
 - And many more (see environment-lock.yaml for complete list)
+
+**What this snapshot does not contain:** it records an environment built from `environment.yaml` with the user site disabled (`PYTHONNOUSERSITE=1`), then the three SWMM pins and the project installed without dependencies, plus `griffelib` 2.0.2 for the documentation tests. The `docs` and `test` extras of `pyproject.toml` are not installed, so the documentation build stack (`mkdocs`, `mkdocs-material`, `mkdocstrings` and their dependencies) is absent. `uv.lock` is the record of that stack, and the automated checks install it from there.
+
+**Known findings of this snapshot:** `pip check` reports two mismatches. `swmm-toolkit` 0.15.5 declares `aenum==3.1.11` while the environment holds `aenum` 3.1.17, a mismatch the documented no-dependencies install carries by design. `virtualenv` 21.16.0 declares `packaging>=26.3` while the environment holds `packaging` 25.0.
 
 ## Troubleshooting
 

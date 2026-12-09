@@ -503,11 +503,17 @@ def footprint_treatment_for(analysis, key: str | None):
 def triton_dem_path(system, analysis=None, key=None) -> Path:
     """The ESRI-ASCII DEM file TRITON loads for adapter ``key``.
 
-    The system-level ``sys_paths`` file, unless ``analysis`` configures a footprint treatment that ``key``
-    applies: then it is the adapter-owned file under ``{analysis_dir}/adapter_inputs/{key}/`` (DR-10), which
-    carries the same name as the system file.
+    The system DEM is storage-filled for coupled adapters when configured, and otherwise unfilled.
+    If ``analysis`` sets a footprint treatment ``key`` applies, the adapter-owned file under
+    ``{analysis_dir}/adapter_inputs/{key}/`` carries the same name as its corresponding system file.
     """
     system_file = Path(system.sys_paths.dem_processed)
+    if key is not None:
+        from hhemt.surface.locator import SurfaceProducts
+
+        descriptor = registry.descriptor(key)
+        if descriptor.is_coupled and SurfaceProducts.uses_storage_fill(system.cfg_system, descriptor):
+            system_file = Path(system.sys_paths.dem_storage_filled_processed)
     if footprint_treatment_for(analysis, key) is None:
         return system_file
     return Path(analysis.analysis_paths.analysis_dir) / "adapter_inputs" / key / system_file.name
@@ -518,48 +524,82 @@ def triton_mannings_path(system, analysis=None, key=None) -> Path:
     return Path(system.sys_paths.mannings_processed)
 
 
-def write_processed_dem(system, *, overwrite: bool = False) -> None:
-    """Write the system-level ESRI-ASCII DEM from the surface products.
-
-    An existing DEM that passes the integrity check is kept unless ``overwrite``; one that fails it is regenerated.
-    Every adapter that places a node or a boundary on the DEM needs this file (the stock SWMM adapter opens it at
-    scenario preparation), so it is not specific to the TRITON family.
-    """
+def _write_system_dem(source: Path, path: Path, *, overwrite: bool) -> None:
+    """Refresh an ASCII DEM when its source changed, retaining the structural integrity check."""
     from hhemt.exceptions import ProcessingError
     from hhemt.surface.aggregate import read_product
-    from hhemt.surface.locator import SurfaceProducts
+    from hhemt.surface.runner import checksum
     from hhemt.system import _assert_dem_integrity
 
-    dem_path = triton_dem_path(system)
-    if dem_path.exists() and not overwrite:
+    digest = checksum(source)
+    sidecar = path.with_suffix(path.suffix + ".source.sha256")
+    if not overwrite and path.is_file():
         try:
-            _assert_dem_integrity(dem_path)
-        except ProcessingError as e:
-            print(f"[Setup] DEM integrity check failed on existing file ({dem_path}): {e.reason}. Regenerating.")
-        else:
-            return
-    write_triton_grid(read_product(SurfaceProducts.for_system(system.cfg_system).dem), dem_path, header=True)
-    _assert_dem_integrity(dem_path)
+            saved_digest = sidecar.read_text().strip()
+        except FileNotFoundError:
+            saved_digest = None
+        if saved_digest == digest:
+            try:
+                _assert_dem_integrity(path)
+            except ProcessingError as exc:
+                print(f"[Setup] DEM integrity check failed on existing file ({path}): {exc.reason}. Regenerating.")
+            else:
+                return
+    # EXEMPT-DU: system-dir
+    sidecar.unlink(missing_ok=True)
+    write_triton_grid(read_product(source), path, header=True)
+    _assert_dem_integrity(path)
+    sidecar.write_text(f"{digest}\n")
 
 
-def write_triton_inputs(system, analysis, key, *, overwrite: bool = False) -> None:
-    """Format the prepared surface products as the files the TRITON family loads.
+def write_system_grids(system, analysis, *, overwrite: bool = False, prepared_dems: set[Path]) -> None:
+    """Write the unfilled system ASCII DEM and, where an enabled model reads it, the Manning's file, once per setup.
 
-    Reads ``dem.tif`` (and ``roughness.tif`` unless Manning's is constant) through the locator and
-    writes the system-level DEM and Manning's files. An existing DEM that passes the integrity
-    check is kept unless ``overwrite``; one that fails it is regenerated. The Manning's file is kept
-    when it exists, as before. When the analysis configures a footprint treatment ``key`` applies,
-    `write_treated_dem` then writes the adapter-owned DEM.
+    The grid and background readers need the DEM for every system, whatever adapters are enabled; the Manning's file
+    is written only when ``mannings_unneeded_reason`` is ``None`` (a TRITON-family model reads it and n is not
+    constant), so a SWMM-only setup draws none. No
+    storage-filled DEM and no footprint-treated DEM is written here; those belong to an enabled adapter.
+    ``prepared_dems`` is the setup's shared record: the first call into an empty record also writes Manning's where
+    an enabled model reads it.
     """
     from hhemt.surface.aggregate import read_product
+    from hhemt.surface.locator import SurfaceProducts
+    from hhemt.system import mannings_unneeded_reason
+
+    products = SurfaceProducts.for_system(system.cfg_system)
+    first = not prepared_dems
+    unfilled = Path(system.sys_paths.dem_processed)
+    if unfilled not in prepared_dems:
+        _write_system_dem(products.dem, unfilled, overwrite=overwrite)
+        prepared_dems.add(unfilled)
+    if first and mannings_unneeded_reason(system) is None:
+        mannings_path = triton_mannings_path(system, analysis)
+        if overwrite or not mannings_path.exists():
+            write_triton_grid(read_product(products.roughness), mannings_path)
+
+
+def write_triton_inputs(
+    system, analysis, key: str, *, overwrite: bool = False, prepared_dems: set[Path] | None = None
+) -> None:
+    """Write one adapter's inputs, sharing DEMs and Manning's across adapters in the same setup."""
     from hhemt.surface.locator import SurfaceProducts
 
     products = SurfaceProducts.for_system(system.cfg_system)
-    write_processed_dem(system, overwrite=overwrite)
-    mannings_path = triton_mannings_path(system, analysis, key)
-    if not system.cfg_system.toggle_use_constant_mannings and (overwrite or not mannings_path.exists()):
-        write_triton_grid(read_product(products.roughness), mannings_path)
-    write_treated_dem(system, analysis, key)
+    if prepared_dems is None:
+        prepared_dems = set()
+    write_system_grids(system, analysis, overwrite=overwrite, prepared_dems=prepared_dems)
+    source = products.dem_for(registry.descriptor(key))
+    if source != products.dem:
+        filled = Path(system.sys_paths.dem_storage_filled_processed)
+        if filled not in prepared_dems:
+            _write_system_dem(source, filled, overwrite=overwrite)
+            prepared_dems.add(filled)
+    treated = write_treated_dem(system, analysis, key)
+    if treated is None and analysis is not None and prebuilt_entry_for(analysis, key) is None:
+        # The comparison reader takes depth against the terrain this adapter read, so the file is named and hashed.
+        from hhemt.comparison import write_terrain_record
+
+        write_terrain_record(analysis.analysis_paths.analysis_dir, key, triton_dem_path(system, analysis, key))
 
 
 def nodes_in_covered_cells(nodes, header: dict, covered: np.ndarray) -> list[tuple[str, str, str]]:
@@ -616,7 +656,9 @@ def write_treated_dem(system, analysis, key: str) -> Path | None:
     Nothing is written when the analysis configures no treatment ``key`` applies. The treated file is rebuilt
     on every setup, because the treatment is the analysis's and may change between runs that share an
     analysis directory. The processed ``dem.tif`` and the system DEM file are never modified.
+    The treated file is the terrain ``key`` reads, so it is the file ``terrain.json`` names.
     """
+    from hhemt.comparison import write_terrain_record
     from hhemt.surface import footprints
     from hhemt.surface.aggregate import read_product
     from hhemt.surface.locator import SurfaceProducts
@@ -628,7 +670,9 @@ def write_treated_dem(system, analysis, key: str) -> Path | None:
     products = SurfaceProducts.for_system(system.cfg_system)
     footprints.coverage(products, treatment, analysis.analysis_paths.analysis_dir)
     path = triton_dem_path(system, analysis, key)
-    treated = treated_dem_values(read_product(products.dem), read_product(products.footprint_fraction), treatment)
+    source = products.dem_for(registry.descriptor(key))
+    treated = treated_dem_values(read_product(source), read_product(products.footprint_fraction), treatment)
     write_triton_grid(treated, path, header=True)
     _assert_dem_integrity(path)
+    write_terrain_record(analysis.analysis_paths.analysis_dir, key, path)
     return path

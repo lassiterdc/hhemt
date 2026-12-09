@@ -25,12 +25,15 @@ from hhemt.adapters import _swmm_family, _triton_family, base, registry
 from hhemt.cf_conventions import (
     apply_cf_attributes,
     apply_global_attributes,
+    known_variable_names,
 )
 from hhemt.constants import LST_SWMM_SYSTEM_SUMMARY_VARIABLES
 from hhemt.exceptions import ProcessingError
 from hhemt.member_identity import resolve_member_id_column
+from hhemt.regrid import check_mesh_store, is_mesh_dataset, is_mesh_group
 from hhemt.scenario import TRITONSWMM_scenario
 from hhemt.summary_paths import SUMMARY_CLEARING_FIELD, parse_summary_clearing_record, summary_clearing_record
+from hhemt.surface.locator import SurfaceProducts, check_common_grid_id
 from hhemt.utils import (
     CONSOLIDATION_STAMP_ATTRS,
     EXPERIMENT_TREE_NAME,
@@ -138,7 +141,7 @@ def _surface_triton_rows(table: str) -> dict:
             rows[mode] = (family["summary"], ["x", "y"])
             rows[f"{mode}_performance"] = (family["performance_summary"], None)
         elif table == "mode_tree":
-            rows[mode] = f"{tree}/triton/summary"
+            rows[mode] = f"{tree}/surface/summary"
             rows[f"{mode}_performance"] = f"{tree}/performance/summary"
         elif table == "mode_stem":
             rows[mode] = f"{family['stem']}_summary"
@@ -148,7 +151,7 @@ def _surface_triton_rows(table: str) -> dict:
             rows[f"{mode}_performance_ts"] = family["performance_series"]
             rows[f"{mode}_observation_ts"] = family["series"]
         elif table == "ts_tree":
-            rows[f"{mode}_triton_ts"] = f"{tree}/triton/timeseries"
+            rows[f"{mode}_triton_ts"] = f"{tree}/surface/timeseries"
             rows[f"{mode}_performance_ts"] = f"{tree}/performance/timeseries"
             rows[f"{mode}_observation_ts"] = f"{tree}/triton_observation/timeseries"
         elif table == "ts_model":
@@ -261,6 +264,12 @@ def describe_member_variable_sets(
     return out
 
 
+def is_surface_group(group: str) -> bool:
+    """Whether ``group`` is a ``{family}/surface/{summary|timeseries}`` group, read from its path alone."""
+    parts = group.strip("/").rsplit("/", 2)
+    return len(parts) == 3 and parts[1] == "surface" and parts[2] in ("summary", "timeseries")
+
+
 def _assert_store_index_current(store, operation: str) -> None:
     """Raise ``ProcessingError`` if the store just written does not carry a current consolidated-metadata index.
 
@@ -331,7 +340,7 @@ class TRITONSWMM_analysis_post_processing:
     # statistic per event and entity, REBUILDABLE from the per-scenario summary stores and rewritten per group
     # in place) and `timeseries` (APPEND-ONLY, one scenario at a time). The summary modes write the first.
     _MODE_TO_TREE_PATH = {
-        "tritonswmm_triton": "tritonswmm/triton/summary",
+        "tritonswmm_triton": "tritonswmm/surface/summary",
         "tritonswmm_swmm_node": "tritonswmm/swmm_node/summary",
         "tritonswmm_swmm_link": "tritonswmm/swmm_link/summary",
         "tritonswmm_performance": "tritonswmm/performance/summary",
@@ -396,7 +405,7 @@ class TRITONSWMM_analysis_post_processing:
     _TIMESERIES_MODE_TO_TREE_PATH = {
         "tritonswmm_swmm_node_ts": "tritonswmm/swmm_node/timeseries",
         "tritonswmm_swmm_link_ts": "tritonswmm/swmm_link/timeseries",
-        "tritonswmm_triton_ts": "tritonswmm/triton/timeseries",
+        "tritonswmm_triton_ts": "tritonswmm/surface/timeseries",
         "swmm_only_swmm_node_ts": "swmm_only/swmm_node/timeseries",
         "swmm_only_swmm_link_ts": "swmm_only/swmm_link/timeseries",
         "swmm_only_system_ts": "swmm_only/system/timeseries",
@@ -999,6 +1008,18 @@ class TRITONSWMM_analysis_post_processing:
     #: accepts, so a chunk of the widest variable plus the codec's own header and shuffle buffer stays under it.
     _COUPLING_DIAGNOSTICS_CHUNK_BYTES = 1 << 30
 
+    @staticmethod
+    def _stored_variable_names(paths, engine: str) -> xr.Dataset:
+        """A Dataset holding one scalar per data-variable name of the stores at ``paths``, nothing loaded."""
+        names: dict[str, None] = {}
+        for path in paths:
+            open_kwargs = {"chunks": None, "engine": engine, "decode_timedelta": False}
+            if engine == "zarr":
+                open_kwargs["consolidated"] = zarr_store_has_index(path)
+            with xr.open_dataset(path, **open_kwargs) as stored:
+                names.update(dict.fromkeys(str(name) for name in stored.data_vars))
+        return xr.Dataset({name: 0 for name in names})
+
     def _consolidate_coupling_diagnostics(
         self, store: Path, *, compression_level: int = 5, verbose: bool = False
     ) -> list[str]:
@@ -1024,6 +1045,7 @@ class TRITONSWMM_analysis_post_processing:
         written: list[str] = []
         out_type = self._analysis.cfg_analysis.target_processed_output_type
         engine = self._open_engine()
+        plans = []
         for capture in self._coupling_captures():
             group = f"{self._COUPLING_DIAGNOSTICS_GROUP}/{capture.name}"
             event_ilocs = [int(i) for i in self._analysis.df_sims.index]
@@ -1043,6 +1065,11 @@ class TRITONSWMM_analysis_post_processing:
                     f"coupling-diagnostics store {capture.name} is absent for scenario(s) {absent}; "
                     "reprocess them (hhemt reprocess) before consolidating"
                 )
+            # Every capture is checked from its stores' variable names, without loading them, before the first
+            # group is written, so a refusal leaves the store as it was.
+            self._refuse_unknown_variables(self._stored_variable_names(paths.values(), engine), group)
+            plans.append((capture, group, paths))
+        for capture, group, paths in plans:
             pieces = []
             for ei, path in paths.items():
                 open_kwargs = {"chunks": None, "engine": engine, "decode_timedelta": False}
@@ -1179,6 +1206,7 @@ class TRITONSWMM_analysis_post_processing:
 
         event_ilocs = [int(i) for i in self._analysis.df_sims.index]
         first = TRITONSWMM_scenario(event_ilocs[0], self._analysis)
+        built: list[tuple[str, xr.Dataset]] = []
         written: list[str] = []
         for mode, (group, summary_attr, series_attr) in self._PERFORMANCE_BY_RANK_GROUPS.items():
             if getattr(first.scen_paths, summary_attr, None) is None:
@@ -1220,11 +1248,15 @@ class TRITONSWMM_analysis_post_processing:
                 ]
             ds = xr.concat(lst_ds, dim="event_iloc", combine_attrs="drop_conflicts", join="outer")
             ds = ds.assign_coords(event_id=("event_iloc", [self._event_slug(ei) for ei in event_ilocs]))
+            # Every group is built and checked before the first one is written, so a refusal leaves the store as it was.
+            self._refuse_unknown_variables(ds, group)
             apply_cf_attributes(ds, f"{mode}_by_rank")
             prepared = ds.chunk({d: max(int(ds.sizes[d]), 1) for d in ds.dims})
             for variable in prepared.variables.values():
                 variable.encoding.pop("chunks", None)
                 variable.encoding.pop("preferred_chunks", None)
+            built.append((group, prepared))
+        for group, prepared in built:
             with deferred_consolidation(store):
                 append_zarr(
                     prepared,
@@ -1622,6 +1654,41 @@ class TRITONSWMM_analysis_post_processing:
             fitted = cls._set_string_column(fitted, name, piece[name].values.astype(f"<U{width}"))
         return fitted
 
+    def _refuse_unknown_variables(self, ds: xr.Dataset, group: str) -> None:
+        """Raise ``ProcessingError`` when ``ds`` carries a data variable that ``group``'s vocabulary does not name.
+
+        The vocabulary is hhemt's CF tables plus the extension of the one adapter that owns ``group``
+        (``registry.owner_of_group``); a toolkit-owned group has no extension. Called once per write, before the
+        write's first mutation of the store.
+        """
+        owner = registry.owner_of_group(group)
+        known = known_variable_names(owner)
+        unknown = sorted(str(name) for name in ds.data_vars if str(name) not in known)
+        if not unknown:
+            return
+        table = (
+            f"the vocabulary_extension of adapter {owner.declare().key!r}"
+            if owner is not None
+            else "a CF variable table in cf_conventions"
+        )
+        raise ProcessingError(
+            "consolidate a group of the analysis store",
+            self._analysis.analysis_paths.analysis_datatree_zarr,
+            f"{group} carries variable(s) {unknown} outside hhemt's output vocabulary; add each to {table}. "
+            "Nothing was written.",
+        )
+
+    def _common_grid_id(self) -> str:
+        return SurfaceProducts.for_system(self._analysis._system.cfg_system).common_grid_id()
+
+    @staticmethod
+    def _check_surface_for_write(attrs, expected: str, group: str) -> None:
+        check_common_grid_id(attrs, expected, group, operation="consolidate surface", allow_unstamped=True)
+
+    @staticmethod
+    def _stamp_surface_group(store: Path, group: str, digest: str) -> None:
+        update_zarr_root_attrs(Path(store) / group, {"common_grid_id": digest})
+
     def _write_summary_group(
         self,
         store: Path,
@@ -1639,6 +1706,15 @@ class TRITONSWMM_analysis_post_processing:
         appended (``_write_summary_group_by_event``). ``whole`` forces the whole write for a caller whose source
         still holds every event, such as a sensitivity master copying a member tree that has not been removed.
         """
+        self._refuse_unknown_variables(ds, group)
+        if is_mesh_group(group) or is_mesh_dataset(ds):
+            check_mesh_store(ds, group)
+        digest = None
+        if is_surface_group(group):
+            digest = self._common_grid_id()
+            self._check_surface_for_write(ds.attrs, digest, group)
+            self._check_surface_for_write(zarr_root_attrs(store / group), digest, group)
+            ds = ds.assign_attrs(common_grid_id=digest)
         mode = self._mode_of_group(group)
         cleared = {} if whole or mode is None else self._summary_records(mode)
         if not cleared:
@@ -1646,7 +1722,10 @@ class TRITONSWMM_analysis_post_processing:
             with deferred_consolidation(store):
                 append_zarr(prepared, store, group=group, consolidate=False, mode="w", encoding=encoding)
             return
-        self._write_summary_group_by_event(store, group, ds, cleared, compression_level)
+        with deferred_consolidation(store):
+            self._write_summary_group_by_event(store, group, ds, cleared, compression_level)
+            if digest is not None:
+                self._stamp_surface_group(store, group, digest)
 
     def _group_event_ids(self, store: Path, group: str) -> list[str]:
         """The ``event_id`` values of the stored group, or an empty list when it does not exist or has none."""
@@ -2324,8 +2403,8 @@ class TRITONSWMM_analysis_post_processing:
     ) -> xr.Dataset:
         """One scenario's gridded contribution to its family's ``triton/timeseries`` group, LAZY and chunked by block.
 
-        The coupled model writes ``tritonswmm/triton/timeseries`` and the TRITON-only model writes
-        ``triton_only/triton/timeseries``; the two stores have the same shape and take the same path here.
+        The coupled model writes ``tritonswmm/surface/timeseries`` and the TRITON-only model writes
+        ``triton_only/surface/timeseries``; the two stores have the same shape and take the same path here.
 
         Every variable carrying ``timestep`` is kept (the keep-list prune has already left the store holding only
         the selected ones), ``timestep`` in minutes becomes integer ``elapsed_s`` seconds at the TRITON reporting
@@ -2733,10 +2812,10 @@ class TRITONSWMM_analysis_post_processing:
         and an event already in it is rewritten in place unless the stored slice already equals the computed one.
         """
         summary_group = self._observation_summary_group(group)
+        summary = self._observation_summary_from_slice(series)
+        self._refuse_unknown_variables(summary, summary_group)
         state = self._timeseries_group_state(store, summary_group)
-        ds = self._widen_event_strings(
-            self._join_series_outer(store, summary_group, self._observation_summary_from_slice(series)), summary_group
-        )
+        ds = self._widen_event_strings(self._join_series_outer(store, summary_group, summary), summary_group)
         if state is not None:
             ds = self._fit_strings(store, summary_group, ds)
         present = state is not None and event_iloc in state[1]
@@ -3094,6 +3173,7 @@ class TRITONSWMM_analysis_post_processing:
         step: float,
         axis: np.ndarray,
         cleared_already: bool,
+        common_grid_id: str | None = None,
         write_through: bool = False,
         own_out: dict | None = None,
     ) -> tuple[str, xr.Dataset | None, int | None]:
@@ -3156,9 +3236,13 @@ class TRITONSWMM_analysis_post_processing:
                 f"Timeseries file not found: {path}. Run timeseries processing before consolidating."
             )
         raw = self._timeseries_slice(scen, ts_mode, event_iloc, start, step, axis)
+        self._refuse_unknown_variables(raw, group)
         if own_out is not None:
             own_out["variables"] = sorted(str(v) for v in raw.data_vars)
             own_out["var_attrs"] = {str(v): self._json_safe(raw[v].attrs) for v in raw.data_vars}
+        if common_grid_id is not None:
+            self._check_surface_for_write(raw.attrs, common_grid_id, group)
+            raw = raw.assign_attrs(common_grid_id=common_grid_id)
         ds = self._widen_event_strings(self._join_series_outer(store, group, raw), group)
         if state is not None:
             ds = self._fit_strings(store, group, ds)
@@ -3221,6 +3305,11 @@ class TRITONSWMM_analysis_post_processing:
         if not modes:
             return store
         by_model = self._modes_by_model(modes)
+        surface_groups = [group for _, group in modes if is_surface_group(group)]
+        digest = self._common_grid_id() if surface_groups else None
+        if digest is not None:
+            for group in surface_groups:
+                self._check_surface_for_write(zarr_root_attrs(store / group), digest, group)
         for event_iloc in self._analysis.df_sims.index:
             # Data-loss guard first, so a removed scenario absent from the tree is named before any axis is derived.
             self._event_removed_and_in_tree(store, int(event_iloc), [g for _m, g in modes])
@@ -3231,7 +3320,13 @@ class TRITONSWMM_analysis_post_processing:
                 if self._event_removed_and_in_tree(store, event_iloc, [g for _m, g in modes]):
                     continue
                 scen = TRITONSWMM_scenario(event_iloc, self._analysis)
-                self._consolidate_event_series(scen, event_iloc, by_model, axes, starts[event_iloc], clear=clear)
+                self._consolidate_event_series(
+                    scen, event_iloc, by_model, axes, starts[event_iloc], clear=clear, surface_digest=digest
+                )
+            if digest is not None:
+                for group in surface_groups:
+                    if (store / group).is_dir():
+                        self._stamp_surface_group(store, group, digest)
         return store
 
     def _timeseries_modes(self, first: TRITONSWMM_scenario, *, observation_only: bool) -> list[tuple[str, str]]:
@@ -3289,6 +3384,7 @@ class TRITONSWMM_analysis_post_processing:
         write_through: bool = False,
         create_missing: bool = False,
         details: dict | None = None,
+        surface_digest: str | None = None,
     ) -> dict[str, dict[str, list[str]]]:
         r"""One event's slice of every mode into its group, read back, and then the event's own series stores cleared.
 
@@ -3329,6 +3425,7 @@ class TRITONSWMM_analysis_post_processing:
                     mode_step,
                     mode_axis,
                     cleared_already,
+                    common_grid_id=surface_digest if is_surface_group(group) else None,
                     write_through=write_through,
                     own_out=own if write_through else None,
                 )
@@ -4147,6 +4244,7 @@ class TRITONSWMM_analysis_post_processing:
             write_through=True,
             details=details,
             create_missing=create_missing,
+            surface_digest=self._common_grid_id() if any(is_surface_group(g) for _m, g in modes) else None,
         )
         absent = sorted(set(dict(modes)) - set(details))
         if absent:
@@ -4701,6 +4799,8 @@ class TRITONSWMM_analysis_post_processing:
                 elif plan["action"] == "extend":
                     self._extend_group(store, group, plan)
                 self._verify_group_labels(store, group, plan)
+                if is_surface_group(group):
+                    self._stamp_surface_group(store, group, self._common_grid_id())
         invalidate_consolidated_index(store)
 
     def _complete_allocation(self, store: Path, record: dict) -> dict:
@@ -4993,6 +5093,11 @@ class TRITONSWMM_analysis_post_processing:
         like = model if stored is None else stored.isel(event_iloc=slice(0, 1))
         have = set() if stored is None else {str(v) for v in stored.data_vars}
         wanted = own | (set(configured) if configured is not None else set())
+        # The layout creates an array for every wanted name, so the vocabulary gate (DR-8) runs on those names here,
+        # in the planning step that refuses before the first write of any group.
+        self._refuse_unknown_variables(xr.Dataset({name: 0 for name in sorted(wanted)}), group)
+        if stored is not None and is_surface_group(group):
+            self._check_surface_for_write(zarr_root_attrs(Path(store) / group), self._common_grid_id(), group)
         missing = {n for n in wanted - have if not (stored is None and n in own)}
         created = self._created_specs(store, ts_mode, group, like, missing, own, model)
         arrays: list[str] = []
@@ -5565,6 +5670,7 @@ class TRITONSWMM_analysis_post_processing:
         variable set differs from the group's, as the landed series rule has it. The
         slice is read back and compared; a failing read-back raises before anything is cleared.
         """
+        self._refuse_unknown_variables(piece, group)
         state = self._timeseries_group_state(store, group)
         present = state is not None and event_iloc in state[1]
         if present and self._stored_slice_equals(store, group, piece, event_iloc):
@@ -5624,6 +5730,7 @@ class TRITONSWMM_analysis_post_processing:
         ``_write_summary_group_by_event`` (verified, rewritten in place or appended, each read back). The group is
         never rewritten whole, because once an event's capture is cleared its slice is the only copy.
         """
+        self._refuse_unknown_variables(piece, group)
         if self._timeseries_group_state(store, group) is None:
             prepared, encoding = self._prepare_summary_group(piece, compression_level)
             with deferred_consolidation(store):

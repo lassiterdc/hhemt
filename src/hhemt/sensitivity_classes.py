@@ -39,9 +39,7 @@ _PRODUCT_FIELDS = {
         analysis.TRITON_kokkos_print_configuration analysis.TRITON_kokkos_disable_warnings
         analysis.TRITON_kokkos_tune_internals analysis.TRITON_kokkos_tools_libs analysis.TRITON_kokkos_tools_args
         analysis.TRITON_observation_interval_s
-        analysis.TRITON_initial_depth_raster analysis.TRITON_initial_depth_raster_kind
-        analysis.TRITON_initial_depth_raster_units analysis.TRITON_initial_depth_raster_datum_offset
-        analysis.TRITON_initial_depth_nodata_fill analysis.TRITON_initial_qx_raster analysis.TRITON_initial_qy_raster
+        analysis.initial_condition analysis.TRITON_initial_qx_raster analysis.TRITON_initial_qy_raster
         analysis.TRITON_extra_env
     """,
     "coupling": """
@@ -132,6 +130,18 @@ class ClassTable:
     def head_keys(self, member_id) -> tuple[str, ...]:
         return tuple(p.adapter_key for p in self.pairs if p.member_id == str(member_id) and p.status == "head")
 
+    def head_bearing(self, members: dict) -> dict:
+        """``members`` without the headless ones: those whose every pair is shared or skipped (ADR-18).
+
+        Such a member has no run rule, no process rule and no consolidated tree. A member with no row at all is a
+        stale or foreign table, not a headless member, so it raises by name instead of dropping out silently.
+        """
+        listed = {p.member_id for p in self.pairs}
+        absent = [str(member_id) for member_id in members if str(member_id) not in listed]
+        if absent:
+            raise KeyError(f"Members {absent} are in the analysis but have no row in the class table.")
+        return {member_id: member for member_id, member in members.items() if self.head_keys(member_id)}
+
     def sharing_members(self, head, key: str) -> tuple[str, ...]:
         return tuple(p.member_id for p in self.pairs if p.adapter_key == key and p.head == str(head))
 
@@ -175,6 +185,10 @@ def member_class_table(analysis) -> tuple[ClassTable, str] | None:
     if not getattr(analysis.cfg_analysis, "is_experiment_member", False):
         return None
     member_dir = Path(analysis.analysis_paths.analysis_dir)
+    if not member_dir.name.startswith("member_"):
+        # An analysis flagged as an experiment member but run outside a `members/member_*` directory (a standalone
+        # context) has no table row to read, so it plans as an ordinary analysis.
+        return None
     table = read_class_table(member_dir.parent.parent)
     if table is None:
         return None

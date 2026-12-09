@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from hhemt.surface.locator import resolution_token
 from hhemt.utils import open_store
 
 if TYPE_CHECKING:
@@ -152,10 +153,10 @@ def load_eda_context(root: Path | str) -> EdaContext:
         else None
     )
 
-    # The processed DEM is a SysPaths-derived artifact, NOT a cfg_system field:
-    # system.py builds it as system_dir / f"elevation_{target_dem_resolution:.2f}m.dem".
+    # The processed DEM is a SysPaths-derived artifact, NOT a cfg_system field: system.py builds it as
+    # system_dir / f"elevation_{resolution_token(target_dem_resolution)}m.dem" for every system, whatever adapters run.
     # On a bundle root the harvested copy is root-relative; prefer it when present.
-    dem_name = f"elevation_{cfg_system.target_dem_resolution:.2f}m.dem"
+    dem_name = f"elevation_{resolution_token(cfg_system.target_dem_resolution)}m.dem"
     bundle_dem = root / dem_name
     system_dem = Path(cfg_system.system_directory) / dem_name
     dem_path = bundle_dem if bundle_dem.exists() else system_dem

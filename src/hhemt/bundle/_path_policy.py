@@ -71,6 +71,7 @@ class PathPolicy(StrEnum):
 _NESTED_PATH_FIELDS: dict[str, tuple[str, ...]] = {
     "surface_preparation": ("surface_preparation.sources[*].path", "surface_preparation.footprints.path"),
     "prebuilt_model_directories": ("prebuilt_model_directories.{*}.path",),
+    "initial_condition": ("initial_condition.path", "initial_condition.polygons"),
 }
 
 # Per-field policy table. Keys mirror the Pydantic field names on
@@ -97,7 +98,8 @@ _PATH_FIELD_POLICY: dict[str, PathPolicy] = {
     "sensitivity_analysis": PathPolicy.BUNDLE_RELATIVE_OR_NONE,
     "weather_event_windows_csv": PathPolicy.BUNDLE_RELATIVE_OR_NONE,
     "weather_events_to_simulate": PathPolicy.BUNDLE_RELATIVE,
-    "TRITON_initial_depth_raster": PathPolicy.BUNDLE_RELATIVE_OR_NONE,
+    "initial_condition.path": PathPolicy.BUNDLE_RELATIVE_OR_NONE,
+    "initial_condition.polygons": PathPolicy.BUNDLE_RELATIVE_OR_NONE,
     "TRITON_initial_qx_raster": PathPolicy.BUNDLE_RELATIVE_OR_NONE,
     "TRITON_initial_qy_raster": PathPolicy.BUNDLE_RELATIVE_OR_NONE,
     "manhole_table": PathPolicy.BUNDLE_RELATIVE_OR_NONE,
@@ -124,6 +126,37 @@ _SELF_CONTAINED_POLICIES = frozenset(
         PathPolicy.BUNDLE_RELATIVE_LIST,
     }
 )
+
+#: The analysis-root copy of the system's surface provenance record (DR-11), and the sidecar holding its
+#: sha256. The analysis binds the copy when it takes up its prepared surface; the DEM processing section
+#: reads it and declares both files as sources of its figure, so the bundle harvest of declared sources
+#: ships them to the same analysis-relative names at the bundle root. Neither is a config ``Path`` field,
+#: so neither belongs in ``_PATH_FIELD_POLICY``; the names live in this leaf module so the binder, the
+#: renderer and the bundle read one spelling.
+SURFACE_RECORD_FILENAME = "surface_record.json"
+SURFACE_RECORD_SHA256_FILENAME = "surface_record.json.sha256"
+
+#: The analysis-root files a bundle ships for the surface record, in shipping order.
+BUNDLE_SHIPPED_SURFACE_FILES: tuple[str, ...] = (SURFACE_RECORD_FILENAME, SURFACE_RECORD_SHA256_FILENAME)
+
+#: A retrieval cache's manifest is ``{system_directory}/surface/retrieved/{descriptor key}/manifest.json``. Every
+#: descriptor writes the same filename, so the generic ``external/{filename}`` archive name would make two descriptors'
+#: manifests collide. A bundle archives each under its descriptor key instead, and the licensing subsection of the
+#: metadata report reads it from there when the live cache is absent.
+RETRIEVAL_MANIFEST_FILENAME = "manifest.json"
+_RETRIEVAL_CACHE_DIRNAME = "retrieved"
+
+
+def retrieval_manifest_key(path: Path) -> str | None:
+    """The descriptor key of a retrieval manifest at ``path``, or None when ``path`` is not one."""
+    if path.name == RETRIEVAL_MANIFEST_FILENAME and path.parent.parent.name == _RETRIEVAL_CACHE_DIRNAME:
+        return path.parent.name
+    return None
+
+
+def bundled_retrieval_manifest_rel(key: str) -> Path:
+    """Where a bundle holds the retrieval manifest of descriptor ``key``, relative to the bundle root."""
+    return Path("external") / _RETRIEVAL_CACHE_DIRNAME / key / RETRIEVAL_MANIFEST_FILENAME
 
 
 @dataclass(frozen=True)
@@ -219,11 +252,20 @@ _EXCLUDABLE_CATALOG: dict[str, ExcludableInput] = {
             "candidate for an oversized bundle. The run cannot start without it."
         ),
     ),
-    "TRITON_initial_depth_raster": ExcludableInput(
-        description="Initial water-depth raster (ESRI ASCII grid) TRITON starts from.",
+    "initial_condition.path": ExcludableInput(
+        description="The supplied initial-condition raster (ESRI ASCII grid) the models start from, when the "
+        "analysis's initial_condition is a supplied raster.",
         reproducibility_cost=(
             "As large as the processed DEM. Excluding it makes a reproduced run start dry, which is a different "
             "experiment; exclude it only with a fetch route for the file."
+        ),
+    ),
+    "initial_condition.polygons": ExcludableInput(
+        description="The open-water polygon layer the initial water surface is seeded from, when the analysis's "
+        "initial_condition seeds from open water.",
+        reproducibility_cost=(
+            "Small. Excluding it makes a reproduced run need an input_deposit fetch before the initial water "
+            "surface can be seeded."
         ),
     ),
     "TRITON_initial_qx_raster": ExcludableInput(
@@ -396,7 +438,11 @@ def put_path_field(out: dict, name: str, new_value: Any) -> None:
         key = step[:-3] if star else step
         if index == len(steps) - 1:
             for node in nodes:
-                node[key] = next(values) if values is not None else new_value
+                value = next(values) if values is not None else new_value
+                # The other variant of a discriminated stanza has no such key; writing None would invent a field.
+                if value is None and key not in node:
+                    continue
+                node[key] = value
             return
         following: list[Any] = []
         for node in nodes:

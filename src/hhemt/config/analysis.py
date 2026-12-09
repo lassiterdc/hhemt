@@ -109,12 +109,6 @@ def _refused_key(*parts: str) -> str:
     return "_".join(parts)
 
 
-#: The adapters an analysis that states no ``adapter_keys`` runs (DR-7). Pinned to the three keys registered
-#: before ``tritonloose``, stated once here and NOT derived from ``ADAPTER_MODULES``. Standing rule SR-1: a newly
-#: registered adapter key never enters this default; a run of it is opt-in through an explicit ``adapter_keys`` list.
-DEFAULT_ADAPTER_KEYS: tuple[str, ...] = ("triton", "tritonswmm", "swmm")
-
-
 def ordered_adapter_keys(cfg_analysis: object) -> list[str]:
     """The listed adapter keys in the toolkit's ONE order: REGISTRATION order (ADR-4).
 
@@ -124,7 +118,7 @@ def ordered_adapter_keys(cfg_analysis: object) -> list[str]:
     not know (the seam's test double) keeps its place in the list, after the registered ones, so a
     double is never dropped.
     """
-    from hhemt.adapters.registry import ADAPTER_MODULES
+    from hhemt.adapters.registry import ADAPTER_MODULES, DEFAULT_ADAPTER_KEYS
 
     stated = getattr(cfg_analysis, "adapter_keys", None)
     if stated is None:
@@ -237,6 +231,24 @@ _REFUSED_BOUNDARY_KEYS.update(
         "water_level_boundary_units": _WATER_LEVEL_UNITS_REFUSAL,
         _refused_key("weather", "time", "series", "storm", _COASTAL_WORD, "datavar"): _WATER_LEVEL_VARIABLE_REFUSAL,
         "weather_time_series_water_level_datavar": _WATER_LEVEL_VARIABLE_REFUSAL,
+    }
+)
+
+#: The five analysis config keys that carried the initial depth raster in TRITON's names, each refused with the
+#: stanza that replaced it (DR-6). The two discharge rasters keep their names.
+_INITIAL_CONDITION_REFUSAL = (
+    "the initial depth settings are now one solver-neutral stanza. Replacement: initial_condition, for example "
+    "{source: supplied_raster, path: PATH, kind: depth} or {source: supplied_raster, path: PATH, "
+    "kind: water_surface_elevation, units: m, datum_offset: 0}, with nodata_fill when the raster has no-data cells. "
+    "A stored analysis moves through the layout migration."
+)
+_REFUSED_BOUNDARY_KEYS.update(
+    {
+        "TRITON_initial_depth_raster": _INITIAL_CONDITION_REFUSAL,
+        "TRITON_initial_depth_raster_kind": _INITIAL_CONDITION_REFUSAL,
+        "TRITON_initial_depth_raster_units": _INITIAL_CONDITION_REFUSAL,
+        "TRITON_initial_depth_raster_datum_offset": _INITIAL_CONDITION_REFUSAL,
+        "TRITON_initial_depth_nodata_fill": _INITIAL_CONDITION_REFUSAL,
     }
 )
 
@@ -501,6 +513,96 @@ class PrebuiltModelEntry(BaseModel):
     dataset_licenses: list[DatasetLicense] = Field(
         description="One `{dataset, license}` per dataset in the directory. Required and non-empty at preflight."
     )
+
+
+class SeedFromOpenWater(cfgBaseModel):
+    """Seed each event's initial water surface from open-water polygons and the water-level BC each one names (DR-6)."""
+
+    source: Literal["seed_from_open_water"] = Field(description="Selects the seeded initial condition.")
+    polygons: Path = Field(
+        description="Polygon layer of static open water. Each polygon names, in `outfall_attribute`, the outfall "
+        "whose water-level boundary condition gives its initial water-surface elevation."
+    )
+    outfall_attribute: str = Field(
+        min_length=1, description="Attribute of `polygons` that holds the name of the outfall each polygon follows."
+    )
+
+
+class SuppliedRaster(cfgBaseModel):
+    """A user's raster of initial depth or water-surface elevation (DR-6).
+
+    The kind has no default because a grid of depths and a grid of elevations look the same and give a flood depth
+    that is wrong by the ground height. The units and the datum offset belong to the elevation kind alone, so
+    setting either under `depth` is refused instead of being ignored.
+    """
+
+    source: Literal["supplied_raster"] = Field(description="Selects the supplied initial condition.")
+    path: Path = Field(
+        description="ESRI ASCII grid of initial water depth, or of water-surface elevation when `kind` says so. "
+        "The header keys ncols, nrows, xllcorner, yllcorner, and cellsize must equal the keys of the processed DEM. "
+        "A raster that differs is refused at scenario preparation, naming the differing key. The toolkit passes "
+        "the solver a normalized copy of the grid. The copy rounds each value to 5 decimals, so a value under 5e-6 "
+        "becomes 0."
+    )
+    kind: Literal["depth", "water_surface_elevation"] = Field(
+        description="The content of `path`. `depth` is a depth in meters, and a negative cell is refused. "
+        "`water_surface_elevation` is a level that the toolkit converts to meters with `units`, shifts by "
+        "`datum_offset`, and reduces by the DEM the adapter reads. A cell below the ground becomes dry.",
+        json_schema_extra=field_meta(
+            options={
+                "depth": "Each cell of the raster is a depth in meters. A negative cell is refused.",
+                "water_surface_elevation": "Each cell is a water level. The toolkit converts each cell to meters with "
+                "`units`, shifts each cell by `datum_offset`, subtracts the DEM, and sets a cell below the "
+                "ground dry.",
+            }
+        ),
+    )
+    units: Literal["m", "cm", "mm", "in", "ft", "ftUS"] | None = Field(
+        default=None,
+        description="Length unit of the elevations in `path`. The field is required when `kind` is "
+        "`water_surface_elevation`, has no default, and is refused under `depth`. `ftUS` is the US survey foot.",
+        json_schema_extra=field_meta(
+            options={
+                "m": "Meters.",
+                "cm": "Centimeters, 0.01 m each.",
+                "mm": "Millimeters, 0.001 m each.",
+                "in": "Inches, 0.0254 m each.",
+                "ft": "International feet, 0.3048 m each.",
+                "ftUS": "US survey feet, 1200/3937 m each.",
+            }
+        ),
+    )
+    datum_offset: float | None = Field(
+        default=None,
+        description="Meters added to each elevation of `path`, after the unit conversion, to bring each level to the "
+        "datum of the DEM. The field is required when `kind` is `water_surface_elevation`, has no default, and is "
+        "refused under `depth`. Write 0 for the same datum.",
+    )
+    nodata_fill: float | None = Field(
+        default=None,
+        description="Depth, in meters, given to every no-data cell of `path`. Unset, a raster with a no-data cell "
+        "is refused, naming the no-data count and first cell, and the message gives the line to write. A no-data "
+        "cell of TRITON_initial_qx_raster or TRITON_initial_qy_raster always takes 0.",
+    )
+
+    @model_validator(mode="after")
+    def _validate_supplied_raster(self):
+        """The same refusals the five TRITON-named fields carried: the offset and units follow the kind."""
+        errors: list[str] = []
+        elevation = self.kind == "water_surface_elevation"
+        for name, value in (("units", self.units), ("datum_offset", self.datum_offset)):
+            if elevation and value is None:
+                errors.append(f"initial_condition.{name} is required when initial_condition.kind is {self.kind!r}")
+            if not elevation and value is not None:
+                errors.append(f"initial_condition.{name} must be unset when initial_condition.kind is 'depth'")
+        offset, fill = self.datum_offset, self.nodata_fill
+        if offset is not None and not math.isfinite(offset):
+            errors.append(f"initial_condition.datum_offset is {offset}; it must be a finite number")
+        if fill is not None and not (math.isfinite(fill) and fill >= 0):
+            errors.append(f"initial_condition.nodata_fill is {fill}; it must be a finite depth of at least 0")
+        if errors:
+            raise ValueError("; ".join(errors))
+        return self
 
 
 class analysis_config(cfgBaseModel):
@@ -1437,10 +1539,10 @@ class analysis_config(cfgBaseModel):
             "the `timeseries` branch of their group inside analysis_datatree.zarr, beside the `summary` branch of "
             "the same group. A sensitivity master holds the series of each member in the `timeseries` branches of "
             "experiment_datatree.zarr. The coupled model writes the groups tritonswmm/swmm_node/timeseries, "
-            "tritonswmm/swmm_link/timeseries, and tritonswmm/triton/timeseries. The SWMM-only model writes "
+            "tritonswmm/swmm_link/timeseries, and tritonswmm/surface/timeseries. The SWMM-only model writes "
             "swmm_only/swmm_node/timeseries, swmm_only/swmm_link/timeseries, and swmm_only/system/timeseries. The "
             "maximum and final value of each system series go to swmm_only/system/summary. The TRITON-only model "
-            "writes triton_only/triton/timeseries. Each scenario is appended in turn along event_iloc, on an "
+            "writes triton_only/surface/timeseries. Each scenario is appended in turn along event_iloc, on an "
             "elapsed_s axis of seconds since the start of the event. The node series holds `wlevel(t)` and the "
             "link series holds `flow(t)`. Each gridded group has a separate elapsed_s axis at the TRITON "
             "reporting step, chunks of about 32 MB, a streamed write, and a read-back that compares the stored "
@@ -1992,61 +2094,21 @@ class analysis_config(cfgBaseModel):
         "The field applies only when the system config sets `observation_points`. An interval set without points "
         "is refused at preflight.",
     )
-    TRITON_initial_depth_raster: Path | None = Field(
+    initial_condition: SeedFromOpenWater | SuppliedRaster | None = Field(
         default=None,
-        description="ESRI ASCII grid of initial water depth, or of water-surface elevation when "
-        "TRITON_initial_depth_raster_kind says so, written to the cfg key `h_infile`. The "
-        "header keys ncols, nrows, xllcorner, yllcorner, and cellsize must equal the keys of the processed DEM. "
-        "A raster that differs is refused at scenario preparation, naming the differing key. The toolkit passes "
-        "TRITON a normalized copy of the grid. The copy rounds each value to 5 decimals, so a value under 5e-6 "
-        "becomes 0. Unset, TRITON "
-        "starts dry. On a resume the checkpoint overrides the raster.",
-    )
-    TRITON_initial_depth_raster_kind: Literal["depth", "water_surface_elevation"] | None = Field(
-        default=None,
-        description="The content of TRITON_initial_depth_raster. The field is required when that raster is set and has "
-        "no default. `depth` is a depth in meters, and a negative cell is refused. `water_surface_elevation` is a "
-        "level that the toolkit converts to meters with TRITON_initial_depth_raster_units, shifts by "
-        "TRITON_initial_depth_raster_datum_offset, and reduces by the processed DEM. A cell below the ground "
-        "becomes dry.",
-        json_schema_extra=field_meta(
-            options={
-                "depth": "Each cell of the raster is a depth in meters. A negative cell is refused.",
-                "water_surface_elevation": "Each cell is a water level. The toolkit converts each cell to meters with "
-                "TRITON_initial_depth_raster_units, shifts each cell by TRITON_initial_depth_raster_datum_offset, "
-                "subtracts the processed DEM, and sets a cell below the ground dry.",
-            }
+        discriminator="source",
+        description=(
+            "The water the model starts with, one solver-neutral stanza for every adapter that reads an initial "
+            "water surface. The value is `{source: seed_from_open_water, polygons, outfall_attribute}` or "
+            "`{source: supplied_raster, path, kind, units, datum_offset, nodata_fill}`. Unset, every model starts "
+            "dry. `seed_from_open_water` takes each event's initial water-surface elevation from the first time "
+            "step of the water-level boundary condition that each open-water polygon names through "
+            "`outfall_attribute`. `supplied_raster` is an ESRI ASCII grid of depth, or of water-surface "
+            "elevation, that the toolkit converts to depth against the DEM an adapter reads. Preflight refuses "
+            "a stanza that is set while `adapter_keys` lists an adapter that declares it reads no initial water "
+            "surface, naming the adapter. On a resume the checkpoint overrides the initial condition."
         ),
-    )
-    TRITON_initial_depth_raster_units: Literal["m", "cm", "mm", "in", "ft", "ftUS"] | None = Field(
-        default=None,
-        description="Length unit of the elevations in TRITON_initial_depth_raster. The field is required when "
-        "TRITON_initial_depth_raster_kind is `water_surface_elevation`, has no default, and is refused under "
-        "`depth`. `ftUS` is the US survey foot.",
-        json_schema_extra=field_meta(
-            options={
-                "m": "Meters.",
-                "cm": "Centimeters, 0.01 m each.",
-                "mm": "Millimeters, 0.001 m each.",
-                "in": "Inches, 0.0254 m each.",
-                "ft": "International feet, 0.3048 m each.",
-                "ftUS": "US survey feet, 1200/3937 m each.",
-            }
-        ),
-    )
-    TRITON_initial_depth_raster_datum_offset: float | None = Field(
-        default=None,
-        description="Meters added to each elevation of TRITON_initial_depth_raster, after the unit conversion, to "
-        "bring each level to the datum of the processed DEM. The field is required when "
-        "TRITON_initial_depth_raster_kind is `water_surface_elevation`, has no default, and is refused under "
-        "`depth`. Write 0 for the same datum.",
-    )
-    TRITON_initial_depth_nodata_fill: float | None = Field(
-        default=None,
-        description="Depth, in meters, given to every no-data cell of TRITON_initial_depth_raster. Unset, a depth "
-        "raster with a no-data cell is refused, naming each raster's no-data count and first cell, and the message "
-        "gives the line to write. A no-data cell of TRITON_initial_qx_raster or TRITON_initial_qy_raster always "
-        "takes 0.",
+        json_schema_extra=field_meta(),
     )
     TRITON_initial_qx_raster: Path | None = Field(
         default=None,
@@ -2092,7 +2154,6 @@ class analysis_config(cfgBaseModel):
             )
         if factor is not None and factor < 1:
             errors.append("TRITON_domain_decomposition_check_factor must be at least 1")
-        errors += self._initial_depth_raster_errors()
         for name in self.TRITON_extra_env:
             owner = triton_extra_env_refusal(name)
             if owner is not None:
@@ -2100,50 +2161,6 @@ class analysis_config(cfgBaseModel):
         if errors:
             raise ValueError("; ".join(errors))
         return self
-
-    def _initial_depth_raster_errors(self) -> list[str]:
-        """Refusals for the depth raster's four settings: the kind is required with the raster, the rest follow it.
-
-        The kind has no default because a grid of depths and a grid of elevations look the same and give a flood
-        depth that is wrong by the ground height. The units and the offset belong to the elevation kind alone, so
-        setting either under `depth` is refused instead of being ignored. A setting with no depth raster to apply
-        to is refused for the same reason.
-        """
-        settings = {
-            "TRITON_initial_depth_raster_kind": self.TRITON_initial_depth_raster_kind,
-            "TRITON_initial_depth_raster_units": self.TRITON_initial_depth_raster_units,
-            "TRITON_initial_depth_raster_datum_offset": self.TRITON_initial_depth_raster_datum_offset,
-            "TRITON_initial_depth_nodata_fill": self.TRITON_initial_depth_nodata_fill,
-        }
-        kind = self.TRITON_initial_depth_raster_kind
-        if self.TRITON_initial_depth_raster is None:
-            return [
-                f"{name} is set, and TRITON_initial_depth_raster is not"
-                for name, value in settings.items()
-                if value is not None
-            ]
-        errors = []
-        if kind is None:
-            errors.append(
-                "TRITON_initial_depth_raster_kind is required when TRITON_initial_depth_raster is set; "
-                "write 'depth' or 'water_surface_elevation'"
-            )
-        elif kind == "water_surface_elevation":
-            for name in ("TRITON_initial_depth_raster_units", "TRITON_initial_depth_raster_datum_offset"):
-                if settings[name] is None:
-                    errors.append(
-                        f"{name} is required when TRITON_initial_depth_raster_kind is 'water_surface_elevation'"
-                    )
-        else:
-            for name in ("TRITON_initial_depth_raster_units", "TRITON_initial_depth_raster_datum_offset"):
-                if settings[name] is not None:
-                    errors.append(f"{name} must be unset when TRITON_initial_depth_raster_kind is 'depth'")
-        offset, fill = self.TRITON_initial_depth_raster_datum_offset, self.TRITON_initial_depth_nodata_fill
-        if offset is not None and not math.isfinite(offset):
-            errors.append(f"TRITON_initial_depth_raster_datum_offset is {offset}; it must be a finite number")
-        if fill is not None and not (math.isfinite(fill) and fill >= 0):
-            errors.append(f"TRITON_initial_depth_nodata_fill is {fill}; it must be a finite depth of at least 0")
-        return errors
 
     # OPTIONAL PATHS, EXPERIMENT MEMBERSHIP, REPORTING AND EXECUTION SETTINGS
     analysis_dir: Path | None = Field(

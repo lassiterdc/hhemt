@@ -785,12 +785,28 @@ def test_render_report_idempotent(synth_sensitivity_analysis_cached):
         from_scratch=False,
         report_config=Path(_SYNTH_SENSITIVITY_REPORT_CONFIG_PHASE7),
     )
+    t_first = time.time()
     first_html = analysis.sensitivity.render_report(format="html")
+    first_elapsed = time.time() - t_first
     t0 = time.time()
     second_html = analysis.sensitivity.render_report(format="html")
     elapsed = time.time() - t0
     assert second_html == first_html
-    assert elapsed < 30
+    # Both renders assemble the same report over the same finished tree, so load on the node moves
+    # both and the ratio stays near 1; a re-execution of the workflow costs a full run and exceeds it.
+    assert elapsed <= 2.0 * first_elapsed, (
+        f"second render took {elapsed:.1f}s against {first_elapsed:.1f}s for the first; "
+        f"R11's design target is a re-assembly"
+    )
+    # R11's PROPERTY, as in test_synth_04: a re-render must not re-execute the rules that produce the
+    # figures, so no figure-output mtime may move across the second render. The non-emptiness assert
+    # keeps the guard from checking nothing if the figure extension set drifts.
+    plots_dir = analysis.sensitivity.experiment.analysis_paths.analysis_dir / "plots"
+    checked = [p for p in plots_dir.rglob("*") if p.suffix in {".png", ".svg", ".html"}]
+    assert checked, f"R11 mtime guard globbed an EMPTY population under {plots_dir}"
+    for plot in checked:
+        # 1s clock-skew grace
+        assert plot.stat().st_mtime <= t0 + 1, f"R11 VIOLATED: {plot.name} mtime moved during render_report()"
 
 
 @pytest.mark.slow

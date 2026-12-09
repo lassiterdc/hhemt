@@ -826,13 +826,13 @@ _COMBINED_INTERCOMPARISON_FILENAME = "combined_intercomparison.json"
 #: Key-result variables compared clean-vs-resume cross-bundle (mirrors
 #: eda.cross_sim_identity.TRACKED_VARS): peak flood depth + peak conduit flow. Each var
 #: maps to a TUPLE of candidate child node-paths tried in order — the coupled tier
-#: (tritonswmm/*/summary) first, the pure-TRITON tier (triton_only/triton/summary) as fallback — because a
-#: pure-TRITON primary stores max_flood_depth under triton_only/triton/summary, NOT tritonswmm/triton/summary
+#: (tritonswmm/*/summary) first, the pure-TRITON tier (triton_only/surface/summary) as fallback — because a
+#: pure-TRITON primary stores max_flood_depth under triton_only/surface/summary, NOT tritonswmm/surface/summary
 #: (processing_analysis.py NODE_PATHS). max_flow is coupled-only (no SWMM link tier on a
 #: pure-TRITON primary), so its candidate tuple has the single coupled path and is simply
 #: absent — and correctly skipped — for a pure-TRITON primary.
 _INTERCOMPARISON_VARS: tuple[tuple[tuple[str, ...], str], ...] = (
-    (("tritonswmm/triton/summary", "triton_only/triton/summary"), "max_flood_depth"),
+    (("tritonswmm/surface/summary", "triton_only/surface/summary"), "max_flood_depth"),
     (("tritonswmm/swmm_link/summary",), "max_flow"),
 )
 

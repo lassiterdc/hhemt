@@ -258,7 +258,9 @@ def test_a_changed_value_in_a_golden_group_fails_the_comparator_naming_the_group
     rerun = tmp_path / "rerun"
     shutil.copytree(tree, rerun / "_test" / "group_0" / "analysis_datatree.zarr")
     assert compare_reference_outputs(root, rerun).passed, "control: the unchanged re-run passes"
-    target = rerun / "_test" / "group_0" / "analysis_datatree.zarr" / "tritonswmm" / "triton" / "summary"
+    # The comparator names the actual group in the archived store, which carries the layout-37 group kind.
+    group = "tritonswmm/surface/summary"
+    target = rerun / "_test" / "group_0" / "analysis_datatree.zarr" / group
     with xr.open_zarr(target, consolidated=False, chunks=None) as ds:
         name = next(v for v in ds.data_vars if ds[v].dtype.kind == "f" and ds[v].ndim >= 1)
     import zarr
@@ -268,7 +270,7 @@ def test_a_changed_value_in_a_golden_group_fails_the_comparator_naming_the_group
     failed = compare_reference_outputs(root, rerun)
     assert not failed.passed
     text = failed.summary()
-    assert "tritonswmm/triton/summary" in text and name in text
+    assert f"group_0/analysis_datatree.zarr/{group}" in text and name in text
     equal = [v for v in failed.verdicts if v.status == "equal"]
     assert len(equal) == 7
 

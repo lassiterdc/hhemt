@@ -22,6 +22,7 @@ class MainDataClass:
 @dataclass
 class SysPaths(MainDataClass):
     dem_processed: Path
+    dem_storage_filled_processed: Path
     mannings_processed: Path
 
     # Split build directories by backend

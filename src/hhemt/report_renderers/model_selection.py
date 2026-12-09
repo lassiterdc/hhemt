@@ -20,6 +20,7 @@ from hhemt.report_renderers._provenance import ProvenanceLog, ProvenanceRef
 from hhemt.report_renderers.sensitivity_benchmarking import _collect_rows
 from hhemt.scenario_records import all_members_for_reading_of
 from hhemt.sensitivity_classes import CLASS_TABLE_NAME, read_class_table
+from hhemt.surface.locator import SurfaceProducts, check_common_grid_id
 from hhemt.utils import EXPERIMENT_TREE_NAME, open_store, resolve_experiment_tree
 
 PAGES = ("run_matrix", "benchmarking", "hydraulic_comparison", "selection")
@@ -28,8 +29,8 @@ PAGES = ("run_matrix", "benchmarking", "hydraulic_comparison", "selection")
 QUANTITIES = (
     ("peak_flood_depth", "max_flood_depth", "m"),
     ("conduit_flow", "max_flow", "m³/s"),
-    ("conduit_flow", "max_full_flow_ratio", "ratio"),
-    ("conduit_flow", "max_full_depth_ratio", "ratio"),
+    ("conduit_flow", "max_over_full_flow", "ratio"),
+    ("conduit_flow", "max_over_full_depth", "ratio"),
 )
 
 
@@ -74,7 +75,7 @@ def _identity(member_id, key, member):
     }
 
 
-def _field(tree, member_id, key, kind, variable):
+def _field(tree, member_id, key, kind, variable, *, grid_id_for):
     group = registry.descriptor(key).consolidated_groups.get(kind)
     if group is None:
         return None
@@ -83,6 +84,10 @@ def _field(tree, member_id, key, kind, variable):
         ds = tree[path].ds
     except KeyError as exc:
         raise ProcessingError(operation="model_selection", reason=f"Missing declared group {path}") from exc
+    if group.rpartition("/")[0].endswith("/surface"):
+        # An unstamped group requires re-consolidation even if the comparison cannot resolve its grid.
+        expected = grid_id_for(member_id) if "common_grid_id" in ds.attrs else ""
+        check_common_grid_id(ds.attrs, expected, path, operation="model_selection")
     if variable not in ds:
         raise ProcessingError(operation="model_selection", reason=f"Missing quantity {path}/{variable}")
     return ds[variable]
@@ -115,14 +120,22 @@ def _rmse(base, test, *, epsg):
 
 def comparison_rows(tree, table, members, base):
     """One result per planned head and quantity, with explicit absence reasons."""
+    grid_ids: dict[str, str] = {}
+
+    def grid_id_for(member_id: str) -> str:
+        if member_id not in grid_ids:
+            cfg = members[member_id]._system.cfg_system
+            grid_ids[member_id] = SurfaceProducts.for_system(cfg).common_grid_id()
+        return grid_ids[member_id]
+
     rows = []
     for pair in table.pairs:
         if pair.status != "head":
             continue
         member = members[pair.member_id]
         for kind, variable, unit in QUANTITIES:
-            reference = _field(tree, base.head, base.adapter_key, kind, variable)
-            candidate = _field(tree, pair.head, pair.adapter_key, kind, variable)
+            reference = _field(tree, base.head, base.adapter_key, kind, variable, grid_id_for=grid_id_for)
+            candidate = _field(tree, pair.head, pair.adapter_key, kind, variable, grid_id_for=grid_id_for)
             row = {**_identity(pair.member_id, pair.adapter_key, member), "quantity": variable, "unit": unit}
             if reference is None or candidate is None:
                 row.update(error=None, absence="Absent: quantity not declared by base or candidate adapter")

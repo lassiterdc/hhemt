@@ -5,6 +5,7 @@ Helps detect process explosion bugs by tracking process counts during test execu
 """
 
 import os
+import re
 import time
 from collections import defaultdict
 from threading import Event, Thread
@@ -175,9 +176,17 @@ class RunnerConcurrencyMonitor:
         self._monitor_thread: Thread | None = None
         self._start_time = 0.0
 
+    @staticmethod
+    def _is_python_interpreter(argv: list[str]) -> bool:
+        """True when argv[0] is a Python interpreter, so a shell wrapper that names a runner is not one."""
+        return bool(argv) and re.fullmatch(r"python[\d.]*", os.path.basename(argv[0])) is not None
+
     def _count_runners(self) -> dict[str, int]:
         """
         Count active runner processes by type.
+
+        Only a Python interpreter process counts. A shell wrapper (``bash -c "python -m ... runner"``)
+        carries the runner name in its command string and would count the same runner twice.
 
         Returns
         -------
@@ -205,9 +214,11 @@ class RunnerConcurrencyMonitor:
                 # Only the descendants of the process that created the monitor count (never other processes of the
                 # same user on the node).
 
-                # Check if it's a Python process running a runner script
+                # Only a Python interpreter counts, and the command line is read from the process itself.
                 cmdline = proc.cmdline() or []
-                cmdline_str = " ".join(cmdline)
+                if not self._is_python_interpreter(cmdline):
+                    continue
+                cmdline_str = " ".join(cmdline[1:])
 
                 for pattern in runner_patterns:
                     if pattern in cmdline_str:

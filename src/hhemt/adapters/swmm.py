@@ -60,8 +60,11 @@ class SWMMAdapter:
             key=KEY,
             label=LABEL,
             license_declaration=LicenseDeclaration((SWMM_LICENSE,)),
+            vocabulary_extension=_swmm_family.REPORT_VOCABULARY,
             launch_capabilities=base.LaunchCapabilities(frozenset({base.ParallelForm.SERIAL})),
             accepted_scenario_inputs=frozenset({base.ScenarioInput.SWMM_NETWORK}),
+            # Standalone SWMM starts from the network's own initial conditions and has no surface to seed (DR-5).
+            reads_initial_water_surface=False,
             translated_swmm_sections={SWMM_ROLE: _sections_the_role_carries(SWMM_ROLE)},
             consolidated_groups={"conduit_flow": "/swmm_only/swmm_link/summary"},
             # SWMM carries no ``out_swmm`` field on ScenarioPaths: its report and binary output

@@ -160,6 +160,7 @@ class _Post:
     _timeseries_group_state = staticmethod(_RealPost._timeseries_group_state)
     _event_performance_by_rank = _RealPost._event_performance_by_rank
     _consolidate_performance_by_rank = _RealPost._consolidate_performance_by_rank
+    _refuse_unknown_variables = _RealPost._refuse_unknown_variables
 
     def __init__(self, analysis_dir: Path, n: int):
         self._analysis = SimpleNamespace(

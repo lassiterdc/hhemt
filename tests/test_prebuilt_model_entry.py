@@ -79,7 +79,9 @@ def test_prebuilt_contents_refuses_an_unknown_member_and_a_non_frozenset():
 
 
 def test_the_analysis_map_defaults_to_empty_and_holds_entries_keyed_by_adapter(tmp_path):
-    assert analysis_config.model_fields["prebuilt_model_directories"].default_factory() == {}
+    factory = analysis_config.model_fields["prebuilt_model_directories"].default_factory
+    assert factory is not None
+    assert factory() == {}
     assert entry(tmp_path).dataset_licenses == [DatasetLicense(dataset="terrain", license="CC-BY-4.0")]
 
 

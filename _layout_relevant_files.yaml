@@ -5725,6 +5725,70 @@ non_breaking_allowlist:
     justification: |-
       _retrieve_df_setup reads the sweep sheet through bundle._sheet.read_sensitivity_sheet, which resolves relative Path cells against the analysis directory (or the bundle root); the sheet's columns and the analysis-tree artifacts are unchanged.
   - path: src/hhemt/config/analysis.py
+    layout_signature: d82198f902bfd42416ca66fe0d7b46eb35c4e0cc9c28ff01f56f0c3c82238e3f
+    justification: |-
+      BASELINE ONLY, NOT A REVIEW. Appended with the layout-37 repair to pin the content as it stood at b3108233, which already carries changes that the layout-37 bump (V0037) covers. It asserts EXTENT -- that this row covers exactly that content -- and asserts NOTHING about whether the content is non-breaking; no claim of non-breaking is made here. The content includes the opt-in tritonloose adapter work (DEFAULT_ADAPTER_KEYS pinned to the three earlier keys). Any later drift re-fires Check B and is adjudicated on its own merits.
+  - path: src/hhemt/process_simulation.py
+    layout_signature: 7b3186e2f34525683e49f7534ceefc1a66d67c9d896507ab80c18b21fb9aa70f
+    justification: |-
+      BASELINE ONLY, NOT A REVIEW. Appended with the layout-37 repair to pin the content as it stood at b3108233, which already carries changes that the layout-37 bump (V0037) covers. It asserts EXTENT -- that this row covers exactly that content -- and asserts NOTHING about whether the content is non-breaking; no claim of non-breaking is made here. Any later drift re-fires Check B and is adjudicated on its own merits.
+  - path: src/hhemt/processing_analysis.py
+    layout_signature: 872120c823d04ed942940b99a1e5e946b90d4bc9561742e88191ddcc26d6587c
+    justification: |-
+      BASELINE ONLY, NOT A REVIEW. Appended with the layout-37 repair to pin the content as it stood at b3108233, which already carries changes that the layout-37 bump (V0037) covers. It asserts EXTENT -- that this row covers exactly that content -- and asserts NOTHING about whether the content is non-breaking; no claim of non-breaking is made here. Any later drift re-fires Check B and is adjudicated on its own merits.
+  - path: src/hhemt/sensitivity_analysis.py
+    layout_signature: 3090bc25900a2c3719f30f9865594fe93a0ac49888037f0d54ee3aa3fc31feef
+    justification: |-
+      BASELINE ONLY, NOT A REVIEW. Appended with the layout-37 repair to pin the content as it stood at b3108233, which already carries changes that the layout-37 bump (V0037) covers. It asserts EXTENT -- that this row covers exactly that content -- and asserts NOTHING about whether the content is non-breaking; no claim of non-breaking is made here. The content includes the reviewed C2 overlay preflight classification of SWMM_model. Any later drift re-fires Check B and is adjudicated on its own merits.
+  - path: src/hhemt/version_migration/versions/V0037__surface_group_kind.py
+    layout_signature: dfab3e7f72c11b73653a7f0d130559b75d66fbb9bef9d5f2abdceb57495e3156
+    justification: |-
+      BASELINE ONLY, NOT A REVIEW. Appended with the layout-37 repair to pin the content as it stood at b3108233, which already carries changes that the layout-37 bump (V0037) covers. It asserts EXTENT -- that this row covers exactly that content -- and asserts NOTHING about whether the content is non-breaking; no claim of non-breaking is made here. Any later drift re-fires Check B and is adjudicated on its own merits.
+  - path: src/hhemt/config/analysis.py
+    layout_signature: a1facd8cc91f96829d58ea2aef2ff0e4b41b33743facc5d2fcc93dae3b291107
+    justification: |-
+      NON-BREAKING, layout-37 repair: the three-key DEFAULT_ADAPTER_KEYS tuple moves to hhemt.adapters.registry, and ordered_adapter_keys reads it from there. The default stays the same three keys in the same order and an explicit adapter_keys list is read as before, so no stored path, file name, zarr group, log field, schema or flag name changes.
+  - path: src/hhemt/processing_analysis.py
+    layout_signature: 500208066f90f0c465a8adf168d724e1a7b16a3017347999cbe153deab68c7c2
+    justification: |-
+      NON-BREAKING, layout-37 repair: the surface-group path predicate becomes the module-level is_surface_group, and _stamp_surface_group writes common_grid_id through update_zarr_root_attrs (an atomic rewrite of the group's zarr.json that keeps every other attribute) inside the callers' existing deferred_consolidation blocks, which rebuild the index. The persisted attribute name and value are the same, so no stored path, group, variable or attribute changes.
+  - path: src/hhemt/sensitivity_analysis.py
+    layout_signature: 46ef1b608d2daa4e563a53839e95d5a693952da3f5ed4bd297be734d178efc8f
+    justification: |-
+      NON-BREAKING, layout-37 repair: the master copy asks the module-level is_surface_group predicate in place of the member processor's method, with the same path rule, so the same groups receive the member's common_grid_id and no stored layout, key or file name changes.
+  - path: src/hhemt/version_migration/versions/V0037__surface_group_kind.py
+    layout_signature: 7ab4e8beeb3c7dfa64c5266b1c867cf7797a580e4eef786f0de178d1072df34b
+    justification: |-
+      NON-BREAKING, layout-37 repair: V0037 reads each pre-rename group for planning through the shared utils.open_store with prefer_index=False, which reads the on-disk metadata as the direct open did and so also sees a group a stale root index omits. The migration plan, the apply-time rewrite and the payload it writes are unchanged, and layout 37 is unchanged.
+  - path: src/hhemt/cf_conventions.py
+    layout_signature: dc4a0358c31bf945e3b9ce9699eb837deaf10c4c42f22b253a5087e548cf31d3
+    justification: |-
+      NON-BREAKING, current row for the opt-in tritonloose adapter (81d02daf): the edit since the previous row registers the triton_loose_* mode entries and one set member for the loose model. No entry of an existing mode changes, so no stored variable name, attribute or group of an existing analysis moves.
+  - path: src/hhemt/sensitivity_analysis.py
+    layout_signature: dc081e3d1aaa40ad783a1f06c61f8b32ef39eff111232f7f0595f82b46782486
+    justification: |-
+      NON-BREAKING. The master consolidation reads one filtered member set in every loop (the members with at least one head pair in the class table), so a member whose every pair is shared or skipped is no longer given a tree, a stamp, a provenance entry or a directory removal it never had, and an active member with no class-table row is refused by name. No stored path, file name, flag, key or attribute is added, changed or removed, and a master with no such member is read and written as before.
+  - path: src/hhemt/config/report.py
+    layout_signature: 6cb84fbad1346292f2cb557e2081555af35c1219378a915d1308031eb39ce008
+    justification: |-
+      NON-BREAKING. The run-entry validator for a sensitivity analysis refuses a reporting set that lacks the pages the master always builds, naming them and a composition that carries them. It adds a refusal only: no stored field, key, file name or path changes, and every configuration whose set carries those pages is accepted as before.
+  - path: src/hhemt/cf_conventions.py
+    layout_signature: c44e1736c42d8082501c2d9951607e1096084b81b5a12f61c128c63a12f7c81f
+    justification: |-
+      NON-BREAKING. The mode entries of the loosely coupled adapter and the added unit row for the standalone SWMM thread count sit together in one table. No entry of an existing mode or unit changes, so no stored variable name, attribute or group of an existing analysis changes.
+  - path: src/hhemt/config/analysis.py
+    layout_signature: e53bffa8c2e9e28717e028ce0ff42114483a0c309b6d135ded7920777059aa72
+    justification: |-
+      NON-BREAKING. The optional standalone SWMM thread field (default None) and the default adapter list read from the adapter registry are both in the file. A configuration written before either is read as before, and no stored path, file name, key or attribute changes.
+  - path: src/hhemt/log.py
+    layout_signature: 9b63ece64d95f2b58f906d118e31f062c3606bbe70e2485ac4be689d2531def6
+    justification: |-
+      NON-BREAKING. The added module function reads the existing swmm_threads_written field of the scenario preparation log and adds no log field, so no on-disk key or file changes.
+  - path: src/hhemt/sensitivity_analysis.py
+    layout_signature: 75161fdb9db0c35d3a6c785f352070c2d88cd38e667cd67d2bc6ab509fbb5084
+    justification: |-
+      NON-BREAKING. The sweep sheet is read through the shared sheet reader, and the master consolidation reads one filtered member set in every loop; the two edits are independent. No stored path, file name, flag, key or attribute is added, changed or removed, and a master with no headless member is read and written as before.
+  - path: src/hhemt/config/analysis.py
     layout_signature: 09e2cacacd0c01de7d4261f229043d0db64d46c16391c7ebe0b3384499294f54
     justification: |-
       Non-breaking, merged: chunk 1a.5 adds the default-off analysis setting toggle_timeseries_two_pass_fallback and the DR-19 and DR-20 routing of the series consolidation, with no field renamed or removed; the trunk adds the optional field swmm_standalone_threads (default None, ge=1) and redescribes swmm_threads (coupled SWMM only). Every pre-existing YAML loads unchanged and no on-disk analysis-tree artifact changes.
@@ -5732,3 +5796,15 @@ non_breaking_allowlist:
     layout_signature: a01e4d75615ce628018c7b559fa4a37cd52be65ea20bc9eaec61c94f22aa7d59
     justification: |-
       Non-breaking, merged: chunk 1a.5 adds the bucket row toggle_timeseries_two_pass_fallback (experiment) for the default-off setting of the DR-19 and DR-20 routing, with no field renamed or removed; the trunk adds the bucket row swmm_standalone_threads (hpc). The taxonomy stays total over the config fields and no stored artifact changes.
+  - path: src/hhemt/config/analysis.py
+    layout_signature: 763f0f2155f5871e70186302b290db83452954851a2e8235e27a01b80af85b91
+    justification: |-
+      Non-breaking, merged: the vocabulary gate (DR-8) and the surface digest check run on the write-through layout and event writes; the series consolidation of origin/develop 747f379e is otherwise unchanged. No stored key, group or file layout changes.
+  - path: src/hhemt/config/reprex_taxonomy.py
+    layout_signature: f66bd46ee3f6e31c6f502722918be11b9917dac61b38c26e83e54faa4dd02822
+    justification: |-
+      Non-breaking, merged: the vocabulary gate (DR-8) and the surface digest check run on the write-through layout and event writes; the series consolidation of origin/develop 747f379e is otherwise unchanged. No stored key, group or file layout changes.
+  - path: src/hhemt/processing_analysis.py
+    layout_signature: ee926a6453add3297940395fb32563dba179ab3d6021240a57688606df43f5af
+    justification: |-
+      Non-breaking, merged: the vocabulary gate (DR-8) and the surface digest check run on the write-through layout and event writes; the series consolidation of origin/develop 747f379e is otherwise unchanged. No stored key, group or file layout changes.

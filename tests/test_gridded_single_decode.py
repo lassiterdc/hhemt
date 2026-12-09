@@ -24,7 +24,7 @@ from hhemt.store_equality import chunk_file_differences, compare_stores
 from hhemt.utils import append_zarr, deferred_consolidation
 from tests.fixtures.golden_trees import construct_golden_analysis
 
-_TRI = "tritonswmm/triton/timeseries"
+_TRI = "tritonswmm/surface/timeseries"
 _MODE = "tritonswmm_triton_ts"
 _STEPS_PER_BLOCK = 2
 _BLOCKS_PER_SPAN = 2
@@ -91,6 +91,8 @@ def _reference(a, path: Path) -> None:
             ds = pp._fit_strings(path, _TRI, ds)
             pp._ensure_series_variables(path, _TRI, ds)
             append_zarr(ds, path, group=_TRI, consolidate=False, mode="a", append_dim="event_iloc")
+    # The two passes stamp a surface group with the digest of the prepared grid once it is written.
+    pp._stamp_surface_group(path, _TRI, pp._common_grid_id())
 
 
 def _assert_equal_to_reference(a, tmp_path: Path) -> None:

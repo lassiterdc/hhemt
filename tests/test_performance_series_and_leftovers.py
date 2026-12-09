@@ -401,13 +401,13 @@ def _restore(hidden: dict[Path, Path]) -> None:
 
 def _after_a_clearing_with_a_widened_keep_list(golden_extractor):
     """An analysis whose events 0 and 1 are consolidated and cleared and whose event 2, not yet processed, then
-    appears with one more time-variant variable (``extra_series``) than the group holds."""
+    appears with one more time-variant variable (``lateral_inflow``) than the group holds."""
     a = _ready(golden_extractor, clear=True)
     hidden = _with_event_2_unprocessed(a)
     _consolidate_events_before_the_last(a)
     assert _events(a, _NODE) == [0, 1]
     _restore(hidden)
-    _rewrite(_node_store(a, 2), lambda ds: ds.assign(extra_series=ds["depth"] * 2))
+    _rewrite(_node_store(a, 2), lambda ds: ds.assign(lateral_inflow=ds["depth"] * 2))
     return a
 
 
@@ -432,12 +432,12 @@ def test_a_series_group_takes_a_new_variable_by_an_outer_join(golden_extractor):
     a.process.consolidate_timeseries()
     stored = _group(a, _NODE).load()
     assert _events(a, _NODE) == [0, 1, 2]
-    assert "extra_series" in stored.data_vars
-    assert bool(stored["extra_series"].sel(event_iloc=[0, 1]).isnull().all()), "NaN at every earlier event"
+    assert "lateral_inflow" in stored.data_vars
+    assert bool(stored["lateral_inflow"].sel(event_iloc=[0, 1]).isnull().all()), "NaN at every earlier event"
     n = source.sizes["date_time"]
     np.testing.assert_array_equal(
-        stored["extra_series"].sel(event_iloc=2).values[:, :n],
-        source["extra_series"].transpose("node_id", "date_time").values,
+        stored["lateral_inflow"].sel(event_iloc=2).values[:, :n],
+        source["lateral_inflow"].transpose("node_id", "date_time").values,
     )
     after = {str(p.relative_to(group_dir)): p.read_bytes() for p in sorted(group_dir.rglob("*")) if p.is_file()}
     assert before, "precondition: the group holds files"
@@ -445,7 +445,7 @@ def test_a_series_group_takes_a_new_variable_by_an_outer_join(golden_extractor):
         if name.endswith("zarr.json"):
             continue
         assert after[name] == content, f"{name} changed although it is not a chunk of the new variable"
-    assert "extra_series" in str(stored[_RECORD].sel(event_iloc=2).values)
+    assert "lateral_inflow" in str(stored[_RECORD].sel(event_iloc=2).values)
 
 
 def test_without_the_array_created_first_the_same_append_raises_and_leaves_the_group_unreadable(
@@ -526,11 +526,11 @@ def test_a_legacy_group_without_the_record_gets_it_on_its_first_heterogeneous_ap
     _consolidate_events_before_the_last(a)
     _strip_record(a, _NODE)
     _restore(hidden)
-    _rewrite(_node_store(a, 2), lambda ds: ds.assign(extra_series=ds["depth"] * 2))
+    _rewrite(_node_store(a, 2), lambda ds: ds.assign(lateral_inflow=ds["depth"] * 2))
     a.process.consolidate_timeseries()
     record = _group(a, _NODE).load()[_RECORD]
     assert [str(v) for v in record.sel(event_iloc=[0, 1]).values] == ["", ""]
-    assert "extra_series" in str(record.sel(event_iloc=2).values)
+    assert "lateral_inflow" in str(record.sel(event_iloc=2).values)
 
 
 def test_a_uniform_append_to_a_legacy_group_creates_no_record(golden_extractor):

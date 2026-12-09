@@ -109,7 +109,7 @@ def test_the_reprocess_delete_keeps_the_observation_summary_when_its_series_stor
     xr.Dataset().to_zarr(tree)
     for branch in ("summary", "timeseries"):
         xr.Dataset({"v": ("x", [1.0])}).to_zarr(tree, group=f"tritonswmm/triton_observation/{branch}", mode="a")
-    xr.Dataset({"v": ("x", [1.0])}).to_zarr(tree, group="tritonswmm/triton/summary", mode="a")
+    xr.Dataset({"v": ("x", [1.0])}).to_zarr(tree, group="tritonswmm/surface/summary", mode="a")
     sim = tmp_path / "sims" / "event_index.0"
     sim.mkdir(parents=True)
     (sim / "log_tritonswmm.json").write_text(json.dumps({"consolidated_observation_summary_cleared": True}))

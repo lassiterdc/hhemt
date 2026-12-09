@@ -275,10 +275,10 @@ class ExperimentTreeSummary(NamedTuple):
         members: the ``/member_*`` group paths directly under the root, sorted, each with its
             leading slash (``"/member_0"``), as ``sorted(dt.groups)`` filtered to those names gives.
         tier: ``"tritonswmm"`` when the first member (in sorted order) that carries any tier carries
-            the coupled ``tritonswmm/triton`` node, ``"triton_only"`` when it carries
-            ``triton_only/triton``, ``None`` when no member carries either.
+            the coupled ``tritonswmm/surface`` node, ``"triton_only"`` when it carries
+            ``triton_only/surface``, ``None`` when no member carries either.
         models: every distinct model any member runs, in the order ``TRITON``, ``TRITON-SWMM``,
-            ``SWMM`` (``triton_only/triton``, ``tritonswmm/triton`` and ``swmm_only`` groups), empty
+            ``SWMM`` (``triton_only/surface``, ``tritonswmm/surface`` and ``swmm_only`` groups), empty
             when no member holds one. Unlike ``tier`` this looks at EVERY member and does not stop
             at the first tier found.
     """
@@ -354,8 +354,8 @@ def experiment_tree_summary(store: str | Path) -> ExperimentTreeSummary:
     thousands of small reads on a combine's child trees, to answer three questions that live in
     the root document and in directory listings: the root attributes (the root ``zarr.json``),
     the member groups (the top-level directories that carry a ``zarr.json`` and are named
-    ``member_*``) and the model tier (whether ``{member}/tritonswmm/triton/zarr.json`` or
-    ``{member}/triton_only/triton/zarr.json`` exists). Every member is inspected, because the first
+    ``member_*``) and the model tier (whether ``{member}/tritonswmm/surface/zarr.json`` or
+    ``{member}/triton_only/surface/zarr.json`` exists). Every member is inspected, because the first
     sorted member can lack both tier paths while a later one has one.
 
     A store with no root ``zarr.json`` (a zarr-format-2 tree, whose root holds ``.zgroup``, or a path
@@ -366,7 +366,7 @@ def experiment_tree_summary(store: str | Path) -> ExperimentTreeSummary:
     ``models`` is the union over every member, so a coupled member beside a SWMM-only one reports both.
 
     A member counts by the existence of its ``zarr.json``. A tier counts only when every directory
-    on its path (for example ``tritonswmm`` and ``triton``, or ``swmm_only``) holds a ``zarr.json``
+    on its path (for example ``tritonswmm`` and ``surface``, or ``swmm_only``) holds a ``zarr.json``
     whose ``node_type`` is ``"group"``, because a full open lists only groups and never reaches a
     subtree under a directory that lost its own document.
 
@@ -380,10 +380,10 @@ def experiment_tree_summary(store: str | Path) -> ExperimentTreeSummary:
         members = tuple(sorted(g for g in groups if g.count("/") == 1 and g.startswith("/member_")))
         tier = None
         for member in members:
-            if f"{member}/tritonswmm/triton" in groups:
+            if f"{member}/tritonswmm/surface" in groups:
                 tier = "tritonswmm"
                 break
-            if f"{member}/triton_only/triton" in groups:
+            if f"{member}/triton_only/surface" in groups:
                 tier = "triton_only"
                 break
         models = tuple(
@@ -403,10 +403,10 @@ def experiment_tree_summary(store: str | Path) -> ExperimentTreeSummary:
     tier = None
     for member in members:
         node = store / member.lstrip("/")
-        if _is_group_chain(node, "tritonswmm", "triton"):
+        if _is_group_chain(node, "tritonswmm", "surface"):
             tier = "tritonswmm"
             break
-        if _is_group_chain(node, "triton_only", "triton"):
+        if _is_group_chain(node, "triton_only", "surface"):
             tier = "triton_only"
             break
     models = tuple(
@@ -2284,7 +2284,15 @@ def zarr_store_has_index(path) -> bool:
 _UNSET: Any = object()
 
 
-def open_store(path, *, group: str | None = None, chunks: Any = _UNSET, kind: str = "datatree", **kwargs: Any):
+def open_store(
+    path,
+    *,
+    group: str | None = None,
+    chunks: Any = _UNSET,
+    kind: str = "datatree",
+    prefer_index: bool = True,
+    **kwargs: Any,
+):
     """Open the zarr store at ``path`` lazily, through its consolidated index when it carries one.
 
     ``consolidated=True`` when the store's root document carries an index (``zarr_store_has_index``),
@@ -2294,13 +2302,15 @@ def open_store(path, *, group: str | None = None, chunks: Any = _UNSET, kind: st
     unindexed, which lists every group on disk. ``kind`` picks the xarray opener: ``"datatree"``
     (``open_datatree``, the default), ``"dataset"`` (``open_dataset(engine="zarr")``) or ``"zarr"``
     (``open_zarr``); ``group``, ``chunks`` (omitted means the opener's own default) and any further
-    keyword are passed through.
+    keyword are passed through. ``prefer_index=False`` reads the on-disk metadata and never consults
+    the index, even where one exists: a migration that plans from the physical groups uses it, because
+    an index can omit a group the store holds or describe one it no longer holds.
     """
     if chunks is not _UNSET:
         kwargs["chunks"] = chunks
     if group is not None:
         kwargs["group"] = group
-    consolidated = Path(path).is_dir() and zarr_store_has_index(path)
+    consolidated = prefer_index and Path(path).is_dir() and zarr_store_has_index(path)
     if kind == "datatree":
         return xr.open_datatree(path, engine="zarr", consolidated=consolidated, **kwargs)
     if kind == "dataset":
@@ -2410,7 +2420,7 @@ def update_zarr_root_attrs(store, attrs: dict[str, Any] | None = None, *, remove
     what lets a consolidation stamp the tree last (or unstamp it first) without rewriting a data group. The
     consolidated index is NOT updated here: call it inside ``deferred_consolidation(store)``, whose exit rebuilds it
     once. A store with no root document is left alone when only removing, and refused when setting, because a root
-    group must exist before it can carry attributes.
+    group must exist before it can carry attributes. A call that leaves every attribute as it was writes nothing.
     """
     root_doc = Path(store) / "zarr.json"
     if not root_doc.is_file():
@@ -2429,6 +2439,8 @@ def update_zarr_root_attrs(store, attrs: dict[str, Any] | None = None, *, remove
         current.pop(name, None)
     for name, value in (attrs or {}).items():
         current[name] = json.loads(json.dumps(value, default=_json_native))
+    if current == (document.get("attributes") or {}):
+        return
     document["attributes"] = current
     partial = root_doc.with_name("zarr.json.partial")
     partial.write_text(json.dumps(document), encoding="utf-8")

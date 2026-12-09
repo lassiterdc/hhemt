@@ -39,10 +39,12 @@ from hhemt.bundle._path_policy import (
     _SELF_CONTAINED_POLICIES,
     PathPolicy,
     RewriteResult,
+    bundled_retrieval_manifest_rel,
     enumerate_path_fields,
     get_path_field,
     put_path_field,
     rebase_bundle_relative_paths,
+    retrieval_manifest_key,
 )
 from hhemt.bundle._placeholders import (
     SNIFF_BYTES,
@@ -265,6 +267,25 @@ def _assert_report_not_older_than_read_model(analysis_dir: Path) -> None:
             "(measured 2026-08-16 on a clean fixture root -- delta unchanged at 112s). "
             "No other single-call remedy is named here because none has been confirmed."
         )
+
+
+def _unset_layer_license_findings(analysis) -> list[str]:
+    """One finding per user-supplied surface layer whose configuration leaves ``license`` unset.
+
+    Like ``_crate_license_finding`` this DETECTS at every bundle and refuses at none: a layer with no stated license
+    is reported as ``unknown`` in the report's licensing subsection, and the bundle's manifest lists the layer so the
+    gap is visible from the shipped artifact. A descriptor-backed layer takes its descriptor's recorded license and
+    never appears here, and an explicit ``unknown`` is the user's own statement and is not a finding.
+    """
+    stanza = getattr(getattr(getattr(analysis, "_system", None), "cfg_system", None), "surface_preparation", None)
+    if stanza is None:
+        return []
+    return [
+        f"surface layer {label!r} is user-supplied and declares no license (set its `license` in "
+        "system_config.surface_preparation); the licensing report lists it as unknown"
+        for label, reference in stanza.input_layers()
+        if reference.descriptor is None and reference.license is None
+    ]
 
 
 def _crate_license_finding(analysis, staging: Path) -> str | None:
@@ -757,6 +778,7 @@ def emit_bundle(
             declared_sources_absent=declared_sources_absent,
             pruned_orphan_figures=pruned_orphan_figures,
             crate_license_finding=_crate_license_finding(analysis, staging),
+            unset_layer_license_findings=_unset_layer_license_findings(analysis),
             metadata_only_stores=metadata_only_stores,
             analysis_dir=analysis_dir,
             omitted_output_zarrs=omitted_output_zarrs,
@@ -795,16 +817,20 @@ def _source_rel(resolved: Path, analysis_root: Path, *, name: str | None = None)
     """Where a declared source lives in the bundle, relative to the master analysis directory.
 
     ``resolved`` under ``analysis_root`` keeps its position (so a sensitivity member's source
-    reads ``members/member_{N}/...``); anything outside becomes ``external/{filename}``.
+    reads ``members/member_{N}/...``); anything outside becomes ``external/{filename}``, except a retrieval
+    manifest, which becomes ``external/retrieved/{descriptor key}/manifest.json`` so two descriptors do not collide.
     ONE definition, called by ``_harvest_sources`` to name the archive entry and by
     ``_write_bundle_manifest`` to spell the manifest's source paths, so the manifest names
     exactly the entry the archive holds. ``name`` overrides the fallback filename: the
     harvest passes the UNRESOLVED source's name so a symlinked source keeps the archive name
     it has always had.
     """
+    key = retrieval_manifest_key(resolved)
     try:
         return resolved.relative_to(analysis_root)
     except ValueError:
+        if key is not None:
+            return bundled_retrieval_manifest_rel(key)
         return Path("external") / (name if name is not None else resolved.name)
 
 
@@ -2688,6 +2714,7 @@ def _write_bundle_manifest(
     declared_sources_absent: list[str] | None = None,
     pruned_orphan_figures: list[str] | None = None,
     crate_license_finding: str | None = None,
+    unset_layer_license_findings: list[str] | None = None,
     metadata_only_stores: list[str] | None = None,
     analysis_dir: Path | None = None,
     omitted_output_zarrs: list[str] | None = None,
@@ -2756,6 +2783,11 @@ def _write_bundle_manifest(
         # is neither. Same absent-when-clean property as the key above, for the same
         # byte-identity reason.
         manifest["crate_license_finding"] = crate_license_finding
+    if unset_layer_license_findings:
+        # Each user-supplied surface layer whose configuration states no license (DR-12). Non-fatal, like the key
+        # above, and absent (not empty) when every layer states one, so a clean manifest is byte-identical to what it
+        # was before this key existed.
+        manifest["unset_layer_license_findings"] = unset_layer_license_findings
     if pruned_orphan_figures:
         # The prune's audit trail, carried IN the bundle for the same reason
         # declared_sources_absent is: a warnings.warn inside a Snakemake rule log is lost by

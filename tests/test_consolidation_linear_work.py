@@ -263,7 +263,7 @@ def test_a_coupling_capture_longer_than_the_group_chunk_is_written_whatever_chun
     for name, rows in captures.items():
         src = tmp_path / f"{name}.zarr"
         simtime = np.arange(rows, dtype="float64")
-        xr.Dataset({"level": ("step", simtime * 2.0)}, coords={"simtime": ("step", simtime)}).chunk(
+        xr.Dataset({"wet_cells_mean": ("step", simtime * 2.0)}, coords={"simtime": ("step", simtime)}).chunk(
             {"step": rows}
         ).to_zarr(src, mode="w", consolidated=False)
         sources[name] = src
@@ -280,9 +280,9 @@ def test_a_coupling_capture_longer_than_the_group_chunk_is_written_whatever_chun
     assert sorted(written) == sorted(f"{Post._COUPLING_DIAGNOSTICS_GROUP}/{n}" for n in captures)
     for name, rows in captures.items():
         stored = xr.open_zarr(store, group=f"{Post._COUPLING_DIAGNOSTICS_GROUP}/{name}", consolidated=False)
-        assert stored["level"].values.shape == (1, rows)
+        assert stored["wet_cells_mean"].values.shape == (1, rows)
         assert np.array_equal(stored["simtime"].values, np.arange(rows, dtype="float64")), name
-        assert np.array_equal(stored["level"].values[0], np.arange(rows, dtype="float64") * 2.0), name
+        assert np.array_equal(stored["wet_cells_mean"].values[0], np.arange(rows, dtype="float64") * 2.0), name
 
 
 def test_a_capture_over_two_long_dimensions_is_chunked_under_the_codec_buffer_limit_and_a_narrow_one_keeps_its_shape(

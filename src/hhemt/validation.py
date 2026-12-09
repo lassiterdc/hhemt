@@ -1050,20 +1050,19 @@ def _validate_rows_do_not_diverge_on_setup_shared_fields(
     ``resolve_gpu_target`` and ``cfg_hpc_system``, ``None`` meaning no hardware), so two rows the builder puts on one
     target are compared whatever their partition names are.
 
-    A field outside ``_SYSTEM_COMPILE_KEY_FIELDS`` and outside ``_SYSTEM_SETUP_SHARED_FIELDS`` reaches each member
-    through its own system (``_UniqueSystemTarget.member_systems``) and is not refused. A field in
-    ``_SYSTEM_SETUP_SHARED_FIELDS`` is read once per target from the target's first row, so a different value on a
-    later row would be discarded without a word: that is the case this refuses, naming the field and both rows.
+    Unconditionally shared inputs must match. The SWMM network must also match when the surface has storage
+    dispositions, because the one storage-fill stage reads that network. Without storage filling, each member
+    can use its own network.
     """
     from hhemt.config.hpc_system import resolve_gpu_target
     from hhemt.sensitivity_analysis import (
-        _SYSTEM_SETUP_SHARED_FIELDS,
         _resolve_row_ensemble_partition,
         _system_compile_key,
+        _system_setup_shared_fields,
     )
 
     primary_partition = getattr(cfg_analysis, "hpc_ensemble_partition", None)
-    first_of_group: dict[tuple, tuple[str, dict]] = {}
+    first_of_group: dict[tuple, tuple[str, dict, bool]] = {}
     for member_id, row in df.iterrows():
         member_id_str = str(member_id)
         cfg = effective_by_member.get(member_id_str)
@@ -1072,11 +1071,13 @@ def _validate_rows_do_not_diverge_on_setup_shared_fields(
         partition = _resolve_row_ensemble_partition(row, primary_partition)
         key = (*_system_compile_key(cfg), *resolve_gpu_target(cfg_hpc_system, partition))
         dump = cfg.model_dump()
+        has_storage = cfg.surface_preparation.storage is not None
         if key not in first_of_group:
-            first_of_group[key] = (member_id_str, dump)
+            first_of_group[key] = (member_id_str, dump, has_storage)
             continue
-        first_member, first_dump = first_of_group[key]
-        diverging = [name for name in sorted(_SYSTEM_SETUP_SHARED_FIELDS) if dump.get(name) != first_dump.get(name)]
+        first_member, first_dump, first_has_storage = first_of_group[key]
+        shared = _system_setup_shared_fields(has_storage=has_storage or first_has_storage)
+        diverging = [name for name in sorted(shared) if dump.get(name) != first_dump.get(name)]
         if diverging:
             detail = "; ".join(
                 f"system.{name} is {dump.get(name)!r} here and {first_dump.get(name)!r} on member_id={first_member}"
@@ -1256,8 +1257,7 @@ def _validate_per_member_system_configs(
        ``cfg_system`` field.
     5. **Setup-shared divergence of rows** — every row (the master, the master with ``system.*`` overlay columns, or a
        row's ``system_config_yaml``) that shares a compile key with another must agree with it on every field in
-       ``sensitivity_analysis._SYSTEM_SETUP_SHARED_FIELDS`` (see
-       :func:`_validate_rows_do_not_diverge_on_setup_shared_fields`). This check runs on overlay-only matrices.
+       :func:`sensitivity_analysis._system_setup_shared_fields`. This check runs on overlay-only matrices.
     6. **One build directory per checkout** — rows that name different ``TRITONSWMM_git_URL`` or
        ``TRITONSWMM_branch_key`` must not share a build directory (see
        :func:`_validate_distinct_checkouts_have_distinct_build_directories`).
@@ -3216,6 +3216,7 @@ def _validate_surface_preparation_reads(
     source too. The resampling check and the audit open the source files, so they wait until every source is a
     local file that exists, and the audit also waits until this check has found nothing else to refuse.
     """
+    _validate_storage_dispositions(cfg_system, cfg_analysis, result)
     stanza = getattr(cfg_system, "surface_preparation", None)
     if stanza is None:
         return
@@ -3290,6 +3291,33 @@ def _validate_fetch_buffer(cfg_system: Any, result: ValidationResult) -> None:
             current_value=stanza.fetch_buffer_m,
             fix_hint="Remove fetch_buffer_m",
         )
+
+
+def _validate_data_years(cfg_system: Any, result: ValidationResult) -> None:
+    """DR-10: the data-year check over the year-tracked rows of the in-memory preparation.
+
+    Runs the one function preparation runs, over the same rows, and accumulates its refusals beside the
+    others. A retrieval manifest not yet fetched, or an input file that does not exist, leaves the rows
+    unbuildable; the source-file and retrieval checks report those, so this check waits for them.
+    """
+    stanza = getattr(cfg_system, "surface_preparation", None)
+    if stanza is None:
+        return
+    from hhemt.surface.runner import year_inputs
+    from hhemt.surface.years import check_data_years
+
+    retrieved = Path(cfg_system.system_directory) / "surface" / "retrieved"
+    descriptors = [entry.descriptor for entry in stanza.sources if entry.descriptor is not None]
+    if stanza.footprints is not None and stanza.footprints.descriptor is not None:
+        descriptors.append(stanza.footprints.descriptor)
+    if not all((retrieved / key / "manifest.json").is_file() for key in descriptors):
+        return
+    try:
+        check_data_years(year_inputs(stanza, cfg_system), stanza)
+    except OSError:
+        return
+    except ConfigurationError as exc:
+        result.add_error(field=f"system.{exc.field}", message=str(exc), fix_hint=exc.fix_hint)
 
 
 def _validate_surface_resampling(cfg_system: Any, result: ValidationResult) -> None:
@@ -3413,6 +3441,83 @@ def _validate_footprint_treatment(cfg_system: Any, cfg_analysis: analysis_config
             current_value=treatment.kind,
             fix_hint=f"Choose a kind {key!r} declares, or drop {key!r} from adapter_keys",
         )
+
+
+def _validate_initial_condition(cfg_analysis: analysis_config, result: ValidationResult) -> None:
+    """DR-5: a set ``initial_condition`` stanza is refused for every listed adapter that reads no initial water surface.
+
+    The stanza is judged whether it seeds from open water or supplies a raster, because either one asks every listed
+    adapter to start from that water. One error names each refused key, so one run reports all of them; an
+    unset stanza refuses nothing.
+    """
+    stanza = getattr(cfg_analysis, "initial_condition", None)
+    if stanza is None:
+        return
+    for key, descriptor in _licensed_adapter_descriptors(cfg_analysis):
+        if descriptor.reads_initial_water_surface:
+            continue
+        result.add_error(
+            field="analysis.initial_condition",
+            message=(
+                f"Adapter {key!r} declares that it reads no initial water surface, and the analysis sets "
+                f"initial_condition ({stanza.source})"
+            ),
+            current_value=stanza.source,
+            fix_hint=f"Drop {key!r} from adapter_keys, or unset initial_condition",
+        )
+
+
+def _validate_open_water_seeding(
+    cfg_system: system_config, cfg_analysis: analysis_config, result: ValidationResult
+) -> None:
+    """DR-7: every seeded polygon names an outfall that one water_level record lists, and no polygon overlaps another.
+
+    One error carries every offender, so one run reports all of them; an analysis that does not seed refuses nothing.
+    """
+    from hhemt.surface.seeding import seeding_problems
+
+    problems = seeding_problems(cfg_system, cfg_analysis)
+    if problems:
+        result.add_error(
+            field="analysis.initial_condition",
+            message="Open-water seeding cannot run:\n  " + "\n  ".join(problems),
+            current_value=cfg_analysis.initial_condition.source,
+            fix_hint="Name, for each polygon, an outfall that one water_level boundary record lists, and keep the "
+            "polygons apart",
+        )
+
+
+def _validate_storage_dispositions(
+    cfg_system: system_config, cfg_analysis: analysis_config, result: ValidationResult
+) -> None:
+    """Check storage only for listed coupled adapters that need the storage-filled surface."""
+    from hhemt.adapters.base import ScenarioInput
+
+    if not any(
+        descriptor.is_coupled
+        and not _prebuilt_entry_covers(cfg_analysis, key, descriptor, ScenarioInput.SURFACE_PRODUCTS)
+        for key, descriptor in _licensed_adapter_descriptors(cfg_analysis)
+    ):
+        return
+    model = getattr(cfg_system, "SWMM_model", None)
+    if model is None:
+        return
+
+    from hhemt.exceptions import ProcessingError
+    from hhemt.surface.storage import storage_disposition_issues
+
+    stanza = getattr(cfg_system, "surface_preparation", None)
+    try:
+        result.errors.extend(
+            storage_disposition_issues(
+                Path(model), getattr(stanza, "storage", None), horizontal_epsg=cfg_system.crs.horizontal_epsg
+            )
+        )
+    except (OSError, ProcessingError):
+        # System validation already reports an unavailable or unparseable SWMM model.
+        return
+    except ConfigurationError as exc:
+        result.add_error(field=f"system.{exc.field}", message=str(exc), fix_hint=exc.fix_hint)
 
 
 def _prebuilt_entry_covers(cfg_analysis: Any, key: str, descriptor: Any, product: Any) -> bool:
@@ -3632,7 +3737,10 @@ def preflight_validate(
     _validate_swmm_threads(cfg_system, cfg_analysis, result)
     _validate_surface_preparation_reads(cfg_system, cfg_analysis, result)
     _validate_fetch_buffer(cfg_system, result)
+    _validate_data_years(cfg_system, result)
     _validate_footprint_treatment(cfg_system, cfg_analysis, result)
+    _validate_initial_condition(cfg_analysis, result)
+    _validate_open_water_seeding(cfg_system, cfg_analysis, result)
     _validate_prebuilt_model_directories(cfg_analysis, result)
     _validate_external_boundaries(cfg_system, cfg_analysis, result)
     if result.is_valid and cfg_analysis.toggle_sensitivity_analysis:

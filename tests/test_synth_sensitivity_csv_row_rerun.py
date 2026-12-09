@@ -157,6 +157,8 @@ _STATUS_REPORT_JOBS = frozenset(
     {
         "all",
         "export_scenario_status",
+        # The DEM processing page, which the report planner schedules with the other single pages.
+        "plot_dem_processing",
         "plot_disk_utilization",
         "plot_errors_and_warnings",
         "plot_metadata",

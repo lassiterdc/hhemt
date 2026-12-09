@@ -152,8 +152,11 @@ def _every_path_field_absolute(tmp_path: Path) -> SimpleNamespace:
             "experiment_cfg_yaml": str(_put(sd / "exp.yaml")),
             "brand_theme": str(_put(out / "brand.yaml")),
             "static_plot_configs": [str(_put(ad / "p" / "s1.yaml")), str(_put(out / "s2.yaml"))],
-            "TRITON_initial_depth_raster": str(_put(ad / "in" / "h.asc")),
-            "TRITON_initial_depth_raster_kind": "depth",
+            "initial_condition": {
+                "source": "supplied_raster",
+                "path": str(_put(ad / "in" / "h.asc")),
+                "kind": "depth",
+            },
             "TRITON_initial_qx_raster": str(_put(out / "qx.asc")),
             "TRITON_initial_qy_raster": str(_put(out / "qy.asc")),
             "manhole_table": str(_put(out / "manhole.csv", "node_id,manhole_diameter_m,manhole_loss_coefficient\n")),
@@ -165,8 +168,13 @@ def _every_path_field_absolute(tmp_path: Path) -> SimpleNamespace:
             },
         },
     )
+    # The two paths of ``initial_condition`` belong to the two variants of one union, so a world holds one of them:
+    # this world holds the supplied raster's ``path``, and the seeded variant's ``polygons`` stays unset.
+    other_variant = {"initial_condition.polygons"}
     for cfg in (world.analysis._system.cfg_system, world.analysis.cfg_analysis):
         for name in enumerate_path_fields(type(cfg)):
+            if name in other_variant:
+                continue
             value = get_path_field(cfg, name)
             assert value not in (None, []), f"the builder left Path field {name!r} unset; extend it"
             for elem in value if isinstance(value, list) else [value]:

@@ -50,7 +50,7 @@ Pass one flag for each model that the analysis's `adapter_keys` lists.
 | `swmm` | `--compile-swmm` |
 | `tritonloose` | `--compile-triton-only` |
 
-The `tritonloose` adapter runs the TRITON-only binary, so it takes the same flag and the same build as `triton`. A build for either serves both.
+The `tritonloose` adapter runs the TRITON-only binary, so `tritonloose` takes the same flag and the same build as `triton`. A build for either serves both.
 
 Run the same command again to list the built backends. The command skips and reports a backend whose build succeeded.
 

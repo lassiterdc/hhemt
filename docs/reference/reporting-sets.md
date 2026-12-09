@@ -59,7 +59,7 @@ Each rule fails with a message that names the set and the reason. A combination 
 
 ### Sensitivity-analysis sets
 
-The general sensitivity sets replace `per_sim` with `per_sim_per_member`. Every general set except `sensitivity` also adds `sensitivity_benchmarking`. The `model_selection` section supplies 4 pages and can be composed with `sensitivity`.
+The general sensitivity sets replace `per_sim` with `per_sim_per_member`. Every general set except `sensitivity` also adds `sensitivity_benchmarking`. The `model_selection` section supplies 4 pages and can be composed with `sensitivity`. For a sensitivity run, use `[sensitivity, model_selection]`. A standalone `model_selection` section lacks the common pages required by the workflow, so the run stops before workflow generation.
 
 | Set | Use |
 |---|---|
@@ -86,12 +86,12 @@ The general sensitivity sets replace `per_sim` with `per_sim_per_member`. Every 
 
 | Set | Renderers |
 |---|---|
-| `default` | `disk_utilization`, `errors_and_warnings`, `metadata`, `per_analysis_summary`, `per_sim`, `scenario_status_appendix`, `system_overview`, `workflow_performance` |
-| `benchmarking` | `disk_utilization`, `errors_and_warnings`, `metadata`, `per_analysis_summary`, `per_sim_per_member`, `scenario_status_appendix`, `sensitivity_benchmarking`, `system_overview`, `workflow_performance` |
-| `sensitivity` | `disk_utilization`, `errors_and_warnings`, `metadata`, `per_analysis_summary`, `per_sim_per_member`, `scenario_status_appendix`, `system_overview`, `workflow_performance` |
-| `compute_sensitivity` | `disk_utilization`, `eda_compute_sensitivity`, `errors_and_warnings`, `metadata`, `per_analysis_summary`, `per_sim_per_member`, `scenario_status_appendix`, `sensitivity_benchmarking`, `system_overview`, `workflow_performance` |
-| `dem_resolution` | `disk_utilization`, `eda_compute_sensitivity`, `errors_and_warnings`, `metadata`, `per_analysis_summary`, `per_sim_per_member`, `scenario_status_appendix`, `sensitivity_benchmarking`, `system_overview`, `workflow_performance` |
-| `compute_config_byte_identity` | `disk_utilization`, `eda_compute_sensitivity`, `errors_and_warnings`, `metadata`, `per_analysis_summary`, `per_sim_per_member`, `scenario_status_appendix`, `sensitivity_benchmarking`, `system_overview`, `workflow_performance` |
+| `default` | `dem_processing`, `disk_utilization`, `errors_and_warnings`, `metadata`, `per_analysis_summary`, `per_sim`, `scenario_status_appendix`, `system_overview`, `workflow_performance` |
+| `benchmarking` | `dem_processing`, `disk_utilization`, `errors_and_warnings`, `metadata`, `per_analysis_summary`, `per_sim_per_member`, `scenario_status_appendix`, `sensitivity_benchmarking`, `system_overview`, `workflow_performance` |
+| `sensitivity` | `dem_processing`, `disk_utilization`, `errors_and_warnings`, `metadata`, `per_analysis_summary`, `per_sim_per_member`, `scenario_status_appendix`, `system_overview`, `workflow_performance` |
+| `compute_sensitivity` | `dem_processing`, `disk_utilization`, `eda_compute_sensitivity`, `errors_and_warnings`, `metadata`, `per_analysis_summary`, `per_sim_per_member`, `scenario_status_appendix`, `sensitivity_benchmarking`, `system_overview`, `workflow_performance` |
+| `dem_resolution` | `dem_processing`, `disk_utilization`, `eda_compute_sensitivity`, `errors_and_warnings`, `metadata`, `per_analysis_summary`, `per_sim_per_member`, `scenario_status_appendix`, `sensitivity_benchmarking`, `system_overview`, `workflow_performance` |
+| `compute_config_byte_identity` | `dem_processing`, `disk_utilization`, `eda_compute_sensitivity`, `errors_and_warnings`, `metadata`, `per_analysis_summary`, `per_sim_per_member`, `scenario_status_appendix`, `sensitivity_benchmarking`, `system_overview`, `workflow_performance` |
 | `combined` | `cross_experiment_compatibility`, `cross_experiment_disk_utilization`, `cross_experiment_errors_and_warnings`, `cross_experiment_intercomparison`, `cross_experiment_intercomparison_maps`, `cross_solver_comparison` |
 | `model_selection` | `model_selection` |
 

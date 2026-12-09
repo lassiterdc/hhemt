@@ -26,7 +26,7 @@ from hhemt.eda.cross_sim_identity import (
 )
 from tests.fixtures.golden_trees import construct_golden_analysis
 
-TRITON_GROUP = "tritonswmm/triton/summary"
+TRITON_GROUP = "tritonswmm/surface/summary"
 TRITON_STEM = "TRITONSWMM_TRITON_summary"
 TREE = "analysis_datatree.zarr"
 

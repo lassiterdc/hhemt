@@ -303,7 +303,7 @@ def test_v0004_analysis_id_is_still_path_determined(tmp_path: Path) -> None:
 
     observed: dict[int, str | None] = {}
     for from_v, _ in _discover_fixture_pairs():
-        if from_v in observed:
+        if from_v > 21 or from_v in observed:
             continue
         work = _copy_fixture(f"v{from_v}", tmp_path / f"entry{from_v}")
         runner.run_migration(work, target=21, apply=True, cfg_paths=_cfg_paths_from_fixture(work))

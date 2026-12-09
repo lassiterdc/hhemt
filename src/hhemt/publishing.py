@@ -988,7 +988,13 @@ def publish_analysis(
                 analysis_dir=analysis_dir,
                 creators=creators,
             )
-            result["findings"] = unknown_prebuilt_dataset_license_findings(analysis)
+            # Lazy: the bundle module imports this one. The bundle's unset-license enumeration is reused, not copied.
+            from hhemt.bundle._emit import _unset_layer_license_findings
+
+            result["findings"] = [
+                *unknown_prebuilt_dataset_license_findings(analysis),
+                *_unset_layer_license_findings(analysis),
+            ]
             return result
         except PublishError as exc:
             # Attempt-and-surface backstop: if the documented constant was stale or the

@@ -3,9 +3,12 @@ from typing import TYPE_CHECKING
 import matplotlib.pyplot as plt
 import rioxarray as rxr
 
+from hhemt.exceptions import ProcessingError
 from hhemt.plot_utils import plot_continuous_raster
 
 if TYPE_CHECKING:
+    from hhemt.surface.locator import SurfaceProducts
+
     from .system import TRITONSWMM_system
 
 
@@ -15,13 +18,26 @@ class TRITONSWMM_system_plotting:
         self.cfg_system = system.cfg_system
         self.sys_paths = system.sys_paths
 
-    def processed_dem(self, ax=None):
+    def _require_prepared_dem(self) -> "SurfaceProducts":
         from hhemt.surface.locator import SurfaceProducts
+
+        products = SurfaceProducts.for_system(self.cfg_system)
+        if not products.dem.is_file():
+            raise ProcessingError(
+                "plot prepared DEM",
+                products.dem,
+                "Re-run system setup for this analysis to rebuild the prepared surface.",
+            )
+        return products
+
+    def processed_dem(self, ax=None):
+        return self._plot_prepared_dem(self._require_prepared_dem(), ax=ax)
+
+    def _plot_prepared_dem(self, products: "SurfaceProducts", ax=None):
         from hhemt.surface.outside_watershed import outside_watershed_sentinel
 
         dem_outside_watershed_height = outside_watershed_sentinel(self.cfg_system)
         dem_building_height = self.cfg_system.dem_building_height
-        products = SurfaceProducts.for_system(self.cfg_system)
         watershed_shapefile = self.cfg_system.watershed_gis_polygon
         res = self.cfg_system.target_dem_resolution
         ax_title = f"DEM ({res}m)"
@@ -78,10 +94,9 @@ class TRITONSWMM_system_plotting:
         return ax
 
     def dem_and_mannings(self):
-        import matplotlib.pyplot as plt
-
+        products = self._require_prepared_dem()
         fig, axes = plt.subplots(1, 2, figsize=(10, 4), layout="constrained")
-        self.processed_dem(ax=axes[0])
+        self._plot_prepared_dem(products, ax=axes[0])
         self.processed_mannings(ax=axes[1])
 
     def _process_dem_for_plotting(self, rds_dem, dem_out_of_watershed=None, dem_building_height=None):

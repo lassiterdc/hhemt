@@ -34,10 +34,10 @@ _GROUPS = {
     "tritonswmm": (
         "tritonswmm/swmm_node/timeseries",
         "tritonswmm/swmm_link/timeseries",
-        "tritonswmm/triton/timeseries",
+        "tritonswmm/surface/timeseries",
     ),
     "swmm": ("swmm_only/swmm_node/timeseries", "swmm_only/swmm_link/timeseries"),
-    "triton": ("triton_only/triton/timeseries",),
+    "triton": ("triton_only/surface/timeseries",),
 }
 # scenario-path attr prefix -> (tree family, owning model)
 _ATTR_FAMILY = {
@@ -139,7 +139,7 @@ def test_every_series_mode_names_one_family_one_kind_and_one_clearing_record_con
         assert group.startswith(f"{tree_family}/") and group.endswith("/timeseries"), (mode, group)
         assert mode.startswith(f"{tree_family}_"), (mode, tree_family)
         if "_triton_" in f"_{mode}" and mode.endswith("_triton_ts"):
-            kind, expected_group_kind = "triton", "triton"
+            kind, expected_group_kind = "triton", "surface"
         elif mode.endswith("_performance_ts"):
             kind, expected_group_kind = "performance", "performance"
         elif mode.endswith("_swmm_node_ts"):
@@ -485,8 +485,8 @@ def test_the_processed_state_predicate_of_each_model_reads_exactly_its_own_kind_
 @pytest.mark.parametrize(
     "model, kind, group",
     [
-        ("tritonswmm", "triton", "tritonswmm/triton/timeseries"),
-        ("triton", "triton", "triton_only/triton/timeseries"),
+        ("tritonswmm", "triton", "tritonswmm/surface/timeseries"),
+        ("triton", "triton", "triton_only/surface/timeseries"),
         ("tritonswmm", "swmm", "analysis_datatree.zarr"),
         ("swmm", "swmm", "analysis_datatree.zarr"),
     ],
@@ -496,7 +496,7 @@ def test_a_summary_rebuild_from_a_cleared_family_store_is_refused_naming_the_con
 ):
     """Property: asking a model to rebuild its summary when its series store was cleared after consolidation and no
     summary is recorded refuses with a message that names the family's consolidated branch (the TRITON refusals name
-    ``tritonswmm/triton/timeseries`` or ``triton_only/triton/timeseries`` by the model asked; the SWMM refusals name
+    ``tritonswmm/surface/timeseries`` or ``triton_only/surface/timeseries`` by the model asked; the SWMM refusals name
     ``analysis_datatree.zarr``), while the same call with the cleared record False and the store equally absent refuses
     with a message that names no branch.
 

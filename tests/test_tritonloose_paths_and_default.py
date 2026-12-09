@@ -12,7 +12,8 @@ from types import SimpleNamespace
 import pytest
 
 from hhemt.adapters import registry
-from hhemt.config.analysis import DEFAULT_ADAPTER_KEYS, ordered_adapter_keys
+from hhemt.adapters.registry import DEFAULT_ADAPTER_KEYS
+from hhemt.config.analysis import ordered_adapter_keys
 from hhemt.config.globus import DEFAULT_EXCLUDE_PATTERNS
 from hhemt.paths import ScenarioPaths
 

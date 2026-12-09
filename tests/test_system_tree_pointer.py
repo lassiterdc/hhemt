@@ -28,7 +28,7 @@ from hhemt.processing_system import (
 from hhemt.utils import deferred_consolidation, update_zarr_root_attrs
 from tests.fixtures.golden_trees import construct_golden_analysis
 
-SUMMARY = "tritonswmm/triton/summary"
+SUMMARY = "tritonswmm/surface/summary"
 
 
 @pytest.fixture(autouse=True)

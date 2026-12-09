@@ -24,7 +24,7 @@ from hhemt.processing_analysis import TRITONSWMM_analysis_post_processing as Pos
 from hhemt.sensitivity_analysis import _copy_series_group
 from hhemt.utils import deferred_consolidation
 
-GROUP = "member_a/tritonswmm/triton/timeseries"
+GROUP = "member_a/tritonswmm/surface/timeseries"
 EDGE = 128  # y and x cells; one step of one float32 variable is 64 KiB
 
 

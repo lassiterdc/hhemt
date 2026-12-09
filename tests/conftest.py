@@ -1263,8 +1263,7 @@ def _overlay_folded_inputs(analysis):
             "TRITON_courant_number": FOLDED_COURANT_NUMBER,
             "TRITON_kokkos_print_configuration": True,
             "TRITON_observation_interval_s": FOLDED_OBSERVATION_INTERVAL_S,
-            "TRITON_initial_depth_raster": str(raster),
-            "TRITON_initial_depth_raster_kind": "depth",
+            "initial_condition": {"source": "supplied_raster", "path": str(raster), "kind": "depth"},
         }
     )
     analysis_yaml.write_text(yaml.safe_dump(analysis_cfg, sort_keys=False))
@@ -2269,6 +2268,7 @@ _TWO_PASS_FALLBACK_ON_FILES = frozenset(
         "tests/test_review_1a3_timeseries_consolidation.py",
         "tests/test_review_1d10_landing_repairs.py",
         "tests/test_review_1d8_system_pointer_bundle.py",
+        "tests/test_headless_member_consolidation.py",
     }
 )
 

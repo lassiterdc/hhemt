@@ -161,7 +161,7 @@ def _preflight(tmp_path: Path, monkeypatch, df: pd.DataFrame) -> ValidationResul
     """Run the per-member preflight over ``df`` as the matrix, with the master as the primary system config."""
     csv_path = tmp_path / "matrix.csv"
     csv_path.write_text("member_id\n")
-    monkeypatch.setattr(validation_mod, "_read_sensitivity_file", lambda _path: df)
+    monkeypatch.setattr(validation_mod, "_read_sensitivity_file", lambda _path, _analysis_dir=None: df)
     cfg_analysis = SimpleNamespace(
         toggle_sensitivity_analysis=True, sensitivity_analysis=csv_path, hpc_ensemble_partition=None
     )

@@ -98,13 +98,15 @@ The `elapsed_s` axis of the consolidated group holds the shared grid plus the la
 
 ## 5. Start from initial conditions
 
-The analysis config has 3 fields for the initial rasters. Each is an ESRI ASCII grid.
+The initial water is set by the `initial_condition` stanza of the analysis config, which is the same for every adapter that reads an initial water surface, and by 2 discharge fields. Each raster is an ESRI ASCII grid.
 
-| Field | Content | Unit |
+| Setting | Content | Unit |
 |---|---|---|
-| `TRITON_initial_depth_raster` | Initial water depth, or water-surface elevation | `m`, or the unit you name |
+| `initial_condition` (`source: supplied_raster`, field `path`) | Initial water depth, or water-surface elevation | `m`, or the unit you name |
 | `TRITON_initial_qx_raster` | Initial unit discharge in x | `m2/s` |
 | `TRITON_initial_qy_raster` | Initial unit discharge in y | `m2/s` |
+
+The stanza replaces the 5 fields `TRITON_initial_depth_raster`, `TRITON_initial_depth_raster_kind`, `TRITON_initial_depth_raster_units`, `TRITON_initial_depth_raster_datum_offset` and `TRITON_initial_depth_nodata_fill`. A config that sets one of them is refused, and the message names `initial_condition` as the replacement. Layout migration V0038 moves a stored analysis: it writes the stanza into each stored analysis config and removes the 5 fields. The stanza can instead seed the water from open-water polygons (`source: seed_from_open_water`, with `polygons` and `outfall_attribute`). Preflight refuses a set stanza when `adapter_keys` lists an adapter that declares it reads no initial water surface, such as standalone SWMM. Each reading adapter prints `initial water volume loaded: {V} m^3` for the depth it loaded.
 
 The header of each grid must equal the header of the processed DEM in the keys `ncols`, `nrows`, `xllcorner`, `yllcorner` and `cellsize`. Take the header from the processed DEM. A grid that names cell centres with `xllcenter` or `yllcenter` is refused, because the half-cell shift would be silent. A grid that differs is refused at scenario preparation, and the message names the raster and the differing key.
 
@@ -125,17 +127,19 @@ A copy that exists is reused. The copy holds each value to 5 decimals, so a valu
 The toolkit detects a no-data cell on your values. A cell is no-data when the cell equals the `NODATA_value` of the header or when the cell is not finite.
 
 - A no-data cell of `TRITON_initial_qx_raster` or `TRITON_initial_qy_raster` becomes 0.
-- A no-data cell of `TRITON_initial_depth_raster` takes the depth in `TRITON_initial_depth_nodata_fill`, in meters. The field has no default. With the field unset, a depth raster that holds a no-data cell is refused. The message gives the count of the no-data cells, the first cell, and the line to write, `TRITON_initial_depth_nodata_fill: 0`.
+- A no-data cell of the depth raster takes the depth in `initial_condition.nodata_fill`, in meters. The field has no default. With the field unset, a depth raster that holds a no-data cell is refused. The message gives the count of the no-data cells, the first cell, and the line to write, `initial_condition.nodata_fill: 0`.
 
 The toolkit logs the count of the cells that were filled for each raster.
 
 ### Depth or water-surface elevation
 
-A grid of depths and a grid of elevations look alike, so `TRITON_initial_depth_raster_kind` is required whenever the depth raster is set, and the field has no default.
+A grid of depths and a grid of elevations look alike, so `kind` is required in the `initial_condition` stanza, and the field has no default.
 
 ```yaml
-TRITON_initial_depth_raster: /path/to/initial_depth.asc
-TRITON_initial_depth_raster_kind: depth
+initial_condition:
+  source: supplied_raster
+  path: /path/to/initial_depth.asc
+  kind: depth
 ```
 
 Under `depth`, the cells are depths in meters. A negative cell is refused, and the message gives the count and the first cell. The toolkit never clips a negative depth.
@@ -143,13 +147,15 @@ Under `depth`, the cells are depths in meters. A negative cell is refused, and t
 Under `water_surface_elevation`, the cells are levels. 2 more fields are then required, and neither has a default.
 
 ```yaml
-TRITON_initial_depth_raster: /path/to/initial_level.asc
-TRITON_initial_depth_raster_kind: water_surface_elevation
-TRITON_initial_depth_raster_units: ft
-TRITON_initial_depth_raster_datum_offset: 0.0
+initial_condition:
+  source: supplied_raster
+  path: /path/to/initial_level.asc
+  kind: water_surface_elevation
+  units: ft
+  datum_offset: 0.0
 ```
 
-`TRITON_initial_depth_raster_units` is one of `m`, `cm`, `mm`, `in`, `ft` or `ftUS`. `ftUS` is the US survey foot. `TRITON_initial_depth_raster_datum_offset` is the number of meters to add to each level to bring the level to the datum of the processed DEM. The config refuses both fields under `depth`.
+`units` is one of `m`, `cm`, `mm`, `in`, `ft` or `ftUS`. `ftUS` is the US survey foot. `datum_offset` is the number of meters to add to each level to bring the level to the datum of the processed DEM. The config refuses both fields under `depth`.
 
 The toolkit applies 4 steps in this order.
 
@@ -160,4 +166,4 @@ The toolkit applies 4 steps in this order.
 
 ## 6. Check the config
 
-Run `analysis.validate()` ahead of any job submission. The check rejects a malformed points file and an interval with no points. A non-positive interval is refused when the analysis config loads. A mismatch between a raster and the DEM, a negative depth, a no-data cell with no fill, and a point outside the DEM appear when the first scenario is prepared and before any solver starts. The analysis config refuses a depth raster that has no `TRITON_initial_depth_raster_kind` when the config loads. The config also refuses a negative fill. The config refuses an offset that is set under `depth`, and a unit that is set there.
+Run `analysis.validate()` ahead of any job submission. The check rejects a malformed points file and an interval with no points. A non-positive interval is refused when the analysis config loads. A mismatch between a raster and the DEM, a negative depth, a no-data cell with no fill, and a point outside the DEM appear when the first scenario is prepared and before any solver starts. The analysis config refuses an `initial_condition` that has no `kind` when the config loads. The config also refuses a negative fill. The config refuses an offset that is set under `depth`, and a unit that is set there. Preflight refuses an `initial_condition` when `adapter_keys` lists an adapter that reads no initial water surface, and names each such key.

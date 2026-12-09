@@ -159,10 +159,9 @@ def test_product_locations_and_anchored_grid(tmp_path):
         "footprint_mask",
         "footprint_fraction",
         "dem_storage_filled",
-        "initial_depth",
     ):
-        assert getattr(products, name) == tmp_path / "surface" / f"{name}.tif"
-    assert products.record == tmp_path / "surface" / "record.json"
+        assert getattr(products, name) == tmp_path / "surface" / "2.00m" / f"{name}.tif"
+    assert products.record == tmp_path / "surface" / "2.00m" / "record.json"
     assert products.prepared_grid() == (CRS.from_epsg(26918), from_origin(100.25, 206.75, 2, 2), (3, 5))
     assert not products.dem.parent.exists()
 

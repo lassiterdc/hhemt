@@ -38,7 +38,7 @@ def _write_tree(root: Path) -> None:
         }
         depth = rng.uniform(0.0, 1.0, (1, n, n)).astype("float32")
         return {
-            "triton": xr.Dataset({"max_flood_depth": (("event_iloc", "y", "x"), depth)}, coords=coords),
+            "surface": xr.Dataset({"max_flood_depth": (("event_iloc", "y", "x"), depth)}, coords=coords),
             "performance": xr.Dataset({"Total": (("Rank",), np.array([wall_s]))}, coords={"Rank": [0]}),
             "swmm_link": xr.Dataset(
                 {"max_flow": (("event_iloc", "link_id"), rng.uniform(0.0, 2.0, (1, 2)))},

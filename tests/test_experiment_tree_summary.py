@@ -48,10 +48,10 @@ def _oracle(store: Path) -> tuple[dict, tuple[str, ...], str | None]:
     members = tuple(sorted(g for g in groups if g.count("/") == 1 and g.startswith("/member_")))
     tier = None
     for g in members:
-        if f"{g}/tritonswmm/triton" in groups:
+        if f"{g}/tritonswmm/surface" in groups:
             tier = "tritonswmm"
             break
-        if f"{g}/triton_only/triton" in groups:
+        if f"{g}/triton_only/surface" in groups:
             tier = "triton_only"
             break
     return dict(dt.attrs), members, tier
@@ -66,11 +66,11 @@ def _assert_matches_oracle(store: Path) -> None:
 
 
 _COUPLED = {
-    "/member_a/tritonswmm/triton": _ds(),
+    "/member_a/tritonswmm/surface": _ds(),
     "/member_a/tritonswmm/swmm_link": _ds(name="max_flow"),
-    "/member_b/tritonswmm/triton": _ds(),
+    "/member_b/tritonswmm/surface": _ds(),
 }
-_PURE = {"/member_a/triton_only/triton": _ds(), "/member_b/triton_only/triton": _ds()}
+_PURE = {"/member_a/triton_only/surface": _ds(), "/member_b/triton_only/surface": _ds()}
 
 
 @pytest.mark.parametrize(
@@ -112,8 +112,8 @@ def test_summary_inspects_every_member_for_the_tier(tmp_path):
         tmp_path / "t.zarr",
         {
             "/member_a/other": _ds(),
-            "/member_b/triton_only/triton": _ds(),
-            "/member_c/tritonswmm/triton": _ds(),
+            "/member_b/triton_only/surface": _ds(),
+            "/member_c/tritonswmm/surface": _ds(),
         },
     )
     _assert_matches_oracle(store)
@@ -130,7 +130,7 @@ def test_summary_ignores_non_member_top_level_groups_and_reports_no_tier_for_a_m
     """
     store = _write(
         tmp_path / "t.zarr",
-        {"/member_a/other": _ds(), "/stray/tritonswmm/triton": _ds()},
+        {"/member_a/other": _ds(), "/stray/tritonswmm/surface": _ds()},
     )
     _assert_matches_oracle(store)
     got = experiment_tree_summary(store)
@@ -263,10 +263,10 @@ def _two_event_tree(root: Path) -> None:
     )
     nodes = {
         "/member_a": xr.Dataset(attrs={"member_id": "a", "run_mode": "serial"}),
-        "/member_a/tritonswmm/triton/summary": wl,
+        "/member_a/tritonswmm/surface/summary": wl,
         "/member_a/tritonswmm/swmm_link/summary": fl,
         "/member_b": xr.Dataset(attrs={"member_id": "b", "run_mode": "mpi"}),
-        "/member_b/triton_only/triton/summary": wl,
+        "/member_b/triton_only/surface/summary": wl,
     }
     _write(root / EXPERIMENT_TREE_NAME, nodes)
     (root / "scenario_status.csv").write_text("member_id,n_resumes\na,3\nb,0\n")
@@ -361,7 +361,7 @@ _TREES = {
     "swmm-only": (_SWMM, "SWMM"),
     "coupled-plus-swmm": ({**_COUPLED, **_SWMM}, "TRITON-SWMM + SWMM"),
     "pure-plus-swmm": ({**_PURE, **_SWMM}, "TRITON + SWMM"),
-    "pure-plus-coupled": ({**_PURE, "/member_c/tritonswmm/triton": _ds()}, "TRITON + TRITON-SWMM"),
+    "pure-plus-coupled": ({**_PURE, "/member_c/tritonswmm/surface": _ds()}, "TRITON + TRITON-SWMM"),
 }
 
 
@@ -397,7 +397,7 @@ def test_a_tier_directory_without_its_own_document_is_not_a_model(tmp_path):
     member that does hold a model. The plausible wrong implementation is a leaf-only existence check.
     A second correct implementation is the full open.
     """
-    store = _write(tmp_path / "t.zarr", {**_PURE, **_SWMM, "/member_c/tritonswmm/triton": _ds()})
+    store = _write(tmp_path / "t.zarr", {**_PURE, **_SWMM, "/member_c/tritonswmm/surface": _ds()})
     (store / "member_c" / "tritonswmm" / "zarr.json").unlink()
     (store / "member_s" / "swmm_only" / "zarr.json").unlink()
     assert _label_from_summary(store) == _label_from_full_open(store) == "TRITON"

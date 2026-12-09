@@ -1696,6 +1696,12 @@ class TRITONSWMM_scenario:
             return Path(self.scen_paths.swmm_hydro_inp)
         return Path(self.scen_paths.swmm_hydraulics_inp)
 
+    def _write_initial_water_surface(self) -> Path | None:
+        """Write this scenario's seeded initial water-surface raster (DR-7); ``None`` when nothing is seeded."""
+        from hhemt.surface.seeding import write_initial_water_surface
+
+        return write_initial_water_surface(self)
+
     def _generate_TRITON_SWMM_cfg(self):
         """Write the coupled TRITON-SWMM cfg for this scenario, after judging the TRITON build and the DEM rim for it.
 
@@ -1713,7 +1719,8 @@ class TRITONSWMM_scenario:
         rim_key = swmm_node_rim_key_is_written(self._analysis.cfg_analysis)
         fallback_nodes = check_dem_rim_against_swmm_depth(self, rim_key)
         use_constant_mannings = self._system.cfg_system.toggle_use_constant_mannings
-        dem_processed = self._system.sys_paths.dem_processed
+        key = "tritonswmm" if model_enabled(self._system, "tritonswmm") else "triton"
+        dem_path = triton_dem_path(self._system, self._analysis, key)
         manhole_diameter = self._analysis.cfg_analysis.manhole_diameter
         manhole_loss_coefficient = self._analysis.cfg_analysis.manhole_loss_coefficient
         TRITON_raw_output_type = self._analysis.cfg_analysis.TRITON_raw_output_type
@@ -1750,15 +1757,14 @@ class TRITONSWMM_scenario:
         input_settings = triton_input_settings(
             self._system.cfg_system,
             self._analysis.cfg_analysis,
-            dem_path=dem_processed,
+            dem_path=dem_path,
             observation_file=self.scen_paths.triton_swmm_cfg.parent / OBSERVATION_FILE_NAME,
+            initial_water_surface=self._write_initial_water_surface(),
         )
 
         mapping = dict(
             CASE_DESC=sim_id_str,
-            DEM=triton_dem_path(
-                self._system, self._analysis, "tritonswmm" if model_enabled(self._system, "tritonswmm") else "triton"
-            ),
+            DEM=dem_path,
             SWMM=self.scen_paths.swmm_hydraulics_inp,
             MH_DIAM=manhole_diameter,
             MH_LOSS=manhole_loss_coefficient,
@@ -1968,7 +1974,7 @@ class TRITONSWMM_scenario:
         if cfg_path is None:
             return False  # Path not configured
         use_constant_mannings = self._system.cfg_system.toggle_use_constant_mannings
-        dem_processed = self._system.sys_paths.dem_processed
+        dem_path = triton_dem_path(self._system, self._analysis, key)
         TRITON_raw_output_type = self._analysis.cfg_analysis.TRITON_raw_output_type
         mannings_processed = self._system.sys_paths.mannings_processed
         constant_mannings = self._system.cfg_system.constant_mannings
@@ -2004,14 +2010,15 @@ class TRITONSWMM_scenario:
         input_settings = triton_input_settings(
             self._system.cfg_system,
             self._analysis.cfg_analysis,
-            dem_path=dem_processed,
+            dem_path=dem_path,
             observation_file=cfg_path.parent / OBSERVATION_FILE_NAME,
+            initial_water_surface=self._write_initial_water_surface(),
         )
 
         # TRITON-only mapping - SWMM is commented out
         mapping = dict(
             CASE_DESC=f"{sim_id_str}{case_suffix}",
-            DEM=triton_dem_path(self._system, self._analysis, key),
+            DEM=dem_path,
             SWMM="#DISABLED_FOR_TRITON_ONLY",  # Will be commented out in post-processing
             MH_DIAM=0,  # Not used in TRITON-only
             MH_LOSS=0,  # Not used in TRITON-only

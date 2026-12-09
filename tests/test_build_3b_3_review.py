@@ -15,6 +15,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from hhemt.adapters import registry
+from hhemt.adapters.registry import DEFAULT_ADAPTER_KEYS
 from hhemt.config.analysis import ordered_adapter_keys
 from hhemt.run_plan import run_plan
 from hhemt.sensitivity_classes import (
@@ -24,10 +25,16 @@ from hhemt.sensitivity_classes import (
 from tests.test_sensitivity_multi_adapter import _member, _model
 
 
+def _all_keys() -> list[str]:
+    """Every adapter the registry knows now, selected explicitly: the default selection covers three keys only."""
+    return list(registry.keys())
+
+
 def _grid(tmp_path):
     models = [_model(tmp_path, d) for d in (1, 2, 3)]
+    keys = _all_keys()
     return {
-        str(i): _member(tmp_path, str(i), model, resolution, mode)
+        str(i): _member(tmp_path, str(i), model, resolution, mode, adapter_keys=keys)
         for i, (model, resolution, mode) in enumerate(product(models, (1, 2, 3, 4), ("serial", "openmp", "mpi")))
     }
 
@@ -36,8 +43,8 @@ def test_members_differing_only_in_generated_identity_share_every_class(tmp_path
     """The excluded set is exactly the two generated fields, and it is enough: a clone with only them changed shares."""
     assert GENERATED_MEMBER_IDENTITY_FIELDS == {"analysis.analysis_id", "analysis.analysis_dir"}
     model = _model(tmp_path, 1)
-    first = _member(tmp_path, "first", model)
-    clone = _member(tmp_path, "second", model)  # new analysis_id and analysis_dir, nothing else
+    first = _member(tmp_path, "first", model, adapter_keys=_all_keys())
+    clone = _member(tmp_path, "second", model, adapter_keys=_all_keys())  # new analysis_id and analysis_dir only
     table = build_class_table({"first": first, "second": clone}, first.cfg_analysis)
     for key in first.cfg_analysis.adapter_keys:
         assert table.pair("second", key).status == "shared"
@@ -112,7 +119,7 @@ def test_a_non_sensitivity_analysis_keeps_its_plan_and_its_enabled_model_order(t
 
 
 def test_a_member_plan_reads_the_persisted_class_table_not_its_own_list(tmp_path):
-    """A member's plan is its class-head keys; with no persisted table it falls back to the full list."""
+    """A member's plan is its class-head keys; with no persisted table it falls back to its own selection."""
     members = _grid(tmp_path)
     first = next(iter(members.values()))
     table = build_class_table(members, first.cfg_analysis)
@@ -122,5 +129,9 @@ def test_a_member_plan_reads_the_persisted_class_table_not_its_own_list(tmp_path
         assert run_plan(member).adapter_keys == table.head_keys(mid)
     empty = tmp_path / "other"
     (empty / "members" / "member_x").mkdir(parents=True)
-    lone = _member(empty, "x", _model(empty, 1))
+    (empty / "members" / "member_y").mkdir(parents=True)
+    lone = _member(empty, "x", _model(empty, 1), adapter_keys=_all_keys())
+    assert run_plan(lone).adapter_keys == tuple(registry.keys())
     assert run_plan(lone).adapter_keys == tuple(ordered_adapter_keys(lone.cfg_analysis))
+    unselected = _member(empty, "y", _model(empty, 1), adapter_keys=None)
+    assert run_plan(unselected).adapter_keys == DEFAULT_ADAPTER_KEYS

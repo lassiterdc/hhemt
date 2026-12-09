@@ -19,7 +19,7 @@ from hhemt.bundle._reprex import ReferenceStoreVerdict, compare_reference_output
 
 TREE = "group_0/analysis_datatree.zarr"
 RESULT_GROUPS = (
-    "tritonswmm/triton/summary",
+    "tritonswmm/surface/summary",
     "tritonswmm/swmm_node/summary",
     "tritonswmm/swmm_link/summary",
     "tritonswmm/swmm_node_hydro/summary",

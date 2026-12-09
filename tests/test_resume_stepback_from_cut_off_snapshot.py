@@ -123,6 +123,8 @@ def _generated_cfg_text(tmp_path: Path, monkeypatch) -> str:
             triton_swmm_cfg=out_cfg,
         ),
         _n_hydrograph_sources=lambda: 1,
+        # An unseeded scenario writes no initial water-surface raster.
+        _write_initial_water_surface=lambda: None,
         sim_id_str="evt0",
         log=SimpleNamespace(triton_swmm_cfg_created=_Field()),
     )

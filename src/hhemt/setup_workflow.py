@@ -498,6 +498,9 @@ def main() -> int:
             skip_log_update=False,
             is_main_orchestrator=False,
         )
+        # Link the analysis back to its system, as every CLI entry does: process_system_level_inputs binds the
+        # surface record copy (DR-11) to the linked analysis, and an unlinked system would never bind it here.
+        system._analysis = analysis
 
         # Fail-loud guard (Phase-4 4c): a GPU run whose target partition resolves no
         # gpu_compilation_backend would silently skip the GPU build (gpu_suffix="",

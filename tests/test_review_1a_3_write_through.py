@@ -22,7 +22,7 @@ from tests.test_write_through_consolidation import (
     _zarr_documents,
 )
 
-_GRID_GROUP = "tritonswmm/triton/timeseries"
+_GRID_GROUP = "tritonswmm/surface/timeseries"
 
 
 def _source(analysis, event):
@@ -58,7 +58,9 @@ def test_a_gridded_variable_outside_the_configured_set_fails_its_event_and_write
     assert path.exists()
     record = analysis.process._write_through_allocation()
     assert analysis.process._done_records(record)["event_index.1"] is None
-    assert "additional_depth" not in list(zarr.open_group(str(_store(analysis)), mode="r", path=_GRID_GROUP).array_keys())
+    assert "additional_depth" not in list(
+        zarr.open_group(str(_store(analysis)), mode="r", path=_GRID_GROUP).array_keys()
+    )
     for event in (0, 2):
         assert analysis.process.write_event_series(event) is True
     with pytest.raises(ProcessingError) as refused:
@@ -160,9 +162,7 @@ def test_an_event_job_refuses_a_store_that_carries_its_consolidated_index(golden
     assert _source(analysis, 0).exists()
 
 
-def test_clearing_on_the_serial_step_keeps_every_events_slice_and_equals_the_two_pass_store(
-    golden_extractor, tmp_path
-):
+def test_clearing_on_the_serial_step_keeps_every_events_slice_and_equals_the_two_pass_store(golden_extractor, tmp_path):
     """DR-9/DR-12 with the clearing switch on: each event job clears its own scenario after its done record, the
     serial step then finds every record final, and the series groups equal the clearing-off two-pass store's.
     """
