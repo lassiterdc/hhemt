@@ -46,8 +46,8 @@ def test_admission_is_an_unsharded_required_producer_on_prs_and_develop_pushes()
     assert "always()" in fan_in["if"]
 
 
-def test_admission_has_history_and_uses_the_pr_base_or_push_parent_without_selection_filters():
-    """NEW CAPABILITY: no --base, a PR head, a shallow clone or a tier filter breaks DR-5."""
+def test_admission_has_history_and_uses_the_pr_base_or_subject_parent_without_selection_filters():
+    """Use the PR base or checked-out subject's parent, with full history and no tier filter."""
     job = _workflow()["jobs"]["admission"]
     checkout = next(step for step in job["steps"] if step.get("uses", "").startswith("actions/checkout@"))
     assert checkout["with"]["fetch-depth"] == 0
@@ -62,7 +62,9 @@ def test_admission_has_history_and_uses_the_pr_base_or_push_parent_without_selec
         "--base",
         "$ADMISSION_BASE",
     ]
-    assert step["env"]["ADMISSION_BASE"] == ("${{ github.event.pull_request.base.sha || format('{0}^', github.sha) }}")
+    assert step["env"]["ADMISSION_BASE"] == (
+        "${{ github.event.pull_request.base.sha || format('{0}^', inputs.ref || github.sha) }}"
+    )
     assert not step.get("continue-on-error", False)
     assert step.get("if") is None
 

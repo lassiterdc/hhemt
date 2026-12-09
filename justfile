@@ -80,6 +80,18 @@ test-no-compile-no-subprocess *ARGS:
     @echo "No-compile, no-subprocess tier, with arg: {{ARGS}}"
     PYTHONPATH="${PWD}/src/hhemt/suite" HHEMT_SUITE_LOGREPORT_OUT="${PWD}/suite_ledger_no_compile_no_subprocess.jsonl" env -u VIRTUAL_ENV conda run --no-capture-output -n hhemt uv run --active --extra test --extra docs pytest -p _runner -n "$(nproc)" --dist loadgroup -m "not compile_tier and not requires_snakemake_subprocess" {{ARGS}}
 
+# F -- the whole-suite command for a machine that can build the solver. ONE non-interactive command: it checks free
+# disk against the footprint of every hhemt checkout on the machine, then runs every collected test outside the
+# cluster list and the credentialed set. Disk check passes: the session alone is declared a permitted build venue and
+# the solver is compiled into this checkout by the compile fixtures. Disk check fails: the refusal stays, every
+# `compile_tier` item is deselected and recorded as selected by H or solver-remainder, never as passed. F gates
+# nothing and claims no clearance for any node; it writes a per-test record. This recipe sets no venue itself:
+# scripts/full_suite.py hands the declaration to the pytest child it starts. `--free-bytes N` supplies the
+# free-byte reading in place of the measured one; the record path is `--record FILE`.
+test-full *ARGS:
+    @echo "Full suite (F) with arg: {{ARGS}}"
+    PYTHONPATH="${PWD}/src" env -u VIRTUAL_ENV conda run --no-capture-output -n hhemt uv run --active --extra test --extra docs python scripts/full_suite.py {{ARGS}}
+
 # Run all the tests, but on failure, drop into the debugger
 pdb *ARGS:
     @echo "Running with arg: {{ARGS}}"

@@ -5,15 +5,8 @@
 # test_synth_08_sensitivity_reprocess / test_synth_eda_facade) actually RUN instead
 # of skipping. The run: block below is an explicit allowlist — not a marker or glob.
 #
-# COVERAGE DEBT (measured 2026-07-21): the compile-tier fixture
-# `tritonswmm_cpu_compiled` gates 94 test functions across ~20 modules; this
-# allowlist covers 59 of them after the 07/08 addition. The remaining ~35 run in
-# NO CI job — they skip in test.yml (pip runner, no cmake/mpic++) and are not named
-# here. That is why commit fd3c7c1 landed on develop with two stale assertions and
-# all five workflows green. Widen this list in LOCALLY-VERIFIED batches: a module
-# added blind can red-line `compile-synth-render-gate`, which is a REQUIRED status
-# check on main, and block a release. Do NOT convert this to a glob — the
-# test_synth_01 node-scoping below is load-bearing (see the next paragraph).
+# Keep the explicit hosted allowlist; do not convert it to a marker or glob.
+# The test_synth_01 node scope below is load-bearing.
 # test_synth_01 is node-scoped to the hydrology-continuity guard on purpose: the
 # module's full single-sim pipeline (test_run_sim/test_process_sim/...) needs
 # TRITON-only, which the tritonswmm_cpu_compiled fixture does not build (it builds
@@ -41,6 +34,9 @@ on:
     branches: [ "develop" ]
   workflow_dispatch:
     inputs:
+      ref:
+        description: Subject commit to run for tier seeding
+        type: string
       force_full_run:
         description: >-
           Run the whole gate even when a pass record exists for this tree. The record is
@@ -51,10 +47,11 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
-  group: compile-tests-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ inputs.ref && format('tier-seed-H-{0}', inputs.ref) || format('compile-tests-{0}', github.ref) }}
+  cancel-in-progress: ${{ !inputs.ref }}
 
 jobs:
   compile-synth-render-gate:
@@ -81,6 +78,9 @@ jobs:
         shell: bash -el {0}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          fetch-depth: 0
 
       - name: Compute the pass-record key
         # Exits 2 (failing the job) on a git error or an empty listing; a constant key would
@@ -213,6 +213,14 @@ jobs:
           # guard armed by default in the repo-root conftest.
           HHEMT_COMPILE_VENUE: "toolchain"
           HHEMT_REQUIRE_COMPILE_TIER: "1"
+          PYTEST_ADMISSION_TIER: H
+          PYTEST_ADMISSION_HOST: ubuntu-latest
+          PYTEST_ADMISSION_EXECUTION_MODE: serial
+          PYTEST_ADMISSION_SOLVER_PRESENT: 'true'
+          PYTEST_ADMISSION_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+          PYTEST_ADMISSION_WORKFLOW: .github/workflows/compile-tests.yml
+          PYTEST_ADMISSION_JOB: compile-synth-render-gate
+          PYTEST_ADMISSION_RECORD_DIR: ${{ runner.temp }}/tier-records
           TRITON_SWMM_REQUIRE_BUNDLE_FIXTURE: "1"
           # NOTE (ADR-18): HHEMT_ENABLE_PROVENANCE_AUDIT is deliberately NOT set here.
           # The renderer-IO provenance audit is opt-IN / default-OFF because its
@@ -259,14 +267,41 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      - name: Upload the H per-test record
+        if: ${{ !cancelled() && steps.pass_record.outputs.cache-hit != 'true' }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: tier-record-H-ubuntu-latest-serial-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tier-records/tier-record-*.json
+          if-no-files-found: ${{ job.status == 'success' && 'error' || 'ignore' }}
+
+      - name: Enforce the H tier timing ceiling
+        if: steps.pass_record.outputs.cache-hit != 'true'
+        shell: bash -el -o pipefail {0}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CEILING_BASE: ${{ format('{0}^', inputs.ref || github.sha) }}
+        run: |
+          status=0
+          pytest-admission ratchet \
+            --tier H --host ubuntu-latest --execution-mode serial --solver-present \
+            --base "$CEILING_BASE" --records "$RUNNER_TEMP/tier-records" \
+            --github-repo "$GITHUB_REPOSITORY" --github-workflow compile-tests.yml \
+            | tee -a "$GITHUB_STEP_SUMMARY" || status=$?
+          if [ "$status" -ne 3 ]; then
+            exit "$status"
+          fi
+
       - name: Write the pass record
         # Reached only when every step above succeeded; HHEMT_REQUIRE_COMPILE_TIER=1 turns a
         # compile-tier skip into a failure, so a record means the allowlisted tests ran and passed.
         if: success() && steps.pass_record.outputs.cache-hit != 'true'
+        env:
+          INPUT_REF: ${{ inputs.ref }}
         run: |
           mkdir -p .compile-gate-pass
           {
-            echo "commit=${GITHUB_SHA}"
+            echo "commit=${INPUT_REF:-$GITHUB_SHA}"
             echo "run_id=${GITHUB_RUN_ID}"
             echo "run_attempt=${GITHUB_RUN_ATTEMPT}"
             echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)"

@@ -57,6 +57,9 @@ jobs:
             output.write('ref=' + commit + '\n')
         PY
   rerun:
+    permissions:
+      contents: read
+      actions: read
     needs: prepare
     strategy:
       fail-fast: false

@@ -13,6 +13,12 @@ on:
     branches: [ "develop" ]
   pull_request:
     branches: [ "develop" ]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Subject commit to run for tier seeding
+        required: true
+        type: string
   workflow_call:
     inputs:
       ref:
@@ -33,6 +39,13 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: >-
+    ${{ github.event_name == 'workflow_dispatch' && !inputs.run_label
+        && format('tier-seed-D-{0}', inputs.ref)
+        || format('test-{0}-{1}', github.run_id, inputs.run_label) }}
+  cancel-in-progress: false
 
 jobs:
   shard:
@@ -81,6 +94,14 @@ jobs:
       env:
         SHARD: ${{ matrix.shard }}
         SHARD_COUNT: ${{ matrix.shard-count }}
+        PYTEST_ADMISSION_TIER: D
+        PYTEST_ADMISSION_HOST: ${{ matrix.os }}
+        PYTEST_ADMISSION_EXECUTION_MODE: xdist-8x-auto
+        PYTEST_ADMISSION_RUN_ID: ${{ inputs.run_label }}${{ github.run_id }}-${{ github.run_attempt }}
+        PYTEST_ADMISSION_PART: ${{ matrix.shard }}/${{ matrix.shard-count }}
+        PYTEST_ADMISSION_WORKFLOW: .github/workflows/test.yml
+        PYTEST_ADMISSION_JOB: shard
+        PYTEST_ADMISSION_RECORD_DIR: ${{ runner.temp }}/tier-records
       run: |
         # Gate A's population, the fast tier (the justfile's `test-fast` and `just qa` select the same tests),
         # spread over every core of this runner. `--dist loadgroup` keeps each `xdist_group` on one worker, which
@@ -115,6 +136,13 @@ jobs:
         name: ${{ inputs.run_label }}ci-shard-${{ matrix.shard }}-of-${{ matrix.shard-count }}
         path: ci-shard/
         if-no-files-found: error
+    - name: Upload this shard's tier record
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@v5
+      with:
+        name: tier-record-D-ubuntu-latest-xdist-8x-auto-${{ inputs.run_label }}${{ github.run_id }}-${{ github.run_attempt }}-part-${{ matrix.shard }}
+        path: ${{ runner.temp }}/tier-records/tier-record-*.json
+        if-no-files-found: ${{ job.status == 'success' && 'error' || 'ignore' }}
 
   # The listed nodes of the `gating` group, each in its own pytest process. tests/isolated_nodes.toml is the only
   # place a listed node id is written: this job names the group and scripts/ci/run_isolated_nodes.py starts one
@@ -145,6 +173,14 @@ jobs:
     - name: Record isolated effective inputs
       run: uv run --no-sync python scripts/ci/record_effective_inputs.py --harness . --subject . --output isolated-nodes-junit/effective
     - name: Run the gating isolated nodes, one pytest process per item
+      env:
+        PYTEST_ADMISSION_TIER: D
+        PYTEST_ADMISSION_HOST: ubuntu-latest
+        PYTEST_ADMISSION_EXECUTION_MODE: isolated-serial
+        PYTEST_ADMISSION_SOLVER_PRESENT: 'true'
+        PYTEST_ADMISSION_WORKFLOW: .github/workflows/test.yml
+        PYTEST_ADMISSION_JOB: isolated-nodes
+        PYTEST_ADMISSION_RECORD_DIR: ${{ runner.temp }}/tier-records
       run: |
         uv run --no-sync python scripts/ci/run_isolated_nodes.py -- tests --isolated-nodes only --isolated-group gating
     - uses: actions/upload-artifact@v5
@@ -153,6 +189,13 @@ jobs:
         name: ${{ inputs.run_label }}isolated-nodes
         path: isolated-nodes-junit/
         if-no-files-found: error
+    - name: Upload the isolated per-test records
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@v5
+      with:
+        name: tier-record-D-ubuntu-latest-isolated-serial-${{ inputs.run_label }}${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/tier-records/tier-record-*.json
+        if-no-files-found: ${{ job.status == 'success' && 'error' || 'ignore' }}
 
   # Admission collects the full population, independently of the execution shards.
   # Full history makes the PR base (or develop push's parent) available for changed-test checks.
@@ -177,7 +220,7 @@ jobs:
       run: uv sync --locked --extra test --extra docs
     - name: Check admission over the full test population
       env:
-        ADMISSION_BASE: ${{ github.event.pull_request.base.sha || format('{0}^', github.sha) }}
+        ADMISSION_BASE: ${{ github.event.pull_request.base.sha || format('{0}^', inputs.ref || github.sha) }}
       run: uv run --no-sync pytest-admission check --base "$ADMISSION_BASE"
 
   # THE REQUIRED CHECK. The job's display name below is the required status context, so it is spelled out
@@ -189,6 +232,9 @@ jobs:
     # required job as passing.
     if: ${{ always() && !inputs.nodes }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
 
     steps:
     - uses: actions/checkout@v4
@@ -339,6 +385,28 @@ jobs:
             exit 1
           fi
         done
+    - name: Download this run's D tier records
+      uses: actions/download-artifact@v6
+      with:
+        pattern: tier-record-D-ubuntu-latest-xdist-8x-auto-${{ inputs.run_label }}${{ github.run_id }}-${{ github.run_attempt }}-part-*
+        path: ${{ runner.temp }}/tier-records
+    - name: Enforce the D tier timing ceiling
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        CEILING_BASE: ${{ github.event.pull_request.base.sha || format('{0}^', inputs.ref || github.sha) }}
+      run: |
+        # Completed shards make this run eligible before the fan-in itself finishes.
+        # The ratchet joins all eight records and compares attributed time, not wall time.
+        status=0
+        uv run --no-sync pytest-admission ratchet \
+          --tier D --host ubuntu-latest --execution-mode xdist-8x-auto \
+          --base "$CEILING_BASE" --records "$RUNNER_TEMP/tier-records" \
+          --github-repo "$GITHUB_REPOSITORY" --github-workflow test.yml \
+          | tee -a "$GITHUB_STEP_SUMMARY" || status=$?
+        if [ "$status" -ne 3 ]; then
+          exit "$status"
+        fi
 
   diagnostic:
     if: ${{ inputs.nodes != '' }}

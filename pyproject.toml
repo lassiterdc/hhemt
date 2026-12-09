@@ -112,7 +112,9 @@ test = [
     "ruff==0.15.17",
     "ty==0.0.49",
     "pytest>=9,<9.2",  # pytest 9.2.0 stops reading the node id pytest-xdist 3.8.0 writes, so --dist loadgroup silently stops grouping
-    "pytest-admission==0.3.0",
+    "pytest-admission==0.5.0",
+    # The kill-matrix mutant list (DR-13): mutmut generates the mutants pytest-admission's runner measures.
+    "mutmut==3.8.1",
     "pytest-xdist>=3.0",
     "coverage",
     # tests/test_precommit_config_hooks_comment_review.py runs `python -m pre_commit validate-config`, which raises ModuleNotFoundError without it
@@ -220,7 +222,7 @@ package = true
 # time, run `uv lock`, and review the diff of uv.lock like any dependency change.
 exclude-newer = "2026-11-16T17:00:00Z"
 # Admit the configured plugin release; all other packages retain the cutoff above.
-exclude-newer-package = { pytest-admission = "2026-12-02T04:21:14Z" }
+exclude-newer-package = { pytest-admission = "2026-12-04T05:30:00Z" }
 
 [tool.ty.environment]
   # Two tiers, per ### D144. UNSET -> .venv, the REPORTING stack (numpy 2.x / pandas 3.x),
@@ -330,6 +332,12 @@ launch_executables = [
 ]
 launch_modules = ["snakemake"]
 
+[tool.pytest-admission.ceilings]
+path = "tests/tier_ceilings.json"
+
+[tool.pytest-admission.tier_records]
+directory = "~/.local/state/hhemt/tier-records"
+
 [tool.pytest-admission.relax]
 env = "HHEMT_COMPILE_VENUE"
 values = ["toolchain"]
@@ -348,6 +356,14 @@ sources = [{ workflow = ".github/workflows/compile-tests.yml", job = "compile-sy
 [[tool.pytest-admission.jobs]]
 name = "nonrequired"
 sources = [{ workflow = ".github/workflows/memory-budget.yml", job = "memory-budget" }]
+
+[[tool.pytest-admission.jobs]]
+name = "solver-remainder"
+sources = [{ workflow = ".github/workflows/solver-remainder.yml", job = "solver-remainder" }]
+
+[[tool.pytest-admission.jobs]]
+name = "credentialed"
+sources = [{ workflow = ".github/workflows/credentialed.yml", job = "credentialed" }]
 
 [[tool.pytest-admission.simulation_lists]]
 path = "tests/simulation_list.txt"

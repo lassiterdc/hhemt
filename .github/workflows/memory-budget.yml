@@ -32,6 +32,13 @@ jobs:
     - name: Install project with test and docs extras from lock
       run: uv sync --locked --extra test --extra docs
     - name: Run the nonrequired isolated nodes, one pytest process per item
+      env:
+        PYTEST_ADMISSION_TIER: nonrequired
+        PYTEST_ADMISSION_HOST: ubuntu-latest
+        PYTEST_ADMISSION_EXECUTION_MODE: isolated-serial
+        PYTEST_ADMISSION_WORKFLOW: .github/workflows/memory-budget.yml
+        PYTEST_ADMISSION_JOB: memory-budget
+        PYTEST_ADMISSION_RECORD_DIR: ${{ runner.temp }}/tier-records
       run: |
         # One pytest process per listed item: tests/isolated_nodes.toml holds the ids, so this job names no node.
         # The marker expression is the fast tier's, so the selection is the one the shard run excludes, node for node.
@@ -39,3 +46,10 @@ jobs:
           tests \
           -m "not slow and not compile_tier and not requires_snakemake_subprocess" \
           --isolated-nodes only --isolated-group nonrequired
+    - name: Upload the nonrequired per-test records
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@v5
+      with:
+        name: tier-record-nonrequired-ubuntu-latest-isolated-serial-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/tier-records/tier-record-*.json
+        if-no-files-found: ${{ job.status == 'success' && 'error' || 'ignore' }}

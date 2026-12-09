@@ -71,13 +71,28 @@ def test_constraints_exception_is_only_reachable_with_diagnostic_inputs():
     """NEW CAPABILITY: constraints must never replace a push or PR gate install."""
     workflow = _workflow("test.yml")
     triggers = workflow.get("on", workflow.get(True))
-    assert set(triggers) == {"push", "pull_request", "workflow_call"}
+    assert {"push", "pull_request"} <= triggers.keys()
+    dispatch_inputs = triggers["workflow_dispatch"]["inputs"]
+    assert dispatch_inputs["ref"]["required"] is True
+    assert {"nodes", "constraints"}.isdisjoint(dispatch_inputs)
     for name in ("nodes", "constraints"):
         assert triggers["workflow_call"]["inputs"][name]["default"] == ""
     diagnostic = workflow["jobs"]["diagnostic"]
     assert diagnostic["if"] == "${{ inputs.nodes != '' }}"
     assert diagnostic["defaults"]["run"]["working-directory"] == "subject"
     assert diagnostic["env"]["CONSTRAINTS"] == "${{ inputs.constraints }}"
+
+
+def test_d_timing_gate_has_actions_read_on_direct_and_reusable_runs():
+    caller = _workflow("determinism-rerun.yml")
+    contents_only = {"contents": "read"}
+    timing_permissions = {"contents": "read", "actions": "read"}
+
+    assert caller["permissions"] == contents_only
+    assert caller["jobs"]["rerun"]["permissions"] == timing_permissions
+    for sibling in ("prepare", "compare"):
+        assert caller["jobs"][sibling].get("permissions", caller["permissions"]) == contents_only
+    assert _workflow("test.yml")["jobs"]["build"]["permissions"] == timing_permissions
 
 
 def test_d_uses_the_synced_environment_for_tests_and_launchers():

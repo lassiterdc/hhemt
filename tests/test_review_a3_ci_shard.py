@@ -236,10 +236,25 @@ def test_recorded_ids_are_uploaded_downloaded_and_read_under_one_name_and_layout
     shard = _shard_job()
     shard_run = _step_with(shard, "--ci-shard-record", "run")["run"]
     recorded = re.search(r"--ci-shard-record\s+(\S+)", shard_run).group(1)
-    upload = _step_with(shard, "upload-artifact", "uses")
-    download = _step_with(fan_in, "download-artifact", "uses")
-    assert recorded.startswith(upload["with"]["path"].rstrip("/") + "/"), (recorded, upload["with"]["path"])
     script_run = _step_with(fan_in, "PYEOF", "run")["run"]
+    uploads = [
+        step
+        for step in shard["steps"]
+        if step.get("uses", "").startswith("actions/upload-artifact@")
+        and (path := step.get("with", {}).get("path"))
+        and recorded.startswith(path.rstrip("/") + "/")
+    ]
+    assert len(uploads) == 1, f"expected one upload containing {recorded}, got {uploads}"
+    (upload,) = uploads
+    downloads = [
+        step
+        for step in fan_in["steps"]
+        if step.get("uses", "").startswith("actions/download-artifact@")
+        and (path := step.get("with", {}).get("path"))
+        and (f'"{path}"' in script_run or f"'{path}'" in script_run)
+    ]
+    assert len(downloads) == 1, f"expected one download read by the partition script, got {downloads}"
+    (download,) = downloads
     assert Path(recorded).name in script_run, f"the partition script never reads {Path(recorded).name}"
     matrix = shard["strategy"]["matrix"]
     rendered = re.sub(
@@ -250,7 +265,6 @@ def test_recorded_ids_are_uploaded_downloaded_and_read_under_one_name_and_layout
     pattern = download["with"]["pattern"].replace("${{ inputs.run_label }}", "")
     assert fnmatch.fnmatch(rendered, pattern), (rendered, pattern)
     assert re.fullmatch(r"ci-shard-\d+-of-\d+", rendered), rendered
-    assert download["with"]["path"] in script_run, f"the partition script never reads {download['with']['path']}"
 
 
 # ---------------------------------------------------------------------------------------------------------------

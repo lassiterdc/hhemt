@@ -1,0 +1,456 @@
+name: Measure hosted solver population
+
+on:
+  workflow_dispatch:
+    inputs:
+      rivanna_record:
+        description: 'JSON with commit, passed seconds_by_node (setup + body), and optional outcomes_by_node for other outcomes'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  shard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard-count: [8]
+    defaults:
+      run:
+        shell: bash -el {0}
+    env:
+      OMPI_MCA_pml: ob1
+      OMPI_MCA_btl: self,sm
+      HHEMT_COMPILE_VENUE: toolchain
+      HHEMT_REQUIRE_COMPILE_TIER: '1'
+      TRITON_SWMM_REQUIRE_BUNDLE_FIXTURE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify the bound catalogue
+        run: echo 'e2c8576fb424befaca18fa39d0597b030b315bd256f84b2a9243f6991a0d90ac  tests/cluster_only_nodes.toml' | sha256sum -c
+      - uses: conda-incubator/setup-miniconda@v3
+        with:
+          activate-environment: hhemt
+          environment-file: environment-toolchain.yaml
+          auto-activate-base: false
+          conda-remove-defaults: 'true'
+      - uses: astral-sh/setup-uv@v6
+      - name: Install locked Python graph
+        run: |
+          export UV_PROJECT_ENVIRONMENT="$CONDA_PREFIX"
+          uv sync --locked --extra test --extra docs
+      - name: Compile the solver independently on this shard
+        run: |
+          mkdir -p solver-measure
+          start=$(date +%s)
+          status=0
+          python -c 'from tests.conftest import tritonswmm_cpu_compiled; tritonswmm_cpu_compiled.__wrapped__()' || status=$?
+          echo "$(( $(date +%s) - start ))" > solver-measure/compile_seconds.txt
+          exit "$status"
+      - name: Run literal measurement population on this shard
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARD_COUNT: ${{ matrix.shard-count }}
+          PYTEST_ADMISSION_TIER: hosted-solver-measure
+          PYTEST_ADMISSION_HOST: ubuntu-latest
+          PYTEST_ADMISSION_EXECUTION_MODE: serial-8-shards
+          PYTEST_ADMISSION_SOLVER_PRESENT: 'true'
+          PYTEST_ADMISSION_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+          PYTEST_ADMISSION_PART: ${{ matrix.shard }}/${{ matrix.shard-count }}
+          PYTEST_ADMISSION_RECORD_DIR: ${{ github.workspace }}/solver-measure
+        run: |
+          mkdir -p solver-measure
+          start=$(date +%s)
+          status=0
+          pytest -p no:xdist --ci-shard "${SHARD}/${SHARD_COUNT}" --ci-shard-record solver-measure/nodeids.txt \
+            tests/test_bundle.py::test_reprex_bundle_carries_runnable_set \
+            tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_dry_run \
+            tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_force_deletes \
+            tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_force_required \
+            tests/test_cleanup_orphans_on_run.py::test_find_orphan_datatree_groups \
+            tests/test_cleanup_orphans_on_run.py::test_find_orphan_input_fingerprints \
+            tests/test_cleanup_orphans_on_run.py::test_find_orphan_status_flags \
+            tests/test_cleanup_orphans_on_run.py::test_run_aborts_when_orphans_and_flag_false \
+            tests/test_cleanup_orphans_on_run.py::test_run_cleans_when_flag_true \
+            tests/test_cleanup_orphans_on_run.py::test_run_dry_run_preserves_all_orphans \
+            tests/test_doi_roundtrip_e2e.py::test_leg1_self_contained_roundtrip_runs \
+            tests/test_doi_roundtrip_e2e.py::test_leg2_exclude_config_roundtrip_fetches_by_reference \
+            tests/test_eda_cross_sim_identity.py::test_identity_group_partition_persisted \
+            tests/test_eda_cross_sim_identity.py::test_sensitivity_master_across_family_characterizes \
+            tests/test_eda_cross_sim_identity.py::test_sensitivity_master_identical_passes \
+            tests/test_eda_cross_sim_identity.py::test_validate_analysis_graceful_absent \
+            tests/test_eda_cross_sim_identity.py::test_verdict_surfaces_in_validate_analysis \
+            tests/test_experiments_from_doi.py::test_from_doi_happy_path_is_runnable_and_self_contained \
+            tests/test_experiments_from_doi.py::test_from_doi_missing_input_fails_closed \
+            tests/test_experiments_from_doi.py::test_from_doi_no_main_entity_fails_closed \
+            tests/test_log_concurrency.py::test_rollups_compute_on_read_and_are_not_persisted \
+            tests/test_model_selection_end_to_end_rivanna.py::test_model_selection_procedure_end_to_end \
+            tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_cfg_output_folders \
+            tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_logs_directory \
+            tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_paths_created \
+            tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_toggles \
+            tests/test_multi_model_integration.py::TestSWMMOnlyIntegration::test_swmm_only_paths_created \
+            tests/test_multi_model_integration.py::TestSWMMOnlyIntegration::test_swmm_only_toggles \
+            tests/test_multi_model_integration.py::TestTRITONOnlyIntegration::test_triton_only_cfg_generation \
+            tests/test_multi_model_integration.py::TestTRITONOnlyIntegration::test_triton_only_paths_created \
+            'tests/test_publish_deposit_paths.py::test_a_synth_tier_emit_names_declared_sources_relative_and_its_configs_leak_nothing[rendered_synth_multi_sim]' \
+            'tests/test_publish_deposit_paths.py::test_a_synth_tier_emit_names_declared_sources_relative_and_its_configs_leak_nothing[rendered_synth_sensitivity]' \
+            'tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[coupling]' \
+            'tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[outfalls]' \
+            'tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[role-text]' \
+            'tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[surface]' \
+            tests/test_synth_00_compile_models.py::test_compile_swmm \
+            tests/test_synth_00_compile_models.py::test_compile_triton_only \
+            tests/test_synth_00_compile_models.py::test_compile_tritonswmm \
+            tests/test_synth_00_compile_models.py::test_process_system_level_inputs_writes_the_triton_dem \
+            tests/test_synth_00_compile_models.py::test_process_system_level_inputs_writes_the_triton_mannings \
+            tests/test_synth_00_compile_models.py::test_provision_the_open_water_outfall_solver_tier \
+            tests/test_synth_01_singlesim.py::test_hydrology_variant_local_runoff_invariant \
+            tests/test_synth_01_singlesim.py::test_load_system_and_analysis \
+            tests/test_synth_01_singlesim.py::test_observation_series_consolidate_into_the_one_analysis_store \
+            tests/test_synth_01_singlesim.py::test_prepare_all_scenarios \
+            tests/test_synth_01_singlesim.py::test_process_sim \
+            tests/test_synth_01_singlesim.py::test_run_sim \
+            tests/test_synth_01_singlesim.py::test_swmm_cross_model_consistency \
+            tests/test_synth_02_multisim.py::test_concurrently_process_scenario_timeseries \
+            tests/test_synth_02_multisim.py::test_isolated_fixture_does_not_perturb_session_tree \
+            tests/test_synth_02_multisim.py::test_run_multisim_concurrently \
+            tests/test_synth_04_multisim_with_snakemake.py::test_cleanup_stale_metadata_auto_applies_after_rule_rename \
+            tests/test_synth_04_multisim_with_snakemake.py::test_cleanup_stale_metadata_disabled_skips_invocation \
+            tests/test_synth_04_multisim_with_snakemake.py::test_completed_default_run_leaves_no_scenario_directory_and_replans_nothing \
+            tests/test_synth_04_multisim_with_snakemake.py::test_emit_plot_with_sources_html_branch \
+            tests/test_synth_04_multisim_with_snakemake.py::test_errors_and_warnings_declares_exactly_validation_report \
+            tests/test_synth_04_multisim_with_snakemake.py::test_export_scenario_status_is_read_only_against_a_removed_analysis \
+            tests/test_synth_04_multisim_with_snakemake.py::test_generated_snakefile_plans_no_rule_for_a_removed_event \
+            tests/test_synth_04_multisim_with_snakemake.py::test_no_html_content_in_svg_file_references \
+            tests/test_synth_04_multisim_with_snakemake.py::test_plot_sources_attribution \
+            tests/test_synth_04_multisim_with_snakemake.py::test_render_report_idempotent \
+            tests/test_synth_04_multisim_with_snakemake.py::test_render_report_includes_disk_utilization_card \
+            'tests/test_synth_04_multisim_with_snakemake.py::test_render_survives_missing_backing_file[disk_utilization-_status/_du.json]' \
+            'tests/test_synth_04_multisim_with_snakemake.py::test_render_survives_missing_backing_file[errors_and_warnings-validation_report.json]' \
+            'tests/test_synth_04_multisim_with_snakemake.py::test_render_survives_missing_backing_file[per_analysis_summary-scenario_status.csv]' \
+            'tests/test_synth_04_multisim_with_snakemake.py::test_render_survives_missing_backing_file[scenario_status_appendix-scenario_status.csv]' \
+            tests/test_synth_04_multisim_with_snakemake.py::test_renderer_provenance_audit_passes_for_all_multisim_renderers \
+            tests/test_synth_04_multisim_with_snakemake.py::test_reprocess_render_report_rule_carries_reprocess_flag \
+            tests/test_synth_04_multisim_with_snakemake.py::test_run_and_render_report \
+            tests/test_synth_04_multisim_with_snakemake.py::test_scenario_status_csv_disk_utilization_column \
+            tests/test_synth_04_multisim_with_snakemake.py::test_slurm_config_reads_hpc_system_config \
+            tests/test_synth_04_multisim_with_snakemake.py::test_slurm_config_requires_hpc_system_config \
+            tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_local_workflow_generation_and_write \
+            'tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_multiple_configurations[config0-expected_flags0-forbidden_flags0]' \
+            'tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_multiple_configurations[config1-expected_flags1-forbidden_flags1]' \
+            tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_concurrency_and_process_monitoring \
+            tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_config_generation \
+            tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_dry_run \
+            tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_end_to_end \
+            tests/test_synth_04_multisim_with_snakemake.py::test_synth_render_report_interactive_html \
+            tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_analysis_dot_prefix_column_accepted_silently \
+            tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_attributes_varied_for_analysis_split \
+            tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_bare_name_analysis_config_column_is_refused_naming_the_prefixed_form \
+            tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_build_unique_system_targets_skips_purge_in_runner_subprocess \
+            tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_compute_sensitivity_set_still_emits_its_single_eda_rule \
+            'tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_dem_resolution_set_emits_one_eda_rule_per_registry_template[composed]' \
+            'tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_dem_resolution_set_emits_one_eda_rule_per_registry_template[registry]' \
+            tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_df_setup_with_system_overlays_carries_prefixed_system_columns \
+            tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_experiment_consolidation_tolerates_incomplete_analysis \
+            tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_fingerprint_payload_includes_system_overlay \
+            tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_gpu_hardware_override_column_raises_migration_error \
+            tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_master_snakefile_emits_per_target_setup_rules \
+            tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_no_html_content_in_svg_file_references \
+            tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_plot_sources_attribution \
+            tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_render_report_idempotent \
+            tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_renderer_provenance_audit_passes_for_all_sensitivity_renderers \
+            tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_reprocess_process_self_heals_deleted_summary \
+            tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_reprocess_render_report_over_partial_completion \
+            tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_reprocess_render_report_rule_carries_reprocess_flag \
+            tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_run_and_render_report \
+            'tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_snakemake_sensitivity_workflow_config_generation[config0-expected_flags0]' \
+            'tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_snakemake_sensitivity_workflow_config_generation[config1-expected_flags1]' \
+            tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_snakemake_sensitivity_workflow_dry_run \
+            tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_snakemake_sensitivity_workflow_execution \
+            tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_snakemake_sensitivity_workflow_generation_and_write \
+            tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_synth_render_report_interactive_zip \
+            tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_synth_sensitivity_report_inlined_passes_run_entry_validation \
+            tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_system_dot_prefix_column_recognized_and_synthesizes_yaml \
+            tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_system_overlay_mutual_exclusion_with_system_config_yaml \
+            tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_system_overlay_validator_re_fire_invalid_value \
+            tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_unknown_column_rejected_with_nearest_match_hint \
+            tests/test_synth_06_sensitivity_analysis_triton_and_swmm_only.py::test_sensitivity_analysis_swmm_only_execution \
+            tests/test_synth_07_reprocess.py::test_consolidate_to_datatree_rebuilds_when_log_incomplete \
+            tests/test_synth_07_reprocess.py::test_dry_run_submit_workflow_leaves_no_orchestrator_sentinel \
+            tests/test_synth_07_reprocess.py::test_reprocess_consolidate_default_preserves_zarr \
+            tests/test_synth_07_reprocess.py::test_reprocess_consolidate_regenerate_existing_rebuilds_zarr \
+            tests/test_synth_07_reprocess.py::test_reprocess_dry_run_no_destructive_mutation \
+            tests/test_synth_07_reprocess.py::test_reprocess_never_calls_input_even_with_stale_lock \
+            tests/test_synth_07_reprocess.py::test_reprocess_proceeds_with_submitted_workers_no_orchestrator \
+            tests/test_synth_07_reprocess.py::test_reprocess_refusal_does_not_destroy_the_report \
+            tests/test_synth_07_reprocess.py::test_reprocess_refuses_fast_with_live_orchestrator \
+            tests/test_synth_07_reprocess.py::test_reprocess_render_only \
+            tests/test_synth_07_reprocess_migration.py::test_reprocess_idempotent_when_current \
+            tests/test_synth_07_reprocess_migration.py::test_reprocess_refuses_when_layout_outdated \
+            tests/test_synth_07_validation_report.py::test_errors_and_warnings_renders_html_multi_sim_real \
+            tests/test_synth_07_validation_report.py::test_errors_and_warnings_renders_html_sensitivity_real \
+            tests/test_synth_07_validation_report.py::test_validation_report_multi_sim_failing_disk_mutations \
+            tests/test_synth_07_validation_report.py::test_validation_report_sensitivity_failing_disk_mutations \
+            'tests/test_synth_08_bundle_round_trip.py::test_bundle_baseline_wrapper_section_matches[rendered_synth_multi_sim]' \
+            'tests/test_synth_08_bundle_round_trip.py::test_bundle_baseline_wrapper_section_matches[rendered_synth_sensitivity]' \
+            'tests/test_synth_08_bundle_round_trip.py::test_bundle_round_trip[rendered_synth_multi_sim]' \
+            'tests/test_synth_08_bundle_round_trip.py::test_bundle_round_trip[rendered_synth_sensitivity]' \
+            tests/test_synth_08_sensitivity_reprocess.py::test_a_changed_tree_has_a_different_signature \
+            tests/test_synth_08_sensitivity_reprocess.py::test_explicit_local_execution_mode_is_not_overridden_by_run_method \
+            tests/test_synth_08_sensitivity_reprocess.py::test_failed_scoped_delete_raises_instead_of_consolidating_stale \
+            tests/test_synth_08_sensitivity_reprocess.py::test_reprocess_conditional_emit_over_partial_state \
+            tests/test_synth_08_sensitivity_reprocess.py::test_reprocess_rebuild_rewrites_summary \
+            tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_consolidate_default_preserves_zarr \
+            tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_consolidate_regenerate_existing_rebuilds_zarr \
+            tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_consolidate_subset_member_ids \
+            tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_dry_run_no_destructive_mutation \
+            tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_never_calls_input_even_with_stale_lock \
+            tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_proceeds_with_submitted_workers_no_orchestrator \
+            tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_refuses_fast_with_live_orchestrator \
+            tests/test_synth_08_sensitivity_reprocess.py::test_unlink_dprocess_flags_for_regenerate_clears_only_matching_flags \
+            tests/test_synth_09_from_doi_run_proof.py::test_from_doi_reconstituted_bundle_runs_locally \
+            tests/test_synth_09_reprex_roundtrip.py::test_analysis_reprex_bundle_degenerate_dispatch \
+            tests/test_synth_09_reprex_roundtrip.py::test_reprex_roundtrip_carries_and_resolves_every_sweep_sheet_path_cell \
+            tests/test_synth_09_reprex_roundtrip.py::test_reprex_roundtrip_native_problem_pairs_and_amendments \
+            tests/test_synth_09_reprex_roundtrip.py::test_reprex_sif_digest_match_and_mismatch \
+            tests/test_synth_analysis_test_end_to_end.py::test_synth_analysis_test_sensitivity \
+            'tests/test_synth_bundle_member_census.py::test_a_full_emitted_bundle_has_no_binary_member_outside_zarr_stores_and_declared_inputs[rendered_synth_multi_sim]' \
+            'tests/test_synth_bundle_member_census.py::test_a_full_emitted_bundle_has_no_binary_member_outside_zarr_stores_and_declared_inputs[rendered_synth_sensitivity]' \
+            'tests/test_synth_bundle_member_census.py::test_a_full_emitted_bundle_has_no_leaking_text_member[rendered_synth_multi_sim]' \
+            'tests/test_synth_bundle_member_census.py::test_a_full_emitted_bundle_has_no_leaking_text_member[rendered_synth_sensitivity]' \
+            'tests/test_synth_bundle_member_census.py::test_a_private_list_token_is_found_in_the_unsubstituted_bundle_and_not_in_the_emitted_one[rendered_synth_multi_sim]' \
+            'tests/test_synth_bundle_member_census.py::test_a_private_list_token_is_found_in_the_unsubstituted_bundle_and_not_in_the_emitted_one[rendered_synth_sensitivity]' \
+            'tests/test_synth_bundle_member_census.py::test_the_same_scan_finds_a_leak_when_substitution_is_switched_off[rendered_synth_multi_sim]' \
+            'tests/test_synth_bundle_member_census.py::test_the_same_scan_finds_a_leak_when_substitution_is_switched_off[rendered_synth_sensitivity]' \
+            'tests/test_synth_bundle_member_census_review.py::test_the_emitted_bundle_carries_as_text_the_members_the_replaced_deposit_test_scanned[rendered_synth_multi_sim]' \
+            'tests/test_synth_bundle_member_census_review.py::test_the_emitted_bundle_carries_as_text_the_members_the_replaced_deposit_test_scanned[rendered_synth_sensitivity]' \
+            'tests/test_synth_bundle_member_census_review.py::test_the_unsubstituted_bundle_trips_a_layer_b_check_and_not_only_a_pattern[rendered_synth_multi_sim]' \
+            'tests/test_synth_bundle_member_census_review.py::test_the_unsubstituted_bundle_trips_a_layer_b_check_and_not_only_a_pattern[rendered_synth_sensitivity]' \
+            tests/test_synth_config_diff_verification.py::test_synth_master_compliant_equals_positional \
+            tests/test_synth_coupling_diagnostics.py::test_a_different_swmm_report_step_leaves_the_rasters_and_the_side_file_byte_identical \
+            tests/test_synth_coupling_diagnostics.py::test_diag_is_nonzero_with_a_capture_on_zero_with_none_and_the_swmm_timers_nest \
+            tests/test_synth_coupling_diagnostics.py::test_every_requested_capture_is_written_ingested_and_non_empty \
+            tests/test_synth_coupling_diagnostics.py::test_ingested_variables_carry_the_units_and_flag_values_the_decoders_define \
+            tests/test_synth_coupling_diagnostics.py::test_the_balance_closes_and_its_edge_volumes_are_the_step_fluxes_times_the_step_length \
+            tests/test_synth_coupling_diagnostics.py::test_the_capture_toggles_leave_the_rasters_and_the_side_file_byte_identical \
+            tests/test_synth_coupling_diagnostics.py::test_the_coupling_interval_arm_steps_swmm_less_often_and_the_tree_says_so \
+            tests/test_synth_coupling_diagnostics.py::test_the_node_store_carries_the_per_node_account_with_the_totals_of_the_capture \
+            tests/test_synth_coupling_diagnostics.py::test_the_step_capture_agrees_with_the_side_file_the_per_node_account_and_the_per_step_files \
+            tests/test_synth_coupling_diagnostics.py::test_the_surface_captures_share_the_step_clock_and_the_interval_clock \
+            tests/test_synth_coupling_diagnostics.py::test_the_swmm_series_land_on_the_report_step_axis_while_triton_keeps_its_own \
+            tests/test_synth_coupling_diagnostics.py::test_the_tree_carries_every_capture_group_the_timers_and_the_root_stamp \
+            tests/test_synth_coupling_diagnostics.py::test_with_every_toggle_off_no_capture_file_store_or_group_exists \
+            tests/test_synth_coupling_flux.py::test_a_gridded_keep_list_prunes_the_triton_store_and_not_the_summary \
+            tests/test_synth_coupling_flux.py::test_clear_raw_all_keeps_the_side_file_until_the_node_store_is_written \
+            tests/test_synth_coupling_flux.py::test_flag_and_header_match_the_coupling_node_list \
+            tests/test_synth_coupling_flux.py::test_the_flag_is_written_with_the_flux_off_and_the_flux_variables_are_not \
+            tests/test_synth_coupling_flux.py::test_the_flux_integrates_to_the_lateral_inflow_volume \
+            tests/test_synth_coupling_flux.py::test_the_gridded_series_is_consolidated_into_the_datatree_and_the_scenario_store_is_cleared \
+            tests/test_synth_coupling_flux.py::test_the_hydrology_groups_land_in_the_datatree_and_the_per_scenario_hydrology_stores_are_cleared \
+            tests/test_synth_coupling_flux.py::test_with_consolidation_off_the_hydrology_capture_is_kept_and_no_hydrology_group_is_written \
+            tests/test_synth_du_sentinel_integrity.py::test_all_du_sentinels_walk_errors_zero \
+            tests/test_synth_du_sentinel_integrity.py::test_delete_dry_run_no_fallback_walk_warning \
+            tests/test_synth_eda_facade.py::test_analysis_eda_end_to_end \
+            tests/test_synth_eda_facade.py::test_bundle_eda_from_bundle \
+            tests/test_synth_eda_plotting.py::test_render_cross_sim_identity_emits_master_rooted_with_source \
+            tests/test_synth_eda_plotting.py::test_unknown_eda_plot_kind_raises \
+            tests/test_synth_eda_promotion.py::test_default_output_path_is_cwd_relative_not_analysis_dir \
+            tests/test_synth_eda_promotion.py::test_emit_populates_only_neutral_fields \
+            tests/test_synth_eda_promotion.py::test_static_config_roundtrips_with_eda_plot_id \
+            tests/test_synth_flag_writes.py::test_override_force_rerun_clears_processing_log_outputs \
+            tests/test_synth_flag_writes.py::test_override_force_rerun_does_not_clear_other_member_processing_log \
+            tests/test_synth_flag_writes.py::test_override_force_rerun_event_iloc_invalidates_only_named_events \
+            tests/test_synth_flag_writes.py::test_run_emits_flag_and_sidecar \
+            'tests/test_synth_flood_velocity_from_raw.py::test_stored_flood_velocity_equals_discharge_over_depth_from_the_raw_rasters[triton]' \
+            'tests/test_synth_flood_velocity_from_raw.py::test_stored_flood_velocity_equals_discharge_over_depth_from_the_raw_rasters[tritonswmm]' \
+            tests/test_synth_folded_inputs_review.py::test_the_docs_page_names_only_identifiers_the_merged_code_defines \
+            tests/test_synth_folded_inputs_review.py::test_the_folded_points_sit_on_interior_floodplain_cells_of_the_synthetic_dem \
+            tests/test_synth_folded_inputs_review.py::test_the_overlay_reaches_one_fixture_and_two_consumer_files \
+            tests/test_synth_folded_inputs_review.py::test_the_overlay_writes_only_triton_input_fields \
+            tests/test_synth_folded_inputs_review.py::test_the_run_stage_assertion_holds_when_the_file_is_entered_again_on_the_cached_tree \
+            tests/test_synth_footprint_apply.py::test_a_triton_run_reads_the_adapter_owned_treated_dem \
+            tests/test_synth_fungibility_same_named_figures.py::test_same_named_figures_are_fungible \
+            tests/test_synth_legend_toggle_audit.py::test_conduit_flow_legend_togglable \
+            tests/test_synth_legend_toggle_audit.py::test_peak_flood_depth_legend_togglable \
+            tests/test_synth_legend_toggle_audit.py::test_sensitivity_benchmarking_legend_togglable \
+            tests/test_synth_legend_toggle_audit.py::test_system_overview_legend_togglable \
+            tests/test_synth_manhole_table.py::test_a_coupling_node_without_a_row_refuses_at_run_entry_naming_the_toggle \
+            tests/test_synth_manhole_table.py::test_a_node_without_a_row_takes_the_constants_when_the_toggle_is_on \
+            tests/test_synth_manhole_table.py::test_a_table_of_the_constants_changes_no_raster_and_no_exchange_byte \
+            tests/test_synth_manhole_table.py::test_a_table_with_one_node_changed_runs_carries_both_values_and_changes_the_rasters \
+            tests/test_synth_open_water_outfall_review.py::test_a_driven_outfall_changes_the_rasters \
+            tests/test_synth_open_water_outfall_review.py::test_a_driven_outfall_closes_the_domain_balance_with_the_two_new_terms \
+            tests/test_synth_open_water_outfall_review.py::test_a_driven_outfall_writes_its_stage_capture_and_the_ingested_series \
+            tests/test_synth_open_water_outfall_review.py::test_a_wet_cell_sets_the_stage_to_the_cells_level_and_the_sewer_takes_backflow \
+            tests/test_synth_open_water_outfall_review.py::test_clear_raw_all_leaves_the_stage_capture_and_the_ingestion_read_it \
+            'tests/test_synth_open_water_outfall_review.py::test_crown_rim_runs_with_the_outlet_conduits_area_equivalent_diameter[crown]' \
+            'tests/test_synth_open_water_outfall_review.py::test_crown_rim_runs_with_the_outlet_conduits_area_equivalent_diameter[crown_rim]' \
+            tests/test_synth_open_water_outfall_review.py::test_crown_rim_under_the_dem_rim_route_exempts_the_listed_node_only \
+            tests/test_synth_open_water_outfall_review.py::test_the_node_store_series_integrate_to_the_capture_they_were_read_from \
+            tests/test_synth_open_water_outfall_review.py::test_with_no_list_the_work_branch_solver_writes_what_the_pinned_solver_wrote \
+            tests/test_synth_per_sim_model_arms.py::test_composite_page_renders_end_to_end \
+            tests/test_synth_prebuilt_model_entry.py::test_a_prebuilt_copy_of_a_prepared_runs_triton_inputs_reproduces_that_run \
+            tests/test_synth_prepare_hydrology_disabled.py::test_prepare_scenario_with_hydrology_disabled_does_not_raise \
+            tests/test_synth_reclaim_capture_and_arms.py::test_per_node_capture_is_bit_identical_to_the_written_hydrograph \
+            tests/test_synth_sensitivity_csv_row_rerun.py::test_orphan_cleanup_deletes_only_the_orphan \
+            tests/test_synth_sensitivity_csv_row_rerun.py::test_row_removal_preserves_surviving_fingerprints \
+            tests/test_synth_static_plots.py::test_static_plots_generates_conduit_flow_figure \
+            tests/test_synth_static_plots.py::test_static_plots_generates_publication_figure \
+            tests/test_synth_static_plots.py::test_static_plots_generates_sensitivity_benchmarking_figure \
+            tests/test_synth_static_plots.py::test_static_plots_generates_system_overview_figure \
+            tests/test_synth_swmm_output_inventory.py::test_both_families_carry_the_binary_output_series_on_the_axis_of_depth \
+            tests/test_synth_swmm_output_inventory.py::test_the_coupled_inflow_series_come_from_the_binary_output_not_the_report \
+            tests/test_unread_settings_rulings.py::test_benchmarking_plotly_render_reads_the_aggregation_at_the_scaling_series \
+            tests/test_unread_settings_rulings.py::test_benchmarking_static_render_reaches_the_label_and_both_encoding_reads \
+            tests/test_unread_settings_rulings.py::test_conduit_render_reaches_its_label_and_quantile_reads \
+            tests/test_unread_settings_rulings.py::test_depth_plotly_render_reaches_the_lower_clip \
+            tests/test_unread_settings_rulings.py::test_depth_render_independent_policy_drops_both_cross_event_ranges \
+            tests/test_unread_settings_rulings.py::test_depth_render_quantile_strategy_takes_the_quantile_across_events_when_shared \
+            tests/test_unread_settings_rulings.py::test_depth_render_reaches_its_clip_label_and_shared_range_reads \
+            tests/test_unread_settings_rulings.py::test_system_overview_render_reaches_its_label \
+            tests/test_workflow_rerun_triggers_empirical.py::test_rerun_triggers_multi_sim_add_remove || status=$?
+          echo "$(( $(date +%s) - start ))" > solver-measure/wall_seconds.txt
+          exit "$status"
+      - name: Upload shard records and times
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: solver-measure-${{ matrix.shard }}-of-${{ matrix.shard-count }}
+          path: solver-measure/
+          if-no-files-found: error
+  report:
+    needs: shard
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v6
+      - name: Install report dependencies from lock
+        run: uv sync --locked --extra test
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: solver-measure-*-of-*
+          path: measure-artifacts
+      - name: Check the partition and report timings and provisional outcomes
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          RIVANNA_RECORD: ${{ inputs.rivanna_record }}
+          SHARD_RESULT: ${{ needs.shard.result }}
+        run: |
+          uv run --no-sync python - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import collections, hashlib, json, math, os, shlex, subprocess, tomllib
+          from pathlib import Path
+          import yaml
+          root = Path('measure-artifacts')
+          workflow = yaml.safe_load(Path('.github/workflows/hosted-solver-measure.yml').read_text())
+          job = workflow['jobs']['shard']
+          step = next(s for s in job['steps'] if s.get('name', '').startswith('Run literal measurement'))
+          command = next(line for line in step['run'].replace('\\\n', ' ').splitlines() if line.startswith('pytest '))
+          expected = {arg for arg in shlex.split(command) if arg.startswith('tests/') and '::' in arg}
+          count = job['strategy']['matrix']['shard-count'][0]
+          seen = collections.Counter()
+          actual = {}
+          seconds = {}
+          failures = []
+          for k in range(1, count + 1):
+              part = root / f'solver-measure-{k}-of-{count}'
+              inventory = part / 'nodeids.txt'
+              collected = inventory.read_text().splitlines() if inventory.exists() else []
+              if not inventory.exists():
+                  failures.append(f'shard {k} missing nodeids.txt')
+              seen.update(collected)
+              timings = {}
+              for metric in ('compile_seconds', 'wall_seconds'):
+                  file = part / f'{metric}.txt'
+                  if file.exists():
+                      timings[metric] = int(file.read_text())
+                  else:
+                      failures.append(f'shard {k} missing {metric}')
+                  print(f'shard {k}: {metric}: {timings.get(metric, "not evaluated")}')
+              if len(timings) == 2:
+                  print(f'shard {k}: compile + test wall seconds: {sum(timings.values())}')
+              records = list(part.glob('tier-record-*.json'))
+              if len(records) != 1:
+                  failures.append(f'shard {k}: expected one timing record, found {len(records)}')
+              for record in records:
+                  data = json.loads(record.read_text())
+                  if data['commit'] != os.environ['GITHUB_SHA']:
+                      failures.append(f'shard {k}: record commit differs')
+                  if not data['complete'] or data['part'] != k or data['part_count'] != count:
+                      failures.append(f'shard {k}: incomplete or wrong-part record')
+                  if set(data['tests']) != set(collected):
+                      failures.append(f'shard {k}: timing record differs from collected node ids')
+                  for node, row in data['tests'].items():
+                      if node in actual:
+                          failures.append(f'duplicate recorded outcome: {node}')
+                      actual[node] = row['outcome']
+                      if row['outcome'] == 'passed':
+                          seconds[node] = row['setup_seconds'] + row['body_seconds']
+          if seen != collections.Counter(expected):
+              failures.append(f'partition: missing={sorted(expected - seen.keys())}; extra={sorted(seen.keys() - expected)}; overlap={sorted(n for n,c in seen.items() if c > 1)}')
+          bound = subprocess.check_output(['git', 'show', '5438feeefabb075e8122608ccc982a914e9482a6:tests/cluster_membership_evidence.toml'])
+          assert hashlib.sha256(bound).hexdigest() == '9771421c2f3608435bdd0851ed267b737c16001c06e6c3134e8a7a0bac3f5070'
+          evidence = tomllib.loads(bound.decode())
+          unproven = set().union(*(set(row['nodes']) for row in evidence['unproven']))
+          outcomes = {node: {'selected': node in expected, 'outcome': actual.get(node, 'not evaluated')}
+                      for node in sorted(unproven)}
+          Path('measurement-outcomes.json').write_text(json.dumps(outcomes, indent=2) + '\n')
+          reference = json.loads(os.environ['RIVANNA_RECORD'])
+          rivanna = reference['seconds_by_node']
+          rivanna_outcomes = reference.get('outcomes_by_node', {})
+          print(f'Rivanna subject: {reference["commit"]}; hosted subject: {os.environ["GITHUB_SHA"]}')
+          if not reference['commit'] or (rivanna.keys() | rivanna_outcomes.keys()) - expected:
+              failures.append('Rivanna comparison must name its subject commit and only measurement node ids')
+          if not all(type(v) in (int, float) and math.isfinite(v) and v >= 0 for v in rivanna.values()):
+              failures.append('Rivanna seconds must be finite and nonnegative')
+          if any(outcome not in ('passed', 'failed', 'skipped', 'not evaluated')
+                 for outcome in rivanna_outcomes.values()):
+              failures.append('Rivanna outcomes must be passed, failed, skipped or not evaluated')
+          if any(rivanna_outcomes.get(node, 'passed') != 'passed' for node in rivanna):
+              failures.append('Rivanna passed timing contradicts a recorded non-passing outcome')
+          comparable = sorted(expected & seconds.keys() & rivanna.keys())
+          for node in sorted(expected - set(comparable)):
+              hosted_outcome = actual.get(node, 'not evaluated')
+              rivanna_outcome = rivanna_outcomes.get(node, 'passed' if node in rivanna else 'not evaluated')
+              reasons = []
+              if node not in seconds:
+                  reasons.append(f'hosted {hosted_outcome}' if hosted_outcome != 'passed' else 'hosted timing not evaluated')
+              if node not in rivanna:
+                  reasons.append(f'Rivanna {rivanna_outcome}' if rivanna_outcome != 'passed' else 'Rivanna timing not evaluated')
+              print(f'Excluded from ratio: {node}; hosted={hosted_outcome}; Rivanna={rivanna_outcome}; reason={"; ".join(reasons)}')
+          print(f'Comparable passing nodes: {len(comparable)} of {len(expected)}')
+          if failures:
+              print('Hosted-to-Rivanna ratio: NOT EVALUATED (invalid measurement evidence)')
+          elif not comparable or not sum(rivanna[node] for node in comparable):
+              print('Hosted-to-Rivanna ratio: NOT EVALUATED (no usable comparable passing timings)')
+          else:
+              print(f'Hosted-to-Rivanna seconds ratio: {sum(seconds[node] for node in comparable) / sum(rivanna[node] for node in comparable):.6g}')
+          # A red shard is still a red measurement; completed passing timings from both venues remain comparable.
+          if os.environ['SHARD_RESULT'] != 'success':
+              failures.append('at least one measurement shard did not succeed')
+          for failure in failures:
+              print(f'::error::{failure}')
+          if failures:
+              raise SystemExit(1)
+          PY
+      - name: Upload measurement provisional outcomes
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: hosted-solver-measure-outcomes-${{ github.run_id }}-${{ github.run_attempt }}
+          path: measurement-outcomes.json
+          if-no-files-found: error

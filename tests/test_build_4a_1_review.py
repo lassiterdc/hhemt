@@ -101,3 +101,19 @@ def test_every_literal_of_two_or_more_names_in_the_real_core_is_reported_by_the_
     }
     missed = [site for site in _literal_sites_in_real_core() if site not in reported]
     assert missed == [], f"Literals of two or more registered names the walk does not report: {missed}"
+
+
+@pytest.mark.parametrize("missing", ["zenodo-sandbox-token", "hydroshare-test-account"])
+def test_missing_expiry_entry_fails_closed(missing):
+    import datetime as dt
+    import tomllib
+
+    from scripts.ci import credential_preflight as cp
+
+    with cp.EXPIRY_FILE.open("rb") as stream:
+        expiry = tomllib.load(stream)
+    for row in expiry["credentials"].values():
+        row["expires"] = "2028-01-01"
+    del expiry["credentials"][missing]
+    findings = cp.check_expiry(expiry, dt.date(2027, 1, 1))
+    assert any(f.fatal and missing in f.message for f in findings)

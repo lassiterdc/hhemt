@@ -5,7 +5,8 @@ failing rule, so the failure could not be told apart between two hypotheses (H1 
 MPI refuses two ranks, H2 two multi-sim members fail). Chunk 1c.1 adds a fingerprint step
 that must report the MPI verdict on every run, and an upload step that must carry the logs
 and `_status` flags of a red run. These tests hold the properties that make those two steps
-evidence rather than decoration. They read `.github/workflows/` only and run no solver.
+evidence rather than decoration. The C4 checks additionally read the catalogue and replay
+the hosted selections at collection time. No solver is run.
 
 Each test names its CLASS, the approved-shape row it enforces is named in the reviewer's
 round file, and each states the change that kills it and a second correct implementation
@@ -15,8 +16,13 @@ under which it still passes.
 from __future__ import annotations
 
 import glob
+import hashlib
+import os
 import stat
 import subprocess
+import sys
+import tomllib
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -51,9 +57,9 @@ def _fingerprint_step() -> dict:
 
 
 def _upload_step() -> dict:
-    """The compile job's artifact upload step."""
-    matches = [s for s in _compile_job_steps() if str(s.get("uses", "")).startswith("actions/upload-artifact@")]
-    assert len(matches) == 1, f"expected exactly one upload-artifact step, found {len(matches)}"
+    """The compile job's failure-diagnostics upload step."""
+    matches = [s for s in _compile_job_steps() if s.get("name", "").startswith("Upload failure diagnostics")]
+    assert len(matches) == 1, f"expected one failure-diagnostics upload, found {len(matches)}"
     return matches[0]
 
 
@@ -239,3 +245,162 @@ def test_every_upload_step_that_reads_a_dot_directory_includes_hidden_files():
                     violations.append(f"{workflow.name}:{job_name}:{step.get('name')}")
     assert steps_checked >= 1, "control failed: no upload-artifact step found in any workflow"
     assert not violations, f"upload steps reading a dot-directory without include-hidden-files: {violations}"
+
+
+@pytest.mark.parametrize(
+    "ratchet_status,expected,report",
+    [(0, 0, "WITHIN CEILING"), (1, 1, "OVER CEILING"), (3, 0, "NOT EVALUATED: 2 of 5 records for H")],
+)
+def test_h_ratchet_preserves_refusals_and_summarizes_short_history(
+    tmp_path, monkeypatch, ratchet_status, expected, report
+):
+    step = next(step for step in _compile_job_steps() if step.get("name") == "Enforce the H tier timing ceiling")
+    ratchet = tmp_path / "pytest-admission"
+    ratchet.write_text(f"#!/bin/sh\nprintf '%s\\n' '{report}'\nexit {ratchet_status}\n")
+    ratchet.chmod(stat.S_IRUSR | stat.S_IWUSR | stat.S_IXUSR)
+    summary = tmp_path / "summary"
+    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    result = subprocess.run([REAL_BASH, "-e", "-o", "pipefail", "-c", step["run"]], cwd=tmp_path, check=False)
+    assert result.returncode == expected
+    assert summary.read_text() == f"{report}\n"
+
+
+_CATALOGUE_DIGEST = "e2c8576fb424befaca18fa39d0597b030b315bd256f84b2a9243f6991a0d90ac"
+
+
+def _partition_errors(catalogue_bytes, catalogue, compile_nodes, hosted, remainder, measurement, shards, gaps):
+    """The ruled T6 row, independent of the workflow's claimed selections."""
+    target = compile_nodes | hosted
+    errors = []
+    if hashlib.sha256(catalogue_bytes).hexdigest() != _CATALOGUE_DIGEST:
+        errors.append("catalogue digest")
+    if hosted & catalogue:
+        errors.append("H intersects C")
+    if remainder != sorted(target - hosted - catalogue):
+        errors.append("R differs")
+    if measurement != sorted(target - catalogue):
+        errors.append("M differs")
+    if hosted & set(remainder):
+        errors.append("H intersects R")
+    if catalogue & (set(remainder) | set(measurement) | {n for shard in shards for n in shard}):
+        errors.append("C in R or M")
+    if Counter(n for shard in shards for n in shard) != Counter(measurement):
+        errors.append("shards do not partition M")
+    expected_gaps = (
+        (target - catalogue) - (hosted | set(remainder)),
+        (compile_nodes - catalogue) - (hosted | set(remainder)),
+        (target - catalogue) - set(measurement),
+    )
+    if gaps != (set(), set(), set()) or gaps != expected_gaps:
+        errors.append("Zt/Zf/Mo not empty")
+    return errors
+
+
+def _collect_ids(args, tmp_path, label):
+    """Execute collection only, writing exact IDs through the existing shard hook."""
+    args = list(args)
+    if "--ci-shard-record" in args:
+        index = args.index("--ci-shard-record")
+        del args[index : index + 2]
+    output = tmp_path / f"{label}.ids"
+    env = os.environ.copy()
+    env.pop("PYTEST_ADDOPTS", None)
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            *args,
+            "--collect-only",
+            "--ci-shard-record",
+            str(output),
+            "--basetemp",
+            str(tmp_path / label),
+        ],
+        cwd=REPO_ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    nodes = output.read_text().splitlines()
+    assert len(nodes) == len(set(nodes))
+    return nodes
+
+
+def _literal_ids(args):
+    return [arg for arg in args if arg.startswith("tests/") and "::" in arg]
+
+
+def test_hosted_solver_partition_is_the_ruled_collection(tmp_path):
+    from pytest_admission.config import Source, read_config
+    from pytest_admission.workflow_args import source_invocations
+
+    config = read_config(REPO_ROOT)
+    configured = {job.name: job for job in config.jobs}
+    assert "hosted-solver-measure" not in configured
+    (hosted,) = configured["H"].sources
+    (remainder,) = configured["solver-remainder"].sources
+    (h_invocation,) = source_invocations(REPO_ROOT, hosted, config.launchers)
+    (r_invocation,) = source_invocations(REPO_ROOT, remainder, config.launchers)
+    measurement = Source(".github/workflows/hosted-solver-measure.yml", "shard")
+    m_invocations = source_invocations(REPO_ROOT, measurement, config.launchers)
+    compile_nodes = set(_collect_ids(["tests", "-m", "compile_tier"], tmp_path, "compile"))
+    h = set(_collect_ids(h_invocation.args, tmp_path, "H"))
+    r = _literal_ids(r_invocation.args)
+    m = _literal_ids(m_invocations[0].args)
+    assert all(_literal_ids(inv.args) == m for inv in m_invocations), "measurement literals differ by shard"
+    assert sorted(_collect_ids(r_invocation.args, tmp_path, "R")) == r, "R literal replay differs"
+    shards = [_collect_ids(inv.args, tmp_path, f"M-{k}") for k, inv in enumerate(m_invocations)]
+    assert len(m_invocations) == len(shards) == 8
+    c_bytes = (REPO_ROOT / "tests/cluster_only_nodes.toml").read_bytes()
+    c = {row["id"] for row in tomllib.loads(c_bytes.decode())["node"]}
+    p = compile_nodes | h
+    s = set((REPO_ROOT / "tests/simulation_list.txt").read_text().splitlines())
+    gaps = ((p - c) - (h | set(r)), (compile_nodes - c) - (h | set(r)), (p - c) - set(m))
+    print(f"P={len(p)} T={len(p)} R={len(r)} M={len(m)} S∩P={len(s & p)} S−P−C={len(s - p - c)}")
+    for label, missing in zip(("Zt", "Zf", "Mo"), gaps, strict=True):
+        print(f"{label}={len(missing)}: {sorted(missing)}")
+    assert not (errors := _partition_errors(c_bytes, c, compile_nodes, h, r, m, shards, gaps)), errors
+
+
+@pytest.mark.parametrize(
+    "defect,expected",
+    [
+        ("extra-r", "R differs"),
+        ("cluster-r", "C in R or M"),
+        ("cluster-shard", "C in R or M"),
+        ("cluster-h", "H intersects C"),
+        ("overlap", "shards do not partition M"),
+        ("drop", "shards do not partition M"),
+        ("zt", "Zt/Zf/Mo not empty"),
+        ("zf", "Zt/Zf/Mo not empty"),
+        ("mo", "Zt/Zf/Mo not empty"),
+        ("catalogue", "catalogue digest"),
+    ],
+)
+def test_hosted_partition_refuses_synthetic_defects(defect, expected):
+    c_bytes = (REPO_ROOT / "tests/cluster_only_nodes.toml").read_bytes()
+    c, compile_nodes, h = {"cluster"}, {"r", "cluster"}, {"h"}
+    r, m, shards = ["r"], ["h", "r"], [["h"], ["r"]]
+    gaps = (set(), set(), set())
+    assert not _partition_errors(c_bytes, c, compile_nodes, h, r, m, shards, gaps)
+    if defect == "extra-r":
+        r.append("outside")
+    elif defect == "cluster-r":
+        r.append("cluster")
+    elif defect == "cluster-shard":
+        shards[0].append("cluster")
+    elif defect == "cluster-h":
+        h.add("cluster")
+    elif defect == "overlap":
+        shards[1].append("h")
+    elif defect == "drop":
+        shards[1].clear()
+    elif defect in ("zt", "zf", "mo"):
+        gaps[("zt", "zf", "mo").index(defect)].add("fabricated")
+    elif defect == "catalogue":
+        c_bytes += b"\n"
+    assert expected in _partition_errors(c_bytes, c, compile_nodes, h, r, m, shards, gaps)

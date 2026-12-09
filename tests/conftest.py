@@ -387,6 +387,18 @@ def _show_runs_root_override(value):
 
 @pytest.hookimpl(wrapper=True)
 def pytest_runtest_setup(item):
+    if (
+        os.environ.get(_FAIL_NOT_SKIP_ENV) == "1"
+        and "hydroshare" in item.nodeid
+        and item.get_closest_marker("publish_e2e") is not None
+    ):
+        # The HydroShare test clears every file of its resource, so the credentialed job runs it only against the
+        # resource the committed expiry file authorizes (scripts/ci/credential_preflight.py).
+        from scripts.ci.credential_preflight import authorize_hydroshare_resource
+
+        refused = authorize_hydroshare_resource(os.environ)
+        if refused:
+            pytest.fail("; ".join(f.render() for f in refused), pytrace=False)
     item.stash[_RUNS_ROOT_OVERRIDE_SNAPSHOT] = os.environ.get(_TEST_RUNS_ROOT_OVERRIDE_ENV, _RUNS_ROOT_OVERRIDE_UNSET)
     return (yield)
 
@@ -827,6 +839,30 @@ def pytest_collection_modifyitems(config, items):
             # rendered fixture) has its builds serialised by the fixtures' own mechanisms and `names` is empty; one
             # that names a covered session fixture itself reads the tree in place and is grouped with it.
             item.add_marker(pytest.mark.xdist_group(_group_of_item(names, group_of)))
+
+
+# FAIL, NEVER SKIP, INSIDE THE CREDENTIALED JOB. The credential-gated tests (marker `publish_e2e`) skip when a
+# credential is missing, which is right on a laptop and wrong in `.github/workflows/credentialed.yml`, where a skip
+# would read as a pass. That job sets this variable to `1`, and a skipped `publish_e2e` test then reports `failed`
+# with the skip reason, whichever mechanism skipped it (`skipif`, `pytest.skip`, a fixture). An expected failure is
+# left alone, and no other session sets the variable.
+_FAIL_NOT_SKIP_ENV = "HHEMT_CREDENTIALED_FAIL_NOT_SKIP"
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(item, call):
+    report = yield
+    if (
+        os.environ.get(_FAIL_NOT_SKIP_ENV) == "1"
+        and report.skipped
+        and not hasattr(report, "wasxfail")
+        and item.get_closest_marker("publish_e2e") is not None
+    ):
+        longrepr = report.longrepr
+        reason = longrepr[2] if isinstance(longrepr, tuple) and len(longrepr) == 3 else str(longrepr)
+        report.outcome = "failed"
+        report.longrepr = f"credential-gated test skipped inside the credentialed job: {reason}"
+    return report
 
 
 def pytest_report_header(config):

@@ -1,0 +1,118 @@
+name: Seed hosted tier timing history
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One driver at a time; the dispatched runs use separate per-tier, per-commit groups.
+concurrency:
+  group: tier-seed-driver
+  cancel-in-progress: false
+
+jobs:
+  pin:
+    runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.subject.outputs.commit }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: develop
+    - name: Pin the develop subject once for both tiers
+      id: subject
+      run: echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  seed:
+    needs: pin
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: write
+    strategy:
+      fail-fast: false
+      # One missing run per job keeps even five slow compile runs below the per-job limit.
+      # Serialize slots so each sees the preceding dispatch's completed record.
+      max-parallel: 1
+      matrix:
+        tier: [D, H]
+        slot: [1, 2, 3, 4, 5]
+        include:
+        - tier: D
+          workflow: test.yml
+          mode: xdist-8x-auto
+          solver: false
+        - tier: H
+          workflow: compile-tests.yml
+          mode: serial
+          solver: true
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ needs.pin.outputs.commit }}
+    - uses: astral-sh/setup-uv@v6
+      with:
+        enable-cache: true
+    - name: Install the pinned ratchet
+      run: uv sync --locked --extra test
+    - name: Fill only the short history for this commit
+      env:
+        GH_TOKEN: ${{ github.token }}
+        COMMIT: ${{ needs.pin.outputs.commit }}
+        TIER: ${{ matrix.tier }}
+        WORKFLOW: ${{ matrix.workflow }}
+        MODE: ${{ matrix.mode }}
+        SOLVER: ${{ matrix.solver }}
+      run: |
+        ratchet=(--tier "$TIER" --host ubuntu-latest --execution-mode "$MODE" --commit "$COMMIT"
+                 --github-repo "$GITHUB_REPOSITORY" --github-workflow "$WORKFLOW" --github-branch develop --report-only)
+        inputs=(-f "inputs[ref]=$COMMIT")
+        if [[ "$SOLVER" == true ]]; then
+          ratchet+=(--solver-present)
+          inputs+=(-F 'inputs[force_full_run]=true')
+        fi
+        eligible_count() {
+          local status=0 output count
+          output=$(uv run --no-sync pytest-admission ratchet "${ratchet[@]}") || status=$?
+          printf '%s\n' "$output" | tee -a "$GITHUB_STEP_SUMMARY" >&2
+          case "$status" in
+            0) echo 5 ;;
+            3)
+              # Even with five records, an uncommitted ceiling returns 3.
+              count=$(sed -nE 's/^NOT EVALUATED: ([0-4]) of 5 records for .*/\1/p' <<< "$output")
+              if [[ -n "$count" ]]; then
+                echo "$count"
+              elif grep -q '^NOT EVALUATED: no committed ceiling for ' <<< "$output"; then
+                echo 5
+              else
+                return 3
+              fi
+              ;;
+            *) return "$status" ;;
+          esac
+        }
+        before=$(eligible_count)
+        if (( before == 5 )); then
+          exit 0
+        fi
+
+        # The API dispatches a branch; the workflow checks out the pinned subject input.
+        run_id=$(gh api --method POST -H 'X-GitHub-Api-Version: 2026-03-10' \
+          "repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW/dispatches" \
+          -f ref=develop "${inputs[@]}" --jq .workflow_run_id)
+        while :; do
+          run_status=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" --jq .status)
+          if [[ "$run_status" == completed ]]; then
+            break
+          fi
+          sleep 30
+        done
+        after=$(eligible_count)
+        if (( after <= before )); then
+          echo "::error::Completed run $run_id added no eligible $TIER record at $COMMIT"
+          exit 1
+        fi

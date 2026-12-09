@@ -23,6 +23,7 @@ import stat
 import subprocess
 from pathlib import Path
 
+import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -137,21 +138,29 @@ def test_every_post_lookup_step_without_a_status_function_carries_the_miss_condi
     assert _miss_offenders(planted) == [victim["name"]], "the control must redden exactly the planted step"
 
 
-def test_failure_diagnostics_upload_keeps_failure_and_is_not_success_only() -> None:
-    """The upload-artifact step's condition contains `failure()`.
+def _require_failure_diagnostics_upload(steps: list[dict]) -> dict:
+    uploads = [
+        step
+        for step in steps
+        if str(step.get("uses", "")).startswith("actions/upload-artifact@")
+        and str(step.get("with", {}).get("name", "")).startswith("compile-gate-failure-")
+    ]
+    assert len(uploads) == 1, f"expected exactly one compile failure-diagnostics upload, found {len(uploads)}"
+    diagnostics = uploads[0]
+    assert _upload_ok(diagnostics), "the failure-diagnostics upload must run on failure"
+    return diagnostics
 
-    CLASS: the compile job's upload-artifact steps. REACHABILITY: a red full run reaches the
-    upload; a miss condition written alone (`if: <miss>`) is an `if:` with no status function, so
-    GitHub applies an implicit `success()` and the diagnostics of a failed run are never uploaded,
-    which is the evidence loss the 1c.1 chunk repaired. WHY: the upload exists only for a red
-    run. KILLED BY: replacing `failure()` with the miss condition. SECOND CORRECT IMPLEMENTATION:
-    `failure() && steps.pass_record.outputs.cache-hit != 'true'` still passes. Control: a planted
-    upload step carrying only the miss condition must redden.
-    """
-    uploads = [s for s in _steps() if str(s.get("uses", "")).startswith("actions/upload-artifact@")]
-    assert len(uploads) == 1
-    assert _upload_ok(uploads[0])
+
+def test_failure_diagnostics_upload_keeps_failure_and_is_not_success_only() -> None:
+    """A cache-miss condition alone gets implicit success() and hides the logs of a red run."""
+    steps = _steps()
+    diagnostics = _require_failure_diagnostics_upload(steps)
     assert not _upload_ok({"if": MISS}), "the control must redden a success-only upload condition"
+
+    # Mutate only the diagnostics condition; the timing upload remains in the job.
+    diagnostics["if"] = MISS
+    with pytest.raises(AssertionError, match="the failure-diagnostics upload must run on failure"):
+        _require_failure_diagnostics_upload(steps)
 
 
 def test_pass_record_is_saved_only_after_a_full_passing_run_on_a_miss() -> None:
