@@ -1600,7 +1600,9 @@ class analysis_config(cfgBaseModel):
         default=False,
         description=(
             "When True, the toolkit writes the lines `swmm_diag_steps=1`, `diag_domain_balance=1`, "
-            "`diag_wet_cells=1`, and `diag_dt_limiter=1` into the TRITON cfg of each coupled scenario. The "
+            "`diag_wet_cells=1`, and `diag_dt_limiter=1` into the TRITON cfg of each coupled scenario, and the "
+            "lines `diag_domain_balance=1`, `diag_wet_cells=1`, and `diag_dt_limiter=1` into the TRITON cfg of "
+            "each TRITON-only scenario. The "
             "solver then writes the coupling-diagnostics files. The files hold a per-step SWMM record with the "
             "trials used, the nodes left non-converged, and the signed path-3 volume, the per-node path-3 "
             "account, the domain mass balance with the open-edge fluxes, the wet cells per rank, and the "
@@ -1608,7 +1610,8 @@ class analysis_config(cfgBaseModel):
             "time of the captures to the timer "
             "category DIAG, separate from every other category. "
             "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses True when "
-            "the coupled model is off. The TRITON-only cfg never carries the keys. The default False appends no "
+            "the coupled model is off. The TRITON-only cfg never carries `swmm_diag_steps`, which acts on the "
+            "SWMM coupling and has no counterpart there. The default False appends no "
             "line, so a run that leaves the field unset emits a cfg byte-identical to a cfg emitted before the "
             "field existed. "
             "The spelling of each key is load-bearing in the solver repository. The solver reads each key "

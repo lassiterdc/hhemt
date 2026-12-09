@@ -55,6 +55,7 @@ __all__ = [
     "OutfallIntervalMeans",
     "outfall_stage_interval_means",
     "read_dt_limiter",
+    "MAGIC_EXCHANGE_HOLD",
     "MAGIC_DT_LIMITER",
     "MAGIC_EDGE_FLUX",
     "MAGIC_OUTFALL_STAGE",
@@ -66,6 +67,7 @@ __all__ = [
     "read_domain_balance",
     "read_edge_flux",
     "read_node_names",
+    "read_exchange_hold",
     "read_outfall_stage",
     "read_swmm_link_flow_diag",
     "read_swmm_node_path3",
@@ -87,6 +89,8 @@ MAGIC_SWMM_LINK_FLOW_DIAG = 0x444C4631
 MAGIC_EDGE_FLUX = 0x44454631
 MAGIC_DT_LIMITER = 0x44444C31
 MAGIC_OUTFALL_STAGE = 0x444F5331  # "DOS1"
+MAGIC_EXCHANGE_HOLD = 0x45484331  # "EHC1"
+_EXCHANGE_HOLD_HEADER_BYTES = 20  # magic, version, value_width, n_nodes, n_outfalls
 
 # Reason codes of a ``dt_limiter.bin`` record: why the step took the length it took.
 DT_LIMITER_REASONS: dict[int, str] = {
@@ -605,6 +609,113 @@ def read_outfall_stage(path: str | Path, nodes_file: str | Path) -> xr.Dataset:
     )
     ds["simtime"].attrs.update(units="s", long_name="End time of the SWMM step, seconds since the start of the run")
     ds["dt"].attrs.update(units="s", long_name="Length of the SWMM step")
+    return ds
+
+
+def read_exchange_hold(path: str | Path, nodes_file: str | Path, outfalls_file: str | Path) -> xr.Dataset:
+    """Decode ``exchange_hold.bin``: per TRITON step, the depths the exchange kernel read at each node and outfall.
+
+    The header is ``{int32 magic, version, value_width, n_nodes, n_outfalls}`` (20 bytes), followed by the
+    ``int32 cell_index[n_nodes]`` block (the global cell each coupling node drains into; two nodes may share a cell)
+    and then one record per TRITON step, ``{f64 simtime_end, f64 dt, f64 hold[n_nodes], f64 new_depth[n_nodes],
+    f64 scale[n_nodes], f64 outfall_hold[n_outfalls]}``. ``nodes_file`` is ``coupling_nodes.txt`` and
+    ``outfalls_file`` is ``outfall_stage.nodes`` (empty when no outfall is driven); the header counts must equal their
+    name counts. ``simtime`` is the END time of the step and ``dt`` its length. ``hold_m`` is the cell depth before the
+    exchange, ``new_depth_m`` the node depth the exchange read, ``scale`` the factor the shared-cell law applied to the
+    node's outflow and ``outfall_hold_m`` the cell depth each driven outfall's stage was read from. Every value is SI
+    on disk and is returned as written. Returns a Dataset on ``(step, node_id)`` and ``(step, outfall_id)``, with
+    ``cell_index`` on ``node_id`` and ``simtime`` and ``dt`` on ``step``.
+
+    Raises
+    ------
+    ProcessingError
+        If the magic, version or value width differs, a header count differs from its name file, the cell_index block is
+        cut short, or the body is not a whole number of records.
+    """
+    path = Path(path)
+    size = path.stat().st_size
+    if size < _EXCHANGE_HOLD_HEADER_BYTES:
+        raise ProcessingError(
+            "decode exchange hold",
+            path,
+            f"{size} bytes is shorter than the {_EXCHANGE_HOLD_HEADER_BYTES}-byte header",
+        )
+    magic, version, value_width, n_nodes, n_outfalls = (
+        int(v) for v in np.fromfile(path, dtype="<i4", count=_EXCHANGE_HOLD_HEADER_BYTES // 4)
+    )
+    problems = []
+    if magic != MAGIC_EXCHANGE_HOLD:
+        problems.append(f"magic {magic:#010x}, expected {MAGIC_EXCHANGE_HOLD:#010x}")
+    if version != _DIAG_VERSION:
+        problems.append(f"version {version}, expected {_DIAG_VERSION}")
+    if value_width != _DIAG_VALUE_WIDTH:
+        problems.append(f"value_width {value_width}, expected {_DIAG_VALUE_WIDTH}")
+    if problems:
+        raise ProcessingError("decode exchange hold", path, "header has " + "; ".join(problems))
+    node_names = read_node_names(nodes_file)
+    outfall_names = read_node_names(outfalls_file)
+    if n_nodes != len(node_names):
+        raise ProcessingError(
+            "decode exchange hold",
+            path,
+            f"header n_nodes is {n_nodes} but {nodes_file} lists {len(node_names)} name(s)",
+        )
+    if n_outfalls != len(outfall_names):
+        raise ProcessingError(
+            "decode exchange hold",
+            path,
+            f"header n_outfalls is {n_outfalls} but {outfalls_file} lists {len(outfall_names)} name(s)",
+        )
+    cell_bytes = 4 * n_nodes
+    if size < _EXCHANGE_HOLD_HEADER_BYTES + cell_bytes:
+        raise ProcessingError(
+            "decode exchange hold",
+            path,
+            f"the cell_index block needs {cell_bytes} bytes for {n_nodes} node(s) but the file holds "
+            f"{size - _EXCHANGE_HOLD_HEADER_BYTES}",
+        )
+    cell_index = np.fromfile(path, dtype="<i4", count=n_nodes, offset=_EXCHANGE_HOLD_HEADER_BYTES)
+    dtype = np.dtype(
+        [
+            ("simtime", "<f8"),
+            ("dt", "<f8"),
+            ("hold", "<f8", (n_nodes,)),
+            ("new_depth", "<f8", (n_nodes,)),
+            ("scale", "<f8", (n_nodes,)),
+            ("outfall_hold", "<f8", (n_outfalls,)),
+        ]
+    )
+    body_offset = _EXCHANGE_HOLD_HEADER_BYTES + cell_bytes
+    n_records = _check_regular_body(path, body_offset, dtype.itemsize)
+    if n_records:
+        records = np.memmap(path, dtype=dtype, mode="r", offset=body_offset, shape=(n_records,))
+    else:
+        records = np.empty(0, dtype=dtype)
+    ds = xr.Dataset(
+        {
+            "cell_index": ("node_id", cell_index),
+            "hold_m": (("step", "node_id"), np.asarray(records["hold"])),
+            "new_depth_m": (("step", "node_id"), np.asarray(records["new_depth"])),
+            "scale": (("step", "node_id"), np.asarray(records["scale"])),
+            "outfall_hold_m": (("step", "outfall_id"), np.asarray(records["outfall_hold"])),
+        },
+        coords={
+            "step": np.arange(n_records),
+            "node_id": np.asarray(node_names, dtype=object),
+            "outfall_id": np.asarray(outfall_names, dtype=object),
+            "simtime": ("step", np.asarray(records["simtime"])),
+            "dt": ("step", np.asarray(records["dt"])),
+        },
+    )
+    ds["cell_index"].attrs["long_name"] = "Global cell each coupling node drains into; nodes may share a cell"
+    ds["hold_m"].attrs.update(units="m", long_name="Cell depth before the step's exchange")
+    ds["new_depth_m"].attrs.update(units="m", long_name="Node depth the step's exchange read")
+    ds["scale"].attrs["long_name"] = "Factor the shared-cell law applied to the node's outflow"
+    ds["outfall_hold_m"].attrs.update(
+        units="m", long_name="Cell depth the driven outfall's stage and backflow were evaluated from"
+    )
+    ds["simtime"].attrs.update(units="s", long_name="End time of the TRITON step, seconds since the start of the run")
+    ds["dt"].attrs.update(units="s", long_name="Length of the TRITON step")
     return ds
 
 

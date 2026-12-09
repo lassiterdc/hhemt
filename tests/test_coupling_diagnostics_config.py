@@ -602,3 +602,25 @@ def test_the_path3_toggle_is_independent_of_the_capture_toggle_and_writes_only_i
     )
     added = [ln for ln in both[len(default.rstrip("\n")) :].split("\n") if ln]
     assert sorted(added) == sorted([*CAPTURE_KEY_LINES, "swmm_diag_node_path3_per_step=1"])
+
+
+def test_the_toggle_writes_only_the_three_surface_keys_into_the_triton_only_cfg() -> None:
+    """Property: with the toggle on, the TRITON-only cfg carries ``diag_domain_balance=1``, ``diag_wet_cells=1`` and
+    ``diag_dt_limiter=1`` once each and no ``swmm_diag_steps`` line; the coupled cfg carries all four; with the toggle
+    off the TRITON-only cfg is byte-identical to the cfg of a config that predates the field.
+
+    Class: NEW CAPABILITY. Plausible wrong implementation: writing all four keys into both cfgs (the SWMM step key
+    has no counterpart in a TRITON-only run), or none into the TRITON-only cfg (the surface captures of a TRITON-only
+    arm silently missing). Both-states anchor: the on and off renders of the same stand-in.
+    """
+    base = _real_defaults()
+    off = _render(False, _stand_in(**base))
+    on = _render(False, _stand_in(**{**base, "toggle_coupling_diagnostics": True}))
+    assert off == _render(False, _stand_in())
+    surface = CAPTURE_KEY_LINES[1:]
+    assert on.startswith(off.rstrip("\n"))
+    assert sorted(line for line in on[len(off.rstrip("\n")) :].split("\n") if line) == sorted(surface)
+    assert "swmm_diag_steps" not in on
+    coupled_on = _render(True, _stand_in(**{**base, "toggle_coupling_diagnostics": True}))
+    for line in CAPTURE_KEY_LINES:
+        assert coupled_on.splitlines().count(line) == 1, line

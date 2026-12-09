@@ -160,12 +160,15 @@ _INITIAL_CONDITIONS = (
     ("QY_INFILE", "qy_infile", "TRITON_initial_qy_raster"),
 )
 
-# The cfg keys of the coupling-diagnostics group, which the toolkit writes only into the COUPLED cfg and only when the
-# analysis config departs from the default. The spelling is load-bearing in the solver repository, which reads each
-# through `argsd(key, argmap, ...)`: a key spelled differently silently switches nothing on and no cfg parse rejects
-# it. One toggle writes the four capture keys together (the uniform set of the experiment); the links, the interval
-# and the lag are separate because each has its own value.
-DIAG_CAPTURE_KEYS = ("swmm_diag_steps", "diag_domain_balance", "diag_wet_cells", "diag_dt_limiter")
+# The cfg keys of the coupling-diagnostics group. The three surface keys are the captures of the TRITON domain itself
+# (mass balance, wet cells, step limiter), so the toolkit writes them into the TRITON-only cfg as well as the coupled
+# one; the SWMM step key acts on the coupling surface and is written only into the COUPLED cfg. Each is written only
+# when the analysis config departs from the default. The spelling is load-bearing in the solver repository, which
+# reads each through `argsd(key, argmap, ...)`: a key spelled differently silently switches nothing on and no cfg
+# parse rejects it. One toggle writes the capture keys together (the uniform set of the experiment); the links, the
+# interval and the lag are separate because each has its own value.
+DIAG_SURFACE_CAPTURE_KEYS = ("diag_domain_balance", "diag_wet_cells", "diag_dt_limiter")
+DIAG_COUPLED_CAPTURE_KEY = "swmm_diag_steps"
 SWMM_DIAG_LINKS_KEY = "swmm_diag_links"
 SWMM_DIAG_NODE_PATH3_KEY = "swmm_diag_node_path3_per_step"
 SWMM_COUPLING_INTERVAL_KEY = "swmm_coupling_interval"
@@ -186,8 +189,9 @@ def render_triton_cfg(mapping: dict, *, coupled: bool) -> str:
 
     Beyond the placeholders, the mapping may carry the optional keys ``DIAG_CAPTURES``, ``DIAG_LINKS``,
     ``DIAG_NODE_PATH3``, ``COUPLING_INTERVAL`` and ``COUPLING_LAG`` (see ``triton_cfg_settings``). Each adds a
-    line to a COUPLED cfg only when it departs from the solver's default, so a mapping without them renders the
-    cfg it always rendered.
+    line to a COUPLED cfg only when it departs from the solver's default, except ``DIAG_CAPTURES``, whose three
+    surface keys (``DIAG_SURFACE_CAPTURE_KEYS``) go into the TRITON-only cfg too. A mapping without them renders
+    the cfg it always rendered.
     """
     absent = [key for key in _REQUIRED if key not in mapping]
     if absent:
@@ -212,12 +216,15 @@ def render_triton_cfg(mapping: dict, *, coupled: bool) -> str:
     for placeholder, key, _field in _INITIAL_CONDITIONS:
         if values.get(placeholder):
             extra.append(f'{key}="{values[placeholder]}"')
-    # The coupling-diagnostics group acts on the SWMM coupling surface, so the TRITON-only cfg never carries it.
-    # Each line is written only when its value departs from the solver's own default, so a run that names a default
-    # explicitly renders the same bytes as one that leaves it unset.
+    # The surface captures are the TRITON domain's own, so the TRITON-only cfg carries them too; the SWMM step capture
+    # and the rest of the group act on the SWMM coupling surface, so only the coupled cfg carries those. Each line is
+    # written only when its value departs from the solver's own default, so a run that names a default explicitly
+    # renders the same bytes as one that leaves it unset.
+    if values.get("DIAG_CAPTURES"):
+        if coupled:
+            extra.append(f"{DIAG_COUPLED_CAPTURE_KEY}=1")
+        extra.extend(f"{key}=1" for key in DIAG_SURFACE_CAPTURE_KEYS)
     if coupled:
-        if values.get("DIAG_CAPTURES"):
-            extra.extend(f"{key}=1" for key in DIAG_CAPTURE_KEYS)
         if values.get("DIAG_NODE_PATH3"):
             extra.append(f"{SWMM_DIAG_NODE_PATH3_KEY}=1")
         links = values.get("DIAG_LINKS")

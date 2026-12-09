@@ -146,6 +146,21 @@ def test_the_requested_captures_follow_the_two_fields_and_a_stand_in_config_asks
     assert len(names(_cfg(captures=True, links="ALL"))) == len(COUPLING_CAPTURES) == 7
 
 
+def test_a_triton_only_scenario_expects_the_three_surface_captures_and_no_swmm_capture():
+    """Property: for a TRITON-only scenario the toggle asks for the domain-balance, dt-limiter and wet-cell captures
+    and nothing else, and the links field adds none; a coupled scenario of the same config still asks for all.
+
+    Class: the TRITON-only state of the toggle. Plausible wrong implementation: expecting the SWMM captures there
+    (ingestion would refuse every TRITON-only scenario for a file the run cannot write), or expecting none (the
+    surface captures written and never stored). Control: the coupled and the toggle-off results.
+    """
+    names = lambda cfg, coupled: [c.name for c in expected_coupling_captures(cfg, coupled=coupled)]  # noqa: E731
+    assert names(_cfg(captures=True, links="ALL"), False) == ["domain_balance", "wet_cells", "dt_limiter"]
+    assert names(_cfg(links="ALL"), False) == []
+    assert names(_cfg(), False) == []
+    assert len(names(_cfg(captures=True), True)) == 6
+
+
 def test_a_store_path_sits_in_a_subdirectory_of_processed_so_it_never_blocks_a_scenario_removal(tmp_path):
     """Property: the store is ``processed/coupling_diagnostics/{name}.{type}``, one directory below the folder the
     scenario-removal test scans for stores with a non-recursive glob.
@@ -181,7 +196,7 @@ def test_ingestion_writes_each_requested_capture_once_and_a_second_call_writes_n
     proc = _proc(tmp_path, _cfg(captures=True))
     # restrict to the two captures present by shadowing the expectation (the files for the others are not written)
     only = tuple(c for c in COUPLING_CAPTURES if c.name == "edge_flux")
-    proc._coupling_captures_expected = lambda: only
+    proc._coupling_captures_expected = lambda coupled=True: only
 
     proc._export_coupling_diagnostics()
     store = tmp_path / "processed" / "coupling_diagnostics" / "edge_flux.zarr"
@@ -228,7 +243,7 @@ def test_two_files_of_one_name_and_a_missing_name_list_are_refused(tmp_path):
     for sub in ("a", "b"):
         (tmp_path / "dup" / "out_tritonswmm" / sub).mkdir(parents=True)
         _edge_file(tmp_path / "dup" / "out_tritonswmm" / sub / "edge_flux.bin", [(10.0, 1.0, 2.0, 3.0, 4.0)])
-    proc._coupling_captures_expected = lambda: only_edge
+    proc._coupling_captures_expected = lambda coupled=True: only_edge
     with pytest.raises(ProcessingError, match="2 files"):
         proc._export_coupling_diagnostics()
 
@@ -237,7 +252,7 @@ def test_two_files_of_one_name_and_a_missing_name_list_are_refused(tmp_path):
     raw.parent.mkdir(parents=True)
     _node_file(raw, ["n1"], [(120.0, [1.0], [-1.0], [0])])
     (raw.parent / "swmm_node_diag.nodes").unlink()
-    proc2._coupling_captures_expected = lambda: only_node
+    proc2._coupling_captures_expected = lambda coupled=True: only_node
     with pytest.raises(ProcessingError, match="swmm_node_diag.nodes"):
         proc2._export_coupling_diagnostics()
 
@@ -295,7 +310,9 @@ def _ingest_node_store(tmp_path: Path, records, names=("n2", "n1")):
     raw = tmp_path / "out_tritonswmm" / "diag" / "swmm_node_path3.bin"
     raw.parent.mkdir(parents=True)
     _node_file(raw, list(names), records)
-    proc._coupling_captures_expected = lambda: tuple(c for c in COUPLING_CAPTURES if c.name == "swmm_node_path3")
+    proc._coupling_captures_expected = lambda coupled=True: tuple(
+        c for c in COUPLING_CAPTURES if c.name == "swmm_node_path3"
+    )
     proc._export_coupling_diagnostics()
     return proc
 

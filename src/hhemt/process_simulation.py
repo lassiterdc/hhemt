@@ -325,40 +325,62 @@ def expected_coupling_raw_captures(cfg_analysis) -> tuple[CouplingCapture, ...]:
     return COUPLING_RAW_ONLY_CAPTURES
 
 
-def expected_coupling_captures(cfg_analysis) -> tuple[CouplingCapture, ...]:
+#: The ``"captures"`` captures the TRITON-only cfg also asks for (``DIAG_SURFACE_CAPTURE_KEYS``): the solver's own
+#: domain mass balance, wet cells and step limiter. The step, per-node and edge-flux captures read the SWMM coupling
+#: and exist only in a coupled run.
+SURFACE_CAPTURE_NAMES: frozenset[str] = frozenset({"domain_balance", "wet_cells", "dt_limiter"})
+
+#: Folder, beside the TRITON-only time-series store, holding a TRITON-only scenario's surface capture stores. It is
+#: not ``COUPLING_DIAGNOSTICS_DIRNAME``: a scenario that runs both models would write the coupled and the TRITON-only
+#: capture of one name into one store.
+TRITON_ONLY_DIAGNOSTICS_DIRNAME = "triton_only_diagnostics"
+
+
+def expected_coupling_captures(cfg_analysis, *, coupled: bool = True) -> tuple[CouplingCapture, ...]:
     """The captures an analysis config asks the solver for, in ``COUPLING_CAPTURES`` order.
+
+    ``coupled=False`` is the TRITON-only scenario: the toggle asks it for the three surface captures
+    (``SURFACE_CAPTURE_NAMES``) and nothing else, because the link-flow, step, per-node and edge-flux files read
+    the SWMM coupling that a TRITON-only run does not have.
 
     Read with ``getattr`` and a falsy default, deliberately: several tests drive the processing code with a stand-in
     config that predates the fields. A real config always carries them. A config that sets neither field expects
     nothing, which is every run made before the captures existed.
     """
     captures_on = bool(getattr(cfg_analysis, "toggle_coupling_diagnostics", False))
-    links_on = getattr(cfg_analysis, "swmm_diagnostic_links", None) is not None
+    links_on = coupled and getattr(cfg_analysis, "swmm_diagnostic_links", None) is not None
     return tuple(
-        c for c in COUPLING_CAPTURES if (captures_on and c.trigger == "captures") or (links_on and c.trigger == "links")
+        c
+        for c in COUPLING_CAPTURES
+        if (captures_on and c.trigger == "captures" and (coupled or c.name in SURFACE_CAPTURE_NAMES))
+        or (links_on and c.trigger == "links")
     )
 
 
-def coupling_capture_store_path(scen_paths, name: str, out_type: str) -> Path:
+def coupling_capture_store_path(scen_paths, name: str, out_type: str, *, coupled: bool = True) -> Path:
     """Where one capture's per-scenario store lives: ``processed/coupling_diagnostics/{name}.{out_type}``.
 
     Derived from the coupled node store's path, which sits in the scenario's ``processed/`` folder, so no new
     ``ScenarioPaths`` field is needed. ``out_type`` is ``target_processed_output_type`` (``zarr`` or ``nc``).
+    For ``coupled=False`` the store sits in ``processed/triton_only_diagnostics/``, derived the same way from the
+    TRITON-only time-series store.
 
     Raises
     ------
     ProcessingError
-        If the scenario has no coupled node store path, which means the coupled model is off and no capture is
-        ever written.
+        If the scenario has no such store path, which means the model is off and no capture is ever written.
     """
-    node_store = getattr(scen_paths, "output_tritonswmm_node_time_series", None)
-    if node_store is None:
+    attr = "output_tritonswmm_node_time_series" if coupled else "output_triton_only_timeseries"
+    anchor = getattr(scen_paths, attr, None)
+    if anchor is None:
         raise ProcessingError(
             "locate a coupling-diagnostics store",
             None,
-            "the scenario has no coupled node store path, so the coupled model is off and no capture is written",
+            f"the scenario has no {'coupled node' if coupled else 'TRITON-only time-series'} store path, so the "
+            "model is off and no capture is written",
         )
-    return Path(node_store).parent / COUPLING_DIAGNOSTICS_DIRNAME / f"{name}.{out_type}"
+    dirname = COUPLING_DIAGNOSTICS_DIRNAME if coupled else TRITON_ONLY_DIAGNOSTICS_DIRNAME
+    return Path(anchor).parent / dirname / f"{name}.{out_type}"
 
 
 #: The folder of ``processed/`` that holds the per-rank performance summary store of a scenario. A subfolder and not a
@@ -979,10 +1001,13 @@ class TRITONSWMM_sim_post_processing:
 
         # The coupling-diagnostics capture files are ingested FIRST, before any export that can reclaim raw output
         # and before the SWMM node store attaches the per-node path-3 account from the ingested store. A toggle that
-        # is on while its file is absent is refused here (rule 1 of the capture design), not later. Only a COUPLED
-        # adapter writes those captures, which is what its descriptor declares.
+        # is on while its file is absent is refused here (rule 1 of the capture design), not later. A COUPLED adapter
+        # writes all the captures, which is what its descriptor declares; a TRITON-only adapter writes the three
+        # surface captures.
         if _is_coupled(model_type) and which in {"TRITON", "SWMM", "both"}:
             self._export_coupling_diagnostics(comp_level=compression_level, verbose=verbose)
+        elif _writes_triton(model_type) and which in {"TRITON", "both"}:
+            self._export_coupling_diagnostics(comp_level=compression_level, verbose=verbose, coupled=False)
 
         # Performance time series processing: only a TRITON-reading adapter writes these files.
         if which in {"TRITON", "both"} and _writes_triton(model_type):
@@ -2495,21 +2520,25 @@ class TRITONSWMM_sim_post_processing:
         start = pd.to_datetime(starting, format=RPT_DATETIME_FORMAT)
         return (pd.to_datetime(ds_nodes["date_time"].values) - start).total_seconds().to_numpy()
 
-    def _coupling_captures_expected(self) -> tuple[CouplingCapture, ...]:
-        """The captures this analysis asks the solver for (empty for a stand-in config that sets no field)."""
-        return expected_coupling_captures(getattr(self._analysis, "cfg_analysis", None))
+    def _coupling_captures_expected(self, *, coupled: bool = True) -> tuple[CouplingCapture, ...]:
+        """The captures this analysis asks the solver for (empty for a stand-in config that sets no field).
 
-    def _coupling_capture_store(self, capture: CouplingCapture) -> Path:
+        ``coupled=False`` is the TRITON-only scenario, which is asked for the surface captures alone.
+        """
+        return expected_coupling_captures(getattr(self._analysis, "cfg_analysis", None), coupled=coupled)
+
+    def _coupling_capture_store(self, capture: CouplingCapture, *, coupled: bool = True) -> Path:
         """The per-scenario store of ``capture`` for this analysis's processed output type."""
         return coupling_capture_store_path(
-            self.scen_paths, capture.name, self._analysis.cfg_analysis.target_processed_output_type
+            self.scen_paths, capture.name, self._analysis.cfg_analysis.target_processed_output_type, coupled=coupled
         )
 
-    def _find_capture_file(self, file_name: str) -> Path | None:
-        """The one file called ``file_name`` under the coupled output directory, or None when there is none.
+    def _find_capture_file(self, file_name: str, *, coupled: bool = True) -> Path | None:
+        """The one file called ``file_name`` under the model's output directory, or None when there is none.
 
-        Searched by name below ``out_tritonswmm`` the way the exchange side-file is (``**/swmm/*_exchange_replay.bin``),
-        because the solver's sub-directory for a capture is not part of the interface the toolkit pins.
+        Searched by name below ``out_tritonswmm`` (``out_triton`` for ``coupled=False``) the way the exchange
+        side-file is (``**/swmm/*_exchange_replay.bin``), because the solver's sub-directory for a capture is not
+        part of the interface the toolkit pins.
 
         Raises
         ------
@@ -2517,7 +2546,7 @@ class TRITONSWMM_sim_post_processing:
             If more than one file carries the name: two candidates cannot be told apart by anything the toolkit
             knows, and choosing one would ingest a file the run may not have written.
         """
-        out_dir = self.scen_paths.out_tritonswmm
+        out_dir = self.scen_paths.out_tritonswmm if coupled else self.scen_paths.out_triton
         if out_dir is None or not Path(out_dir).exists():
             return None
         found = sorted(Path(out_dir).glob(f"**/{file_name}"))
@@ -2529,12 +2558,14 @@ class TRITONSWMM_sim_post_processing:
             )
         return found[0] if found else None
 
-    def _export_coupling_diagnostics(self, *, comp_level: int = 5, verbose: bool = False) -> None:
+    def _export_coupling_diagnostics(self, *, comp_level: int = 5, verbose: bool = False, coupled: bool = True) -> None:
         """Ingest every capture file the analysis asked for into its per-scenario store.
 
         Each capture is decoded by its ``coupling_diagnostics`` reader and written through ``_write_output`` to
-        ``processed/coupling_diagnostics/{name}.{type}``. A capture whose store is already recorded written in the
-        model log is left alone, so a re-run and a reprocess after the raw file was reclaimed are idempotent.
+        ``processed/coupling_diagnostics/{name}.{type}`` (``processed/triton_only_diagnostics/`` for the
+        TRITON-only scenario, ``coupled=False``, which holds the three surface captures). A capture whose store is
+        already recorded written in the model log is left alone, so a re-run and a reprocess after the raw file was
+        reclaimed are idempotent.
 
         Raises
         ------
@@ -2546,7 +2577,11 @@ class TRITONSWMM_sim_post_processing:
         """
         import hhemt.coupling_diagnostics as decoders
 
-        for raw_only in expected_coupling_raw_captures(getattr(self._analysis, "cfg_analysis", None)):
+        # The raw-only captures read the SWMM coupling, which a TRITON-only scenario does not have.
+        raw_only_captures = (
+            expected_coupling_raw_captures(getattr(self._analysis, "cfg_analysis", None)) if coupled else ()
+        )
+        for raw_only in raw_only_captures:
             raw = self._find_capture_file(raw_only.raw_file)
             if raw is None:
                 raise ProcessingError(
@@ -2571,18 +2606,18 @@ class TRITONSWMM_sim_post_processing:
             ds.close()
             del ds
 
-        for capture in self._coupling_captures_expected():
-            store = self._coupling_capture_store(capture)
+        for capture in self._coupling_captures_expected(coupled=coupled):
+            store = self._coupling_capture_store(capture, coupled=coupled)
             if store.exists() and self._already_written(store):
                 if verbose:
                     print(f"{store.name} already written. Not overwriting.")
                 continue
             start_time = time.time()
-            raw = self._find_capture_file(capture.raw_file)
+            raw = self._find_capture_file(capture.raw_file, coupled=coupled)
             if raw is None:
                 raise ProcessingError(
                     f"ingest the {capture.name} coupling diagnostic",
-                    self.scen_paths.out_tritonswmm,
+                    self.scen_paths.out_tritonswmm if coupled else self.scen_paths.out_triton,
                     f"the analysis asks for {capture.raw_file} (toggle_coupling_diagnostics or swmm_diagnostic_links) "
                     "and the run wrote none. Check that the solver at the pinned commit reads the key; a solver "
                     "that predates it ignores the line without error.",
