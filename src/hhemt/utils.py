@@ -2484,6 +2484,32 @@ def append_zarr(
         ds.to_zarr(store, group=group, mode=mode, consolidated=consolidate, **to_zarr_kwargs)
 
 
+def write_region(ds, store, *, group: str, region: dict) -> None:
+    """Write ``ds`` into ``region`` of an existing ``group`` of ``store`` IN PLACE, touching no metadata document.
+
+    The concurrent-writer counterpart of ``append_zarr(..., mode="r+", region=...)``: ``to_zarr(region=..., mode="r+",
+    consolidated=False)`` rewrites only the chunk files of the region, so writers of disjoint regions share no file.
+    It never enters ``deferred_consolidation`` (which removes the index first and rebuilds it at exit, both of which
+    write the root ``zarr.json``), and so it REFUSES a store that carries a consolidated index: such a store has not
+    been through the allocation that removes it, and a region write would leave the index describing arrays whose
+    contents it never saw. Every array and coordinate the region names must already exist at its final shape.
+    """
+    if zarr_store_has_index(store):
+        from hhemt.exceptions import ProcessingError
+
+        raise ProcessingError(
+            operation="write_region",
+            filepath=str(store),
+            reason=(
+                "the store carries a consolidated index; a region write is allowed only on a store the allocation "
+                "step removed it from, and the one serial consolidate step rebuilds it"
+            ),
+        )
+    with warnings.catch_warnings():
+        _silence_zarr_write_warnings()
+        ds.to_zarr(store, group=group, mode="r+", consolidated=False, region=region)
+
+
 def write_zarr_then_netcdf(ds, fname_out, compression_level: int = 5, chunks: str | dict = "auto"):
     """Write NetCDF at ``fname_out`` by way of a temporary ``{fname_out}.zarr``.
 

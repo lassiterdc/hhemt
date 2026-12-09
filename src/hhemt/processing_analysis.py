@@ -6,9 +6,14 @@ analysis-level exists until they are joined. This module concatenates them along
 differ, and stamps provenance and resume evidence on the tree root.
 """
 
+import hashlib
+import json
+import os
 import re
 import time
+import uuid
 import warnings
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -33,9 +38,11 @@ from hhemt.utils import (
     current_datetime_string,
     deferred_consolidation,
     get_file_size_MiB,
+    invalidate_consolidated_index,
     open_store,
     return_dic_zarr_encodings,
     update_zarr_root_attrs,
+    write_region,
     zarr_root_attrs,
     zarr_store_has_index,
 )
@@ -48,6 +55,12 @@ if TYPE_CHECKING:
 #: ``swmm_subcatchment_hydro`` groups. Same record shape as ``SUMMARY_CLEARING_FIELD``; kept in the SCENARIO log
 #: because the hydrology model is family-independent and neither store is a model output.
 HYDROLOGY_CLEARING_FIELD = "consolidated_hydrology_cleared"
+
+
+class WriteThroughRefused(ProcessingError):
+    """The allocation step refused a store or the events; the allocation rule fails, naming
+    ``toggle_timeseries_two_pass_fallback``, the transient setting that routes the series to the two passes of
+    ``consolidate_timeseries`` instead."""
 
 
 #: Name of the per-``event_iloc`` COORDINATE carrying the across-MEMBERS variable-set
@@ -451,13 +464,14 @@ class TRITONSWMM_analysis_post_processing:
     # facing chunk the shape fixes; a Norfolk gridded step is 537 x 551 float32 = 1.18 MB, so the block is 27 steps.
     _TIMESERIES_BLOCK_BYTES = 32_000_000
 
-    # Bytes of a series slice the read-back evaluates in one pass. A scenario's own gridded store is chunked deep in
-    # time and narrow in space (Norfolk: 70 steps by 68 by 68), while a block of the consolidated group is shallow in
-    # time and spans the whole domain (3 steps), so evaluating the lazy expected slice one block at a time
-    # re-decompresses every source chunk once per block that overlaps it (about 23 reads of each, measured on the
-    # R2a member). One pass over a span holds the span in memory (about this many bytes) and reads each source chunk
-    # once per span it touches, and not once per block. 1 GiB holds one Norfolk source chunk row (about 835 MB of one
-    # variable), so a chunk straddling a span edge is read twice at most.
+    # Bytes of one variable in a SPAN, the run of whole blocks a gridded event is decoded, written and read back in
+    # (``_write_gridded_event``). A scenario's own gridded store is chunked deep in time and narrow in space (Norfolk:
+    # 70 steps by 68 by 68), while a block of the consolidated group is shallow in time and spans the whole domain (27
+    # steps), so decoding one block at a time would re-decompress every source chunk once per block that overlaps it.
+    # A span is decoded once into one buffer held in memory (about this many bytes per variable being handled) and
+    # each of its source chunks is read once per span it touches. 1 GiB holds one Norfolk source chunk row (about
+    # 835 MB of one variable), so a chunk straddling a span edge is read twice at most; it is 33 blocks on that grid.
+    # The SWMM, performance and observation read-back (``_stored_slice_equals``) uses the same bound.
     _TIMESERIES_VERIFY_SPAN_BYTES = 1_073_741_824
 
     # The two per-scenario hydrology capture stems (`processed/{stem}.zarr`) and the run-level report figures that
@@ -672,10 +686,33 @@ class TRITONSWMM_analysis_post_processing:
             _root_attrs.get("consolidation_version") == self.CONSOLIDATION_VERSION
             and _root_attrs.get("consolidation_inputs_fingerprint") == _inputs_fingerprint
         )
+        # An allocated store is only as finished as its records and layout say, whatever its stamps and index say:
+        # checked before the reuse path, so a store with its index still cannot be returned over a missing, stale or
+        # unfinished event record. A re-allocation that removed the index also keeps it off the reuse path.
+        allocation = self._write_through_allocation()
+        # A store holding an allocation record while the transient two-pass setting is on is a MIXED store (DR-19):
+        # some events may have written through, groups may be half-extended. It never takes the reuse path, and the
+        # serial step finishes it below.
+        mixed_store = False
+        if allocation is not None:
+            if self.two_pass_fallback_active() and self._unfinished_events(allocation):
+                mixed_store = True
+            else:
+                self._refuse_unverified_allocation(allocation)
+        elif self.two_pass_fallback_active() and self._allocation_record_on_disk() is not None:
+            mixed_store = True
         if fname_out.exists() and _log_complete and _inputs_match and not _build_mismatch and not _stamp_match:
             if verbose:
                 print(f"DataTree zarr present at {fname_out} but its root carries no current stamp — rewriting groups.")
-        if fname_out.exists() and _log_complete and _inputs_match and not _build_mismatch and _stamp_match:
+        if (
+            fname_out.exists()
+            and _log_complete
+            and _inputs_match
+            and not _build_mismatch
+            and _stamp_match
+            and (allocation is None or zarr_store_has_index(fname_out))
+            and not mixed_store
+        ):
             if verbose:
                 print(f"DataTree zarr already present at {fname_out} and log complete. Not overwriting.")
             # The tree is complete and verified, so this return follows the same state the full path ends in: a
@@ -705,6 +742,9 @@ class TRITONSWMM_analysis_post_processing:
             # NO PRE-DELETE -- see the sibling arm above.
             if verbose:
                 print(f"DataTree zarr present at {fname_out} but log incomplete — rebuilding (treating as corrupt).")
+
+        # An allocated store (``allocate_timeseries_store``) took each event's series from that event's own job, so
+        # the serial step reads none of it; its records were checked above, before anything is written.
 
         start_time = time.time()
         tree_dict: dict[str, xr.Dataset] = {}
@@ -896,7 +936,8 @@ class TRITONSWMM_analysis_post_processing:
         an interrupted write is recognisable; (2) each summary group is written by ``_write_summary_group``, which
         rewrites the group whole while every scenario still holds its own summary store and otherwise plans each
         event; (3) a ``summary`` group of a mode the analysis no longer produces is removed unless a scenario's
-        record names it; (4) the ``timeseries`` branches are appended when the toggle is on; (5) with the clearing
+        record names it; (4) the ``timeseries`` branches are appended when the toggle is on, except in a store the
+        allocation step created, whose event jobs wrote them (``write_event_series``); (5) with the clearing
         switch on, each scenario's per-scenario summary stores are deleted once every slice reads back; (6) the root
         attributes, stamp included, are written last. A scenario recorded as cleared that has left the analysis
         refuses before anything is written, because its slice is the only copy and a whole-group rewrite would drop it.
@@ -934,7 +975,7 @@ class TRITONSWMM_analysis_post_processing:
                         [stale_dir], scope_dir=self._analysis.analysis_paths.analysis_dir, scope="analysis"
                     )
             if getattr(self._analysis.cfg_analysis, "toggle_consolidate_timeseries", False):
-                self.consolidate_timeseries(verbose=verbose)
+                self._consolidate_series_groups(verbose=verbose)
                 self.consolidate_hydrology(verbose=verbose, compression_level=compression_level)
             elif self._observation_points_set():
                 # The observation groups are unconditional: the developer's ruling is that observation points end up
@@ -1441,7 +1482,7 @@ class TRITONSWMM_analysis_post_processing:
                     "widen a string column along event_iloc",
                     group or name,
                     f"the value {widest!r} of column {name} in {group or 'the group'} has {len(widest)} characters "
-                    f"and the fixed width is {floor}; no width fits it, so nothing was written",
+                    f"and the fixed width is {floor}; no width fits it, so this value was not written",
                 )
             ds = cls._set_string_column(ds, name, values.astype(f"<U{floor}"))
         return ds
@@ -1568,7 +1609,7 @@ class TRITONSWMM_analysis_post_processing:
                     "append a scenario to a group",
                     store,
                     f"the value {widest!r} of {name} needs {len(widest)} characters and the fixed width of {group} "
-                    f"is {max(width, floor)}; no width fits it, so nothing was written",
+                    f"is {max(width, floor)}; no width fits it, so this value was not written",
                 )
             if len(widest) > width:
                 widen[name] = floor
@@ -2100,9 +2141,13 @@ class TRITONSWMM_analysis_post_processing:
                 self._analysis.analysis_paths.analysis_datatree_zarr,
                 f"the longest event window ({longest_s} s) is shorter than one reporting step ({step} s)",
             )
+        return starts, step, self._axis_values(step, n_steps)
+
+    @staticmethod
+    def _axis_values(step: float, n_steps: int) -> np.ndarray:
+        """The ``elapsed_s`` values ``step`` seconds apart over ``n_steps`` steps, integer seconds for a whole step."""
         values = step * np.arange(1, n_steps + 1)
-        axis = values.astype("int64") if float(step).is_integer() else values
-        return starts, step, axis
+        return values.astype("int64") if float(step).is_integer() else values
 
     def _stored_axis_extent_s(self) -> float:
         """The longest ``elapsed_s`` stored in any ``timeseries`` group of the tree; refuses when there is none."""
@@ -2221,6 +2266,53 @@ class TRITONSWMM_analysis_post_processing:
         """
         return np.concatenate([np.zeros(1, dtype=axis.dtype), axis])
 
+    @staticmethod
+    def _is_gridded_mode(ts_mode: str) -> bool:
+        """Whether ``ts_mode`` is a gridded TRITON series mode, whose slice is written by ``_write_gridded_event``."""
+        return ts_mode.endswith("_triton_ts")
+
+    def _gridded_source_steps(
+        self,
+        scen: TRITONSWMM_scenario,
+        ts_mode: str,
+        event_iloc: int,
+        step: float,
+        axis: np.ndarray,
+    ) -> tuple[xr.Dataset, np.ndarray]:
+        """The scenario's gridded source variables, unpadded, and where each source step sits on the group's axis.
+
+        Returns ``(source, index)``: ``source`` holds every variable carrying ``timestep``, lazy and chunked as the
+        scenario's own store is, on the scenario's own ``timestep`` axis, and ``index[i]`` is the position of source
+        step ``i`` on the gridded ``elapsed_s`` axis (``_gridded_axis``). Refuses, naming the scenario, a store whose
+        times are not whole multiples of the reporting step, that runs past the axis, or that has two steps on one
+        position.
+        """
+        path = getattr(scen.scen_paths, self._TIMESERIES_MODE_CONFIG[ts_mode])
+        open_kwargs = {"chunks": {}, "engine": self._open_engine(), "decode_timedelta": False}
+        if open_kwargs["engine"] == "zarr":
+            open_kwargs["consolidated"] = zarr_store_has_index(path)
+        full = xr.open_dataset(path, **open_kwargs)
+        ds = full[[v for v in full.data_vars if "timestep" in full[v].dims]]
+        slug = self._event_slug(event_iloc)
+        grid_length = len(self._gridded_axis(axis))
+        seconds = np.asarray(ds["timestep"].values, dtype="float64") * 60.0
+        index = np.rint(seconds / step).astype("int64")
+        if not np.allclose(seconds, index * step, atol=1e-6) or index.min() < 0 or index.max() > grid_length - 1:
+            raise ProcessingError(
+                "place a scenario's gridded series on the shared elapsed_s axis",
+                path,
+                f"scenario {slug} (event_iloc {event_iloc}) has timestep times that are not whole multiples of the "
+                f"{step} s reporting step, or that run past the longest event ({grid_length - 1} steps after "
+                f"the initial instant); first/last elapsed seconds {seconds.min()}/{seconds.max()}",
+            )
+        if len(np.unique(index)) != len(index):
+            raise ProcessingError(
+                "place a scenario's gridded series on the shared elapsed_s axis",
+                path,
+                f"scenario {slug} (event_iloc {event_iloc}) has two timesteps on one {step} s reporting step",
+            )
+        return ds, index
+
     def _gridded_timeseries_slice(
         self,
         scen: TRITONSWMM_scenario,
@@ -2237,30 +2329,17 @@ class TRITONSWMM_analysis_post_processing:
 
         Every variable carrying ``timestep`` is kept (the keep-list prune has already left the store holding only
         the selected ones), ``timestep`` in minutes becomes integer ``elapsed_s`` seconds at the TRITON reporting
-        step, and the event is NaN-padded to the group's axis. The Dataset is never loaded: its chunks are
-        ``(event_iloc 1, elapsed_s k, every spatial dim whole)`` with ``k`` sized so one chunk is about
-        ``_TIMESERIES_BLOCK_BYTES``, so the write and the read-back hold a few blocks and not the 1 GB slice.
+        step, and the event is NaN-padded to the group's axis. The Dataset is never loaded and is NEVER evaluated: it
+        serves ``_write_gridded_event`` as the ``compute=False`` extension of the group (its coordinates are stored,
+        its data blocks are not) and as the variable set of the slice, and the data is decoded from
+        ``_gridded_source_steps``. Its chunks are ``(event_iloc 1, elapsed_s k, every spatial dim whole)`` with ``k``
+        sized so one chunk is about ``_TIMESERIES_BLOCK_BYTES``, which is the chunk shape the group is created with.
         The source encodings are dropped: a source chunk shape that differs from ``k`` would make ``to_zarr`` raise
         on a chunk overlap, and an append may not restate the encoding of a variable the group already holds.
         """
-        path = getattr(scen.scen_paths, self._TIMESERIES_MODE_CONFIG[ts_mode])
-        open_kwargs = {"chunks": {}, "engine": self._open_engine(), "decode_timedelta": False}
-        if open_kwargs["engine"] == "zarr":
-            open_kwargs["consolidated"] = zarr_store_has_index(path)
-        full = xr.open_dataset(path, **open_kwargs)
-        ds = full[[v for v in full.data_vars if "timestep" in full[v].dims]]
+        ds, index = self._gridded_source_steps(scen, ts_mode, event_iloc, step, axis)
         slug = self._event_slug(event_iloc)
         grid_axis = self._gridded_axis(axis)
-        seconds = np.asarray(ds["timestep"].values, dtype="float64") * 60.0
-        index = np.rint(seconds / step).astype("int64")
-        if not np.allclose(seconds, index * step, atol=1e-6) or index.min() < 0 or index.max() > len(grid_axis) - 1:
-            raise ProcessingError(
-                "place a scenario's gridded series on the shared elapsed_s axis",
-                path,
-                f"scenario {slug} (event_iloc {event_iloc}) has timestep times that are not whole multiples of the "
-                f"{step} s reporting step, or that run past the longest event ({len(grid_axis) - 1} steps after "
-                f"the initial instant); first/last elapsed seconds {seconds.min()}/{seconds.max()}",
-            )
         bytes_per_step = max(
             da.dtype.itemsize * int(np.prod([n for d, n in da.sizes.items() if d != "timestep"]))
             for da in ds.data_vars.values()
@@ -2276,6 +2355,219 @@ class TRITONSWMM_analysis_post_processing:
             event_id=("event_iloc", [slug]),
             event_start_datetime=("event_iloc", np.array([start.to_datetime64()], dtype="datetime64[ns]")),
         )
+
+    @staticmethod
+    def _all_missing(a: np.ndarray) -> bool:
+        """Whether every value of ``a`` is a missing value (NaN or NaT); False for a type that cannot be missing."""
+        if a.dtype.kind in "fc":
+            return bool(np.isnan(a).all())
+        if a.dtype.kind in "mM":
+            return bool(np.isnat(a).all())
+        return False
+
+    @staticmethod
+    def _decode_gridded_span(source: xr.DataArray, steps: np.ndarray, out: np.ndarray, scheduler: str | None) -> None:
+        """Decode the source steps ``steps`` (ascending positions along ``timestep``) of one variable into ``out``.
+
+        ``out`` has shape ``(len(steps), *spatial)`` and is filled in place, so the decoded span exists once, as the
+        buffer the caller writes from and compares against. Every source step the writer decodes goes through here.
+        """
+        import dask.array as dsa
+
+        contiguous = steps.size == int(steps[-1]) - int(steps[0]) + 1
+        picked = source.isel(timestep=slice(int(steps[0]), int(steps[-1]) + 1) if contiguous else steps).data
+        if isinstance(picked, dsa.Array):
+            dsa.store(picked, out, lock=False, **({} if scheduler is None else {"scheduler": scheduler}))
+        else:
+            out[...] = picked
+
+    def _extend_gridded_group(self, store: Path, group: str, action: str, padded: xr.Dataset) -> None:
+        """Create the group, or add one ``event_iloc`` to its arrays, without writing the event's data blocks.
+
+        ``padded`` is appended with ``compute=False``: the arrays are created or extended and the in-memory coordinates
+        are stored, and the returned delayed write of the data is discarded. A data variable that is held in memory (a
+        small NaN pad for a variable the event lacks) is made lazy first, because a held array is written at once.
+        """
+        layout = self._series_group_layout(store, group)
+        extension = padded
+        if layout is not None:
+            lazy = {
+                name: padded[name].chunk(dict(zip(dims, chunks, strict=True)))
+                for name, (dims, _dtype, chunks) in layout[0].items()
+                if name in padded.data_vars and padded[name].chunks is None and chunks
+            }
+            extension = padded.assign(lazy)
+        kwargs = {"append_dim": "event_iloc"} if action == "append" else {}
+        append_zarr(extension, store, group=group, consolidate=False, mode="a", compute=False, **kwargs)
+
+    @staticmethod
+    def _write_event_region(ds: xr.Dataset, store: Path, group: str, region: dict, write_through: bool) -> None:
+        """Write ``ds`` into ``region`` of ``group``: by ``write_region`` for an event job of an allocated store.
+
+        ``write_through`` means the store carries no index and no ``deferred_consolidation`` block is open, so the
+        write touches no metadata document; otherwise it is ``append_zarr`` inside the caller's block.
+        """
+        if write_through:
+            write_region(ds, store, group=group, region=region)
+        else:
+            append_zarr(ds, store, group=group, consolidate=False, mode="r+", region=region)
+
+    def _write_gridded_event(
+        self,
+        scen: TRITONSWMM_scenario,
+        ts_mode: str,
+        group: str,
+        event_iloc: int,
+        start: "pd.Timestamp",
+        step: float,
+        axis: np.ndarray,
+        action: str,
+        padded: xr.Dataset,
+        write_through: bool = False,
+    ) -> bool:
+        """Write one event's gridded slice into ``group`` from one decode of its source, and read it back; or check it.
+
+        ``action`` is the plan's: ``"create"`` (the group does not exist) and ``"append"`` (the group gains the event)
+        first extend the group with ``padded`` and then write only the DATA-BEARING blocks, those from the one
+        holding the event's first step to the one holding its last, and read back those; every other block is never
+        written and reads as the fill value NaN. ``"rewrite"`` (the event's index is already in the group) writes the
+        data-bearing blocks from the source and every other block of every gridded variable the group holds as NaN,
+        which removes a stale chunk there (empty chunks are not written), and reads back the whole ``elapsed_s`` axis.
+        ``"check"`` writes nothing: it decodes, reads back the whole axis and compares, for a present event.
+        Returns whether the read-back equals what the source decodes to.
+
+        A variable is handled in spans: the largest whole number of blocks whose bytes stay at or under
+        ``_TIMESERIES_VERIFY_SPAN_BYTES``. The span's source steps are decoded once into one buffer laid out on the
+        group's blocks, the buffer is written into the event's region, and each block of the region is read back and
+        compared with the buffer through ``_arrays_equal``. The variables of the event run in a thread pool of
+        ``min(variables, len(os.sched_getaffinity(0)))`` workers, one variable per task, so the peak is about one
+        span per worker plus one read-back block. The caller holds the store inside ``deferred_consolidation``, or,
+        with ``write_through`` set (an event job writing into a store the allocation created), holds no block and the
+        store carries no index: the region writes then go through ``write_region``, which touches no metadata document.
+        """
+        store = self._analysis.analysis_paths.analysis_datatree_zarr
+        source, index = self._gridded_source_steps(scen, ts_mode, event_iloc, step, axis)
+        if action in ("append", "create"):
+            self._extend_gridded_group(store, group, action, padded)
+        layout = self._series_group_layout(store, group)[0]
+        position = self._timeseries_group_state(store, group)[1].index(event_iloc)
+        carried = {str(v) for v in source.data_vars}
+        if action == "check":
+            stored = xr.open_zarr(store, group=group, consolidated=zarr_store_has_index(store), chunks=None)
+            if carried - set(layout) or str(stored["event_id"].values[position]) != self._event_slug(event_iloc):
+                return False
+        elif action == "rewrite":
+            labels = xr.Dataset(
+                coords={k: padded.coords[k].variable for k in padded.coords if "event_iloc" in padded.coords[k].dims}
+            )
+            self._write_event_region(labels, store, group, {"event_iloc": slice(position, position + 1)}, write_through)
+        names = sorted(layout) if action in ("check", "rewrite") else sorted(carried & set(layout))
+        axis_length = len(self._gridded_axis(axis))
+        workers = max(1, min(len(names), len(os.sched_getaffinity(0))))
+        scheduler = "synchronous" if workers > 1 else None
+
+        def one_variable(name: str) -> bool:
+            return self._gridded_variable_pass(
+                store,
+                group,
+                name,
+                position,
+                source[name] if name in carried else None,
+                index,
+                axis_length,
+                action,
+                scheduler,
+                write_through,
+            )
+
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            return all(list(pool.map(one_variable, names)))
+
+    def _gridded_variable_pass(
+        self,
+        store: Path,
+        group: str,
+        name: str,
+        position: int,
+        source: xr.DataArray | None,
+        index: np.ndarray,
+        axis_length: int,
+        action: str,
+        scheduler: str | None,
+        write_through: bool = False,
+    ) -> bool:
+        """One variable of one event, span by span: decode, write unless ``action`` is ``"check"``, read back, compare.
+
+        ``source`` is the variable of the scenario's own store, None for a variable the event lacks (only written, as
+        NaN, by ``"rewrite"``, and only compared against NaN by ``"check"``). The blocks are those of the stored
+        array's own chunk shape along ``elapsed_s``, so a group written by an earlier toolkit with another chunk
+        length is written and read on its own blocks.
+        """
+        cls = TRITONSWMM_analysis_post_processing
+        stored = xr.open_zarr(store, group=group, consolidated=zarr_store_has_index(store), chunks=None)[name]
+        n_axis = stored.sizes["elapsed_s"]
+        if n_axis != axis_length:
+            if action == "check":
+                return False
+            raise ProcessingError(
+                "write the gridded series of an event",
+                store,
+                f"{group}/{name} has {n_axis} elapsed_s steps and the event's axis has {axis_length}; nothing was "
+                "written for the variable",
+            )
+        spatial = stored.dims[2:]
+        tail = tuple(stored.sizes[d] for d in spatial)
+        chunks = stored.encoding.get("chunks")
+        block = int(chunks[1]) if chunks else n_axis
+        span = max(1, cls._TIMESERIES_VERIFY_SPAN_BYTES // max(1, stored.dtype.itemsize * block * int(np.prod(tail))))
+        n_blocks = -(-n_axis // block)
+        if source is None:
+            runs = [(0, n_blocks, False)]
+        else:
+            source = source.transpose("timestep", *spatial)
+            first, last = int(index.min()) // block, int(index.max()) // block
+            runs = [(first, last + 1, True)]
+            if action != "append":
+                runs = [(0, first, False), *runs, (last + 1, n_blocks, False)]
+        for run_start, run_stop, carries_data in runs:
+            for span_start in range(run_start, run_stop, span):
+                a, b = span_start * block, min(min(span_start + span, run_stop) * block, n_axis)
+                shape = (1, b - a, *tail)
+                if carries_data:
+                    buffer = np.full(shape, np.nan, dtype=stored.dtype)
+                    steps = np.flatnonzero((index >= a) & (index < b))
+                    if steps.size:
+                        positions = index[steps] - a
+                        if bool((np.diff(positions) == 1).all()):
+                            view = buffer[0, int(positions[0]) : int(positions[0]) + steps.size]
+                            cls._decode_gridded_span(source, steps, view, scheduler)
+                        else:
+                            scratch = np.empty((steps.size, *tail), dtype=stored.dtype)
+                            cls._decode_gridded_span(source, steps, scratch, scheduler)
+                            buffer[0, positions] = scratch
+                    written = buffer
+                else:
+                    import dask.array as dsa
+
+                    buffer = None
+                    written = dsa.full(shape, np.nan, dtype=stored.dtype, chunks=(1, block, *tail))
+                if action != "check":
+                    self._write_event_region(
+                        xr.Dataset({name: (stored.dims, written)}),
+                        store,
+                        group,
+                        {"event_iloc": slice(position, position + 1), "elapsed_s": slice(a, b)},
+                        write_through,
+                    )
+                for x in range(a, b, block):
+                    y = min(x + block, b)
+                    got = np.asarray(
+                        stored.isel(event_iloc=slice(position, position + 1), elapsed_s=slice(x, y)).values
+                    )
+                    equal = cls._arrays_equal(got, buffer[:, x - a : y - a]) if carries_data else cls._all_missing(got)
+                    if not equal:
+                        return False
+        return True
 
     def _observation_crate_datasets(self) -> list[xr.Dataset]:
         """A stamped stand-in carrying the observation variable names, for the RO-Crate's emitted-variable set.
@@ -2574,15 +2866,13 @@ class TRITONSWMM_analysis_post_processing:
     def _stored_slice_equals(store: Path, group: str, expected: xr.Dataset, event_iloc: int) -> bool:
         """Read the event's slice back from the store and compare it NaN-aware with ``expected``, every data variable.
 
-        The comparison is of VALUES read from disk, BLOCK BY BLOCK along ``elapsed_s`` (blocks of about
-        ``_TIMESERIES_BLOCK_BYTES``), so no array larger than one block is ever realized with ``.values`` and a
-        gridded slice of about 1 GB is never compared as a whole; a SWMM slice is one block. The LAZY expected side is
-        evaluated once per SPAN of blocks (``_TIMESERIES_VERIFY_SPAN_BYTES``) and held persisted while its blocks are
-        compared, rather than recomputed from the scenario's own store for each block: its source chunks are deeper in
-        time than a block, and a per-block recomputation re-reads each of them once per block that touches it (about
-        23 times on the Norfolk R2a member, whose consolidation then did not finish in four hours). Resident memory is
-        therefore about one span, not one block. Shape metadata and chunk presence do not qualify: an append
-        persists the new shape before its chunks, and chunk presence is inexact where empty chunks are not written.
+        Used by the SWMM, performance and observation modes, whose slice is already in memory; a gridded mode is
+        written and read back by ``_write_gridded_event``. The comparison is of VALUES read from disk, BLOCK BY BLOCK
+        along ``elapsed_s`` (blocks of about ``_TIMESERIES_BLOCK_BYTES``), so no array larger than one block is ever
+        realized with ``.values``. A LAZY expected side is evaluated once per SPAN of blocks
+        (``_TIMESERIES_VERIFY_SPAN_BYTES``) and held persisted while its blocks are compared, rather than recomputed
+        for each block. Shape metadata and chunk presence do not qualify: an append persists the new shape before its
+        chunks, and chunk presence is inexact where empty chunks are not written.
         """
         stored = xr.open_zarr(store, group=group, consolidated=zarr_store_has_index(store), chunks=None)
         positions = [int(v) for v in stored["event_iloc"].values]
@@ -2704,12 +2994,8 @@ class TRITONSWMM_analysis_post_processing:
         """
         from hhemt.process_simulation import format_missing_names  # function-local: keeps the import graph acyclic
 
-        if held is None:
-            return (
-                f"uniform: this event (event_iloc {event_iloc}) created {group} and carries its {len(own)} variable(s)"
-            )
-        if own == held:
-            return f"uniform: this event (event_iloc {event_iloc}) carries all {len(held)} variable(s) of {group}"
+        if held is None or own == held:
+            return f"uniform: this event (event_iloc {event_iloc}) carries all {len(own)} variable(s) of {group}"
         parts = []
         if held - own:
             parts.append(
@@ -2753,7 +3039,7 @@ class TRITONSWMM_analysis_post_processing:
                     store,
                     f"scenario {self._event_slug(event_iloc)} (event_iloc {event_iloc}) has no variable carrying "
                     f"dimension(s) {absent} of {group}/{name}, so that variable cannot be padded with NaN; "
-                    "nothing was written",
+                    "no series of it was written",
                 )
             pads[name] = (dims, self._nan_array(tuple(ds.sizes[d] for d in dims), dtype, chunks))
         if pads:
@@ -2808,6 +3094,8 @@ class TRITONSWMM_analysis_post_processing:
         step: float,
         axis: np.ndarray,
         cleared_already: bool,
+        write_through: bool = False,
+        own_out: dict | None = None,
     ) -> tuple[str, xr.Dataset | None, int | None]:
         """Decide how this scenario's slice gets into ``group``; the caller performs the write.
 
@@ -2823,13 +3111,38 @@ class TRITONSWMM_analysis_post_processing:
         cleared). ``"append"``: the group exists and gains the event along ``event_iloc``. ``"create"``: the group
         does not exist yet. An unconditional re-append would duplicate the event (measured ``[0, 1, 1]``). The writes
         themselves stay in the caller, inside its ``deferred_consolidation`` block.
+
+        A gridded mode's slice is not evaluated here: its lazy padded slice is returned for the group's variable set,
+        and a present event is checked by the read-only pass of ``_write_gridded_event`` (whole ``elapsed_s`` axis).
+
+        With ``write_through`` (an event job of an allocated store) every slot already exists, so an event whose source
+        is still there is always rewritten (action ``"rewrite"``) at its slot with no check: an event counts as new
+        until its own done record exists, not until its slot does. A slot that is absent is refused.
         """
         store = self._analysis.analysis_paths.analysis_datatree_zarr
         path = getattr(scen.scen_paths, self._TIMESERIES_MODE_CONFIG[ts_mode])
         state = self._timeseries_group_state(store, group)
         present = state is not None and event_iloc in state[1]
+        if write_through and not present:
+            raise ProcessingError(
+                "write an event's time series into an allocated store",
+                store,
+                f"{group} holds no slot for scenario {self._event_slug(event_iloc)} (event_iloc {event_iloc}); the "
+                "allocation does not match the analysis, so no series of it was written",
+            )
         slug = self._event_slug(event_iloc)
         if not path.exists():
+            if write_through:
+                # A slot is not a verification, and an event is never re-recorded from a missing source: an event
+                # whose done record counts never reaches here, and one whose record does not count has no source left
+                # to write or read back from.
+                raise ProcessingError(
+                    "write an event's time series into an allocated store",
+                    path,
+                    f"scenario {slug} (event_iloc {event_iloc}) has no source store and no done record that counts "
+                    f"under this layout, and {group} cannot be shown to hold its {ts_mode} slice; "
+                    "no series of it was written",
+                )
             if present and cleared_already:
                 return "verified", None, None
             if present:
@@ -2842,14 +3155,21 @@ class TRITONSWMM_analysis_post_processing:
             raise FileNotFoundError(
                 f"Timeseries file not found: {path}. Run timeseries processing before consolidating."
             )
-        ds = self._widen_event_strings(
-            self._join_series_outer(store, group, self._timeseries_slice(scen, ts_mode, event_iloc, start, step, axis)),
-            group,
-        )
+        raw = self._timeseries_slice(scen, ts_mode, event_iloc, start, step, axis)
+        if own_out is not None:
+            own_out["variables"] = sorted(str(v) for v in raw.data_vars)
+            own_out["var_attrs"] = {str(v): self._json_safe(raw[v].attrs) for v in raw.data_vars}
+        ds = self._widen_event_strings(self._join_series_outer(store, group, raw), group)
         if state is not None:
             ds = self._fit_strings(store, group, ds)
         if present:
-            if self._stored_slice_equals(store, group, ds, event_iloc):
+            if write_through:
+                return "rewrite", ds, state[1].index(event_iloc)
+            if self._is_gridded_mode(ts_mode):
+                equal = self._write_gridded_event(scen, ts_mode, group, event_iloc, start, step, axis, "check", ds)
+            else:
+                equal = self._stored_slice_equals(store, group, ds, event_iloc)
+            if equal:
                 return "verified", ds, None
             return "rewrite", ds, state[1].index(event_iloc)
         return ("append" if state is not None else "create"), ds, None
@@ -2872,6 +3192,16 @@ class TRITONSWMM_analysis_post_processing:
         delete (``delete_reprocess_zarr_runner`` keeps every ``timeseries`` branch) removes or rewrites one,
         because with clearing on it holds the only copy.
 
+        The gridded modes (``_triton_ts``) are written by ``_write_gridded_event``: the event's source is decoded once,
+        in spans of whole blocks, and each span is written and read back from the one decoded buffer; the lazy padded
+        slice of ``_gridded_timeseries_slice`` is only the ``compute=False`` extension and is never evaluated.
+
+        A store the allocation step created (``allocate_timeseries_store``) is not written here at all: each event's job
+        wrote its own region (``write_event_series``) and the serial step only checks the done records. For a
+        write-through-configured analysis this method runs only with ``toggle_timeseries_two_pass_fallback`` on and a
+        store holding no allocation record (``_consolidate_series_groups``); with the setting off every other path
+        fails naming it. An analysis not configured for the write-through uses it by its configuration.
+
         The observation-point groups (``{family}/triton_observation/timeseries`` and ``/summary``) are appended when
         the system config sets ``observation_points``, on their own ``elapsed_s`` axis, and they are read from the
         gridded store of the same model, so they are appended BEFORE that store's clearing deletes it. With
@@ -2887,92 +3217,187 @@ class TRITONSWMM_analysis_post_processing:
             and not observation_only
         )
         first = TRITONSWMM_scenario(self._analysis.df_sims.index[0], self._analysis)
-        from hhemt.run_plan import run_plan
-
-        observations = self._observation_points_set()
-        modes = [
-            (ts_mode, self._TIMESERIES_MODE_TO_TREE_PATH[ts_mode])
-            for ts_mode, attr in self._TIMESERIES_MODE_CONFIG.items()
-            if getattr(first.scen_paths, attr) is not None
-            and self._TIMESERIES_MODE_MODEL[ts_mode] in run_plan(self._analysis).adapter_keys
-            and (observations if ts_mode in self._OBSERVATION_MODES else not observation_only)
-        ]
+        modes = self._timeseries_modes(first, observation_only=observation_only)
         if not modes:
             return store
-        by_model: dict[str, list[tuple[str, str]]] = {}
-        for ts_mode, group in modes:
-            by_model.setdefault(self._TIMESERIES_MODE_MODEL[ts_mode], []).append((ts_mode, group))
+        by_model = self._modes_by_model(modes)
         for event_iloc in self._analysis.df_sims.index:
             # Data-loss guard first, so a removed scenario absent from the tree is named before any axis is derived.
             self._event_removed_and_in_tree(store, int(event_iloc), [g for _m, g in modes])
-        starts, step, axis = self._timeseries_axis()
-        swmm_step = self._coupled_swmm_report_step_s()
-        swmm_axis = axis if swmm_step == step else self._timeseries_axis(step_s=swmm_step)[2]
-        observation_step = self._observation_interval_s()
-        observation_axes = {
-            ts_mode: self._observation_axis(store, group)
-            for ts_mode, group in modes
-            if ts_mode in self._OBSERVATION_SERIES_MODES
-        }
+        starts, axes = self._mode_axes(modes, store)
         with deferred_consolidation(store):
             for event_iloc in self._analysis.df_sims.index:
                 event_iloc = int(event_iloc)
                 if self._event_removed_and_in_tree(store, event_iloc, [g for _m, g in modes]):
                     continue
                 scen = TRITONSWMM_scenario(event_iloc, self._analysis)
-                for model_type, model_modes in by_model.items():
-                    log = scen.get_log(model_type)
-                    verified: dict[str, list[str]] = {}
-                    for ts_mode, group in model_modes:
-                        cleared_name, pending_name = self._TIMESERIES_CLEARED_FIELDS[ts_mode]
-                        cleared_field = getattr(log, cleared_name, None)
-                        cleared_already = bool(cleared_field is not None and cleared_field.get())
-                        pending_field = getattr(log, pending_name, None)
-                        pending = list(pending_field.get() or []) if pending_field is not None else []
-                        if pending and not cleared_already:
-                            self._finish_pending_clearing(scen, log, ts_mode, group, event_iloc, pending)
-                            continue
-                        if pending:
-                            pending_field.clear()
-                        if ts_mode in self._OBSERVATION_SERIES_MODES:
-                            mode_step, mode_axis = observation_step, observation_axes[ts_mode]
-                        elif ts_mode in self._COUPLED_SWMM_SERIES_MODES:
-                            mode_step, mode_axis = swmm_step, swmm_axis
-                        else:
-                            mode_step, mode_axis = step, axis
-                        action, ds, position = self._plan_timeseries_write(
-                            scen, ts_mode, group, event_iloc, starts[event_iloc], mode_step, mode_axis, cleared_already
-                        )
-                        if action in ("rewrite", "append"):
-                            self._ensure_series_variables(store, group, ds)
-                        if action == "rewrite":
-                            append_zarr(
-                                ds.drop_vars([c for c in ds.coords if "event_iloc" not in ds[c].dims]),
-                                store,
-                                group=group,
-                                consolidate=False,
-                                mode="r+",
-                                region={"event_iloc": slice(position, position + 1)},
-                            )
-                        elif action == "append":
-                            append_zarr(ds, store, group=group, consolidate=False, mode="a", append_dim="event_iloc")
-                        elif action == "create":
-                            append_zarr(ds, store, group=group, consolidate=False, mode="a")
-                        ok = action == "verified" or self._stored_slice_equals(store, group, ds, event_iloc)
-                        if not ok:
-                            raise ProcessingError(
-                                "read back the consolidated time series",
-                                store,
-                                f"the slice of scenario {self._event_slug(event_iloc)} (event_iloc {event_iloc}) in "
-                                f"{group} does not equal the data it was written from; its own store was kept",
-                            )
-                        if ds is not None:
-                            verified[ts_mode] = sorted(ds.data_vars)
-                            if ts_mode in self._OBSERVATION_SERIES_MODES:
-                                verified[ts_mode] += self._write_observation_summary(store, group, ds, event_iloc)
-                    if clear and verified:
-                        self._clear_scenario_timeseries(scen, log, verified)
+                self._consolidate_event_series(scen, event_iloc, by_model, axes, starts[event_iloc], clear=clear)
         return store
+
+    def _timeseries_modes(self, first: TRITONSWMM_scenario, *, observation_only: bool) -> list[tuple[str, str]]:
+        """The ``(mode, group)`` pairs the analysis consolidates, in ``_TIMESERIES_MODE_CONFIG`` order.
+
+        A mode is kept when the scenario paths define its store (``first`` is any scenario of the analysis) and its
+        model runs; an observation mode only when the system config sets ``observation_points``, and with
+        ``observation_only`` nothing else.
+        """
+        from hhemt.run_plan import run_plan
+
+        observations = self._observation_points_set()
+        return [
+            (ts_mode, self._TIMESERIES_MODE_TO_TREE_PATH[ts_mode])
+            for ts_mode, attr in self._TIMESERIES_MODE_CONFIG.items()
+            if getattr(first.scen_paths, attr) is not None
+            and self._TIMESERIES_MODE_MODEL[ts_mode] in run_plan(self._analysis).adapter_keys
+            and (observations if ts_mode in self._OBSERVATION_MODES else not observation_only)
+        ]
+
+    def _modes_by_model(self, modes: list[tuple[str, str]]) -> dict[str, list[tuple[str, str]]]:
+        """``modes`` grouped by the model whose log records each mode's clearing."""
+        by_model: dict[str, list[tuple[str, str]]] = {}
+        for ts_mode, group in modes:
+            by_model.setdefault(self._TIMESERIES_MODE_MODEL[ts_mode], []).append((ts_mode, group))
+        return by_model
+
+    def _mode_axes(
+        self, modes: list[tuple[str, str]], store: Path
+    ) -> tuple[dict[int, "pd.Timestamp"], dict[str, tuple[float, np.ndarray]]]:
+        """Each event's start, and the ``(step, elapsed_s axis)`` each mode of ``modes`` is written on."""
+        starts, step, axis = self._timeseries_axis()
+        swmm_step = self._coupled_swmm_report_step_s()
+        swmm_axis = axis if swmm_step == step else self._timeseries_axis(step_s=swmm_step)[2]
+        observation_step = self._observation_interval_s()
+        axes: dict[str, tuple[float, np.ndarray]] = {}
+        for ts_mode, group in modes:
+            if ts_mode in self._OBSERVATION_SERIES_MODES:
+                axes[ts_mode] = (observation_step, self._observation_axis(store, group))
+            elif ts_mode in self._COUPLED_SWMM_SERIES_MODES:
+                axes[ts_mode] = (swmm_step, swmm_axis)
+            else:
+                axes[ts_mode] = (step, axis)
+        return starts, axes
+
+    def _consolidate_event_series(
+        self,
+        scen: TRITONSWMM_scenario,
+        event_iloc: int,
+        by_model: dict[str, list[tuple[str, str]]],
+        axes: dict[str, tuple[float, np.ndarray]],
+        start: "pd.Timestamp",
+        *,
+        clear: bool,
+        write_through: bool = False,
+        create_missing: bool = False,
+        details: dict | None = None,
+    ) -> dict[str, dict[str, list[str]]]:
+        r"""One event's slice of every mode into its group, read back, and then the event's own series stores cleared.
+
+        The body of ``consolidate_timeseries``'s per-event loop and of ``write_event_series``. In the loop the caller
+        holds the store inside ``deferred_consolidation`` and an event is appended, verified or rewritten as it stands
+        in the group. With ``write_through`` the group was allocated, every event has a slot, an event with no done
+        record is rewritten in place by region writes that touch no metadata document, and a variable the group does
+        not hold is refused where the loop would create it.
+
+        Returns, per model, the data-variable names each mode's slice was verified with: ``write_event_series``
+        records them in the event's done record so a later run can finish the clearing from the record alone. With
+        ``clear=False`` the caller does the clearing itself, after writing that record.
+        """
+        store = self._analysis.analysis_paths.analysis_datatree_zarr
+        verified_by_model: dict[str, dict[str, list[str]]] = {}
+        for model_type, model_modes in by_model.items():
+            log = scen.get_log(model_type)
+            verified: dict[str, list[str]] = {}
+            for ts_mode, group in model_modes:
+                cleared_name, pending_name = self._TIMESERIES_CLEARED_FIELDS[ts_mode]
+                cleared_field = getattr(log, cleared_name, None)
+                cleared_already = bool(cleared_field is not None and cleared_field.get())
+                pending_field = getattr(log, pending_name, None)
+                pending = list(pending_field.get() or []) if pending_field is not None else []
+                if pending and not cleared_already:
+                    self._finish_pending_clearing(scen, log, ts_mode, group, event_iloc, pending)
+                    continue
+                if pending:
+                    pending_field.clear()
+                mode_step, mode_axis = axes[ts_mode]
+                own: dict = {}
+                action, ds, position = self._plan_timeseries_write(
+                    scen,
+                    ts_mode,
+                    group,
+                    event_iloc,
+                    start,
+                    mode_step,
+                    mode_axis,
+                    cleared_already,
+                    write_through=write_through,
+                    own_out=own if write_through else None,
+                )
+                if action in ("rewrite", "append"):
+                    if write_through and create_missing:
+                        # A mixed store's step (DR-19): a variable, or a coordinate of it, the group lacks is created
+                        # instead of failing the event; a fixed axis or label that differs still fails, checked first
+                        # over the variables the group holds, so nothing is created for an event that is refused.
+                        known = {str(n) for n in self._series_group_layout(store, group)[0]}
+                        self._refuse_changed_labels(
+                            store, group, ds[[v for v in ds.data_vars if str(v) in known]], event_iloc
+                        )
+                        self._ensure_series_coords(store, group, ds)
+                        self._ensure_series_variables(store, group, ds)
+                    elif write_through:
+                        self._refuse_unallocated_variables(store, group, ds, event_iloc)
+                        self._refuse_changed_labels(store, group, ds, event_iloc)
+                    else:
+                        self._ensure_series_variables(store, group, ds)
+                if action != "verified" and self._is_gridded_mode(ts_mode):
+                    ok = self._write_gridded_event(
+                        scen,
+                        ts_mode,
+                        group,
+                        event_iloc,
+                        start,
+                        mode_step,
+                        mode_axis,
+                        action,
+                        ds,
+                        write_through,
+                    )
+                else:
+                    if action == "rewrite":
+                        self._write_event_region(
+                            ds.drop_vars([c for c in ds.coords if "event_iloc" not in ds[c].dims]),
+                            store,
+                            group,
+                            {"event_iloc": slice(position, position + 1)},
+                            write_through,
+                        )
+                    elif action == "append":
+                        append_zarr(ds, store, group=group, consolidate=False, mode="a", append_dim="event_iloc")
+                    elif action == "create":
+                        append_zarr(ds, store, group=group, consolidate=False, mode="a")
+                    ok = action == "verified" or self._stored_slice_equals(store, group, ds, event_iloc)
+                if ok and write_through and action != "verified" and ds is not None:
+                    ok = self._event_labels_match(store, group, ds, event_iloc)
+                if not ok:
+                    raise ProcessingError(
+                        "read back the consolidated time series",
+                        store,
+                        f"the slice of scenario {self._event_slug(event_iloc)} (event_iloc {event_iloc}) in "
+                        f"{group} does not equal the data it was written from; its own store was kept",
+                    )
+                if ds is not None:
+                    verified[ts_mode] = own["variables"] if write_through else sorted(ds.data_vars)
+                    if write_through and details is not None:
+                        details[ts_mode] = {
+                            "own": own["variables"],
+                            "attrs": self._json_safe(ds.attrs),
+                            "var_attrs": own["var_attrs"],
+                        }
+                    if ts_mode in self._OBSERVATION_SERIES_MODES:
+                        verified[ts_mode] += self._write_observation_summary(store, group, ds, event_iloc)
+            verified_by_model[model_type] = dict(verified)
+            if clear and verified:
+                self._clear_scenario_timeseries(scen, log, verified)
+        return verified_by_model
 
     @staticmethod
     def _log_field(log, name: str):
@@ -3073,6 +3498,1679 @@ class TRITONSWMM_analysis_post_processing:
         cleared_name, pending_name = self._TIMESERIES_CLEARED_FIELDS[ts_mode]
         self._log_field(log, cleared_name).set(True)
         getattr(log, pending_name).clear()
+
+    # ------------------------------------------------------------------------------------------------
+    # Write-through: the allocation, the per-event job and the serial check of its done records
+    # ------------------------------------------------------------------------------------------------
+
+    #: The allocation record and the per-event done record, both under ``{analysis_dir}/_status``. A done record is the
+    #: proof that an event's job wrote and read back its region of every series group (and cleared the scenario's
+    #: series stores, when it clears); the slot an allocation gives an event proves nothing.
+    _ALLOCATION_RECORD = "timeseries_allocation.json"
+    _WRITTEN_RECORD = "g_timeseries_written_evt-{event_id}.json"
+
+    def _status_dir(self) -> Path:
+        return Path(self._analysis.analysis_paths.analysis_dir) / "_status"
+
+    def _written_record_path(self, event_id: str) -> Path:
+        return self._status_dir() / self._WRITTEN_RECORD.format(event_id=event_id)
+
+    @staticmethod
+    def _write_json_atomically(path: Path, payload: dict) -> None:
+        """Write ``payload`` to ``path`` through a temporary sibling and ``os.replace``: a kill leaves a whole file."""
+        path.parent.mkdir(parents=True, exist_ok=True)
+        partial = path.with_name(path.name + ".partial")
+        partial.write_text(json.dumps(payload), encoding="utf-8")
+        os.replace(partial, path)
+
+    def _write_through_modes(self, scen: TRITONSWMM_scenario) -> list[tuple[str, str]]:
+        """The ``(mode, group)`` pairs the write-through path writes: every series mode but the observation ones.
+
+        None when ``toggle_consolidate_timeseries`` is off, and none when the system config sets
+        ``observation_points``: an observation group is cut from the gridded store of the same model and is appended
+        before that store is cleared, which an event job that clears its own scenario's stores cannot leave to the
+        serial step. Such an analysis keeps the two passes of ``consolidate_timeseries`` for every group.
+        """
+        if not getattr(self._analysis.cfg_analysis, "toggle_consolidate_timeseries", False):
+            return []
+        if self._observation_points_set():
+            return []
+        return self._timeseries_modes(scen, observation_only=False)
+
+    #: What a refusal of the serial step's series part states it left behind: it runs inside the summary write block.
+    _SUMMARIES_WRITTEN_NOTE = (
+        "; the summary groups were already rewritten and the root stamp removed by this step, so the next "
+        "consolidation rewrites them; no series was written"
+    )
+
+    #: The analysis setting that routes the series to the two passes (DR-19); named by every failure that setting cures.
+    _TWO_PASS_SETTING = "toggle_timeseries_two_pass_fallback"
+
+    def write_through_configured(self) -> bool:
+        """Whether the analysis is configured for the write-through: the series toggle on and no observation points.
+
+        An analysis that is not is routed to the two passes by its configuration, and the fallback setting does not
+        touch it.
+        """
+        return bool(getattr(self._analysis.cfg_analysis, "toggle_consolidate_timeseries", False)) and not (
+            self._observation_points_set()
+        )
+
+    def two_pass_fallback_active(self) -> bool:
+        """Whether a write-through-configured analysis has the transient two-pass setting on (DR-19).
+
+        With it on, the allocation writes no layout, no event job writes a series, and the serial step consolidates
+        the series by the two passes (on a store holding an allocation record, by ``_consolidate_mixed_store``).
+        """
+        return self.write_through_configured() and bool(
+            getattr(self._analysis.cfg_analysis, self._TWO_PASS_SETTING, False)
+        )
+
+    def _consolidate_series_groups(self, verbose: bool = False) -> None:
+        """The series part of the serial step: finish an allocated store, or consolidate by the two passes (DR-19).
+
+        An allocated store (every event's job wrote its region) is finished by ``_finalize_allocated_series``. A
+        store of an analysis not configured for the write-through goes to the two passes by its configuration. For a
+        write-through-configured analysis with no allocation matching it, the two passes are a fallback and fail
+        naming the setting unless it is on; with it on a store with no allocation record is consolidated by
+        ``consolidate_timeseries`` and one holding a record by ``_consolidate_mixed_store``.
+        """
+        allocation = self._write_through_allocation()
+        if allocation is not None and not (self.two_pass_fallback_active() and self._unfinished_events(allocation)):
+            self._finalize_allocated_series(allocation)
+            return
+        if not self.write_through_configured():
+            self.consolidate_timeseries(verbose=verbose)
+            return
+        first = TRITONSWMM_scenario(self._analysis.df_sims.index[0], self._analysis)
+        if not self._write_through_modes(first):
+            self.consolidate_timeseries(verbose=verbose)
+            return
+        store = self._analysis.analysis_paths.analysis_datatree_zarr
+        if not self.two_pass_fallback_active():
+            on_disk = self._allocation_record_on_disk()
+            held = (
+                "no allocation record" if on_disk is None else f"an allocation record in state {on_disk.get('state')!r}"
+            )
+            raise ProcessingError(
+                "consolidate the time series of the analysis store",
+                store,
+                f"the analysis is configured for the write-through, but the store holds {held} that matches the "
+                f"{len(self._analysis.df_sims)} events of the analysis, so the series cannot be taken from the event "
+                "jobs; the two-pass consolidation is not run silently. Set "
+                f"{self._TWO_PASS_SETTING}: true in the analysis config to consolidate the series by the two "
+                "passes (a transient setting, to be switched off once the write-through is fixed). This step already "
+                "rewrote the summary groups and removed the root stamp, so the next consolidation rewrites them; it "
+                "wrote no series",
+            )
+        record = self._allocation_record_on_disk()
+        if record is None:
+            self.consolidate_timeseries(verbose=verbose)
+        else:
+            self._consolidate_mixed_store(record)
+
+    @staticmethod
+    def _first_event_mismatch(record: dict, events: list[int], slugs: list[str]) -> str | None:
+        """The first event the record lays out differently from ``events`` (``slugs``), or None when they agree."""
+        have_ilocs, have_ids = record.get("event_ilocs") or [], record.get("event_ids") or []
+        for k, (event_iloc, slug) in enumerate(zip(events, slugs, strict=True)):
+            if k >= len(have_ilocs) or k >= len(have_ids) or int(have_ilocs[k]) != event_iloc or have_ids[k] != slug:
+                return slug
+        if len(have_ilocs) > len(events):
+            return f"event_iloc {have_ilocs[len(events)]}"
+        return None
+
+    def _consolidate_mixed_store(self, record: dict) -> None:
+        """Consolidate the series of a MIXED store (one holding an allocation record) with the fallback setting on.
+        (DR-19).
+
+        Three steps in order, refusing by name anything outside them. (1) A provisional record whose plan lays out
+        exactly the events of ``df_sims`` in order is completed by ``_resume_allocation`` before any event is visited;
+        a record whose events differ from ``df_sims``, whatever its state, refuses naming the first mismatched event,
+        because no slot is added or relabelled over a store that may hold the only copy of a cleared event. A record
+        a refused re-allocation withdrew changed no group and counts as complete. (2) Each event is visited in order:
+        one whose done record is final is taken as present and verified (its source is not read), every other one
+        is written by the region write of ``write_event_series``, its done record and its clearing included, and a
+        variable the group lacks is created first instead of failing the event. (3) ``_finalize_allocated_series`` runs
+        over the retained and the new done records, after which the store is a completed allocated store.
+        """
+        from hhemt.scenario_records import event_is_removed
+
+        store = self._analysis.analysis_paths.analysis_datatree_zarr
+        events = [int(i) for i in self._analysis.df_sims.index]
+        slugs = [self._event_slug(i) for i in events]
+        operation = "consolidate the time series of a store holding an allocation record"
+        mismatch = self._first_event_mismatch(record, events, slugs)
+        if mismatch is not None:
+            raise ProcessingError(
+                operation,
+                store,
+                f"the allocation record ({record.get('state')}) lays out other events than the analysis has now; the "
+                f"first mismatched event is {mismatch}. No slot is added or relabelled over a store that may hold "
+                f"the only copy of a cleared event{self._SUMMARIES_WRITTEN_NOTE}",
+            )
+        modes = self._write_through_modes(TRITONSWMM_scenario(events[0], self._analysis))
+        if dict(modes) != record.get("groups"):
+            raise ProcessingError(
+                operation,
+                store,
+                f"the modes the analysis consolidates now ({sorted(dict(modes))}) differ from the ones the store was "
+                f"allocated for ({sorted(record.get('groups') or {})}){self._SUMMARIES_WRITTEN_NOTE}",
+            )
+        record_path = self._status_dir() / self._ALLOCATION_RECORD
+        if record.get("state") == "provisional":
+            template = TRITONSWMM_scenario(int(record["template_event_iloc"]), self._analysis)
+            record = self._resume_allocation(record, template, modes, events, slugs)
+        else:
+            if not record.get("layout_versions"):
+                raise ProcessingError(
+                    operation,
+                    store,
+                    f"the allocation record names no layout version{self._SUMMARIES_WRITTEN_NOTE}",
+                )
+            for group in record["groups"].values():
+                state = self._timeseries_group_state(store, group)
+                if state is None or state[1] != events:
+                    raise ProcessingError(
+                        operation,
+                        store,
+                        f"{group} does not hold the events of the analysis in order (store: "
+                        f"{None if state is None else state[1]}, analysis: {events}){self._SUMMARIES_WRITTEN_NOTE}",
+                    )
+                self._refuse_unfit_layout(store, group)
+            record = {k: v for k, v in record.items() if k != "plan"}
+            record["state"] = "complete"
+            self._write_json_atomically(record_path, record)
+
+        analysis_dir = self._analysis.analysis_paths.analysis_dir
+        todo: list[tuple[int, str]] = []
+        for event_iloc, event_id in zip(events, slugs, strict=True):
+            if event_is_removed(analysis_dir, event_id):
+                continue
+            labels = self._stored_labels(record, [event_iloc]).get(event_iloc, {})
+            if not self._event_written(
+                event_id,
+                record,
+                final=True,
+                stored=labels,
+                wording=lambda: self._derived_wording(record, self._done_records(record)),
+            ):
+                todo.append((event_iloc, event_id))
+        sourceless: list[str] = []
+        for event_iloc, event_id in todo:
+            scen = TRITONSWMM_scenario(event_iloc, self._analysis)
+            if any(not Path(getattr(scen.scen_paths, self._TIMESERIES_MODE_CONFIG[m])).exists() for m, _g in modes):
+                sourceless.append(event_id)
+        if sourceless:
+            raise ProcessingError(
+                operation,
+                store,
+                f"{len(sourceless)} event(s) have no final done record and no source series store left, so neither "
+                f"consolidation path can write them: {', '.join(sourceless)}{self._SUMMARIES_WRITTEN_NOTE}",
+            )
+        for event_iloc, _event_id in todo:
+            scen = TRITONSWMM_scenario(event_iloc, self._analysis)
+            self._write_event_into_allocation(record, scen, modes, event_iloc, create_missing=True)
+        self._refuse_unverified_allocation(record)
+        self._finalize_allocated_series(record)
+
+    def _allocation_record_on_disk(self) -> dict | None:
+        """The allocation record as written, complete or provisional, whatever events the analysis holds now."""
+        path = self._status_dir() / self._ALLOCATION_RECORD
+        if not path.is_file():
+            return None
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return record if isinstance(record, dict) else None
+
+    def _write_through_allocation(self) -> dict | None:
+        """The allocation record when the analysis's store was allocated for exactly this scenario set, else None.
+
+        Only a COMPLETE record counts: a provisional one (allocate_timeseries_store writes it before it touches the
+        store) says a layout was being laid down, and an event job may not write a region of a layout that was never
+        finalized.
+        """
+        if not getattr(self._analysis.cfg_analysis, "toggle_consolidate_timeseries", False):
+            return None
+        record = self._allocation_record_on_disk()
+        if record is None or record.get("state") != "complete" or not record.get("layout_versions"):
+            return None
+        events = [int(i) for i in self._analysis.df_sims.index]
+        if record.get("event_ilocs") != events or record.get("event_ids") != [self._event_slug(i) for i in events]:
+            return None
+        return record
+
+    def _source_signature(self, scen: TRITONSWMM_scenario, modes: list[tuple[str, str]]) -> dict[str, str | None]:
+        """Identity of each mode's source store now, None for one that is not there.
+
+        A digest over every file's name, size and modification time, because a Zarr hierarchy is updated IN PLACE: a
+        chunk rewritten by a reprocess leaves the store directory's own inode and mtime untouched, so a directory stat
+        would report a rewritten source as the one the done record was written from.
+        """
+        signature: dict[str, str | None] = {}
+        for ts_mode, _group in modes:
+            path = Path(getattr(scen.scen_paths, self._TIMESERIES_MODE_CONFIG[ts_mode]))
+            if not path.exists():
+                signature[ts_mode] = None
+                continue
+            digest = hashlib.sha256()
+            # The store itself too: a regular file (a NetCDF output) has no members, and its own size and
+            # modification time are then all there is to say it was produced again.
+            for member in [path, *sorted(path.rglob("*"))]:
+                stat = member.stat()
+                digest.update(f"{member.relative_to(path)}\0{stat.st_size}\0{stat.st_mtime_ns}\n".encode())
+            signature[ts_mode] = digest.hexdigest()
+        return signature
+
+    def _event_written(
+        self,
+        event_id: str,
+        record: dict,
+        signature: dict[str, str | None] | None = None,
+        *,
+        final: bool = False,
+        stored: dict[str, dict[str, str | None]] | None = None,
+        wording=None,
+    ) -> bool:
+        """Whether the event's done record exists and is bound to ``record``'s layout, its labels and its sources.
+
+        The done record is bound per group (DR-16): the layout version and the ``elapsed_s`` axis (step and length) it
+        was written under must equal the allocation record's, and given ``stored`` (the event's labels as they stand in
+        the store, from ``_stored_labels``) its read-back ``event_id``, start and variable-set record must equal the
+        stored ones. The variable-set record is a per-event label the serial step rewrites from the done records after
+        every job; from then on it is read against the variables the record names: ``wording`` is a callable returning
+        what ``_derived_wording`` computes, called only when the stored record differs from the one read back.
+        Relabelling one event therefore voids that event's record alone.
+
+        Given ``signature``, a record whose source stores differ from the ones now there was written from an older
+        production of them (a reprocess); a source that is gone was cleared by the job that wrote the record. With
+        ``final`` the record must also say the event is finished: when the analysis clears the scenario's series
+        stores, the record of the read-back (written BEFORE any deletion, as the proof a restart acts on) is not the
+        event's completion until the clearing is recorded done in it.
+        """
+        try:
+            body = json.loads(self._written_record_path(event_id).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        if not isinstance(body, dict) or body.get("event_id") != event_id or body.get("groups") != record["groups"]:
+            return False
+        groups = list(record["groups"].values())
+        for group in groups:
+            if body.get("layout", {}).get(group) != record["layout_versions"].get(group):
+                return False
+            if body.get("axes", {}).get(group) != record["axis"].get(group):
+                return False
+        if stored is not None:
+            for group in groups:
+                have, want = stored.get(group), body.get("labels", {}).get(group)
+                if have is None or want is None:
+                    return False
+                if have["event_id"] != want["event_id"] or have["event_start_datetime"] != want["event_start_datetime"]:
+                    return False
+                if have["variable_set"] != want["variable_set"]:
+                    derived = {} if wording is None else wording()
+                    if have["variable_set"] != derived.get((group, int(body["event_iloc"]))):
+                        return False
+        if (
+            final
+            and getattr(self._analysis.cfg_analysis, "toggle_clear_scenario_timeseries_after_consolidation", False)
+            and not body.get("cleared")
+        ):
+            return False
+        return all(
+            now is None or body.get("sources", {}).get(ts_mode) == now for ts_mode, now in (signature or {}).items()
+        )
+
+    def _done_records(self, record: dict) -> dict[str, dict | None]:
+        """Every event's done record as written, None for an event that has none."""
+        out: dict[str, dict | None] = {}
+        for event_id in record["event_ids"]:
+            try:
+                body = json.loads(self._written_record_path(event_id).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                body = None
+            out[event_id] = body if isinstance(body, dict) else None
+        return out
+
+    def _stored_labels(
+        self, record: dict, event_ilocs: list[int] | None = None
+    ) -> dict[int, dict[str, dict[str, str | None]]]:
+        """The labels each event holds in each series group now: ``{event_iloc: {group: {label: text}}}``.
+
+        The labels are ``event_id``, ``event_start_datetime`` (ISO text) and the variable-set record, None for a label
+        the group does not carry. Read from the coordinate arrays alone, and only for ``event_ilocs`` when given.
+        """
+        store = self._analysis.analysis_paths.analysis_datatree_zarr
+        out: dict[int, dict[str, dict[str, str | None]]] = {}
+        for group in record["groups"].values():
+            if self._timeseries_group_state(store, group) is None:
+                continue
+            stored = xr.open_zarr(store, group=group, consolidated=zarr_store_has_index(store), chunks=None)
+            positions = [int(v) for v in stored["event_iloc"].values]
+            columns = {
+                name: np.asarray(stored[name].values) if name in stored.variables else None
+                for name in ("event_id", "event_start_datetime", VARIABLE_SET_COORD)
+            }
+            for k, event_iloc in enumerate(positions):
+                if event_ilocs is not None and event_iloc not in event_ilocs:
+                    continue
+                ids, starts, words = columns["event_id"], columns["event_start_datetime"], columns[VARIABLE_SET_COORD]
+                out.setdefault(event_iloc, {})[group] = {
+                    "event_id": None if ids is None else str(ids[k]),
+                    "event_start_datetime": None if starts is None else pd.Timestamp(starts[k]).isoformat(),
+                    "variable_set": None if words is None else str(words[k]),
+                }
+        return out
+
+    def _derived_wording(self, record: dict, done: dict[str, dict | None]) -> dict[tuple[str, int], str]:
+        """Each event's variable-set record as the two passes word it, from the variables the done records name.
+
+        ``{(group, event_iloc): sentence}``. An event is worded against the variables of the events before it in
+        ``df_sims`` order (the variables its group held when the two passes appended it), an event that creates the
+        group as one carrying all of the group's variables. An event with no done record (a removed scenario) adds
+        nothing and is not worded.
+        """
+        out: dict[tuple[str, int], str] = {}
+        for ts_mode, group in record["groups"].items():
+            held: set[str] = set()
+            for event_iloc, event_id in zip(record["event_ilocs"], record["event_ids"], strict=True):
+                body = done.get(event_id)
+                names = None if body is None else (body.get("own") or {}).get(ts_mode)
+                if names is None:
+                    continue
+                own = {str(n) for n in names}
+                out[(group, int(event_iloc))] = self._series_variable_set_record(
+                    group, int(event_iloc), own, held or None
+                )
+                held |= own
+        return out
+
+    def _unfinished_events(self, record: dict) -> list[str]:
+        """The events of the analysis, in order, that hold no final done record and whose directory was not removed.
+
+        A removed scenario (D24 (e)) has no job and no directory: the tree already holds its slice, which the
+        allocation required of it.
+        """
+        from hhemt.scenario_records import event_is_removed
+
+        analysis_dir = self._analysis.analysis_paths.analysis_dir
+        done = self._done_records(record)
+        stored = self._stored_labels(record)
+        derived: dict[tuple[str, int], str] | None = None
+
+        def wording() -> dict[tuple[str, int], str]:
+            nonlocal derived
+            if derived is None:
+                derived = self._derived_wording(record, done)
+            return derived
+
+        return [
+            event_id
+            for event_iloc, event_id in zip(record["event_ilocs"], record["event_ids"], strict=True)
+            if not event_is_removed(analysis_dir, event_id)
+            and not self._event_written(
+                event_id, record, final=True, stored=stored.get(int(event_iloc), {}), wording=wording
+            )
+        ]
+
+    def _refuse_events_without_done_record(self, record: dict) -> None:
+        """Refuse, naming every event of the analysis whose job left no final done record, unless it was removed."""
+        missing = self._unfinished_events(record)
+        if missing:
+            raise ProcessingError(
+                "consolidate the time series of an allocated store",
+                self._analysis.analysis_paths.analysis_datatree_zarr,
+                f"{len(missing)} of {len(record['event_ids'])} event(s) have no done record, so their series were not "
+                f"written into the allocated store: {', '.join(missing)}. Run the consolidate_scenario job of each; "
+                "no series was written by this check",
+            )
+
+    def _refuse_unverified_allocation(self, record: dict) -> None:
+        """Refuse an allocated store whose done records are not final or whose group layout no longer fits the record.
+
+        Read from the store's metadata and the records only, so it costs the same on the indexed reuse path: every
+        series group holds every event of the allocation in order, each event axis is one chunk per event and
+        unsharded.
+        """
+        store = self._analysis.analysis_paths.analysis_datatree_zarr
+        self._refuse_events_without_done_record(record)
+        for group in record["groups"].values():
+            state = self._timeseries_group_state(store, group)
+            if state is None or state[1] != record["event_ilocs"]:
+                raise ProcessingError(
+                    "consolidate the time series of an allocated store",
+                    store,
+                    f"{group} does not hold the events the allocation laid out (record: {record['event_ilocs']}, "
+                    f"store: {None if state is None else state[1]}); no series was written by this check",
+                )
+            self._refuse_unfit_layout(store, group)
+
+    @staticmethod
+    def _json_safe(value):
+        """``value`` as plain JSON data: numpy scalars and arrays become Python ones, anything else its text."""
+        return json.loads(json.dumps(value, default=lambda v: v.tolist() if hasattr(v, "tolist") else str(v)))
+
+    def _finalize_allocated_series(self, record: dict) -> None:
+        """The metadata of an allocated store that only the end of the run knows (DR-12, DR-13, DR-18); no series data.
+
+        Called by the serial step, inside its ``deferred_consolidation`` block, after ``_refuse_unverified_allocation``
+        found every event final. Per group: (1) each array no event emitted, which holds no chunk, is removed, so the
+        group holds exactly the variables the two passes would have created; (2) the variable attributes of an array
+        laid out blank come from the first event whose done record carries that variable; (3) every event's
+        variable-set record is rewritten, worded as the two passes word it, from the variables the done records name;
+        (4) the group attributes are those of the event the two passes append last. Each step is idempotent, so a kill
+        in this step is repaired by running it again. The consolidated index is rebuilt once by the caller's block.
+        """
+        import zarr
+
+        store = self._analysis.analysis_paths.analysis_datatree_zarr
+        done = self._done_records(record)
+        for ts_mode, group in record["groups"].items():
+            held: set[str] = set()
+            wording: dict[int, str] = {}
+            attrs: dict | None = None
+            var_attrs: dict[str, dict] = {}
+            for event_iloc, event_id in zip(record["event_ilocs"], record["event_ids"], strict=True):
+                body = done.get(event_id)
+                names = None if body is None else (body.get("own") or {}).get(ts_mode)
+                if names is None:
+                    continue
+                own = {str(n) for n in names}
+                wording[int(event_iloc)] = self._series_variable_set_record(group, int(event_iloc), own, held or None)
+                held |= own
+                attrs = (body.get("attrs") or {}).get(group, attrs)
+                for name, value in ((body.get("var_attrs") or {}).get(group) or {}).items():
+                    var_attrs.setdefault(name, value)
+            root = zarr.open_group(str(store), mode="r+", path=group)
+            layout = self._series_group_layout(store, group)
+            for name in sorted(layout[0]) if layout is not None else []:
+                if name not in held and root[name].nchunks_initialized == 0:
+                    del root[name]
+            for name in record.get("created_variables", {}).get(group, []):
+                if name in held and name in root and name in var_attrs:
+                    root[name].attrs.update(var_attrs[name])
+            if attrs is not None:
+                # Replaced whole, as the append replaces them, but for the xarray-owned list of coordinates that
+                # belong to no variable, which the group keeps.
+                kept = {k: v for k, v in dict(root.attrs).items() if k == "coordinates"}
+                root.attrs.put({**attrs, **kept})
+            if VARIABLE_SET_COORD in root:
+                stored = xr.open_zarr(store, group=group, consolidated=False, chunks=None)
+                positions = [int(v) for v in stored["event_iloc"].values]
+                current = np.asarray(stored[VARIABLE_SET_COORD].values)
+                words = current.copy()
+                for k, event_iloc in enumerate(positions):
+                    if event_iloc in wording:
+                        words[k] = wording[event_iloc]
+                if not np.array_equal(words, current):
+                    labels = xr.Dataset(
+                        coords={VARIABLE_SET_COORD: ("event_iloc", words, stored[VARIABLE_SET_COORD].attrs)}
+                    )
+                    self._write_event_region(labels, store, group, {"event_iloc": slice(0, len(positions))}, False)
+
+    def _refuse_unallocated_variables(self, store: Path, group: str, ds: xr.Dataset, event_iloc: int) -> None:
+        """Refuse a slice needing an array the allocation did not create (an unindexed store takes no new array)."""
+        variables, has_record = self._series_group_layout(store, group)
+        extra = sorted(str(v) for v in set(ds.data_vars) - set(variables))
+        if extra or (VARIABLE_SET_COORD in ds.coords and not has_record):
+            raise ProcessingError(
+                "write an event's time series into an allocated store",
+                store,
+                f"scenario {self._event_slug(event_iloc)} (event_iloc {event_iloc}) carries "
+                f"{extra or [VARIABLE_SET_COORD]} that {group} was not allocated with; nothing was written and the "
+                f"source was kept. The configured set the allocation lays out does not predict it: fix the set, or "
+                f"set {self._TWO_PASS_SETTING}: true to consolidate the series by the two passes",
+            )
+
+    def _ensure_series_coords(self, store: Path, group: str, ds: xr.Dataset) -> None:
+        """Create in ``group`` every coordinate of ``ds`` that carries no ``event_iloc`` and that the group lacks.
+
+        The fixed axis of a variable the group did not hold (a pollutant axis): ``_ensure_series_variables`` creates
+        the arrays only, and a region write carries no such coordinate.
+        """
+        stored = xr.open_zarr(store, group=group, consolidated=zarr_store_has_index(store), chunks=None)
+        missing = {
+            str(name): ds.coords[name].variable
+            for name in ds.coords
+            if "event_iloc" not in ds.coords[name].dims and str(name) not in stored.variables
+        }
+        if not missing:
+            return
+        with deferred_consolidation(store):
+            append_zarr(xr.Dataset(coords=missing), store, group=group, consolidate=False, mode="a")
+
+    def write_event_series(self, event_iloc: int) -> bool:
+        """One event's job of the write-through path: its own region of every series group, then its done record.
+
+        Returns False, doing nothing, for an analysis not configured for the write-through (it consolidates the
+        series by its configuration) and, with ``toggle_timeseries_two_pass_fallback`` on, for every event: no job
+        writes a series then and the serial step consolidates them by the two passes. A configured analysis whose
+        store holds no complete allocation record matching it raises, naming that setting (DR-19). Otherwise the
+        event's slice of each mode is checked against the
+        stored layout of its group (a variable the group lacks, or a fixed axis or label that differs, fails the job
+        naming it and the setting before anything is written or cleared, DR-13), written into its region with no
+        metadata document touched, and read back against its source; the event's done record is written, bound to
+        each group's layout version, axis and read-back labels (DR-16); and only then are the scenario's series
+        stores cleared under the existing pending and done records when the clearing toggle is on. That order is what
+        makes a kill safe: the record proves the read-back before a byte of the source is deleted, and the next run
+        of this event finds a current record and resumes the clearing instead of reading a partly deleted source. An
+        event whose done record counts, under this layout and these sources, is skipped. The axes and the start come
+        from the allocation record, so the job builds no other scenario.
+        """
+        event_iloc = int(event_iloc)
+        if not self.write_through_configured() or self.two_pass_fallback_active():
+            return False
+        scen = TRITONSWMM_scenario(event_iloc, self._analysis)
+        modes = self._write_through_modes(scen)
+        if not modes:
+            return False
+        record = self._write_through_allocation()
+        if record is None:
+            raise ProcessingError(
+                "write an event's time series into an allocated store",
+                self._analysis.analysis_paths.analysis_datatree_zarr,
+                f"the analysis is configured for the write-through, but the store holds no complete allocation "
+                f"record matching its {len(self._analysis.df_sims)} events, so scenario {self._event_slug(event_iloc)} "
+                f"(event_iloc {event_iloc}) has no region to write; nothing was written. Set "
+                f"{self._TWO_PASS_SETTING}: true in the analysis config to consolidate the series by the two passes "
+                "(a transient setting, to be switched off once the write-through is fixed)",
+            )
+        return self._write_event_into_allocation(record, scen, modes, event_iloc)
+
+    def _write_event_into_allocation(
+        self,
+        record: dict,
+        scen: TRITONSWMM_scenario,
+        modes: list[tuple[str, str]],
+        event_iloc: int,
+        *,
+        create_missing: bool = False,
+    ) -> bool:
+        """The region write of ``write_event_series`` over a complete ``record``; True once the event is final.
+
+        With ``create_missing`` (the serial step of a mixed store, DR-19) a variable the group lacks is created first,
+        by ``_ensure_series_variables``, instead of failing the event; the array is bare, as the two passes leave it.
+        """
+        store = self._analysis.analysis_paths.analysis_datatree_zarr
+        if event_iloc not in record["event_ilocs"]:
+            raise ProcessingError(
+                "write an event's time series into an allocated store",
+                store,
+                f"event_iloc {event_iloc} is not an event of the allocation",
+            )
+        event_id = record["event_ids"][record["event_ilocs"].index(event_iloc)]
+        if dict(modes) != record["groups"]:
+            raise ProcessingError(
+                "write an event's time series into an allocated store",
+                store,
+                f"the modes the analysis consolidates now ({sorted(dict(modes))}) differ from the ones the store was "
+                f"allocated for ({sorted(record['groups'])}); nothing was written",
+            )
+        signature = self._source_signature(scen, modes)
+        # A store whose clearing the log records as pending is half deleted by this event's own earlier run, so it
+        # cannot be compared with the source the record was written from; that record is the proof of its slice.
+        for model_type, model_modes in self._modes_by_model(modes).items():
+            log = scen.get_log(model_type)
+            for ts_mode, _group in model_modes:
+                pending_field = getattr(log, self._TIMESERIES_CLEARED_FIELDS[ts_mode][1], None)
+                if pending_field is not None and pending_field.get():
+                    signature.pop(ts_mode, None)
+        derived: dict[tuple[str, int], str] | None = None
+
+        def wording() -> dict[tuple[str, int], str]:
+            nonlocal derived
+            if derived is None:
+                derived = self._derived_wording(record, self._done_records(record))
+            return derived
+
+        labels = self._stored_labels(record, [event_iloc]).get(event_iloc, {})
+        if self._event_written(event_id, record, signature, stored=labels, wording=wording):
+            self._finish_event_clearing(scen, event_id, event_iloc, modes)
+            return True
+        # A record from an older source, or an older layout, stops being true the moment this event's region is
+        # rewritten: remove it first, so a kill part-way leaves no success marker over a half-written region.
+        self._written_record_path(event_id).unlink(missing_ok=True)  # EXEMPT-DU: status-flag
+        axes = {
+            ts_mode: (float(mode_axis["step"]), self._axis_values(float(mode_axis["step"]), int(mode_axis["n_steps"])))
+            for ts_mode, mode_axis in record["axes"].items()
+        }
+        details: dict[str, dict] = {}
+        verified = self._consolidate_event_series(
+            scen,
+            event_iloc,
+            self._modes_by_model(modes),
+            axes,
+            pd.Timestamp(record["starts"][str(event_iloc)]),
+            clear=False,
+            write_through=True,
+            details=details,
+            create_missing=create_missing,
+        )
+        absent = sorted(set(dict(modes)) - set(details))
+        if absent:
+            raise ProcessingError(
+                "write an event's time series into an allocated store",
+                store,
+                f"scenario {self._event_slug(event_iloc)} (event_iloc {event_iloc}) wrote no slice of {absent}: its "
+                "clearing is recorded as pending or done without a done record, so the slice cannot be shown to be "
+                "the one the store holds; no record was written",
+            )
+        groups = dict(modes)
+        labels = self._stored_labels(record, [event_iloc]).get(event_iloc, {})
+        self._write_json_atomically(
+            self._written_record_path(event_id),
+            {
+                "event_id": event_id,
+                "event_iloc": event_iloc,
+                "groups": groups,
+                "sources": signature,
+                "layout": {group: record["layout_versions"][group] for group in groups.values()},
+                "axes": {group: record["axis"][group] for group in groups.values()},
+                "labels": labels,
+                "own": {ts_mode: details[ts_mode]["own"] for ts_mode in groups},
+                "attrs": {group: details[ts_mode]["attrs"] for ts_mode, group in groups.items()},
+                "var_attrs": {group: details[ts_mode]["var_attrs"] for ts_mode, group in groups.items()},
+                "variables": {
+                    ts_mode: sorted(names) for model in verified.values() for ts_mode, names in model.items()
+                },
+                "cleared": False,
+            },
+        )
+        self._finish_event_clearing(scen, event_id, event_iloc, modes)
+        return True
+
+    def _finish_event_clearing(self, scen: TRITONSWMM_scenario, event_id: str, event_iloc: int, modes) -> None:
+        """Delete the scenario's series stores of the modes its done record verified, and record the clearing done.
+
+        Called AFTER the event's done record is written, so the record proves the read-back before any byte of the
+        source is deleted. A store whose clearing the log records as pending is finished from the record and the store,
+        never from the partly deleted source, and a store already recorded as cleared is left alone. The variable names
+        come from the record, because after a kill the source can no longer say which variables its slice held.
+        """
+        if not getattr(self._analysis.cfg_analysis, "toggle_clear_scenario_timeseries_after_consolidation", False):
+            return
+        path = self._written_record_path(event_id)
+        body = json.loads(path.read_text(encoding="utf-8"))
+        if body.get("cleared"):
+            return
+        names = body.get("variables", {})
+        for model_type, model_modes in self._modes_by_model(modes).items():
+            log = scen.get_log(model_type)
+            to_clear: dict[str, list[str]] = {}
+            for ts_mode, group in model_modes:
+                cleared_name, pending_name = self._TIMESERIES_CLEARED_FIELDS[ts_mode]
+                cleared_field = getattr(log, cleared_name, None)
+                if cleared_field is not None and cleared_field.get():
+                    continue
+                pending_field = getattr(log, pending_name, None)
+                pending = list(pending_field.get() or []) if pending_field is not None else []
+                if pending:
+                    self._finish_pending_clearing(scen, log, ts_mode, group, event_iloc, pending)
+                    continue
+                if not names.get(ts_mode):
+                    raise ProcessingError(
+                        "clear a scenario's consolidated time-series stores",
+                        path,
+                        f"the done record of scenario {self._event_slug(event_iloc)} (event_iloc {event_iloc}) names "
+                        f"no verified variable of its {ts_mode} store, so the store cannot be cleared",
+                    )
+                to_clear[ts_mode] = list(names[ts_mode])
+            if to_clear:
+                self._clear_scenario_timeseries(scen, log, to_clear)
+        body["cleared"] = True
+        self._write_json_atomically(path, body)
+
+    def _label_mismatch(self, store: Path, group: str, ds: xr.Dataset) -> str | None:
+        """What of ``ds``'s fixed axes and labels the stored group does not share, or None when they agree.
+
+        A region write carries no coordinate that is not along ``event_iloc`` and the read-back compares data by
+        position, so a reordered or re-stepped axis of the same length would be stamped with the labels of the
+        event that allocated the group. Every non-event coordinate and every non-event dimension size is compared.
+        """
+        stored = xr.open_zarr(store, group=group, consolidated=zarr_store_has_index(store), chunks=None)
+        for name, coord in ds.coords.items():
+            if "event_iloc" in coord.dims:
+                continue
+            if name not in stored.variables:
+                return f"{name} is not stored in the group"
+            have = stored[name]
+            if have.dims != coord.dims or have.shape != coord.shape:
+                return f"{name} is {have.dims} {have.shape} in the group and {coord.dims} {coord.shape} here"
+            if not self._arrays_equal(np.asarray(have.values), np.asarray(coord.values)):
+                return f"{name} holds other labels or values in the group than here"
+        for dim, size in ds.sizes.items():
+            if dim != "event_iloc" and int(stored.sizes.get(dim, -1)) != int(size):
+                return f"dimension {dim} has length {stored.sizes.get(dim)} in the group and {size} here"
+        return None
+
+    def _refuse_changed_labels(self, store: Path, group: str, ds: xr.Dataset, event_iloc: int) -> None:
+        """Refuse, before any byte is written or cleared, a slice whose fixed axes or labels differ from the group's."""
+        why = self._label_mismatch(store, group, ds)
+        if why is not None:
+            raise ProcessingError(
+                "write an event's time series into an allocated store",
+                store,
+                f"scenario {self._event_slug(event_iloc)} (event_iloc {event_iloc}) does not share the axes "
+                f"of {group}: {why}; nothing was written and the source was kept. A store that cannot take this "
+                f"event is consolidated by the two passes only with {self._TWO_PASS_SETTING}: true",
+            )
+
+    def _event_labels_match(self, store: Path, group: str, ds: xr.Dataset, event_iloc: int) -> bool:
+        """Whether the event's id, start and variable-set record read back from the group equal the ones written."""
+        stored = xr.open_zarr(store, group=group, consolidated=zarr_store_has_index(store), chunks=None)
+        positions = [int(v) for v in stored["event_iloc"].values]
+        if event_iloc not in positions:
+            return False
+        read = stored.isel(event_iloc=positions.index(event_iloc))
+        for name in ("event_id", "event_start_datetime", VARIABLE_SET_COORD):
+            if name not in ds.coords:
+                continue
+            if name not in stored.variables:
+                return False
+            want, got = np.asarray(ds[name].values).reshape(-1)[0], np.asarray(read[name].values).reshape(-1)[0]
+            if name == "event_start_datetime":
+                if pd.Timestamp(want) != pd.Timestamp(got):
+                    return False
+            elif str(want) != str(got):
+                return False
+        return True
+
+    #: Variables whose dimensions (a pollutant axis) cannot be read from a template that lacks them.
+    _DIMS_UNKNOWN_VARIABLES = frozenset({"pollutant_conc", "link_pollutant_conc"})
+
+    #: The kind of ``timeseries_selection`` each series mode's stored variables belong to, by the mode's name ending.
+    _SELECTION_KIND_BY_MODE_SUFFIX = (
+        ("_swmm_node_ts", "swmm_node"),
+        ("_swmm_link_ts", "swmm_link"),
+        ("_system_ts", "swmm_system"),
+        ("_triton_ts", "triton_gridded"),
+    )
+
+    def _configured_series_variables(self, scen: TRITONSWMM_scenario, ts_mode: str) -> tuple[str, ...] | None:
+        """The variables the configuration lets ``ts_mode``'s store hold, or None for a mode no setting selects.
+
+        The CONFIGURED SET (DR-13), computed from the analysis configuration alone: ``resolve_keep`` of the mode's kind
+        and model family over its keep-field, narrowed to ``coupling_exchange_flow`` only with
+        ``toggle_coupling_exchange_flow`` on, to the three path-3 variables only with the coupling diagnostics on, to
+        the two open-water outfall variables only when the analysis lists a driven-stage outfall, and to
+        ``pollutant_conc`` and ``link_pollutant_conc`` only when the SWMM model declares a pollutant (kept when its
+        file cannot be read, the larger set). The coupled node store also carries ``is_coupling_node``, which no
+        setting drops. The performance and observation modes have no selection and take the template's variables.
+        """
+        kind = next((k for suffix, k in self._SELECTION_KIND_BY_MODE_SUFFIX if ts_mode.endswith(suffix)), None)
+        if kind is None or ts_mode in self._OBSERVATION_SERIES_MODES:
+            return None
+        from hhemt.process_simulation import expected_coupling_captures
+        from hhemt.scenario import ordered_inp_pollutants
+        from hhemt.swmm_utils import driven_stage_outfalls
+        from hhemt.timeseries_selection import (
+            _COUPLING_DIAGNOSTIC_NODE,
+            _OPEN_WATER_OUTFALL_NODE,
+            keep_setting,
+            resolve_keep,
+        )
+
+        cfg = self._analysis.cfg_analysis
+        family = registry.family_for(self._TIMESERIES_MODE_MODEL[ts_mode])
+        names = list(resolve_keep(kind, family, keep_setting(cfg, kind)))
+        dropped: set[str] = set()
+        if not getattr(cfg, "toggle_coupling_exchange_flow", False):
+            dropped.add("coupling_exchange_flow")
+        if not any(c.name == "swmm_node_path3" for c in expected_coupling_captures(cfg)):
+            dropped.update(_COUPLING_DIAGNOSTIC_NODE)
+        if not driven_stage_outfalls(cfg):
+            dropped.update(_OPEN_WATER_OUTFALL_NODE)
+        if kind in ("swmm_node", "swmm_link"):
+            inp = (
+                scen.scen_paths.swmm_hydraulics_inp
+                if ts_mode.startswith("tritonswmm")
+                else scen.scen_paths.swmm_full_inp
+            )
+            try:
+                declares = bool(ordered_inp_pollutants(inp))
+            except OSError:
+                declares = True
+            if not declares:
+                dropped.update(self._DIMS_UNKNOWN_VARIABLES)
+        names = [n for n in names if n not in dropped]
+        if kind == "swmm_node" and ts_mode.startswith("tritonswmm"):
+            names.append("is_coupling_node")
+        return tuple(dict.fromkeys(names))
+
+    def _base_variable(self, like: xr.Dataset) -> xr.DataArray | None:
+        """The time-carrying variable of ``like`` with the fewest dimensions: what a blank variable is laid out on."""
+        candidates = [da for da in like.data_vars.values() if "elapsed_s" in da.dims]
+        return min(candidates, key=lambda da: da.ndim) if candidates else None
+
+    def _blank_array_spec(self, ts_mode: str, base: xr.DataArray, dtype) -> dict:
+        """How to lay out a variable no source has yet: dims, shape (None along ``event_iloc``), chunks and dtype.
+
+        The chunks are the ones ``_ensure_series_variables`` gives an array the two passes create for a later event:
+        one event per chunk, and along every other dimension the dask chunk of a gridded (lazy) slice or the whole
+        dimension of a loaded one. A type that cannot be missing is held as float64, as ``_nan_array`` holds it.
+        """
+        np_dtype = np.dtype(dtype)
+        if np_dtype.kind not in "mMf":
+            np_dtype = np.dtype("float64")
+        encoded = base.encoding.get("chunks")
+        chunks: list[int] = []
+        for i, dim in enumerate(base.dims):
+            if dim == "event_iloc":
+                chunks.append(1)
+            elif self._is_gridded_mode(ts_mode) and base.chunks is not None:
+                chunks.append(int(base.chunks[i][0]))
+            elif self._is_gridded_mode(ts_mode) and encoded and len(encoded) == base.ndim:
+                chunks.append(int(encoded[i]))
+            else:
+                chunks.append(int(base.shape[i]))
+        return {
+            "dims": [str(d) for d in base.dims],
+            "shape": [None if d == "event_iloc" else int(n) for d, n in zip(base.dims, base.shape, strict=True)],
+            "chunks": chunks,
+            "dtype": np_dtype.name,
+        }
+
+    def _created_specs(
+        self,
+        store: Path,
+        ts_mode: str,
+        group: str,
+        like: xr.Dataset,
+        names: set[str],
+        own: set[str],
+        model: xr.Dataset | None,
+    ) -> dict[str, dict]:
+        """The layout of each variable of ``names`` the group is given: a template variable by its own, else blank.
+
+        A variable the template carries is laid out as the template has it (its dims and type); one it lacks (DR-13) is
+        float64 on the dims of the group's base time variable. A SOURCE-SHAPED variable (``_DIMS_UNKNOWN_VARIABLES``,
+        whose pollutant axis only a source can name) is laid out only from a template that carries it; otherwise it is
+        left out of the layout with no refusal, and an event that later carries it fails naming it and the fallback
+        setting (``_refuse_unallocated_variables``).
+        """
+        specs: dict[str, dict] = {}
+        base = self._base_variable(like)
+        for name in sorted(names):
+            if model is not None and name in own and name in model.data_vars:
+                specs[name] = self._blank_array_spec(ts_mode, model[name], model[name].dtype)
+                continue
+            if name in self._DIMS_UNKNOWN_VARIABLES:
+                continue
+            if base is None:
+                raise WriteThroughRefused(
+                    "allocate the time-series store",
+                    store,
+                    f"{group} is configured to hold {name}, which the template event lacks, and the group has no time "
+                    "variable to lay it out on",
+                )
+            specs[name] = self._blank_array_spec(ts_mode, base, "float64")
+        return specs
+
+    def _template_model(
+        self,
+        store: Path,
+        scen: TRITONSWMM_scenario,
+        ts_mode: str,
+        group: str,
+        template: int,
+        starts: dict[int, "pd.Timestamp"],
+        step: float,
+        axis: np.ndarray,
+        configured: tuple[str, ...] | None,
+    ) -> tuple[xr.Dataset, set[str]]:
+        """The template event's slice as the two passes would append it first, and the variables its source carries.
+
+        Refuses, naming them, a source variable the configured set does not hold (DR-13): a writer produced a
+        variable the set's computation did not predict, and no layout is laid out from such a source.
+        """
+        raw = self._timeseries_slice(scen, ts_mode, template, starts[template], step, axis)
+        own = {str(v) for v in raw.data_vars}
+        outside = sorted(own - set(configured)) if configured is not None else []
+        if outside:
+            raise WriteThroughRefused(
+                "allocate the time-series store",
+                store,
+                f"the template event (event_iloc {template}) carries {outside} in its {ts_mode} store, which the "
+                f"analysis configuration does not predict for {group} ({sorted(configured)}); nothing was laid out",
+            )
+        return self._widen_event_strings(self._join_series_outer(store, group, raw), group), own
+
+    def _refuse_slot_over_cleared_event(
+        self,
+        store: Path,
+        ts_mode: str,
+        group: str,
+        events: list[int],
+        slugs: list[str],
+        removed: set[int],
+        positions: list[int],
+        reason: str,
+    ) -> None:
+        """Refuse when an event at one of ``positions`` has its ``ts_mode`` source cleared or its clearing pending.
+
+        A cleared slice is the only copy and carries the labels it was written with, so a blank slot, or a relabelled
+        one, would be taken for it. Reads the scenario logs only.
+        """
+        cleared_name, pending_name = self._TIMESERIES_CLEARED_FIELDS[ts_mode]
+        for k in positions:
+            if events[k] in removed:
+                continue
+            log = TRITONSWMM_scenario(events[k], self._analysis).get_log(self._TIMESERIES_MODE_MODEL[ts_mode])
+            cleared_field, pending_field = getattr(log, cleared_name, None), getattr(log, pending_name, None)
+            if (cleared_field is not None and cleared_field.get()) or (
+                pending_field is not None and pending_field.get()
+            ):
+                raise WriteThroughRefused(
+                    "allocate the time-series store",
+                    store,
+                    f"{group}: {reason} for scenario {slugs[k]} (event_iloc {events[k]}), whose {ts_mode} store is "
+                    "cleared or being cleared, so the slice it holds is the only copy and the new slot or label "
+                    "would be taken for it; nothing was written",
+                )
+
+    def _first_outside_event_not_final(
+        self, prior: dict | None, groups: dict[str, str], events: list[int], outside: list[int], removed: set[int]
+    ) -> str | None:
+        """The first event of ``outside`` with no final done record under ``prior`` and not removed, or None (DR-17).
+
+        A reprocess DAG covers the events whose outputs are available while the allocation covers every event of
+        ``df_sims``: an event outside the DAG will not be written again, so its slice must already be final. Reads
+        records and stored labels only. A prior record that is not a finished allocation for these events and groups
+        (complete, or withdrawn by a refused re-allocation that changed no group) leaves every outside event
+        unproven.
+        """
+        usable = (
+            prior is not None
+            and prior.get("state") in ("complete", "withdrawn")
+            and prior.get("event_ilocs") == events
+            and prior.get("groups") == groups
+            and bool(prior.get("layout_versions"))
+        )
+        if not usable:
+            return next((self._event_slug(i) for i in outside if i not in removed), None)
+        done = self._done_records(prior)
+        stored = self._stored_labels(prior)
+        derived: dict[tuple[str, int], str] | None = None
+
+        def wording() -> dict[tuple[str, int], str]:
+            nonlocal derived
+            if derived is None:
+                derived = self._derived_wording(prior, done)
+            return derived
+
+        for event_iloc in outside:
+            if event_iloc in removed:
+                continue
+            if not self._event_written(
+                prior["event_ids"][events.index(event_iloc)],
+                prior,
+                final=True,
+                stored=stored.get(event_iloc, {}),
+                wording=wording,
+            ):
+                return self._event_slug(event_iloc)
+        return None
+
+    def allocate_timeseries_store(
+        self, template_event_iloc: int | None = None, scheduled_event_ilocs: list[int] | None = None
+    ) -> dict | None:
+        """Lay out every series group of the analysis store once, at its final shape over every event of ``df_sims``.
+
+        Each array is allocated with ``compute=False``, so no data block is written: chunk length 1 along
+        ``event_iloc`` for every array that carries it, no sharding, the event labels written for every event, and
+        string columns at their fixed widths, so no event job ever has to extend an array or widen a column. The
+        arrays are the template event's variables plus every other variable of the analysis configuration's CONFIGURED
+        SET (DR-13), so a variable a later event carries is already there. Chunk shapes and codecs are the ones the
+        two passes give the group when their first event creates it (DR-18). The consolidated index is then removed
+        once (``invalidate_consolidated_index``) and the allocation record written, with one layout version per group
+        (``layout_versions``) that changes only when this step creates the group. Everything that can refuse is
+        checked for every group before the first write.
+
+        ``template_event_iloc`` names the event whose source stores give a new group its dimensions, coordinates and
+        dtypes (default the first of ``df_sims``; the Snakefile passes the event whose process flag the rule waits
+        for). ``scheduled_event_ilocs`` names the events the workflow runs (a reprocess runs a subset): every other
+        event must already hold a final done record or have been removed, else no layout is written and
+        ``WriteThroughRefused`` names the first such event (DR-17). A group the store already holds, whose events are
+        the first ones of ``df_sims`` in order, is
+        extended in place for the remaining events and for the configured variables it lacks. Raises
+        ``WriteThroughRefused``, naming the first mismatched event, for a group holding events in another order, a
+        sharded event axis or one chunked longer than 1, a string column narrower than its fixed width, a template
+        variable outside the configured set, a removed event with no slice in the group, or a slot added or relabelled
+        over an event whose source is cleared (DR-14); the caller then fails the rule, naming
+        ``toggle_timeseries_two_pass_fallback``. A record left provisional by an interrupted allocation is
+        completed array by array (DR-15), or refused when it names other events than the analysis has. Returns the
+        record, or None when the analysis has no mode to write through, and, with that setting on, writes no layout
+        and returns None (DR-19).
+        """
+        from hhemt.scenario_records import event_is_removed
+
+        if self.two_pass_fallback_active():
+            return None
+
+        store = self._analysis.analysis_paths.analysis_datatree_zarr
+        if store is None:
+            raise ValueError("analysis_datatree_zarr path is not configured on AnalysisPaths.")
+        prior = self._allocation_record_on_disk()
+        record_path = self._status_dir() / self._ALLOCATION_RECORD
+        if prior is not None and prior.get("state") == "complete":
+            # A complete record is withdrawn while the layout is re-planned, so no event job writes into a layout that
+            # is being changed and a refused allocation fails the rule (or, with the fallback setting on, the serial
+            # step finishes the store as a mixed one); its layout versions
+            # stay on disk, because a refusal changes no group and every done record is bound to them. A provisional
+            # record is the durable plan of a layout part-way laid down and stays until the complete record replaces it.
+            self._write_json_atomically(record_path, {**prior, "state": "withdrawn"})
+        events = [int(i) for i in self._analysis.df_sims.index]
+        slugs = [self._event_slug(i) for i in events]
+        template = events[0] if template_event_iloc is None else int(template_event_iloc)
+        scen = TRITONSWMM_scenario(template, self._analysis)
+        modes = self._write_through_modes(scen)
+        if not modes:
+            return None
+        if prior is not None and prior.get("state") == "provisional":
+            return self._resume_allocation(prior, scen, modes, events, slugs)
+        analysis_dir = self._analysis.analysis_paths.analysis_dir
+        removed = {i for i, slug in zip(events, slugs, strict=True) if event_is_removed(analysis_dir, slug)}
+        if template in removed:
+            raise WriteThroughRefused(
+                "allocate the time-series store", store, f"the template event_iloc {template} was removed"
+            )
+        if scheduled_event_ilocs is not None:
+            scheduled = {int(i) for i in scheduled_event_ilocs}
+            outside = [i for i in events if i not in scheduled]
+            first = (
+                self._first_outside_event_not_final(prior, dict(modes), events, outside, removed) if outside else None
+            )
+            if first is not None:
+                raise WriteThroughRefused(
+                    "allocate the time-series store",
+                    store,
+                    f"scenario {first} is outside the events this workflow runs and holds no final done record, and "
+                    "its "
+                    "directory was not removed, so its slice is not in the store and nothing it needs can be written "
+                    "through; no layout was written",
+                )
+        starts, axes = self._mode_axes(modes, store)
+        versions = (prior or {}).get("layout_versions", {})
+        created_before = (prior or {}).get("created_variables", {})
+        built = {
+            ts_mode: self._plan_allocation(
+                store,
+                scen,
+                ts_mode,
+                group,
+                events,
+                slugs,
+                removed,
+                starts,
+                template,
+                *axes[ts_mode],
+                versions.get(group),
+            )
+            for ts_mode, group in modes
+        }
+        plans = {group: built[ts_mode][0] for ts_mode, group in modes}
+        record = {
+            "event_ilocs": events,
+            "event_ids": slugs,
+            "starts": {str(i): starts[i].isoformat() for i in events if i not in removed},
+            "groups": dict(modes),
+            "axes": {mode: {"step": float(step), "n_steps": int(len(axis))} for mode, (step, axis) in axes.items()},
+            "template_event_iloc": template,
+            "layout_versions": {group: plan["version"] for group, plan in plans.items()},
+            "axis": {
+                group: {"step": float(axes[ts_mode][0]), "length": plans[group]["axis_length"]}
+                for ts_mode, group in modes
+            },
+            "created_variables": {
+                group: sorted(
+                    set([] if plan["action"] == "create" else created_before.get(group, [])) | set(plan["created"])
+                )
+                for group, plan in plans.items()
+            },
+        }
+        provisional = {**record, "state": "provisional", "plan": plans}
+        self._write_json_atomically(record_path, provisional)
+        self._apply_allocation(store, provisional, {ts_mode: (ds, enc) for ts_mode, (_p, ds, enc) in built.items()})
+        return self._complete_allocation(store, record)
+
+    def _resume_allocation(
+        self, prior: dict, scen: TRITONSWMM_scenario, modes: list[tuple[str, str]], events: list[int], slugs: list[str]
+    ) -> dict:
+        """Complete the layout a provisional record plans, array by array, or refuse (DR-15).
+
+        The record's plan, not the store, says what was being laid down: a half-extended group does not open as one
+        group, so nothing is read from it. Each array is resized to the planned length when it is still at the old one
+        and refused at any other length; every planned label is written again and read back; the record is marked
+        complete only when every label equals the plan. A group the plan creates holds no event data (no job may write
+        before the record is complete), so it is laid out afresh.
+        """
+        store = self._analysis.analysis_paths.analysis_datatree_zarr
+        if prior.get("event_ilocs") != events or prior.get("event_ids") != slugs or prior.get("groups") != dict(modes):
+            raise WriteThroughRefused(
+                "allocate the time-series store",
+                store,
+                "a provisional allocation record plans a layout for other events or groups than the analysis has now "
+                f"(record: {len(prior.get('event_ilocs', []))} events, {sorted(prior.get('groups', {}))}; analysis: "
+                f"{len(events)} events, {sorted(dict(modes))}); the layout it began is neither completed nor replaced",
+            )
+        starts, axes = self._mode_axes(modes, store)
+        template = int(prior["template_event_iloc"])
+        built: dict[str, tuple[xr.Dataset | None, dict | None]] = {}
+        for ts_mode, group in modes:
+            plan = prior["plan"][group]
+            if plan["action"] != "create":
+                continue
+            model, _own = self._template_model(
+                store,
+                scen,
+                ts_mode,
+                group,
+                template,
+                starts,
+                *axes[ts_mode],
+                self._configured_series_variables(scen, ts_mode),
+            )
+            built[ts_mode] = self._allocation_dataset(
+                model, events, slugs, [starts[e] for e in events], plan["created"]
+            )
+        self._apply_allocation(store, prior, built)
+        return self._complete_allocation(store, {k: v for k, v in prior.items() if k not in ("state", "plan")})
+
+    def _apply_allocation(self, store: Path, record: dict, built: dict[str, tuple]) -> None:
+        """Lay out every group of the provisional ``record``'s plan, verify its labels, and remove the index once.
+
+        Idempotent: a group the plan creates is removed and laid out again, a group it extends is completed array by
+        array (``_extend_group``), and every planned label is written whatever the array's length was.
+        """
+        from hhemt.du_sentinels import delete_and_account
+
+        with deferred_consolidation(store):
+            for ts_mode, group in record["groups"].items():
+                plan = record["plan"][group]
+                if plan["action"] == "create":
+                    ds, encoding = built[ts_mode]
+                    if (Path(store) / group).exists():
+                        delete_and_account(
+                            [Path(store) / group],
+                            scope_dir=self._analysis.analysis_paths.analysis_dir,
+                            scope="analysis",
+                        )
+                    append_zarr(ds, store, group=group, consolidate=False, mode="a", compute=False, encoding=encoding)
+                elif plan["action"] == "extend":
+                    self._extend_group(store, group, plan)
+                self._verify_group_labels(store, group, plan)
+        invalidate_consolidated_index(store)
+
+    def _complete_allocation(self, store: Path, record: dict) -> dict:
+        """Check the laid-out groups, remove the done records the layout voids, and write the record complete."""
+        record_path = self._status_dir() / self._ALLOCATION_RECORD
+        for group in record["groups"].values():
+            self._refuse_unfit_layout(store, group)
+        stored = self._stored_labels(record)
+        derived: dict[tuple[str, int], str] | None = None
+
+        def wording() -> dict[tuple[str, int], str]:
+            nonlocal derived
+            if derived is None:
+                derived = self._derived_wording(record, self._done_records(record))
+            return derived
+
+        for stale in self._status_dir().glob(self._WRITTEN_RECORD.format(event_id="*")):
+            try:
+                body = json.loads(stale.read_text(encoding="utf-8"))
+                kept = self._event_written(
+                    body["event_id"],
+                    record,
+                    stored=stored.get(int(body["event_iloc"]), {}),
+                    wording=wording,
+                )
+            except (OSError, ValueError, KeyError, TypeError):
+                kept = False
+            if not kept:
+                stale.unlink(missing_ok=True)  # EXEMPT-DU: status-flag
+        complete = {**record, "state": "complete"}
+        self._write_json_atomically(record_path, complete)
+        return complete
+
+    def _extend_group(self, store: Path, group: str, plan: dict) -> None:
+        """Give an existing group its planned extension: missing arrays, the new length of every array, the labels.
+
+        Array by array and in this order, so a kill between two steps leaves a state ``_resume_allocation`` can finish:
+        (1) each planned array the group lacks is created at the length the group has now; (2) each array that carries
+        ``event_iloc`` is resized to the planned length (a metadata write, no data); (3) the planned labels are written
+        into the new region and any relabelled start into its slot.
+        """
+        import zarr
+
+        root = zarr.open_group(str(store), mode="r+", path=group)
+        missing = {name: spec for name, spec in plan["created"].items() if name not in root}
+        if missing:
+            self._create_blank_arrays(store, group, missing, int(plan["old_events"]))
+        for name in [*plan["arrays"], *plan["created"]]:
+            self._resize_event_array(store, group, name, int(plan["old_events"]), int(plan["target_events"]))
+        self._write_planned_labels(store, group, plan)
+
+    def _create_blank_arrays(self, store: Path, group: str, specs: dict[str, dict], events: int) -> None:
+        """Create each array of ``specs`` in ``group`` at ``events`` events, holding no data block."""
+        arrays: dict = {}
+        encoding: dict = {}
+        for name, spec in specs.items():
+            shape = tuple(events if n is None else int(n) for n in spec["shape"])
+            chunks = tuple(int(c) for c in spec["chunks"])
+            arrays[name] = (spec["dims"], self._nan_array(shape, np.dtype(spec["dtype"]), chunks))
+            encoding[name] = {"chunks": chunks}
+        append_zarr(
+            xr.Dataset(arrays), store, group=group, consolidate=False, mode="a", encoding=encoding, compute=False
+        )
+
+    @staticmethod
+    def _resize_event_array(store: Path, group: str, name: str, old: int, target: int) -> None:
+        """Resize ``group/name`` along ``event_iloc`` from ``old`` to ``target`` events; refuse any other length."""
+        import zarr
+
+        array = zarr.open_group(str(store), mode="r+", path=group)[name]
+        axis = list(array.metadata.dimension_names).index("event_iloc")
+        length = int(array.shape[axis])
+        if length == target:
+            return
+        if length != old:
+            raise WriteThroughRefused(
+                "allocate the time-series store",
+                store,
+                f"{group}/{name} holds {length} event(s), which is neither the {old} the allocation began from nor the "
+                f"{target} it plans; the interrupted layout cannot be completed",
+            )
+        shape = list(array.shape)
+        shape[axis] = target
+        array.resize(tuple(shape))
+
+    def _write_planned_labels(self, store: Path, group: str, plan: dict) -> None:
+        """Write every planned label of the new events, and every relabelled start, into ``group`` by region.
+
+        ``event_id`` and ``event_start_datetime`` go through a region write of xarray, which encodes the time as the
+        store holds it; the ``event_iloc`` index coordinate is not a region write's to make (xarray drops an index
+        coordinate of the region's own dimension), so it is written to its array directly.
+        """
+        import zarr
+
+        root = zarr.open_group(str(store), mode="r+", path=group)
+        old, target = int(plan["old_events"]), int(plan["target_events"])
+        if target > old:
+            labels = plan["labels"]
+            root["event_iloc"][old:target] = np.asarray(labels["event_iloc"], dtype=root["event_iloc"].dtype)
+            ds = xr.Dataset(
+                coords={
+                    "event_id": ("event_iloc", np.asarray(labels["event_id"], dtype=root["event_id"].dtype)),
+                    "event_start_datetime": (
+                        "event_iloc",
+                        np.array(
+                            [pd.Timestamp(s).to_datetime64() for s in labels["event_start_datetime"]],
+                            dtype="datetime64[ns]",
+                        ),
+                    ),
+                }
+            )
+            self._write_event_region(ds, store, group, {"event_iloc": slice(old, target)}, False)
+        for position, new in plan["relabel"].items():
+            ds = xr.Dataset(
+                coords={
+                    "event_start_datetime": (
+                        "event_iloc",
+                        np.array([pd.Timestamp(new["start"]).to_datetime64()], dtype="datetime64[ns]"),
+                    ),
+                }
+            )
+            self._write_event_region(ds, store, group, {"event_iloc": slice(int(position), int(position) + 1)}, False)
+
+    def _verify_group_labels(self, store: Path, group: str, plan: dict) -> None:
+        """Read the planned labels back from ``group`` and refuse unless every one equals the plan."""
+        if plan["action"] == "none":
+            return
+        stored = xr.open_zarr(store, group=group, consolidated=False, chunks=None)
+        first = 0 if plan["action"] == "create" else int(plan["old_events"])
+        want = plan["labels"]
+        n = len(want["event_iloc"])
+        got = {
+            "event_iloc": [int(v) for v in np.asarray(stored["event_iloc"].values)[first : first + n]],
+            "event_id": [str(v) for v in np.asarray(stored["event_id"].values)[first : first + n]],
+            "event_start_datetime": [
+                pd.Timestamp(v).isoformat()
+                for v in np.asarray(stored["event_start_datetime"].values)[first : first + n]
+            ],
+        }
+        wrong = [name for name in got if got[name] != list(want[name])]
+        for position, new in plan["relabel"].items():
+            if (
+                pd.Timestamp(np.asarray(stored["event_start_datetime"].values)[int(position)]).isoformat()
+                != pd.Timestamp(new["start"]).isoformat()
+            ):
+                wrong.append(f"event_start_datetime of position {position}")
+        if wrong:
+            raise ProcessingError(
+                "complete the allocation of the time-series store",
+                store,
+                f"{group} holds other {', '.join(wrong)} than the plan; the allocation record stays provisional",
+            )
+
+    def _refuse_unfit_layout(self, store: Path, group: str) -> None:
+        """Refuse a group whose event axis is sharded or chunked longer than 1.
+
+        One chunk file per event along ``event_iloc`` for every array that carries it is what lets writers of
+        different events share no file; a group that packs several events into one file would have two jobs rewrite
+        the same one.
+        """
+        import zarr
+
+        for name, array in zarr.open_group(str(store), mode="r", path=group).arrays():
+            dims = getattr(array.metadata, "dimension_names", None) or array.attrs.get("_ARRAY_DIMENSIONS") or ()
+            if "event_iloc" not in dims:
+                continue
+            sharded = getattr(array, "shards", None) is not None
+            length = int(array.chunks[list(dims).index("event_iloc")])
+            if sharded or length != 1:
+                raise WriteThroughRefused(
+                    "allocate the time-series store",
+                    store,
+                    f"{group}/{name} packs more than one event into one file ({'sharded' if sharded else ''} "
+                    f"event_iloc chunk length {length}); a chunk length of 1 and no sharding are required",
+                )
+
+    def _plan_allocation(
+        self,
+        store: Path,
+        scen: TRITONSWMM_scenario,
+        ts_mode: str,
+        group: str,
+        events: list[int],
+        slugs: list[str],
+        removed: set[int],
+        starts: dict[int, "pd.Timestamp"],
+        template: int,
+        step: float,
+        axis: np.ndarray,
+        version: str | None,
+    ) -> tuple[dict, xr.Dataset | None, dict | None]:
+        """What to write to allocate ``group``: ``(plan, dataset, encoding)``, refusing before anything is written.
+
+        ``plan`` is JSON: ``action`` is ``"create"`` (the group does not exist), ``"extend"`` (it holds the first
+        events of ``events`` and gains the rest, and any configured variable it lacks) or ``"none"``; ``version`` the
+        group's layout version (kept when the group exists, new when it is created); ``labels`` the labels of the events
+        the plan adds; ``relabel`` the held events whose start changed, whose source is not cleared; ``created`` the
+        layout of every array added; ``arrays`` the arrays of an extended group that carry ``event_iloc``;
+        ``axis_length`` the group's ``elapsed_s`` length. ``dataset`` and ``encoding`` are only for a created group.
+        Refuses, for a slot added or relabelled over an event whose source is cleared or being cleared (DR-14), for a
+        group in another event order, an unfit layout, a narrow string column, a removed event with no slice, a
+        template variable outside the configured set, and a template whose fixed axes differ from the group's.
+        """
+        state = self._timeseries_group_state(store, group)
+        held = [] if state is None else state[1]
+        stored = None
+        relabel: dict[str, dict] = {}
+        if state is not None:
+            stored = xr.open_zarr(store, group=group, consolidated=False, chunks=None)
+            stored_ids = [str(v) for v in stored["event_id"].values] if "event_id" in stored.coords else []
+            for k, event_iloc in enumerate(held):
+                if k >= len(events) or event_iloc != events[k] or (stored_ids and stored_ids[k] != slugs[k]):
+                    named = slugs[k] if k < len(events) else f"event_iloc {event_iloc}"
+                    raise WriteThroughRefused(
+                        "allocate the time-series store",
+                        store,
+                        f"{group} holds event_iloc {event_iloc} (event_id {stored_ids[k] if stored_ids else '?'}) at "
+                        f"position {k}, where the analysis has {named}; the first mismatched event is {named}, and a "
+                        "store in another event order cannot be extended in place",
+                    )
+            self._refuse_unfit_layout(store, group)
+            for name in self._event_string_columns(stored):
+                floor = self._string_floor(name, name in stored.coords)
+                if int(stored[name].dtype.itemsize // 4) < floor:
+                    raise WriteThroughRefused(
+                        "allocate the time-series store",
+                        store,
+                        f"{group}/{name} is narrower than its fixed width {floor}, and widening it in place is a "
+                        "metadata write no concurrent job may make",
+                    )
+            if "event_start_datetime" in stored.variables:
+                held_starts = np.asarray(stored["event_start_datetime"].values)
+                for k, event_iloc in enumerate(held):
+                    if event_iloc not in removed and pd.Timestamp(held_starts[k]) != starts[event_iloc]:
+                        relabel[str(k)] = {"event_iloc": int(event_iloc), "start": starts[event_iloc].isoformat()}
+        new = list(range(len(held), len(events)))
+        for k in new:
+            if events[k] in removed:
+                raise WriteThroughRefused(
+                    "allocate the time-series store",
+                    store,
+                    f"scenario {slugs[k]} (event_iloc {events[k]}) was removed and {group} holds no slice for it",
+                )
+        self._refuse_slot_over_cleared_event(
+            store, ts_mode, group, events, slugs, removed, new, "a new slot would be laid out"
+        )
+        self._refuse_slot_over_cleared_event(
+            store, ts_mode, group, events, slugs, removed, [int(k) for k in relabel], "its start changed"
+        )
+        configured = self._configured_series_variables(scen, ts_mode)
+        template_path = getattr(scen.scen_paths, self._TIMESERIES_MODE_CONFIG[ts_mode])
+        model, own = None, set()
+        if template_path is None or not Path(template_path).exists():
+            # The template's source was cleared by its own job. A group the store already holds is laid out from its
+            # stored metadata then; one it does not hold has no schema left to be laid out from.
+            if stored is None:
+                raise WriteThroughRefused(
+                    "allocate the time-series store",
+                    store,
+                    f"{group} is not laid out and the template event's source is gone, so there is no schema left",
+                )
+        else:
+            model, own = self._template_model(store, scen, ts_mode, group, template, starts, step, axis, configured)
+            if stored is not None:
+                why = self._label_mismatch(store, group, model)
+                if why is not None:
+                    if why.startswith("elapsed_s"):
+                        self._refuse_slot_over_cleared_event(
+                            store,
+                            ts_mode,
+                            group,
+                            events,
+                            slugs,
+                            removed,
+                            list(range(len(held))),
+                            f"its stored elapsed_s axis differs from the one computed now ({why})",
+                        )
+                    raise WriteThroughRefused(
+                        "allocate the time-series store",
+                        store,
+                        f"the template event's fixed axes do not match the ones {group} was laid out with: {why}",
+                    )
+                if VARIABLE_SET_COORD in model.coords and VARIABLE_SET_COORD not in stored.variables:
+                    raise WriteThroughRefused(
+                        "allocate the time-series store",
+                        store,
+                        f"the events carry a {VARIABLE_SET_COORD} record that {group} lacks, and an array cannot be "
+                        "added to an unindexed store by a concurrent job",
+                    )
+        like = model if stored is None else stored.isel(event_iloc=slice(0, 1))
+        have = set() if stored is None else {str(v) for v in stored.data_vars}
+        wanted = own | (set(configured) if configured is not None else set())
+        missing = {n for n in wanted - have if not (stored is None and n in own)}
+        created = self._created_specs(store, ts_mode, group, like, missing, own, model)
+        arrays: list[str] = []
+        if stored is not None:
+            import zarr
+
+            arrays = [
+                name
+                for name, array in zarr.open_group(str(store), mode="r", path=group).arrays()
+                if "event_iloc" in (getattr(array.metadata, "dimension_names", None) or ())
+            ]
+        if stored is not None:
+            self._refuse_unrepresentable_starts(
+                store,
+                group,
+                [starts[events[k]] for k in new] + [pd.Timestamp(r["start"]) for r in relabel.values()],
+            )
+        action = "create" if stored is None else ("extend" if (new or created or relabel) else "none")
+        plan = {
+            "action": action,
+            "old_events": len(held),
+            "target_events": len(events),
+            "version": uuid.uuid4().hex if stored is None else (version or uuid.uuid4().hex),
+            "created": created,
+            "relabel": relabel,
+            "arrays": arrays,
+            "axis_length": int(like.sizes["elapsed_s"]) if "elapsed_s" in like.sizes else None,
+            "labels": {
+                "event_iloc": [int(events[k]) for k in new],
+                "event_id": [slugs[k] for k in new],
+                "event_start_datetime": [starts[events[k]].isoformat() for k in new],
+            },
+        }
+        if stored is not None:
+            return plan, None, None
+        ds, encoding = self._allocation_dataset(
+            model, [events[k] for k in new], [slugs[k] for k in new], [starts[events[k]] for k in new], created
+        )
+        return plan, ds, encoding
+
+    @staticmethod
+    def _refuse_unrepresentable_starts(store: Path, group: str, new_starts: list["pd.Timestamp"]) -> None:
+        """Refuse starts the stored ``event_start_datetime`` array cannot hold in its own time unit.
+
+        A time stored as integer days since a date keeps no hour: a start written into it would read back as another
+        one. The label is then neither written nor accepted as written: the allocation refuses, naming the setting.
+        """
+        import zarr
+
+        if not new_starts:
+            return
+        array = zarr.open_group(str(store), mode="r", path=group)["event_start_datetime"]
+        units = array.attrs.get("units")
+        if units is None:
+            return
+        values = np.array([s.to_datetime64() for s in new_starts], dtype="datetime64[ns]")
+        calendar = array.attrs.get("calendar", "proleptic_gregorian")
+        encoded, _units, _calendar = xr.coding.times.encode_cf_datetime(values, units, calendar, dtype=array.dtype)
+        if not np.array_equal(xr.coding.times.decode_cf_datetime(encoded, units, calendar), values):
+            raise WriteThroughRefused(
+                "allocate the time-series store",
+                store,
+                f"{group}/event_start_datetime is stored as {array.dtype} {units!r}, which cannot hold the start(s) "
+                f"{[s.isoformat() for s in new_starts]} exactly; the labels would read back as other starts",
+            )
+
+    @staticmethod
+    def _first_append_chunks(model: xr.Dataset) -> dict[str, tuple[int, ...]]:
+        """The chunk shape of every array the first append of ``model`` creates, by the function the two passes use.
+
+        ``model`` is written, without computing any data, to an in-memory zarr store through ``to_zarr`` exactly as
+        ``consolidate_timeseries`` writes the slice that creates a group; the chunks read back are the ones that
+        append gets (a lazy variable by its dask chunks, a loaded one by xarray and zarr's own choice), so the
+        allocation takes no rule of its own (DR-18).
+        """
+        import zarr
+        from zarr.storage import MemoryStore
+
+        memory = MemoryStore()
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            model.to_zarr(memory, mode="w", compute=False, consolidated=False)
+        return {name: tuple(int(c) for c in array.chunks) for name, array in zarr.open_group(memory, mode="r").arrays()}
+
+    @staticmethod
+    def _allocation_dataset(
+        model: xr.Dataset,
+        events: list[int],
+        slugs: list[str],
+        starts: list["pd.Timestamp"],
+        created: dict[str, dict] | None = None,
+    ) -> tuple[xr.Dataset, dict]:
+        """A Dataset of the shape ``model`` (one event) has over ``events``, every array lazily empty, and its encoding.
+
+        Chunk length 1 along ``event_iloc`` for every array that carries it; every other chunk is the one the first
+        append of ``model`` gets (``_first_append_chunks``, DR-18), so an event's region is exactly the chunks the
+        two-pass append writes. ``created`` adds the arrays of those specs (the configured variables the template
+        lacks) as float64 NaN on their own dims and chunks. Arrays are lazy NaN (a zero or empty string for a type that
+        cannot be missing) so ``compute=False`` writes no data block. The event labels are real: ``event_iloc``,
+        ``event_id`` and ``event_start_datetime`` for every event, and an empty record for any other label.
+        """
+        import dask.array as dsa
+
+        cls = TRITONSWMM_analysis_post_processing
+        n = len(events)
+        trial = cls._first_append_chunks(model)
+        chunks_of: dict[str, tuple[int, ...]] = {}
+
+        def empty(dims, sizes, dtype, chunks):
+            shape = tuple(n if d == "event_iloc" else sizes[d] for d in dims)
+            kind = np.dtype(dtype).kind
+            if kind in "fc":
+                fill = np.nan
+            elif kind in "mM":
+                fill = np.array("NaT", dtype=dtype)
+            else:
+                fill = np.zeros((), dtype=dtype)[()]
+            return dsa.full(
+                shape,
+                fill,
+                dtype=dtype,
+                chunks=tuple(min(int(c), s) if s else 1 for c, s in zip(chunks, shape, strict=True)),
+            )
+
+        data = {}
+        for name, da in model.data_vars.items():
+            if "event_iloc" not in da.dims:
+                raise ProcessingError(
+                    "allocate the time-series store", None, f"variable {name} has no event_iloc dimension"
+                )
+            chunks_of[str(name)] = trial[str(name)]
+            data[name] = (da.dims, empty(da.dims, da.sizes, da.dtype, chunks_of[str(name)]), da.attrs)
+        for name, spec in (created or {}).items():
+            sizes = dict(zip(spec["dims"], [1 if s is None else s for s in spec["shape"]], strict=True))
+            chunks_of[str(name)] = tuple(int(c) for c in spec["chunks"])
+            data[name] = (
+                tuple(spec["dims"]),
+                empty(spec["dims"], sizes, np.dtype(spec["dtype"]), chunks_of[str(name)]),
+            )
+        coords: dict = {}
+        for name, coord in model.coords.items():
+            if "event_iloc" not in coord.dims:
+                coords[name] = (coord.dims, np.asarray(coord.values), coord.attrs)
+        labels = {
+            "event_iloc": np.asarray(events, dtype=model["event_iloc"].dtype),
+            "event_id": np.asarray(slugs, dtype=model["event_id"].dtype),
+            "event_start_datetime": np.array([s.to_datetime64() for s in starts], dtype="datetime64[ns]"),
+        }
+        for name, coord in model.coords.items():
+            if "event_iloc" not in coord.dims:
+                continue
+            if name in labels:
+                values = labels[name]
+            elif coord.dtype.kind in "mM":
+                values = np.full(n, np.array("NaT", dtype=coord.dtype))
+            elif coord.dtype.kind in "fc":
+                values = np.full(n, np.nan, dtype=coord.dtype)
+            else:
+                values = np.zeros(n, dtype=coord.dtype)
+            coords[name] = (coord.dims, values, coord.attrs)
+            chunks_of[str(name)] = trial[str(name)]
+        ds = xr.Dataset(data, coords=coords, attrs=model.attrs)
+        encoding: dict[str, dict] = {}
+        for name, da in model.variables.items():
+            if str(name) not in chunks_of:
+                continue
+            # Every encoding key the model variable carries (its codec, fill value, dtype), so the group metadata
+            # matches what an append of the same slice writes; the chunking is the one computed above. The
+            # coordinate list stays on the variable, where the zarr backend reads it, so the group attributes and
+            # the per-variable attributes come out as the append would write them.
+            entry = {key: value for key, value in da.encoding.items() if key != "coordinates"}
+            entry["chunks"] = chunks_of[str(name)]
+            encoding[str(name)] = entry
+            if "coordinates" in da.encoding:
+                ds[str(name)].encoding["coordinates"] = da.encoding["coordinates"]
+        for name in created or {}:
+            encoding[str(name)] = {"chunks": chunks_of[str(name)]}
+        return ds, encoding
 
     # ------------------------------------------------------------------------------------------------
     # The SWMM hydrology groups: `swmm_node_hydro` (series and summary) and `swmm_subcatchment_hydro` (summary)

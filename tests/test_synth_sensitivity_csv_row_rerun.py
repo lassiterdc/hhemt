@@ -186,6 +186,9 @@ def _chain_of_member(member_id: int) -> frozenset[str]:
             f"prepare_member_{member_id}_evt_event_index_0",
             f"simulation_tritonswmm_member_{member_id}_evt_event_index_0",
             f"process_tritonswmm_member_{member_id}_evt_event_index_0",
+            # DR-20: a member configured for the write-through has its own allocation and per-event write rules.
+            f"allocate_timeseries_member_{member_id}",
+            f"write_timeseries_member_{member_id}_evt_event_index_0",
             f"consolidate_member_{member_id}",
             "experiment_consolidation",
         }

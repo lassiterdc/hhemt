@@ -76,9 +76,17 @@ SENSITIVITY_REPORT_PLAN = {
 }
 # Rule-name prefixes of the stages the golden finished. ``run_`` and ``process_`` match the per-model rule families
 # (``run_tritonswmm`` and ``process_tritonswmm`` appear in STALE_RUN_ADDS); ``consolidate`` matches both ``consolidate``
-# and ``consolidate_scenario``. Not established by this file: why ``setup`` and ``prepare`` are bare prefixes.
+# and ``consolidate_scenario``. ``allocate_timeseries`` is not a finished-stage prefix because the golden carries no
+# allocation flag; the stale plan schedules it because every ``consolidate_scenario`` job takes its flag as input.
+# Not established by this file: why ``setup`` and ``prepare`` are bare prefixes.
 COMPLETED_STAGE_RULES = ("setup", "prepare", "run_", "process_", "consolidate")
-STALE_RUN_ADDS = {"run_tritonswmm": 1, "process_tritonswmm": 1, "consolidate_scenario": 1, "consolidate": 1}
+STALE_RUN_ADDS = {
+    "run_tritonswmm": 1,
+    "process_tritonswmm": 1,
+    "allocate_timeseries": 1,
+    "consolidate_scenario": 3,
+    "consolidate": 1,
+}
 
 
 def _completed_stage_jobs(plan: dict[str, int]) -> dict[str, int]:
@@ -217,5 +225,5 @@ def test_a_run_flag_older_than_its_input_plans_that_scenarios_downstream_jobs(go
     os.utime(run, (older, older))
     plan = dry_run_plan(construct_golden_analysis(root))
     assert plan == {**MULTISIM_REPORT_PLAN, **STALE_RUN_ADDS}
-    # 17 is the 13 report-stage jobs of MULTISIM_REPORT_PLAN plus the 4 jobs of STALE_RUN_ADDS.
-    assert sum(plan.values()) == 17
+    # 20 is the 13 report-stage jobs of MULTISIM_REPORT_PLAN plus the 7 jobs of STALE_RUN_ADDS.
+    assert sum(plan.values()) == 20

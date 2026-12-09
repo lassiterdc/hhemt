@@ -264,10 +264,20 @@ def test_one_value_changed_after_the_triton_only_write_fails_the_readback_and_ke
     real_append = pa.append_zarr
 
     def damaging_append(ds, store, **kw):
+        """Write as the real function does, then change one value of the stored flood depth (event 1, step 10) between
+        the region write that holds it and the read-back of that region."""
         real_append(ds, store, **kw)
-        if kw.get("group") == _TRI_ONLY and kw.get("append_dim") == "event_iloc":
+        region = kw.get("region") or {}
+        rows, event = region.get("elapsed_s"), region.get("event_iloc")
+        if (
+            kw.get("group") == _TRI_ONLY
+            and "flood_depth" in ds.data_vars
+            and rows is not None
+            and event.start >= 1
+            and rows.start <= 10 < rows.stop
+        ):
             arr = zarr.open_group(store, path=_TRI_ONLY, mode="r+")["flood_depth"]
-            arr[arr.shape[0] - 1, 10, ...] = 999.0
+            arr[event.start, 10, ...] = 999.0
 
     monkeypatch.setattr(pa, "append_zarr", damaging_append)
     with pytest.raises(Exception) as err:

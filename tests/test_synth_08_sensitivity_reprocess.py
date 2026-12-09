@@ -85,6 +85,42 @@ def golden_member(golden_sensitivity_analysis_keeping_scenarios, monkeypatch, tm
     is always a mismatch, so without the declaration the build gate is armed on every golden and rebuilds the
     consolidated store unconditionally, which would make the rows that assert PRESERVATION fail and the rows that
     assert an mtime ADVANCE pass vacuously. With it the gate reuses the store exactly as on a matching build."""
+    return _prepare_golden_member(golden_sensitivity_analysis_keeping_scenarios, monkeypatch, tmp_path)
+
+
+@pytest.fixture
+def golden_member_two_pass(golden_sensitivity_analysis_keeping_scenarios, monkeypatch, tmp_path):
+    """``golden_member`` with ``toggle_timeseries_two_pass_fallback: true`` in every member file but the first's.
+
+    A reprocess of the first member alone rebuilds the other members' consolidated stores, whose stored build stamp
+    is stale, by a path the write-through cannot take over, so those members consolidate by the older two passes
+    with the transient setting stated on. The first member (the subset) keeps the setting off, so it still goes
+    through its allocation and write rules (DR-20) and the test still covers that write path.
+
+    How the setting reaches the Snakemake subprocess: the subprocess reads each member's YAML file
+    (``members/member_N/member_N.yaml``, the ``sub_config_args`` of its rules), not this process's objects. The
+    sensitivity writes those files once, at construction, from the experiment config and the member's row
+    (``_create_members``, driver only: ``_should_materialize_analysis_yaml``), and a reprocess reconstructs nothing
+    of the kind, so a member file edited after construction and before the reprocess is the file the subprocess
+    reads. Each file is loaded and written back with the one key set; the master config and the first member's file
+    are untouched. If a reprocess did regenerate the files, the setting would be lost and the stale members would
+    meet the refusal again."""
+    import yaml
+
+    member = _prepare_golden_member(golden_sensitivity_analysis_keeping_scenarios, monkeypatch, tmp_path)
+    first, *others = list(member.members)
+    assert others, "the subset test needs a member outside the subset"
+    for member_id in others:
+        path = Path(member.members[member_id].analysis_config_yaml)
+        document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        document["toggle_timeseries_two_pass_fallback"] = True
+        path.write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
+    assert first not in others
+    return member
+
+
+def _prepare_golden_member(analysis, monkeypatch, tmp_path):
+    """The environment and dry-run plan a golden needs before a reprocess (see ``golden_member``); its facade."""
     from tests.fixtures.golden_trees import dry_run_plan
 
     shim_dir = tmp_path / "identity_shim"
@@ -93,8 +129,8 @@ def golden_member(golden_sensitivity_analysis_keeping_scenarios, monkeypatch, tm
     monkeypatch.setenv("PYTHONPATH", os.pathsep.join(filter(None, [str(shim_dir), os.environ.get("PYTHONPATH", "")])))
     monkeypatch.setenv("PATH", os.pathsep.join([str(Path(sys.executable).parent), os.environ.get("PATH", "")]))
     monkeypatch.setenv("HHEMT_DECLARE_STALE_BUILD", "1")
-    dry_run_plan(golden_sensitivity_analysis_keeping_scenarios)
-    return golden_sensitivity_analysis_keeping_scenarios.sensitivity
+    dry_run_plan(analysis)
+    return analysis.sensitivity
 
 
 def _fake_ps_run(ps_alive):
@@ -219,7 +255,7 @@ def test_sensitivity_reprocess_consolidate_regenerate_existing_rebuilds_zarr(gol
     )
 
 
-def test_sensitivity_reprocess_consolidate_subset_member_ids(golden_member):
+def test_sensitivity_reprocess_consolidate_subset_member_ids(golden_member_two_pass):
     """sensitivity.reprocess(member_ids=[...]) restricts per-member invalidation to the subset.
 
     The invalidation step only deletes the named per-member consolidate flags; the
@@ -227,7 +263,7 @@ def test_sensitivity_reprocess_consolidate_subset_member_ids(golden_member):
     subset's per-member flags and the master flag must be re-created (success exit
     proves Snakemake completed the consolidate + experiment_consolidation chain).
     """
-    member = golden_member
+    member = golden_member_two_pass
     status_dir = member.experiment.analysis_paths.analysis_dir / "_status"
     all_member_ids = [str(sid) for sid in member.members.keys()]
     # Subset: first member only.

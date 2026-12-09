@@ -23,8 +23,12 @@ describe the array: ``hhemt_producing_sha`` (the toolkit's ``git rev-parse``) an
 (the semver that embeds the same short sha). They MUST differ between the two sides -- a side that stamped the
 other side's sha would be a side that did not run -- so each side's stamp is asserted against that side's OWN
 HEAD sha, the two sides' reported shas are asserted to be ``BASE_COMMIT`` and this tree's ``rev-parse HEAD`` and
-to differ from each other, and both stamp coordinates are excluded from the array comparison. Nothing else is
-excluded: every other data variable and every other coordinate is compared, exactly.
+to differ from each other, and both stamp coordinates are excluded from the array comparison. A THIRD coordinate is
+excluded for a different reason: ``variable_set_across_members``, the per-event variable-set record of a series group.
+DR-18 (Gate 21 Q3) words that record one way on both paths of the new code, which differs from the older code's wording
+by design, and the run-close comparison lists it as an expected difference; the base side here runs the older code, so
+the record cannot agree. Nothing else is excluded: every other data variable and every other coordinate is compared,
+exactly.
 
 WHAT THE DRIVER REACHES, AND WHAT IT LEAVES OUT. It drives the per-scenario readers and the family tables
 through ``TRITONSWMM_sim_post_processing`` and ``consolidate_to_datatree``, which is the path
@@ -72,6 +76,9 @@ ARMS: dict[str, tuple[str, str]] = {
 
 #: The two coordinates that name the tree which wrote an array. See the module docstring: they must differ.
 PRODUCING_COORDS = ("hhemt_producing_sha", "hhemt_producing_version")
+
+#: The variable-set record, worded differently by design (DR-18) at the base and the head; see the module docstring.
+VARIABLE_SET_COORD = "variable_set_across_members"
 
 #: The sha the golden generator writes into every config, replaced per side by that side's own identity
 #: (``tests/goldens/SPEC.md`` section 5.1, ``tests/fixtures/golden_trees.py::GOLDEN_PLACEHOLDER_SHA``).
@@ -298,6 +305,11 @@ def golden_tier(tmp_path_factory):
             # code at BASE_COMMIT, whose system model requires DEM_fullres and the three switches, so its
             # copy is rebuilt into that layout-34 form from the same archive.
             system_dir = extract_golden("multisim", work / f"golden_{tag}", measurement_layout=(tag == "base"))
+            if tag == "head":
+                # Only the head tree knows this setting (the base code rejects an unknown key): its process
+                # consolidates the golden by the two passes with no allocation, which the setting permits.
+                head_cfg = Path(system_dir) / "analysis_config.yaml"
+                head_cfg.write_text(head_cfg.read_text() + "\ntoggle_timeseries_two_pass_fallback: true\n")
             analysis_dir = Path(system_dir) / "synth_multi_sim"
             event_ids = tuple(sorted(p.name for p in (analysis_dir / "sims").iterdir() if p.is_dir()))
             payloads[tag] = _run_driver(tree, work, system_dir, tag=tag)
@@ -352,7 +364,7 @@ def _dataset_differences(tier: str, key: str, base, head) -> list[str]:
     for name in sorted(head_names - base_names):
         problems.append(f"{tier} {key}: {name!r} exists at the head and not at the base")
     for name in sorted(base_names & head_names):
-        if name in PRODUCING_COORDS:
+        if name in PRODUCING_COORDS or name == VARIABLE_SET_COORD:
             continue
         result = compare_variable_exact(base[name], head[name])
         if not result["identical"]:

@@ -33,6 +33,9 @@ _NO_TOOLCHAIN_ROWS = frozenset(
         "test_gpu_hardware_override_column_raises_migration_error",
         "test_unknown_column_rejected_with_nearest_match_hint",
         "test_bare_name_analysis_config_column_is_refused_naming_the_prefixed_form",
+        # Builds its own golden through golden_extractor (to state the fallback setting in the config) and compiles
+        # and runs nothing, so it needs no toolchain, as when it requested golden_sensitivity_analysis.
+        "test_experiment_consolidation_tolerates_incomplete_analysis",
     }
 )
 
@@ -563,7 +566,7 @@ def test_reprocess_process_self_heals_deleted_summary(
     )
 
 
-def test_experiment_consolidation_tolerates_incomplete_analysis(golden_sensitivity_analysis):
+def test_experiment_consolidation_tolerates_incomplete_analysis(golden_extractor):
     """Regression: master consolidation with one incomplete member must not crash.
 
     Reproduces the FUNCTION-LEVEL crash behind the live uva_sensitivity_suite
@@ -589,8 +592,16 @@ def test_experiment_consolidation_tolerates_incomplete_analysis(golden_sensitivi
 
     from hhemt.scenario import TRITONSWMM_scenario
     from hhemt.summary_paths import _SUMMARY_ATTRS_BY_MODEL
+    from tests.fixtures.golden_trees import construct_golden_analysis
 
-    analysis = golden_sensitivity_analysis
+    # This test calls consolidate_sensitivity_datatree, which runs each member's serial consolidate step in this
+    # process with no allocation: the older two-pass path, which a write-through-configured analysis runs only with
+    # the transient setting stated on. The setting is stated in the experiment config text before construction; each
+    # member's own config is dumped from it (_create_members), and the member objects this test consolidates read it.
+    system_dir = golden_extractor("sensitivity")
+    cfg = system_dir / "analysis_config.yaml"
+    cfg.write_text(cfg.read_text() + "\ntoggle_timeseries_two_pass_fallback: true\n")
+    analysis = construct_golden_analysis(system_dir)
 
     # Arrange: the committed golden already holds real per-sub datatrees and the master tree.
     sensitivity = analysis.sensitivity

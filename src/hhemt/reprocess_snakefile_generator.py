@@ -189,17 +189,9 @@ def generate_reprocess_snakefile(
         tasks=1,
         cpus_per_task=2,
     )
-    # Mirrors the production site's values (workflow.py:3224-3231) so the restored rule
-    # requests the same allocation it does there: the work is one DU walk over one
-    # scenario plus a handful of unlinks.
-    consolidate_scenario_resources = builder._build_resource_block(
-        partition=cfg_analysis.hpc_setup_and_analysis_processing_partition,
-        runtime_min=10,
-        mem_mb=2048,
-        nodes=1,
-        tasks=1,
-        cpus_per_task=1,
-    )
+    # The production site's block (``_consolidate_scenario_resources``), so the restored rule asks for the same
+    # allocation it does there.
+    consolidate_scenario_resources = builder._consolidate_scenario_resources()
     consolidate_resources = builder._build_resource_block(
         partition=cfg_analysis.hpc_setup_and_analysis_processing_partition,
         runtime_min=30,
@@ -375,6 +367,19 @@ onerror:
         # _available_event_ids to events whose per-enabled-model SUMMARIES all exist, and
         # summary existence entails a completed process -- the enumeration supplies the
         # certification the flag does not.
+        # The allocation rule a consolidate_scenario job waits for when the series toggle is on, emitted wherever
+        # that rule is (it is an input of it).
+        writes_series = bool(getattr(cfg_analysis, "toggle_consolidate_timeseries", False))
+        if writes_series:
+            snakefile_content += builder._build_allocate_timeseries_rule_block(
+                enabled_models=enabled_models,
+                config_args=config_args,
+                log_dir_str=log_dir_str,
+                conda_env_path=conda_env_path,
+                allocate_resources=builder._allocate_timeseries_resources(),
+                compression_level=compression_level,
+                flag_prefix=flag_prefix,
+            )
         snakefile_content += builder._build_consolidate_scenario_rule_block(
             enabled_models=enabled_models,
             config_args=config_args,
@@ -383,6 +388,7 @@ onerror:
             consolidate_scenario_resources=consolidate_scenario_resources,
             compression_level=compression_level,
             flag_prefix=flag_prefix,
+            writes_series=writes_series,
         )
         # Analysis-level consolidate now fans in on the per-scenario flags, matching the
         # production generator (workflow.py:3250). This CONVERGES the two rather than

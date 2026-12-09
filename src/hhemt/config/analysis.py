@@ -1457,6 +1457,25 @@ class analysis_config(cfgBaseModel):
             "read-back."
         ),
     )
+    toggle_timeseries_two_pass_fallback: bool = Field(
+        default=False,
+        description=(
+            "TRANSIENT setting: for pushing results through when the write-through series consolidation breaks, "
+            "to be switched off once it is fixed. With toggle_consolidate_timeseries on and no observation "
+            "points, the series of the analysis store are written through: one allocation rule lays the "
+            "timeseries groups out before the event jobs, and each event job writes its own region. With this "
+            "setting False, the default, every path that would otherwise fall back to the older two-pass "
+            "consolidation fails and names this setting: an allocation the store or the events refuse, an event "
+            "job that finds no matching allocation, and a serial step that finds no allocation for the store. "
+            "When True, the allocation writes no layout and logs a warning naming this setting, every event job "
+            "writes no series, and the serial step consolidates the series by the two passes. On a store that "
+            "already holds an allocation record, the serial step first completes an interrupted allocation, "
+            "writes each event that has no final done record, and finishes the store as an allocated one. An "
+            "analysis that is not configured for the write-through (toggle_consolidate_timeseries False, or "
+            "observation points set) uses the two passes by its configuration and ignores this setting."
+        ),
+        json_schema_extra=field_meta(applies_when=[when("toggle_consolidate_timeseries", True)]),
+    )
     toggle_coupling_exchange_flow: bool = Field(
         default=False,
         description=(

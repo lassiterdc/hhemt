@@ -149,12 +149,17 @@ def _stale_run_flag(root, event: str) -> dict[str, float]:
 
 
 def _stale_adds(event: str) -> frozenset[str]:
-    """What a stale run flag of one scenario adds: that scenario's run, process and consolidation jobs."""
+    """What a stale run flag of one scenario adds: its run and process jobs, and every consolidation job.
+
+    The store-wide ``allocate_timeseries`` job is an input of every ``consolidate_scenario`` job, so scheduling one
+    scenario's consolidation schedules the allocation too, and the allocation's absent output then schedules the
+    other scenarios' consolidation as well. Only the run and process jobs stay scoped to the stale scenario."""
     return frozenset(
         {
             f"run_tritonswmm[event_id={event}]",
             f"process_tritonswmm[event_id={event}]",
-            f"consolidate_scenario[event_id={event}]",
+            "allocate_timeseries",
+            *(f"consolidate_scenario[event_id={e}]" for e in _EVENTS),
             "consolidate",
         }
     )
@@ -164,7 +169,8 @@ def test_rerun_plan_multi_sim_untouched_and_one_stale_scenario(golden_extractor)
     """Multi-sim plan: untouched scenarios are not scheduled; a stale run flag schedules only its own scenario.
 
     (a) the untouched golden plans exactly the report-stage set; (b) one scenario's run flag made older than its
-    input adds exactly that scenario's run/process/consolidation names and no other scenario's."""
+    input adds that scenario's run and process names, the store-wide allocation, and every scenario's consolidation
+    job, and no other scenario's run or process job."""
     root = golden_extractor("multisim")
     untouched = planned_jobs(root)
     assert untouched == _MULTISIM_REPORT_JOBS

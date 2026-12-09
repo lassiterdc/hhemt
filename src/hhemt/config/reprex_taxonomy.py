@@ -218,6 +218,9 @@ _FIELD_BUCKET: dict[str, Bucket] = {
     # docstring names — which had been red for both fields.
     "resume_interruption_schedule": "experiment",
     "toggle_consolidate_timeseries": "experiment",
+    # Transient switch for the series consolidation path: it decides which code path writes the consolidated
+    # series, so it is an experiment field by the RULE above, like its sibling directly above.
+    "toggle_timeseries_two_pass_fallback": "experiment",
     # Gates WHAT LANDS in the coupled node time-series store (the exchange flux series and its eight
     # statistics), so it is an experiment field by the RULE above, like its sibling directly above.
     "toggle_coupling_exchange_flow": "experiment",

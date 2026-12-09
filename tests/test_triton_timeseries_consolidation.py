@@ -173,35 +173,35 @@ def test_the_gridded_slice_is_written_and_read_back_in_blocks_and_one_changed_bl
     Killed by: the three above. Passes under a second correct implementation that compares by zarr region reads
     through another reader, provided its blocks are no larger than the stated size.
     """
-    import dask.array.core as dcore
 
     import hhemt.processing_analysis as pa
 
     cls = pa.TRITONSWMM_analysis_post_processing
     _only_gridded(monkeypatch)
     monkeypatch.setattr(cls, "_TIMESERIES_BLOCK_BYTES", 400)
+    monkeypatch.setattr(cls, "_TIMESERIES_VERIFY_SPAN_BYTES", 400)
     a = _ready(golden_extractor, clear=True)
 
     def refuse(self, *args, **kwargs):
         raise AssertionError("the gridded consolidation loaded a whole slice")
 
     seen: list[int] = []
-    real_array = dcore.Array.__array__
+    real_decode = cls._decode_gridded_span
 
-    def spy(self, *args, **kwargs):
-        seen.append(int(self.size))
-        return real_array(self, *args, **kwargs)
+    def spy(source, steps, out, scheduler):
+        seen.append(int(out.size))
+        return real_decode(source, steps, out, scheduler)
 
     with monkeypatch.context() as patched:
         for owner in (xr.Dataset, xr.DataArray):
             for method in ("load", "compute"):
                 patched.setattr(owner, method, refuse)
-        patched.setattr(dcore.Array, "__array__", spy)
+        patched.setattr(cls, "_decode_gridded_span", staticmethod(spy))
         a.process.consolidate_timeseries()
     assert not _own(a, 0).exists(), "control: the clean run read back and cleared the store"
     axis_len = _group(a).sizes["elapsed_s"]
     cells = _group(a).sizes["y"] * _group(a).sizes["x"]
-    assert seen, "control: the read-back realized something, so the spy observed it"
+    assert seen, "control: the writer decoded something, so the spy observed it"
     assert max(seen) <= 4 * cells < axis_len * cells, (max(seen), 4 * cells, axis_len * cells)
 
 
@@ -228,11 +228,20 @@ def test_one_value_changed_in_a_late_block_after_the_write_fails_the_readback_an
     real_append = pa.append_zarr
 
     def damaging_append(ds, store, **kw):
-        """Append as the real function does, then change one value in the LAST block of the stored flood depth."""
+        """Write as the real function does, then change one value of the stored flood depth (event 1, step 10) between
+        the region write that holds it and the read-back of that region."""
         real_append(ds, store, **kw)
-        if kw.get("group") == _TRI and kw.get("append_dim") == "event_iloc":
+        region = kw.get("region") or {}
+        rows, event = region.get("elapsed_s"), region.get("event_iloc")
+        if (
+            kw.get("group") == _TRI
+            and "flood_depth" in ds.data_vars
+            and rows is not None
+            and event.start >= 1
+            and rows.start <= 10 < rows.stop
+        ):
             arr = zarr.open_group(store, path=_TRI, mode="r+")["flood_depth"]
-            arr[arr.shape[0] - 1, 10, ...] = 999.0
+            arr[event.start, 10, ...] = 999.0
 
     monkeypatch.setattr(pa, "append_zarr", damaging_append)
     with pytest.raises(Exception) as err:
@@ -258,12 +267,13 @@ def test_the_gridded_store_is_cleared_only_after_every_block_passes_and_a_failed
 
     cls = pa.TRITONSWMM_analysis_post_processing
     a = _ready(golden_extractor, clear=True)
-    real = cls._stored_slice_equals
-    monkeypatch.setattr(
-        cls,
-        "_stored_slice_equals",
-        staticmethod(lambda s, g, e, i: False if (i == 1 and g == _TRI) else real(s, g, e, i)),
-    )
+    real = cls._write_gridded_event
+
+    def failing_readback(self, scen, ts_mode, group, event_iloc, start, step, axis, action, padded, *rest):
+        ok = real(self, scen, ts_mode, group, event_iloc, start, step, axis, action, padded, *rest)
+        return False if (event_iloc == 1 and group == _TRI and action != "check") else ok
+
+    monkeypatch.setattr(cls, "_write_gridded_event", failing_readback)
     with pytest.raises(Exception) as err:
         a.process.consolidate_timeseries()
     assert type(err.value).__name__ == "ProcessingError"

@@ -122,6 +122,8 @@ def _builder(tmp_path: Path, models: tuple[str, ...]) -> SensitivityAnalysisWork
         getattr(base, name).return_value = ""
     for name in _QUIET_BUILDERS:
         getattr(base, f"_build_plot_rule_block_{name}").return_value = ""
+    # The return for a member not configured for the write-through, which this stand-in member is (no `process`).
+    base._build_member_write_through_rules.return_value = ("", [])
     base._get_report_cfg_static_backend.return_value = "plotly"
     base._resolve_gpu_alloc_mode.return_value = "gres"
     base._resolved_simulate_retries.return_value = 0

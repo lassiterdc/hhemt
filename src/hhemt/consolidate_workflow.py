@@ -503,6 +503,30 @@ def main() -> int:
             "reclaim; when absent the arm writes the DU sentinel and declines the reclaim loudly."
         ),
     )
+    parser.add_argument(
+        "--allocate-timeseries",
+        action="store_true",
+        default=False,
+        help=(
+            "Allocate the series groups of the analysis store once, at their final shape over every event, and "
+            "exit (rule allocate_timeseries). --event-iloc names the event whose source stores give a new group "
+            "its dimensions and fixed labels; the variables come from the analysis configuration. A store or event "
+            "set the allocation refuses fails the rule, naming toggle_timeseries_two_pass_fallback; with that "
+            "transient setting on, no layout is written and the serial step consolidates the series by its two passes."
+        ),
+    )
+    parser.add_argument(
+        "--scheduled-ilocs",
+        type=int,
+        nargs="+",
+        default=None,
+        help=(
+            "With --allocate-timeseries: the event_ilocs the workflow runs. Every other event of the analysis must "
+            "already hold a final done record or have been removed, else the allocation refuses naming the first and "
+            "the rule fails, naming toggle_timeseries_two_pass_fallback (with it on, no layout is written and the "
+            "serial step consolidates the series by its two passes)."
+        ),
+    )
     try:
         args = parser.parse_args()
     except SystemExit as e:
@@ -542,6 +566,38 @@ def main() -> int:
             hpc_system_config_yaml=args.hpc_system_config,
         )
 
+        # Write-through allocation (rule allocate_timeseries): the series groups of the analysis store are laid out
+        # once, before any per-scenario job writes its own region of them. A refusal FAILS the rule, naming the
+        # transient setting toggle_timeseries_two_pass_fallback; with that setting on the allocation writes no
+        # layout, warns, and the serial consolidate step writes the series by its two passes.
+        if args.allocate_timeseries:
+            from hhemt.processing_analysis import WriteThroughRefused
+
+            try:
+                allocation = analysis.process.allocate_timeseries_store(args.event_iloc, args.scheduled_ilocs)
+            except WriteThroughRefused as e:
+                logger.error(
+                    f"Write-through allocation refused: {e}. No two-pass fallback runs silently: set "
+                    "toggle_timeseries_two_pass_fallback: true in the analysis config to consolidate the series by "
+                    "the two passes (a transient setting, to be switched off once the write-through is fixed)"
+                )
+                return 1
+            if allocation is not None:
+                logger.info(f"Allocated the time-series groups {sorted(allocation['groups'].values())}")
+            elif analysis.process.two_pass_fallback_active():
+                logger.warning(
+                    "toggle_timeseries_two_pass_fallback is on: no time-series layout was written, no event job "
+                    "writes its series, and the serial step consolidates the series by the two passes"
+                )
+            else:
+                logger.info(
+                    "No time-series layout was written: the analysis is not configured for the write-through "
+                    "(toggle_consolidate_timeseries off, observation points set, or no series mode), so the serial "
+                    "step consolidates the series by its configuration"
+                )
+            _emit_runner_flag(args)
+            return 0
+
         # Per-scenario dispatch — writes {scenario_dir}/_status/_du.json via the DU sentinel
         # helper. Skips the analysis-level all_sims_run / all_timeseries_processed checks
         # below because those are analysis-scope invariants that would spuriously fail
@@ -553,6 +609,21 @@ def main() -> int:
             if not scenario_dir.exists():
                 logger.error(f"Per-scenario consolidate target does not exist: {scenario_dir}")
                 return 1
+            # WRITE-THROUGH: this scenario's own region of every series group of the allocated analysis store. It
+            # PRECEDES the reclaim and the DU sentinel below because it reads the scenario's processed series stores
+            # and, with the clearing toggle on, deletes them, which moves the scenario's disk use. A store the
+            # allocation did not create returns False and leaves the series to the serial consolidate step.
+            if args.event_iloc is not None:
+                try:
+                    written = analysis.process.write_event_series(args.event_iloc)
+                except Exception as e:
+                    logger.error(f"Failed to write the time series of {args.event_id} into the analysis store: {e}")
+                    logger.error(traceback.format_exc())
+                    return 1
+                logger.info(
+                    f"Write-through of the time series of {args.event_id}: "
+                    f"{'written' if written else 'not written (the serial step consolidates the series)'}"
+                )
 
             # SCENARIO-SCOPED RECLAIM, and it MUST precede the DU sentinel write below:
             # the sentinel records this scenario's on-disk total, so reclaiming after it

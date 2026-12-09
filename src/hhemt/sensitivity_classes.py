@@ -94,6 +94,7 @@ _PRODUCT_FIELDS = {
         analysis.analysis_description analysis.hhemt_sha
         analysis.target_processed_output_type analysis.toggle_consolidate_timeseries analysis.swmm_report_step_s
         analysis.toggle_clear_scenario_timeseries_after_consolidation analysis.timeseries_keep_swmm_node
+        analysis.toggle_timeseries_two_pass_fallback
         analysis.timeseries_keep_swmm_link
         analysis.process_output_target_chunksize_mb analysis.process_append_batch_timesteps
         analysis.process_append_batch_memory_budget_mb analysis.process_store_float32 analysis.process_timestep_chunk

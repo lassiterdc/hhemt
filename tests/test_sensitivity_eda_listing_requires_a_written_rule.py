@@ -118,6 +118,7 @@ def _b4b_master_snakefile(tmp_path: Path, clear_raw: str) -> str:
     base._resolve_gpu_alloc_mode.return_value = "gres"
     base._resolved_simulate_retries.return_value = 0
     base._resolved_execution_locus = None
+    base._build_member_write_through_rules.return_value = ("", [])  # a member not configured for the write-through
     base._make_rule_emission_context.return_value = RuleEmissionContext(
         python_executable="python",
         log_dir_rel="_logs",

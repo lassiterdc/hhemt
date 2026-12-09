@@ -3728,6 +3728,92 @@ rule consolidate:
         """
 '''
 
+    def _consolidate_scenario_resources(self) -> str:
+        """Resource block of rule ``consolidate_scenario``.
+
+        With ``toggle_consolidate_timeseries`` off the rule fans in the process flags and writes one small DU sentinel,
+        so it asks for one CPU and 2 GB. With it on the rule also writes its own event's region of every series group
+        into the analysis store (``write_event_series``): the gridded variables decode in a thread pool of up to four
+        workers and the whole write measured 59-71 s and 4.26 GiB at two CPUs (job 23987771), so it asks for four CPUs,
+        16 GB and two hours. The CPU count is provisional until the run-close measurement at 2 and 4 CPUs (RC3).
+        """
+        cfg = self.cfg_analysis
+        writes_series = bool(getattr(cfg, "toggle_consolidate_timeseries", False))
+        return self._build_resource_block(
+            partition=cfg.hpc_setup_and_analysis_processing_partition,
+            runtime_min=120 if writes_series else 10,
+            mem_mb=16384 if writes_series else 2048,
+            nodes=1,
+            tasks=1,
+            cpus_per_task=4 if writes_series else 1,
+        )
+
+    def _allocate_timeseries_resources(self) -> str:
+        """Resource block of rule ``allocate_timeseries``: metadata writes and one template event's lazy slice."""
+        return self._build_resource_block(
+            partition=self.cfg_analysis.hpc_setup_and_analysis_processing_partition,
+            runtime_min=30,
+            mem_mb=8192,
+            nodes=1,
+            tasks=1,
+            cpus_per_task=1,
+        )
+
+    def _build_allocate_timeseries_rule_block(
+        self,
+        *,
+        enabled_models: list[str],
+        config_args: str,
+        log_dir_str: str,
+        conda_env_path: str,
+        allocate_resources: str,
+        compression_level: int,
+        flag_prefix: str = "d_process",
+    ) -> str:
+        """Emit ``rule allocate_timeseries``, which lays out the series groups of the analysis store once.
+
+        The allocation needs the dimensions and fixed labels of ONE template event's source series stores (the first
+        event of ``SIM_IDS``, passed to the runner as ``--event-iloc``), so the rule waits for that event's process
+        flags only and every other event's processing overlaps the allocation and the consolidation of the events
+        before it. The variables the layout holds do not come from the template: the allocation lays out every
+        variable of the analysis configuration's configured set, so a variable only a later event carries has its array
+        already (DR-13). The runner is also told every event the workflow runs (``--scheduled-ilocs``), because a
+        reprocess runs a subset and the allocation then requires every other event to be final already (DR-17). Every
+        ``consolidate_scenario`` job takes its output as input, so no event writes its region before the groups exist
+        at their final shape. The runner always writes the flag: an analysis with the series toggle off, observation
+        points set or a store the allocation refuses has nothing to write through, and its serial consolidate step
+        then consolidates the series itself.
+        """
+        input_flags = ", ".join(
+            f'expand("_status/{flag_prefix}_{model_type}_evt-{{event_id}}_complete.flag", event_id=SIM_IDS[:1])'
+            for model_type in enabled_models
+        )
+        return f'''
+rule allocate_timeseries:
+    input: {input_flags}
+    output: "_status/d_allocate_timeseries_complete.flag"
+    priority: 100
+    log: "{log_dir_str}/allocate_timeseries.log"
+    conda: "{conda_env_path}"
+    params:
+        template_iloc=lambda wildcards: ILOC_BY_EVENT_ID[SIM_IDS[0]],
+        scheduled_ilocs=lambda wildcards: " ".join(str(ILOC_BY_EVENT_ID[e]) for e in SIM_IDS),
+    resources:
+{allocate_resources}
+    shell:
+        """
+        {self.python_executable} -m hhemt.consolidate_workflow \\
+            {config_args} \\
+            --compression-level {compression_level} \\
+            --flag-output {{output}} \\
+            --rule-name allocate_timeseries \\
+            --allocate-timeseries \\
+            --event-iloc {{params.template_iloc}} \\
+            --scheduled-ilocs {{params.scheduled_ilocs}} \\
+            2>&1 | tee {{log}}
+        """
+'''
+
     def _build_consolidate_scenario_rule_block(
         self,
         *,
@@ -3738,6 +3824,7 @@ rule consolidate:
         consolidate_scenario_resources: str,
         compression_level: int,
         flag_prefix: str = "d_process",
+        writes_series: bool = False,
     ) -> str:
         """Emit a single ``rule consolidate_scenario`` block (wildcarded on event_id).
 
@@ -3791,10 +3878,17 @@ rule consolidate:
         matches the existing letter-prefixed flag convention (``c_run_*``, ``d_process_*``,
         ``e_consolidate_complete``). The DU sentinel itself is a secondary output so consumer
         rules that declare it as ``input:`` get Snakemake-tracked mtime semantics.
+
+        With the series toggle on it also takes ``_status/d_allocate_timeseries_complete.flag`` as input: the
+        allocation lays out the series groups of the analysis store before any scenario writes its own region of them
+        (``write_event_series``); with it off the rule only fans in the process flags and no allocation runs. The
+        caller passes which case applies (``writes_series``), so this formatter reads no config.
         """
         input_flags = ", ".join(
             f'"_status/{flag_prefix}_{model_type}_evt-{{event_id}}_complete.flag"' for model_type in enabled_models
         )
+        if writes_series:
+            input_flags += ', "_status/d_allocate_timeseries_complete.flag"'
         return f'''
 rule consolidate_scenario:
     input: {input_flags}
@@ -3820,6 +3914,103 @@ rule consolidate_scenario:
             2>&1 | tee {{log}}
         """
 '''
+
+    def _build_member_write_through_rules(
+        self,
+        *,
+        member_id,
+        member_id_rule: str,
+        analysis,
+        sub_config_args: str,
+        scheduled: list[tuple[str, int, list[str]]],
+        log_dir_str: str,
+        conda_env_path: str,
+        compression_level: int,
+    ) -> tuple[str, list[str]]:
+        """Emit one member's allocation rule and one write-through rule per scheduled event (DR-20); return them.
+
+        The master Snakefile of a sensitivity workflow consolidates each member with ``consolidate_{prefix}{member}``,
+        whose serial step refuses a write-through-configured store that nothing allocated (DR-19). So each member
+        configured for the write-through (``write_through_configured`` on the member's OWN analysis: the series
+        toggle on and no observation points) gets the two rules a normal run has, each running ``consolidate_workflow``
+        with the member's config arguments and ``--member-id``: an allocation rule over the member's store, whose input
+        is the template event's flags (the first scheduled event) for every model the member runs, and one write-through
+        rule per scheduled event, whose input is that event's flags and the member's allocation flag. The returned
+        flag paths are the write-through outputs the caller adds to the member's consolidate rule, so its serial step
+        finds every event final. ``scheduled`` holds ``(event_id, event_iloc, input flags)`` for every event the
+        Snakefile schedules (the events of ``df_sims`` on the production master, the events with a run flag on the
+        reprocess master, which DR-17 checks against the rest). A member not configured for the write-through, or with
+        no scheduled event, gets neither rule: it is consolidated by the two passes by its configuration.
+        """
+        if not scheduled or not analysis.process.write_through_configured():
+            return "", []
+        cfg = analysis.cfg_analysis
+        partition = cfg.hpc_setup_and_analysis_processing_partition
+        allocate_resources = self._build_resource_block(
+            partition=partition, runtime_min=30, mem_mb=8192, nodes=1, tasks=1, cpus_per_task=1
+        )
+        write_resources = self._build_resource_block(
+            partition=partition, runtime_min=120, mem_mb=16384, nodes=1, tasks=1, cpus_per_task=4
+        )
+        allocation_flag = f"_status/d_allocate_timeseries_member-{member_id}_complete.flag"
+        allocate_rule = f"allocate_timeseries_member_{member_id_rule}"
+        _template_id, template_iloc, template_flags = scheduled[0]
+        scheduled_ilocs = " ".join(str(iloc) for _event_id, iloc, _flags in scheduled)
+        text = f'''
+rule {allocate_rule}:
+    input: {", ".join(f'"{flag}"' for flag in template_flags)}
+    output: "{allocation_flag}"
+    priority: 100
+    log: "{log_dir_str}/sims/{allocate_rule}.log"
+    conda: "{conda_env_path}"
+    resources:
+{allocate_resources}
+    shell:
+        """
+        mkdir -p {log_dir_str}/sims {log_dir_str} _status
+        {self.python_executable} -m hhemt.consolidate_workflow \\
+            {sub_config_args} \\
+            --compression-level {compression_level} \\
+            --flag-output {{output}} \\
+            --rule-name {allocate_rule} \\
+            --member-id {member_id} \\
+            --allocate-timeseries \\
+            --event-iloc {template_iloc} \\
+            --scheduled-ilocs {scheduled_ilocs} \\
+            2>&1 | tee {{log}}
+        """
+
+'''
+        write_flags: list[str] = []
+        for event_id, event_iloc, event_flags in scheduled:
+            event_id_rule = event_id.replace(".", "_").replace("-", "_")
+            write_rule = f"write_timeseries_member_{member_id_rule}_evt_{event_id_rule}"
+            write_flag = f"_status/f_write_timeseries_member-{member_id}_evt-{event_id}_complete.flag"
+            write_flags.append(write_flag)
+            text += f'''rule {write_rule}:
+    input: {", ".join(f'"{flag}"' for flag in [*event_flags, allocation_flag])}
+    output: "{write_flag}"
+    priority: 100
+    log: "{log_dir_str}/sims/{write_rule}.log"
+    conda: "{conda_env_path}"
+    resources:
+{write_resources}
+    shell:
+        """
+        mkdir -p {log_dir_str}/sims {log_dir_str} _status
+        {self.python_executable} -m hhemt.consolidate_workflow \\
+            {sub_config_args} \\
+            --compression-level {compression_level} \\
+            --flag-output {{output}} \\
+            --rule-name {write_rule} \\
+            --member-id {member_id} \\
+            --event-id {event_id} \\
+            --event-iloc {event_iloc} \\
+            2>&1 | tee {{log}}
+        """
+
+'''
+        return text, write_flags
 
     def generate_snakefile_content(
         self,
@@ -4366,17 +4557,21 @@ rule run_{model_type}:
 
             # Per-scenario consolidate rule: fans-in on all enabled model_types' process flags
             # for a given event_id and writes the per-scenario _du.json sentinel exactly once.
-            # Resource block is intentionally lightweight: the rule only fans in the process flags
-            # and writes one small DU sentinel. It is NOT grouped with the per-event process rules
-            # (_build_consolidate_scenario_rule_block says why), so it is submitted as its own job.
-            consolidate_scenario_resources = self._build_resource_block(
-                partition=self.cfg_analysis.hpc_setup_and_analysis_processing_partition,
-                runtime_min=10,
-                mem_mb=2048,
-                nodes=1,
-                tasks=1,
-                cpus_per_task=1,
-            )
+            # Resource block: lightweight for the DU sentinel alone, larger when the job also writes its own event's
+            # series into the allocated analysis store (_consolidate_scenario_resources says by how much). It is NOT
+            # grouped with the per-event process rules (_build_consolidate_scenario_rule_block says why), so it is
+            # submitted as its own job.
+            consolidate_scenario_resources = self._consolidate_scenario_resources()
+            writes_series = bool(getattr(self.cfg_analysis, "toggle_consolidate_timeseries", False))
+            if writes_series:
+                snakefile_content += self._build_allocate_timeseries_rule_block(
+                    enabled_models=enabled_models,
+                    config_args=config_args,
+                    log_dir_str=log_dir_str,
+                    conda_env_path=str(conda_env_path),
+                    allocate_resources=self._allocate_timeseries_resources(),
+                    compression_level=compression_level,
+                )
             snakefile_content += self._build_consolidate_scenario_rule_block(
                 enabled_models=enabled_models,
                 config_args=config_args,
@@ -4384,6 +4579,7 @@ rule run_{model_type}:
                 conda_env_path=str(conda_env_path),
                 consolidate_scenario_resources=consolidate_scenario_resources,
                 compression_level=compression_level,
+                writes_series=writes_series,
             )
 
         # Consolidation rule depends on final output of each model type
@@ -10231,12 +10427,14 @@ onerror:
 
             # For each simulation in this member
             analysis_sim_flags = []
+            scheduled_events: list[tuple[str, int, list[str]]] = []
             for event_iloc in analysis.df_sims.index:
                 event_id = compute_event_id_slug(analysis._retrieve_weather_indexer_using_integer_index(event_iloc))
                 # Rule names must be valid Python identifiers (no `.`, `-`).
                 # Flag paths keep the hyphen-delimited format for wildcard parsing.
                 member_id_rule = str(member_id).replace(".", "_").replace("-", "_")
                 event_id_rule = event_id.replace(".", "_").replace("-", "_")
+                event_final_flags: list[str] = []
                 # Step 1: Scenario preparation (if enabled)
                 if prepare_scenarios:
                     prep_rule_name = f"prepare_member_{member_id_rule}_evt_{event_id_rule}"
@@ -10356,6 +10554,8 @@ onerror:
                     else:
                         final_flag = sim_outflag
                     analysis_sim_flags.append(final_flag)
+                    event_final_flags.append(final_flag)
+                scheduled_events.append((event_id, int(event_iloc), event_final_flags))
 
             analysis_flag = f"_status/e_consolidate_member-{member_id}_complete.flag"
             analysis_flags.append(analysis_flag)
@@ -10365,6 +10565,20 @@ onerror:
             prefix = self.sensitivity_analysis.member_prefix
             consolidate_inputs = [f'"{flag}"' for flag in analysis_sim_flags]
             consolidate_inputs.append(f'"_status/member-{member_id}_inputs.json"')
+            # DR-20: a member configured for the write-through gets its allocation and per-event write rules, and its
+            # consolidate rule waits for every write-through flag, so its serial step finds every event final.
+            member_write_rules, member_write_flags = self._base_builder._build_member_write_through_rules(
+                member_id=member_id,
+                member_id_rule=member_id_rule,
+                analysis=analysis,
+                sub_config_args=sub_config_args,
+                scheduled=scheduled_events if process_timeseries else [],
+                log_dir_str=log_dir_str,
+                conda_env_path=conda_env_path,
+                compression_level=compression_level,
+            )
+            snakefile_content += member_write_rules
+            consolidate_inputs.extend(f'"{flag}"' for flag in member_write_flags)
             snakefile_content += f'''rule consolidate_{prefix}{member_id_rule}:
     input: {", ".join(consolidate_inputs)}
     output: "{analysis_flag}"
@@ -10903,6 +11117,7 @@ onerror:
             # Walk this member's events, classifying each by on-disk
             # c_run / d_process flag presence.
             consolidate_inputs: list[str] = []
+            flags_by_event: dict[str, tuple[int, list[str]]] = {}
             per_event_process_rules: list[str] = []
             had_conditional_process_emit = False
             from hhemt.run_plan import run_plan
@@ -10955,11 +11170,13 @@ onerror:
 
 ''')
                     consolidate_inputs.append(f'"{d_process_flag}"')
+                    flags_by_event.setdefault(event_id, (int(event_iloc), []))[1].append(d_process_flag)
                 else:
                     # Either start_with is not 'process', or d_process flag
                     # already exists — consolidate consumes the c_run flag
                     # directly.
                     consolidate_inputs.append(f'"{c_run_flag}"')
+                    flags_by_event.setdefault(event_id, (int(event_iloc), []))[1].append(c_run_flag)
 
             if not consolidate_inputs:
                 # This member has zero completed sims;
@@ -10975,6 +11192,22 @@ onerror:
             # producers above consumers).
             for process_rule_block in per_event_process_rules:
                 snakefile_content += process_rule_block
+
+            # DR-20: a member configured for the write-through gets its allocation and one write rule per event with a
+            # run flag (the events this Snakefile schedules; the allocation checks every other event is final, DR-17),
+            # and its consolidate rule waits for every write-through flag.
+            member_write_rules, member_write_flags = self._base_builder._build_member_write_through_rules(
+                member_id=member_id,
+                member_id_rule=member_id_rule,
+                analysis=analysis,
+                sub_config_args=sub_config_args,
+                scheduled=[(event_id, iloc, flags) for event_id, (iloc, flags) in flags_by_event.items()],
+                log_dir_str=log_dir_str,
+                conda_env_path=conda_env_path,
+                compression_level=compression_level,
+            )
+            snakefile_content += member_write_rules
+            consolidate_inputs.extend(f'"{flag}"' for flag in member_write_flags)
 
             # Conditional --allow-incomplete: only emit when truly mixed
             # state.

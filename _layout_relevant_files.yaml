@@ -5708,14 +5708,10 @@ non_breaking_allowlist:
     layout_signature: 38df1e01e005c8f37f222073b359fa8170943d79dc33df8da4c9ba9364297da1
     justification: |-
       chunk 6a.2 makes the unreleased V0036 write roughness_unsupported when a land cover raster is named; V0036 is not yet in a release, so no stored layout version changes
-  - path: src/hhemt/config/analysis.py
-    layout_signature: fd4929f822ddb3a39ea86b2b215e75dc9d743f6996fab5c2db059d79e15f13f5
+  - path: src/hhemt/processing_analysis.py
+    layout_signature: ac9a11b76a74cb7d1e13e8ab5e9b71aa34e48462902eeb24d071d3d02304c9d1
     justification: |-
-      ADDITIVE optional field swmm_standalone_threads (default None, ge=1) and the redescribed swmm_threads (coupled SWMM only); every pre-existing YAML loads unchanged; no on-disk analysis-tree artifact changes.
-  - path: src/hhemt/config/reprex_taxonomy.py
-    layout_signature: a981830e0465e3ec09806b417a194c2b0affaaf6d144ada8bfe6a1f06fb71390
-    justification: |-
-      ADDITIVE bucket row swmm_standalone_threads: hpc, so the taxonomy stays total over the config fields; no stored artifact changes.
+      Non-breaking: chunk 1a.5 adds the default-off analysis setting toggle_timeseries_two_pass_fallback and the DR-19 and DR-20 routing of the series consolidation; no field is renamed or removed, no existing path or on-disk format changes, and a config that omits the setting loads as before.
   - path: src/hhemt/cf_conventions.py
     layout_signature: c44e1736c42d8082501c2d9951607e1096084b81b5a12f61c128c63a12f7c81f
     justification: |-
@@ -5728,3 +5724,11 @@ non_breaking_allowlist:
     layout_signature: 0c29d42a06a7e71602f016d84b0777f85dbdc60617a2b373cf17ed52e0436809
     justification: |-
       _retrieve_df_setup reads the sweep sheet through bundle._sheet.read_sensitivity_sheet, which resolves relative Path cells against the analysis directory (or the bundle root); the sheet's columns and the analysis-tree artifacts are unchanged.
+  - path: src/hhemt/config/analysis.py
+    layout_signature: 09e2cacacd0c01de7d4261f229043d0db64d46c16391c7ebe0b3384499294f54
+    justification: |-
+      Non-breaking, merged: chunk 1a.5 adds the default-off analysis setting toggle_timeseries_two_pass_fallback and the DR-19 and DR-20 routing of the series consolidation, with no field renamed or removed; the trunk adds the optional field swmm_standalone_threads (default None, ge=1) and redescribes swmm_threads (coupled SWMM only). Every pre-existing YAML loads unchanged and no on-disk analysis-tree artifact changes.
+  - path: src/hhemt/config/reprex_taxonomy.py
+    layout_signature: a01e4d75615ce628018c7b559fa4a37cd52be65ea20bc9eaec61c94f22aa7d59
+    justification: |-
+      Non-breaking, merged: chunk 1a.5 adds the bucket row toggle_timeseries_two_pass_fallback (experiment) for the default-off setting of the DR-19 and DR-20 routing, with no field renamed or removed; the trunk adds the bucket row swmm_standalone_threads (hpc). The taxonomy stays total over the config fields and no stored artifact changes.

@@ -739,6 +739,24 @@ def _group_of_item(trees: set[str], group_of: dict[str, str]) -> str:
     return group_of[resolved[0]] if resolved and group_of else _SHARED_GROUP
 
 
+# These test files call a solver directly in their own bodies, so no fixture closure marks them `compile_tier`. The
+# laptop tier excludes them and Rivanna runs them. Members are matched by the test file's path relative to the
+# repository root, and the collection hook below gives each item in one of them the `rivanna_only` marker.
+_SOLVER_REACHING_RIVANNA_ONLY_FILES = frozenset(
+    {
+        "tests/test_synth_08_sensitivity_reprocess.py",
+        "tests/test_workflow_rerun_triggers_empirical.py",
+        "tests/test_synth_sensitivity_csv_row_rerun.py",
+        "tests/test_synth_07_reprocess.py",
+        "tests/test_report_config_run_entry.py",
+        "tests/test_version_migration_state.py",
+        "tests/test_snakemake_launch_env_guard.py",
+        "tests/test_planning_cruft_code.py",
+        "tests/test_license_gate.py",
+    }
+)
+
+
 @pytest.hookimpl(tryfirst=True)
 def pytest_collection_modifyitems(config, items):
     """Mark every test whose fixture closure reaches the coupled compile as `compile_tier`.
@@ -757,6 +775,11 @@ def pytest_collection_modifyitems(config, items):
     Sink refusal is installed by pytest-admission at pytest_configure, independently
     of this marker derivation and of the selected tier.
     """
+    repository_root = Path(__file__).resolve().parent.parent
+    for item in items:
+        relative = Path(str(item.path)).resolve().relative_to(repository_root).as_posix()
+        if relative in _SOLVER_REACHING_RIVANNA_ONLY_FILES:
+            item.add_marker(pytest.mark.rivanna_only)
     venue = os.environ.get(_VENUE_ENV)
     for item in items:
         if item.get_closest_marker("rivanna_only") is not None:
@@ -2207,3 +2230,66 @@ def synth_case_hydrology_disabled(tritonswmm_cpu_compiled, tmp_path, monkeypatch
         start_from_scratch=True,
         additional_system_configs={"toggle_use_swmm_for_hydrology": False},
     ).analysis
+
+
+# THE TEST FILES THAT EXERCISE THE OLD TWO-PASS SERIES CONSOLIDATION RUN WITH THE FALLBACK ON (G45 Q1). The shipped
+# default of toggle_timeseries_two_pass_fallback is False and stays False for every other test: with it on, the
+# allocation step lays out nothing and event jobs write no series, so a write-through test run with it on would
+# stop testing write-through. A write-through-configured analysis that consolidates with no allocation fails naming the
+# setting, so a test written to exercise the two passes through consolidate_to_datatree needs it on. The files below
+# are those measured on Rivanna at 52e16471 to raise that refusal. Members are matched by the test file's path relative
+# to the repository root. For a test in one of them, ``analysis_config.model_validate`` adds the key to a mapping that
+# lacks it, so a config that states the value (true or false) wins; the field default, the schema and the config round
+# trip are untouched. Only the pytest process is affected: a Snakemake or runner subprocess, or a head-tree subprocess
+# a test starts, reads its YAML with the shipped default. The list is extended as further measured files are reported.
+_FALLBACK_SETTING = "toggle_timeseries_two_pass_fallback"
+_TWO_PASS_FALLBACK_ON_FILES = frozenset(
+    {
+        "tests/test_summary_store_clearing.py",
+        "tests/test_synth_coupling_diagnostics.py",
+        "tests/test_synth_open_water_outfall_review.py",
+        "tests/test_review_1e3_scenario_directory_removal.py",
+        "tests/test_system_tree_pointer.py",
+        "tests/test_golden_tier_equality.py",
+        "tests/test_synth_timeseries_consolidation.py",
+        "tests/test_scenario_directory_removal.py",
+        "tests/test_eda_reads_cleared_summaries.py",
+        "tests/test_review_1e4_defaults.py",
+        "tests/test_review_1d6_swmm_system.py",
+        "tests/test_review_1d4_family_parity.py",
+        "tests/test_defaults_clear_everything.py",
+        "tests/test_family_parity_consolidation.py",
+        "tests/test_review_1a_2_gridded_single_decode.py",
+        "tests/test_datatree_branch_layout.py",
+        "tests/test_review_1d1_datatree_branch_layout.py",
+        "tests/test_metadata_consolidation.py",
+        "tests/test_review_1e5_string_coordinate_width.py",
+        "tests/test_synth_timeseries_cleared_when_consolidation_off.py",
+        "tests/test_review_1e1_hydrology_groups.py",
+        "tests/test_review_1a3_timeseries_consolidation.py",
+        "tests/test_review_1d10_landing_repairs.py",
+        "tests/test_review_1d8_system_pointer_bundle.py",
+    }
+)
+
+
+@pytest.fixture(autouse=True)
+def _two_pass_fallback_on_for_listed_files(request):
+    relative = Path(str(request.node.path)).resolve().relative_to(Path(__file__).resolve().parent.parent).as_posix()
+    if relative not in _TWO_PASS_FALLBACK_ON_FILES:
+        yield
+        return
+    from hhemt.config.analysis import analysis_config
+
+    underlying = analysis_config.model_validate.__func__
+
+    def model_validate(cls, obj, *args, **kwargs):
+        if isinstance(obj, dict) and _FALLBACK_SETTING not in obj:
+            obj = {**obj, _FALLBACK_SETTING: True}
+        return underlying(cls, obj, *args, **kwargs)
+
+    analysis_config.model_validate = classmethod(model_validate)
+    try:
+        yield
+    finally:
+        del analysis_config.model_validate
