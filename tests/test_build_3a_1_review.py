@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import subprocess
 import tomllib
 from pathlib import Path
@@ -305,7 +306,9 @@ def test_the_admission_job_set_gains_no_row_for_the_seed_or_measure_workflows():
     ceilings = REPO_ROOT / admission["ceilings"]["path"]
     assert isinstance(json.loads(ceilings.read_text(encoding="utf-8"))["ceilings"], list)
     assert admission["tier_records"]["directory"].startswith("~/")
-    assert "pytest-admission==0.4.0" in config["project"]["optional-dependencies"]["test"]
+    pins = [req for req in config["project"]["optional-dependencies"]["test"] if req.startswith("pytest-admission")]
+    assert len(pins) == 1 and re.fullmatch(r"pytest-admission==[0-9][^,;\s]*", pins[0]), pins
+    pinned = pins[0].split("==", 1)[1]
     lock = tomllib.loads((REPO_ROOT / "uv.lock").read_text(encoding="utf-8"))
-    locked = [package for package in lock["package"] if package["name"] == "pytest-admission"]
-    assert [package["version"] for package in locked] == ["0.4.0"]
+    locked = [package["version"] for package in lock["package"] if package["name"] == "pytest-admission"]
+    assert locked == [pinned]

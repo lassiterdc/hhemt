@@ -14,8 +14,8 @@ NODE = (
 )
 
 
-def test_old_catalogue_row_is_flagged_on_the_real_tree(tmp_path):
-    report = _collect_in_child(tmp_path / "census.json")
+def test_old_catalogue_row_is_flagged_on_the_real_tree():
+    report = _collect_in_child()
     old = subprocess.run(
         ["git", "show", f"6c60e12f:{cm.CATALOGUE_PATH}"], cwd=cm.ROOT, capture_output=True, text=True, check=True
     ).stdout

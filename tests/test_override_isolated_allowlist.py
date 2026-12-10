@@ -123,7 +123,7 @@ OVERRIDE_ISOLATED_NODE_IDS: tuple[str, ...] = (
 )
 
 
-def test_override_isolated_set_equals_the_committed_list(tmp_path):
+def test_override_isolated_set_equals_the_committed_list():
     """Property: the nodes the census classifies ``override-isolated`` equal ``OVERRIDE_ISOLATED_NODE_IDS``.
 
     Class: every collected node in ``tests/`` that reaches a workflow run. Why it is required: the class marks the
@@ -134,7 +134,7 @@ def test_override_isolated_set_equals_the_committed_list(tmp_path):
     ``PYTEST_ADDOPTS`` and xdist variables, so those never reach it). A second correct implementation under which it
     still passes: one that reads the census artifact instead of collecting, since only the two id sets are compared.
     """
-    report = _collect_in_child(tmp_path / "census.json")
+    report = _collect_in_child()
     assert report["deselected"] == 0, (
         f"the collecting child deselected {report['deselected']} item(s); a narrowed collection hides nodes from "
         "the comparison. Look for -m/-k/--deselect in pytest addopts or in conftest hooks."

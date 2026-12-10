@@ -1348,11 +1348,11 @@ def _members_whose_cluster_sites_are_all_exempt(
     return sorted(found)
 
 
-def test_no_listed_member_has_every_reached_cluster_site_exempted(tmp_path):
+def test_no_listed_member_has_every_reached_cluster_site_exempted():
     """Every node of ``tests/cluster_only_nodes.toml``, read from the real tree: none reaches cluster-class sites that
     all carry a valid exemption, because such a node does not need the cluster and a hosted job would run it for
     nothing."""
-    report = _collect_in_child(tmp_path / "census.json")
+    report = _collect_in_child()
     catalogue = cm.read_catalogue((cm.ROOT / cm.CATALOGUE_PATH).read_text(encoding="utf-8"), cm.ROOT)
     evidence = cm.read_evidence((cm.ROOT / cm.EVIDENCE_PATH).read_text(encoding="utf-8"))
     assert catalogue, "the list is empty, so the predicate would hold over no node"

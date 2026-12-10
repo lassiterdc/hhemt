@@ -81,6 +81,7 @@ from __future__ import annotations
 
 import ast
 import builtins
+import functools
 import hashlib
 import importlib
 import importlib.util
@@ -89,6 +90,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
@@ -2134,6 +2136,12 @@ def _child_environment() -> dict[str, str]:
     return env
 
 
+#: The collecting child's hang guard, in seconds. A full collection of ``tests/`` is import-bound and cost 841 s to more
+#: than 900 s on Rivanna's shared filesystem on 2026-12-09, so the former literal 900 timed out three nodes that share
+#: this child. 1800 is about twice the worst measured cost; a machine that collects slower sets the variable.
+_COLLECT_TIMEOUT_S = int(os.environ.get("HHEMT_CENSUS_COLLECT_TIMEOUT_S", "1800"))
+
+
 def run_collecting_child(out_path: Path) -> subprocess.CompletedProcess:
     """Run the collecting child over this repository's ``tests/`` and return the finished process, unasserted."""
     return subprocess.run(
@@ -2142,18 +2150,30 @@ def run_collecting_child(out_path: Path) -> subprocess.CompletedProcess:
         env=_child_environment(),
         capture_output=True,
         text=True,
-        timeout=900,
+        timeout=_COLLECT_TIMEOUT_S,
     )
 
 
-def _collect_in_child(out_path: Path) -> dict:
-    """Run the collecting child and return its report, failing with its output when it did not collect."""
-    proc = run_collecting_child(out_path)
-    assert proc.returncode == 0 and out_path.exists(), (
-        f"the collecting child exited {proc.returncode} and wrote {'a' if out_path.exists() else 'no'} report; "
-        f"the census cannot run on a tree that does not collect.\n{(proc.stdout + proc.stderr)[-3000:]}"
-    )
-    return json.loads(out_path.read_text(encoding="utf-8"))
+@functools.cache
+def _collected_report_text() -> str:
+    """The census child's report of this tree, as text, from one collection per pytest session.
+
+    Four tests read the same collection of the same tree, and each collection costs the better part of a quarter hour
+    on the cluster. A failed collection raises before ``functools.cache`` stores a value, so a failure is never cached.
+    """
+    with tempfile.TemporaryDirectory() as scratch:
+        out_path = Path(scratch) / "census.json"
+        proc = run_collecting_child(out_path)
+        assert proc.returncode == 0 and out_path.exists(), (
+            f"the collecting child exited {proc.returncode} and wrote {'a' if out_path.exists() else 'no'} report; "
+            f"the census cannot run on a tree that does not collect.\n{(proc.stdout + proc.stderr)[-3000:]}"
+        )
+        return out_path.read_text(encoding="utf-8")
+
+
+def _collect_in_child() -> dict:
+    """The census child's report of this tree: a fresh dict each call, so no caller can change another's."""
+    return json.loads(_collected_report_text())
 
 
 def _is_golden_backed(fixture_names) -> bool:
@@ -2324,7 +2344,7 @@ def _membership_failures(report: dict) -> list[str]:
     return [f"{e['kind']}: {e['id']}" for e in artifact["violations"] + artifact["unproven_blocking"]]
 
 
-def test_every_run_reaching_test_requests_the_build(tmp_path, capsys):
+def test_every_run_reaching_test_requests_the_build(capsys):
     """Property: a test whose call graph reaches a workflow run requests the build, or is excused.
 
     Class: every collected test node in `tests/`, of any model, in any module, class method or
@@ -2336,7 +2356,7 @@ def test_every_run_reaching_test_requests_the_build(tmp_path, capsys):
     from `--setup-plan` output or from a runtime guard on `.run()`, since only the failing and
     passing node sets are asserted, not how reachability is computed.
     """
-    report = _collect_in_child(tmp_path / "census.json")
+    report = _collect_in_child()
     membership = _membership_failures(report)
     nodes = {node["id"]: node for node in report["nodes"]}
     assert _RE_DERIVE_ATTRS <= _RUN_ATTRS, "the re-derive attributes must be run-reaching attributes"
@@ -2513,3 +2533,27 @@ def test_the_message_for_a_golden_backed_node_does_not_ask_for_the_compile() -> 
     assert "tritonswmm_cpu_compiled" not in golden_text
     assert "golden-backed" in golden_text
     assert "tritonswmm_cpu_compiled" in _unexcused_message([cached], lambda n: n["id"])
+
+
+def test_the_tree_is_collected_once_however_many_tests_read_it(monkeypatch):
+    """Property: any number of readers of the census report cause one collecting child, and each gets its own dict.
+
+    Class: every caller of ``_collect_in_child`` in one pytest session. Why it is required: each collection cost the
+    better part of a quarter hour on the cluster and four tests paid for it separately. What kills it: removing the
+    cache, or a cache that hands every caller the same object so one caller's edit reaches the next.
+    """
+    calls: list[Path] = []
+
+    def fake_child(out_path: Path) -> subprocess.CompletedProcess:
+        calls.append(out_path)
+        out_path.write_text('{"deselected": 0, "nodes": []}', encoding="utf-8")
+        return subprocess.CompletedProcess([], 0, "", "")
+
+    # A private cache over the same function: the real session cache is neither cleared nor filled by this test.
+    monkeypatch.setattr(sys.modules[__name__], "run_collecting_child", fake_child)
+    private_cache = functools.cache(_collected_report_text.__wrapped__)
+    monkeypatch.setattr(sys.modules[__name__], "_collected_report_text", private_cache)
+    first, second, third = _collect_in_child(), _collect_in_child(), _collect_in_child()
+    first["nodes"].append("edited by the first reader")
+    assert len(calls) == 1
+    assert second == third == {"deselected": 0, "nodes": []}
