@@ -88,10 +88,9 @@ sys.meta_path.insert(0, _ClearDirty())
 """
 
 
-@pytest.fixture
-def golden_multisim(golden_multisim_analysis, monkeypatch, tmp_path):
-    """The multi-sim golden, ready to reprocess: Snakefile written, interpreter on ``PATH``, identity shim on the
-    children's ``PYTHONPATH``, and the consolidation build declared stale-but-acceptable
+def _ready_golden_multisim(analysis, monkeypatch, tmp_path):
+    """Prepare a constructed multi-sim golden for a real reprocess: Snakefile written, interpreter on ``PATH``,
+    identity shim on the children's ``PYTHONPATH``, and the consolidation build declared stale-but-acceptable
     (``HHEMT_DECLARE_STALE_BUILD=1``, the operator escape of ``provenance.store_build_mismatch``). A golden's log
     carries no consolidation build stamp and an absent stamp is always a mismatch, so without the declaration the
     build gate rebuilds the consolidated store unconditionally, which would fail the row that asserts PRESERVATION
@@ -104,8 +103,29 @@ def golden_multisim(golden_multisim_analysis, monkeypatch, tmp_path):
     monkeypatch.setenv("PYTHONPATH", os.pathsep.join(filter(None, [str(shim_dir), os.environ.get("PYTHONPATH", "")])))
     monkeypatch.setenv("PATH", os.pathsep.join([str(Path(sys.executable).parent), os.environ.get("PATH", "")]))
     monkeypatch.setenv("HHEMT_DECLARE_STALE_BUILD", "1")
-    dry_run_plan(golden_multisim_analysis)
-    return golden_multisim_analysis
+    dry_run_plan(analysis)
+    return analysis
+
+
+@pytest.fixture
+def golden_multisim(golden_multisim_analysis, monkeypatch, tmp_path):
+    """The multi-sim golden, ready to reprocess (see ``_ready_golden_multisim``)."""
+    return _ready_golden_multisim(golden_multisim_analysis, monkeypatch, tmp_path)
+
+
+@pytest.fixture
+def golden_multisim_two_pass(golden_extractor, monkeypatch, tmp_path):
+    """``golden_multisim`` with ``toggle_timeseries_two_pass_fallback: true`` stated in the analysis config.
+
+    The golden's consolidated store was built by the two-pass method and holds no allocation record, so a reprocess
+    that rebuilds it must consolidate by the two passes; the write-through refuses it unless the transient setting
+    is on. The setting is stated in the config text before construction."""
+    from tests.fixtures.golden_trees import construct_golden_analysis
+
+    system_dir = golden_extractor("multisim")
+    cfg = system_dir / "analysis_config.yaml"
+    cfg.write_text(cfg.read_text() + "\ntoggle_timeseries_two_pass_fallback: true\n")
+    return _ready_golden_multisim(construct_golden_analysis(system_dir), monkeypatch, tmp_path)
 
 
 @pytest.mark.requires_snakemake_subprocess
@@ -153,10 +173,10 @@ def test_reprocess_consolidate_default_preserves_zarr(golden_multisim):
 
 
 @pytest.mark.requires_snakemake_subprocess
-def test_reprocess_consolidate_regenerate_existing_rebuilds_zarr(golden_multisim):
+def test_reprocess_consolidate_regenerate_existing_rebuilds_zarr(golden_multisim_two_pass):
     """With ``regenerate_existing=True``, reprocess(consolidate) deletes and
     rebuilds the consolidated zarr (mtime advances); sim flags untouched."""
-    a = golden_multisim
+    a = golden_multisim_two_pass
     status_dir = a.analysis_paths.analysis_dir / "_status"
 
     before_run_flags = sorted(status_dir.glob("c_run_*"))

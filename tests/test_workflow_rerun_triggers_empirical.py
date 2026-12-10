@@ -188,7 +188,8 @@ def test_rerun_triggers_sensitivity_add_remove(golden_extractor):
     members and runs the added one. The plan can assert the add half: with the sensitivity CSV given one
     distinct swept configuration (its time kept, so the CSV is not itself a newer input) the plan adds exactly
     the new member's prepare, simulation, process and consolidation jobs, its two plots and the experiment
-    consolidation, and schedules no existing member's. The remove half is not plannable: a plan over a CSV that
+    consolidation, and schedules no existing member's. A member configured for the write-through also gets its
+    allocation rule and one per-event write rule. The remove half is not plannable: a plan over a CSV that
     dropped a member is refused with a ConfigurationError naming ``cleanup_orphans`` (measured), so removal
     stays a property of the real run."""
     root = golden_extractor("sensitivity")
@@ -214,6 +215,8 @@ def test_rerun_triggers_sensitivity_add_remove(golden_extractor):
         "simulation_tritonswmm_member_9_evt_event_index_0",
         "process_tritonswmm_member_9_evt_event_index_0",
         "consolidate_member_9",
+        "allocate_timeseries_member_9",
+        "write_timeseries_member_9_evt_event_index_0",
         "experiment_consolidation",
         "plot_per_sim_per_member_conduit_flow[member_id=9,event_id=event_index.0]",
         "plot_per_sim_per_member_peak_flood_depth[member_id=9,event_id=event_index.0]",
