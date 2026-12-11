@@ -1,7 +1,8 @@
 #!/bin/bash
-#SBATCH -A quinnlab -p standard -N 1 --ntasks=1 --cpus-per-task=2 --mem=16G -t 24:00:00 -o /scratch/dcl3nd/4b1/km_shard_%j.out
+# Pass the account and the output file on the sbatch command line (-A, -o): a #SBATCH directive cannot carry a user value.
+#SBATCH -p standard -N 1 --ntasks=1 --cpus-per-task=2 --mem=16G -t 24:00:00
 # 4b.1 mutation measurement, one shard of mutants through pytest-admission kill-matrix (arg: shard index).
-source /scratch/dcl3nd/4b1/km/common.sh
+source ${KM_SCRATCH:-$SCRATCH}/4b1/km/common.sh
 I=$1
 cd $CK
 echo node $(hostname) job $SLURM_JOB_ID shard $I start $(date +%T)

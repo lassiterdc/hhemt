@@ -37,6 +37,7 @@ from pathlib import Path
 
 import pytest
 
+import tests._result_record as result_record
 import tests.fixtures.test_case_catalog as cases
 from hhemt._filelock_compat import resolve_filelock
 from hhemt.cache import builder_provenance, finish_build, marker_state, warn_unsatisfied
@@ -136,6 +137,7 @@ def pytest_configure(config):
             _IsolatedNodesPlugin(isolated, config.getoption("--isolated-group", default=None)),
             "hhemt-isolated-nodes",
         )
+    result_record.register(config)
 
 
 # CI SHARDING. The Actions `build` check runs the fast tier across a matrix of runners, each running every test file
@@ -171,6 +173,7 @@ def pytest_addoption(parser):
 
     A bare `pytest` run does not see them, because this conftest loads before option parsing only when `tests` is a
     path argument; test.yml and memory-budget.yml pass it."""
+    result_record.add_options(parser)
     group = parser.getgroup("hhemt-ci-shard", "CI sharding of the fast tier")
     group.addoption(
         "--ci-shard",
@@ -769,6 +772,23 @@ _SOLVER_REACHING_RIVANNA_ONLY_FILES = frozenset(
 )
 
 
+_CLUSTER_LIST_FILE = Path(__file__).with_name("cluster_only_nodes.toml")
+
+
+def _cluster_list_ids() -> frozenset[str]:
+    """The node ids of tests/cluster_only_nodes.toml, the one cluster list (DR-6)."""
+    import tomllib
+
+    data = tomllib.loads(_CLUSTER_LIST_FILE.read_text(encoding="utf-8"))
+    return frozenset(row["id"] for row in data["node"])
+
+
+def _is_cluster_listed(nodeid: str, ids: frozenset[str]) -> bool:
+    """Whether `nodeid` is a listed node or a parametrised item of a listed function (pytest-admission's reading)."""
+    cuts = [cut for cut in range(len(nodeid)) if nodeid[cut] == "[" or nodeid.startswith("::", cut)]
+    return nodeid in ids or any(nodeid[:cut] in ids for cut in cuts)
+
+
 @pytest.hookimpl(tryfirst=True)
 def pytest_collection_modifyitems(config, items):
     """Mark every test whose fixture closure reaches the coupled compile as `compile_tier`.
@@ -801,6 +821,10 @@ def pytest_collection_modifyitems(config, items):
                     reason=f"rivanna_only: runs only where {_VENUE_ENV}={_RIVANNA_VENUE} (CI isolated-nodes, Rivanna)",
                 )
             )
+    cluster_ids = _cluster_list_ids()
+    for item in items:
+        if _is_cluster_listed(item.nodeid, cluster_ids):
+            item.add_marker(pytest.mark.cluster_only)
     closure_reaches_compile: dict[str, bool] = {}
     for item in items:
         if "tritonswmm_cpu_compiled" in item.fixturenames or _parametrized_fixture_reaches_compile(

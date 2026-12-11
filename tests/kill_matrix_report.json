@@ -4864,6 +4864,60 @@
   }
  },
  "reached_nodes": 1546,
+ "salvage": {
+  "groups": [
+   {
+    "contract": "golden-dry-run-planning",
+    "initial": true,
+    "order": 1,
+    "rebuilt_files": [
+     "tests/test_golden_conformance.py"
+    ],
+    "status": "unmeasured"
+   }
+  ],
+  "harness": {
+   "argv": [
+    "pytest-admission",
+    "kill-matrix",
+    "--root",
+    "{checkout}",
+    "--package",
+    "hhemt",
+    "--mutants",
+    "{mutants.json}",
+    "--seconds",
+    "{seconds.json}",
+    "--cache",
+    "{pairs.sqlite}",
+    "--output",
+    "{matrix.json}",
+    "--scratch",
+    "{scratch}",
+    "--type-check",
+    "{type_check_argv_json}",
+    "{selectors}"
+   ],
+   "entry": "scripts/ci/kill_matrix/run.sbatch generates the mutants and submits scripts/ci/kill_matrix/shard.sbatch, which makes this call; scripts/ci/kill_matrix/merge.sbatch merges the shards",
+   "mutant_sources": "the source files the rebuilt group's coverage footprint reaches, so the matrix mutates only those",
+   "reading": "For each group, kill sets come from matrix.pairs (outcome kill), the rebuilt side is every node of rebuilt_files, the existing side is the selected nodes outside rebuilt_files, and the verdict lists follow the rule above.",
+   "selectors": "each group's rebuilt files and every existing test whose coverage footprint shares a source line with them, so a pair is measured only where a mutant is reached",
+   "tool": "pytest-admission kill-matrix (0.6.0) over mutmut mutants, run by the 4b.1 stage scripts in scripts/ci/kill_matrix/",
+   "venue": "rivanna-scratch"
+  },
+  "record_fields": {
+   "existing_nodes": "existing tests compared against the group (measured only)",
+   "keep": "existing nodes that kill a mutant the rebuilt union misses",
+   "kill_sets": "node id to the sorted mutant ids it kills, for every existing and rebuilt node (measured only)",
+   "measured_commit": "the 40-character commit the matrix ran at (measured only)",
+   "rebuilt_nodes": "the group's contract tests at the measured commit: only nodes of rebuilt_files that carry the contract (measured only)",
+   "removable": "existing nodes whose kills are contained in the rebuilt union",
+   "status": "unmeasured | measured",
+   "ungradable": "existing node to reason, one of instrument_blind or no_reaching_mutant"
+  },
+  "rule": "ADR-5 over ADR-2 kill-set containment. An existing test of a contract group is removable only when it kills at least one mutant and every mutant it kills is killed by some test of the rebuilt group; it is kept when it kills a mutant no rebuilt test kills; it is ungradable when it has no recorded kill (instrument-blind under OD-12, or no reaching mutant) and is then deleted by neither rule. A group whose status is unmeasured carries no verdict and licenses no deletion.",
+  "schema": 1
+ },
  "schema": 1,
  "scope": "Mutants cover only the named functions and migration files below, not the whole corpus; every other test of the corpus is unmeasured. A mutation is kept only when it is an expression that a witness line can follow, so statement and assignment-target mutations are counted as not witnessable and excluded.",
  "type_gate": {

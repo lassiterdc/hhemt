@@ -1,7 +1,7 @@
 module load miniforge 2>/dev/null || module load miniforge/26.9.4
 unset CI HHEMT_ALLOW_INSTALLED XDG_CACHE_HOME
 export HDF5_USE_FILE_LOCKING=FALSE
-B=/scratch/dcl3nd/4b1
+B=${KM_SCRATCH:-$SCRATCH}/4b1
 CK=$B/checkout
 export PYTHONPATH=$B/site
 PY="conda run --no-capture-output -n hhemt python"

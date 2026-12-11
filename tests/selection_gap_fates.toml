@@ -1,0 +1,1099 @@
+# The fate of every node the admission record listed as a gap before the `cluster` job was declared (DR-8).
+# `fate` is a job declared under [[tool.pytest-admission.jobs]] in pyproject.toml, or `removed` with its ground (no row
+# is `removed`: no gap here was a test to delete). tests/test_selection_gap_fates.py checks each row against the
+# plugin's own `jobs` report, so a fate names the job that really selects the node.
+
+[[gap]]
+node = "tests/test_bundle.py::test_reprex_bundle_carries_runnable_set"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_dry_run"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_force_deletes"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_force_required"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_cleanup_orphans_on_run.py::test_find_orphan_datatree_groups"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_cleanup_orphans_on_run.py::test_find_orphan_input_fingerprints"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_cleanup_orphans_on_run.py::test_find_orphan_status_flags"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_cleanup_orphans_on_run.py::test_run_aborts_when_orphans_and_flag_false"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_cleanup_orphans_on_run.py::test_run_cleans_when_flag_true"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_cleanup_orphans_on_run.py::test_run_cleanup_orphans_is_noop_on_non_sensitivity"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_cleanup_orphans_on_run.py::test_run_dry_run_preserves_all_orphans"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_cleanup_orphans_on_run.py::test_run_no_orphans_proceeds_silently"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_combine_child_rerender.py::test_child_rerender_erases_a_planted_sentinel"
+fate = "cluster"
+ground = "on the cluster list (tests/cluster_only_nodes.toml), which the `cluster` job selects by list"
+
+[[gap]]
+node = "tests/test_compile_lock.py::test_gate_runs_inside_the_lock"
+fate = "D"
+ground = "carries slow, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_compile_lock.py::test_lock_timeout_names_the_lock_path"
+fate = "D"
+ground = "carries slow, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_doi_roundtrip_e2e.py::test_leg1_self_contained_roundtrip_runs"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_doi_roundtrip_e2e.py::test_leg2_exclude_config_roundtrip_fetches_by_reference"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_eda_cross_sim_identity.py::test_identity_group_partition_persisted"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_eda_cross_sim_identity.py::test_sensitivity_master_across_family_characterizes"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_eda_cross_sim_identity.py::test_sensitivity_master_identical_passes"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_eda_cross_sim_identity.py::test_validate_analysis_graceful_absent"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_eda_cross_sim_identity.py::test_verdict_surfaces_in_validate_analysis"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_experiments_from_doi.py::test_from_doi_happy_path_is_runnable_and_self_contained"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_experiments_from_doi.py::test_from_doi_missing_input_fails_closed"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_experiments_from_doi.py::test_from_doi_no_main_entity_fails_closed"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_from_scratch_honesty.py::test_share_scratch_root_returns_to_slug_root_and_rearms_the_wipe"
+fate = "D"
+ground = "carries slow, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_log_concurrency.py::test_rollups_compute_on_read_and_are_not_persisted"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_model_selection_end_to_end_rivanna.py::test_model_selection_procedure_end_to_end"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_cfg_output_folders"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_logs_directory"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_paths_created"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_toggles"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_multi_model_integration.py::TestSWMMOnlyIntegration::test_swmm_only_paths_created"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_multi_model_integration.py::TestSWMMOnlyIntegration::test_swmm_only_toggles"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_multi_model_integration.py::TestTRITONOnlyIntegration::test_triton_only_cfg_generation"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_multi_model_integration.py::TestTRITONOnlyIntegration::test_triton_only_paths_created"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_native_gpu_link_rivanna.py::test_the_launchers_ld_library_path_resolves_mpi_to_the_modules_and_libstdcpp_to_conda"
+fate = "cluster"
+ground = "on the cluster list (tests/cluster_only_nodes.toml), which the `cluster` job selects by list"
+
+[[gap]]
+node = "tests/test_native_gpu_link_rivanna.py::test_the_rendered_a100_script_builds_triton_exe"
+fate = "cluster"
+ground = "on the cluster list (tests/cluster_only_nodes.toml), which the `cluster` job selects by list"
+
+[[gap]]
+node = "tests/test_publish_deposit_paths.py::test_a_synth_tier_emit_names_declared_sources_relative_and_its_configs_leak_nothing[rendered_synth_multi_sim]"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_publish_deposit_paths.py::test_a_synth_tier_emit_names_declared_sources_relative_and_its_configs_leak_nothing[rendered_synth_sensitivity]"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[coupling]"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[outfalls]"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[role-text]"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[surface]"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_source_side_registry_sourced_labels.py::test_multisim_per_sim_page_labels_use_the_label_map"
+fate = "D"
+ground = "carries slow, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_source_side_registry_sourced_labels.py::test_sensitivity_master_per_sim_labels_use_the_label_map"
+fate = "D"
+ground = "carries slow, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_swmm_output_parser_refactoring.py::TestPerformance::test_retrieve_swmm_outputs_baseline"
+fate = "D"
+ground = "carries slow, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_synth_01_singlesim.py::test_load_system_and_analysis"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_01_singlesim.py::test_observation_series_consolidate_into_the_one_analysis_store"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_01_singlesim.py::test_prepare_all_scenarios"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_01_singlesim.py::test_process_sim"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_01_singlesim.py::test_run_sim"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_01_singlesim.py::test_swmm_cross_model_consistency"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_02_multisim.py::test_concurrently_process_scenario_timeseries"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_02_multisim.py::test_isolated_fixture_does_not_perturb_session_tree"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_02_multisim.py::test_run_multisim_concurrently"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_concurrency_and_process_monitoring"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_end_to_end"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_06_report_target_predicate.py::test_report_target_predicate_excludes_summary_absent_sub"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_synth_06_sensitivity_analysis_triton_and_swmm_only.py::test_sensitivity_analysis_swmm_only_execution"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_07_reprocess_migration.py::test_reprocess_idempotent_when_current"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_07_reprocess_migration.py::test_reprocess_refuses_when_layout_outdated"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_07_validation_report.py::test_errors_and_warnings_renders_html_multi_sim_real"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_07_validation_report.py::test_errors_and_warnings_renders_html_sensitivity_real"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_07_validation_report.py::test_validation_report_multi_sim_failing_disk_mutations"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_07_validation_report.py::test_validation_report_sensitivity_failing_disk_mutations"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_08_bundle_round_trip.py::test_bundle_baseline_wrapper_section_matches[rendered_synth_multi_sim]"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_08_bundle_round_trip.py::test_bundle_baseline_wrapper_section_matches[rendered_synth_sensitivity]"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_08_bundle_round_trip.py::test_bundle_report_data_is_opt_in"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_synth_08_bundle_round_trip.py::test_bundle_round_trip[rendered_synth_multi_sim]"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_08_bundle_round_trip.py::test_bundle_round_trip[rendered_synth_sensitivity]"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_09_from_doi_run_proof.py::test_from_doi_reconstituted_bundle_runs_locally"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_09_reprex_roundtrip.py::test_analysis_reprex_bundle_degenerate_dispatch"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_09_reprex_roundtrip.py::test_reprex_roundtrip_native_problem_pairs_and_amendments"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_09_reprex_roundtrip.py::test_reprex_sif_digest_match_and_mismatch"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_analysis_test_end_to_end.py::test_synth_analysis_test_sensitivity"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_bundle_member_census.py::test_a_full_emitted_bundle_has_no_binary_member_outside_zarr_stores_and_declared_inputs[rendered_synth_multi_sim]"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_bundle_member_census.py::test_a_full_emitted_bundle_has_no_binary_member_outside_zarr_stores_and_declared_inputs[rendered_synth_sensitivity]"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_bundle_member_census.py::test_a_full_emitted_bundle_has_no_leaking_text_member[rendered_synth_multi_sim]"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_bundle_member_census.py::test_a_full_emitted_bundle_has_no_leaking_text_member[rendered_synth_sensitivity]"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_bundle_member_census.py::test_a_private_list_token_is_found_in_the_unsubstituted_bundle_and_not_in_the_emitted_one[rendered_synth_multi_sim]"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_bundle_member_census.py::test_a_private_list_token_is_found_in_the_unsubstituted_bundle_and_not_in_the_emitted_one[rendered_synth_sensitivity]"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_bundle_member_census.py::test_the_same_scan_finds_a_leak_when_substitution_is_switched_off[rendered_synth_multi_sim]"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_bundle_member_census.py::test_the_same_scan_finds_a_leak_when_substitution_is_switched_off[rendered_synth_sensitivity]"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_bundle_member_census_review.py::test_the_emitted_bundle_carries_as_text_the_members_the_replaced_deposit_test_scanned[rendered_synth_multi_sim]"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_bundle_member_census_review.py::test_the_emitted_bundle_carries_as_text_the_members_the_replaced_deposit_test_scanned[rendered_synth_sensitivity]"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_bundle_member_census_review.py::test_the_unsubstituted_bundle_trips_a_layer_b_check_and_not_only_a_pattern[rendered_synth_multi_sim]"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_bundle_member_census_review.py::test_the_unsubstituted_bundle_trips_a_layer_b_check_and_not_only_a_pattern[rendered_synth_sensitivity]"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_combine_pip2.py::test_combine_pip2_roundtrip"
+fate = "cluster"
+ground = "on the cluster list (tests/cluster_only_nodes.toml), which the `cluster` job selects by list"
+
+[[gap]]
+node = "tests/test_synth_compute_sensitivity_report.py::test_r12_combined_report_assembles_from_two_sensitivity_masters"
+fate = "cluster"
+ground = "on the cluster list (tests/cluster_only_nodes.toml), which the `cluster` job selects by list"
+
+[[gap]]
+node = "tests/test_synth_config_diff_verification.py::test_synth_master_compliant_equals_positional"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_coupling_diagnostics.py::test_a_different_swmm_report_step_leaves_the_rasters_and_the_side_file_byte_identical"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_coupling_diagnostics.py::test_diag_is_nonzero_with_a_capture_on_zero_with_none_and_the_swmm_timers_nest"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_coupling_diagnostics.py::test_every_requested_capture_is_written_ingested_and_non_empty"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_coupling_diagnostics.py::test_ingested_variables_carry_the_units_and_flag_values_the_decoders_define"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_coupling_diagnostics.py::test_the_balance_closes_and_its_edge_volumes_are_the_step_fluxes_times_the_step_length"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_coupling_diagnostics.py::test_the_capture_toggles_leave_the_rasters_and_the_side_file_byte_identical"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_coupling_diagnostics.py::test_the_coupling_interval_arm_steps_swmm_less_often_and_the_tree_says_so"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_coupling_diagnostics.py::test_the_node_store_carries_the_per_node_account_with_the_totals_of_the_capture"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_coupling_diagnostics.py::test_the_step_capture_agrees_with_the_side_file_the_per_node_account_and_the_per_step_files"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_coupling_diagnostics.py::test_the_surface_captures_share_the_step_clock_and_the_interval_clock"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_coupling_diagnostics.py::test_the_swmm_series_land_on_the_report_step_axis_while_triton_keeps_its_own"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_coupling_diagnostics.py::test_the_tree_carries_every_capture_group_the_timers_and_the_root_stamp"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_coupling_diagnostics.py::test_with_every_toggle_off_no_capture_file_store_or_group_exists"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_coupling_flux.py::test_a_gridded_keep_list_prunes_the_triton_store_and_not_the_summary"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_coupling_flux.py::test_clear_raw_all_keeps_the_side_file_until_the_node_store_is_written"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_coupling_flux.py::test_flag_and_header_match_the_coupling_node_list"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_coupling_flux.py::test_the_flag_is_written_with_the_flux_off_and_the_flux_variables_are_not"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_coupling_flux.py::test_the_flux_integrates_to_the_lateral_inflow_volume"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_coupling_flux.py::test_the_gridded_series_is_consolidated_into_the_datatree_and_the_scenario_store_is_cleared"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_coupling_flux.py::test_the_hydrology_groups_land_in_the_datatree_and_the_per_scenario_hydrology_stores_are_cleared"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_coupling_flux.py::test_with_consolidation_off_the_hydrology_capture_is_kept_and_no_hydrology_group_is_written"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_du_sentinel_integrity.py::test_all_du_sentinels_walk_errors_zero"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_du_sentinel_integrity.py::test_delete_dry_run_no_fallback_walk_warning"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_eda_plotting.py::test_render_cross_sim_identity_emits_master_rooted_with_source"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_eda_plotting.py::test_unknown_eda_plot_kind_raises"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_eda_promotion.py::test_default_output_path_is_cwd_relative_not_analysis_dir"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_eda_promotion.py::test_emit_populates_only_neutral_fields"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_eda_promotion.py::test_static_config_roundtrips_with_eda_plot_id"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_flag_writes.py::test_override_force_rerun_clears_processing_log_outputs"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_flag_writes.py::test_override_force_rerun_does_not_clear_other_member_processing_log"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_flag_writes.py::test_override_force_rerun_event_iloc_invalidates_only_named_events"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_flag_writes.py::test_run_emits_flag_and_sidecar"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_flood_velocity_from_raw.py::test_stored_flood_velocity_equals_discharge_over_depth_from_the_raw_rasters[triton]"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_flood_velocity_from_raw.py::test_stored_flood_velocity_equals_discharge_over_depth_from_the_raw_rasters[tritonswmm]"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_folded_inputs_review.py::test_the_docs_page_names_only_identifiers_the_merged_code_defines"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_folded_inputs_review.py::test_the_folded_points_sit_on_interior_floodplain_cells_of_the_synthetic_dem"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_folded_inputs_review.py::test_the_overlay_reaches_one_fixture_and_two_consumer_files"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_folded_inputs_review.py::test_the_overlay_writes_only_triton_input_fields"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_folded_inputs_review.py::test_the_run_stage_assertion_holds_when_the_file_is_entered_again_on_the_cached_tree"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_footprint_apply.py::test_a_triton_run_reads_the_adapter_owned_treated_dem"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_fungibility_same_named_figures.py::test_same_named_figures_are_fungible"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_legend_toggle_audit.py::test_conduit_flow_legend_togglable"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_legend_toggle_audit.py::test_peak_flood_depth_legend_togglable"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_legend_toggle_audit.py::test_sensitivity_benchmarking_legend_togglable"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_legend_toggle_audit.py::test_system_overview_legend_togglable"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_manhole_table.py::test_a_coupling_node_without_a_row_refuses_at_run_entry_naming_the_toggle"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_manhole_table.py::test_a_node_without_a_row_takes_the_constants_when_the_toggle_is_on"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_manhole_table.py::test_a_table_of_the_constants_changes_no_raster_and_no_exchange_byte"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_manhole_table.py::test_a_table_with_one_node_changed_runs_carries_both_values_and_changes_the_rasters"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_open_water_outfall_review.py::test_a_driven_outfall_changes_the_rasters"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_open_water_outfall_review.py::test_a_driven_outfall_closes_the_domain_balance_with_the_two_new_terms"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_open_water_outfall_review.py::test_a_driven_outfall_writes_its_stage_capture_and_the_ingested_series"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_open_water_outfall_review.py::test_a_wet_cell_sets_the_stage_to_the_cells_level_and_the_sewer_takes_backflow"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_open_water_outfall_review.py::test_clear_raw_all_leaves_the_stage_capture_and_the_ingestion_read_it"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_open_water_outfall_review.py::test_crown_rim_runs_with_the_outlet_conduits_area_equivalent_diameter[crown]"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_open_water_outfall_review.py::test_crown_rim_runs_with_the_outlet_conduits_area_equivalent_diameter[crown_rim]"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_open_water_outfall_review.py::test_crown_rim_under_the_dem_rim_route_exempts_the_listed_node_only"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_open_water_outfall_review.py::test_the_node_store_series_integrate_to_the_capture_they_were_read_from"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_open_water_outfall_review.py::test_with_no_list_the_work_branch_solver_writes_what_the_pinned_solver_wrote"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_per_sim_model_arms.py::test_composite_page_renders_end_to_end"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_prebuilt_model_entry.py::test_a_prebuilt_copy_of_a_prepared_runs_triton_inputs_reproduces_that_run"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_prepare_hydrology_disabled.py::test_prepare_scenario_with_hydrology_disabled_does_not_raise"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_reclaim_capture_and_arms.py::test_per_node_capture_is_bit_identical_to_the_written_hydrograph"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_sensitivity_csv_row_rerun.py::test_dry_run_orphan_cleanup_does_not_mutate"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, rivanna_only, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process under the toolchain venue token that its rivanna_only skip condition needs"
+
+[[gap]]
+node = "tests/test_synth_sensitivity_csv_row_rerun.py::test_empty_independent_vars_degenerate_case"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, rivanna_only, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process under the toolchain venue token that its rivanna_only skip condition needs"
+
+[[gap]]
+node = "tests/test_synth_sensitivity_csv_row_rerun.py::test_fingerprint_files_written_on_first_invocation"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, rivanna_only, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process under the toolchain venue token that its rivanna_only skip condition needs"
+
+[[gap]]
+node = "tests/test_synth_sensitivity_csv_row_rerun.py::test_fingerprint_idempotent_when_csv_unchanged"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, rivanna_only, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process under the toolchain venue token that its rivanna_only skip condition needs"
+
+[[gap]]
+node = "tests/test_synth_sensitivity_csv_row_rerun.py::test_helper_returns_false_on_unchanged_repeat_call"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, rivanna_only, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process under the toolchain venue token that its rivanna_only skip condition needs"
+
+[[gap]]
+node = "tests/test_synth_sensitivity_csv_row_rerun.py::test_one_row_edit_triggers_only_that_chain"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, rivanna_only, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process under the toolchain venue token that its rivanna_only skip condition needs"
+
+[[gap]]
+node = "tests/test_synth_sensitivity_csv_row_rerun.py::test_orphan_cleanup_deletes_only_the_orphan"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_sensitivity_csv_row_rerun.py::test_row_removal_preserves_surviving_fingerprints"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_static_plots.py::test_static_plots_generates_conduit_flow_figure"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_static_plots.py::test_static_plots_generates_publication_figure"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_static_plots.py::test_static_plots_generates_sensitivity_benchmarking_figure"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_static_plots.py::test_static_plots_generates_system_overview_figure"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_swmm_output_inventory.py::test_both_families_carry_the_binary_output_series_on_the_axis_of_depth"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_swmm_output_inventory.py::test_the_coupled_inflow_series_come_from_the_binary_output_not_the_report"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_synth_triton_source_cache.py::test_software_root_is_real_dir_and_object_store_is_borrowed"
+fate = "D"
+ground = "carries slow, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_unread_settings_rulings.py::test_benchmarking_plotly_render_reads_the_aggregation_at_the_scaling_series"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_unread_settings_rulings.py::test_benchmarking_static_render_reaches_the_label_and_both_encoding_reads"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_unread_settings_rulings.py::test_conduit_render_reaches_its_label_and_quantile_reads"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_unread_settings_rulings.py::test_depth_plotly_render_reaches_the_lower_clip"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_unread_settings_rulings.py::test_depth_render_independent_policy_drops_both_cross_event_ranges"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_unread_settings_rulings.py::test_depth_render_quantile_strategy_takes_the_quantile_across_events_when_shared"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_unread_settings_rulings.py::test_depth_render_reaches_its_clip_label_and_shared_range_reads"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_unread_settings_rulings.py::test_system_overview_render_reaches_its_label"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_version_migration_state.py::test_analysis_run_stamps_version_file"
+fate = "D"
+ground = "carries rivanna_only, slow, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process under the toolchain venue token that its rivanna_only skip condition needs"
+
+[[gap]]
+node = "tests/test_version_migration_state.py::test_submit_workflow_stamps_version_file"
+fate = "D"
+ground = "carries rivanna_only, slow, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process under the toolchain venue token that its rivanna_only skip condition needs"
+
+[[gap]]
+node = "tests/test_workflow_1job_dry_run.py::test_1job_dry_run_does_not_submit"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_1job_dry_run.py::test_1job_normal_run_workflow_builder"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_1job_sbatch_generation.py::test_1job_sbatch_account_from_cfg_hpc_system"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_1job_sbatch_generation.py::test_1job_sbatch_conda_initialization_present"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_1job_sbatch_generation.py::test_1job_sbatch_gpus_per_node_from_partition_spec"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_1job_sbatch_generation.py::test_1job_sbatch_requires_hpc_gpus_per_node_when_using_gpus"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_1job_sbatch_generation.py::test_1job_sbatch_requires_hpc_total_nodes"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_1job_sbatch_generation.py::test_1job_sbatch_script_cpu_only"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_1job_sbatch_generation.py::test_1job_sbatch_script_error_if_cpus_not_set"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_1job_sbatch_generation.py::test_1job_sbatch_script_with_gpus"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_1job_sbatch_generation.py::test_extra_sbatch_args_appends_after_config"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_1job_sbatch_generation.py::test_extra_sbatch_args_prints_override_info"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_1job_sbatch_generation.py::test_extra_sbatch_args_runtime_only"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_1job_sbatch_generation.py::test_extra_sbatch_args_wrong_mode"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_1job_sbatch_generation.py::test_override_hpc_total_nodes"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_1job_sbatch_generation.py::test_override_hpc_total_nodes_wrong_mode"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_model_arm_label.py::test_arm_iv_a_real_sensitivity_master_builder_resolves_a_nonempty_arm"
+fate = "D"
+ground = "carries slow, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_rerun_triggers_empirical.py::test_rerun_plan_multi_sim_untouched_and_one_stale_scenario"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, rivanna_only, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process under the toolchain venue token that its rivanna_only skip condition needs"
+
+[[gap]]
+node = "tests/test_workflow_rerun_triggers_empirical.py::test_rerun_triggers_multi_sim_add_remove"
+fate = "solver-remainder"
+ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
+
+[[gap]]
+node = "tests/test_workflow_rerun_triggers_empirical.py::test_rerun_triggers_sensitivity_add_remove"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, rivanna_only, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process under the toolchain venue token that its rivanna_only skip condition needs"
+
+[[gap]]
+node = "tests/test_workflow_single_job_wait.py::TestSubmitSingleJobWorkflow::test_invalid_job_id_parsing"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_single_job_wait.py::TestSubmitSingleJobWorkflow::test_sbatch_submission_failure"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_single_job_wait.py::TestSubmitSingleJobWorkflow::test_submit_with_wait_failure"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_single_job_wait.py::TestSubmitSingleJobWorkflow::test_submit_with_wait_success"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_single_job_wait.py::TestSubmitSingleJobWorkflow::test_submit_without_wait"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_single_job_wait.py::TestSubmitSingleJobWorkflow::test_wait_with_unparseable_job_id"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_single_job_wait.py::TestSubmitWorkflowIntegration::test_submit_workflow_default_no_wait"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_single_job_wait.py::TestSubmitWorkflowIntegration::test_submit_workflow_passes_wait_parameter"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_single_job_wait.py::TestWaitForSlormJobCompletion::test_job_cancelled"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_single_job_wait.py::TestWaitForSlormJobCompletion::test_job_completion_failure"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_single_job_wait.py::TestWaitForSlormJobCompletion::test_job_completion_success"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_single_job_wait.py::TestWaitForSlormJobCompletion::test_job_completion_timeout"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_single_job_wait.py::TestWaitForSlormJobCompletion::test_job_exit_code_parsing"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_single_job_wait.py::TestWaitForSlormJobCompletion::test_job_state_transitions"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_single_job_wait.py::test_wait_reports_clean_exit_as_success"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_single_job_wait.py::test_wait_reports_crash_not_success"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_single_job_wait.py::test_wait_watchdog_does_not_kill_while_slurm_jobs_are_live"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_single_job_wait.py::test_wait_watchdog_fails_fast_on_stall"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_single_job_wait.py::test_wait_watchdog_reports_queue_starvation_distinctly"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
+
+[[gap]]
+node = "tests/test_workflow_single_job_wait.py::test_wait_watchdog_uses_configured_backstop_over_walltime_derivation"
+fate = "D"
+ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"

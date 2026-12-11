@@ -24,3 +24,6 @@ delete-workflow-guard = "Analysis deletion removes the directory unless a live s
 recipe-tier-selection = "The no-compile recipe's marker expression leaves out the tests that compile or start Snakemake."
 justfile-shared-env = "Recipes run through the shared-environment wrapper or the conda-hosted form, never a bare uv run."
 cluster-only-membership = "A cluster-only test missing from the exact node list, or a collected path the accounting cannot bound, fails the membership verdict instead of passing silently."
+salvage-comparison-record = "A contract group's existing tests are deleted only after a recorded comparison shows each kills nothing the rebuilt group's tests miss."
+adapter-sink-declarations = "Every adapter in the seam registry declares its launch-layer sinks or declares none, and an adapter that declares neither fails collection."
+launch-side-on-double = "Setup-workflow provision behaviour is asserted through the seam test double, with no solver and no compile."

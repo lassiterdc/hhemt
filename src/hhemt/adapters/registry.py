@@ -72,6 +72,24 @@ ADAPTER_MODULES: dict[str, str] = {
 #: registered adapter key never enters this default; a run of it is opt-in through an explicit ``adapter_keys`` list.
 DEFAULT_ADAPTER_KEYS: tuple[str, ...] = ("triton", "tritonswmm", "swmm")
 
+#: The marker an adapter's entry in ``ADAPTER_SINKS`` carries when it reaches no launch-layer sink (the seam's test
+#: double). It is a declaration, not an absence: an adapter missing from ``ADAPTER_SINKS`` has declared nothing.
+NO_SINKS = "no-sinks"
+
+#: Adapter key -> the launch-layer sinks its acts reach, as ``module:qualified.name`` entries of
+#: ``[tool.pytest-admission].sinks``, or ``NO_SINKS``. ADR-7 wave 3: a collection check in
+#: ``tests/test_adapter_sink_declarations.py`` fails on any registered adapter missing from this table, so an adapter
+#: that arrives later cannot be admitted with an undeclared sink. The sinks named are the ones the adapter's
+#: ``provision`` calls; ``compose_launch`` starts no process, and the core's run launchers are the core's sinks.
+#: ``tritonloose`` inherits ``TritonAdapter.provision`` and so declares the same sink as ``triton``.
+ADAPTER_SINKS: Mapping[str, tuple[str, ...] | str] = {
+    "triton": ("hhemt.system:TRITONSWMM_system.compile_TRITON_only",),
+    "tritonswmm": ("hhemt.system:TRITONSWMM_system.compile_TRITON_SWMM",),
+    "swmm": ("hhemt.system:TRITONSWMM_system.compile_SWMM",),
+    "tritonloose": ("hhemt.system:TRITONSWMM_system.compile_TRITON_only",),
+    "double": NO_SINKS,
+}
+
 #: The colon-separated module list the registry imports at first use (ADR-2, DR-3), so a
 #: generated rule's runner child reaches a test double under ``tests/``.
 TEST_ADAPTER_MODULES_ENV = "HHEMT_TEST_ADAPTER_MODULES"

@@ -121,7 +121,7 @@ jobs:
         start="$(date +%s)"
         status=0
         uv run --no-sync pytest tests -p record_effective_inputs -n auto --dist loadgroup \
-          -m "not slow and not compile_tier and not requires_snakemake_subprocess" \
+          -m "not slow and not compile_tier and not requires_snakemake_subprocess and not cluster_only" \
           --isolated-nodes exclude \
           --ci-shard "${SHARD}/${SHARD_COUNT}" \
           --ci-shard-record ci-shard/nodeids.txt \
@@ -157,7 +157,7 @@ jobs:
       HHEMT_COMPILE_VENUE: toolchain
     name: isolated nodes (ubuntu-latest, 3.12)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 120
     steps:
     - uses: actions/checkout@v4
       with:
@@ -182,7 +182,81 @@ jobs:
         PYTEST_ADMISSION_JOB: isolated-nodes
         PYTEST_ADMISSION_RECORD_DIR: ${{ runner.temp }}/tier-records
       run: |
-        uv run --no-sync python scripts/ci/run_isolated_nodes.py -- tests --isolated-nodes only --isolated-group gating
+        uv run --no-sync python scripts/ci/run_isolated_nodes.py -- tests -m "not cluster_only" --isolated-nodes only --isolated-group gating
+    - name: Run the gap nodes, serially in one pytest process
+      # The tests no other selection of this workflow reaches (tests/selection_gap_fates.toml names each one's
+      # ground): they carry `slow`, `requires_snakemake_subprocess` or `rivanna_only`, which the shards' expression
+      # leaves out. The venue token set on this job admits their Snakemake launches and the `rivanna_only` skip
+      # condition. A red here is reported and does not fail the job, so it never blocks the required check.
+      continue-on-error: true
+      env:
+        PYTEST_ADMISSION_TIER: D
+        PYTEST_ADMISSION_HOST: ubuntu-latest
+        PYTEST_ADMISSION_EXECUTION_MODE: isolated-serial
+        PYTEST_ADMISSION_SOLVER_PRESENT: 'true'
+        PYTEST_ADMISSION_WORKFLOW: .github/workflows/test.yml
+        PYTEST_ADMISSION_JOB: isolated-nodes
+        PYTEST_ADMISSION_RECORD_DIR: ${{ runner.temp }}/tier-records
+      run: |
+        uv run --no-sync pytest -p no:xdist --junitxml=isolated-nodes-junit/gap-nodes.xml -o junit_family=xunit1 \
+            tests/test_cleanup_orphans_on_run.py::test_run_cleanup_orphans_is_noop_on_non_sensitivity \
+            tests/test_cleanup_orphans_on_run.py::test_run_no_orphans_proceeds_silently \
+            tests/test_compile_lock.py::test_gate_runs_inside_the_lock \
+            tests/test_compile_lock.py::test_lock_timeout_names_the_lock_path \
+            tests/test_from_scratch_honesty.py::test_share_scratch_root_returns_to_slug_root_and_rearms_the_wipe \
+            tests/test_source_side_registry_sourced_labels.py::test_multisim_per_sim_page_labels_use_the_label_map \
+            tests/test_source_side_registry_sourced_labels.py::test_sensitivity_master_per_sim_labels_use_the_label_map \
+            tests/test_swmm_output_parser_refactoring.py::TestPerformance::test_retrieve_swmm_outputs_baseline \
+            tests/test_synth_06_report_target_predicate.py::test_report_target_predicate_excludes_summary_absent_sub \
+            tests/test_synth_08_bundle_round_trip.py::test_bundle_report_data_is_opt_in \
+            tests/test_synth_sensitivity_csv_row_rerun.py::test_dry_run_orphan_cleanup_does_not_mutate \
+            tests/test_synth_sensitivity_csv_row_rerun.py::test_empty_independent_vars_degenerate_case \
+            tests/test_synth_sensitivity_csv_row_rerun.py::test_fingerprint_files_written_on_first_invocation \
+            tests/test_synth_sensitivity_csv_row_rerun.py::test_fingerprint_idempotent_when_csv_unchanged \
+            tests/test_synth_sensitivity_csv_row_rerun.py::test_helper_returns_false_on_unchanged_repeat_call \
+            tests/test_synth_sensitivity_csv_row_rerun.py::test_one_row_edit_triggers_only_that_chain \
+            tests/test_synth_triton_source_cache.py::test_software_root_is_real_dir_and_object_store_is_borrowed \
+            tests/test_version_migration_state.py::test_analysis_run_stamps_version_file \
+            tests/test_version_migration_state.py::test_submit_workflow_stamps_version_file \
+            tests/test_workflow_1job_dry_run.py::test_1job_dry_run_does_not_submit \
+            tests/test_workflow_1job_dry_run.py::test_1job_normal_run_workflow_builder \
+            tests/test_workflow_1job_sbatch_generation.py::test_1job_sbatch_account_from_cfg_hpc_system \
+            tests/test_workflow_1job_sbatch_generation.py::test_1job_sbatch_conda_initialization_present \
+            tests/test_workflow_1job_sbatch_generation.py::test_1job_sbatch_gpus_per_node_from_partition_spec \
+            tests/test_workflow_1job_sbatch_generation.py::test_1job_sbatch_requires_hpc_gpus_per_node_when_using_gpus \
+            tests/test_workflow_1job_sbatch_generation.py::test_1job_sbatch_requires_hpc_total_nodes \
+            tests/test_workflow_1job_sbatch_generation.py::test_1job_sbatch_script_cpu_only \
+            tests/test_workflow_1job_sbatch_generation.py::test_1job_sbatch_script_error_if_cpus_not_set \
+            tests/test_workflow_1job_sbatch_generation.py::test_1job_sbatch_script_with_gpus \
+            tests/test_workflow_1job_sbatch_generation.py::test_extra_sbatch_args_appends_after_config \
+            tests/test_workflow_1job_sbatch_generation.py::test_extra_sbatch_args_prints_override_info \
+            tests/test_workflow_1job_sbatch_generation.py::test_extra_sbatch_args_runtime_only \
+            tests/test_workflow_1job_sbatch_generation.py::test_extra_sbatch_args_wrong_mode \
+            tests/test_workflow_1job_sbatch_generation.py::test_override_hpc_total_nodes \
+            tests/test_workflow_1job_sbatch_generation.py::test_override_hpc_total_nodes_wrong_mode \
+            tests/test_workflow_model_arm_label.py::test_arm_iv_a_real_sensitivity_master_builder_resolves_a_nonempty_arm \
+            tests/test_workflow_rerun_triggers_empirical.py::test_rerun_plan_multi_sim_untouched_and_one_stale_scenario \
+            tests/test_workflow_rerun_triggers_empirical.py::test_rerun_triggers_sensitivity_add_remove \
+            tests/test_workflow_single_job_wait.py::TestSubmitSingleJobWorkflow::test_invalid_job_id_parsing \
+            tests/test_workflow_single_job_wait.py::TestSubmitSingleJobWorkflow::test_sbatch_submission_failure \
+            tests/test_workflow_single_job_wait.py::TestSubmitSingleJobWorkflow::test_submit_with_wait_failure \
+            tests/test_workflow_single_job_wait.py::TestSubmitSingleJobWorkflow::test_submit_with_wait_success \
+            tests/test_workflow_single_job_wait.py::TestSubmitSingleJobWorkflow::test_submit_without_wait \
+            tests/test_workflow_single_job_wait.py::TestSubmitSingleJobWorkflow::test_wait_with_unparseable_job_id \
+            tests/test_workflow_single_job_wait.py::TestSubmitWorkflowIntegration::test_submit_workflow_default_no_wait \
+            tests/test_workflow_single_job_wait.py::TestSubmitWorkflowIntegration::test_submit_workflow_passes_wait_parameter \
+            tests/test_workflow_single_job_wait.py::TestWaitForSlormJobCompletion::test_job_cancelled \
+            tests/test_workflow_single_job_wait.py::TestWaitForSlormJobCompletion::test_job_completion_failure \
+            tests/test_workflow_single_job_wait.py::TestWaitForSlormJobCompletion::test_job_completion_success \
+            tests/test_workflow_single_job_wait.py::TestWaitForSlormJobCompletion::test_job_completion_timeout \
+            tests/test_workflow_single_job_wait.py::TestWaitForSlormJobCompletion::test_job_exit_code_parsing \
+            tests/test_workflow_single_job_wait.py::TestWaitForSlormJobCompletion::test_job_state_transitions \
+            tests/test_workflow_single_job_wait.py::test_wait_reports_clean_exit_as_success \
+            tests/test_workflow_single_job_wait.py::test_wait_reports_crash_not_success \
+            tests/test_workflow_single_job_wait.py::test_wait_watchdog_does_not_kill_while_slurm_jobs_are_live \
+            tests/test_workflow_single_job_wait.py::test_wait_watchdog_fails_fast_on_stall \
+            tests/test_workflow_single_job_wait.py::test_wait_watchdog_reports_queue_starvation_distinctly \
+            tests/test_workflow_single_job_wait.py::test_wait_watchdog_uses_configured_backstop_over_walltime_derivation
     - uses: actions/upload-artifact@v5
       if: always()
       with:
@@ -269,7 +343,7 @@ jobs:
         # Same expression, same `tests` argument and same isolated-node exclusion as a shard, no `--ci-shard` and no
         # xdist: the node ids it prints are the reference the shards' recorded ids must partition.
         uv run --no-sync pytest tests --collect-only -q \
-          -m "not slow and not compile_tier and not requires_snakemake_subprocess" \
+          -m "not slow and not compile_tier and not requires_snakemake_subprocess and not cluster_only" \
           --isolated-nodes exclude \
           > unsharded-collection.txt
     - name: Download every shard's artifacts

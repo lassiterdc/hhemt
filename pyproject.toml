@@ -112,7 +112,7 @@ test = [
     "ruff==0.15.17",
     "ty==0.0.49",
     "pytest>=9,<9.2",  # pytest 9.2.0 stops reading the node id pytest-xdist 3.8.0 writes, so --dist loadgroup silently stops grouping
-    "pytest-admission==0.5.0",
+    "pytest-admission==0.6.0",
     # The kill-matrix mutant list (DR-13): mutmut generates the mutants pytest-admission's runner measures.
     "mutmut==3.8.1",
     "pytest-xdist>=3.0",
@@ -222,7 +222,7 @@ package = true
 # time, run `uv lock`, and review the diff of uv.lock like any dependency change.
 exclude-newer = "2026-11-16T17:00:00Z"
 # Admit the configured plugin release; all other packages retain the cutoff above.
-exclude-newer-package = { pytest-admission = "2026-12-04T05:30:00Z" }
+exclude-newer-package = { pytest-admission = "2026-12-11T00:00:00Z" }
 
 [tool.ty.environment]
   # Two tiers, per ### D144. UNSET -> .venv, the REPORTING stack (numpy 2.x / pandas 3.x),
@@ -365,6 +365,11 @@ sources = [{ workflow = ".github/workflows/solver-remainder.yml", job = "solver-
 name = "credentialed"
 sources = [{ workflow = ".github/workflows/credentialed.yml", job = "credentialed" }]
 
+# The sixth job (DR-8): the cluster list is its source, so selection admission is stage 2 and refuses every gap.
+[[tool.pytest-admission.jobs]]
+name = "cluster"
+sources = [{ list = "tests/cluster_only_nodes.toml", field = "node.id" }]
+
 [[tool.pytest-admission.simulation_lists]]
 path = "tests/simulation_list.txt"
 format = "lines"
@@ -403,6 +408,7 @@ markers = [
     "globus_e2e: end-to-end Globus transfer tests; require activated endpoints and HHEMT_GLOBUS_E2E=1",
     "publish_e2e: end-to-end publish (HydroShare/Zenodo) tests; require credentials and HHEMT_PUBLISH_E2E=1",
     "requires_snakemake_subprocess: deselected by Gate A. Measured NOT to spawn in 36 of the 107 tests this marker removes from Gate A; population under re-derivation. Rationale: incompatible with pytest-xdist nested parallelism, never wired.",
+    "cluster_only: DERIVED at collection (tests/conftest.py) for every node of tests/cluster_only_nodes.toml, the tests only a cluster can run. Every D invocation excludes it inside its one `-m` expression; the `cluster` job selects it by list.",
     "rivanna_only: reaches a solver-execution callable (`analysis.run()`, `TRITONSWMM_run`), so no laptop session runs it. tests/conftest.py skips it unless HHEMT_COMPILE_VENUE is `toolchain`; the CI isolated-nodes job and the Rivanna whole-suite runs set that value.",
     "compile_tier: DERIVED at collection from the fixture closure (tests/conftest.py) for any test holding `tritonswmm_cpu_compiled`; hand-applied ONLY where a body compiles directly. Deselected by Gate A, required by Gate B.",
     "docs: compares a published page with the code it describes and runs no solver. tests/docs/conftest.py adds it to every test under tests/docs/.",

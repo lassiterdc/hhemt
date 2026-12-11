@@ -32,6 +32,19 @@ __all__ = [
     "golden_sensitivity_analysis_keeping_scenarios",
 ]
 
+#: The solver-bearing ``synthetic_*_completed*`` fixtures (``tests/conftest.py``) and the golden fixture a post-run test
+#: swaps each for (DR-11). A golden fixture is function-scoped and extracts into the test's own ``tmp_path``, so it
+#: replaces the ``*_isolated`` clone of the session tree and the session tree itself alike. The sensitivity golden
+#: returns the MASTER analysis, where the ``synthetic_sensitivity_completed*`` fixtures return the sensitivity wrapper:
+#: a swapped test reads ``analysis.sensitivity`` where it read the fixture, and the fixture itself where it read
+#: ``.experiment``.
+COMPLETED_FIXTURE_REPLACEMENTS: dict[str, str] = {
+    "synthetic_multisim_completed": "golden_multisim_analysis",
+    "synthetic_multisim_completed_isolated": "golden_multisim_analysis",
+    "synthetic_sensitivity_completed": "golden_sensitivity_analysis",
+    "synthetic_sensitivity_completed_isolated": "golden_sensitivity_analysis",
+}
+
 GOLDEN_DIR = Path(__file__).resolve().parent / "goldens"
 GOLDEN_ROOT_TOKEN = "@GOLDEN_ROOT@"
 # Members whose text carries the root token (SPEC 5.2); every other member is copied byte for byte.

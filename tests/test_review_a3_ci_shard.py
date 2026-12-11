@@ -43,7 +43,7 @@ _WORKFLOW = _REPO / ".github" / "workflows" / "test.yml"
 REQUIRED_CONTEXT = "build (ubuntu-latest, 3.12)"
 # The fast-tier population, spelled as the approved shape spells it. It is the population the previous single job
 # ran, so the shard step and the fan-in's unsharded collection must both carry exactly this expression.
-FAST_TIER_MARKER_EXPRESSION = "not slow and not compile_tier and not requires_snakemake_subprocess"
+FAST_TIER_MARKER_EXPRESSION = "not slow and not compile_tier and not requires_snakemake_subprocess and not cluster_only"
 
 
 def _workflow() -> dict:

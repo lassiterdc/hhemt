@@ -1,0 +1,55 @@
+# Release gate: one verdict for a candidate commit (scripts/release_gate.py).
+#
+# The gate reads the D and H check runs of the candidate through the GitHub API, the credentialed job's result artifact,
+# and two suite summaries produced off the hosted runners: the cluster list's `summary.selection.json` (the scheduled
+# Rivanna run, DR-9) and the union `summary.json` (the private harness aggregator). Those two summaries are uploaded as
+# one artifact named `release-evidence` by the run whose id the dispatcher passes as `evidence_run_id`.
+# Nothing here runs a test; a missing, skipped, failed or other-commit input fails the job.
+name: Release gate
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate:
+        description: Commit, tag or branch to release; the gate resolves it to a full sha and reads evidence for that sha
+        required: true
+        type: string
+      evidence_run_id:
+        description: Run id whose `release-evidence` artifact holds summary.selection.json and summary.json
+        required: true
+        type: string
+      credentialed_run_id:
+        description: Run id of the credentialed job whose `credentialed-result-*` artifact is read
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  checks: read
+  actions: read
+
+jobs:
+  release-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.candidate }}
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Download the credentialed result
+        run: gh run download "${{ inputs.credentialed_run_id }}" --repo "$GITHUB_REPOSITORY" --pattern 'credentialed-result-*' --dir evidence/credentialed
+      - name: Download the cluster-list and union summaries
+        run: gh run download "${{ inputs.evidence_run_id }}" --repo "$GITHUB_REPOSITORY" --name release-evidence --dir evidence/summaries
+      - name: Compute the release verdict
+        run: |
+          python scripts/release_gate.py \
+            --candidate HEAD \
+            --credentialed-result "$(find evidence/credentialed -name result.json | head -n 1)" \
+            --selection-summary evidence/summaries/summary.selection.json \
+            --union-summary evidence/summaries/summary.json

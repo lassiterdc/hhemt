@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import glob
 import hashlib
+import importlib.util
 import os
 import stat
 import subprocess
@@ -266,7 +267,17 @@ def test_h_ratchet_preserves_refusals_and_summarizes_short_history(
     assert summary.read_text() == f"{report}\n"
 
 
-_CATALOGUE_DIGEST = "e2c8576fb424befaca18fa39d0597b030b315bd256f84b2a9243f6991a0d90ac"
+def _full_suite_digest() -> str:
+    """The one literal of the catalogue digest, read from scripts/full_suite.py (DR-7)."""
+    path = REPO_ROOT / "scripts" / "full_suite.py"
+    spec = importlib.util.spec_from_file_location("full_suite_digest_source", path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module.CATALOGUE_SHA256
+
+
+_CATALOGUE_DIGEST = _full_suite_digest()
 
 
 def _partition_errors(catalogue_bytes, catalogue, compile_nodes, hosted, remainder, measurement, shards, gaps):
@@ -404,3 +415,59 @@ def test_hosted_partition_refuses_synthetic_defects(defect, expected):
     elif defect == "catalogue":
         c_bytes += b"\n"
     assert expected in _partition_errors(c_bytes, c, compile_nodes, h, r, m, shards, gaps)
+
+
+def _verify_catalogue_step(workflow: str) -> str:
+    doc = yaml.safe_load((WORKFLOWS / workflow).read_text())
+    runs = [
+        step["run"]
+        for job in doc["jobs"].values()
+        for step in job.get("steps", [])
+        if step.get("name") == "Verify the bound catalogue"
+    ]
+    assert len(runs) == 1, f"{workflow}: expected one catalogue step, found {len(runs)}"
+    return runs[0]
+
+
+def _run_step(run: str, cwd: Path) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [REAL_BASH, "-e", "-o", "pipefail", "-c", run], cwd=cwd, capture_output=True, text=True, check=False
+    )
+
+
+@pytest.mark.parametrize("workflow", ["hosted-solver-measure.yml", "solver-remainder.yml"])
+def test_catalogue_step_reads_the_single_digest_and_refuses_each_wrong_state(workflow, tmp_path):
+    """CLASS: DR-7 / AC-C1-3. Kill: re-inlining a digest literal in the step, or dropping the empty-read guard.
+
+    A second correct implementation (python or awk reading the constant) still passes: only observable
+    behaviour of the step against a tree is asserted.
+    """
+    run = _verify_catalogue_step(workflow)
+    assert _CATALOGUE_DIGEST not in run, "the step carries its own digest literal"
+    catalogue = (REPO_ROOT / "tests/cluster_only_nodes.toml").read_bytes()
+    source = (REPO_ROOT / "scripts/full_suite.py").read_text()
+
+    def tree(name: str, full_suite_text: str, catalogue_bytes: bytes) -> Path:
+        root = tmp_path / name
+        (root / "scripts").mkdir(parents=True)
+        (root / "tests").mkdir()
+        (root / "scripts/full_suite.py").write_text(full_suite_text)
+        (root / "tests/cluster_only_nodes.toml").write_bytes(catalogue_bytes)
+        return root
+
+    assert _run_step(run, REPO_ROOT).returncode == 0
+    assert _run_step(run, tree("ok", source, catalogue)).returncode == 0
+    assert _run_step(run, tree("drifted", source, catalogue + b"\n")).returncode != 0
+    other = "0" * 64
+    assert _run_step(run, tree("other-digest", source.replace(_CATALOGUE_DIGEST, other), catalogue)).returncode != 0
+    missing = _run_step(run, tree("no-constant", source.replace("CATALOGUE_SHA256 =", "RENAMED ="), catalogue))
+    assert missing.returncode != 0
+    assert "CATALOGUE_SHA256" in missing.stderr
+
+
+def test_exactly_one_file_carries_the_catalogue_digest_literal():
+    """CLASS: AC-C1-1. Kill: restoring a copy of the digest in a test or workflow."""
+    tracked = subprocess.run(
+        ["git", "grep", "-l", _CATALOGUE_DIGEST[:12]], cwd=REPO_ROOT, capture_output=True, text=True, check=False
+    ).stdout.split()
+    assert tracked == ["scripts/full_suite.py"], tracked

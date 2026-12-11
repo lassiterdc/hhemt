@@ -1,7 +1,8 @@
 #!/bin/bash
-#SBATCH -A quinnlab -p standard -N 1 --ntasks=1 --cpus-per-task=4 --mem=24G -t 04:00:00 -o /scratch/dcl3nd/4b1/km_A_%j.out
+# Pass the account and the output file on the sbatch command line (-A, -o): a #SBATCH directive cannot carry a user value.
+#SBATCH -p standard -N 1 --ntasks=1 --cpus-per-task=4 --mem=24G -t 04:00:00
 # 4b.1 mutation measurement, stage A: unmutated baseline, mutant generation, shard submission. Scratch only.
-source /scratch/dcl3nd/4b1/km/common.sh
+source ${KM_SCRATCH:-$SCRATCH}/4b1/km/common.sh
 cd $CK
 echo node $(hostname) job $SLURM_JOB_ID start $(date +%T)
 $PY -m coverage run --source=src/hhemt -m pytest $SEL -q -p no:cacheprovider -o addopts= --junitxml=$B/base.xml -W ignore > $B/base.log 2>&1

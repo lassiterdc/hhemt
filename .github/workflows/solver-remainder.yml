@@ -26,7 +26,10 @@ jobs:
         with:
           fetch-depth: 0
       - name: Verify the bound catalogue
-        run: echo 'e2c8576fb424befaca18fa39d0597b030b315bd256f84b2a9243f6991a0d90ac  tests/cluster_only_nodes.toml' | sha256sum -c
+        run: |
+          digest=$(sed -n 's/^CATALOGUE_SHA256 = "\([0-9a-f]\{64\}\)"$/\1/p' scripts/full_suite.py)
+          test -n "$digest" || { echo "CATALOGUE_SHA256 not found in scripts/full_suite.py" >&2; exit 1; }
+          echo "$digest  tests/cluster_only_nodes.toml" | sha256sum -c
       - uses: conda-incubator/setup-miniconda@v3
         with:
           activate-environment: hhemt

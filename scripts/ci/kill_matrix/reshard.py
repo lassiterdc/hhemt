@@ -1,9 +1,10 @@
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
 
-B = Path("/scratch/dcl3nd/4b1")
+B = Path(os.environ.get("KM_SCRATCH", os.environ["SCRATCH"])) / "4b1"
 nodes = [line.strip() for line in (B / "collected.txt").read_text().splitlines() if "::" in line]
 out = B / "reshards"
 out.mkdir(exist_ok=True)
