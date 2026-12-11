@@ -38,6 +38,12 @@ from hhemt.exceptions import ConfigurationError
 #: and therefore write, a TRITON model?" without naming a key.
 PEAK_DEPTH_RENDERER = "peak_flood_depth"
 
+#: The full TRITON commit SHAs at which the Rivanna confirmation test (``tests/test_triton_rain_on_grid_rivanna.py``)
+#: passed with a real zone map: TRITON read ``runoff_map`` and ``runoff_filename``, and rain fell by zone (DR-8).
+#: A SHA is added here by the confirmation run that passed at it, never by hand; ``preflight_validate`` refuses a
+#: ``rain_on_grid`` analysis of a TRITON-family adapter whose ``TRITONSWMM_branch_key`` is not a member (DR-9).
+CONFIRMED_RAIN_ON_GRID_COMMITS: frozenset[str] = frozenset()
+
 #: Public processing-status vocabulary, not adapter identity.
 STATUS_KEY = "triton"
 
@@ -164,6 +170,26 @@ class TritonFamily:
 
 
 _FAMILIES: dict[str, TritonFamily] = {}
+
+
+def rain_on_grid_cfg_settings(scenario) -> dict:
+    """The three runoff placeholders of the TRITON cfg for ``scenario``, or ``{}`` unless it selects ``rain_on_grid``.
+
+    ``RUNOFF_ZONES`` is the zone count (every rain gauge of ``subcatchment_raingage_mapping`` plus the outside zone),
+    ``RUNOFF_RATE_FILE`` and ``RUNOFF_ZONE_MAP`` the two files ``runoff.RainOnGridRunoff`` wrote. The cfg writer
+    renders them as one unit (``triton_cfg.render_triton_cfg``); under ``swmm_hydrographs`` the result is empty and the
+    cfg carries ``num_runoffs=0`` and neither file key.
+    """
+    from hhemt import runoff
+
+    if runoff.selected_runoff_source(scenario._analysis.cfg_analysis) != "rain_on_grid":
+        return {}
+    paths = runoff.rain_on_grid_paths(scenario)
+    return {
+        "RUNOFF_ZONES": runoff.outside_zone_id(scenario._system.cfg_system) + 1,
+        "RUNOFF_RATE_FILE": paths.rate_file,
+        "RUNOFF_ZONE_MAP": paths.zone_raster,
+    }
 
 
 def register(family: TritonFamily) -> str:

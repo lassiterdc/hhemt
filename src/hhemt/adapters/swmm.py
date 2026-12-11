@@ -9,7 +9,7 @@ ADR-2 puts every solver-specific act behind this class; ADR-3 registers it under
   section that role model carries;
 - it writes one consolidated group, its link arm, under the pinned ``swmm_only`` family;
 - it accepts the serial form only. SWMM is CPU-only and its command is never wrapped in
-  srun or mpirun, which is why its launch description declares one form and (DR-5) the core
+  srun or mpirun, which is why its launch stage declares one form and (DR-5) the core
   gives it the bind-only container environment, no GPU guard, no srun and a reporting start
   step of 0.
 
@@ -65,6 +65,9 @@ class SWMMAdapter:
             accepted_scenario_inputs=frozenset({base.ScenarioInput.SWMM_NETWORK}),
             # Standalone SWMM starts from the network's own initial conditions and has no surface to seed (DR-5).
             reads_initial_water_surface=False,
+            runoff_sources={"swmm_hydrographs": "hydrology"},
+            # SWMM's own hydrology applies the infiltration the subcatchments declare.
+            applies_rainfall_losses=True,
             translated_swmm_sections={SWMM_ROLE: _sections_the_role_carries(SWMM_ROLE)},
             consolidated_groups={"conduit_flow": "/swmm_only/swmm_link/summary"},
             # SWMM carries no ``out_swmm`` field on ScenarioPaths: its report and binary output
@@ -147,7 +150,7 @@ class SWMMAdapter:
     def compose_launch(
         self, run, *, pickup_where_leftoff: bool, debug: bool = False, verbose: bool = True, executable=None
     ):
-        """Return the launch description for one standalone SWMM run.
+        """Return the launch stages for one standalone SWMM run.
 
         SWMM takes an ``.inp`` and writes an ``.rpt`` and a binary ``.out`` -- there is no cfg,
         so its three paths are the launch arguments. ``pickup_where_leftoff`` and ``debug``
@@ -169,15 +172,17 @@ class SWMMAdapter:
             str(scen_paths.swmm_full_rpt_file),
             str(scen_paths.swmm_full_out_file),
         )
-        return base.LaunchDescription(
+        stage = base.LaunchStage(
+            name="solve",
             executable=executable,
             arguments=arguments,
             environment={},
             sim_start_reporting_tstep=0,
             gpu_guard_record_key=None,
         )
+        return (stage,)
 
-    def judge_completion(self, run):
+    def judge_completion(self, run, stage: int):
         """Read this run's files and report whether the standalone SWMM run completed."""
         key = self.declare().key
         if getattr(run._scenario, "_removed", False):

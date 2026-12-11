@@ -10,7 +10,7 @@ ADR-2 puts every solver-specific act behind this class; ADR-3 registers it under
 - it accepts every parallel form the toolkit launches (serial, OpenMP, MPI, GPU), and
   writes nothing outside the analysis tree.
 
-DR-5's launch cut puts the two TRITON launch descriptions here and in ``tritonswmm``. Those
+DR-5's launch cut puts the two TRITON launch stages here and in ``tritonswmm``. Those
 two adapters share the checkpoint pick and the verdict skeleton, so the TRITON family's
 shared launch helpers live in this module -- the family's first -- and ``tritonswmm``
 imports them at its call sites. The SWMM family imports nothing from here: its launch form,
@@ -145,7 +145,7 @@ def prune_hotstart_cfgs_above_step(adapter, run, *, target_step: int) -> int:
     hotstart-resume experiment is only valid if every config resumes at the SAME reporting
     step, so this prune runs BEFORE the picker and removes the overshoot.
 
-    MUST be called before the launch description is composed (which invokes the picker
+    MUST be called before the launch stages are composed (which invokes the picker
     internally). Calling it after is a silent no-fix: the cfg is already chosen and the launch
     command already built, so the sim still resumes from the overshoot while the log reads
     correct.
@@ -245,6 +245,10 @@ class TritonAdapter:
             prebuilt_contents=_triton_family.PREBUILT_CONTENTS,
             # TRITON reads an initial water depth through its h_infile cfg key (DR-5).
             reads_initial_water_surface=True,
+            # Under ``swmm_hydrographs`` TRITON reads the hydrology hydrographs; under ``rain_on_grid``, its rain zones.
+            runoff_sources={"swmm_hydrographs": "hydrology", "rain_on_grid": "rain_on_grid"},
+            # TRITON applies no infiltration or interception: its rain-on-grid input is gross rainfall (DR-7).
+            applies_rainfall_losses=False,
             launch_capabilities=base.LaunchCapabilities(
                 frozenset(
                     {
@@ -355,7 +359,7 @@ class TritonAdapter:
     def compose_launch(
         self, run, *, pickup_where_leftoff: bool, debug: bool = False, verbose: bool = True, executable=None
     ):
-        """Return the launch description for one TRITON-only run.
+        """Return the launch stages for one TRITON-only run.
 
         DR-5's split: this act owns the executable and cfg choice, the forced-rerun
         checkpoint pruning, the checkpoint pick, ``triton_launch_env`` and the container
@@ -422,17 +426,19 @@ class TritonAdapter:
         run._scenario.get_log(key).triton_launch_settings.set({"cfg": launch_settings, "env": dict(triton_env)})
 
         arguments = () if cfg is None else (str(cfg),)
-        return base.LaunchDescription(
+        stage = base.LaunchStage(
+            name="solve",
             executable=executable,
             arguments=arguments,
-            # Rendered to strings here because the launch description validates its values and
+            # Rendered to strings here because the launch stage validates its values and
             # the core exports each one through an f-string anyway, so the bytes are unchanged.
             environment={name: str(value) for name, value in triton_env.items()},
             sim_start_reporting_tstep=sim_start_reporting_tstep,
             gpu_guard_record_key=key,
         )
+        return (stage,)
 
-    def judge_completion(self, run):
+    def judge_completion(self, run, stage: int):
         """Read this run's files and report whether the TRITON-only run completed."""
         key = self.declare().key
         return judge_completion_verdict(

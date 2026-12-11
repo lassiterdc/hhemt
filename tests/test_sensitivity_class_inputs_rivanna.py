@@ -13,11 +13,15 @@ import yaml
 
 from hhemt.adapters import registry
 from hhemt.adapters.base import ScenarioInput
-from hhemt.runoff import runoff_source_name
 from hhemt.scenario import TRITONSWMM_scenario
 from hhemt.sensitivity_classes import build_class_table
 from hhemt.swmm_runnable import _parse, _render, _tokens
 from tests._failing_fixture_helpers import clone_analysis_to_tmp
+
+
+def _runoff_source_name(key):
+    """The runoff source ``key`` reads under the default ``swmm_hydrographs`` selection."""
+    return registry.descriptor(key).runoff_sources["swmm_hydrographs"]
 
 
 def _outfall_only_through_hydrology(key):
@@ -26,7 +30,7 @@ def _outfall_only_through_hydrology(key):
     return (
         descriptor.accepts_input(ScenarioInput.SURFACE_PRODUCTS)
         and not descriptor.translated_swmm_sections
-        and runoff_source_name(key) == "hydrology"
+        and _runoff_source_name(key) == "hydrology"
     )
 
 
@@ -35,7 +39,7 @@ def _snapshot(analysis, key):
     descriptor = registry.descriptor(key)
     selected = []
     if descriptor.accepts_input(ScenarioInput.SURFACE_PRODUCTS):
-        if runoff_source_name(key) == "flooding":
+        if _runoff_source_name(key) == "flooding":
             selected.extend(
                 [paths.tritonloose_cfg, paths.hyg_loose_timeseries, paths.hyg_loose_locs, paths.swmm_loose_inp]
             )

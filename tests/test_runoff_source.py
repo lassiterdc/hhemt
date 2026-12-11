@@ -51,6 +51,7 @@ def _stub_scenario(tmp_path: Path, *, hydrology: bool = True, enabled=BASE_THREE
         _system=SimpleNamespace(
             cfg_system=SimpleNamespace(toggle_use_swmm_for_hydrology=hydrology), enabled_adapter_keys=enabled
         ),
+        _analysis=SimpleNamespace(cfg_analysis=SimpleNamespace(runoff_source="swmm_hydrographs")),
         scen_paths=SimpleNamespace(
             swmm_hydro_inp=tmp_path / "swmm" / "hydro.inp",
             hyg_timeseries=tmp_path / "strmflow" / "tseries.hyg",
@@ -184,7 +185,7 @@ def _kinds(scenario) -> list[type]:
 def test_runoff_sources_for_names_one_source_per_distinct_consumer_in_registration_order(
     tmp_path, enabled, hydrology, expected
 ):
-    """Each enabled surface adapter names its source by ``RUNOFF_SOURCE`` (default hydrology); each is held once.
+    """Each enabled surface adapter names its source by its descriptor's ``runoff_sources`` entry; each is held once.
 
     Only the hydrology source is gated by ``toggle_use_swmm_for_hydrology``; the standalone SWMM adapter accepts no
     surface products and so consumes no hydrograph.
@@ -196,12 +197,7 @@ def test_runoff_sources_for_names_one_source_per_distinct_consumer_in_registrati
 def test_tritonloose_names_the_flooding_source_and_no_other_adapter_names_one():
     from hhemt.adapters import registry
 
-    names = {}
-    for key in registry.ADAPTER_MODULES:
-        import sys
-
-        module = sys.modules[type(registry.get(key)).__module__]
-        names[key] = getattr(module, "RUNOFF_SOURCE", "hydrology")
+    names = {key: registry.descriptor(key).runoff_sources["swmm_hydrographs"] for key in registry.ADAPTER_MODULES}
     assert names == {"triton": "hydrology", "tritonswmm": "hydrology", "swmm": "hydrology", "tritonloose": "flooding"}
 
 

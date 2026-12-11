@@ -17,7 +17,7 @@ import xarray as xr
 import hhemt.utils as utils
 from hhemt import runoff
 from hhemt.adapters import ScenarioInput, registry
-from hhemt.adapters._triton_family import triton_dem_path
+from hhemt.adapters._triton_family import rain_on_grid_cfg_settings, triton_dem_path
 from hhemt.config.analysis import enabled_keys, model_enabled, ordered_adapter_keys
 from hhemt.exceptions import CompilationError, ConfigurationError, ProcessingError
 from hhemt.log import (
@@ -1786,6 +1786,7 @@ class TRITONSWMM_scenario:
             TIME_SERIES_FLAG=input_settings["TIME_SERIES_FLAG"],
             OBSERVATION_LOC_FILE=input_settings["OBSERVATION_LOC_FILE"],
             **triton_cfg_settings(self._analysis.cfg_analysis, self._analysis.cfg_hpc_system),
+            **rain_on_grid_cfg_settings(self),
             PRINT_OBSERVATION=input_settings["PRINT_OBSERVATION"],
             H_INFILE=input_settings["H_INFILE"],
             QX_INFILE=input_settings["QX_INFILE"],
@@ -2040,6 +2041,7 @@ class TRITONSWMM_scenario:
             TIME_SERIES_FLAG=input_settings["TIME_SERIES_FLAG"],
             OBSERVATION_LOC_FILE=input_settings["OBSERVATION_LOC_FILE"],
             **triton_cfg_settings(self._analysis.cfg_analysis, self._analysis.cfg_hpc_system),
+            **rain_on_grid_cfg_settings(self),
             PRINT_OBSERVATION=input_settings["PRINT_OBSERVATION"],
             H_INFILE=input_settings["H_INFILE"],
             QX_INFILE=input_settings["QX_INFILE"],

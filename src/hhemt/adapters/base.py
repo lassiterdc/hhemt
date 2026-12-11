@@ -1,4 +1,4 @@
-"""The solver-adapter seam: the six acts, the descriptor and the launch description.
+"""The solver-adapter seam: the six acts, the descriptor and the launch stage.
 
 ADR-2 defines the seam. A solver adapter is a Python class implementing
 :class:`SolverAdapter`, found through the in-tree registry (``hhemt.adapters.registry``).
@@ -7,11 +7,11 @@ The interface has exactly six acts, and each act owns one kind of solver-specifi
 ``declare``        returns the adapter's :class:`Descriptor` and starts no work.
 ``provision``      obtains a runnable solver build for a system.
 ``build_inputs``   writes one scenario's solver inputs.
-``compose_launch`` returns the :class:`LaunchDescription` for one run and
+``compose_launch`` returns the ordered :class:`LaunchStage` tuple for one run and
                    **starts no process** -- the orchestration core starts every process
-                   from that description.
-``judge_completion`` reads the run's files and returns a :class:`CompletionVerdict`;
-                   it never trusts an exit code alone.
+                   from those stages.
+``judge_completion`` reads the run's files and returns a :class:`CompletionVerdict`
+                   for one stage of the chain; it never trusts an exit code alone.
 ``consolidate``    writes one scenario's summary datasets in its tree family.
 
 The two record types live here rather than in the registry because every act returns or
@@ -58,7 +58,7 @@ FOOTPRINT_TREATMENT_KINDS: frozenset[str] = frozenset({"raise_by_height", "raise
 
 
 class ParallelForm(StrEnum):
-    """A parallel execution form a launch description may take.
+    """A parallel execution form a launch stage may take.
 
     These are the forms an adapter can *accept*, which is what the descriptor declares.
     The analysis's ``run_mode`` is the form a run *asks for*; the core refuses the pair
@@ -88,6 +88,9 @@ PREBUILT_CONTENT_KINDS: frozenset[str] = frozenset(
     {scenario_input.value for scenario_input in ScenarioInput} | {"runoff"}
 )
 
+#: The values of ``analysis_config.runoff_source`` (DR-6); the keys a descriptor's ``runoff_sources`` may carry.
+RUNOFF_SOURCE_SELECTIONS: frozenset[str] = frozenset({"swmm_hydrographs", "rain_on_grid"})
+
 
 class CompletionVerdict(StrEnum):
     """What a judge-completion act reports after reading a run's files."""
@@ -108,6 +111,69 @@ def _require_non_empty(name: str, value: str) -> None:
 def _require_string_tuple(name: str, values: tuple[str, ...]) -> None:
     if not isinstance(values, tuple) or not all(isinstance(v, str) for v in values):
         raise ValueError(f"{name} must be a tuple of strings; got {values!r}")
+
+
+@dataclass(frozen=True, slots=True)
+class SupplementaryElementKind:
+    """One kind of element a supplementary input supplies values for (DR-11).
+
+    ``value_kinds`` are the columns of the user's CSV for this kind, one per value. ``swmm_section`` is the SWMM
+    section whose rows the CSV's element names key to, or ``None`` for a kind with no SWMM counterpart (an unkeyed
+    kind). ``row_selector`` narrows that section to the rows that carry an element of this kind, and is called with one
+    parsed section row (its whitespace-split tokens); it is ``None`` when every row of the section is an element.
+    """
+
+    name: str
+    value_kinds: tuple[str, ...]
+    swmm_section: str | None = None
+    row_selector: Callable[[tuple[str, ...]], bool] | None = None
+
+    def __post_init__(self) -> None:
+        _require_non_empty("SupplementaryElementKind.name", self.name)
+        _require_string_tuple("SupplementaryElementKind.value_kinds", self.value_kinds)
+        if not self.value_kinds:
+            raise ValueError(f"SupplementaryElementKind {self.name!r} must name at least one value kind")
+        for value_kind in self.value_kinds:
+            _require_non_empty(f"SupplementaryElementKind {self.name!r} value kind", value_kind)
+        if len(set(self.value_kinds)) != len(self.value_kinds):
+            raise ValueError(
+                f"SupplementaryElementKind {self.name!r} value kinds must be unique; got {self.value_kinds}"
+            )
+        if self.swmm_section is not None and self.swmm_section not in SECTION_ROLE_TABLE:
+            raise ValueError(f"SupplementaryElementKind {self.name!r} names unknown SWMM section {self.swmm_section!r}")
+        if self.row_selector is not None:
+            if self.swmm_section is None:
+                raise ValueError(f"SupplementaryElementKind {self.name!r} carries a row selector but no SWMM section")
+            if not callable(self.row_selector):
+                raise ValueError(f"SupplementaryElementKind {self.name!r} row_selector must be callable or None")
+
+
+@dataclass(frozen=True, slots=True)
+class SupplementaryInput:
+    """A named set of per-element values an adapter declares in its descriptor (DR-11, ADR-6 as amended).
+
+    It names one or more element kinds, each with its own value kinds, so the user supplies one CSV per element
+    kind. Every requirement is unconditional: a value needed only when an element is of some sort sits on the kind
+    for that sort.
+    """
+
+    name: str
+    element_kinds: tuple[SupplementaryElementKind, ...]
+
+    def __post_init__(self) -> None:
+        _require_non_empty("SupplementaryInput.name", self.name)
+        if (
+            not isinstance(self.element_kinds, tuple)
+            or not self.element_kinds
+            or not all(isinstance(kind, SupplementaryElementKind) for kind in self.element_kinds)
+        ):
+            raise ValueError(
+                f"SupplementaryInput {self.name!r} must carry a non-empty tuple of SupplementaryElementKind; "
+                f"got {self.element_kinds!r}"
+            )
+        kind_names = [kind.name for kind in self.element_kinds]
+        if len(set(kind_names)) != len(kind_names):
+            raise ValueError(f"SupplementaryInput {self.name!r} element kind names must be unique; got {kind_names}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -221,6 +287,15 @@ class Descriptor:
     #: entry in the shape of a ``cf_conventions`` table entry. The extension is private to this adapter: the
     #: consolidation gate reads it only for a group this adapter owns.
     vocabulary_extension: Mapping[str, Mapping[str, str | None]] = field(default_factory=dict)
+    #: DR-6: from each ``analysis_config.runoff_source`` value this adapter can run under to the name of the
+    #: ``RunoffSource`` it reads under that value. The default is the hydrology source under ``swmm_hydrographs``,
+    #: which is what every adapter read before the selection existed.
+    runoff_sources: Mapping[str, str] = field(default_factory=lambda: {"swmm_hydrographs": "hydrology"})
+    #: DR-7: whether this adapter's solver applies rainfall losses (infiltration, interception) of its own. The
+    #: ``rain_on_grid`` product is gross rainfall, so a run whose adapter applies none is labelled as gross rainfall.
+    applies_rainfall_losses: bool = False
+    #: DR-11: the named per-element values this adapter reads that the SWMM description does not carry.
+    supplementary_inputs: tuple[SupplementaryInput, ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.reads_initial_water_surface, bool):
@@ -328,6 +403,31 @@ class Descriptor:
                     f"slash and no empty segment; got {group!r}"
                 )
 
+        if not isinstance(self.runoff_sources, Mapping):
+            raise ValueError(f"Descriptor.runoff_sources must be a mapping; got {self.runoff_sources!r}")
+        unknown_runoff_selections = set(self.runoff_sources) - RUNOFF_SOURCE_SELECTIONS
+        if unknown_runoff_selections:
+            raise ValueError(
+                f"Descriptor.runoff_sources carries unknown runoff_source value(s) "
+                f"{sorted(unknown_runoff_selections)}; "
+                f"expected a subset of {sorted(RUNOFF_SOURCE_SELECTIONS)}"
+            )
+        for selection, source_name in self.runoff_sources.items():
+            _require_non_empty(f"Descriptor.runoff_sources[{selection!r}]", source_name)
+        if not isinstance(self.applies_rainfall_losses, bool):
+            raise ValueError(f"Descriptor.applies_rainfall_losses must be a bool; got {self.applies_rainfall_losses!r}")
+        if not isinstance(self.supplementary_inputs, tuple) or not all(
+            isinstance(item, SupplementaryInput) for item in self.supplementary_inputs
+        ):
+            raise ValueError(
+                f"Descriptor.supplementary_inputs must be a tuple of SupplementaryInput; "
+                f"got {self.supplementary_inputs!r}"
+            )
+        input_names = [item.name for item in self.supplementary_inputs]
+        repeated_inputs = sorted({name for name in input_names if input_names.count(name) > 1})
+        if repeated_inputs:
+            raise ValueError(f"Descriptor.supplementary_inputs names must be unique; repeated: {repeated_inputs}")
+
     @property
     def is_coupled(self) -> bool:
         """Whether this adapter accepts both the SWMM network and the 2D surface products."""
@@ -343,41 +443,59 @@ class Descriptor:
 
 
 @dataclass(frozen=True, slots=True)
-class LaunchDescription:
-    """What a compose-launch act returns and the core assembles into a command (ADR-2).
+class LaunchStage:
+    """One process of the ordered chain a compose-launch act returns (DR-1, ADR-2).
 
-    The adapter owns the executable and its arguments, the environment only it can spell,
-    and the resume step; the core owns the wrapping (srun, mpirun, the container host
-    environment, module loads, the library-path block) and starts the process.
+    The adapter owns the executable and its arguments, the environment only it can spell and the resume step;
+    the core owns the wrapping (srun, mpirun, the container host environment, module loads, the library-path
+    block) and starts the process. ``name`` is unique within a chain (:func:`validate_stage_chain`) and is what
+    the run log, the per-stage route record and the preflight refusal print; the completion check keeps taking the
+    stage's position number. ``image`` names the container image the stage runs in, by digest, or is ``None`` for a
+    stage that runs in the run's own environment (DR-4, DR-5).
     """
 
+    name: str
     executable: str
     arguments: tuple[str, ...] = ()
     environment: Mapping[str, str] = field(default_factory=dict)
-    #: The reporting step a resumed run starts at; 0 for a clean start and for every
-    #: adapter without checkpoints.
+    #: The reporting step a resumed run starts at; 0 for a clean start and for every adapter without checkpoints.
     sim_start_reporting_tstep: int = 0
     #: The record key the GPU bind guard writes under, or ``None`` when no guard applies.
-    #: An adapter that declares no GPU form has no guard, and its description says so.
     gpu_guard_record_key: str | None = None
+    #: The image reference this stage runs in, or ``None``.
+    image: str | None = None
 
     def __post_init__(self) -> None:
-        _require_non_empty("LaunchDescription.executable", self.executable)
-        _require_string_tuple("LaunchDescription.arguments", self.arguments)
+        _require_non_empty("LaunchStage.name", self.name)
+        _require_non_empty("LaunchStage.executable", self.executable)
+        _require_string_tuple("LaunchStage.arguments", self.arguments)
         for name, value in self.environment.items():
-            _require_non_empty("LaunchDescription.environment key", name)
+            _require_non_empty("LaunchStage.environment key", name)
             if not isinstance(value, str):
-                raise ValueError(f"LaunchDescription.environment[{name!r}] must be a string; got {value!r}")
+                raise ValueError(f"LaunchStage.environment[{name!r}] must be a string; got {value!r}")
         if not isinstance(self.sim_start_reporting_tstep, int) or isinstance(self.sim_start_reporting_tstep, bool):
             raise ValueError(
-                f"LaunchDescription.sim_start_reporting_tstep must be an int; got {self.sim_start_reporting_tstep!r}"
+                f"LaunchStage.sim_start_reporting_tstep must be an int; got {self.sim_start_reporting_tstep!r}"
             )
         if self.sim_start_reporting_tstep < 0:
             raise ValueError(
-                f"LaunchDescription.sim_start_reporting_tstep must be >= 0; got {self.sim_start_reporting_tstep}"
+                f"LaunchStage.sim_start_reporting_tstep must be >= 0; got {self.sim_start_reporting_tstep}"
             )
         if self.gpu_guard_record_key is not None:
-            _require_non_empty("LaunchDescription.gpu_guard_record_key", self.gpu_guard_record_key)
+            _require_non_empty("LaunchStage.gpu_guard_record_key", self.gpu_guard_record_key)
+        if self.image is not None:
+            _require_non_empty("LaunchStage.image", self.image)
+
+
+def validate_stage_chain(stages: tuple[LaunchStage, ...]) -> tuple[LaunchStage, ...]:
+    """Return ``stages`` after checking it is a non-empty tuple of :class:`LaunchStage` with unique names (DR-1)."""
+    if not isinstance(stages, tuple) or not stages or not all(isinstance(stage, LaunchStage) for stage in stages):
+        raise ValueError(f"a launch chain must be a non-empty tuple of LaunchStage; got {stages!r}")
+    names = [stage.name for stage in stages]
+    duplicated = sorted({name for name in names if names.count(name) > 1})
+    if duplicated:
+        raise ValueError(f"a launch chain's stage names must be unique; repeated: {duplicated}")
+    return stages
 
 
 @runtime_checkable
@@ -414,8 +532,8 @@ class SolverAdapter(Protocol):
         debug: bool = False,
         verbose: bool = True,
         executable: str | None = None,
-    ) -> LaunchDescription:
-        """Return the launch description for one run. Must start no process.
+    ) -> tuple[LaunchStage, ...]:
+        """Return the ordered launch stages for one run (non-empty, unique names). Must start no process.
 
         ``pickup_where_leftoff`` selects the resume behaviour (a checkpoint pick, where the
         adapter has checkpoints); ``debug`` reaches the cfg lines an adapter writes for a
@@ -427,8 +545,11 @@ class SolverAdapter(Protocol):
         """
         ...
 
-    def judge_completion(self, run: TRITONSWMM_run) -> CompletionVerdict:
-        """Read ``run``'s files and report whether it completed. Never trust an exit code alone."""
+    def judge_completion(self, run: TRITONSWMM_run, stage: int) -> CompletionVerdict:
+        """Read ``run``'s files and report whether stage ``stage`` (its position in the chain) completed.
+
+        Never trust an exit code alone. An adapter whose chain has one stage ignores the index.
+        """
         ...
 
     def consolidate(self, scenario: TRITONSWMM_scenario) -> None:

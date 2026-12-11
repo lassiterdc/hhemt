@@ -576,6 +576,13 @@ class TRITONSWMM_analysis_post_processing:
                 for ei in self._analysis.df_sims.index
             ),
         }
+        # The runoff source joins the payload ONLY when it departs from the default, for the same reason as the group
+        # below: a store consolidated under `rain_on_grid` is a different tree from one under `swmm_hydrographs`.
+        from hhemt.runoff import selected_runoff_source
+
+        _runoff_source = selected_runoff_source(self._analysis.cfg_analysis)
+        if _runoff_source != "swmm_hydrographs":
+            payload["runoff_source"] = _runoff_source
         # The coupling-diagnostics group joins the payload ONLY when the analysis departs from the defaults, so an
         # analysis that never sets these fields keeps the fingerprint it had before they existed and its stamped
         # tree is not rebuilt once for nothing.
@@ -583,6 +590,31 @@ class TRITONSWMM_analysis_post_processing:
         if diagnostics:
             payload["coupling_diagnostics"] = diagnostics
         return hashlib.sha1(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+    def _consolidated_root_attrs(self, inputs_fingerprint: str) -> dict:
+        """The attributes of the consolidated store's root.
+
+        ``runoff_source`` (DR-10) is stamped on every store the run writes, so a reader of the tree can tell a
+        rain-on-grid run from a SWMM-hydrograph run without opening the config. A store consolidated before the
+        stamp existed carries none and reads as ``swmm_hydrographs``, which is what every such run used.
+        """
+        from hhemt.runoff import selected_runoff_source
+
+        cfg_analysis = self._analysis.cfg_analysis
+        root_attrs = {
+            "analysis_id": str(cfg_analysis.analysis_id),
+            "output_creation_date": current_datetime_string(),
+            "consolidation_version": self.CONSOLIDATION_VERSION,
+            "consolidation_inputs_fingerprint": inputs_fingerprint,
+            "runoff_source": selected_runoff_source(cfg_analysis),
+        }
+        # T3 of the coupling diagnostics: the two coupling-schedule values the run used, so a reader of the tree can
+        # tell a baseline from a counterfactual without opening the config. Stamped only for a coupled analysis,
+        # which is the only one the keys act on.
+        if _coupled_enabled(self._analysis._get_enabled_model_types()):
+            root_attrs["swmm_coupling_interval"] = int(getattr(cfg_analysis, "swmm_coupling_interval", 1))
+            root_attrs["swmm_coupling_lag"] = int(getattr(cfg_analysis, "swmm_coupling_lag", 0))
+        return root_attrs
 
     def _coupling_diagnostics_fingerprint(self) -> dict:
         """The config values that gate the coupling-diagnostics groups and attributes of the tree, non-defaults only.
@@ -782,20 +814,7 @@ class TRITONSWMM_analysis_post_processing:
         # exactly as the summary path does, which the master's member-ensure loop already tolerates under
         # allow_incomplete=True.
 
-        root_attrs = {
-            "analysis_id": str(self._analysis.cfg_analysis.analysis_id),
-            "output_creation_date": current_datetime_string(),
-            "consolidation_version": self.CONSOLIDATION_VERSION,
-            "consolidation_inputs_fingerprint": _inputs_fingerprint,
-        }
-        # T3 of the coupling diagnostics: the two coupling-schedule values the run used, so a reader of the tree can
-        # tell a baseline from a counterfactual without opening the config. Stamped only for a coupled analysis,
-        # which is the only one the keys act on.
-        if _coupled_enabled(self._analysis._get_enabled_model_types()):
-            root_attrs["swmm_coupling_interval"] = int(
-                getattr(self._analysis.cfg_analysis, "swmm_coupling_interval", 1)
-            )
-            root_attrs["swmm_coupling_lag"] = int(getattr(self._analysis.cfg_analysis, "swmm_coupling_lag", 0))
+        root_attrs = self._consolidated_root_attrs(_inputs_fingerprint)
         tree_dict["/"] = xr.Dataset(attrs=root_attrs)
         tree = xr.DataTree.from_dict(tree_dict)
         apply_global_attributes(tree, analysis_id=str(self._analysis.cfg_analysis.analysis_id))

@@ -13,7 +13,7 @@ the gate that used to hold it sat. The SOURCE is one interface across both, so a
 supplies all three steps and inherits the order.
 
 A scenario runs one source per hydrograph consumer (DR-3): :func:`runoff_sources_for` reads each enabled
-surface adapter's ``RUNOFF_SOURCE`` module attribute (``hydrology`` when it declares none) and returns each
+surface adapter's descriptor ``runoff_sources`` entry (``hydrology`` unless it declares another) and returns each
 named source once, in registration order. The hydrology source keeps its gate,
 ``system_config.toggle_use_swmm_for_hydrology``, read in :func:`runoff_sources_for` rather than at each call
 site: with the switch off that source is absent, which is the supported configuration the preflight only warns
@@ -23,9 +23,8 @@ is not gated by that switch.
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, NamedTuple, Protocol, runtime_checkable
 
 import pandas as pd
 
@@ -157,6 +156,161 @@ class SWMMFloodingRunoff:
             header=f"%Runoff for sim {scenario.sim_id_str}",
         )
         scenario.log.loose_network_dry.set(check_flooding_closure(frame, loose_rpt))
+
+
+class RainOnGridRunoff:
+    """Gross rainfall by rain zone, handed to the solver with no runoff model between (DR-7).
+
+    ``write_model`` rasterizes the ``SWMM_model`` subcatchment polygons onto the prepared DEM grid. A zone is one
+    rain gauge of ``subcatchment_raingage_mapping``, its id the 0-based position of that gauge in the mapping's
+    gauge column; a cell inside a subcatchment takes its gauge's id, and a cell inside none takes the one extra id,
+    :func:`outside_zone_id`. Where polygons overlap the later ``[POLYGONS]`` subcatchment wins. ``run`` is a no-op.
+    ``write_hydrographs`` writes one rate column per zone id in mm per hour, the outside-zone column holding
+    ``system_config.rain_on_grid_outside_rate_mm_per_hr``. The rate is GROSS rainfall: no loss is applied here, so
+    ``Descriptor.applies_rainfall_losses`` says whether the solver applies any.
+
+    The files land at :func:`rain_on_grid_paths`, which the TRITON cfg writer reads for ``runoff_map`` and
+    ``runoff_filename``.
+    """
+
+    def __init__(self, scenario: TRITONSWMM_scenario) -> None:
+        self._scenario = scenario
+
+    def write_model(self) -> None:
+        """Write the zone raster: the prepared DEM's ESRI-ASCII header over integer zone ids, one per cell."""
+        import numpy as np
+        import rioxarray as rxr
+
+        from hhemt.utils import read_header
+
+        scenario = self._scenario
+        cfg_system = scenario._system.cfg_system
+        dem_processed = Path(scenario._system.sys_paths.dem_processed)
+        zone_ids = {_fold_name(gauge): i for i, gauge in enumerate(rain_zone_gauges(cfg_system))}
+        polygons = subcatchment_zone_polygons(Path(cfg_system.SWMM_model), zone_ids)
+        with rxr.open_rasterio(dem_processed) as rds_dem:
+            xs, ys = rds_dem.x.values, rds_dem.y.values
+        zones = zone_raster(xs, ys, polygons, outside_id=outside_zone_id(cfg_system))
+        zone_file = rain_on_grid_paths(scenario).zone_raster
+        zone_file.parent.mkdir(parents=True, exist_ok=True)
+        with open(zone_file, "w") as f:
+            f.write("".join(read_header(dem_processed, 6)))
+            np.savetxt(f, zones, fmt="%d")
+
+    def run(self, *, rerun_if_exists: bool) -> None:
+        """No model runs: the rain falls on the grid."""
+
+    def write_hydrographs(self) -> None:
+        """Write the rate file: ``%`` header lines, per timestep hours, and one rate per zone."""
+        import numpy as np
+
+        scenario = self._scenario
+        cfg_system = scenario._system.cfg_system
+        cfg_analysis = scenario._analysis.cfg_analysis
+        gauges = rain_zone_gauges(cfg_system)
+        ds = scenario.ds_event_ts
+        tdim = cfg_analysis.weather_time_series_timestep_dimension_name
+        rain = ds[gauges].reset_coords(drop=True).to_dataframe()
+        if rain.isna().any().any():
+            raise ProcessingError(
+                operation="write_rain_on_grid_rates",
+                filepath=Path(scenario.scen_paths.weather_timeseries),
+                reason=f"the rain gauge column(s) {sorted(rain.columns[rain.isna().any()])} hold missing values",
+            )
+        time_index = pd.DatetimeIndex(ds[tdim].values)
+        hours = ((time_index - time_index[0]) / pd.Timedelta(hours=1)).to_numpy(dtype="float64")
+        if cfg_analysis.rainfall_units == "mm":
+            from hhemt.scenario import _weather_step_seconds
+
+            rates = rain.to_numpy(dtype="float64") / (_weather_step_seconds(ds, tdim) / 3600.0)
+        else:
+            rates = rain.to_numpy(dtype="float64")
+        outside = np.full((len(rates), 1), float(cfg_system.rain_on_grid_outside_rate_mm_per_hr))
+        table = np.column_stack([hours, rates, outside])
+        rate_file = rain_on_grid_paths(scenario).rate_file
+        rate_file.parent.mkdir(parents=True, exist_ok=True)
+        with open(rate_file, "w") as f:
+            f.write(f"%Rain on grid for sim {scenario.sim_id_str}\n")
+            f.write("%Time(hr) Rainfall rate (mm/hr) per zone: " + ", ".join(gauges) + ", outside\n")
+            np.savetxt(f, table, fmt="%.10g", delimiter=",")
+
+
+class RainOnGridPaths(NamedTuple):
+    """The two files a rain-on-grid run writes: the integer zone raster and the per-zone rate file."""
+
+    zone_raster: Path
+    rate_file: Path
+
+
+def rain_on_grid_paths(scenario: TRITONSWMM_scenario) -> RainOnGridPaths:
+    """Where ``scenario``'s zone raster and rate file live, under ``{sim_folder}/rain_on_grid``."""
+    folder = Path(scenario.scen_paths.sim_folder) / "rain_on_grid"
+    return RainOnGridPaths(zone_raster=folder / "zones.asc", rate_file=folder / "rain_rates.txt")
+
+
+def rain_zone_gauges(cfg_system: object) -> list[str]:
+    """The gauge ids of ``subcatchment_raingage_mapping``, once each, in file order; a gauge's zone id is its index."""
+    mapping = pd.read_csv(cfg_system.subcatchment_raingage_mapping)  # type: ignore[attr-defined]
+    return [str(g) for g in mapping[cfg_system.subcatchment_raingage_mapping_gage_id_colname].unique()]  # type: ignore[attr-defined]
+
+
+def outside_zone_id(cfg_system: object) -> int:
+    """The id of the zone holding every cell inside no subcatchment: one past the last gauge's id."""
+    return len(rain_zone_gauges(cfg_system))
+
+
+def _fold_name(name: str) -> str:
+    from hhemt.swmm_runnable import _fold
+
+    return _fold(name)
+
+
+def subcatchment_zone_polygons(
+    swmm_model: Path, zone_ids: dict[str, int]
+) -> list[tuple[int, list[tuple[float, float]]]]:
+    """``(zone id, vertices)`` per subcatchment polygon of ``swmm_model``, in ``[POLYGONS]`` order.
+
+    A subcatchment's zone is its ``[SUBCATCHMENTS]`` Raingage looked up in ``zone_ids`` (case-folded as SWMM folds
+    names). A subcatchment without three vertices bounds no cell and is skipped. A Raingage absent from the mapping
+    raises ``ProcessingError`` naming it.
+    """
+    from hhemt.swmm_runnable import _fold, _node_rows, _parse
+    from hhemt.swmm_utils import _read_model_text
+
+    sections = _parse(_read_model_text(Path(swmm_model)))
+    gauge_of = {_fold(row[0]): row[1] for row in _node_rows(sections, "SUBCATCHMENTS") if len(row) > 1}
+    vertices: dict[str, list[tuple[float, float]]] = {}
+    for row in _node_rows(sections, "POLYGONS"):
+        if len(row) >= 3:
+            vertices.setdefault(_fold(row[0]), []).append((float(row[1]), float(row[2])))
+    polygons: list[tuple[int, list[tuple[float, float]]]] = []
+    for name, verts in vertices.items():
+        if len(verts) < 3 or name not in gauge_of:
+            continue
+        gauge = _fold(gauge_of[name])
+        if gauge not in zone_ids:
+            raise ProcessingError(
+                operation="subcatchment_zone_polygons",
+                filepath=Path(swmm_model),
+                reason=f"subcatchment {name!r} names rain gauge {gauge_of[name]!r}, which the gauge mapping lacks",
+            )
+        polygons.append((zone_ids[gauge], verts))
+    return polygons
+
+
+def zone_raster(xs, ys, polygons: list[tuple[int, list[tuple[float, float]]]], *, outside_id: int):
+    """The integer zone raster over cell centres ``xs`` (columns), ``ys`` (rows): polygon zone id, else ``outside_id``.
+
+    A cell centre on a polygon's edge belongs to it; of overlapping polygons the later one wins.
+    """
+    import numpy as np
+    import shapely
+
+    grid_x, grid_y = np.meshgrid(np.asarray(xs, dtype="float64"), np.asarray(ys, dtype="float64"))
+    zones = np.full(grid_x.shape, outside_id, dtype="int64")
+    for zone_id, verts in polygons:
+        zones[shapely.intersects_xy(shapely.Polygon(verts), grid_x, grid_y)] = zone_id
+    return zones
 
 
 def set_allow_ponding_no(driver_text: str) -> str:
@@ -326,25 +480,27 @@ def check_flooding_closure(
 
 
 #: Source name -> implementation. ``runoff.py`` names no adapter key: an adapter selects its source by this name.
-_SOURCES = {"hydrology": SWMMHydrologyRunoff, "flooding": SWMMFloodingRunoff}
+_SOURCES = {"hydrology": SWMMHydrologyRunoff, "flooding": SWMMFloodingRunoff, "rain_on_grid": RainOnGridRunoff}
 
 
-def runoff_source_name(key: str) -> str:
-    """The runoff source adapter ``key`` names: ``RUNOFF_SOURCE`` of its module, ``hydrology`` when it declares none."""
-    from hhemt.adapters import registry
+def selected_runoff_source(cfg_analysis: object) -> str:
+    """The ``runoff_source`` one analysis config selects.
 
-    return getattr(sys.modules[type(registry.get(key)).__module__], "RUNOFF_SOURCE", "hydrology")
+    A module-level reader, like ``enabled_keys``, so a stand-in config that states no selection reads as the
+    default, ``swmm_hydrographs``, which is what every analysis ran before the selection existed.
+    """
+    return getattr(cfg_analysis, "runoff_source", "swmm_hydrographs")
 
 
 def runoff_sources_for(scenario: TRITONSWMM_scenario) -> tuple[RunoffSource, ...]:
-    """The runoff sources ``scenario`` runs: one per distinct ``RUNOFF_SOURCE`` of its enabled surface adapters.
+    """The runoff sources ``scenario`` runs: one per distinct source name of its enabled surface adapters.
 
-    Each enabled in-tree adapter that accepts the surface products names its source through the ``RUNOFF_SOURCE``
-    attribute of its module (``hydrology`` when it declares none, read through ``getattr`` as ``COMPILE_FLAG`` is);
-    the result holds each named source once, in registration order. ``hydrology`` keeps the
-    ``toggle_use_swmm_for_hydrology`` gate: with the switch off that source is absent, the supported configuration
-    the preflight warns about, whose hydrograph assertion fails where it always did. ``flooding`` is not gated by
-    that switch. An empty tuple means the scenario runs no runoff stage.
+    Each enabled in-tree adapter that accepts the surface products names its source through its
+    descriptor's ``runoff_sources`` entry for the analysis's ``runoff_source``; an adapter with no entry for it is
+    refused (preflight refuses it first). The result holds each named source once, in registration order.
+    ``hydrology`` keeps the ``toggle_use_swmm_for_hydrology`` gate: with the switch off that source is absent, the
+    supported configuration the preflight warns about, whose hydrograph assertion fails where it always did.
+    ``flooding`` is not gated by that switch. An empty tuple means the scenario runs no runoff stage.
 
     A different source is installed by replacing this function (the TO-17 seam), so nothing in this module, in an
     adapter or in ``scenario.py`` names the implementation.
@@ -352,13 +508,21 @@ def runoff_sources_for(scenario: TRITONSWMM_scenario) -> tuple[RunoffSource, ...
     from hhemt.adapters import ScenarioInput, registry
     from hhemt.config.analysis import model_enabled
 
+    selection = selected_runoff_source(getattr(getattr(scenario, "_analysis", None), "cfg_analysis", None))
     names: list[str] = []
     for key in registry.ADAPTER_MODULES:
         if not model_enabled(scenario._system, key):
             continue
-        if not registry.descriptor(key).accepts_input(ScenarioInput.SURFACE_PRODUCTS):
+        descriptor = registry.descriptor(key)
+        if not descriptor.accepts_input(ScenarioInput.SURFACE_PRODUCTS):
             continue
-        name = runoff_source_name(key)
+        if selection not in descriptor.runoff_sources:
+            raise ProcessingError(
+                operation="runoff_sources_for",
+                reason=f"adapter {key!r} declares no runoff source for runoff_source={selection!r}; "
+                f"it declares {sorted(descriptor.runoff_sources)}",
+            )
+        name = descriptor.runoff_sources[selection]
         if name not in names:
             names.append(name)
     sources: list[RunoffSource] = []

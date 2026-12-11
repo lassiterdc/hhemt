@@ -72,9 +72,8 @@ ${CONST_MAN_TOGGLE}const_mann=${CONST_MAN}
 #---------------------------------------------------------------------------
 # Runoff related information
 #---------------------------------------------------------------------------
-num_runoffs=0
-#runoff_filename=""
-#runoff_file=""
+num_runoffs=${NUM_RUNOFFS}
+${RUNOFF_FILE_KEYS}
 
 #---------------------------------------------------------------------------
 # External boundaries
@@ -146,7 +145,13 @@ _DEFAULTS = {
     "DOMAIN_DECOMP": "static",
     "TIME_SERIES_FLAG": 0,
     "OBSERVATION_LOC_FILE": "",
+    # The swmm_hydrographs selection: no runoff zones, and the two file keys left commented out.
+    "NUM_RUNOFFS": 0,
+    "RUNOFF_FILE_KEYS": '#runoff_filename=""\n#runoff_file=""',
 }
+# The three runoff keys of the rain_on_grid selection (DR-8). They are written as one unit: the zone count the
+# solver sizes its rate table with, the per-zone rate file and the zone raster. A mapping carries all three or none.
+_RUNOFF_UNIT = ("RUNOFF_ZONES", "RUNOFF_RATE_FILE", "RUNOFF_ZONE_MAP")
 # The two settings with no default anywhere: the analysis config requires them, so the mapping must carry them.
 _REQUIRED = ("COURANT", "HEXTRA")
 
@@ -192,6 +197,10 @@ def render_triton_cfg(mapping: dict, *, coupled: bool) -> str:
     line to a COUPLED cfg only when it departs from the solver's default, except ``DIAG_CAPTURES``, whose three
     surface keys (``DIAG_SURFACE_CAPTURE_KEYS``) go into the TRITON-only cfg too. A mapping without them renders
     the cfg it always rendered.
+
+    ``RUNOFF_ZONES``, ``RUNOFF_RATE_FILE`` and ``RUNOFF_ZONE_MAP`` (see ``_triton_family.rain_on_grid_cfg_settings``)
+    render ``num_runoffs``, ``runoff_filename`` and ``runoff_map`` as one unit (DR-8); a mapping with only some of
+    them is refused, and one with none renders ``num_runoffs=0`` and neither file key.
     """
     absent = [key for key in _REQUIRED if key not in mapping]
     if absent:
@@ -199,6 +208,20 @@ def render_triton_cfg(mapping: dict, *, coupled: bool) -> str:
             operation="render_triton_cfg", reason=f"the mapping lacks {absent}, which have no default"
         )
     values = {**_DEFAULTS, **mapping}
+    given_runoff = [key for key in _RUNOFF_UNIT if values.get(key) is not None]
+    if given_runoff:
+        if len(given_runoff) != len(_RUNOFF_UNIT):
+            raise ProcessingError(
+                operation="render_triton_cfg",
+                reason=(
+                    f"num_runoffs, runoff_filename and runoff_map are written together or not at all; "
+                    f"the mapping carries {given_runoff} of {list(_RUNOFF_UNIT)}"
+                ),
+            )
+        values["NUM_RUNOFFS"] = values["RUNOFF_ZONES"]
+        values["RUNOFF_FILE_KEYS"] = (
+            f'runoff_filename="{values["RUNOFF_RATE_FILE"]}"\nrunoff_map="{values["RUNOFF_ZONE_MAP"]}"'
+        )
     text = Template(_TEMPLATE).safe_substitute(values)
     if not coupled:
         text = text.replace(_DISABLED_INP, _TRITON_ONLY_INP)

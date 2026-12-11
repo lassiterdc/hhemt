@@ -70,7 +70,7 @@ class _FakeAdapter:
     def compose_launch(self, run, *, pickup_where_leftoff: bool, debug: bool = False, verbose: bool = True):
         raise NotImplementedError
 
-    def judge_completion(self, run):
+    def judge_completion(self, run, stage):
         raise NotImplementedError
 
     def consolidate(self, scenario) -> None:
@@ -288,7 +288,7 @@ class ProbeAdapter:
     def compose_launch(self, run, *, pickup_where_leftoff, debug=False, verbose=True):
         raise NotImplementedError
 
-    def judge_completion(self, run):
+    def judge_completion(self, run, stage):
         raise NotImplementedError
 
     def consolidate(self, scenario):

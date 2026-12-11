@@ -5808,3 +5808,23 @@ non_breaking_allowlist:
     layout_signature: ee926a6453add3297940395fb32563dba179ab3d6021240a57688606df43f5af
     justification: |-
       Non-breaking, merged: the vocabulary gate (DR-8) and the surface digest check run on the write-through layout and event writes; the series consolidation of origin/develop 747f379e is otherwise unchanged. No stored key, group or file layout changes.
+  - path: src/hhemt/config/analysis.py
+    layout_signature: e8eeeafba9f7db4bc941106e53ed2b75bc1e31338bfed33fb09fc341222028f5
+    justification: |-
+      Hecras-seam run (hhemt_12-09_1730_hecras-seam-three-pips): adds optional configuration fields and processing that default to unset or to today's behaviour (runoff_source defaults to swmm_hydrographs; rain_on_grid_outside_rate_mm_per_hr, solver_images and supplementary_inputs default to unset; launch stages carry the same single process today). Older analysis and system directories and configs load and run unchanged, so no on-disk state is renamed or reshaped. Classified non-breaking by the coordinator on the developer's instruction to land without serialization; the layout_signature stamps the file as committed.
+  - path: src/hhemt/config/reprex_taxonomy.py
+    layout_signature: 9218bebb56374e5f961609cf39b6b5e27e009d0aa3a489ccf7247fe6e13f0e1d
+    justification: |-
+      Hecras-seam run (hhemt_12-09_1730_hecras-seam-three-pips): adds optional configuration fields and processing that default to unset or to today's behaviour (runoff_source defaults to swmm_hydrographs; rain_on_grid_outside_rate_mm_per_hr, solver_images and supplementary_inputs default to unset; launch stages carry the same single process today). Older analysis and system directories and configs load and run unchanged, so no on-disk state is renamed or reshaped. Classified non-breaking by the coordinator on the developer's instruction to land without serialization; the layout_signature stamps the file as committed.
+  - path: src/hhemt/config/system.py
+    layout_signature: be228162c3688bfe29aad71ac7fe0292400d49e71ae4fc39b79ec4c013dffcdd
+    justification: |-
+      Hecras-seam run (hhemt_12-09_1730_hecras-seam-three-pips): adds optional configuration fields and processing that default to unset or to today's behaviour (runoff_source defaults to swmm_hydrographs; rain_on_grid_outside_rate_mm_per_hr, solver_images and supplementary_inputs default to unset; launch stages carry the same single process today). Older analysis and system directories and configs load and run unchanged, so no on-disk state is renamed or reshaped. Classified non-breaking by the coordinator on the developer's instruction to land without serialization; the layout_signature stamps the file as committed.
+  - path: src/hhemt/processing_analysis.py
+    layout_signature: 505f936e326ae8e33af0f722f23953e1b70c81a7687b516a541272ce5c4f50d7
+    justification: |-
+      Hecras-seam run (hhemt_12-09_1730_hecras-seam-three-pips): adds optional configuration fields and processing that default to unset or to today's behaviour (runoff_source defaults to swmm_hydrographs; rain_on_grid_outside_rate_mm_per_hr, solver_images and supplementary_inputs default to unset; launch stages carry the same single process today). Older analysis and system directories and configs load and run unchanged, so no on-disk state is renamed or reshaped. Classified non-breaking by the coordinator on the developer's instruction to land without serialization; the layout_signature stamps the file as committed.
+  - path: src/hhemt/scenario.py
+    layout_signature: 325ff31e6096d712cc14b631331fab96465a9d4d717ab35372b1354048d31200
+    justification: |-
+      Hecras-seam run (hhemt_12-09_1730_hecras-seam-three-pips): adds optional configuration fields and processing that default to unset or to today's behaviour (runoff_source defaults to swmm_hydrographs; rain_on_grid_outside_rate_mm_per_hr, solver_images and supplementary_inputs default to unset; launch stages carry the same single process today). Older analysis and system directories and configs load and run unchanged, so no on-disk state is renamed or reshaped. Classified non-breaking by the coordinator on the developer's instruction to land without serialization; the layout_signature stamps the file as committed.

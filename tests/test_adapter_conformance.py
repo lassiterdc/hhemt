@@ -10,7 +10,7 @@ compiled executable, so ASR-6 is exercised and not asserted. The suite has two h
   sections, launch forms). This half runs against whatever is registered: the three real
   adapters and the double.
 * **The double only** (``test_the_six_acts_*`` ..): the lifecycle contract. The six acts
-  run in order over a temporary directory and the launch description starts the session's
+  run in order over a temporary directory and the launch stages start the session's
   Python on a script under ``tests/``, which proves the seam presumes no compiled
   executable. The three real adapters drive the same acts through the solver-bearing
   tiers (the command check and the golden tier), which compile a solver.
@@ -79,11 +79,11 @@ def _double_case(tmp_path: Path) -> tuple[double_adapter.DoubleScenario, double_
     return scenario, double_adapter.DoubleRun(scenario=scenario)
 
 
-def _launch(description: base.LaunchDescription) -> subprocess.CompletedProcess[str]:
-    """Start the description's command the way the core does: one program, the act's env."""
+def _launch(stage: base.LaunchStage) -> subprocess.CompletedProcess[str]:
+    """Start the stage's command the way the core does: one program, the act's env."""
     return subprocess.run(
-        [description.executable, *description.arguments],
-        env={**os.environ, **description.environment},
+        [stage.executable, *stage.arguments],
+        env={**os.environ, **stage.environment},
         capture_output=True,
         text=True,
         timeout=180,
@@ -186,11 +186,11 @@ def test_a_serial_only_adapter_declares_no_gpu_guard_record(tmp_path):
     """DR-5: an adapter that declares only serial gets no guard, so its description says so."""
     adapter = registry.get(DOUBLE)
     _scenario, run = _double_case(tmp_path)
-    description = adapter.compose_launch(run, pickup_where_leftoff=False)
+    stages = adapter.compose_launch(run, pickup_where_leftoff=False)
     assert base.ParallelForm.SERIAL in registry.descriptor(DOUBLE).launch_capabilities.parallel_forms
     assert base.ParallelForm.GPU not in registry.descriptor(DOUBLE).launch_capabilities.parallel_forms
-    assert description.gpu_guard_record_key is None
-    assert description.sim_start_reporting_tstep == 0
+    assert all(stage.gpu_guard_record_key is None for stage in stages)
+    assert all(stage.sim_start_reporting_tstep == 0 for stage in stages)
 
 
 def test_the_double_declares_a_strict_subset_of_the_hydrology_sections():
@@ -212,19 +212,23 @@ def test_the_six_acts_drive_a_solver_free_run_end_to_end(tmp_path):
     adapter.build_inputs(scenario)
     assert scenario.inputs_file.exists()
 
-    description = adapter.compose_launch(run, pickup_where_leftoff=False)
-    assert isinstance(description, base.LaunchDescription)
-    assert description.executable == sys.executable
-    assert Path(description.arguments[0]) == double_adapter.LAUNCH_SCRIPT
-    assert Path(description.arguments[0]).parent == Path(double_adapter.__file__).parent
+    stages = base.validate_stage_chain(adapter.compose_launch(run, pickup_where_leftoff=False))
+    assert [stage.name for stage in stages] == ["prepare", "solve"]
+    assert [stage.image for stage in stages] == [None, double_adapter.SOLVE_IMAGE]
+    for stage in stages:
+        assert stage.executable == sys.executable
+        assert Path(stage.arguments[0]) == double_adapter.LAUNCH_SCRIPT
+        assert Path(stage.arguments[0]).parent == Path(double_adapter.__file__).parent
     # The act started nothing: the run's output directory does not exist until the suite
-    # starts the process the description names, which is the whole point of ADR-2's split.
+    # starts the processes the stages name, which is the whole point of ADR-2's split.
     assert not scenario.output_dir.exists()
+    assert [adapter.judge_completion(run, i) for i in range(len(stages))] == [base.CompletionVerdict.INCOMPLETE] * 2
 
-    completed = _launch(description)
-    assert completed.returncode == 0, completed.stderr
+    for stage in stages:
+        completed = _launch(stage)
+        assert completed.returncode == 0, completed.stderr
 
-    assert adapter.judge_completion(run) is base.CompletionVerdict.COMPLETE
+    assert [adapter.judge_completion(run, i) for i in range(len(stages))] == [base.CompletionVerdict.COMPLETE] * 2
 
     adapter.consolidate(scenario)
     group = double_adapter.CONSOLIDATED_GROUPS["peak_flood_depth"]
@@ -236,19 +240,50 @@ def test_the_six_acts_drive_a_solver_free_run_end_to_end(tmp_path):
 
 
 def test_judge_completion_reads_the_files_and_never_trusts_the_marker(tmp_path):
-    """The marker is present in the first two arms, and the verdict still tracks the outputs."""
+    """The marker is present in the first two arms, and each stage's verdict still tracks its outputs."""
     adapter = registry.get(DOUBLE)
     scenario, run = _double_case(tmp_path)
     adapter.build_inputs(scenario)
-    completed = _launch(adapter.compose_launch(run, pickup_where_leftoff=False))
-    assert completed.returncode == 0, completed.stderr
-    assert adapter.judge_completion(run) is base.CompletionVerdict.COMPLETE
+    for stage in adapter.compose_launch(run, pickup_where_leftoff=False):
+        completed = _launch(stage)
+        assert completed.returncode == 0, completed.stderr
+    assert adapter.judge_completion(run, 1) is base.CompletionVerdict.COMPLETE
 
     scenario.depth_file.unlink()
-    assert adapter.judge_completion(run) is base.CompletionVerdict.FAILED
+    assert adapter.judge_completion(run, 1) is base.CompletionVerdict.FAILED
 
     scenario.done_marker.unlink()
-    assert adapter.judge_completion(run) is base.CompletionVerdict.INCOMPLETE
+    assert adapter.judge_completion(run, 1) is base.CompletionVerdict.INCOMPLETE
+
+
+def test_judge_completion_judges_each_stage_by_its_own_files(tmp_path):
+    """Stage 0 reads its prepared marker; stage 1's verdict does not move with it, and neither reads an exit code."""
+    adapter = registry.get(DOUBLE)
+    scenario, run = _double_case(tmp_path)
+    adapter.build_inputs(scenario)
+    prepare, solve = adapter.compose_launch(run, pickup_where_leftoff=False)
+    assert _launch(prepare).returncode == 0
+    assert adapter.judge_completion(run, 0) is base.CompletionVerdict.COMPLETE
+    assert adapter.judge_completion(run, 1) is base.CompletionVerdict.INCOMPLETE
+
+    scenario.prepared_marker.write_text("")
+    assert adapter.judge_completion(run, 0) is base.CompletionVerdict.FAILED
+
+    scenario.prepared_marker.unlink()
+    assert adapter.judge_completion(run, 0) is base.CompletionVerdict.INCOMPLETE
+    assert _launch(solve).returncode == 0
+    assert adapter.judge_completion(run, 1) is base.CompletionVerdict.COMPLETE
+    assert adapter.judge_completion(run, 0) is base.CompletionVerdict.INCOMPLETE
+
+
+def test_the_double_declares_every_new_descriptor_path():
+    """DR-12: a keyed and an unkeyed supplementary element kind, and a runoff_sources mapping accepting rain_on_grid."""
+    declared = registry.descriptor(DOUBLE)
+    (supplementary,) = declared.supplementary_inputs
+    kinds = {kind.name: kind for kind in supplementary.element_kinds}
+    assert kinds["node"].swmm_section == "JUNCTIONS"
+    assert kinds["boundary"].swmm_section is None
+    assert "rain_on_grid" in declared.runoff_sources
 
 
 def test_an_adapter_answers_every_read_the_core_makes_of_it():

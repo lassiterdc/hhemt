@@ -217,16 +217,18 @@ def _reads(product: str, descriptor) -> bool:
 
 def role_digests(cfg_system, cfg_analysis, descriptor) -> tuple:
     """The actual role texts, with a conservative processed-DEM key (DR-13 conjunct 2)."""
-    from hhemt.runoff import runoff_source_name
+    from hhemt.runoff import selected_runoff_source
     from hhemt.swmm_utils import role_text_with_effective_threads, swmm_role_text
 
     roles = set(descriptor.translated_swmm_sections)
     if descriptor.accepts_input(ScenarioInput.SURFACE_PRODUCTS):
-        # The adapter's runoff source names the SWMM role its runoff inputs read. The loose model (flooding) is the full
-        # role with ponding off and is not gated by the hydrology switch; the hydrology source reads the hydrology role.
-        if runoff_source_name(descriptor.key) == "flooding":
+        # The adapter's runoff source, under the analysis's runoff_source, names the SWMM role its runoff inputs read.
+        # The loose model (flooding) is the full role with ponding off and is not gated by the hydrology switch; the
+        # hydrology source reads the hydrology role; rain_on_grid reads no SWMM role.
+        source = descriptor.runoff_sources.get(selected_runoff_source(cfg_analysis))
+        if source == "flooding":
             roles.add("full")
-        elif cfg_system.toggle_use_swmm_for_hydrology:
+        elif source == "hydrology" and cfg_system.toggle_use_swmm_for_hydrology:
             roles.add("hydrology")
     result = []
     for role in sorted(roles):

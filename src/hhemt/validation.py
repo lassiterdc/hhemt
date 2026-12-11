@@ -25,10 +25,11 @@ from pathlib import Path
 from typing import Any
 
 from hhemt.adapters import registry
-from hhemt.adapters.license import license_refusals, provision_routes
+from hhemt.adapters.license import configured_stages, license_refusals, provision_routes
 from hhemt.config.analysis import adapter_listed, analysis_config, enabled_keys
 from hhemt.config.system import system_config
 from hhemt.exceptions import ConfigurationError
+from hhemt.sif.identity import verify_solver_image
 from hhemt.swmm_runnable import SECTION_ROLE_TABLE, SWMM_ROLES
 
 
@@ -3190,6 +3191,87 @@ def _validate_declared_role_sections(cfg_analysis: analysis_config, result: Vali
         )
 
 
+def _validate_runoff_source(cfg_system: Any, cfg_analysis: analysis_config, result: ValidationResult) -> None:
+    """DR-9: refuse a ``rain_on_grid`` analysis the adapters or the system config cannot serve, naming each.
+
+    Refused: an enabled adapter whose descriptor's ``runoff_sources`` lacks ``rain_on_grid``; a coupled adapter
+    whose SWMM role carries the ``SUBCATCHMENTS`` section (the SWMM subcatchments would load runoff of their own
+    on top of the rainfall the solver is handed); an unset ``subcatchment_raingage_mapping``; an unset
+    ``rain_on_grid_outside_rate_mm_per_hr``; a TRITON-family adapter whose ``TRITONSWMM_branch_key`` is not a full SHA
+    in ``CONFIRMED_RAIN_ON_GRID_COMMITS``. The ``swmm_hydrographs`` selection needs none of these.
+    """
+    from hhemt.adapters import _triton_family
+    from hhemt.runoff import selected_runoff_source
+
+    if selected_runoff_source(cfg_analysis) != "rain_on_grid":
+        return
+    triton_family_keys: list[str] = []
+    for key, descriptor in _licensed_adapter_descriptors(cfg_analysis):
+        if "rain_on_grid" in descriptor.runoff_sources and _triton_family.declares(key):
+            triton_family_keys.append(key)
+        if "rain_on_grid" not in descriptor.runoff_sources:
+            result.add_error(
+                field="analysis.runoff_source",
+                message=f"runoff_source is rain_on_grid but adapter {key!r} declares no rain_on_grid runoff source",
+                current_value="rain_on_grid",
+                fix_hint=f"set runoff_source to swmm_hydrographs, or remove {key!r} from adapter_keys",
+            )
+        elif descriptor.is_coupled:
+            loading_roles = sorted(
+                role for role, sections in descriptor.translated_swmm_sections.items() if "SUBCATCHMENTS" in sections
+            )
+            if loading_roles:
+                result.add_error(
+                    field="analysis.runoff_source",
+                    message=(
+                        f"runoff_source is rain_on_grid but the coupled adapter {key!r} reads the SWMM role(s) "
+                        f"{loading_roles}, which carry subcatchment loading"
+                    ),
+                    current_value="rain_on_grid",
+                    fix_hint=f"declare a role of {key!r} that drops the SUBCATCHMENTS section, or remove {key!r}",
+                )
+    branch_key = getattr(cfg_system, "TRITONSWMM_branch_key", None)
+    if triton_family_keys and branch_key not in _triton_family.CONFIRMED_RAIN_ON_GRID_COMMITS:
+        result.add_error(
+            field="system.TRITONSWMM_branch_key",
+            message=(
+                f"runoff_source is rain_on_grid for {triton_family_keys}, which needs a TRITON commit confirmed to "
+                f"read runoff_map; {branch_key!r} is not a full SHA in CONFIRMED_RAIN_ON_GRID_COMMITS"
+            ),
+            current_value=branch_key,
+            fix_hint=(
+                "set TRITONSWMM_branch_key to a full commit SHA the Rivanna confirmation test passed at, "
+                "or set runoff_source to swmm_hydrographs"
+            ),
+        )
+    if getattr(cfg_system, "subcatchment_raingage_mapping", None) is None:
+        result.add_error(
+            field="system.subcatchment_raingage_mapping",
+            message="Required when analysis runoff_source=rain_on_grid",
+            current_value=None,
+            fix_hint="Set subcatchment_raingage_mapping path, or set runoff_source to swmm_hydrographs",
+        )
+    if getattr(cfg_system, "rain_on_grid_outside_rate_mm_per_hr", None) is None:
+        result.add_error(
+            field="system.rain_on_grid_outside_rate_mm_per_hr",
+            message="Required when analysis runoff_source=rain_on_grid; it has no default",
+            current_value=None,
+            fix_hint="Set the rain rate in mm per hour for cells outside every subcatchment (0 for none)",
+        )
+
+
+def _validate_supplementary_inputs(cfg_system: Any, cfg_analysis: analysis_config, result: ValidationResult) -> None:
+    """DR-11: refuse, for each enabled adapter's declared supplementary input, every gap in the supplied CSVs.
+
+    Refused, naming each: a missing ``supplementary_inputs`` entry or file, a missing column, a keyed element with
+    no row, a row naming no element of its SWMM section, and any blank cell.
+    """
+    from hhemt.supplementary_inputs import supplementary_input_findings
+
+    for finding in supplementary_input_findings(_licensed_adapter_descriptors(cfg_analysis), cfg_system):
+        result.add_error(field=finding.field, message=finding.message, fix_hint=finding.fix_hint)
+
+
 def _licensed_adapter_descriptors(cfg_analysis: analysis_config):
     """Skip keys already refused by model selection or license validation.
 
@@ -3609,9 +3691,14 @@ def _validate_adapter_licenses(
     result: ValidationResult,
     cfg_hpc_system: Any | None = None,
 ) -> None:
-    """Accumulate DR-12's declaration, provision-route and terms-acceptance refusals."""
-    routes = provision_routes(cfg_hpc_system)
+    """Accumulate DR-12's declaration, provision-route and terms-acceptance refusals, per adapter and stage.
+
+    Each enabled adapter's routes are those of its own stages (DR-3). A stage that runs in an image needs the
+    cluster's container settings whatever ``execution_environment`` says (DR-5), and each configured image or engine
+    is re-hashed against its SHA-256 (DR-4), a mismatch naming the adapter and the stage.
+    """
     accepted = getattr(cfg_system, "solver_license_acceptance", {})
+    container = getattr(cfg_hpc_system, "container", None)
     for key in enabled_keys(cfg_analysis):
         if not registry.is_registered(key):
             continue  # The model-selection check reports unknown keys.
@@ -3620,8 +3707,29 @@ def _validate_adapter_licenses(
         except registry.AdapterLicenseError as exc:
             result.add_error(field=f"analysis.adapter_keys[{key}].license", message=str(exc))
             continue
+        stages = configured_stages(key, cfg_system)
+        routes = {provision_routes(key, stage, cfg_system, cfg_hpc_system) for stage in stages}
         for refusal in license_refusals(descriptor, routes=routes, accepted=accepted):
             result.add_error(field=f"analysis.adapter_keys[{key}].license", message=refusal)
+        entries = (getattr(cfg_system, "solver_images", None) or {}).get(key) or {}
+        for stage in stages:
+            field = f"analysis.adapter_keys[{key}].solver_images[{stage.name}]"
+            if stage.image is not None and container is None:
+                result.add_error(
+                    field=field,
+                    message=(
+                        f"adapter {key!r}, stage {stage.name!r} runs in a container image, so "
+                        "hpc_system_config.container must be set"
+                    ),
+                )
+                continue
+            if stage.name in entries:
+                try:
+                    verify_solver_image(
+                        key, stage.name, entries[stage.name], None if container is None else container.sif_root
+                    )
+                except ConfigurationError as exc:
+                    result.add_error(field=field, message=str(exc))
 
 
 def preflight_validate(
@@ -3696,6 +3804,11 @@ def preflight_validate(
     # DR-8: every enabled adapter must declare every SWMM section of every role it reads. An
     # under-declaring adapter would otherwise pass preflight and lose a section at derive time.
     _validate_declared_role_sections(cfg_analysis, result)
+    # DR-9: the runoff source the analysis selects must be one every enabled adapter declares, and rain_on_grid
+    # needs the gauge mapping and the outside-zone rate.
+    _validate_runoff_source(cfg_system, cfg_analysis, result)
+    # DR-11: every value an enabled adapter reads that the SWMM description lacks must be supplied, complete.
+    _validate_supplementary_inputs(cfg_system, cfg_analysis, result)
 
     # Per-(member_id, resource-column) partition-cap scan (reproducibility C8, ADR-10).
     # No-op unless cfg_hpc_system is supplied AND the sensitivity CSV is readable, so

@@ -3,7 +3,7 @@
 ADR-2 puts every solver-specific act behind one in-process adapter: ``declare``,
 ``provision``, ``build_inputs``, ``compose_launch``, ``judge_completion`` and
 ``consolidate``. ``base`` holds the interface and the two records it exchanges (the
-descriptor a declare act returns and the launch description a compose-launch act
+descriptor a declare act returns and the launch stages a compose-launch act
 returns); ``registry`` maps an adapter key to its adapter module and spells every
 persisted name that carries a key.
 
@@ -15,7 +15,8 @@ Public surface:
 
     base.SolverAdapter          - the six-act interface
     base.Descriptor             - what a declare act returns (ADR-2, ADR-4)
-    base.LaunchDescription      - what a compose-launch act returns (ADR-2)
+    base.LaunchStage            - one process of the chain a compose-launch act returns (ADR-2, DR-1)
+    base.SupplementaryInput     - a named set of per-element values an adapter declares (DR-11)
     base.LaunchCapabilities     - the descriptor's launch-capability field
     base.ParallelForm           - serial, openmp, mpi, gpu
     base.ScenarioInput          - the scenario inputs an adapter may accept
@@ -33,13 +34,17 @@ from __future__ import annotations
 
 from hhemt.adapters.base import (
     ADAPTER_ACTS,
+    RUNOFF_SOURCE_SELECTIONS,
     CompletionVerdict,
     Descriptor,
     LaunchCapabilities,
-    LaunchDescription,
+    LaunchStage,
     ParallelForm,
     ScenarioInput,
     SolverAdapter,
+    SupplementaryElementKind,
+    SupplementaryInput,
+    validate_stage_chain,
 )
 from hhemt.adapters.registry import (
     ADAPTER_KEY_PATTERN,
@@ -65,18 +70,21 @@ __all__ = [
     "ADAPTER_ACTS",
     "ADAPTER_KEY_PATTERN",
     "ADAPTER_MODULES",
-    "PINNED_TREE_FAMILIES",
     "PERSISTED_NAME_PATTERNS",
+    "PINNED_TREE_FAMILIES",
+    "RUNOFF_SOURCE_SELECTIONS",
     "TEST_ADAPTER_MODULES_ENV",
     "AdapterKeyError",
     "AdapterRegistrationError",
     "CompletionVerdict",
     "Descriptor",
     "LaunchCapabilities",
-    "LaunchDescription",
+    "LaunchStage",
     "ParallelForm",
     "ScenarioInput",
     "SolverAdapter",
+    "SupplementaryElementKind",
+    "SupplementaryInput",
     "descriptor",
     "family_for",
     "get",
@@ -87,4 +95,5 @@ __all__ = [
     "register",
     "resolve_tree_family",
     "validate_key",
+    "validate_stage_chain",
 ]

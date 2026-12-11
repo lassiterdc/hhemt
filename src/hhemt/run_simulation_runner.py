@@ -728,7 +728,7 @@ def main():
             # All branching lives in _record_queue_time so it is unit-testable; the outcome
             # token is logged rather than discarded so an operator can tell a
             # not-applicable run from a probe failure without reading the ledger.
-            from hhemt.run_simulation import model_logfile_for
+            from hhemt.run_simulation import model_logfile_for, run_launch_stages
 
             _q_outcome = _record_queue_time(
                 model_logfile=model_logfile_for(analysis, event_iloc, model_type),
@@ -897,81 +897,35 @@ def main():
                             "order and every later boundary shifts by one entry. Inspect the sim log."
                         )
 
-        # Use prepare_simulation_command to get the actual executable command
-        # (NOT the recursive runner command)
-        simprep_result = run.prepare_simulation_command(
-            pickup_where_leftoff=args.pickup_where_leftoff,
-            verbose=True,
-            model_type=model_type,
-            execution_locus=args.execution_locus,
-            debug=args.debug,
-        )
-
-        # Check if simulation already completed
-        if simprep_result is None:
-            logger.info(f"[{event_iloc}] {model_type} simulation already completed, skipping execution")
-            logger.info(f"{model_type} simulation completed successfully")
-            _emit_runner_flag(args)
-            return 0
-
-        # Unpack simulation command and metadata
-        cmd, env, model_logfile, sim_start_reporting_tstep = simprep_result
-        if model_logfile is None:
-            logger.error(f"[{event_iloc}] Missing logfile path for model_type={model_type}")
-            _bump_terminal_failures(scenario, model_type)
-            _write_failed_marker(_marker_ctx)
-            return 1
-
-        # Launch the executable (not the runner!)
-        logger.info(f"[{event_iloc}] Running {model_type} simulation...")
-        logger.info(f"[{event_iloc}] Command: {' '.join(cmd)}")
-        logger.info(f"[{event_iloc}] Log file: {model_logfile}")
-
         # Multi-resume deterministic interruption harness (synthetic resume arm
         # ONLY). Armed iff the analysis config opts in via
         # resume_interruption_schedule (a non-empty tuple of absolute cumulative
-        # checkpoint indices) AND this attempt's persisted n_resumes count is still
+        # checkpoint indices) AND the persisted n_resumes count is still
         # < len(schedule), so K entries yield exactly K resumes across K+1 attempts
         # and the final attempt runs to completion. Production / clean-arm /
         # non-synthetic configs never set the field (default None), so this path is
         # byte-identical to a plain proc.wait() there (no Snakemake-emitter or
         # CLI-flag change). NOTE: the retries: cap (hpc_restart_times_simulate) MUST
-        # be >= len(schedule) + 1.
+        # be >= len(schedule) + 1. Applied per launch stage: each stage's wait is armed
+        # by the same rule, with n_resumes read at that stage's own launch.
         _schedule = getattr(analysis.cfg_analysis, "resume_interruption_schedule", None)
-        # n_resumes is CUMULATIVE and never reset (run_simulation.py's increment is its
-        # only writer), so it indexes the schedule directly: after k resumes the next
-        # interruption is schedule[k]. Re-read the model log AFTER
-        # prepare_simulation_command so the count reflects this attempt's baseline.
-        _n_done = scenario.get_log(model_type).n_resumes.get() or 0
-        _arm_deterministic_kill = _schedule is not None and _descriptor.writes_checkpoints and _n_done < len(_schedule)
-
-        start_time = time.time()
-        model_logfile.parent.mkdir(parents=True, exist_ok=True)
-        _watchdog_fired = False
         _gb_dir = record_dir_for(scenario.scen_paths.sim_folder, model_type)
-        reset_record_dir(_gb_dir)  # stale per-task records from a prior attempt must not fold in
-        with open(model_logfile, "w") as lf:
-            proc = subprocess.Popen(
-                cmd,
-                env={**os.environ, **env},
-                stdout=lf,
-                stderr=subprocess.STDOUT,
-                # start_new_session: give the `bash -lc "... srun ... triton.exe"`
-                # wrapper its OWN process group so the Option-D deterministic-kill
-                # watcher can signal the WHOLE group (bash + the srun client) via
-                # os.killpg. A plain proc.kill() SIGKILLs only bash; the srun client
-                # dies too fast to tell slurmstepd to tear the step down, so the
-                # triton.exe STEP task ORPHANS and runs to t=end (empirically
-                # confirmed on Rivanna, proctrack/cgroup, job 17018902). Signalling
-                # the group with SIGTERM instead lets srun's handler force-terminate
-                # the step (see wait_with_deterministic_checkpoint_kill). Harmless on
-                # the non-armed production path: batch jobs have no controlling
-                # terminal, and SLURM walltime cleanup is cgroup-based (not
-                # process-group-based), so detaching the session does not leak the
-                # sim on a real walltime kill. Mirrors the start_new_session=True
-                # already used at the workflow.py Popen sites.
-                start_new_session=True,
-            )
+        # n_done is the CUMULATIVE resume count read AFTER the first stage's command was prepared, so it
+        # reflects this attempt's baseline (n_resumes is never reset; run_simulation's increment is its only
+        # writer), and start_time is taken at that stage's launch.
+        _chain_state: dict = {"n_done": None, "start_time": time.time()}
+
+        def _before_launch(stage_index: int, stage_cmd: list[str], stage_logfile) -> None:
+            # Launch the executable (not the runner!)
+            logger.info(f"[{event_iloc}] Running {model_type} simulation (launch stage {stage_index})...")
+            logger.info(f"[{event_iloc}] Command: {' '.join(stage_cmd)}")
+            logger.info(f"[{event_iloc}] Log file: {stage_logfile}")
+            if _chain_state["n_done"] is None:
+                _chain_state["start_time"] = time.time()
+                reset_record_dir(_gb_dir)  # stale per-task records from a prior attempt must not fold in
+                _chain_state["n_done"] = scenario.get_log(model_type).n_resumes.get() or 0
+
+        def _wait_for_stage(proc, stage_logfile, stage_index: int) -> tuple[int, bool]:
             # B-iii CONSUME. Clear the force marker NOW -- after Popen returned (the solver is
             # launched) and BEFORE the wait. Not before prepare_simulation_command (the gate
             # would then short-circuit and no solver would run) and NOT at the terminal
@@ -989,22 +943,69 @@ def main():
             _ml_consume = scenario.get_log(model_type)
             if _ml_consume.force_rerun_pending.get():
                 _ml_consume.force_rerun_pending.set(False)
-            if _arm_deterministic_kill:
+            _n_now = scenario.get_log(model_type).n_resumes.get() or 0
+            if _schedule is not None and _descriptor.writes_checkpoints and _n_now < len(_schedule):
                 logger.info(
                     f"[{event_iloc}] Multi-resume interruption kill ARMED: "
-                    f"SIGKILL at checkpoint index {_schedule[_n_done]} "
-                    f"(resume {_n_done + 1} of {len(_schedule)})."
+                    f"SIGKILL at checkpoint index {_schedule[_n_now]} "
+                    f"(resume {_n_now + 1} of {len(_schedule)})."
                 )
-                _rc = run.wait_with_deterministic_checkpoint_kill(
-                    proc, model_type=model_type, n_checkpoints=_schedule[_n_done]
+                return (
+                    run.wait_with_deterministic_checkpoint_kill(
+                        proc, model_type=model_type, n_checkpoints=_schedule[_n_now]
+                    ),
+                    False,
                 )
-            else:
-                # L3 GPU-binding watchdog (hhemt.gpu_bind_guard): a plain wait outside the
-                # first window; inside it, a SLURM "Not enough gres to bind" line in the model
-                # log SIGTERMs the group (same path as the deterministic kill) and fails the
-                # attempt. Inert on CPU rows (the signature cannot appear) and a no-op when the
-                # L1 wrapper already refused the launch. Return code checked via status below.
-                _rc, _watchdog_fired = wait_with_bind_watchdog(proc, model_logfile, window_s=120.0)
+            # L3 GPU-binding watchdog (hhemt.gpu_bind_guard): a plain wait outside the
+            # first window; inside it, a SLURM "Not enough gres to bind" line in the model
+            # log SIGTERMs the group (same path as the deterministic kill) and fails the
+            # attempt. Inert on CPU rows (the signature cannot appear) and a no-op when the
+            # L1 wrapper already refused the launch. Return code checked via status below.
+            return wait_with_bind_watchdog(proc, stage_logfile, window_s=120.0)
+
+        def _spawn_stage(stage_cmd: list[str], stage_env: dict[str, str], stage_lf):
+            # start_new_session: give the `bash -lc "... srun ... triton.exe"` wrapper its OWN process group so
+            # the deterministic-kill watcher can signal the WHOLE group (bash + the srun client) via os.killpg;
+            # a plain proc.kill() would orphan the solver step (see wait_with_deterministic_checkpoint_kill).
+            return subprocess.Popen(
+                stage_cmd,
+                env={**os.environ, **stage_env},
+                stdout=stage_lf,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
+            )
+
+        # The core's one stage loop assembles (prepare_simulation_command, NOT the recursive runner
+        # command), starts, waits for and judges each launch stage, from the first one not yet
+        # COMPLETE, and stops the chain at a failed stage (DR-2).
+        _chain = run_launch_stages(
+            run,
+            model_type,
+            wait=_wait_for_stage,
+            pickup_where_leftoff=args.pickup_where_leftoff,
+            verbose=True,
+            execution_locus=args.execution_locus,
+            debug=args.debug,
+            before_launch=_before_launch,
+            spawn=_spawn_stage,
+        )
+
+        # Check if simulation already completed
+        if _chain is None:
+            logger.info(f"[{event_iloc}] {model_type} simulation already completed, skipping execution")
+            logger.info(f"{model_type} simulation completed successfully")
+            _emit_runner_flag(args)
+            return 0
+
+        # The last stage started carries the attempt's outcome: the failed stage when the chain stopped
+        # early, the final stage otherwise. A one-stage chain is that stage.
+        _last_stage = _chain.last
+        cmd, env, model_logfile = _last_stage.cmd, _last_stage.env, _last_stage.logfile
+        sim_start_reporting_tstep = _last_stage.sim_start_reporting_tstep
+        _rc = _last_stage.returncode
+        _watchdog_fired = any(s.watchdog_fired for s in _chain.stages)
+        _n_done = _chain_state["n_done"]
+        start_time = _chain_state["start_time"]
 
         # Update simulation log with results
         end_time = time.time()

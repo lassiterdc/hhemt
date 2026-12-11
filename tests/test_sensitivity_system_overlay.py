@@ -102,6 +102,12 @@ def _alternate(tmp_path: Path, name: str, current):
         return {7: 0.07}
     if name == "solver_license_acceptance":
         return {"triton": "alt-terms-version"}
+    if name == "solver_images":
+        return {"triton": {"solve": {"sha256": "ab" * 32}}}
+    if name == "supplementary_inputs":
+        alt = tmp_path / f"alt_{name}.csv"
+        alt.write_text("name,value\n", encoding="utf-8")
+        return {"triton": {"alt_input": {"alt_kind": str(alt)}}}
     if isinstance(current, float) or "float" in text:
         return (current if current is not None else 0.0) + 1.5
     if "Path" in text:

@@ -20,9 +20,10 @@ import os
 import re
 import subprocess
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal
+from typing import IO, TYPE_CHECKING, Literal
 
 import numpy as np
 
@@ -117,7 +118,7 @@ def container_executable(
     in_sif_default: str,
     output_dir: Path | None,
 ) -> str:
-    """The executable a launch description names, closed over the container when one is used.
+    """The executable a launch stage names, closed over the container when one is used.
 
     The container host environment is the core's (DR-5), and so is this closure: it reads the
     run's execution environment, resolves the per-architecture SIF and spells the
@@ -165,6 +166,32 @@ def container_executable(
         proj_dir = "/".join(exe_in_sif.split("/")[:-2])  # two-up from in-SIF exe = TRITON project_dir
         out_bind = f"-B {output_dir}:{proj_dir}/{output_dir.name} "
     return f"apptainer exec {gpu}{extra}{out_bind}{sif} {exe_in_sif}"
+
+
+def image_stage_executable(run, stage: base.LaunchStage, model_type: str) -> str:
+    """The command prefix of an image-bearing launch stage: ``apptainer exec`` over the stage's own image (DR-5).
+
+    ``stage.image`` is the image's SHA-256, resolved to a file under ``container.sif_root`` by digest, so no path
+    is configured. The core wraps such a stage whatever ``execution_environment`` says, and
+    ``stage.executable`` is the executable's path INSIDE that image: the cluster SIF's ``exe_in_sif`` closure of
+    :func:`container_executable` never applies to it. A cluster without a ``container`` block cannot run it, and
+    preflight refuses that configuration before a launch.
+    """
+    from hhemt.sif.identity import resolve_solver_image
+
+    cspec = resolve_container_spec(run._analysis.cfg_hpc_system)
+    if cspec is None:
+        raise ConfigurationError(
+            field="container",
+            message=(
+                f"adapter {model_type!r}, launch stage {stage.name!r} runs in image {stage.image} but "
+                "hpc_system_config.container is unset"
+            ),
+        )
+    sif = resolve_solver_image(cspec.sif_root, model_type, stage.name, str(stage.image))
+    gpu = f"{cspec.gpu_flag} " if (run._analysis.cfg_analysis.run_mode == "gpu" and cspec.gpu_flag) else ""
+    extra = (" ".join(cspec.extra_exec_args) + " ") if cspec.extra_exec_args else ""
+    return f"apptainer exec {gpu}{extra}{sif} {stage.executable}"
 
 
 def record_hotstart_resume(run, model_type: str, cfg: Path, sim_start_reporting_tstep: int, *, verbose: bool) -> None:
@@ -965,11 +992,15 @@ class TRITONSWMM_run:
 
         The per-solver evidence rule lives in the adapter's judge-completion act (DR-5): its model
         log's POSITIVE ``simulation_completed`` field first, then that solver's raw log-marker rule,
-        each gated by the solver's own terminal artifact. This method is the scenario-level read
-        surface every caller keeps using (``analysis``, ``process_simulation``, the runners), and it
-        compares no key.
+        each gated by the solver's own terminal artifact. A chain of launch stages completed only when
+        EVERY stage reads COMPLETE (DR-2). This method is the scenario-level read surface every caller
+        keeps using (``analysis``, ``process_simulation``, the runners), and it compares no key.
         """
-        return registry.get(model_type).judge_completion(self) is base.CompletionVerdict.COMPLETE
+        adapter = registry.get(model_type)
+        return all(
+            adapter.judge_completion(self, stage) is base.CompletionVerdict.COMPLETE
+            for stage in range(launch_stage_count(adapter, self))
+        )
 
     def _classify_model_log_failure(self, model_type: str) -> str:
         """Classify the failure mode of an incomplete simulation from its model log.
@@ -1279,10 +1310,12 @@ class TRITONSWMM_run:
         *,
         execution_locus: str | None = None,
         debug: bool = False,
+        stage: int | None = None,
     ):
         """Prepare the simulation command for one adapter key.
 
-        DR-5's split: the adapter's compose-launch act returns a ``LaunchDescription`` -- the
+        DR-5's split: the adapter's compose-launch act returns a ``LaunchStage`` tuple; this method assembles
+        its first stage -- the
         executable (closed over the container when one is used), its arguments, its own
         environment, the reporting step it starts at and its GPU-guard record key. This method
         is the core assembly: the srun predicate, the OpenMP/MPI/GPU environment, the allocation
@@ -1305,6 +1338,11 @@ class TRITONSWMM_run:
         debug : bool
             The run's ``--debug`` flag. It reaches the adapter's compose-launch act, which owns
             the only cfg line it changes (the coupled clean-start snapshot retention line).
+        stage : int or None
+            The position of the launch stage to assemble. ``None`` takes the first stage the adapter does
+            not judge COMPLETE (stage 0 under a pending forced rerun), which is where a resumed chain
+            starts; :func:`run_launch_stages` passes each later position explicitly. The chosen position
+            and the chain's stage names are left on ``launch_stage_index`` and ``launch_stage_names``.
 
         Returns
         -------
@@ -1386,18 +1424,32 @@ class TRITONSWMM_run:
                 print(f"{model_type} simulation already completed", flush=True)
             return None
 
-        description = adapter.compose_launch(
+        chain = adapter.compose_launch(
             self,
             pickup_where_leftoff=pickup_where_leftoff,
             debug=debug,
             verbose=verbose,
             executable=executable,
         )
-        exe = description.executable
-        launch_args = " ".join(description.arguments)
-        sim_start_reporting_tstep = description.sim_start_reporting_tstep
+        if stage is None:
+            # A one-stage chain needs no completion read: the gate above already established it is not
+            # complete (or is forced), so stage 0 is the stage to run.
+            stage = 0 if _force_pending or len(chain) == 1 else _first_incomplete_stage(adapter, self, len(chain))
+        launch_stage = chain[stage]
+        self.launch_stage_index = stage
+        self.launch_stage_names = tuple(s.name for s in chain)
+        exe = launch_stage.executable
+        launch_args = " ".join(launch_stage.arguments)
+        sim_start_reporting_tstep = launch_stage.sim_start_reporting_tstep
 
         cspec = resolve_container_spec(self._analysis.cfg_hpc_system)
+        # DR-5: a stage that names an image runs in it whatever execution_environment says, so the container
+        # host environment below applies to it exactly as it applies to a container-mode run.
+        if launch_stage.image is not None:
+            exe = image_stage_executable(self, launch_stage, model_type)
+        container_wrapped = (
+            launch_stage.image is not None or self._analysis.cfg_analysis.execution_environment == "container"
+        )
 
         og_env = os.environ.copy()
         env = dict()
@@ -1489,7 +1541,7 @@ class TRITONSWMM_run:
         # generic OpenMP/MPI/GPU environment above. Merged at the same point in the export order
         # the base wrote it, so native command bytes are unchanged. An adapter that declares no
         # environment of its own (the standalone SWMM model) contributes nothing.
-        env.update(description.environment)
+        env.update(launch_stage.environment)
 
         # ----------------------------
         # Build command
@@ -1509,11 +1561,7 @@ class TRITONSWMM_run:
         # /opt/apptainer/current/bin PATH entry is a dead stub). Prepend the apptainer
         # module ahead of the build/runtime modules. Container-mode ONLY -- native rows
         # never load it (native byte-identical).
-        if (
-            self._analysis.cfg_analysis.execution_environment == "container"
-            and cspec is not None
-            and cspec.apptainer_module
-        ):
+        if container_wrapped and cspec is not None and cspec.apptainer_module:
             module_load_cmd = f"module load {cspec.apptainer_module}; {module_load_cmd}"
 
         # ----------------------------
@@ -1526,7 +1574,7 @@ class TRITONSWMM_run:
         # it still needs analysis_dir bound to read and write under it. "" in native mode, so
         # every native command stays byte-identical.
         container_host_env_str = ""
-        if self._analysis.cfg_analysis.execution_environment == "container" and cspec is not None:
+        if container_wrapped and cspec is not None:
             adir = self._analysis.analysis_paths.analysis_dir
             binds = [
                 *cspec.binds,
@@ -1827,11 +1875,13 @@ class TRITONSWMM_run:
                     # string, filesystem AND env (no script write, no HHEMT_GB_* export).
                     # The record key is the DESCRIPTION's (DR-5): the adapter owns the name its
                     # records are keyed by, and an adapter with no GPU form declares none.
-                    if description.gpu_guard_record_key is not None and multi_sim_run_method == "batch_job":
+                    if launch_stage.gpu_guard_record_key is not None and multi_sim_run_method == "batch_job":
                         from hhemt.gpu_bind_guard import record_dir_for, write_guard_script
 
-                        _gb_dir = record_dir_for(self._scenario.scen_paths.sim_folder, description.gpu_guard_record_key)
-                        _gb_script = write_guard_script(_gb_dir.parent / f"{description.gpu_guard_record_key}.sh")
+                        _gb_dir = record_dir_for(
+                            self._scenario.scen_paths.sim_folder, launch_stage.gpu_guard_record_key
+                        )
+                        _gb_script = write_guard_script(_gb_dir.parent / f"{launch_stage.gpu_guard_record_key}.sh")
                         env["HHEMT_GB_EXPECTED_PER_NODE"] = str(math.ceil(n_gpus / max(1, n_nodes_per_sim)))
                         env["HHEMT_GB_NTASKS"] = str(n_gpus)
                         env["HHEMT_GB_RECORD_DIR"] = str(_gb_dir)
@@ -1904,7 +1954,7 @@ class TRITONSWMM_run:
             '[ -e "$__MPI_LIB/libmpi.so.40" ] || '
             '__MPI_LIB="$(dirname "$(dirname "$(command -v mpicc 2>/dev/null)")" 2>/dev/null)/lib"; '
         )
-        _container_mode = self._analysis.cfg_analysis.execution_environment == "container"
+        _container_mode = container_wrapped
         if _container_mode:
             post_module_ld = ""
         elif module_load_cmd:
@@ -1960,14 +2010,16 @@ class TRITONSWMM_run:
         model_type: str = "tritonswmm",
     ):
         """
-        Create a launcher function that runs simulation in a subprocess (non-blocking).
+        Create a launcher function that runs the simulation's launch-stage chain (non-blocking).
 
-        This isolates the simulation to a separate process, avoiding potential
-        state conflicts when running multiple simulations concurrently.
+        The chain runs on a worker thread through :func:`run_launch_stages` -- the same stage loop the
+        Snakemake runner uses (DR-2) -- while each stage's solver is its own process. The launcher
+        returns a handle exposing the ``poll``/``wait`` surface the concurrent executors use.
 
         The launcher function:
-        1. Opens ``sim_run_{event_iloc}.log`` beside the scenario log for the subprocess output
-        2. Starts ``python -m hhemt.run_simulation_runner`` for this scenario and model
+        1. Opens ``sim_run_{event_iloc}.log`` beside the scenario log; a failed chain writes the failing
+           stage's model log into it
+        2. Starts ``run_launch_stages`` for this scenario and model on a worker thread
         3. Returns without waiting for completion
         4. Leaves waiting to the caller, through ``finalize_sim``
 
@@ -1991,57 +2043,76 @@ class TRITONSWMM_run:
             - finalize_sim: callable taking those four values; it waits for the
               subprocess, closes the log handle and, when verbose, prints the outcome
         """
-        import os
+        import threading
+        import traceback
 
         event_iloc = self._scenario.event_iloc
         sim_logfile = self._scenario.log.logfile.parent / f"sim_run_{event_iloc}.log"
 
-        # Build command - always use direct Python execution (no srun)
-        cmd = [
-            f"{self._analysis._python_executable}",
-            "-m",
-            "hhemt.run_simulation_runner",
-            "--event-iloc",
-            str(event_iloc),
-            "--analysis-config",
-            str(self._analysis.analysis_config_yaml),
-            "--system-config",
-            str(self._scenario._system.system_config_yaml),
-            "--model-type",
-            model_type,
-        ]
+        class _StageChainHandle:
+            """The ``Popen`` surface the executors use (``poll``, ``wait``), over a thread running the chain."""
 
-        # Add optional flags
-        if pickup_where_leftoff:
-            cmd.append("--pickup-where-leftoff")
+            def __init__(self, target, lf):
+                self.returncode: int | None = None
+                self._target = target
+                self._lf = lf
+                self._thread = threading.Thread(target=self._run, name=f"launch-stages-{event_iloc}", daemon=True)
+                self._thread.start()
+
+            def _run(self):
+                try:
+                    self.returncode = self._target()
+                except Exception:
+                    self._lf.write(traceback.format_exc())
+                    self._lf.flush()
+                    self.returncode = 1
+
+            def poll(self):
+                return None if self._thread.is_alive() else self.returncode
+
+            def wait(self):
+                self._thread.join()
+                return self.returncode
 
         def launcher():
             """
-            Execute simulation in a subprocess (non-blocking).
+            Run the launch-stage chain on a worker thread (non-blocking).
 
             Returns
             -------
             tuple
-                (proc, start_time, sim_logfile, lf) where proc is the Popen object
+                (proc, start_time, sim_logfile, lf) where proc is the chain handle
                 and lf the open log handle finalize_sim closes
             """
             if verbose:
-                print(
-                    f"[Scenario {event_iloc}] Launching subprocess: {' '.join(cmd)}",
-                    flush=True,
-                )
+                print(f"[Scenario {event_iloc}] Launching {model_type} launch stages", flush=True)
 
             start_time = time.time()
             lf = open(sim_logfile, "w")
-            proc = subprocess.Popen(
-                cmd,
-                stdout=lf,
-                stderr=subprocess.STDOUT,
-                env=os.environ.copy(),
-            )
+
+            def run_chain() -> int:
+                chain = run_launch_stages(
+                    self,
+                    model_type,
+                    wait=lambda proc, _logfile, _stage_index: (proc.wait(), False),
+                    pickup_where_leftoff=pickup_where_leftoff,
+                    verbose=verbose,
+                )
+                if chain is None:
+                    return 0
+                # The completion the runner records after a launch: the adapter's verdict over every stage.
+                completed = self.model_run_completed(model_type)
+                model_log = self._scenario.get_log(model_type)
+                with model_log.deferred_writes():
+                    model_log.simulation_completed.set(completed)
+                    model_log.sim_run_time_minutes.set((time.time() - start_time) / 60.0)
+                if not completed:
+                    lf.write(chain.last.logfile.read_text(errors="replace"))
+                    lf.flush()
+                return 0 if completed else 1
 
             # Return process handle and metadata (do NOT wait)
-            return proc, start_time, sim_logfile, lf
+            return _StageChainHandle(run_chain, lf), start_time, sim_logfile, lf
 
         def finalize_sim(proc, start_time, sim_logfile, lf):
             """
@@ -2105,6 +2176,185 @@ class TRITONSWMM_run:
                 raise_if_pmix_gds_failure(sim_logfile, event_iloc=event_iloc, model_type=model_type)
 
         return launcher, finalize_sim
+
+
+def launch_stage_count(adapter, run: TRITONSWMM_run) -> int:
+    """How many launch stages ``adapter``'s chain has for ``run``, read without composing the chain.
+
+    ``compose_launch`` is not a read: the real adapters prune checkpoints, pick a resume point, count
+    the resume and write the launch settings. The completion read every consumer makes
+    (``model_run_completed``) therefore cannot ask it for the chain's length, so an adapter whose chain
+    has more than one stage states the length in an optional ``stage_count(run)`` act, and an adapter
+    without one has a one-stage chain, which is what the four registered adapters return.
+    """
+    counter = getattr(adapter, "stage_count", None)
+    return 1 if counter is None else int(counter(run))
+
+
+def _first_incomplete_stage(adapter, run: TRITONSWMM_run, stage_total: int) -> int:
+    """Position of the first stage ``adapter`` does not judge COMPLETE; the last stage when all are."""
+    for stage in range(stage_total):
+        if adapter.judge_completion(run, stage) is not base.CompletionVerdict.COMPLETE:
+            return stage
+    return stage_total - 1
+
+
+@dataclass(frozen=True)
+class StageRun:
+    """One launch stage ``run_launch_stages`` started: what it ran, how it exited and how it was judged."""
+
+    index: int
+    name: str
+    cmd: list[str]
+    env: dict[str, str]
+    logfile: Path
+    sim_start_reporting_tstep: int
+    returncode: int
+    watchdog_fired: bool
+    verdict: base.CompletionVerdict
+
+
+@dataclass(frozen=True)
+class StageChainResult:
+    """The stages one ``run_launch_stages`` call started, in order, out of ``stage_count`` in the chain."""
+
+    stages: tuple[StageRun, ...]
+    stage_count: int
+
+    @property
+    def last(self) -> StageRun:
+        """The last stage started: the one that failed when the chain stopped early."""
+        return self.stages[-1]
+
+    @property
+    def completed(self) -> bool:
+        """True when the chain ran to its last stage and every stage started was judged COMPLETE."""
+        return self.last.index == self.stage_count - 1 and all(
+            s.verdict is base.CompletionVerdict.COMPLETE for s in self.stages
+        )
+
+
+def _spawn_stage_process(cmd: list[str], env: dict[str, str], log_handle: IO) -> subprocess.Popen:
+    """Start one stage's wrapper in its own process group, inheriting ``os.environ`` plus the stage's ``env``.
+
+    Its own group lets a watcher signal the whole `bash -lc "... srun ..."` wrapper (the deterministic-kill path).
+    """
+    return subprocess.Popen(
+        cmd,
+        env={**os.environ, **env},
+        stdout=log_handle,
+        stderr=subprocess.STDOUT,
+        start_new_session=True,
+    )
+
+
+def run_launch_stages(
+    run: TRITONSWMM_run,
+    model_type: str,
+    *,
+    wait: Callable[[subprocess.Popen, Path, int], tuple[int, bool]],
+    pickup_where_leftoff: bool = False,
+    verbose: bool = True,
+    execution_locus: str | None = None,
+    debug: bool = False,
+    before_launch: Callable[[int, list[str], Path], None] | None = None,
+    spawn: Callable[[list[str], dict[str, str], IO], subprocess.Popen] | None = None,
+) -> StageChainResult | None:
+    """Start the launch stages of ``model_type``'s chain, in order, and stop at the first stage that fails (DR-2).
+
+    The only code that starts a solver stage process. The chain begins at the first stage the adapter
+    does not judge COMPLETE (stage 0 under a pending forced rerun), so a resume after a later stage's
+    failure starts at that stage. Each stage is assembled by ``prepare_simulation_command`` -- which
+    applies the core wrapping (container, srun/mpirun, GPU guard, library path) to that stage alone --
+    started, waited for through ``wait``, and judged by the adapter's judge-completion act; a stage
+    judged FAILED or INCOMPLETE ends the chain with an error line naming it.
+
+    Parameters
+    ----------
+    wait
+        ``wait(proc, logfile, stage_index) -> (returncode, watchdog_fired)``: the caller's wait policy
+        for the stage just started (the plain wait, the GPU-bind watchdog, the deterministic
+        checkpoint kill). It also owns anything the caller does once a stage is running.
+    before_launch
+        ``before_launch(stage_index, cmd, logfile)``, called after the stage is assembled and before it
+        starts.
+    spawn
+        ``spawn(cmd, env, log_handle) -> Popen``: how the stage process is started; the default is
+        :func:`_spawn_stage_process`. Either way the child's environment is ``os.environ`` plus ``env``.
+
+    Returns
+    -------
+    StageChainResult or None
+        ``None`` when the run is already complete and no stage was started.
+    """
+    adapter = registry.get(model_type)
+    started: list[StageRun] = []
+    stage: int | None = None
+    stage_total = 1
+    while True:
+        prepared = run.prepare_simulation_command(
+            pickup_where_leftoff=pickup_where_leftoff,
+            verbose=verbose,
+            model_type=model_type,
+            execution_locus=execution_locus,
+            debug=debug,
+            stage=stage,
+        )
+        if prepared is None:
+            break
+        cmd, env, logfile, sim_start_reporting_tstep = prepared
+        if logfile is None:
+            raise SimulationError(event_iloc=run._scenario.event_iloc, model_type=model_type)
+        index, names = run.launch_stage_index, run.launch_stage_names
+        stage_total = len(names)
+        logger.info(
+            "%s launch stage %d of %d (%s) starting: %s",
+            model_type,
+            index + 1,
+            stage_total,
+            names[index],
+            " ".join(cmd),
+        )
+        if before_launch is not None:
+            before_launch(index, cmd, logfile)
+        logfile.parent.mkdir(parents=True, exist_ok=True)
+        # A chain starting at stage 0 truncates the model log, as a single launch always did; a later stage
+        # (or a resume that starts past stage 0) appends, so the log keeps every earlier stage's output.
+        with open(logfile, "a" if index > 0 else "w") as lf:
+            proc = (spawn or _spawn_stage_process)(cmd, env, lf)
+            returncode, watchdog_fired = wait(proc, logfile, index)
+        verdict = adapter.judge_completion(run, index)
+        started.append(
+            StageRun(
+                index=index,
+                name=names[index],
+                cmd=cmd,
+                env=env,
+                logfile=logfile,
+                sim_start_reporting_tstep=sim_start_reporting_tstep,
+                returncode=int(returncode),
+                watchdog_fired=bool(watchdog_fired),
+                verdict=verdict,
+            )
+        )
+        if verdict is not base.CompletionVerdict.COMPLETE:
+            logger.error(
+                "%s launch stage %d of %d (%s) judged %s (exit code %s); %d later stage(s) not started",
+                model_type,
+                index + 1,
+                stage_total,
+                names[index],
+                verdict.name,
+                returncode,
+                stage_total - index - 1,
+            )
+            break
+        if index + 1 >= stage_total:
+            break
+        stage = index + 1
+    if not started:
+        return None
+    return StageChainResult(stages=tuple(started), stage_count=stage_total)
 
 
 def return_the_reporting_step_from_a_cfg(f_cfg: Path):

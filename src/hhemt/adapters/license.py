@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Literal
 if TYPE_CHECKING:
     from collections.abc import Collection, Mapping
 
-    from hhemt.adapters.base import Descriptor
+    from hhemt.adapters.base import Descriptor, LaunchStage
 
 NOT_LEGAL_ADVICE = "These solver license declarations are not legal advice."
 LICENSE_STATUSES = frozenset({"cleared", "conditional", "unresolved"})
@@ -123,14 +123,53 @@ def license_refusals(
     return refusals
 
 
-def provision_routes(cfg_hpc_system: object | None) -> frozenset[str]:
-    """Derive DR-12's route from the configured ContainerSpec (cluster-owned).
+@dataclass(frozen=True, slots=True)
+class StageRef:
+    """A launch stage as configuration names it: its name, and the image digest it runs in (``None`` for none).
 
-    ContainerSpec lives on hpc_system_config, shared by its partitions, rather
-    than on PartitionSpec. No user-supplied-binary route is inferred from a path.
+    A :class:`~hhemt.adapters.base.LaunchStage` carries both attributes, so it passes wherever a stage is read for
+    its route. Preflight and the provenance record see a stage only through ``solver_images``, because a chain is
+    composed against a run and neither has one.
     """
-    route = "container_image" if getattr(cfg_hpc_system, "container", None) is not None else "build_from_source"
-    return frozenset({route})
+
+    name: str
+    image: str | None = None
+
+
+#: The name every registered adapter gives its one stage, and the stage a configuration that names none stands for.
+DEFAULT_STAGE_NAME = "solve"
+
+
+def configured_stages(key: str, cfg_system: object | None) -> tuple[StageRef, ...]:
+    """The stages ``cfg_system.solver_images`` names for adapter ``key``, in configured order.
+
+    An image entry (a SHA-256 alone) names an image-bearing stage; an engine entry names a stage that runs a
+    user-installed engine. An adapter with no entry has one stage, :data:`DEFAULT_STAGE_NAME`, provisioned the
+    way the cluster provisions everything else.
+    """
+    entries = (getattr(cfg_system, "solver_images", None) or {}).get(key) or {}
+    if not entries:
+        return (StageRef(DEFAULT_STAGE_NAME),)
+    return tuple(StageRef(name, entry.sha256 if entry.engine_dir is None else None) for name, entry in entries.items())
+
+
+def provision_routes(
+    key: str, stage: StageRef | LaunchStage, cfg_system: object | None, cfg_hpc_system: object | None
+) -> str:
+    """Derive DR-12's route for one stage of one adapter (DR-3).
+
+    ``container_image`` when the stage names an image, or ``cfg_system.solver_images`` names one for it, or the
+    cluster's ContainerSpec is set. ``user_supplied_binary`` when ``solver_images`` names a user-installed engine
+    for that adapter and stage: an explicit entry is more specific than the cluster's container, so it decides
+    first. Otherwise ``build_from_source``. ContainerSpec lives on hpc_system_config, shared by its partitions,
+    rather than on PartitionSpec. No user-supplied-binary route is inferred from a path.
+    """
+    entry = ((getattr(cfg_system, "solver_images", None) or {}).get(key) or {}).get(stage.name)
+    if stage.image is not None or (entry is not None and entry.engine_dir is None):
+        return "container_image"
+    if entry is not None:
+        return "user_supplied_binary"
+    return "container_image" if getattr(cfg_hpc_system, "container", None) is not None else "build_from_source"
 
 
 # Read from github.com/lassiterdc/triton, deefa6e6:LICENSE, 2026-12-01.

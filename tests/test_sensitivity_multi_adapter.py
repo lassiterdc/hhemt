@@ -130,7 +130,16 @@ def test_generated_identity_is_the_only_class_comparison_exclusion(tmp_path):
 
     live = {f"system.{k}" for k in system_config.model_fields} | {f"analysis.{k}" for k in analysis_config.model_fields}
     layout_34_switches = {"system.toggle_triton_model", "system.toggle_tritonswmm_model", "system.toggle_swmm_model"}
-    unproduced = {"analysis.adapter_keys", "system.solver_license_acceptance"}
+    # The four fields of the runoff-source and seam work are read by no product of ``_PRODUCT_FIELDS`` (the code leaves
+    # them out of ``FIELD_PRODUCTS``), so they are unproduced as ``adapter_keys`` and ``solver_license_acceptance`` are.
+    unproduced = {
+        "analysis.adapter_keys",
+        "analysis.runoff_source",
+        "system.solver_license_acceptance",
+        "system.rain_on_grid_outside_rate_mm_per_hr",
+        "system.solver_images",
+        "system.supplementary_inputs",
+    }
     assert set(FIELD_PRODUCTS) == (live - unproduced) | layout_34_switches
     model = _model(tmp_path, 1)
     a = _member(tmp_path, "first", model)

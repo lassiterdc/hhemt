@@ -1,9 +1,10 @@
-"""The seam's launch target: a solver-free program started from a launch description.
+"""The seam's launch target: a solver-free program started from a launch stage.
 
-``DoubleAdapter.compose_launch`` returns a description whose executable is the session's
+``DoubleAdapter.compose_launch`` returns two stages whose executable is the session's
 Python and whose first argument is this file, which is what ASR-6 requires the seam to
-support -- an adapter that wraps no compiled executable. The script reads the inputs
-``build_inputs`` wrote, writes four depth values and a completion marker, and exits 0.
+support -- an adapter that wraps no compiled executable. Stage ``prepare`` writes the
+prepared marker; stage ``solve`` reads the inputs ``build_inputs`` wrote, writes four depth
+values and a completion marker. Each exits 0.
 
 Deliberately stdlib only: it is a launched program, so it must not need hhemt importable.
 """
@@ -20,12 +21,20 @@ SEED_ENV = "HHEMT_DOUBLE_SEED"
 INPUTS_FILENAME = "double_inputs.json"
 DEPTH_FILENAME = "depth.csv"
 DONE_FILENAME = ".done"
+PREPARED_FILENAME = "prepared.txt"
+STAGE_NAMES = ("prepare", "solve")
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path, help="The double scenario's root directory")
+    parser.add_argument("stage", choices=STAGE_NAMES, help="The launch stage to run")
     args = parser.parse_args(argv)
+
+    if args.stage == "prepare":
+        args.root.mkdir(parents=True, exist_ok=True)
+        (args.root / PREPARED_FILENAME).write_text("prepared\n")
+        return 0
 
     inputs = json.loads((args.root / INPUTS_FILENAME).read_text())
     seed = int(os.environ[SEED_ENV])

@@ -28,8 +28,6 @@ LABEL = "TRITON (loose)"
 WHICH = "TRITON"
 #: The loose model runs the TRITON-only binary, so it shares triton's build and its flag (DR-8).
 COMPILE_FLAG = "--compile-triton-only"
-#: The runoff source this adapter's hydrographs come from (DR-3), read by ``runoff`` through ``getattr``.
-RUNOFF_SOURCE = "flooding"
 
 
 class TritonLooseAdapter(TritonAdapter):
@@ -56,6 +54,8 @@ class TritonLooseAdapter(TritonAdapter):
             prebuilt_contents=frozenset(),
             # The loose adapter reads the initial water depth through the same h_infile cfg key (DR-5).
             reads_initial_water_surface=True,
+            runoff_sources={"swmm_hydrographs": "flooding"},
+            applies_rainfall_losses=False,
             launch_capabilities=base.LaunchCapabilities(
                 frozenset(
                     {

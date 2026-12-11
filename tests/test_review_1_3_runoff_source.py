@@ -145,11 +145,12 @@ def test_the_closure_check_neither_prints_nor_exits(monkeypatch, capsys) -> None
     assert capsys.readouterr().out == ""
 
 
-def _scenario(enabled, hydrology=True):
+def _scenario(enabled, hydrology=True, runoff_source="swmm_hydrographs"):
     return SimpleNamespace(
         _system=SimpleNamespace(
             cfg_system=SimpleNamespace(toggle_use_swmm_for_hydrology=hydrology), enabled_adapter_keys=enabled
-        )
+        ),
+        _analysis=SimpleNamespace(cfg_analysis=SimpleNamespace(runoff_source=runoff_source)),
     )
 
 
@@ -168,9 +169,16 @@ def test_runoff_source_for_is_gone_everywhere() -> None:
 
 
 def test_an_unknown_source_name_is_refused(monkeypatch) -> None:
-    import hhemt.adapters.tritonloose as loose
+    import dataclasses
 
-    monkeypatch.setattr(loose, "RUNOFF_SOURCE", "nonexistent")
+    from hhemt.adapters import registry
+
+    real = registry.descriptor
+    monkeypatch.setattr(
+        registry,
+        "descriptor",
+        lambda key: dataclasses.replace(real(key), runoff_sources={"swmm_hydrographs": "nonexistent"}),
+    )
     with pytest.raises(ProcessingError):
         runoff.runoff_sources_for(_scenario(("tritonloose",)))
 

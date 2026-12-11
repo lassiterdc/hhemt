@@ -1,11 +1,12 @@
 """AC-A-2, AC-A-3, AC-A-4 (chunk A2): the tritonloose adapter, its shared TRITON-only build, its launch.
 
-No solver is compiled or run: every check is an import, registry, descriptor, build-gate or launch-description check
+No solver is compiled or run: every check is an import, registry, descriptor, build-gate or launch-stage check
 against stand-ins.
 """
 
 from __future__ import annotations
 
+import inspect
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -232,7 +233,7 @@ def launch_env(monkeypatch):
 
 def test_tritonloose_compose_launch_runs_its_own_cfg_under_its_own_key(tmp_path, launch_env):
     run, logs = _run(tmp_path)
-    description = tritonloose_module.TritonLooseAdapter().compose_launch(
+    (description,) = tritonloose_module.TritonLooseAdapter().compose_launch(
         run, pickup_where_leftoff=False, executable="exe"
     )
     assert description.arguments == (str(tmp_path / "TRITON_loose.cfg"),)
@@ -246,10 +247,28 @@ def test_tritonloose_compose_launch_runs_its_own_cfg_under_its_own_key(tmp_path,
 
 def test_triton_compose_launch_still_runs_the_triton_cfg_under_the_triton_key(tmp_path, launch_env):
     run, logs = _run(tmp_path)
-    description = triton_module.TritonAdapter().compose_launch(run, pickup_where_leftoff=False, executable="exe")
+    (description,) = triton_module.TritonAdapter().compose_launch(run, pickup_where_leftoff=False, executable="exe")
     assert description.arguments == (str(tmp_path / "TRITON.cfg"),)
     assert description.gpu_guard_record_key == "triton"
     assert "tritonloose" not in logs
+
+
+@pytest.mark.parametrize("key", ["triton", "tritonloose", "tritonswmm", "swmm"])
+def test_each_registered_adapter_returns_exactly_one_named_stage(tmp_path, launch_env, key):
+    """DR-1: the four registered adapters return a one-stage chain, and judge_completion ignores the index."""
+    run, _logs = _run(tmp_path)
+    paths = run._scenario.scen_paths
+    paths.triton_swmm_cfg = tmp_path / "TRITON_SWMM.cfg"
+    paths.swmm_full_inp = tmp_path / "full.inp"
+    paths.swmm_full_rpt_file = tmp_path / "full.rpt"
+    paths.swmm_full_out_file = tmp_path / "full.out"
+    adapter = registry.get(key)
+    stages = adapter.compose_launch(run, pickup_where_leftoff=False, executable="exe")
+    assert base.validate_stage_chain(stages) is stages
+    assert len(stages) == 1
+    assert stages[0].executable == "exe"
+    assert stages[0].image is None
+    assert tuple(inspect.signature(adapter.judge_completion).parameters) == ("run", "stage")
 
 
 def test_host_executable_reads_the_adapters_own_executable_field(tmp_path):

@@ -103,6 +103,19 @@ def water_level_variables(cfg_analysis) -> list[str]:
     return list(dict.fromkeys((cfg_analysis.water_level_boundary_outfall_variables or {}).values()))
 
 
+def runoff_source_comparison_label(runoff_sources) -> str:
+    """The label a report puts on a comparison between runs, or ``""`` when the runs share one runoff source (DR-10).
+
+    ``runoff_sources`` is each compared run's ``runoff_source`` (the root attribute of its consolidated store). Runs
+    that differ in it differ in their hydrology, so a difference between their results is a hydrology difference and
+    is labelled as one rather than read as a difference of solver or resolution.
+    """
+    distinct = sorted(set(runoff_sources))
+    if len(distinct) < 2:
+        return ""
+    return f"Hydrology difference: the compared runs use different runoff sources ({', '.join(distinct)})."
+
+
 def draw_event_hydrology_panel(
     ax_rain: Axes,
     ax_bc: Axes,

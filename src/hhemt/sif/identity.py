@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import shutil
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -20,6 +22,9 @@ from hhemt.config.hpc_system import ContainerSpec, hpc_system_config, resolve_gp
 from hhemt.config.system import system_config
 from hhemt.exceptions import ConfigurationError
 from hhemt.sif.pins import is_full_sha, resolve_full_sha
+
+if TYPE_CHECKING:
+    from hhemt.config.system import SolverImageEntry
 
 MpiFamily = Literal["openmpi", "cray-mpich"]
 Accel = Literal["cpu", "cuda", "rocm"]
@@ -190,3 +195,102 @@ def find_by_sha256(sif_root: Path | str, sha256: str) -> tuple[Path, dict] | Non
         if m.get("sha256") == sha256:
             return man.with_name(man.name[: -len(".manifest.json")] + ".sif"), m
     return None
+
+
+#: The directory under ``sif_root`` that holds user-built images filed by ``hhemt import-image``. It is a sibling of
+#: the family directories, so the ``*/*.manifest.json`` glob of :func:`find_by_sha256` reaches it.
+IMPORTED_DIR = "imported"
+_HASH_CHUNK = 1024 * 1024
+
+
+def file_sha256(path: Path | str) -> str:
+    """Lowercase hex SHA-256 of a file, read in bounded chunks."""
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        for chunk in iter(lambda: handle.read(_HASH_CHUNK), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def import_image(sif_root: Path | str, image: Path | str) -> tuple[Path, str]:
+    """File a user-built image under ``sif_root`` by its SHA-256 and return ``(path, sha256)`` (DR-4).
+
+    The image is hashed once. An image whose digest ``sif_root`` already holds is left where it is. Otherwise it
+    is copied to ``{sif_root}/imported/{sha256[:16]}.sif`` through a ``.sif.building.`` name, which
+    ``reconcile_sif_root`` sweeps when a copy dies, and a ``{stem}.manifest.json`` follows only once the image is
+    in place. The manifest carries the ``key`` and ``size_bytes`` ``reconcile_sif_root`` reads from every
+    manifest, so a later ``build-sifs`` does not trip over an imported image.
+    """
+    source = Path(image)
+    if not source.is_file():
+        raise ConfigurationError(field="image", message=f"{source} is not a file")
+    digest = file_sha256(source)
+    found = find_by_sha256(sif_root, digest)
+    if found is not None and found[0].is_file():
+        return found[0], digest
+    directory = Path(sif_root) / IMPORTED_DIR
+    directory.mkdir(parents=True, exist_ok=True)
+    target = directory / f"{digest[:16]}.sif"
+    partial = target.with_name(f"{target.name}.building.{os.getpid()}")
+    # EXEMPT-DU: outside-analysis-tree
+    shutil.copyfile(source, partial)
+    # EXEMPT-DU: outside-analysis-tree
+    os.replace(partial, target)
+    manifest_path(target).write_text(
+        json.dumps(
+            {"key": f"imported-{digest[:16]}", "sha256": digest, "size_bytes": target.stat().st_size},
+            indent=2,
+            sort_keys=True,
+        )
+        + "\n"
+    )
+    return target, digest
+
+
+def resolve_solver_image(sif_root: Path | str, adapter_key: str, stage_name: str, sha256: str) -> Path:
+    """The image file a launch stage names by digest under ``sif_root``, or a refusal naming adapter and stage."""
+    found = find_by_sha256(sif_root, sha256)
+    if found is None or not found[0].is_file():
+        raise ConfigurationError(
+            field=f"solver_images.{adapter_key}.{stage_name}",
+            message=(
+                f"adapter {adapter_key!r}, stage {stage_name!r}: no image with sha256 {sha256} under "
+                f"container.sif_root {sif_root}"
+            ),
+            fix_hint="File the image with `hhemt import-image PATH`.",
+        )
+    return found[0]
+
+
+def verify_solver_image(
+    adapter_key: str, stage_name: str, entry: SolverImageEntry, sif_root: Path | str | None
+) -> None:
+    """Re-hash a stage's resolved image or engine executable and refuse a mismatch (DR-4).
+
+    An image entry resolves through ``sif_root`` by its digest; an engine entry names ``engine_dir`` and
+    ``executable``. Every refusal names the adapter and the stage.
+    """
+    field = f"solver_images.{adapter_key}.{stage_name}"
+    prefix = f"adapter {adapter_key!r}, stage {stage_name!r}"
+    if entry.engine_dir is not None:
+        target = Path(entry.engine_dir) / str(entry.executable)
+        if not target.is_file():
+            raise ConfigurationError(field=field, message=f"{prefix}: engine executable {target} does not exist")
+        what = "engine executable"
+    else:
+        if sif_root is None:
+            raise ConfigurationError(
+                field=field,
+                message=(
+                    f"{prefix}: an image entry resolves under container.sif_root, "
+                    "and hpc_system_config.container is unset"
+                ),
+            )
+        target = resolve_solver_image(sif_root, adapter_key, stage_name, entry.sha256)
+        what = "image"
+    actual = file_sha256(target)
+    if actual != entry.sha256:
+        raise ConfigurationError(
+            field=field,
+            message=f"{prefix}: {what} {target} hashes to {actual}, not the configured sha256 {entry.sha256}",
+        )

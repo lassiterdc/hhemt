@@ -3027,6 +3027,35 @@ def build_sifs_command(
         raise typer.Exit(code) from exc
 
 
+@app.command(name="import-image")
+def import_image_command(
+    image: Path = typer.Argument(..., help="A user-built solver image (.sif) to file under container.sif_root."),
+    hpc_system_config: Path = typer.Option(
+        ...,
+        "--hpc-system-config",
+        help="The hpc_system_config whose container.sif_root receives the image. Never defaulted.",
+    ),
+) -> None:
+    """Hash a user-built solver image once and file it under sif_root, where `solver_images` finds it by SHA-256."""
+    from hhemt.config.hpc_system import hpc_system_config as _hpc_model
+    from hhemt.config.loaders import yaml_to_model
+    from hhemt.sif.identity import import_image
+
+    try:
+        cspec = yaml_to_model(hpc_system_config, _hpc_model).container
+        if cspec is None:
+            raise CLIValidationError("--hpc-system-config", f"{hpc_system_config} declares no container block.")
+        filed, digest = import_image(cspec.sif_root, image)
+    except Exception as exc:  # noqa: BLE001 — mapped to the CLI exit-code contract
+        from hhemt.cli_utils import map_exception_to_exit_code
+
+        console.print(f"[red]import-image failed:[/red] {escape(str(exc))}")
+        raise typer.Exit(map_exception_to_exit_code(exc)) from exc
+    console.print(f"filed {escape(str(filed))}")
+    console.print(f"sha256: {digest}")
+    console.print("Name this digest as a `sha256` entry of the system configuration's `solver_images`.")
+
+
 @app.command(name="ingest")
 def ingest_command(
     doi: str = typer.Option(

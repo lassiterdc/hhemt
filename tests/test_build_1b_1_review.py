@@ -21,7 +21,7 @@ class A:
     def provision(self, system): pass
     def build_inputs(self, scenario): pass
     def compose_launch(self, run, *, pickup_where_leftoff, debug=False, verbose=True): raise NotImplementedError
-    def judge_completion(self, run): raise NotImplementedError
+    def judge_completion(self, run, stage): raise NotImplementedError
     def consolidate(self, scenario): pass
 
 

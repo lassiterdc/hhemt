@@ -35,7 +35,7 @@ from types import SimpleNamespace
 from rocrate.model.contextentity import ContextEntity
 
 from hhemt.adapters import registry
-from hhemt.adapters.license import NOT_LEGAL_ADVICE, provision_routes
+from hhemt.adapters.license import NOT_LEGAL_ADVICE, configured_stages, provision_routes
 from hhemt.constants import LAYOUT_VERSION
 from hhemt.exceptions import StalePlotsError
 from hhemt.metadata import (
@@ -44,6 +44,7 @@ from hhemt.metadata import (
     partition_core_vs_sidecar,
     resolve_dataset_license,
 )
+from hhemt.runoff import selected_runoff_source
 
 
 def _default_code_repository() -> str:
@@ -985,7 +986,8 @@ def _solver_license_records(analysis, keys, user_supplied_binaries):
     accepts dictionaries with @id, not inline field-by-field program records.
     """
     prebuilt = getattr(getattr(analysis, "cfg_analysis", None), "prebuilt_model_directories", None) or {}
-    default_route = next(iter(provision_routes(getattr(analysis, "cfg_hpc_system", None))))
+    cfg_system = getattr(getattr(analysis, "_system", None), "cfg_system", None)
+    cfg_hpc_system = getattr(analysis, "cfg_hpc_system", None)
     records = {}
     entities = []
     for key in sorted(keys):
@@ -1028,7 +1030,12 @@ def _solver_license_records(analysis, keys, user_supplied_binaries):
                     ],
                 }
             )
-        record = {"license": {"@id": license_id}, "hhemt:route": default_route}
+        # DR-3: one route per stage, in the order the configuration names the stages. A one-stage adapter
+        # carries the bare value, which JSON-LD reads the same as a one-element list.
+        routes = [
+            provision_routes(key, stage, cfg_system, cfg_hpc_system) for stage in configured_stages(key, cfg_system)
+        ]
+        record = {"license": {"@id": license_id}, "hhemt:route": routes[0] if len(routes) == 1 else routes}
         if key in prebuilt:
             record["hhemt:prebuiltModel"] = {"@id": f"#prebuilt-{key}"}
         if key in user_supplied_binaries:
@@ -1120,6 +1127,7 @@ def emit_provenance(
                     "@type": "CreateAction",
                     "name": f"TRITON-SWMM run {event_id} ({model_type})",
                     "instrument": [{"@id": "#hhemt-app"}] + ([{"@id": sif_spec["@id"]}] if sif_spec else []),
+                    "hhemt:runoffSource": selected_runoff_source(analysis.cfg_analysis),
                     "object": [{"@id": p["@id"]} for p in input_parts],
                     "result": [{"@id": oid} for oid in out_ids],
                     **license_records[model_type],

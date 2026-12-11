@@ -60,7 +60,7 @@ class _SWMMFamilyDouble:
     def compose_launch(self, run, *, pickup_where_leftoff: bool, debug: bool = False, verbose: bool = True):
         raise AssertionError("compose_launch must not run in this test")
 
-    def judge_completion(self, run):  # pragma: no cover
+    def judge_completion(self, run, stage):  # pragma: no cover
         raise AssertionError("judge_completion must not run in this test")
 
     def consolidate(self, scenario) -> None:  # pragma: no cover

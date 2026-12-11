@@ -3,7 +3,7 @@
 TO-3 requires one conformance suite run against the three adapters *and* one test double
 that wraps no compiled executable, so ASR-6 is exercised and not asserted. This is that
 double: a plain class implementing the six acts, registered under the key ``double``, whose
-launch description starts the session's Python on :mod:`tests.adapter_double.double_launch`.
+launch stages start the session's Python on :mod:`tests.adapter_double.double_launch`.
 
 It is also DR-8's fixture. Its descriptor declares a strict subset of the ``[RAINGAGES]``
 and ``[TIMESERIES]`` sections the hydrology role needs, which is what lets the
@@ -38,6 +38,9 @@ SEED = 7
 INPUTS_FILENAME = "double_inputs.json"
 DEPTH_FILENAME = "depth.csv"
 DONE_FILENAME = ".done"
+PREPARED_FILENAME = "prepared.txt"
+#: The second stage names an image (DR-1), so the suite exercises an image-bearing stage without a container.
+SOLVE_IMAGE = "d" * 64
 CELLS = 4
 INFLOW = 1.0
 #: The products the double takes from a prebuilt model directory (DR-15): both ``ScenarioInput`` values.
@@ -53,6 +56,18 @@ TRANSLATED_SECTIONS: dict[str, frozenset[str]] = {
 }
 
 LAUNCH_SCRIPT = Path(__file__).with_name("double_launch.py")
+
+#: The double's supplementary input (DR-11, DR-12): one keyed element kind (rows of ``[JUNCTIONS]``, whose first
+#: token names the element) and one unkeyed kind (no SWMM counterpart).
+SUPPLEMENTARY_INPUT_NAME = "double_geometry"
+KEYED_KIND = base.SupplementaryElementKind(name="node", value_kinds=("rim_elevation", "area"), swmm_section="JUNCTIONS")
+UNKEYED_KIND = base.SupplementaryElementKind(name="boundary", value_kinds=("stage_offset",))
+SUPPLEMENTARY_INPUTS = (
+    base.SupplementaryInput(name=SUPPLEMENTARY_INPUT_NAME, element_kinds=(KEYED_KIND, UNKEYED_KIND)),
+)
+
+#: The double accepts both runoff-source selections (DR-6, DR-12); each reads one source name.
+RUNOFF_SOURCES: dict[str, str] = {"swmm_hydrographs": "hydrology", "rain_on_grid": "rain_on_grid"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,6 +102,10 @@ class DoubleScenario:
     @property
     def done_marker(self) -> Path:
         return self.output_dir / DONE_FILENAME
+
+    @property
+    def prepared_marker(self) -> Path:
+        return self.root / PREPARED_FILENAME
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,6 +179,8 @@ class DoubleAdapter:
             defect_triggers=frozenset(),
             resume_schedule_evidence=None,
             coupling_diagnostics_group=None,
+            runoff_sources=RUNOFF_SOURCES,
+            supplementary_inputs=SUPPLEMENTARY_INPUTS,
         )
 
     def provision(self, system) -> None:
@@ -183,20 +204,39 @@ class DoubleAdapter:
         debug: bool = False,
         verbose: bool = True,
         executable: str | None = None,
-    ) -> base.LaunchDescription:
-        """Start the session's Python on the launch script; the double has no checkpoints."""
-        return base.LaunchDescription(
-            executable=executable or sys.executable,
-            arguments=(str(LAUNCH_SCRIPT), str(run.scenario.root)),
-            environment={SEED_ENV: str(SEED)},
-            sim_start_reporting_tstep=0,
-            # Serial only, so no GPU guard record applies (DR-5).
-            gpu_guard_record_key=None,
+    ) -> tuple[base.LaunchStage, ...]:
+        """Two stages on the launch script: ``prepare``, then the image-bearing ``solve``; no checkpoints."""
+        script, root = str(LAUNCH_SCRIPT), str(run.scenario.root)
+        return (
+            base.LaunchStage(
+                name="prepare",
+                executable=executable or sys.executable,
+                arguments=(script, root, "prepare"),
+                environment={SEED_ENV: str(SEED)},
+                sim_start_reporting_tstep=0,
+                # Serial only, so no GPU guard record applies (DR-5).
+                gpu_guard_record_key=None,
+            ),
+            base.LaunchStage(
+                name="solve",
+                executable=executable or sys.executable,
+                arguments=(script, root, "solve"),
+                environment={SEED_ENV: str(SEED)},
+                sim_start_reporting_tstep=0,
+                gpu_guard_record_key=None,
+                image=SOLVE_IMAGE,
+            ),
         )
 
-    def judge_completion(self, run: DoubleRun) -> base.CompletionVerdict:
-        """Read the files: a marker without its outputs is a failure, not a completion."""
+    def judge_completion(self, run: DoubleRun, stage: int) -> base.CompletionVerdict:
+        """Read the files of stage ``stage``: a marker without its outputs is a failure, not a completion."""
         scenario = run.scenario
+        if stage == 0:
+            if not scenario.prepared_marker.exists():
+                return base.CompletionVerdict.INCOMPLETE
+            if not scenario.prepared_marker.read_text().strip():
+                return base.CompletionVerdict.FAILED
+            return base.CompletionVerdict.COMPLETE
         if not scenario.done_marker.exists():
             return base.CompletionVerdict.INCOMPLETE
         if not scenario.depth_file.exists() or not _has_rows(scenario.depth_file):

@@ -830,6 +830,24 @@ class analysis_config(cfgBaseModel):
         json_schema_extra=field_meta(),
     )
 
+    runoff_source: Literal["swmm_hydrographs", "rain_on_grid"] = Field(
+        "swmm_hydrographs",
+        description=(
+            "Where the surface solvers get their runoff. `swmm_hydrographs` runs the SWMM hydrology (or the "
+            "SWMM flooding source) and hands the solver its hydrographs. `rain_on_grid` hands the solver gross "
+            "rainfall by rain zone: the SWMM subcatchment polygons labelled by rain gauge, plus one zone for "
+            "every cell inside no subcatchment. Preflight refuses `rain_on_grid` for an enabled adapter that "
+            "does not declare it, and refuses it while `subcatchment_raingage_mapping` or "
+            "`rain_on_grid_outside_rate_mm_per_hr` of the system config is unset."
+        ),
+        json_schema_extra=field_meta(
+            options={
+                "swmm_hydrographs": "SWMM hydrographs feed the surface solver (the behaviour before the selection).",
+                "rain_on_grid": "Gross rainfall by rain zone feeds the surface solver directly.",
+            }
+        ),
+    )
+
     # COMPUTE CONFIG
     run_mode: Literal["serial", "openmp", "mpi", "hybrid", "gpu"] = Field(
         ...,

@@ -13,7 +13,7 @@ ADR-2 puts every solver-specific act behind this class; ADR-3 registers it under
 - it accepts every parallel form the toolkit launches, and writes nothing outside the
   analysis tree.
 
-DR-5's launch cut gives this module the coupled launch description and the two snapshot cfg
+DR-5's launch cut gives this module the coupled launch stage and the two snapshot cfg
 lines it writes: the clean-start retention line and the failed-write replay opt-in. Both
 spellings are CROSS-REPOSITORY CONTRACTS with the solver's ``argsd`` reads, so they live with
 the launch that writes them rather than at scenario preparation, which is skipped once
@@ -206,6 +206,8 @@ class TritonSWMMAdapter:
             footprint_treatments=_triton_family.FOOTPRINT_TREATMENTS,
             # TRITON-SWMM reads an initial water depth through its h_infile cfg key (DR-5).
             reads_initial_water_surface=True,
+            runoff_sources={"swmm_hydrographs": "hydrology", "rain_on_grid": "rain_on_grid"},
+            applies_rainfall_losses=False,
             launch_capabilities=base.LaunchCapabilities(
                 frozenset(
                     {
@@ -455,7 +457,7 @@ class TritonSWMMAdapter:
     def compose_launch(
         self, run, *, pickup_where_leftoff: bool, debug: bool = False, verbose: bool = True, executable=None
     ):
-        """Return the launch description for one coupled run.
+        """Return the launch stages for one coupled run.
 
         DR-5's split: this act owns the executable and cfg choice, the forced-rerun checkpoint
         pruning, the checkpoint pick with the coupled snapshot step-back, the two snapshot cfg
@@ -552,7 +554,8 @@ class TritonSWMMAdapter:
         run._scenario.get_log(key).triton_launch_settings.set({"cfg": launch_settings, "env": dict(triton_env)})
 
         arguments = () if cfg is None else (str(cfg),)
-        return base.LaunchDescription(
+        stage = base.LaunchStage(
+            name="solve",
             executable=executable,
             arguments=arguments,
             # Rendered to strings for the same reason as the standalone adapter: the record
@@ -561,8 +564,9 @@ class TritonSWMMAdapter:
             sim_start_reporting_tstep=sim_start_reporting_tstep,
             gpu_guard_record_key=key,
         )
+        return (stage,)
 
-    def judge_completion(self, run):
+    def judge_completion(self, run, stage: int):
         """Read this run's files and report whether the coupled run completed."""
         from hhemt.adapters.triton import judge_completion_verdict
 

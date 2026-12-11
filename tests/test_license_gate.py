@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from hhemt.adapters import registry
-from hhemt.adapters.license import LicenseDeclaration, ProgramLicense, license_refusals, provision_routes
+from hhemt.adapters.license import LicenseDeclaration, ProgramLicense, StageRef, license_refusals, provision_routes
 from hhemt.analysis import TRITONSWMM_analysis
 from hhemt.config.hpc_system import ContainerSpec, hpc_system_config
 from hhemt.config.system import system_config
@@ -88,9 +88,11 @@ def test_empty_declaration_is_cleared_in_full_context(install):
 
 
 def test_route_is_derived_from_container_spec():
-    assert provision_routes(None) == {"build_from_source"}
-    assert provision_routes(SimpleNamespace(container=None)) == {"build_from_source"}
-    assert provision_routes(SimpleNamespace(container=ContainerSpec.model_construct())) == {"container_image"}
+    stage = StageRef("solve")
+    assert provision_routes(KEY, stage, None, None) == "build_from_source"
+    assert provision_routes(KEY, stage, None, SimpleNamespace(container=None)) == "build_from_source"
+    cluster = SimpleNamespace(container=ContainerSpec.model_construct())
+    assert provision_routes(KEY, stage, None, cluster) == "container_image"
 
 
 def test_acceptance_defaults_are_not_shared():

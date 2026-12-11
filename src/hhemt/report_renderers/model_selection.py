@@ -16,8 +16,10 @@ from hhemt.config.report import validate_model_selection_base
 from hhemt.eda._dem_resolution import regrid_to_fine
 from hhemt.exceptions import ProcessingError
 from hhemt.report_renderers._figure_emission import emit_plot_with_sources
+from hhemt.report_renderers._hydrology_panel import runoff_source_comparison_label
 from hhemt.report_renderers._provenance import ProvenanceLog, ProvenanceRef
 from hhemt.report_renderers.sensitivity_benchmarking import _collect_rows
+from hhemt.runoff import selected_runoff_source
 from hhemt.scenario_records import all_members_for_reading_of
 from hhemt.sensitivity_classes import CLASS_TABLE_NAME, read_class_table
 from hhemt.surface.locator import SurfaceProducts, check_common_grid_id
@@ -199,6 +201,18 @@ def _selection(comparisons, costs, js_mode, prov=None):
     return pio.to_html(fig, full_html=False, include_plotlyjs=js_mode), records
 
 
+def hydrology_difference_label(table, members, base) -> str:
+    """The hydrology-difference label for the runs one page compares: the base head and every planned head (DR-10).
+
+    Each run's source is the ``runoff_source`` of its member's analysis config, the value its consolidated store
+    root records. ``""`` when the compared runs share one source.
+    """
+    compared = {base.head, *(p.member_id for p in table.pairs if p.status == "head")}
+    return runoff_source_comparison_label(
+        selected_runoff_source(members[member_id].cfg_analysis) for member_id in compared
+    )
+
+
 def render(analysis, report_cfg, output_path, **kwargs):
     """Render the page named by its canonical output stem (uniform renderer API)."""
     output_path = Path(output_path)
@@ -221,11 +235,13 @@ def render(analysis, report_cfg, output_path, **kwargs):
         f"Base: member {requested_base.base_member_id}, adapter {requested_base.base_adapter_key}, "
         f"resolved head {base.head}."
     )
+    difference_label = hydrology_difference_label(table, members, base)
     metadata = {
         "page": page,
         "base_member": requested_base.base_member_id,
         "base_adapter": requested_base.base_adapter_key,
         "base_head": base.head,
+        "hydrology_difference": bool(difference_label),
     }
     if page == "run_matrix":
         body = _table(
@@ -284,6 +300,7 @@ def render(analysis, report_cfg, output_path, **kwargs):
         "</style></head><body>"
         + f"<h1>Model selection: {escape(page.replace('_', ' '))}</h1>"
         + f"<p>{escape(base_text)}</p>"
+        + (f"<p><strong>{escape(difference_label)}</strong></p>" if difference_label else "")
         + body
         + "<p>Accuracy is a difference from the configured base, not ground truth. "
         "Coarser rasters are compared on the finer grid with the guarded DEM-resolution kernel. "

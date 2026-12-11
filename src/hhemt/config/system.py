@@ -2,7 +2,7 @@ import warnings
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from hhemt.config.base import cfgBaseModel, field_meta, when
 from hhemt.surface.config import SurfacePreparation
@@ -57,6 +57,34 @@ class CRSConfig(cfgBaseModel):
                 f"use EPSG:5703 (NAVD88 m), 6360 (NAVD88 ftUS), or 8228 "
                 f"(NAVD88 ft)."
             )
+        return self
+
+
+class SolverImageEntry(BaseModel):
+    """One launch stage's user-supplied solver: an image by digest, or an installed engine by directory (DR-4).
+
+    The image form carries only the SHA-256, so no image-path field exists beside the retired
+    ``container.sif_path``. The engine form carries all 3 fields, because the digest is what makes the engine
+    executable a reviewed one.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    sha256: str = Field(
+        pattern=r"^[0-9a-f]{64}$",
+        description="Lowercase hex SHA-256 of the image file, or of the engine executable.",
+    )
+    engine_dir: Path | None = Field(
+        None, description="Directory of a user-installed engine. Set together with `executable`, or not at all."
+    )
+    executable: str | None = Field(
+        None, description="Name of the engine executable under `engine_dir`. Set together with `engine_dir`."
+    )
+
+    @model_validator(mode="after")
+    def _engine_fields_travel_together(self) -> "SolverImageEntry":
+        if (self.engine_dir is None) != (self.executable is None):
+            raise ValueError("engine_dir and executable are set together or not at all")
         return self
 
 
@@ -279,6 +307,39 @@ class system_config(cfgBaseModel):
         None,
         description="Lookup table relating spatially indexed rainfall time series to SWMM subcatchment IDs.",
         json_schema_extra=field_meta(required_when=[when("toggle_use_swmm_for_hydrology", True)]),
+    )
+    rain_on_grid_outside_rate_mm_per_hr: float | None = Field(
+        None,
+        ge=0,
+        description=(
+            "Rainfall rate, in mm per hour, applied to every DEM cell that lies inside no SWMM subcatchment when "
+            "the analysis's `runoff_source` is `rain_on_grid`. It becomes its own rain zone and its own column of "
+            "the rate file. There is no default, because the rate decides how much water falls outside the "
+            "watershed: preflight refuses a `rain_on_grid` analysis that leaves it unset."
+        ),
+        json_schema_extra=field_meta(),
+    )
+    solver_images: dict[str, dict[str, SolverImageEntry]] = Field(
+        default_factory=dict,
+        description=(
+            "User-built solver images or user-installed solver engines, by adapter key and then by launch-stage "
+            "name. An entry `{sha256}` names a container image by its SHA-256 alone; the image is found under "
+            "`container.sif_root` after `hhemt import-image` filed it there. An entry `{engine_dir, executable, "
+            "sha256}` names a user-installed engine whose executable must hash to the `sha256`. Provision "
+            "re-hashes each resolved image or executable and refuses a mismatch, naming the adapter and the stage."
+        ),
+        json_schema_extra=field_meta(),
+    )
+    supplementary_inputs: dict[str, dict[str, dict[str, Path]]] = Field(
+        default_factory=dict,
+        description=(
+            "Values an adapter reads that the SWMM description does not carry, by adapter key, then by the input "
+            "name the adapter declares, then by element kind. Each path is a CSV keyed by element name with one "
+            "column per value kind the adapter declares for that kind. Preflight refuses, for each enabled "
+            "adapter's declared input, a missing entry or file, a missing column, a keyed element with no row, "
+            "a row that names no element of its SWMM section, and any blank cell."
+        ),
+        json_schema_extra=field_meta(),
     )
     # ATTRIBUTES
     landuse_lookup_class_id_colname: str | None = Field(
