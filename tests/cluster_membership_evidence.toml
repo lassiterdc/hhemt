@@ -5044,6 +5044,29 @@ nodes = [
   "tests/test_force_rerun_subject_vocabulary.py::test_the_rejected_key_is_still_rejected",
   "tests/test_force_rerun_subject_vocabulary.py::test_the_validator_messages_name_an_admitted_key",
   "tests/test_full_suite_disk_check.py::test_a_catalogue_off_its_bound_digest_is_refused",
+  "tests/test_hecras_project_writer.py::test_a_bad_interval_is_refused[-5]",
+  "tests/test_hecras_project_writer.py::test_a_bad_interval_is_refused[0]",
+  "tests/test_hecras_project_writer.py::test_a_bad_interval_is_refused[1.5]",
+  "tests/test_hecras_project_writer.py::test_a_bad_interval_is_refused[60]",
+  "tests/test_hecras_project_writer.py::test_a_bad_interval_is_refused[None]",
+  "tests/test_hecras_project_writer.py::test_a_bad_interval_is_refused[nan]",
+  "tests/test_hecras_project_writer.py::test_a_boundary_kind_the_writer_is_not_given_is_refused_everywhere[free_outflow]",
+  "tests/test_hecras_project_writer.py::test_a_boundary_kind_the_writer_is_not_given_is_refused_everywhere[froude_number]",
+  "tests/test_hecras_project_writer.py::test_a_non_finite_series_is_refused",
+  "tests/test_hecras_project_writer.py::test_a_normal_slope_record_without_a_usable_slope_is_refused[-0.1]",
+  "tests/test_hecras_project_writer.py::test_a_normal_slope_record_without_a_usable_slope_is_refused[0.0]",
+  "tests/test_hecras_project_writer.py::test_a_normal_slope_record_without_a_usable_slope_is_refused[None]",
+  "tests/test_hecras_project_writer.py::test_a_normal_slope_record_without_a_usable_slope_is_refused[nan]",
+  "tests/test_hecras_project_writer.py::test_a_water_level_record_without_a_series_is_refused_by_name",
+  "tests/test_hecras_project_writer.py::test_duplicate_inflow_names_and_boundary_indexes_are_refused",
+  "tests/test_hecras_project_writer.py::test_every_record_key_of_HECs_example_that_the_writer_emits_is_spelled_as_in_the_example",
+  "tests/test_hecras_project_writer.py::test_fixed_width_rows_and_boundary_location_fields_have_the_examples_widths",
+  "tests/test_hecras_project_writer.py::test_geometry_holds_one_line_per_inflow_point_and_unsteady_keys_on_the_same_names",
+  "tests/test_hecras_project_writer.py::test_gridded_rain_names_the_source_as_ras_commander_spells_it",
+  "tests/test_hecras_project_writer.py::test_hydrograph_interval_and_solver_time_step_are_independent",
+  "tests/test_hecras_project_writer.py::test_numpy_numbers_are_finite_numbers_and_a_two_vertex_line_has_its_midpoint",
+  "tests/test_hecras_project_writer.py::test_unsteady_series_and_geometry_lines_must_be_the_same_set",
+  "tests/test_hecras_project_writer.py::test_water_level_is_a_stage_hydrograph_and_normal_slope_is_a_friction_slope",
   "tests/test_hpc_profile_currency.py::test_absent_model_field_fails[container-field]",
   "tests/test_hpc_profile_currency.py::test_absent_model_field_fails[partition-field]",
   "tests/test_hpc_profile_currency.py::test_absent_model_field_fails[top-level]",
@@ -5104,6 +5127,12 @@ nodes = [
   "tests/test_load_mode.py::test_direct_constructor_cannot_opt_out",
   "tests/test_load_mode.py::test_explicit_runnable_intent_raises",
   "tests/test_log_concurrency.py::test_rollups_compute_on_read_and_are_not_persisted",
+  "tests/test_open_boundaries_by_adapter.py::test_a_variable_mesh_carries_its_files_each_with_a_cell_size",
+  "tests/test_open_boundaries_by_adapter.py::test_an_entry_other_than_zero_or_one_is_refused_at_load",
+  "tests/test_open_boundaries_by_adapter.py::test_the_mesh_stanza_refuses_inputs_its_mode_does_not_take[kwargs0-nominal_cell_size_m is required]",
+  "tests/test_open_boundaries_by_adapter.py::test_the_mesh_stanza_refuses_inputs_its_mode_does_not_take[kwargs1-apply only to mode 'variable']",
+  "tests/test_open_boundaries_by_adapter.py::test_the_mesh_stanza_refuses_inputs_its_mode_does_not_take[kwargs2-nominal_cell_size_m]",
+  "tests/test_open_boundaries_by_adapter.py::test_the_mesh_stanza_refuses_inputs_its_mode_does_not_take[kwargs3-mode]",
   "tests/test_optional_path_existence_at_load.py::test_set_but_absent_optional_path_is_rejected_at_load",
   "tests/test_outfall_tier_provisioning.py::test_a_chunk_context_call_does_not_provision_and_a_warm_context_call_does",
   "tests/test_outfall_tier_provisioning.py::test_the_warm_target_provisions_the_tier_at_the_pin_and_directory_the_outfall_tests_use",
@@ -10431,6 +10460,30 @@ nodes = [
   "tests/test_golden_tier_equality.py::test_the_comparison_detects_one_perturbed_array",
   "tests/test_golden_tier_equality.py::test_the_comparison_detects_one_perturbed_store_array",
   "tests/test_review_1a_5_two_pass_fallback.py::test_the_variable_set_record_names_the_same_variable_count_at_the_base_and_the_head",
+]
+
+[[unproven]]
+kind = "site"
+key = "tests/test_hecras_measurement_record.py::test_the_7_0_2_plan_hdf_fixture_is_the_committed_file_and_holds_the_solver_results::pytest.importorskip#1"
+reason = "h5py = pytest.importorskip(\"h5py\")"
+nodes = [
+  "tests/test_hecras_measurement_record.py::test_the_7_0_2_plan_hdf_fixture_is_the_committed_file_and_holds_the_solver_results",
+]
+
+[[unproven]]
+kind = "site"
+key = "tests/test_hecras_project_writer.py::test_numpy_numbers_are_finite_numbers_and_a_two_vertex_line_has_its_midpoint::pytest.importorskip#1"
+reason = "np = pytest.importorskip(\"numpy\")"
+nodes = [
+  "tests/test_hecras_project_writer.py::test_numpy_numbers_are_finite_numbers_and_a_two_vertex_line_has_its_midpoint",
+]
+
+[[unproven]]
+kind = "site"
+key = "tests/test_hecras_project_writer.py::test_read_breaklines_reads_every_line_part_in_the_system_crs::pytest.importorskip#1"
+reason = "gpd = pytest.importorskip(\"geopandas\")"
+nodes = [
+  "tests/test_hecras_project_writer.py::test_read_breaklines_reads_every_line_part_in_the_system_crs",
 ]
 
 [[unproven]]
