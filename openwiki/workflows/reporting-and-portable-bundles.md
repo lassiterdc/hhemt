@@ -5,7 +5,7 @@ description: Select report renderer sets, consume portable bundles without rerun
 tags: [reporting, bundles, portability]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T05:10:44.247Z
+    at: 2026-12-12T05:22:13.427Z
 sources:
   - id: openwiki-source-5875ee0e4ad357ecdc2127d4
     resource: repo://docs/how-to/model-selection-procedure.md
@@ -23,13 +23,15 @@ sources:
     resource: repo://src/hhemt/bundle/_sheet.py
   - id: openwiki-source-f284df848939c12549e95bd9
     resource: repo://src/hhemt/bundle/combined_snakefile_generator.py
+  - id: openwiki-source-9c5a4300c0336bdd51577f1e
+    resource: repo://src/hhemt/bundle/snakefile_generator.py
   - id: openwiki-source-0939f8f536ea2d1f3219be0f
     resource: repo://src/hhemt/config/report.py
   - id: openwiki-source-639aaeeb8c5962c62c096fc9
     resource: repo://src/hhemt/report_renderers/_reporting_sets.py
   - id: openwiki-source-8a6a2682e3af41ba344a0e7a
     resource: repo://src/hhemt/report_renderers/model_selection.py
-generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
+generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
 ---
 
 # Reporting, render bundles, and experiment combination
@@ -44,9 +46,11 @@ Composition merges a shared renderer once and rejects sets that gate it on diffe
 
 ## Select models and compute configurations
 
-Use the `model_selection` set on a sensitivity analysis; it can be composed with `sensitivity`. Select the physics through `analysis.adapter_keys`, and set both `report.model_selection.base_adapter_key` and `base_member_id`. Preflight checks the member/adapter pair against the class table: unlisted or skipped pairs are refused, and a shared pair uses its class head as the comparison base.
+Use `reporting_set: [sensitivity, model_selection]` on a sensitivity run. Run entry rejects `model_selection` alone because it lacks the common pages the master workflow always builds; render-only selection does not run that check. Select the physics through `analysis.adapter_keys`, and set both `report.model_selection.base_adapter_key` and `base_member_id`. Preflight checks the member/adapter pair against the class table: unlisted or skipped pairs are refused, and a shared pair uses its class head as the comparison base.
 
 The four pages cover the run matrix, device-hour benchmarking, hydraulic RMSE against the modeled base, and accuracy versus cost. Read the requested pair and resolved head on each page before interpreting the comparison. The modeled base is a reference for agreement, not observational truth. See `docs/how-to/model-selection-procedure.md` for a worked configuration.
+
+If the base and planned heads use different runoff sources, the pages disclose the hydrology difference rather than presenting the comparison as like-for-like.
 
 The renderer resolves each quantity through the adapter descriptor's consolidated-group map. Not declaring a quantity means absent physics for that comparison, not a zero-valued result. A declared group or variable missing from the consolidated tree is a processing error. The selection page separates quantities into panels and keeps configurations with no common declared quantity in an unranked cost-only panel.
 
@@ -66,13 +70,15 @@ The loader also requires a layout stamp of at least 35, when `adapter_keys` move
 
 Portable archived configuration uses explicit per-field path policies. Carried inputs become bundle-relative paths, roots become `.` where required, and host-specific binary paths can become `None`. Consumers rebase relative `Path` fields against the bundle root before model validation. This validation checks archive shape, not universal file existence: each consuming operation owns its actual input requirements. In particular, regeneration checks a declared branding file before opening it.
 
-For self-contained emission, the same enumeration drives both the config rewrite and the input copy plan. It visits local terrain source paths individually (`surface_preparation.sources[*].path`), the optional footprint path, and the paths in the per-adapter prebuilt-model mapping. Descriptor-only entries carry no local path to copy. The plan stages existing inputs at the rewritten locations, including adjacent shapefile sidecars for carried files. Excluded files instead need citation coordinates and get digest-pinned `input_deposit` records; excluded directories are refused because this mechanism hashes files, not directory trees.
+For self-contained emission, the same enumeration drives both the config rewrite and the input copy plan. It visits local terrain source paths individually (`surface_preparation.sources[*].path`), the optional footprint path, per-adapter prebuilt-model paths, and any configured initial-condition raster or polygon file. Descriptor-only entries carry no local path to copy. The plan stages existing inputs at the rewritten locations, including adjacent shapefile sidecars for carried files. Excluded files instead need citation coordinates and get digest-pinned `input_deposit` records; excluded directories are refused because this mechanism hashes files, not directory trees.
 
 An enabled sweep extends this plan to nonempty carried-Path cells in `system.*` and `analysis.*` columns. Cell files are named under `sheet_inputs/{field}/{digest}/{basename}`, with a truncated SHA-256 directory to distinguish content. The carried sheet and `sensitivity_analysis_definition.csv` use these bundle-relative names; ordinary cell text is preserved. Missing files, directory cells, per-member `system_config_yaml` cells and ambiguous same-name excluded files are refused. Ingest resolves the rewritten cells from the bundle root.
 
 ## Regenerate a report locally
 
 Regeneration checks bundled plot build stamps before rendering; `declare_stale_plots=True` explicitly permits stale plots. This override does not rebuild solver results. It stages report artifacts and generates a report-only Snakefile, then uses Snakemake touch/report subprocesses rooted at the bundle. No simulation, processing, or consolidation rules are generated on this path.
+
+By default, emission carries the full analysis tree and existing per-scenario time-series stores even when no figure declares them. With `--omit-output-zarrs`, carried Zarr stores contain metadata but no chunks. Report-only regeneration uses existing figures; if a plot rule is rerun and its manifest declared an omitted store in full, the rule refuses rather than plotting fill values.
 
 The report format defaults to the bundled configuration. `auto` chooses HTML below 15 million figure bytes and ZIP otherwise; explicit HTML or ZIP overrides that choice. Python callers must resolve stale Snakemake locks themselves: regeneration refuses nonempty `.snakemake/locks`. A missing declared render input indicates an incomplete bundle and requires re-emission, not silently using defaults.
 

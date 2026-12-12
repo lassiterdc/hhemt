@@ -5,7 +5,7 @@ description: How HHEMT identifies persisted layouts, plans forward migrations, r
 tags: [migration, persistence, operations, compatibility]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T05:10:44.247Z
+    at: 2026-12-12T05:22:13.427Z
 sources:
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
@@ -29,14 +29,18 @@ sources:
     resource: repo://src/hhemt/version_migration/versions/V0035__analysis_adapter_list.py
   - id: openwiki-source-bd20bfeecb28e28513bc511b
     resource: repo://src/hhemt/version_migration/versions/V0036__surface_preparation_stanza.py
-generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
+  - id: openwiki-source-4b6fd0f4c3c1591e47e49900
+    resource: repo://src/hhemt/version_migration/versions/V0037__surface_group_kind.py
+  - id: openwiki-source-7c66383c290ec0150c7417e3
+    resource: repo://src/hhemt/version_migration/versions/V0038__initial_condition_stanza.py
+generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
 ---
 
 # Persisted layout versions and migrations
 
 ## Version ownership and first writes
 
-`LAYOUT_VERSION` is the persisted analysis/system layout contract (currently 36), not the installed package version. Render bundles have separate contracts: member `BUNDLE_SCHEMA_VERSION` is 7 and combined-bundle schema is 8. Do not baseline an analysis to repair a bundle-reader mismatch.
+`LAYOUT_VERSION` is the persisted analysis/system layout contract (currently 38), not the installed package version. Render bundles have separate contracts: member `BUNDLE_SCHEMA_VERSION` is 7 and combined-bundle schema is 8. Do not baseline an analysis to repair a bundle-reader mismatch.
 
 Analysis execution and submission paths call `stamp_new_target` on first materialization; static-plot submission and the cleanup path also gate their work with a stamp. Stamping is not automatic migration:
 
@@ -82,6 +86,8 @@ The runner builds a context, calls `upgrade` to accumulate operations, prints th
 
 This is a **per-migration progress record, not a whole-run rollback transaction**: operations execute sequentially, and the runner has no global rollback around them. A failure can leave partial filesystem changes before the version is advanced. Inspect the failed operation and its migration-specific idempotency/conflict behavior before retrying; do not manually advance the version to skip unfinished work. Selected filesystem/argument errors during planning are wrapped as `MigrationConflictError`; programming errors such as `AttributeError` are deliberately allowed to propagate.
 
+Take an independent backup of the target before applying changes. A migration's labeled Snakemake metadata backup is not a backup of the analysis YAML or Zarr stores.
+
 Version-file writes use a temporary file plus `os.replace`. Writes and history read-modify-write use the version-file lock; history updates also require the on-disk version to match the expected predecessor. These locks protect version records, not an exclusive lock around the complete migration chain. JSON-log primitives use their own log locks. The Snakemake metadata-clearing primitive renames metadata to a labeled backup and preserves an existing backup on retries.
 
 ## Layout 35: migrate the stored model selection
@@ -98,9 +104,21 @@ During planning, an existing referenced raster with no declared nodata value and
 
 The nodata guard only opens a referenced DEM that exists as a file. A successful YAML migration therefore does not certify the availability of a missing source raster; that remains a prerequisite of surface setup.
 
+## Layout 37: rename consolidated surface branches
+
+V0037 moves registered families' `<family>/triton/{summary,timeseries}` groups to `<family>/surface/{summary,timeseries}` in analysis stores and member nodes of experiment stores. Other branches are left in place. A destination `surface` sibling alongside a legacy `triton` group is a planning conflict; the migration does not merge them.
+
+A moved branch gets `common_grid_id` only when its CRS and coordinate arrays match the grid derived from saved configuration anchors. The migration does not open source DEMs to infer a grid. Branches that cannot be verified are reported as unstamped, and their store's consolidation stamp is cleared. The migration also rewrites old group keys in recorded clearing metadata, including on a retry that finds the store move already complete.
+
+## Layout 38: migrate the initial-water configuration
+
+V0038 checks the root `cfg_analysis.yaml` and each `*.yaml` directly inside a `members/` child directory. A named `TRITON_initial_depth_raster` becomes `initial_condition: {source: supplied_raster, path: …, kind: …}`. It carries over `units`, `datum_offset` and `nodata_fill` only where present and non-null. A raster without a kind blocks planning and names the YAML copy; set `depth` or `water_surface_elevation` rather than guessing from the grid.
+
+The migration removes all five retired initial-depth keys, including orphaned settings from a copy with no raster. It leaves the two initial discharge raster fields untouched. An existing `initial_condition` is not overwritten, and copies without retired keys plan no writes. See [TRITON inputs](../../docs/how-to/triton-inputs.md#5-start-from-initial-conditions) for the current stanza and its open-water alternative.
+
 ## Bundle compatibility is separate
 
-Member and combined bundle readers require exact matches against their respective local schema constants. A newer member schema requires upgrading the toolkit; an older one must be re-emitted from the source analysis. Even with the correct schema, the member reader rejects manifests with missing `layout_version` or a value below the fixed floor of 35: bundled configs are not migrated. Migrate the source analysis as needed and re-emit. Combined bundles use their own schema guard and must be re-combined when incompatible.
+Member and combined bundle readers require exact matches against their respective local schema constants. A newer member schema requires upgrading the toolkit; an older one must be re-emitted from the source analysis. Even with the correct schema, the member reader rejects manifests with missing `layout_version` or a value below the fixed floor of 35. Meeting that floor does not migrate the bundled YAML or guarantee it will validate against the current config models. Migrate the source analysis as needed and re-emit. Combined bundles use their own schema guard and must be re-combined when incompatible.
 
 ## Related workflows
 

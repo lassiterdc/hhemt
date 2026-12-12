@@ -5,10 +5,12 @@ description: Explains configuration ownership, strict input-path loading, condit
 tags: [configuration, validation, preflight]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T05:10:44.247Z
+    at: 2026-12-12T05:22:13.427Z
 sources:
   - id: openwiki-source-7c7ce9fe78fdbc933b114210
     resource: repo://hooks/config_reference.py
+  - id: openwiki-source-a6e64a9e870fd90853fbe3e5
+    resource: repo://src/hhemt/adapters/_triton_family.py
   - id: openwiki-source-6d908241e06edc8c89a26aeb
     resource: repo://src/hhemt/adapters/registry.py
   - id: openwiki-source-b9d0ed732962cf4f4ec1584c
@@ -25,15 +27,21 @@ sources:
     resource: repo://src/hhemt/config/hpc_system.py
   - id: openwiki-source-f8786678943e3866638cadbf
     resource: repo://src/hhemt/config/loaders.py
+  - id: openwiki-source-0939f8f536ea2d1f3219be0f
+    resource: repo://src/hhemt/config/report.py
   - id: openwiki-source-88825e64a5247cf5e2aa69d7
     resource: repo://src/hhemt/config/system.py
+  - id: openwiki-source-b05c0506a3c39062473ff2fb
+    resource: repo://src/hhemt/supplementary_inputs.py
   - id: openwiki-source-b51a8bc30a6bc6410c75a4e0
     resource: repo://src/hhemt/surface/config.py
+  - id: openwiki-source-37cdeaa6af1f79bff4553809
+    resource: repo://src/hhemt/surface/footprints.py
   - id: openwiki-source-5fee4361564019699ffd6a76
     resource: repo://src/hhemt/validation.py
   - id: openwiki-source-b0702e80b7bd8c48e4c854da
     resource: repo://src/hhemt/version_migration/versions/V0035__analysis_adapter_list.py
-generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
+generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
 ---
 
 # Configuration loading and preflight validation
@@ -75,11 +83,19 @@ The required system `surface_preparation` stanza lists uniquely named sources an
 
 Preflight rejects unregistered adapters and reports the system fields needed when a selected adapter lacks a declared scenario input. The capability probe uses `SWMM_model` for the drainage network; for surface products it checks `watershed_gis_polygon` and any local source files in `surface_preparation`. Descriptor sources contribute no file to that probe. Preflight also rejects a sensitivity row that changes the primary adapter list and checks the SWMM role sections declared by enabled adapters.
 
+### Runoff and supplementary inputs
+
+- `runoff_source` defaults to `swmm_hydrographs`. `rain_on_grid` needs support from every enabled adapter, a subcatchment-to-gauge mapping, and an explicit outside-subcatchment rain rate. Preflight also refuses coupled roles that still load `SUBCATCHMENTS`, which would add runoff on top of the direct rainfall, and requires a confirmed TRITON commit for TRITON-family adapters. The confirmed-commit set is currently empty.
+- For supplementary inputs an enabled adapter declares, provide a CSV at `system.supplementary_inputs[adapter_key][input_name][element_kind]`. A SWMM-keyed CSV starts with element names from the declared section; an unkeyed CSV needs at least one data row. Preflight reports missing entries, files, required columns or keyed rows, unknown element names, and blank required cells with field-specific fix hints.
+
 ### Surface and prebuilt input checks
 
 - Before retrieval, preflight can resolve descriptor metadata, check vertical transform availability and adapter mask support, and enforce the fetch-area contract. A descriptor-backed source or footprint requires `fetch_buffer_m` when any target grid anchor is unset; otherwise preflight rejects that field.
 - Preflight only opens source rasters for the finest-source resampling check and missing-cell audit when every source is a local file. The finest source must omit `resampling`; the others must specify it. At run entry, hhemt checks solver licenses, fetches descriptor inputs, then fetches the PROJ grids needed for their resolved vertical references before writing the workflow.
 - `footprint_treatment` is required exactly when the system names a footprint source. A surface adapter must support the chosen treatment or have a prebuilt entry covering surface products. Preflight checks each `prebuilt_model_directories` entry for a registered adapter that declares prebuilt contents, an existing path, and a nonempty dataset-license list.
+- `initial_condition` is optional and solver-neutral: `seed_from_open_water` takes the event's initial boundary water level; `supplied_raster` supplies depth or elevation converted to depth against the solver DEM. An unset stanza starts dry; a resume checkpoint overrides it. If set, preflight names each adapter that cannot read it and rejects seeding polygons that overlap or do not name a configured water-level outfall.
+
+Surface checks concern terrain and solver inputs, not report suitability. Preflight checks renderer dependencies when given a report config; the analysis run separately validates each selected reporting set against the analysis shape and required sensitivity axes before composing the sets.
 
 ### SWMM thread counts
 

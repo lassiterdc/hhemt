@@ -5,7 +5,7 @@ description: Event forcing, runnable SWMM role derivation, runoff generation, an
 tags: [scenario, swmm, forcing, coupling, preparation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T05:10:44.247Z
+    at: 2026-12-12T05:22:13.427Z
 sources:
   - id: openwiki-source-a6e64a9e870fd90853fbe3e5
     resource: repo://src/hhemt/adapters/_triton_family.py
@@ -19,21 +19,27 @@ sources:
     resource: repo://src/hhemt/adapters/tritonswmm.py
   - id: openwiki-source-a4d8f719ac710d6d204d0826
     resource: repo://src/hhemt/prepare_scenario_runner.py
+  - id: openwiki-source-5b9f5518b8c292c67f0c089e
+    resource: repo://src/hhemt/provenance.py
   - id: openwiki-source-42f09cf054486a12425dd94b
     resource: repo://src/hhemt/runoff.py
   - id: openwiki-source-51208d52fef3a5c875db333f
     resource: repo://src/hhemt/scenario_inputs.py
   - id: openwiki-source-92b126da4e4928a37957abfc
     resource: repo://src/hhemt/scenario.py
+  - id: openwiki-source-b05c0506a3c39062473ff2fb
+    resource: repo://src/hhemt/supplementary_inputs.py
   - id: openwiki-source-04443c3466e25262a54b89fb
     resource: repo://src/hhemt/swmm_runnable.py
   - id: openwiki-source-ca40d3b1e19cec7df122de70
     resource: repo://src/hhemt/swmm_runoff_modeling.py
   - id: openwiki-source-456ef1d1785196c694800cc0
     resource: repo://src/hhemt/swmm_utils.py
+  - id: openwiki-source-26a764e36745544ab264a8b2
+    resource: repo://src/hhemt/triton_cfg.py
   - id: openwiki-source-5fee4361564019699ffd6a76
     resource: repo://src/hhemt/validation.py
-generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
+generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
 ---
 
 # Scenario inputs and SWMM model preparation
@@ -46,7 +52,15 @@ The preparation entrypoint is `python -m hhemt.prepare_scenario_runner`. Its sub
 
 Shared preparation writes weather, rainfall and water-level files, and the hydraulics model once. Network-only adapters build their inputs before runoff: the standalone SWMM adapter writes and checks the full model at this point. The shared stage then prepares runoff, writes the external-boundary files, and publishes any hydrographs before surface adapters build their inputs. TRITON and `tritonloose` write their own configurations. The coupled adapter writes `TRITONSWMM.cfg` for any enabled surface model, but writes the coupling selection only when the coupled model itself is enabled.
 
-`RunoffSource` separates model writing, execution, and hydrograph publication. Enabled surface adapters choose a source; each distinct source runs once in registration order. SWMM hydrology produces the `hyg_locs` and `hyg_timeseries` pair. Turning off `toggle_use_swmm_for_hydrology` omits that source without substituting another; it does not disable the flooding source selected by `tritonloose`.
+`RunoffSource` separates model writing, execution, and forcing publication. The analysis chooses `runoff_source` (default `swmm_hydrographs`); enabled surface adapters map that selection to a concrete source in their descriptors. Each distinct source runs once in registration order. Under `swmm_hydrographs`, SWMM hydrology produces the `hyg_locs` and `hyg_timeseries` pair. Turning off `toggle_use_swmm_for_hydrology` omits that source without substituting another; it does not disable the flooding source selected by `tritonloose`.
+
+`rain_on_grid` instead rasterizes the SWMM subcatchment polygons against the prepared DEM, assigning one zone per mapped rain gauge and one extra zone for cells outside all polygons. It runs no runoff model and writes gross rainfall in mm/h by zone, including the configured outside rate. The TRITON CFG writes `num_runoffs`, `runoff_filename`, and `runoff_map` together; under `swmm_hydrographs` it writes a zero count and no file keys. The selection is recorded on the run's provenance action.
+
+Preflight refuses rain-on-grid when an enabled adapter lacks support (including `tritonloose`), a coupled adapter reads SWMM subcatchment loading, or the gauge mapping or outside-zone rate is absent. TRITON-family use also requires a confirmed full solver SHA. The allowlist is currently empty: having the source writer and CFG keys is not evidence that a TRITON build has passed this gate.
+
+## Supplementary inputs are descriptor-driven
+
+Preflight checks `system_config.supplementary_inputs[adapter_key][input_name][element_kind]` for each declared kind. A keyed CSV uses its first column for element names from the declared SWMM section (filtered by the kind's selector, if any) and named columns for required values. An unkeyed CSV has no name column and must contain at least one data row. The gate reports missing paths, files, required columns or keyed rows, unknown element names, and blank required values. This is an input-completeness check, not a solver translation.
 
 ## Weather event identity and extent
 

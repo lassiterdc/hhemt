@@ -5,7 +5,7 @@ description: How consolidated analyses acquire RO-Crate provenance, how publicat
 tags: [provenance, ro-crate, publication, licensing, globus]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T05:10:44.247Z
+    at: 2026-12-12T05:22:13.427Z
 sources:
   - id: openwiki-source-d6a9eb56960e984a3cd0cce3
     resource: repo://CITATION.cff
@@ -17,6 +17,8 @@ sources:
     resource: repo://src/hhemt/adapters/license.py
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
+  - id: openwiki-source-ea7b56af0faf7307f82de86d
+    resource: repo://src/hhemt/bundle/_emit.py
   - id: openwiki-source-36d65f12e05a99a16e66e8db
     resource: repo://src/hhemt/globus_transfer.py
   - id: openwiki-source-cdb06fae94a673beaa807df4
@@ -27,13 +29,15 @@ sources:
     resource: repo://src/hhemt/provenance.py
   - id: openwiki-source-769d371100f2111b21c29fd2
     resource: repo://src/hhemt/publishing.py
+  - id: openwiki-source-2ab907e5933670879507da45
+    resource: repo://src/hhemt/sif/identity.py
   - id: openwiki-source-9f5f6cd23a0768678401244b
     resource: repo://src/hhemt/surface/record.py
   - id: openwiki-source-bd45fd2d8ae7365075c468df
     resource: repo://src/hhemt/surface/runner.py
   - id: openwiki-source-5fee4361564019699ffd6a76
     resource: repo://src/hhemt/validation.py
-generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
+generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
 ---
 
 # Provenance, licenses, publication, and transfers
@@ -42,7 +46,7 @@ generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
 
 Consolidation owns provenance emission; publication consumes it rather than retroactively changing the archive. The analysis consolidation path gathers the variables and attributes actually emitted, calls `emit_provenance`, embeds its core on the DataTree, writes the summary store, and writes the full graph beside it as `ro-crate-metadata.json`. This keeps variable descriptions aligned with the stored products, rather than merely the static vocabulary. See [output data model](../concepts/output-data-model.md).
 
-`emit_provenance` reads the analysis log as its source of record. It creates per-member/event/model `CreateAction` entities linking input objects, output results, the toolkit, and an optional SIF identity. Submission time and node come from persisted log fields, not a fresh emission timestamp. The function returns two serializations: an allowlisted embedded core and the full sidecar graph. The SIF is optional; the emitter does not imply that every analysis ran in a container.
+`emit_provenance` reads the analysis log without modifying it. It creates per-member/event/model `CreateAction` entities linking input objects, output results, the toolkit, and an optional SIF identity, and records the selected runoff source. Submission time and node come from persisted log fields, not a fresh emission timestamp. The function returns an allowlisted embedded core and the full sidecar graph. When no SIF spec is supplied, the emitter uses the setup digest in the system log if available; it does not invent a download URL or imply that every run used a container.
 
 The activity ID is `#run-{member_id}-{event_iloc}-{adapter_key}`. The member segment is empty for regular analyses and uses the member's full configured analysis ID otherwise. The last segment is the enabled adapter key (`swmm`, for example), not the persisted tree family (`swmm_only`). If a scenario directory has already been cleared, the emitter recovers its output names from the retained scenario record.
 
@@ -54,11 +58,13 @@ Canonical JSON-LD fixes context, entity ordering, and key ordering. The core exc
 
 If the configuration was accidentally edited, restore the terms the archive already carries. For an intentional license change, set the new terms and regenerate consolidation with `reprocess(start_with='consolidate', regenerate_existing=True)` before publishing. The failure message explicitly requires regeneration rather than assuming that a normal consolidation revisit rewrites an existing store.
 
-Solver terms are separate from the deposited dataset license. Preflight checks each program in an enabled adapter's declaration against the selected source-build or container route and checks the exact accepted terms version when required. The crate records the declaration and links each run to its provisioning route. An explicitly supplied binary can be recorded by SHA-256 without including its path or executable bytes; the built-in adapters do not use that route. These records document what was used; they do not grant redistribution rights.
+Solver terms are separate from the deposited dataset license. Preflight derives each enabled adapter's configured stage routes: source build, container image, or explicitly configured engine. Every declared program must permit at least one of those routes; where required, the recorded acceptance must match the exact terms version. A configured stage image or engine is rehashed during preflight.
 
-For prebuilt model directories, the crate records declared contents and per-dataset licenses without the directory's local path. A successful publication reports each `unknown` prebuilt dataset license as a finding, not a refusal; the archived license check for the deposit still applies.
+The crate records program declarations and each run's configuration-derived routes in stage order (a scalar for one stage). This does not by itself archive the resolved stage image or engine digests. A separate `emit_provenance(user_supplied_binaries=...)` argument emits the SHA-256 of an explicitly passed executable, not its path or bytes; normal consolidation does not pass it. The optional system-log SIF digest is separate from those stage routes. None of these records grants redistribution rights.
 
-Surface preparation keeps a separate system record. Each stage records checksummed inputs and outputs and the operations between them; the record can also hold PROJ-grid digests, missing-value audits, and footprint coverage. Each stage is validated before atomic replacement. See [surface preparation and retrieval](surface-preparation-and-retrieval.md).
+For prebuilt model directories, the crate records declared contents and per-dataset licenses without the directory's local path. A successful publication reports each `unknown` prebuilt dataset license as a finding, not a refusal. It also reports user-supplied surface layers with no license set; descriptor-backed layers and explicitly stated `unknown` layer licenses are excluded from that finding. The archived license check for the deposit still applies.
+
+Surface preparation keeps a separate system record. Each stage records checksummed inputs and outputs and the operations between them; the record can also hold PROJ-grid digests, missing-value audits, footprint coverage, and the observed, acknowledged and unknown input data years. Each stage is validated before atomic replacement. See [surface preparation and retrieval](surface-preparation-and-retrieval.md).
 
 ## Deposit units and target boundaries
 

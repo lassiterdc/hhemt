@@ -5,7 +5,7 @@ description: Traces adapter selection through preflight, scenario preparation, e
 tags: [architecture, solver-adapters, orchestration, sensitivity]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T05:10:44.247Z
+    at: 2026-12-12T05:22:13.427Z
 sources:
   - id: openwiki-source-a342decbf98cd6d81c16811d
     resource: repo://src/hhemt/adapters/base.py
@@ -45,7 +45,7 @@ sources:
     resource: repo://src/hhemt/validation.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
+generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
 ---
 
 # Solver adapters and the ensemble run plan
@@ -70,13 +70,13 @@ For a regular launch, the adapter-list check reports a change before submission 
 
 `tritonloose` runs standalone EPA SWMM during preparation, groups non-outfall flooding by DEM cell, and passes the resulting hydrographs to the TRITON-only binary. There is no flow back into SWMM during the surface run. In contrast, `tritonswmm` gives the coupled solver both the network and the surface products. The loose adapter reads only surface products at the solver boundary; its flooding source is independent of `toggle_use_swmm_for_hydrology`.
 
-The runoff selector deduplicates module-declared source names across enabled surface adapters in registry order. An unknown source name raises `ProcessingError`; network-only adapters do not contribute a source.
+For each enabled surface adapter, the selector looks up the analysis's `runoff_source` in the descriptor's map, then runs each distinct implementation once in registry order. Network-only adapters do not contribute a source. A missing mapping or an unknown implementation raises `ProcessingError`. `swmm_hydrographs` is the default; `rain_on_grid` supplies gross rainfall by zone only where the adapter declares support.
 
 The loose adapter shares the TRITON-only compile flag and build state. When native setup successfully builds a solver, it removes further build requests for adapters with the same compilation-success field; their provision acts then check that build instead of rebuilding it.
 
 ## License checks
 
-Registration and `is_registered()` establish identity, not license clearance. Resolving an adapter with `get()` (also used by `descriptor()`) refuses a missing declaration or unresolved terms. The contextual gate used by preflight and the analysis run also checks every declared program against the configured route and any required terms-version acceptance in `system.solver_license_acceptance`. The route is source build or container image according to the HPC container configuration. `tritonloose` declares both TRITON and SWMM even though its solver descriptor is not coupled.
+Registration and `is_registered()` establish identity, not license clearance. Resolving an adapter with `get()` (also used by `descriptor()`) refuses a missing declaration or unresolved terms. Preflight and the analysis run derive routes from the adapter's configured stages. Each declared program must permit at least one of those routes and satisfy any required terms-version acceptance in `system.solver_license_acceptance`. A configured stage image selects the container route; a configured engine directory selects the user-supplied-binary route. Without a stage entry, the cluster container setting decides between container image and source build. `tritonloose` declares both TRITON and SWMM even though its solver descriptor is not coupled.
 
 ## Six acts and their callers
 
@@ -85,9 +85,11 @@ Registration and `is_registered()` establish identity, not license clearance. Re
 | `declare` | The registry calls it at registration and retains the descriptor. It must not load a solver or read files. |
 | `provision` | Native setup invokes the selected adapters to build or check builds according to the system's requested-build policy. The native simulation runner checks the selected adapter; container runs skip that host build check. |
 | `build_inputs` | Scenario preparation dispatches built-ins before or after runoff according to whether they need surface products. For compatibility it can still write the coupled CFG for a surface-only run without thereby planning a coupled run. |
-| `compose_launch` | `TRITONSWMM_run.prepare_simulation_command()` asks the adapter for its executable, arguments, solver environment, and resume step. The adapter does not start a process; the core owns wrappers such as `srun`, `mpirun`, and the host container environment. |
-| `judge_completion` | `model_run_completed()` accepts only the selected adapter's `COMPLETE` verdict. Solver file evidence, not an exit code alone, determines the verdict. |
+| `compose_launch` | Returns a non-empty ordered tuple of named stages with executable, arguments, environment, and optional resume or image information. The adapter does not start a process; the core assembles the selected stage's wrapper and launches it. |
+| `judge_completion` | Reads solver files for one stage; an exit code alone is not a verdict. `model_run_completed()` requires `COMPLETE` for every stage without composing the chain. |
 | `consolidate` | The built-in implementations expose per-scenario summary writing through the protocol. The production time-series runner still calls `write_summary_outputs()` directly with a model key and scope. Analysis-level assembly is a separate step: it filters its supported output modes by planned tree family before populating the DataTree. |
+
+The shared loop starts at the first incomplete stage on a normal restart (stage zero on a forced run), waits for each launched stage, and does not start later stages after a non-`COMPLETE` verdict. All four registered adapters currently return one `solve` stage; the multi-stage interface does not add a registered HEC-RAS adapter.
 
 This is a dispatch seam, not a guarantee that an arbitrary external solver has end-to-end support. Scenario preparation enumerates built-ins, path declarations use the existing `ScenarioPaths` schema, and the production tree assembler still has a mode map. The tracked conformance test exercises all six acts with a solver-free double, including explicit process launch after composition and checking that the written summary matches the run output. The declaration-residue test checks selected core files for model-name branches and tables and verifies that planted examples are detected. These tests were inspected in Git, not executed.
 

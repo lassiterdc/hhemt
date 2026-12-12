@@ -5,7 +5,7 @@ description: Native compilation boundaries, partition-resolved GPU targets, iden
 tags: [solver, compilation, containers, apptainer, identity]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T05:10:44.247Z
+    at: 2026-12-12T05:22:13.427Z
 sources:
   - id: openwiki-source-9b00d480292dea607c832ef8
     resource: repo://containers/README.md
@@ -15,8 +15,14 @@ sources:
     resource: repo://justfile
   - id: openwiki-source-e4e3b234839bf932f2ec7085
     resource: repo://src/hhemt/_compile_venue.py
+  - id: openwiki-source-a342decbf98cd6d81c16811d
+    resource: repo://src/hhemt/adapters/base.py
+  - id: openwiki-source-a1a58a4305a84c6533b8a485
+    resource: repo://src/hhemt/adapters/license.py
   - id: openwiki-source-5431e03c2c45d821378132c1
     resource: repo://src/hhemt/adapters/tritonswmm.py
+  - id: openwiki-source-15bc8d0cbe6b4bd1d7c8f314
+    resource: repo://src/hhemt/cli.py
   - id: openwiki-source-8c5027a2ab5d04823b61b767
     resource: repo://src/hhemt/config/hpc_system.py
   - id: openwiki-source-76507eb2d2ecd573f79f8fd2
@@ -43,7 +49,9 @@ sources:
     resource: repo://src/hhemt/sif/transaction.py
   - id: openwiki-source-e026674a4e4c40d1fa882dd1
     resource: repo://src/hhemt/system.py
-generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
+  - id: openwiki-source-5fee4361564019699ffd6a76
+    resource: repo://src/hhemt/validation.py
+generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
 ---
 
 # Solver builds and container identity
@@ -54,7 +62,7 @@ Native setup dispatches `provision` once per enabled adapter. A workflow setup a
 
 `triton` and `tritonloose` share `--compile-triton-only` and the same native build tier. The flag requests both keys, but only enabled adapters are provisioned. If both are enabled, the first successful provision clears the build request for adapters sharing its tier; the next adapter checks that tier without rebuilding it, even when recompilation was requested.
 
-The test venue is a separate boundary from normal operator builds. `just test-gated` requires the compile tier but does not declare `HHEMT_COMPILE_VENUE`. During pytest, compilation and SWMM execution require a permitted venue; set `HHEMT_COMPILE_VENUE=toolchain` only on a machine authorized to build and run the solver. Ordinary standalone invocations outside a test phase are not subject to that test-phase refusal.
+The test venue is separate from requiring a test tier. `just test-gated` sets `HHEMT_REQUIRE_COMPILE_TIER=1`, making a compile-tier skip a failure, but does not declare `HHEMT_COMPILE_VENUE`. During a pytest test phase, compilation and SWMM execution require a permitted venue; set `HHEMT_COMPILE_VENUE=toolchain` only on a machine permitted to build and run the solver. Ordinary standalone invocations outside a test phase are not subject to that refusal.
 
 GPU hardware and compilation backend belong to the selected HPC partition. `resolve_gpu_target` returns that pair or `(None, None)` when no configured GPU target resolves. Setup explicitly refuses requested GPUs without a resolved backend. A workstation invocation without an HPC profile takes the CPU path. See the [compilation guide](../../docs/how-to/compiling-the-solver.md) for commands and [HPC execution](../operations/hpc-execution.md) for scheduler placement.
 
@@ -82,9 +90,13 @@ A passing image is hashed and accompanied by a manifest containing identity, rea
 
 Container preflight recomputes identity for each required partition. It requires the image and manifest, compares manifest identity, rehashes image bytes, and checks recorded identity/TRITON/toolkit labels plus standalone SWMM when declared. The ordinary path refuses missing images; `build_sifs=True` can downgrade that particular absence to a warning so a build pre-step can supply it. Existing corrupt or mismatched images are not thereby accepted. Runtime preflight uses the transaction's recorded label set; the build transaction is where fresh image label inspection occurs.
 
-The launcher core resolves the partition-specific image and wraps the adapter's executable with `apptainer exec`. It adds the configured GPU flag only in GPU mode and binds the adapter's writable output directory if it declares one, so TRITON writes go to the host rather than the read-only image. Both launch forms get configured, system, and analysis binds; serial-only adapters get no pre-exec modules or injected libraries. Other adapters use the host profile's pre-exec modules, optional Cray ABI setup, and library injection.
+For the built-in partition-image path, the core resolves the partition SIF and the adapter's executable with `apptainer exec`. It adds the configured GPU flag only in GPU mode and binds the adapter's declared writable output directory. The ordinary executable closure runs before the already-completed gate and before the adapter can prune or pick checkpoints. A refusal at that point leaves those records untouched.
 
-Executable closure and image identity resolution occur before the already-completed run gate, forced-rerun pruning, or checkpoint selection. A refusal at that boundary leaves the run log and checkpoint tree untouched, even for a run that would otherwise have been skipped.
+A `LaunchStage` instead can name its own image digest and executable inside that image. The core resolves that digest under the cluster's `container.sif_root` and wraps the stage even in a native analysis. This uses the stage executable, not the partition SIF's `exe_in_sif` lookup or TRITON-specific output bind. Stage-image resolution occurs after the completed gate, once the adapter has supplied the chain.
+
+Both wrappers receive the configured, system, and analysis binds. Serial-only adapters get the bind-only host environment; other adapters also use configured pre-exec modules, optional Cray ABI setup, and library injection.
+
+To file a user-built SIF, run `hhemt import-image PATH --hpc-system-config PROFILE`, then use the printed SHA-256 in `system_config.solver_images[adapter_key][stage_name]`. A stage entry can instead identify a user-installed engine with `engine_dir`, `executable`, and `sha256`. Preflight resolves and rehashes the image or engine file and reports mismatches against the adapter and stage. The engine entry supplies a provisioning route and validation target; the adapter still owns the executable it puts in the launch chain.
 
 Image integrity does not imply solver support for every configuration key. The coupling list, DEM-derived rims, and driven-stage outfalls are separate feature gates; the Norfolk commit `bc7936957a20` appears in each corresponding container allowlist. The driven-stage check requires the image's recorded TRITON SHA to equal the configured pin and be explicitly listed, not merely be newer. This is not approval for unrelated switches such as a per-node manhole table.
 

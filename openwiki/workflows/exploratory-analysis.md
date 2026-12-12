@@ -5,7 +5,7 @@ description: In-process exploratory calculations, exact and magnitude comparison
 tags: [eda, sensitivity, validation, reproducibility, reporting]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T05:10:44.247Z
+    at: 2026-12-12T05:22:13.427Z
 sources:
   - id: openwiki-source-16a7e9a20df016cd4209c0dc
     resource: repo://docs/how-to/running-eda.md
@@ -15,6 +15,8 @@ sources:
     resource: repo://src/hhemt/analysis_validation.py
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
+  - id: openwiki-source-4f89e2f29a238af7aa2648fe
+    resource: repo://src/hhemt/comparison.py
   - id: openwiki-source-528b694574404109ed10c3da
     resource: repo://src/hhemt/eda/_plotting.py
   - id: openwiki-source-a98b885dc567b03f7525d98f
@@ -29,7 +31,7 @@ sources:
     resource: repo://src/hhemt/eda/raw_byte_identity.py
   - id: openwiki-source-307087f14bd0c7a3cde6ea8d
     resource: repo://src/hhemt/processing_analysis.py
-generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
+generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
 ---
 
 # EDA and sensitivity verification
@@ -75,6 +77,8 @@ The cross-simulation check normally compares sensitivity members against a refer
 
 Summary checks read through each member's combined-output retrieval, which can resolve a verified consolidated summary slice after per-scenario stores were reclaimed. They label the instrument `summary_tier`, with float32 epsilon as the coarsest disclosed floor when depth is included. They cannot establish raw double-precision identity below that floor.
 
+Cross-solver hydraulic comparison is not an exact-equality check. Its reader checks grid identity, projects native mesh fields onto the prepared DEM grid, and derives missing depth or elevation against the verified terrain used by that adapter. Matching variable names are not sufficient: the comparison also checks that their mode-specific definitions agree.
+
 ## Raw identity versus clean/resume comparison
 
 `check_raw_byte_identity` compares the passed primary's **own** configurations against minimum-device references within CPU/GPU device classes. It applies on either a clean or resume primary. Clean-versus-resume between separate primaries belongs on the combined-experiment intercomparison surface, not a fabricated pair inside a single-arm primary.
@@ -101,6 +105,8 @@ Rendering validates every enabled kind against the registry before narrowing. Mi
 
 Select the report question independently of running EDA. `compute_sensitivity` and `dem_resolution` require the corresponding sweep axis; `compute_config_byte_identity` requires retained raw outputs. The separate `model_selection` reporting set requires an explicit base adapter and member, and compares hydraulic accuracy and cost rather than asserting compute identity.
 
+For a sensitivity run, compose `[sensitivity, model_selection]`. The standalone model-selection section lacks the common workflow pages and is rejected before workflow generation.
+
 Run EDA before bundling if its figures/data should travel: figure manifests declare the derived source artifacts for harvesting. Emitting a bundle before EDA omits that content.
 
 Promotion APIs do not create a new renderer implementation. `promote_eda_plot_to_static_config` writes a validated base static-plot YAML, but its current header explicitly notes that EDA-ID dispatch in the static consumer is deferred. `register_eda_plot_in_reporting_set` validates names and requires an existing EDA-capable reporting set, then returns an intent record; it does not mutate a live renderer selection or install arbitrary routing. Selecting an existing reporting adapter and registering a new arbitrary plot are different operations.
@@ -111,5 +117,6 @@ Promotion APIs do not create a new renderer implementation. `promote_eda_plot_to
 - [Sensitivity and synthetic experiments](sensitivity-and-synthetic-experiments.md)
 - [Diagnostics and in-flight control](../operations/diagnostics-and-in-flight-control.md)
 - [Reporting and portable bundles](reporting-and-portable-bundles.md)
+- [Solver verification](../concepts/solver-verification.md)
 
 Source inspection only; no EDA calculation, notebook kernel, solver, or test was executed.

@@ -5,7 +5,7 @@ description: Follow a configured ensemble from CLI or Toolkit through generated 
 tags: [workflow, ensemble, snakemake, execution]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T05:10:44.247Z
+    at: 2026-12-12T05:22:13.427Z
 sources:
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
@@ -23,6 +23,8 @@ sources:
     resource: repo://src/hhemt/run_plan.py
   - id: openwiki-source-cbb6b02e668804cc97a4e3d1
     resource: repo://src/hhemt/run_simulation_runner.py
+  - id: openwiki-source-76507eb2d2ecd573f79f8fd2
+    resource: repo://src/hhemt/run_simulation.py
   - id: openwiki-source-0b4adb1ce413cf639f14defe
     resource: repo://src/hhemt/scenario_records.py
   - id: openwiki-source-92b126da4e4928a37957abfc
@@ -39,7 +41,7 @@ sources:
     resource: repo://src/hhemt/toolkit.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
+generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
 ---
 
 # Ensemble workflow lifecycle
@@ -86,7 +88,7 @@ The generator uses event IDs in wildcarded flags and maps them to integer event 
 
 Generated setup calls each enabled adapter's provision step to assert its native build; it does not request compilation into shared software directories. Build native solver targets before launching. Container execution skips the native build assertion because solver executables live in SIF images.
 
-When system-input processing is requested, setup derives shared surface products in either execution environment; a SIF carries binaries, not the DEM. Terrain ingestion works from explicit paths or the submitted retrieval cache and does not fetch. A missing descriptor manifest or a checksum mismatch is a setup error, not a trigger to download from a worker. Complete prepared products can be reused unless overwritten.
+When system-input processing is requested, setup derives shared surface products in either execution environment; a SIF carries binaries, not the DEM. Terrain ingestion works from explicit paths or the submitted retrieval cache and does not fetch. A missing descriptor manifest or a checksum mismatch is a setup error, not a trigger to download from a worker. Without overwrite, setup can reuse complete prepared products when their recorded input identities still match.
 
 `prepare_scenario_runner` runs in an isolated process to avoid PySWMM's multi-simulation limitation. It resolves GPU target information from HPC configuration, preferring the supplied target partition over the analysis partition, and reconstructs system/analysis/scenario objects without rewriting shared system logs. Scenario preparation runs adapter input writers in two phases: hydraulics-only inputs before runoff, surface-dependent inputs after runoff and boundary products. Only a true `scenario_creation_complete` in the refreshed scenario log emits the preparation flag; missing configs produce argument failure and exceptions produce a logged traceback and nonzero exit.
 
@@ -96,6 +98,8 @@ Preparation asks the runoff interface for the sources selected by the enabled ad
 
 The model runner asks the selected adapter to check its native build; container mode skips that check. The solver process exiting is not enough: the runner applies the model's completion check before emitting `c_run`. Processing refuses models that have not completed, checks processing and summary log fields, verifies that expected model summary stores exist and can be loaded, then runs guarded reclaim before emitting `d_process`.
 
+The shared launch loop starts at the first unfinished stage when resuming, asks the adapter to judge each stage after it exits, and starts no later stage after a `FAILED` or `INCOMPLETE` verdict.
+
 In a sensitivity master Snakefile, each head adapter has its own run and process rules. For analysis-wide `which="both"`, the process rule receives the descriptor's own scope: `both` for coupled adapters, `TRITON` for surface-input adapters, and `SWMM` otherwise. A narrower explicitly requested scope is passed through unchanged. The rule depends on its own run flag and member inputs, so a standalone SWMM process step does not implicitly wait for a surface solver. Serial-only simulation rules have priority 20 versus 0 for other simulation rules; this is scheduling preference, not an additional dependency.
 
 The process-rule template supports a separate processing stage; the generator also supports a configured combined simulation/processing shell. Do not treat Snakemake grouping as synonymous with that combined shell: their retry semantics differ.
@@ -103,6 +107,8 @@ The process-rule template supports a separate processing stage; the generator al
 For a separate run rule, the simulation runner normally owns the SLURM terminal marker. In the combined shell it defers the success marker; processing starts only if simulation succeeds and then writes the combined rule's `_completed` or `_failed` marker according to its exit code. Explicit simulation failure paths can still write `_failed` before the processor is reached. These scheduler markers are distinct from the two stage flags.
 
 ### Consolidation and reporting
+
+When time-series consolidation is enabled, `allocate_timeseries` can start after the first scheduled event is processed. Each event's `consolidate_scenario` then waits for allocation and its own enabled processors before attempting to write its region of the analysis store. The serial `consolidate` rule waits for those event jobs; if processing is disabled, it waits directly for the run flags instead. See [time-series consolidation](time-series-consolidation.md) for allocation eligibility and fallback.
 
 The canonical analysis-consolidation rule does not opt into incomplete analysis processing; its generator leaves `allow_incomplete=False`. Reprocessing has a separate partial-analysis path. Consolidation and status exports feed the report tail; bundling and publishing are separate workflows rather than implied by a successful ensemble launch.
 

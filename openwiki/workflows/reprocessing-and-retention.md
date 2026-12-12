@@ -5,7 +5,7 @@ description: Choose a rebuild floor, understand mtime and log invalidation, and 
 tags: [reprocessing, retention, recovery]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T05:10:44.247Z
+    at: 2026-12-12T05:22:13.427Z
 sources:
   - id: openwiki-source-4cbe2a3b27f6672d80e091b7
     resource: repo://docs/how-to/forcing-reruns.md
@@ -33,7 +33,7 @@ sources:
     resource: repo://src/hhemt/wipe_guard.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
+generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
 ---
 
 # Reprocessing, invalidation, and data retention
@@ -54,6 +54,8 @@ Reprocess uses `Snakefile.reprocess`, `--rerun-triggers mtime`, and `--nolock`. 
 `Snakefile.reprocess` takes its adapter keys from the shared run plan. The `process` floor emits processing rules for those keys; their processing scopes come from adapter descriptors. Simulation completion flags are inputs, never outputs of this DAG. The generator checks for summaries for every planned adapter; retained clearing records also count as evidence. A removed event can still have a report target, but it is excluded from per-event work. Starting at `process` refuses an analysis with removed events.
 
 The sweep master likewise narrows a `both` processing request to the individual model's declared scope when generating each member rule. A standalone drainage process job must not depend on completion of a surface solver merely because the parent analysis enables both.
+
+With time-series consolidation enabled, `process` and `consolidate` reentry can allocate a shared layout for event writes. Allocation can extend a compatible existing group in place when its event axis is an ordered prefix; events outside a scoped reprocess must already be final or removed. It refuses incompatible layouts or a new or relabelled slot whose source has been cleared. When write-through is configured, the serial two-pass fallback is explicit (`toggle_timeseries_two_pass_fallback: true`), not an automatic retry after such a refusal.
 
 ## Force a stage and everything downstream
 
@@ -84,7 +86,7 @@ Once raw output has gone, a scenario-processing correction cannot be recovered b
 
 ### Loose-coupled TRITON artifacts
 
-- `tritonloose` writes `TRITON_loose_tseries` and `TRITON_loose_perf_tseries` in the scenario's processed output directory. Their consolidated copies live at `triton_loose/triton/timeseries` and `triton_loose/performance/timeseries` in `analysis_datatree.zarr`; configured observation points use `triton_loose/triton_observation/timeseries`. With consolidation and clearing enabled, the per-scenario stores are deleted only after read-back verification. Without consolidation, explicitly electing the `timeseries` class in `remove_after_processing` with `clear_raw` covering all enabled models can discard the stores without a consolidated copy; the processing runner declines that discard if observation points still need the source.
+- `tritonloose` writes `TRITON_loose_tseries` and `TRITON_loose_perf_tseries` in the scenario's processed output directory. Their consolidated copies live at `triton_loose/surface/timeseries` and `triton_loose/performance/timeseries` in `analysis_datatree.zarr`; configured observation points use `triton_loose/triton_observation/timeseries`. With consolidation and clearing enabled, the per-scenario stores are deleted only after read-back verification. Write-through also persists a done record tied to the group layout before deleting the source. Without consolidation, explicitly electing the `timeseries` class in `remove_after_processing` with `clear_raw` covering all enabled models can discard the stores without a consolidated copy; the processing runner declines that discard if observation points still need the source.
 - `timeseries_keep_triton_gridded` filters the loose gridded series after summary generation, not the performance series or observation-point variables. Rebuilding summaries from a pruned store is refused; keep the raw output if later variable recovery or a summary rebuild may be necessary.
 - `clear_raw` for `tritonloose` targets selected solver-output subdirectories under `out_tritonloose`, not its sibling `swmm_loose/` files or `strmflow_loose/` hydrographs. The scenario-level `hydro_out` and `hydrographs` reclaim classes target the separate hydrology output and ordinary inflow hydrograph paths. This does not preserve loose inputs if the entire scenario directory is removed. A consolidated TRITON copy is not a backup of raw SWMM output or solver checkpoints.
 
@@ -98,5 +100,6 @@ A fresh run's wipe guard counts completed run flags, consolidated trees, queued/
 - [Output data model](../concepts/output-data-model.md)
 - [Diagnostics and in-flight control](../operations/diagnostics-and-in-flight-control.md)
 - [Reporting and portable bundles](reporting-and-portable-bundles.md)
+- [Time-series consolidation](time-series-consolidation.md)
 
 No reprocessing, deletion, solver execution, or tests were run for this documentation.

@@ -5,7 +5,7 @@ description: Distinguishes persisted logs, dependency flags, worker markers, orc
 tags: [state, recovery, orchestration, slurm]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T05:10:44.247Z
+    at: 2026-12-12T05:22:13.427Z
 sources:
   - id: openwiki-source-a88bc56cd570e4f0b6a0fd60
     resource: repo://src/hhemt/adapters/triton.py
@@ -17,6 +17,8 @@ sources:
     resource: repo://src/hhemt/log.py
   - id: openwiki-source-cbb6b02e668804cc97a4e3d1
     resource: repo://src/hhemt/run_simulation_runner.py
+  - id: openwiki-source-76507eb2d2ecd573f79f8fd2
+    resource: repo://src/hhemt/run_simulation.py
   - id: openwiki-source-42f09cf054486a12425dd94b
     resource: repo://src/hhemt/runoff.py
   - id: openwiki-source-0b4adb1ce413cf639f14defe
@@ -25,9 +27,11 @@ sources:
     resource: repo://src/hhemt/slurm_liveness.py
   - id: openwiki-source-1c065800b97a0edd46afbc16
     resource: repo://src/hhemt/status_flags.py
+  - id: openwiki-source-8c4a3f3fad8149d3c4c10fd2
+    resource: repo://src/hhemt/summary_paths.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
+generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
 ---
 
 # Durable status, liveness, and recovery
@@ -57,6 +61,8 @@ These are not interchangeable completion proofs. In particular, a successful pro
 With `SLURM_JOB_ID` present, the simulation runner writes `_submitted/{rule_token}.json`, then removes the corresponding `_queued` marker. It clears an earlier failed marker when starting a new attempt. Local execution without a SLURM job identity does not take this marker path; container versus native execution does not change that identity gate. Container execution skips the native compilation-state precondition because its binary comes from the image.
 
 The runner records `simulation_completed` from `model_run_completed(model_type)` and checks that predicate again before returning success. Ordinary failure paths write `_failed`; absent either terminal marker, `finally` writes `_completed` before removing `_submitted`. An attempt-lock refusal publishes neither terminal marker. `--defer-terminal-markers` leaves completion publication and submitted cleanup to the enclosing owner; explicit simulation failures still write `_failed`. Hard termination can bypass `finally`, leaving evidence for the next reconciliation rather than proving a live worker indefinitely.
+
+`model_run_completed(model_type)` is a scenario-level read: every launch stage must receive `COMPLETE` from the adapter's `judge_completion(run, stage)`. It uses the optional `stage_count(run)` (one stage by default), not `compose_launch()`, which can prune checkpoints and write launch settings. This verdict does not establish analysis-level output readiness: for example, sensitivity consolidation separately checks that every event in a member has all required scenario summaries.
 
 ## Loose SWMM runoff has its own state
 

@@ -5,12 +5,16 @@ description: Configuration-selected execution locus, per-rule versus single-allo
 tags: [hpc, slurm, resources, mpi, gpu]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T05:10:44.247Z
+    at: 2026-12-12T05:22:13.427Z
 sources:
   - id: openwiki-source-285b1969e3dfb9f60551e7ab
     resource: repo://docs/how-to/hpc-profile-setup.md
+  - id: openwiki-source-e4e3b234839bf932f2ec7085
+    resource: repo://src/hhemt/_compile_venue.py
   - id: openwiki-source-a342decbf98cd6d81c16811d
     resource: repo://src/hhemt/adapters/base.py
+  - id: openwiki-source-a1a58a4305a84c6533b8a485
+    resource: repo://src/hhemt/adapters/license.py
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
   - id: openwiki-source-8c5027a2ab5d04823b61b767
@@ -29,7 +33,7 @@ sources:
     resource: repo://src/hhemt/validation.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
+generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
 ---
 
 # SLURM execution and resource contracts
@@ -38,7 +42,11 @@ generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
 
 1. **Locus:** `resolve_execution_locus` honors explicit `local`/`slurm`; `auto` or null derives local for a local/null run method and SLURM for `batch_job` or `1_job_many_srun_tasks`. Unknown values raise. Merely inheriting `SLURM_JOB_ID` does not promote a local workflow to SLURM.
 2. **Dispatch family:** the workflow builder has dedicated `batch_job` and `1_job_many_srun_tasks` branches. These are not aliases for the local executor.
-3. **Binary environment:** `execution_environment` selects native versus container binaries independently of scheduler placement. See [solver builds and containers](../integrations/solver-builds-and-containers.md).
+3. **Binary environment:** `execution_environment` selects the run's default native or container execution independently of scheduler placement. An image-bearing launch stage uses its own image even in a native run. See [solver builds and containers](../integrations/solver-builds-and-containers.md).
+
+Provisioning is tracked separately, per adapter and stage. License preflight uses `container_image` for an explicitly named image, `user_supplied_binary` for an explicitly configured engine, then the HPC profile's container setting to distinguish the container and source-build defaults. Preflight checks configured image or engine digests and rejects an image stage without container settings. At launch, the stage image resolves by SHA-256 under `container.sif_root` and runs the stage's executable inside that image.
+
+The [test venue](testing-and-development.md) is a separate pytest guard: `HHEMT_COMPILE_VENUE=toolchain` permits guarded compilation and SWMM execution in tests. It does not select scheduler placement or a solver provisioning route.
 
 Allocation environment still matters for resource sizing even when it does not decide locus. `ResourceManager` detects an existing SLURM allocation for concurrency sizing; outside one it can bound parallelism by physical cores and available memory. Per-simulation estimates multiply MPI ranks by OpenMP threads, and sensitivity estimates take maxima across member demands.
 
@@ -70,7 +78,7 @@ GRES multi-GPU jobs deliberately use `tasks=N`, `mpi=True`, and `tasks_per_gpu=0
 
 When `max_concurrent_cpus` is set, each resource block carries `hhemt_cpus`. CPU rules use tasks × CPUs/task; GPU rules use GPUs × CPUs/task, except full-node exclusive GPU jobs, whose weight is nodes × physical CPUs/node. Missing topology in that exclusive case raises instead of undercounting charged CPUs.
 
-The adapter declares its supported parallel forms and returns a `LaunchDescription` with the executable, arguments, solver-specific environment, resume step, and optional GPU guard record key. The runner owns scheduler/MPI wrapping, the container host environment, module loads, and process startup. A serial-only adapter such as standalone SWMM runs directly even at a SLURM locus. Other adapters use `srun` for either HPC family or a resolved SLURM locus; without `srun`, MPI/hybrid uses `mpirun` and the other forms run directly.
+The adapter declares its supported parallel forms and composes an ordered chain of `LaunchStage` values. Each supplies a name, executable, arguments, solver-specific environment, resume step, and optional image and GPU guard record key. The runner owns scheduler/MPI wrapping, the container host environment, module loads, and process startup. A serial-only adapter such as standalone SWMM runs without an MPI wrapper even at a SLURM locus. Other adapters use `srun` for either HPC family or a resolved SLURM locus; without `srun`, MPI/hybrid uses `mpirun` and the other forms use no MPI launcher.
 
 The batch-job GRES multi-GPU inner launch uses explicit `--ntasks=N --gpus-per-task=1`, drops `--overlap`, and inserts the GPU guard when the adapter supplies a record key. The same multi-GPU branch at a SLURM locus outside `batch_job` keeps `--overlap` and has no wrapper. Single-GPU and shared-allocation GRES retain `--ntasks-per-gpu=1`; the `gpus` flavor uses explicit tasks with per-task GPUs and keeps `--overlap`.
 

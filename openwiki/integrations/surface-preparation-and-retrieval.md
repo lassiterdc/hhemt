@@ -5,7 +5,7 @@ description: How terrain and footprints enter through local files or a submit-si
 tags: [surface, geospatial, retrieval, footprints, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T05:10:44.247Z
+    at: 2026-12-12T05:22:13.427Z
 sources:
   - id: openwiki-source-a6e64a9e870fd90853fbe3e5
     resource: repo://src/hhemt/adapters/_triton_family.py
@@ -37,11 +37,19 @@ sources:
     resource: repo://src/hhemt/surface/roughness.py
   - id: openwiki-source-bd45fd2d8ae7365075c468df
     resource: repo://src/hhemt/surface/runner.py
+  - id: openwiki-source-a5739447fd6bfb86f61d41a3
+    resource: repo://src/hhemt/surface/seeding.py
+  - id: openwiki-source-a9ef37686bf4a302931cd77e
+    resource: repo://src/hhemt/surface/storage.py
   - id: openwiki-source-e683aca44951029a8d9163e4
     resource: repo://src/hhemt/surface/vertical.py
+  - id: openwiki-source-1c7f3cd8c822426338fef49f
+    resource: repo://src/hhemt/surface/years.py
   - id: openwiki-source-e026674a4e4c40d1fa882dd1
     resource: repo://src/hhemt/system.py
-generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
+  - id: openwiki-source-26a764e36745544ab264a8b2
+    resource: repo://src/hhemt/triton_cfg.py
+generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
 ---
 
 # Surface preparation and source retrieval
@@ -59,18 +67,26 @@ The cache is `surface/retrieved/{descriptor}/` under the system directory. The f
 1. Ingest checks each raster's stored CRS against its declaration. Horizontal reprojection, when needed, uses nearest-neighbor sampling at the native projected size. Vertical reconciliation then transforms valid cell centers with PROJ networking disabled. An explicit offset is used only when the best operation is unavailable; without an offset that case is refused.
 2. Merge extends the finest file's lattice over the source and prepared-grid extents. The first valid source in stanza order supplies each cell, and `supplying_source.tif` records its one-based rank. The finest source must omit merge resampling; all other ranks must specify it. The prepared grid uses complete explicit anchors when supplied, otherwise it derives the extent from the finest materialized file at the configured target resolution.
 3. The native missing-cell audit distinguishes cells inside the union of source footprints, between footprints but inside their convex hull, and outside the hull. Each cause selects refusal, constant fill, interpolation, or masking. Only the outside class can defer filling until after aggregation. Fills do not become source contributions: their rank stays zero. A `mask` policy requires every selected surface-consuming adapter to support masked cells.
-4. Average the masked native terrain onto the prepared grid. Any deferred fill applies only to remaining outside-source gaps. Then apply the watershed policy: `open` leaves the terrain unchanged; `bathtub` writes `wall_elevation` outside the watershed by target-cell center. The result is `surface/dem.tif`.
+4. Average the masked native terrain onto the prepared grid. Any deferred fill applies only to remaining outside-source gaps. Then apply the watershed policy: `open` leaves the terrain unchanged; `bathtub` writes `wall_elevation` outside the watershed by target-cell center. The result is `surface/<resolution>m/dem.tif`; the other prepared products and the record also live in this resolution-specific directory.
 
 ## Roughness and building footprints
 
 Constant Manning's skips raster roughness. Otherwise the pipeline maps land-cover classes to Manning's n, with configured overrides taking precedence over the lookup table, then averages the mapped values to the native and prepared grids. Unmapped classes are errors. A target cell with no land-cover support is a separate case: `roughness_unsupported` must choose refusal or a positive constant, with no default.
 
-Optional footprint polygons are rasterized by cell center onto the merge lattice and averaged to `surface/footprint_fraction.tif` on the prepared grid. These system products are threshold-free and do not modify the DEM. Each analysis applies its own coverage threshold and writes `adapter_inputs/footprint_coverage.json` with the covered-cell count and largest eight-connected covered area. See [scenario inputs](scenario-inputs-and-swmm.md) for prebuilt surfaces and [configuration and validation](../concepts/configuration-and-validation.md) for capability checks.
+Optional footprint polygons are rasterized by cell center onto the merge lattice and averaged to `footprint_fraction.tif` on the prepared grid. These system products are threshold-free and do not modify the DEM. Each analysis with a footprint treatment applies its own coverage threshold and writes `adapter_inputs/footprint_coverage.json` with the covered-cell count and largest eight-connected covered area. See [scenario inputs](scenario-inputs-and-swmm.md) for prebuilt surfaces and [configuration and validation](../concepts/configuration-and-validation.md) for capability checks.
+
+## Storage fill, input vintage, and initial water
+
+Storage fill changes terrain, not initial water. When `surface_preparation.storage` is configured, the runner keeps `dem.tif` intact and writes `dem_storage_filled.tif`. Fill polygons name SWMM storage nodes and raise terrain to at least the declared elevation; overlaps take the highest fill. Coupled adapters select the filled terrain, while uncoupled adapters select the unfilled terrain.
+
+Setup checks data years before deciding whether to reuse the products. The check covers elevation, footprints, and (for nonconstant Manning's n) the land-cover raster and lookup table. Missing years are refused; explicit `unknown` values warn and are excluded. More than one known calendar-year interval requires an exact set match in `acknowledged_data_year_intervals`. Storage polygons and initial-water inputs are not part of this comparison.
+
+With `initial_condition.source: seed_from_open_water`, each scenario writes `initial_water_surface.tif` on the prepared grid. Each polygon takes the first level in the event window from the water-level boundary record that names its SWMM outfall; outside the polygons is nodata. This raster holds elevation, not depth: the reading adapter subtracts the DEM it actually uses and clips the result at zero.
 
 ## Handoff, reuse, and evidence
 
-System setup prepares the solver-neutral products first. Enabled TRITON-family adapters format them as solver grids, and supported analysis footprint treatments can write a separate adapter-owned DEM. The shared surface runner reuses an existing valid record and present required products unless overwrite is requested; the reuse gate does not compare all input digests for freshness.
+System setup prepares the solver-neutral products first. Enabled TRITON-family adapters format them as solver grids, and supported analysis footprint treatments can write a separate adapter-owned DEM. Without overwrite, surface reuse requires the applicable products, a valid record (including a storage stage if configured), and exact equality between current and recorded `(name, path, SHA-256)` sets for year-tracked inputs. A reused record can be updated with the current data-year decision.
 
-Even when no TRITON-family adapter is enabled, setup writes the processed ASCII DEM for SWMM node and boundary placement. Existing ASCII DEMs are retained only when they pass integrity checks (unless overwrite is requested). The system overview reads and displays the processed Manning's raster only if an enabled TRITON-family model uses nonconstant roughness; this display gate is distinct from surface-product preparation, which checks the constant-Manning's switch.
+Even when no TRITON-family adapter is enabled, setup writes the unfilled ASCII DEM for system readers. Reuse requires both a matching source-raster digest sidecar and a passing integrity check; overwrite bypasses reuse. The system overview reads and displays the processed Manning's raster only if an enabled TRITON-family model uses nonconstant roughness; this display gate is distinct from surface-product preparation, which checks the constant-Manning's switch.
 
-The system log carries processing flags, shapes and CRS codes. `surface/record.json` instead carries ordered stage evidence: input and output digests, operations, and extra records such as missing-cell audits and footprint measurements. Submit-side PROJ prefetch also writes its grid digests into the record at that time; a surface rebuild starts a new record. Record updates validate the payload and replace it atomically, not as a transaction over every raster. See [provenance and publication](provenance-and-publication.md).
+The system log carries processing flags, shapes and CRS codes. `surface/<resolution>m/record.json` instead carries ordered stage evidence: input and output digests, operations, and extra records such as missing-cell audits and footprint measurements. Submit-side PROJ prefetch also writes its grid digests into the record at that time; a surface rebuild starts a new record. Record updates validate the payload and replace it atomically, not as a transaction over every raster. See [provenance and publication](provenance-and-publication.md).

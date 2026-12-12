@@ -5,7 +5,7 @@ description: Traces solver outputs through scenario datasets into analysis and e
 tags: [outputs, datatree, zarr, netcdf, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T05:10:44.247Z
+    at: 2026-12-12T05:22:13.427Z
 sources:
   - id: openwiki-source-50e34414937b57290a25c934
     resource: repo://docs/reference/output-data-model.md
@@ -29,7 +29,7 @@ sources:
     resource: repo://src/hhemt/utils.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
+generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
 ---
 
 # Processed stores and consolidated DataTree
@@ -61,16 +61,16 @@ Summary groups follow `{family}/{kind}/summary`. An adapter key selects the mode
 
 | Adapter key | Persisted family | Kinds |
 | --- | --- | --- |
-| `tritonswmm` | `tritonswmm` | `triton`, `swmm_node`, `swmm_link`, `performance` |
-| `triton` | `triton_only` | `triton`, `performance` |
+| `tritonswmm` | `tritonswmm` | `surface`, `swmm_node`, `swmm_link`, `performance` |
+| `triton` | `triton_only` | `surface`, `performance` |
 | `swmm` | `swmm_only` | `swmm_node`, `swmm_link`, `system` |
-| `tritonloose` | `triton_loose` | `triton`, `performance` |
+| `tritonloose` | `triton_loose` | `surface`, `performance` |
 
 Summaries combine scenarios along `event_iloc`; spatial results retain `x/y`, `node_id`, or `link_id` as appropriate. Standalone system reductions share a scenario source store with node reductions but are selected into a separate group, avoiding duplicate variable placement.
 
 The loose adapter writes distinct `TRITON_loose_*` scenario artifacts. Consolidation gives them the same gridded and performance group layout as TRITON-only, including the observation-series group when configured. The loose performance CF modes reuse TRITON-only variable metadata.
 
-Corresponding `timeseries` branches are appended scenario by scenario. Current source also consolidates per-rank performance series; do not rely on the older reference-page sentence saying performance has no time-series branch. Time series use `elapsed_s` relative to event start, with axes established from configured event windows rather than whichever source files happen to remain. SWMM can use a different report interval; observations have their own axis. Unavailable values after reindexing are not additional measurements.
+With time-series consolidation enabled, corresponding `timeseries` branches include per-rank performance series. Time series use `elapsed_s` relative to event start, with axes established from configured event windows rather than whichever source files happen to remain. SWMM can use a different report interval; observations have their own axis. Unavailable values after reindexing are not additional measurements.
 
 TRITON-bearing families also have `performance/summary_by_rank` beside `performance/summary`. It retains per-event, per-rank totals independently of the timeseries toggle. If a scenario has neither the per-rank summary nor the source series, consolidation keeps the existing group if available; otherwise it warns and omits the group instead of publishing a partial result.
 
@@ -86,7 +86,9 @@ It refreshes the log, refuses an unset completion verdict, and delegates to `ope
 
 A gridded TRITON series is built from independently flagged chapter stores. Resume uses covered timestep coordinates, not a count of chapters. Before merging, the Zarr publisher requires chapter indexes contiguous from zero; it refuses a missing interior chapter instead of publishing a gapped result. Publication occurs through a temporary store and rename; the `{artifact}.done` marker follows completed publication and authorizes chapter cleanup. A leftover chapter directory after that marker is not by itself incomplete data. The NetCDF arm similarly publishes one file, flags it, then removes chapters.
 
-Analysis consolidation is deliberately **not** a whole-store replacement: append-only series may already be the only remaining copy. It removes the root consolidation stamp, updates summaries, appends series, verifies and clears elected scenario stores, then writes root attributes last. Deferred metadata consolidation rebuilds the index after the write block. Reuse requires a current root stamp and a matching log completion verdict, input fingerprint, and producing-build check; mere directory presence is insufficient.
+Analysis consolidation updates the store in place: it may hold the only remaining copy of the series. The finalizer removes the root consolidation stamp, writes summaries, performs any remaining serial series consolidation, and verifies and clears elected scenario stores. It writes root attributes last inside the write block; deferred metadata consolidation then rebuilds the index. Reuse requires a current root stamp and a matching log completion verdict, input fingerprint, and producing-build check. An allocated store additionally requires current completion records for required events, a compatible layout, and a consolidated index.
+
+Write-through changes who writes the series, not the public group paths. When time-series consolidation is enabled and no observation points are configured, allocation lays out the series groups with one event per chunk. Each event job fills its own region, reads it back, and records completion against the group layout before any source clearing. Configured observation points and the explicit two-pass fallback use serial consolidation instead. See [time-series consolidation](../workflows/time-series-consolidation.md).
 
 Once scenario summaries have been cleared, their pending/done clearing record identifies the canonical groups and variables. Cleared events cannot simply disappear from the analysis: consolidation refuses a rewrite that would lose their only stored slice. See [reprocessing and retention](../workflows/reprocessing-and-retention.md).
 
@@ -107,6 +109,8 @@ Across scenario joins, variable-set comparison runs for every summary mode, not 
 ## Metadata and provenance ownership
 
 `apply_cf_attributes()` resolves mode overrides, base entries, water-quality entries, and scoped EDA entries. Unknown variables get a humanized fallback label, not fabricated units or a standard name. Mixed pollutant units require the per-pollutant unit coordinate and an explanatory comment rather than one false scalar unit.
+
+Annotation and publication are separate checks: consolidation rejects data variables outside the toolkit CF vocabulary plus the extension of the group's owning adapter. An extension does not admit that variable into another adapter's group, and the label fallback does not make an undeclared variable publishable.
 
 Consolidation derives advertised variables and descriptors from the assembled datasets, embeds a deterministic RO-Crate core as `ro_crate_metadata`, and writes the co-located sidecar separately. Per-event producing coordinates remain authoritative; a uniform root producing stamp is only a fast path. See [provenance and publication](../integrations/provenance-and-publication.md) and [reporting and portable bundles](../workflows/reporting-and-portable-bundles.md).
 

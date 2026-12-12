@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:f145f6de24f60175bb76dc7a53542f7b29a5be429b2782fb3ef01b02e274bd10",
+  "claims": [
+    {
+      "id": "claim_ebe442f56e894bc6bf36b4f5ec4d2b39",
+      "statement": "Verification measures consume decoded captures or arrays without file I/O or solver execution; figure functions return Matplotlib figures for callers to save or wrap.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/verification/__init__.py#L1-L12",
+          "version": "repo-lines-v1:sha256:1d7f19653bfdf0b91166ebacbffcc876b39b58ebb8b0ff1ede1dd33835d098bf:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE0Yjg0MzVlNWM5YjQyMzg1ZjMzYjcwYmZhN2UwMDMzYzc4MmU3NDE5NTkxMjFlOGY1NTEyYmY1YmRmZDY2ZDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhNDcyMjI3ZTMwZDMzZGYzYjBmNTgxYThlZTAyNjRjOTZjYzcxOWM3OTBiMDNjNGI5NmRhYmZiMmVkY2ExODkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEzMDNlY2RkNGE0ZDEwZjE5YzczZmQ0MmZkMTI0MzdmZDMzNTRhODI2ODE2MDVkYTUyNTVhOTdhMzkwNjhkYmIifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/verification/figures.py#L1-L7",
+          "version": "repo-lines-v1:sha256:859a1a1a0d5a11fa8bc5dfc41482b0cb84466781027ddc9f181014bd5ee7c63b:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODQzM2QzYzBhNzg0N2Y2NDM2ODQ3ZDRlYWZkMWJmZThkMmVjMzhhMGM4ZWRjZjg5N2I3YTVkZmVjM2RjMzJjZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTMwM2VjZGQ0YTRkMTBmMTljNzNmZDQyZmQxMjQzN2ZkMzM1NGE4MjY4MTYwNWRhNTI1NWE5N2EzOTA2OGRiYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTViNmU4NzA2YjQzMDQ3ZjJhNmRiNjdmMTMyNjM4NTk1NjA0ZTY3ZjM2OTY2ODc2Y2UwMTU4ZjAwNTNlNmJkMSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_1a632b8ac05b436bb3dacf90ac2e1987",
+      "statement": "The exchange-hold decoder labels per-step kernel-read depths by coupling nodes and driven outfalls, preserves node cell identity, and refuses incompatible or truncated captures.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/coupling_diagnostics.py#L615-L633",
+          "version": "repo-lines-v1:sha256:f1df02050dddc3034da63e946591d688f55ba9a9169e085e22ac116a9674f801:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU4NjE4MjU4ZjA5MTlmZGU1YmI5MmU4Zjc2MjM0YzY3ZDZjMmMxYWIwMjk4MDQ2MzdjNTQ2NTMzYTAwYWJiM2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZhYzJlMDgwNjBjZjNhNTM4YjUwNTJiMWY4NGZiOTQ2NWUyNDk4MTU3ODY3MWY3OGY2YjhhZjMyZGJlMjI5OTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjliZmRkZmYxYTYyNzI2Zjg4ZGY3NzlhZDQzYTRmYzNkODFlYTk0MDAxNzdhMmY4ZjhhYzY5YzQyNTJiODAyM2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEyNWQwYzMzNDg4YjVlZGM2MGMyMTBhMTE2YzYwMGE2ODExZGY1ZTRjMjFmODFmYzRhZmNkOGZmMzIyYzY4ZjcifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/coupling_diagnostics.py#L635-L719",
+          "version": "repo-lines-v1:sha256:79cf91e97255104dded9a228bb88958481e11b65851903976be2af0e9ba5c825:eyJzZWxlY3RlZExpbmVDb3VudCI6ODUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBmNzcyMjc4MTQwMjlmY2I1ZTdiOWUxMDRlOTUwNGZhMmFjMmQwMTRkY2Q1NjhjMWE2ZjViNjdiZTcxZjgyOGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY1ZmQ0YjM4ZjIwOTM2NDA3OWNlYWE5ZTRhN2FhMjg2MzdkZjZjNWY4ODliMWIzNDU3ODk2YjRlZGM3MjRjNDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM2OGQ5MjliOGZkYzkxMmIwZWEzM2NlZDY2YWY3MzI5Mjg2NDVkYTU1ZWQxYjgwNzdiYTExYmEwOTYwZGM3NDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM5YWY5MWU2N2RhNzgwZWE2ZmM5ZGFiMzkwN2Q3M2JiNWE4MzJjNGQzYTQ3ZmI5ZGNkMDFkY2U5NDMwNDc2MmQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7d589ca665d84ecf8306db6dc8dfcd56",
+      "statement": "M1 checks storage change against signed domain fluxes per interval, excluding the driven-outfall backflow deficit from the residual.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/verification/ledger.py#L1-L9",
+          "version": "repo-lines-v1:sha256:d231fe8927c5768c4d3f51e7eebe3f402d9e6c656222d723aa05a191e406072f:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODZhZGE3ZjI0NTUzZjU3OGVlNDBjOTQwNjAyYTRmYjA5YWMzOTYyZGFmNTZkYmU2NWVmYTQ1NmVmNTg2MjViNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGExNmFmOTJkM2JmZjNhMDRjMjU3YjBmYWQwOGZhOTdjMDcxMDliMTZiY2FmODJlMTg2NTFhYjMyNjQ0M2M3YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWFhZjc2MzdjYjZlN2U1ZGI4NWQ2MzQyNzQ2MDE0ZGYwNDFjY2Q1NThhOTIwYjI5ZWI2YWM3MTlkN2JhZjVjMiJ9"
+        },
+        {
+          "resource": "repo://src/hhemt/verification/ledger.py#L101-L163",
+          "version": "repo-lines-v1:sha256:a023df0a9aeffdf25c9c39ad105483755bbe499ed9bc3b89c9dfb5ae99673d75:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3NmFiMWYzMTMzMzUwZjVlYjQ2ODZkNzgyNzkyMzRiNjBjZmVlYTZjZTMxNjRjY2ZhMGYwMGE3ZmQyMzUwNmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU4MDcyN2YyYzM3YmY2OTZjYjVkYmU3NTdlYzhiYTY4MWNjMWU1MzhkMDE0ODAyYWU0YzQzYzQ0NmEzMWU5NWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEzYjcxNjMxMmI2OWRjZjE1MzM2MmZlOGQ1Zjc4YjI1OGU1OWMwN2U3MWEyYzMwMjFlMDRiZmViNWQzNzU5OWUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f44ba90c239e48ffbf3a0ba0daf4fa2c",
+      "statement": "M2 checks SWMM continuity and available node flow-balance percentages without treating litre values as percentages.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/verification/ledger.py#L213-L252",
+          "version": "repo-lines-v1:sha256:2a86958391c943f43be0d234b148152e1319677d67fafae3fda8ad1b8205630c:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE4MTYwZTU4ZDIxZTJkNTY5MjRiNDVkY2JlZmY2ZDBiZDY4MjJmYWVmMmUxNTc2MDdiZWY1N2MwN2I1N2E0ODMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEyMTM4MGFhMjI3MDMxYzI2Zjk4ZWNiNTE5MzYzYTdhNjQ3MzA0NTNjNjgxY2M1NDUzMWQyMzg4YmZhNmM4YTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcwY2UzZjI0YWI0N2MyZjVhOWQzMzdmMzc3ZWQ4NTczZmE1NjU4NDA3NjQwMmYxYWYwNTRhM2RlZDYxOTQ2MmYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_84d1ddf179c04974b30670549284fecd",
+      "statement": "M3 integrates mean node exchange over reporting intervals and compares it with the oppositely signed domain ledger term; path-3 volume comes separately from step diagnostics.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/verification/ledger.py#L278-L353",
+          "version": "repo-lines-v1:sha256:8f84dceee36628674c294b48568b788b8af88535e64f159693643291ea65bb67:eyJzZWxlY3RlZExpbmVDb3VudCI6NzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM5OGQ3MDQzYzA1NzIzOWQwNzE4M2I4NTc0OWExZjE1YjM0NzU3MmIyYzZmZjdmNDdjMWZiMjRjZmMwNGQ3NDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Mjg1YTFmY2UwMmIzZWIzMTA0NmY2MThmNDMxMzA1YTY4MTQxOWNmZGFjNTVjNDk5YzEzYWJhNDM1OTA3MjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA2YzU0ODNhMDY3OTc4YjZjYmY5NzczMmJmYTBlNmU0NTMyODFmMjhjMjU2NzhmMjQ5NTM0ODU2YjJiNGI1OGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY2YjM2OWU2ZjJkM2JjOTVjNWE1MzBlMmZhNDg0NDAwNmRhZjQxYWRiMzc4NDMwNTEzY2ZjNWVlOGQ2MGQ5YWQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7a30dba9809e40c7b0fe8c06c30ba1c3",
+      "statement": "M4 compares coupled and standalone results, with wet-cell overlap computed at a stated threshold on cells finite in both fields.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/verification/agreement.py#L1-L7",
+          "version": "repo-lines-v1:sha256:0ab99de0cb2ef612c5d162f2f34bac2eec8da4cbb3cbc42548388e79cf7bc06c:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTAwMzE2MTNlNDZkNzdiNjI4ZWE5MGUyNjEwMzVlNGI3NDdiNDY2YWEyYjY4MGFiNzQzZjFiYzIwYzdiNmFhZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTMwM2VjZGQ0YTRkMTBmMTljNzNmZDQyZmQxMjQzN2ZkMzM1NGE4MjY4MTYwNWRhNTI1NWE5N2EzOTA2OGRiYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTViNmU4NzA2YjQzMDQ3ZjJhNmRiNjdmMTMyNjM4NTk1NjA0ZTY3ZjM2OTY2ODc2Y2UwMTU4ZjAwNTNlNmJkMSJ9"
+        },
+        {
+          "resource": "repo://src/hhemt/verification/agreement.py#L100-L125",
+          "version": "repo-lines-v1:sha256:46fe4f1b524d598c69c246fc7aa2672a7bfcfce7a90fdc2483b215e6c9afb668:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRmOTIyMzI0NTg3NGUyY2JiYTAwNzE1Yjk1NzI4MGMxYzE0YjE1MzY4Y2NkYTFhY2JiMjUwZjgxOTlmZmYyZDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI5MjBlMzUxMWFhY2FjMDU3NTA5ODZkMjlhODUyNDFmNzZlMGViYTRhYzI3NGE5NjNkYmU5Y2YwZmYxNDBmNjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE1Yzc1MGY3ODgzNjBkY2UxMmVjZDIwZGUwZGUxOTZjNmI1NDljMzNiMDI4MGM4Zjk1NGY1YjU1NWI3YmNmOGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcwY2UzZjI0YWI0N2MyZjVhOWQzMzdmMzc3ZWQ4NTczZmE1NjU4NDA3NjQwMmYxYWYwNTRhM2RlZDYxOTQ2MmYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6b6e2a2cb1964297b0e9bda398282ea8",
+      "statement": "M5 separates forcing-to-surface from surface-to-SWMM stage and shares its midpoint alignment with the figure.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/verification/agreement.py#L1-L7",
+          "version": "repo-lines-v1:sha256:0ab99de0cb2ef612c5d162f2f34bac2eec8da4cbb3cbc42548388e79cf7bc06c:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTAwMzE2MTNlNDZkNzdiNjI4ZWE5MGUyNjEwMzVlNGI3NDdiNDY2YWEyYjY4MGFiNzQzZjFiYzIwYzdiNmFhZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTMwM2VjZGQ0YTRkMTBmMTljNzNmZDQyZmQxMjQzN2ZkMzM1NGE4MjY4MTYwNWRhNTI1NWE5N2EzOTA2OGRiYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTViNmU4NzA2YjQzMDQ3ZjJhNmRiNjdmMTMyNjM4NTk1NjA0ZTY3ZjM2OTY2ODc2Y2UwMTU4ZjAwNTNlNmJkMSJ9"
+        },
+        {
+          "resource": "repo://src/hhemt/verification/agreement.py#L157-L203",
+          "version": "repo-lines-v1:sha256:bb61e648e4a4c8ab5ba384e365103d21bdb8907ee190ab83add5002d1eaae739:eyJzZWxlY3RlZExpbmVDb3VudCI6NDcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIwNzAzN2Q0NjA4N2QyMThkNTg1YWE1OWE5NWI2YTEwMTRjZDdlOTcyODJiOTk3MTc2YzhkYmJkMjJjZTI3NDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhmYmRhM2ZiN2M3ZWI0YzQyZTg5NzM1MzhjNThlNDViZDljMWI3ZGI2YzhhYmIzMjFjNWNjOWNhNTQyYjZkZWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmNTY4MjhiNzIxMTA3NWRjMmY2MWE3ZTA0M2MwZTJkMDk5YjZlMzJkY2I4ODU5MDdkMTRmNjM1M2RkNzBiZGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZmNzEyZGRiODg4YzJlNDgwNTNiMWZiOTE5MWM0ZDI3ZThmMmVhODJiM2FiNjJkZDkxZWRjY2Q0MzZhNzI3ODgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7e93138fbdcf4c198ab114c79e79fc78",
+      "statement": "M6 uses step diagnostics to describe realized TRITON steps and limiting cells, and SWMM nonconvergence.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/verification/numerics.py#L1-L9",
+          "version": "repo-lines-v1:sha256:ec1238da4d936a46ab6f00bfb8b9a93b3f1596a821e20cfe3329268993e9ecb1:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzI4MGRjMDE0YTRlZWZjOWJiODBkYTVlOTM2NmNmNTg3ODU0ZjAwMTdlYmRhMjlkOWUyOGNhNDJhNmUyODFiOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTMwM2VjZGQ0YTRkMTBmMTljNzNmZDQyZmQxMjQzN2ZkMzM1NGE4MjY4MTYwNWRhNTI1NWE5N2EzOTA2OGRiYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTViNmU4NzA2YjQzMDQ3ZjJhNmRiNjdmMTMyNjM4NTk1NjA0ZTY3ZjM2OTY2ODc2Y2UwMTU4ZjAwNTNlNmJkMSJ9"
+        },
+        {
+          "resource": "repo://src/hhemt/verification/numerics.py#L75-L151",
+          "version": "repo-lines-v1:sha256:97958c1d49f8ade0250125a71a5b6d7564fde41b81a42f8cb1b4b07a2c687830:eyJzZWxlY3RlZExpbmVDb3VudCI6NzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc0YzZmOGVlZjUzMTAxMmJiNGNkZmFjMjk1NmNjODllYWY1ODQ0Y2E3OWNiMjExZTMyNzIzNmY3ZjFlZDU2YzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3MWNhYjIxYjY3ZjZlMTM1OTgzYzllNDc3NzQyNjY2OGNmM2RmODYxM2U4N2ZkZmE5OThmYWQyNjQ4MzJiYzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg4MDVhYjRlNmI1OWYwMjUwY2M4ZGI0ZjA3Y2IwMTljNjI3ZDM2MmZkZTczMjk0YTRmOTU3ZmQxNWU2ZjhlYjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3553b438c1c441a883f282328aa2e7cf",
+      "statement": "M7 requires all three designated Courant levels to compute refinement differences and their ratio, and refuses coupling-interval sensitivity as convergence evidence.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/verification/numerics.py#L188-L251",
+          "version": "repo-lines-v1:sha256:0610fcb9281ed29d8f59c110e37c903f9158746f33f33cc78d6c444754c9b32b:eyJzZWxlY3RlZExpbmVDb3VudCI6NjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjczMzdmYjVkYWRiNjM2YjE3M2FjODQ2YTQ4ZmIxYTE5YzY2MmNlMjljODU2YjhiYTkwMjc3MWMyNGZiZDZlZGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZkNDJlOThhZTZiMzNjZGQ1MzZiNzE3MzAyYjAwMWYxOGU5YjA3NTIwZDdhYjYxYjc2M2VkMGVhZDc1YWJhNjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzZDVlZjZjOTU0YmE5MTQzNjhkYjc3NTkzNzFjNGYwOWZmYTZiMDNkNDY2ZDRiOTJhYmRmOGNiMzRlN2FhZmEifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/verification/numerics.py#L40-L42",
+          "version": "repo-lines-v1:sha256:be63bfcb3b2bcdb4b725ff763f003e168cba14d3e5a04233abb8a3396df49add:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZThjY2QxYTkxYTQyNDgwZDg5Zjk4ZWZmYjFhY2ZhZTUzYzllYzIzMGRhZmNhMmFhMGVhMDAxOWExMTVjMTQ4YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjY3NmIwMmFjMDZiNDA3N2IyZWU5OTZmYmJmNTRkZmRmYjgyZjdlYzQ1MzM1ZjA2YTg4NjU4ZTQ3MTMyODJiMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNThiYTNmZTdhNTliYTdkMGEwZDEyMTkwNmYwZTFiZDZlYmYxNzg5ODI0NzllMzg4NWZiMjRkYTY1NTM5ODA4MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzBjZTNmMjRhYjQ3YzJmNWE5ZDMzN2YzNzdlZDg1NzNmYTU2NTg0MDc2NDAyZjFhZjA1NGEzZGVkNjE5NDYyZiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_96300e1087544fc980403aaaf7de7856",
+      "statement": "M8 requires the requested event and scalar rows and marks missing production context as unavailable rather than inventing distribution statistics.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/verification/rows.py#L151-L228",
+          "version": "repo-lines-v1:sha256:62764e52c2ed121019f0c1419db80e0d89575ab1427eb86819053e2bea4d9f65:eyJzZWxlY3RlZExpbmVDb3VudCI6NzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg5NDMyNjZmODk0ODI2NzU1NmMxYjZhZmM4YzcyZjFjY2E3NWUxNjBkM2E1Njc5NDZjMjExZTdiY2QzMTZiNmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdjYWE5NGYzZWUzNGFjZjhiNTVmMmRmMjM1NDcwYWY4NjkzYTg4MGQyMmVkNzAwNDk0ZjYzYmI4OTFkNDFhOTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI1MGViMmMyNTg5YTE4MmRhMzVkMWU2MWIyYzdlYzk1ZmVkYjJmMmMzZGEzNjZmZGQyOGUwNzg2YzEzNzYzYjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_4d8a7045f5c24813bbce28b269434078",
+      "statement": "M9 uses two repeats per treatment; only identical results verify neutrality, a between-treatment difference exceeding both repeat differences fails it, and other results are unresolved.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/verification/neutrality.py#L1-L9",
+          "version": "repo-lines-v1:sha256:b8c75c9c52d04762015a35d8db2ba8da05723ecd984a78f5cb8b4407a3fd94ee:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmFkZGU0M2ZlNjRjNzY1ZTRiZThjMDQ0NjNmMGNkNjRmNzk1NTZiMGI4NGE2YmVhMDc4ZGNjNDdmYzhmNmZhNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTMwM2VjZGQ0YTRkMTBmMTljNzNmZDQyZmQxMjQzN2ZkMzM1NGE4MjY4MTYwNWRhNTI1NWE5N2EzOTA2OGRiYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTViNmU4NzA2YjQzMDQ3ZjJhNmRiNjdmMTMyNjM4NTk1NjA0ZTY3ZjM2OTY2ODc2Y2UwMTU4ZjAwNTNlNmJkMSJ9"
+        },
+        {
+          "resource": "repo://src/hhemt/verification/neutrality.py#L45-L99",
+          "version": "repo-lines-v1:sha256:d4b1373e07eeea01e621a2f5dc73ac3a7264e15d5c941e14f8bb0269c18a111c:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgxM2EyM2VhNWYwNTAwMzI5YWEwOTAyNmI3NTJhYjFiMjU5NjgxOTcxYzNmOWUwMzhhYTU4YWYyNTVhNTNhOGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3YWY1MDk2Zjk0NGRhZDFlMmEzMGM2ODBjMWM0OWM1MjRiYTg1YjQzZjU2NTJiM2E3YjAzMjYyZDcyYzM2MjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEyMTM4MGFhMjI3MDMxYzI2Zjk4ZWNiNTE5MzYzYTdhNjQ3MzA0NTNjNjgxY2M1NDUzMWQyMzg4YmZhNmM4YTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVkMjZlMTk0NTNkMDY3YjdiYjE2OTkwZGYyZjY5YTFjZDc2OTJkNWY4ZDY1NzlkYjE3ZjU1MjQ3YjZhYjQyMTYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a1435059fb0748acb0b75deff7507718",
+      "statement": "M10 uses independent expectations and caller-supplied tolerances for rest, manhole exchange, and driven-outfall checks; K3 records a reason if no qualifying water-level boundary outfall was found.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/verification/known_answer.py#L1-L13",
+          "version": "repo-lines-v1:sha256:cdc720422cd0c81e03e3be24d130a64a9e475275d73860a687776d744989eb24:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiMjRlODUxZmRkNzE4MzYxMmVkM2E1NjdiOGYyYTVmN2JhMzJjYzA0YWM5MTdkZjQ2NzQ4NDJjMDg5NjY2ZDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMDNlY2RkNGE0ZDEwZjE5YzczZmQ0MmZkMTI0MzdmZDMzNTRhODI2ODE2MDVkYTUyNTVhOTdhMzkwNjhkYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1YjZlODcwNmI0MzA0N2YyYTZkYjY3ZjEzMjYzODU5NTYwNGU2N2YzNjk2Njg3NmNlMDE1OGYwMDUzZTZiZDEifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/verification/known_answer.py#L101-L141",
+          "version": "repo-lines-v1:sha256:96aa960a5b9fcd76dd5bde8005eef88fa3855f8eecdbe86bd1e59fe8f2b4c35c:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgyNzgxYjdlNzZiZTU4ZmI4ZWM1MDMxMDZkMDk0MDU1YjJkZmM0MmEyNjVmMDlmMmY5NDFhNjM5ZWMwZTFlNDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjMDMxMGUyMWRjOWUwZmViMGI4MTkyNGFiMDM4ZTNlNDg0ZjI1NmRmZDE3YTYyODg3ODIyYmMxNTRhNGM5ZWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEyMTM4MGFhMjI3MDMxYzI2Zjk4ZWNiNTE5MzYzYTdhNjQ3MzA0NTNjNjgxY2M1NDUzMWQyMzg4YmZhNmM4YTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJmOTU2ZWEzYjM4M2FmMDRlZjdjODlmNGE5OGViMzA2NDM4NDhlYWU2NDk3OGEzYmEyNmIxMGJmMTQzZTMxOTQifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/verification/known_answer.py#L242-L284",
+          "version": "repo-lines-v1:sha256:dcd1b472fa8312bec9246a6de150fd8f29ca82906fcb52c982d594c45ffe61d2:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5NDUxNTdmMTRkMTc3ZTFmYTJkNThkZjFhMDRiODc0MjQ1MjU1M2JiNzRlMmQ4MTQyMWI2ZmU3ZDUwNjU2NzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA5NmJlMjQ0NDQzMTczMTBkNDc1NmY0OTEzMjRkYzgxMjVhYTk4MGQ5NzgzZTljOGE4NWVhYWVhOGNjMzk1ZTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRmMzUyNDZlZjdkOWNjOWMzMWQ2NjE4MWIyMGM2ZGRlZmI5NTY1NmM3ODc3MzI3MWRiMDNmMTQzYzMwZjA4ZDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZhZDMyYzI3YTFmNjg0MjQ1NWI0ZDgyN2Y5ODFlYzM2MmE0MDhlYmQ5NWNhNzFmZTUwOGY0NjA5NjFmYWI0MGIifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/verification/known_answer.py#L713-L766",
+          "version": "repo-lines-v1:sha256:114963363798836b04f355163ee865e4d0e9c0d1b17cfbe139a83e3c3818ea7a:eyJzZWxlY3RlZExpbmVDb3VudCI6NTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyMjE1NzkwNjA2MmE5ZDdjYzk5ODE3OTM0OTM1ZTMyM2M5NTNmOWMyNDRlYjJkYWUxZWE4MmYyNWI3ODMwZWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzMzc5ZTliMmMxNzdkYmVmYmQxMzkxNmNmNmYyMDZkMDE1NzA4OTcwZTFlZTJiYTVmYTNiNGFlNzZjYWY0ZGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllZDgxNmVkZDhiMTU4OTQ1NWVkMDRiOTBhMzJkOTYzNjM1MDA0NjU1MzIzOWI0Mjg4ZjljOWU0ZGQzNmI4MzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIyN2UyMjdhMjg2NTIyOTU0Mjk1MDFkNmEwMDhiNDAxYTM1NjUyZDRjMzFjNmRkYWFmOTk1N2M3ZGUwMzU1ZGYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1ddb4bbf967547ec854e5f1851a0d1bd",
+      "statement": "Result rows require a predeclared expectation and tolerance and a campaign-relative evidence path; checked verdicts require a measured value with finite numeric values, while NOT CHECKED requires a reason.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/verification/rows.py#L38-L52",
+          "version": "repo-lines-v1:sha256:b6af59f9fced74979ec4c23ef4dc7d93e1109415880b52d3d28600c860df52c6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyNzAzMzYwZjcyM2E1YmM5YzA4NWUyYmVmMWNhODM4NDEwMjgzNzBkYjEzNjE2NDlhOWE2OWEzY2I3YjI4YTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2YTcxNTI1NzJlZTg0ZjEwOTA2Yzc0YjlmMmE5MjQzNGRkYWIwZTNjNDI4MTNiMDRlNTk3ZWZjZWM5NTFiMjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJlZGQ4MmZlNTZkNjExYjExODA1NjQ3N2VlZGJjOTNkZWI4MGQxNDBmZDM3YWRmMWQ0NzYyMWRkNTRkYmY1YTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcwY2UzZjI0YWI0N2MyZjVhOWQzMzdmMzc3ZWQ4NTczZmE1NjU4NDA3NjQwMmYxYWYwNTRhM2RlZDYxOTQ2MmYifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/verification/rows.py#L55-L125",
+          "version": "repo-lines-v1:sha256:1d9c4f841bef3d57787e4c021b65ad80d20f8343a82024500a217e0a4f55c392:eyJzZWxlY3RlZExpbmVDb3VudCI6NzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2OWExMzk3NWMyNTZlYzgzMjBlMjAxNjA4M2M5NmRmNjM3Y2EzZDM1YmViZGUyMzE0YmVlM2E0NzExYjU2Y2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4NGJmYzUyZWVlYjA2NDE4YzBlM2NiZjBmOWI2YzQ4MDUxZTUzM2VlODE1YTQ5OWU0MWNiZmZjZGVlYmNjOTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAyYjI1NzhkODVmMDU0N2ZhOTE3ZGE3YjE4ZDIwNzg5OTE4MjlhNTM4MmM3OTEyOGJlMTZmNmYxMDg4ZjdhYjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJmYjkwMTM2MDMzYmVmZDU4YmM3ZmVjMDk2NmY2NDU1ZWRiYjMzNDIxOTEzYmMzMzZkNWQ4ODM4ZDk3ZmZmNTYifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-12T05:22:13.427Z"
+  }
+}

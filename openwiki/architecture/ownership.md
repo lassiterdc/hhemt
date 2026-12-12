@@ -5,8 +5,10 @@ description: Maps the public Toolkit facade to shared system resources, analysis
 tags: [architecture, ownership, orchestration]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T05:10:44.247Z
+    at: 2026-12-12T05:22:13.427Z
 sources:
+  - id: openwiki-source-a6e64a9e870fd90853fbe3e5
+    resource: repo://src/hhemt/adapters/_triton_family.py
   - id: openwiki-source-8eb86505dd5d79a25ac5bae9
     resource: repo://src/hhemt/adapters/tritonloose.py
   - id: openwiki-source-21b9d8cf4c93042742d6c138
@@ -21,11 +23,13 @@ sources:
     resource: repo://src/hhemt/scenario.py
   - id: openwiki-source-6f5ee698913e6f2bb99939d1
     resource: repo://src/hhemt/sensitivity_analysis.py
+  - id: openwiki-source-244df0efdde1c09a688f9ce6
+    resource: repo://src/hhemt/setup_workflow.py
   - id: openwiki-source-e026674a4e4c40d1fa882dd1
     resource: repo://src/hhemt/system.py
   - id: openwiki-source-b0507628fb9723a5ed011ffa
     resource: repo://src/hhemt/toolkit.py
-generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
+generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
 ---
 
 # System, analysis, and scenario ownership
@@ -51,11 +55,13 @@ Toolkit
 
 The system owns processed DEM/Manning inputs, separate CPU/GPU build paths, compilation artifacts, `system_log.json`, and the system DataTree path. GPU hardware, compilation backend, and additional modules are injected into its constructor rather than being inferred from each scenario. Observer construction suppresses shared-log publication; `skip_layout_state` separately suppresses layout stamping.
 
-System-level preparation writes solver-neutral products beneath `system_directory/surface`, then formats solver inputs for enabled TRITON-family adapters. Without any enabled TRITON-family adapter, the system still writes the processed DEM for stock SWMM's scenario-local node and boundary placement. These products belong to the system, not to individual events.
+The setup runner calls `process_system_level_inputs()` to write solver-neutral products beneath `system_directory/surface/<resolution>m`, then format inputs for enabled TRITON-family adapters. The system writes the unfilled ASCII DEM even on a SWMM-only setup; grid and background readers still need it. These products belong to the system, not to individual events.
 
 An analysis chooses an explicit `analysis_dir` or defaults to `system_directory / analysis_id`. It binds `sims/`, analysis logs, event selection, execution strategy, workflow builder, and post-processing. A regular analysis binds `analysis_datatree.zarr`; a sensitivity primary instead binds `experiment_datatree.zarr` and constructs the sensitivity controller. The primary's `nsims` includes members; it is not the enabled-model run count.
 
 The analysis config owns the run set in the required `adapter_keys` field; system YAML does not select models. Construction passes that selection to the system for consumers such as provisioning and executable probes. A sensitivity member passes its own analysis selection. Ordered consumers use registry order rather than YAML order.
+
+The analysis also chooses `runoff_source` (SWMM hydrographs by default, or gross rainfall by rain zone where supported) and may specify a solver-neutral `initial_condition` (seed from event boundary levels or supply a raster). These settings govern what enabled adapters receive, not which system owns the base surface products.
 
 Analysis construction checks that the configured toolkit SHA equals the running toolkit and refuses a dirty running checkout before creating its simulation directory. The event table is loaded during construction; the analysis log is lazy for observers. See [configuration and validation](../concepts/configuration-and-validation.md).
 

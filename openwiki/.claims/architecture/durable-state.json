@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:d93c0a8b364dc02e36857e0dc890df0fdb0115058c96b725c345108dabd4116f",
+  "pageVersion": "sha256:fe00e2a2b121f2809b356e0466cc276e380570096051946d2f9eae59ea951ab7",
   "claims": [
     {
       "id": "claim_f589f5ad178a4abab35e862d521d3e60",
@@ -31,7 +31,7 @@
       "statement": "The simulation runner creates submitted markers only with a SLURM job identity, clears queued and prior failed markers at startup, and normally publishes terminal state before removing submitted state unless terminal handling is deferred.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/run_simulation_runner.py#L1258-L1285",
+          "resource": "repo://src/hhemt/run_simulation_runner.py#L1259-L1286",
           "version": "repo-lines-v1:sha256:0967f7e377b49dd1a84256b818faf4d21d43532eeb7d8693409aa52c58c3fb1d:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU3MGRhMDMyZmJmZGJkMWI0MjRlODE0YzIxMmFlNTg0ODRlNzZmNTdkYzU2ZGJmZDEzYmY4MDM3MzZkMzI0YjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgxNmI5NDZkNDVhYjFmYjg4MDFhMDJjYWUwZTQxMjE5ZTcyNjRkZjI4ZDE4OTk2MjU2YjE3N2I4Y2FjOGI2MjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRlZDczNDdlYmE2YmYwYzkwMzI3MDk4NTQ2NTZkMTVlNDAxMjlkYzJhNzhkMDA2ZDUwMjhiNWIzMGEzNDYwNzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkNDEzNDBjYzIzOWExNTljZTliNjAyMmU5ZjYzMjI4MzJlMmVhZDc2Y2FlOWU0NzU0ZDIxMGViOGZiNmQ1ZTgifQ"
         },
         {
@@ -49,11 +49,11 @@
       "statement": "The runner uses observer construction for shared logs, skips the native compilation check for container binaries, and derives successful simulation completion from model_run_completed rather than unconditionally marking it complete.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/run_simulation_runner.py#L1156-L1168",
+          "resource": "repo://src/hhemt/run_simulation_runner.py#L1157-L1169",
           "version": "repo-lines-v1:sha256:b5ebfcc28b7bcd95c1fb2bd7ba659ba09a9635f3a639ece6adda1058177374af:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjY2FhNTY3OWUwODMwOGIwMWM1Mjk3NmY1YzVmZTJjMzA3YzIzNTUxZGE5NWI0M2Y1YjAzNTQ3MTUyMWE4NDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1YmUwMDI0Mjc4NDQzYjkxY2MxYzE0ZWUzMGVlYjQ1YzczYzU1MGRlMDhkMjA0NjQ0Y2Y1YjY2MzQwNGZmYzciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjliZDljZGE2MGY2YTQxZGM0MjMyYWM0M2MxMjVkNjQ5MzA4YzI1Y2NiNjM2ZGJmMDMwZmJiYzEzZGNiMWFiZGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZmMjVkZDg1OTM2OTk3NjYwMTU2ZjcxNjQ5N2EyOWIzYTYyMzZkMGU4MmE4M2U5ZThkYjQ5NTc4ZTZhZDBhNDYifQ"
         },
         {
-          "resource": "repo://src/hhemt/run_simulation_runner.py#L1202-L1218",
+          "resource": "repo://src/hhemt/run_simulation_runner.py#L1203-L1219",
           "version": "repo-lines-v1:sha256:82296887bc3dfa154311585c8b933b9cddbb7b4d62672fe6328d9103e87b6fb0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc2NmQ3NTk3ZDQxNDY2NGM0M2QyZGRlNzdiNTY2OThjMjUzZTYxNGQ3NWFiMmVlNDQ0OTIyMTQxZGVmOGJlNTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkY2ZlZGFiM2RiMzE2MDkxZDNhMzQ3ZWQzNGIwZmQ0ODg2OTNkZDk5ZWFmYzI1ZmQ0MTU2MTFiMThlODBkYTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY0MTk4MTBmNmI4YWEwNThmMWI3NTJiNDQ0Mzc5NGZhNDk1OWNkOTIxMWQ5MTE3YjY3YzJhZDQxZDY0Y2JjOWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjllYjg2ZjRiZTM2MGZjZGVjNTNlNzQwZTEzZThhMmUwOWQxNTJjNjY4MzJjZjc5YjI5ZjZkZWNkODI1M2E3YzUifQ"
         },
         {
@@ -81,7 +81,7 @@
       "statement": "Reprocess acquires a driver claim before destructive work, refuses live-or-indeterminate drivers, and skips claiming for dry runs.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/workflow.py#L8481-L8549",
+          "resource": "repo://src/hhemt/workflow.py#L8733-L8801",
           "version": "repo-lines-v1:sha256:d80d9a4ed5a13fd4dd792d1311e5187d60ee6d2087ee53a0b5976aaee3a77a64:eyJzZWxlY3RlZExpbmVDb3VudCI6NjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBkZjdmYTRjNzQ0YTE2ZjQzYjA0NDFkNDkwZjFmMWMyMzJlZmY1MTU0MDhiZTg0MTJmYzNhNjAwYmIwZTRjNTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNiMjM1NzVhZDY3NmU4N2FiNjlkNjNkNjdmZTU3N2FmNDhmZGViMDk1Zjg0Y2M1MjJmZmI0MTg1MmNhZDIzYzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk2ZmMwN2U0M2YxOTA2ODgzZjFjNjYyOGJlZjYyZTE1ZjgzNzQ5NTdhYmMxNWZmZDgwMWEyNjY4MTE1NGJmYjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAyY2Q4ODIxZjRlNjcxNDI1MTRkZGU5YzY0ZmU1NGZjY2I1NmZmMmRkNWM2YTE5OGNiYjcyMDJlZTVlNjlmZTUifQ"
         }
       ]
@@ -119,7 +119,7 @@
       "statement": "The SLURM attempt guard uses a separate record for each simulation folder and adapter, acquires it before pruning and launch preparation, and releases it only if it still names the releasing job; local runs skip the guard.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/run_simulation_runner.py#L1281-L1285",
+          "resource": "repo://src/hhemt/run_simulation_runner.py#L1282-L1286",
           "version": "repo-lines-v1:sha256:426ff2d7caf569b0a5e07113284c59c2d529a456cd1695a390dc7fa6794bbc73:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNThlYjYzMjc2YWZhYTI0YWVkYmNlYjVhNmZmMTQzYjFiY2M0ZTJhMzEwYjk4OTZkZGU4NjIzM2Y4YTAxNmJmNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODE2Yjk0NmQ0NWFiMWZiODgwMWEwMmNhZTBlNDEyMTllNzI2NGRmMjhkMTg5OTYyNTZiMTc3YjhjYWM4YjYyNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWY3MWRjYjE5MmFiMjhjMWYwZDg1NDRiOTA1MzE1Yzg0ZTYxZDI1NTU4OWZhMzU2NThjNDI3ZjVmY2E3ZGM0ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2Q0MTM0MGNjMjM5YTE1OWNlOWI2MDIyZTlmNjMyMjgzMmUyZWFkNzZjYWU5ZTQ3NTRkMjEwZWI4ZmI2ZDVlOCJ9"
         },
         {
@@ -141,7 +141,7 @@
       "statement": "The attempt guard cancels and polls a different nonterminal holder, treating NODE_FAIL and COMPLETING as nonterminal; if the holder does not clear, the new attempt refuses launch without replacing the record or publishing a terminal marker.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/run_simulation_runner.py#L1268-L1283",
+          "resource": "repo://src/hhemt/run_simulation_runner.py#L1269-L1284",
           "version": "repo-lines-v1:sha256:996d67c055f962c1def8cfa5700da00d3b65a36e836c452d32a66577f53de51e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4MTc1YTFlMjc3ZDEzYzVmMmU4ZDEwY2VhMjIyMGIxZWQ2NzJkZjk3ZmIyMGMyNmQ5YmY2YzljZWMxZjI4ZGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZmMDk4YzJmYTY5NTc5ZGZlYzhjNDJkMTc3OTc4Y2Q2MjRhOTEwYzc3Njk1M2ZjYzVmMjVmM2FhOTBiZWZhZGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZlNGZiYTZkZTM2ZDc3MGY5OGUzYTY5ZGQ5Yzk1N2NkOThjNzlmMTE0M2MwYjFmNzE0OGZiYjIxYWY1ZTlkNDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZmMmY5NzI1MGQ4OWIyMjI5YzgzZDc4MzY4ZGRjNmVmZWQyOGZiNjM1ZDVlN2ZhMmJkNDEwM2NkN2FiMDAwMDQifQ"
         },
         {
@@ -167,7 +167,7 @@
       "statement": "The loose runoff source records input creation only after writing the full-role SWMM driver with ponding disabled and checking the flow unit and reporting window.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/runoff.py#L99-L113",
+          "resource": "repo://src/hhemt/runoff.py#L98-L112",
           "version": "repo-lines-v1:sha256:f078c0daa568a2d417e0a72bb7a143a99397add8b2176b097a1d903acdbfbdfa:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM1NDMyOTk2ODYxMDY0NDUwZDA0MjQ5NWViMWFhYTMxMTBkOTZjM2FmOGZlNjkwMGYzMDkxYTRjMTNlNTY0ODciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA5NzAyNjIyNjdhOTRmMzIwMjBjNGM2M2FmNzY3MzBmMWY4OTExODUxYjJlZDE0ZDY2MDI3ZWMwYWJmNzJkZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY4NDIxMWUwMzc2ZWY3MjA4ZDgwMWQ2YWZlNmUwMDA0MmExNzQ3MzUzNjQ2YjM3MGQ1MTY3N2ZmYTU4OGRlNjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU3NzAzMzU3NDI1NjQ0ODM0YzhjOTM5MDc3OTdkMDRmNmYxMjEzNTBjNWQ3ZjAzNTM2NzQyODg0MGRiMTQxZDgifQ"
         }
       ]
@@ -177,7 +177,7 @@
       "statement": "The loose SWMM run skips execution on logged success unless rerun is requested; otherwise it clears its completion field before execution and sets it after PySWMM returns successfully.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/runoff.py#L115-L129",
+          "resource": "repo://src/hhemt/runoff.py#L114-L128",
           "version": "repo-lines-v1:sha256:d284db158010e7d245c0d547714b65f42bfc427a3bba92a381ea4a131e57b357:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1ZmEzYTIwOTNjNmVjZDFiODY1NzMwM2FiMWNiYzk3M2U3ZWMzNzVkZWFiMWFjMTI4YjVlOTE0ZTA0MjM2NTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YmZmOTZlN2IzMmIyYmI2YjhiYmQ5Nzk3YzFiNGI3NjYyZDdlZTg4MGE1Zjg4OGQ1NDYzZDA3Y2ZiZjA3ZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM0MWQ3OTllYWEwOTRhMDJiNDBmYmQ1NjE2MWNlZjMwYmZlZGQ1NTZkMmU3Y2UzZGRkYjViNzA3NjExMzI2MDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkyODdkZjIwNWY3NTA4Mjk1ZTU1N2ZhMjcyOTI3Y2E5YjRmNzlmMzA5OTRlMWYxMTcxNTQ0MWUwMDE1MTU5YzgifQ"
         }
       ]
@@ -187,15 +187,15 @@
       "statement": "Loose network dryness is recorded after the written hydrographs pass volume closure; a reported Flooding Loss at or below 1 cubic metre requires hydrograph volume at or below that same floor, and a failure raises before the log update.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/runoff.py#L140-L159",
+          "resource": "repo://src/hhemt/runoff.py#L139-L158",
           "version": "repo-lines-v1:sha256:bd67ffd1911924d2f3053a76da87db9985a25bef50b903a53ba039cddf6f2d7d:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkNDg4ZTAyMjg0MmJjMGQ1MzIxZmQ3N2Y5ODRiMGRmOWY4OTE1MjExNWJkNTQ2NjhhMzE1OTY4ZGY3Y2UzYWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3NGJmZmFkZDdjYmViMWNlNWFmNGExOTYwNzQyMTFhNjNlNDhiYjdlYWYwN2ZlYWVhZDJlMWVlZWU3Zjk1YmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5Zjk0MjJkZWQ5YjhmZWMzMmIxN2E2OTAxODZjOTAzYjk5OGE5ODU3N2NjNGY2OGFjN2MzYjQ3YWEyNTlmN2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkwYzIwZjA4NTZjZjkzNDIxNThlZDYwMTE2YjI1Yjg4OWExNmM0ZGQzMTQzYWU4ODIzZjMxOTMxZmJiNGUzM2YifQ"
         },
         {
-          "resource": "repo://src/hhemt/runoff.py#L300-L325",
+          "resource": "repo://src/hhemt/runoff.py#L454-L479",
           "version": "repo-lines-v1:sha256:c6e769a3fc23606075875646f8cd06a6da483f37f0f11b54495e2436efc8c3ba:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI0OTE3MjAxM2NkZWQwODhhNzI3NTQwZDJmYTRhNmVkZWIwYmQ1ODc3YWVmNWQyMTEzNjIxZDI3NDdmZjdmYmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUzOWJkMTFlYWEyYzBhMzNkNmJjZmE4ZjFkMzgxYWYzN2M0NTk4NDk4YjQyOGZkODI3Y2FkMDI2Y2Q2NWJlNTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJlM2NiYjE0ZjUzZTM2ZDI2NDI2NThiNGEwMjNjNGQxZTc2NTFmYTE4M2I2NjU3ODk4NzdhZTI0NzFkMDE2MmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcyYjRlNWQ4YTFjYTBkZGIzNzVlOTIwYWRkMGEwNTVlMjBiMDI4ZWQ2OTc2OWQwMDFhYWNmYTc3MTAwNjlhMjgifQ"
         },
         {
-          "resource": "repo://src/hhemt/runoff.py#L37-L43",
+          "resource": "repo://src/hhemt/runoff.py#L36-L42",
           "version": "repo-lines-v1:sha256:e211635a0066fa713ed88d2678e7a99e3c532ed5ebf71f5a47fe4a0540220ca6:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzdhMTU2YWMwNWYwZWNjNTM1Nzk5ZDk2ODEzYTZkMjFjYTIyNWMzZGI5ZjRkNjBhZTFjODI5OTEzOGQ2MDQxMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjFhZmMxNWNlYmJkYzFmM2JhMDI3NTdmOWZjZWQ0ZmJhMzYyODEzNzIxNjQxOTkzNjIzZjUyM2JjYzg0NDg0ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjAwMTdhOTE4YmNjMWRmOTFhM2EwZTQ0NWRhZGIwZmFkODFjYjBiMjU0OTRjY2IwYzkzMzE3OWVhN2Y4MWJmMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDNjNjI1ZjkxZGZiOGU0YzNkMWViMWM3Y2M0NTc1Y2M4YTU1YmE4YTY3YThmYzUyMDUyNjBhMGJkODJhODJiMiJ9"
         }
       ]
@@ -205,12 +205,16 @@
       "statement": "The upstream loose SWMM log fields are not TRITON completion evidence: the loose adapter inherits the TRITON-only completion check, keyed to its own run files.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/adapters/triton.py#L433-L441",
-          "version": "repo-lines-v1:sha256:d4469dfa774c61952d8f74deb0bbdfd1386d26e2761d55a7306688350b742003:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWRjNjQ4ZDVjMjNiMmQxMTk3MThmMWQ4OWMwZjAxNWMyMTU0YjZjM2Y5MjliNDg1NmVmYTZmZTllNTRkZmI2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTkwOWE1M2E2MThkMDI4ZTFkMzAwMGMwYTdhYmNlZWNiZTVmYjM3ZjRlNTExZWZlNDY2NDNmYWQ2ZTY2ODcyZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTdjNmY1NTU2MjUzY2IwNDcxOTUyNGYyYTI3ZTEyNzdhMTYzNzRkYWI0YmZjMzk1Zjc4ZjYwMjAwODAwMjJmYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjBjZTI1NWM5NzIyYjczYzNkZmExZjQ3NWY4M2RjZTQ1ZTI0MTY3MjQxM2E5NTVjNzIxZGQwZjQwNWYzMTJhMiJ9"
+          "resource": "repo://src/hhemt/adapters/triton.py#L202-L221",
+          "version": "repo-lines-v1:sha256:3098b83f433c9d928c171ce9945d805607599c5331b8b8e94704732588e2d6e5:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI3ZmNmZWRmN2IwNWVhYjdhMzBhNWU3MmNmZTg1OWYyMDEyYmQxMTI0YWZkZjM2YmNmNjY2ODk3MmRhZWZjMGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxZWRjMmQwODU0MzYyNTAxZDZhZWY3MWVhY2RmMjdkNTdjYTBkYjAzNDk1YzliZjA4ZGQyZGVjMjA1OWQ1YjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdlMTAxMzBjNzc2NmNkNGE2ZGQ5YWFmZTAwOGYzMTRiNWFlMDlhMjIzODc3ZjA5N2I3YWQzYWQwZjIwYjdhMTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE3YzY4MDljMmExM2JkYWU1NGZkNjIxOTRlYWYwODExZjk1NjJmYzgxZDQ0YzBiNDkwOGU3NjVlOTZiZjI3OGIifQ"
         },
         {
-          "resource": "repo://src/hhemt/adapters/tritonloose.py#L8-L12",
-          "version": "repo-lines-v1:sha256:ec179fdcf894b26312bf8c4c09276f4244a54992d1caffea18352ec1c540a95f:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzk1MjA5YWU2NDJiZjdkMzYxZmM0MmQ0NzI2MTA4ZTZkZWZiNDE3MGE2Y2EyYWQ1ZjZiZjNhZmI4OWNiYjFjMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWQ0NmFiY2M1NmViMGU0MmExMTZhMzcwNDFhZWFhZGM0YmI2ODkzMmI5NzFmOGYyODY2ZTM1Yjg4MDRkNmMxOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmQ2YjdmNzIzMDRmNjVmMTEwOTYzOTFiYjAwNDExOTZkNGNhOWE2NTY4NTU4OGJhN2NkZTdiNjViMzQ1MDMzNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWQ1MzIwNDE3M2UzOGQzZTE3ODJkNjNlMmVkNTE2ZjQ5YTE2NzE1ZmVmMWMzZmM2MWUyODYxNDAyNGU3YjA0NyJ9"
+          "resource": "repo://src/hhemt/adapters/triton.py#L441-L449",
+          "version": "repo-lines-v1:sha256:34aab85f98be0e1d3319711d45f36a9ac5bce4bd4d45b6d74b5f063e856538a8:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2JlZWQxZjY4M2JkZGUwYjhmYjVkM2QzYWE0M2ExNmVjNDI2NzAzYjA3NjMxZmNkMzNiMWQwMWRkNmQyOTg0NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTkwOWE1M2E2MThkMDI4ZTFkMzAwMGMwYTdhYmNlZWNiZTVmYjM3ZjRlNTExZWZlNDY2NDNmYWQ2ZTY2ODcyZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTI5YmMxMmUzNzM5NzliZjBjM2JlNGNjZjc2N2MyY2FhNTAxMjE4NjRjYzllMDc5OTNmNWQ5ZTEzYzJlMWQxMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjBjZTI1NWM5NzIyYjczYzNkZmExZjQ3NWY4M2RjZTQ1ZTI0MTY3MjQxM2E5NTVjNzIxZGQwZjQwNWYzMTJhMiJ9"
+        },
+        {
+          "resource": "repo://src/hhemt/adapters/tritonloose.py#L25-L48",
+          "version": "repo-lines-v1:sha256:680d4c79b66b45e1d0cfe9a8adc83a9bd7087b3119a88f3ba3a0df8d709b5a5e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2ZWIwMTczYjFiMjNjYjlmM2JiN2ZiNDE4OWI2ODkwNjUwNDI2MzhhZTEyNzAwYzg5NmRlMzBlYWUzMzk0ZWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhlMzViOWFiYTk1NTZlYWEwZjg0NGNmZGY0Y2M3MzU2N2U3ZDhjZWZlMmU1MTYyZDM5MThmZDRiOWJlZGJhZWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkxZjMzMDVhYjcyNTA1ZmQ2YzhlOGI4NDVjMDI0MDgzMWE0YzU5N2EzY2I4OGZjYzk3MWZiMzgwNGRmZTg3OTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxMDk4YzE0ZGY4NzIwYmY5ZDExOWJjYjIyYjUxYzRiNGI2YjZjNDZiYTZkZDAzZjQwMTQzY2ZhMThlNjQzMmEifQ"
         },
         {
           "resource": "repo://src/hhemt/log.py#L662-L666",
@@ -235,10 +239,38 @@
           "version": "repo-lines-v1:sha256:1e6863277ca962820d324de0dcc1935288e47dc6967be784fb7e7a39ec8741ff:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlOGQxZjFjODcwZDBmNWU4MTFlOGFmZjllMTI0ZTU5ZTRmZDAyMzUxNmEwNzNkODUyMzMyMzVhMjRkMjM4MmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzMzU0YTk2OTQzMjg0OTgxNDJiZmZhYmU4NmJiMjVlZjlhNmYxYTY1M2RkNTBmODY2Njg4MGRmN2FlMGRiZDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlmYTgzYzE4YWRiOTgyNWFkN2E5OTlkNGRlNmM2MDgyMmFjMTE5MTcwMDBjMjc3NGUyY2JhMjhjNDMyNjYwNjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRiNWJhZmNmN2MwODg3ZTIwNmFmOGMwNmIwNWM2NjU3NTM0ZGExYTk1YWQzNTFjZGJjYzY4MTRkNmYwNDVlNDcifQ"
         }
       ]
+    },
+    {
+      "id": "claim_0ab7dda102d24ffa95456fba67d8b7a1",
+      "statement": "Scenario model completion requires every launch stage to be judged COMPLETE by its adapter and obtains the count without invoking launch composition, which can mutate run state.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/run_simulation.py#L2181-L2191",
+          "version": "repo-lines-v1:sha256:1f6eb75b6a1ce95ee818bc90747dc453609a829c3cacdcb1cf2c90d0d412c137:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZjOTJkYjliMDUxMDcwMzI3ZWRmOWNjOWM2NDFlZjA4YTBjMjBmN2Q2OTVmMWY5MDkzOTgwNjc1MmQ5MDRjZWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3ODNmMmE4YjQwOTM5ZjAyZWQzMzYzMWQ2MmY2MWQzZDRkZDViN2U3ODYzYTk2MDA2Yzg2NmZiZTFlMTMyMTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMzMTNmM2VlZjE1ZDc2MTQ2MDVjMTNlMzUyMWJlYTM5ZWQ2ZDUwNTQwYTkwYzJjMmVmZTcwY2Y3ZTI2NjU1NTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI5YjEwMDkxM2FlYTc2YTQ2MDFjZmJlM2I0NzA0MDYzNjY3ZDE2OTFmOWVkNjI5ZjRiMjU4YTBiMGIxMzhhNDYifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/run_simulation.py#L990-L1003",
+          "version": "repo-lines-v1:sha256:0fb050e1e13416e3d466808649162348bb230c78363d36b933801700892eb781:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0OTc2MDg4ZDYzZjkyMjM0ZWIyZjJlNWE4YTM4NzE2NThkOGE5MjMyY2I4YWExYmJmNjlkZTU5MTBmMTE1NjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYzYzQyN2E2NjE1ZDk4MjFkMDMwZTYzZmM5Y2VmYmJiZmYwNzYwMzA3YTY2M2RkYjk5MjU5Y2M1M2M1MjcxZGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkzMGI2OGRlOTgzMGU0ODlkODU4ZDkxZTRhNGU3NjhhNDIyZGFhMTI5YjE5YjM0NmYzMjViYTQzODRmNDVhNmEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_40c7722d144b4b3db0183b8338c94ec1",
+      "statement": "Sensitivity consolidation has a separate whole-member summary readiness check that requires all required scenario summaries for every event in the member.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/summary_paths.py#L247-L266",
+          "version": "repo-lines-v1:sha256:91b215ebb3c7ab6d7d089ebcadeb0191ec1e3588da1cc1736ffd5f447b5dbb64:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiYjg2Y2JmNWI5MTI4MWI4NmJmYTRlN2QxOWM1MDNjZjc5YzdiY2YzNjg1NTM2ZmVmMDZhODk0ZGRhNjMxNTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwZTJhNDY1MDA5NWZhOTVkMGUyYmI0MWIyZGIyOTA5NGQzNDA0ZDI4Y2UxMjMzOWVjODhiYjRiNWM1YmU4ZjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRlNzU3NWMzYjc3NzZjZjJmOWMyYmZiY2E0NGYyMTQ4MTNhNzgyN2VhYTljMzg0NTRjNzAzYjY4OWE3NDQzODYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/workflow.py#L10909-L10909",
+          "version": "repo-lines-v1:sha256:62f8c0021175ed6b8acb89c60f52379565df9149d4c8a29905e22371451f052a:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjJmOGMwMDIxMTc1ZWQ2YjhhY2I4OWM2MGY1MjM3OTU2NWRmOTE0OWQ0YzhhMjk5MDVlMjIzNzE0NTFmMDUyYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjJmOGMwMDIxMTc1ZWQ2YjhhY2I4OWM2MGY1MjM3OTU2NWRmOTE0OWQ0YzhhMjk5MDVlMjIzNzE0NTFmMDUyYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTgxNWU4NzQ3ZjNkYzI1ODYzNzNmZmI0NjI4MTU2NTI4ODBjYjg5ZjY5ODIzZGFmNzZjNzA5NmExNWUwZTlkZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjBjMWQwM2MwNzc4NGIxZTA3YmUzZDlmOWExMTFjYjdmYjk3OWQ3MDYwNzI3YzFkMWVhNTcyM2M1ZjZlODk1MSJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-06T05:10:44.247Z"
+    "at": "2026-12-12T05:22:13.427Z"
   }
 }

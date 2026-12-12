@@ -5,7 +5,7 @@ description: Describes ordered coupling nodes, signed exchange decoding, interva
 tags: [coupling, hydraulics, diagnostics, outputs]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T05:10:44.247Z
+    at: 2026-12-12T05:22:13.427Z
 sources:
   - id: openwiki-source-aba496d9ed9e3f204d80eb3e
     resource: repo://docs/how-to/open-water-outfalls.md
@@ -23,7 +23,11 @@ sources:
     resource: repo://src/hhemt/processing_analysis.py
   - id: openwiki-source-92b126da4e4928a37957abfc
     resource: repo://src/hhemt/scenario.py
-generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
+  - id: openwiki-source-26a764e36745544ab264a8b2
+    resource: repo://src/hhemt/triton_cfg.py
+  - id: openwiki-source-24c628094e8ac37c9ddce72a
+    resource: repo://src/hhemt/verification/__init__.py
+generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
 ---
 
 # Coupled exchange and hydraulic diagnostics
@@ -63,9 +67,15 @@ Processing maps the decoded series into `coupling_exchange_flow(date_time, node_
 
 SWMM capture volumes/flows are converted from ft³/cfs to SI on read. The lazy per-step path-3 view is an exception: it retains ft³ and carries the conversion factor as metadata. Surface captures are already SI.
 
-Requested captures are written to `processed/coupling_diagnostics/{name}.{type}` and consolidated under `tritonswmm/coupling_diagnostics/{name}` along the event axis. An existing store recorded as written is reused, including after raw reclamation. A requested but missing raw file/sidecar raises; the raw-only per-step path-3 capture is validated and closed, not ingested into a processed store. This separates diagnostic capture from ordinary report-interval node outputs.
+For a coupled run, `toggle_coupling_diagnostics` enables the standard captures; `swmm_diagnostic_links` separately requests link flow. Processing writes the captures to `processed/coupling_diagnostics/{name}.{type}`, and analysis consolidation writes them under `tritonswmm/coupling_diagnostics/{name}`. An existing scenario store recorded as written is reused, including after raw reclamation. An expected raw file or sidecar that is missing when ingestion is needed raises an error. `swmm_diagnostic_node_path3_per_step` is separate: processing validates and closes the raw per-step capture without creating a scenario store or analysis group.
 
 Analysis consolidation joins each capture on `event_iloc`, aligning ragged step or interval indexes and padding with NaN. If a scenario store is missing, consolidation preserves the existing analysis group rather than dropping that scenario's slice. If neither source nor group exists, it refuses the rebuild.
+
+### TRITON-only and stand-alone readers
+
+For TRITON-only, the same toggle writes just `diag_domain_balance`, `diag_wet_cells`, and `diag_dt_limiter`, without the SWMM keys. The three decoded captures go to `processed/triton_only_diagnostics/` beside the scenario time series, so a coupled run and a TRITON-only run can retain the same capture name independently. The analysis-level capture writer is coupled-only; it does not consolidate the TRITON-only capture stores.
+
+`read_exchange_hold()` is a stand-alone decoder, not an ingestion entrypoint. It reads SI depths and shared-cell scale factors on the TRITON step axis from `exchange_hold.bin`, using `coupling_nodes.txt` and `outfall_stage.nodes` to check identities and widths. It validates the header and record boundaries and returns an in-memory dataset. The capture is not in the scenario ingestion or raw-only validation lists, so the decoder alone does not create a scenario store or analysis group. Stand-alone verification measures take decoded datasets or arrays, not paths.
 
 ## Driven outfall stage is a separate measurement
 

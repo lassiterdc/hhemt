@@ -5,20 +5,30 @@ description: Trace sensitivity member identities and reusable system targets, pr
 tags: [sensitivity, synthetic-models, experiments]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T05:10:44.247Z
+    at: 2026-12-12T05:22:13.427Z
 sources:
   - id: openwiki-source-dd57620d9cc3d063f1be32a1
     resource: repo://docs/how-to/running-an-experiment-definition.md
   - id: openwiki-source-ceb95076c798426aadbb39e4
     resource: repo://scripts/experiments/synth_compute_config.py
+  - id: openwiki-source-8eb86505dd5d79a25ac5bae9
+    resource: repo://src/hhemt/adapters/tritonloose.py
+  - id: openwiki-source-21b9d8cf4c93042742d6c138
+    resource: repo://src/hhemt/analysis.py
   - id: openwiki-source-503a9ab885e58522492ef290
     resource: repo://src/hhemt/bundle/_sheet.py
+  - id: openwiki-source-0939f8f536ea2d1f3219be0f
+    resource: repo://src/hhemt/config/report.py
   - id: openwiki-source-88825e64a5247cf5e2aa69d7
     resource: repo://src/hhemt/config/system.py
   - id: openwiki-source-d09e93f9eb5acb46f8a03c17
     resource: repo://src/hhemt/experiment_definition.py
   - id: openwiki-source-c3394bd8f68a2ad12edd49b3
     resource: repo://src/hhemt/member_identity.py
+  - id: openwiki-source-307087f14bd0c7a3cde6ea8d
+    resource: repo://src/hhemt/processing_analysis.py
+  - id: openwiki-source-639aaeeb8c5962c62c096fc9
+    resource: repo://src/hhemt/report_renderers/_reporting_sets.py
   - id: openwiki-source-7fd07cc22d36c0fc9ee2b50c
     resource: repo://src/hhemt/run_plan.py
   - id: openwiki-source-6f5ee698913e6f2bb99939d1
@@ -35,7 +45,7 @@ sources:
     resource: repo://src/hhemt/validation.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
+generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
 ---
 
 # Sensitivity members and synthetic experiments
@@ -43,6 +53,8 @@ generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
 ## One experiment, many member analyses
 
 `TRITONSWMM_sensitivity_analysis` owns the sensitivity table, member construction, primary workflow, and final cross-member consolidation. Each active member is a full analysis under `members/member_{member_id}`. Member configuration inherits the primary analysis, applies nonempty `analysis.*` and supported `hpc.*` cells, disables nested sensitivity analysis, and records the parent experiment configuration.
+
+If the primary does not explicitly set `toggle_clear_scenario_timeseries_after_consolidation`, each member resolves the default against its own `toggle_consolidate_timeseries` after applying row overrides. An explicit primary value or a clearing override in the row is carried as written.
 
 The input table requires unique wildcard-safe `member_id` values matching `^[A-Za-z0-9_.]+$`. Retired `sa_id` table headers are rejected with a rename instruction; unknown parameter columns are rejected rather than ignored. This differs from artifact readers: `member_identity.py` accepts legacy `sa_id` in already-written output artifacts while preferring canonical `member_id`. Do not use legacy output-reader support as permission to author an old-format sensitivity table.
 
@@ -58,9 +70,9 @@ A row can supply a separate `system_config_yaml`, use `system.*` overlays, or in
 
 ## Plan runs by adapter class
 
-The primary evaluates active members against every selected adapter. Unsupported parallel forms are skipped, with a reason. For each adapter, the first active CSV member with a given effective-input signature is its class head. The signature uses validated configuration filtered by the adapter's input capabilities and digests of the SWMM role texts it reads. For example, `system.surface_preparation` and `analysis.footprint_treatment` contribute to the signature for surface adapters. Later members with the same signature share the head instead of rerunning its events. Class identity is separate from the compile-target grouping above.
+The primary evaluates active members against every selected adapter. Unsupported parallel forms are skipped, with a reason. For each adapter, the first active member in table order with a given effective-input signature is its class head. The signature uses validated configuration filtered by the adapter's input capabilities and digests of the SWMM role texts it reads. For example, `system.surface_preparation` and `analysis.footprint_treatment` contribute to the signature for surface adapters. Later members with the same signature share the head instead of rerunning its events. Class identity is separate from the compile-target grouping above.
 
-Serial-only adapters are exempt from the parallel-form skip test: they are planned even for a row requesting MPI or hybrid execution. The role signature includes effective SWMM threads for hydraulic and full roles; the loose surface adapter uses the full SWMM role for flooding inputs, even when hydrology is disabled.
+Serial-only adapters are exempt from the parallel-form skip test: they are planned even for a row requesting MPI or hybrid execution. Role digests include effective SWMM threads for hydraulic and full roles. The adapter's selected runoff source determines any additional role: loose coupling uses the full SWMM role for flooding even when hydrology is disabled, the hydrology source adds its role only when that switch is on, and rain-on-grid adds no SWMM role.
 
 The main orchestrator writes `sensitivity_classes.json` and prints head, shared, and skipped pairs before launch. Member run plans, including those built by runner subprocesses, read that table and plan events only for the member's head adapters. Inspect it before launching a sweep if a requested member/adapter pair must run independently.
 
@@ -72,9 +84,15 @@ The primary submits a Snakemake workflow spanning members and final primary cons
 
 For a master processing request covering both solver families, each member-model process rule receives its own adapter's scope rather than the master-wide scope. This keeps the process job's prerequisites aligned with the model that actually ran.
 
+The member's own configuration selects write-through: time-series consolidation must be enabled and observation points absent. When time-series processing is scheduled, an eligible member gets an allocation rule that waits for the first scheduled event's model flags and one writer per scheduled event. Each writer waits for allocation and its own event's model flags. The member's serial consolidation waits for all writer flags before the master can aggregate its output.
+
 Do not assume the generated setup phase compiles solvers. Native generated setup rules assert the solver tier; container rules rely on the SIF's binary. Compile or build the appropriate solver/container through the separate build workflow before execution.
 
 The primary's `experiment_datatree.zarr` contains a root `parameters` dataset and subtrees for members that head at least one adapter class. Head nodes record parameter attributes and each adapter's sharing members. Summary groups enter the in-memory primary tree; time series are copied to the persisted tree one event at a time. With clearing enabled, each member's data is read back equal before its source tree is removed. Missing data with no recorded move is not silently accepted as a completed transfer. See [Output data model](../concepts/output-data-model.md) for tree layout and readers.
+
+## Match reporting sets to swept axes
+
+At run entry the analysis compares each selected reporting set against the union of the varied analysis and system fields. `benchmarking`, `compute_sensitivity`, and `compute_config_byte_identity` require at least one compute-configuration axis; varying only the requested walltime does not count. `dem_resolution` requires variation in `target_dem_resolution`. Composing sets does not waive either requirement; plain `sensitivity` imposes none.
 
 ## Generate synthetic inputs before executing an ensemble
 

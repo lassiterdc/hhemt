@@ -5,12 +5,10 @@ description: Distinguish template-based case acquisition from runnable-bundle in
 tags: [reproducibility, doi, case-study, bundle, container]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T05:10:44.247Z
+    at: 2026-12-12T05:22:13.427Z
 sources:
   - id: openwiki-source-7a81d87b7263dea117027463
     resource: repo://docs/how-to/doi-roundtrip-e2e.md
-  - id: openwiki-source-21b9d8cf4c93042742d6c138
-    resource: repo://src/hhemt/analysis.py
   - id: openwiki-source-1e6bf8fb0554c9f030b787ad
     resource: repo://src/hhemt/bundle/__init__.py
   - id: openwiki-source-a894331b70fe7231b86aa5ca
@@ -27,7 +25,7 @@ sources:
     resource: repo://src/hhemt/bundle/_sheet.py
   - id: openwiki-source-4acf236050b6b0f83a798bc5
     resource: repo://src/hhemt/experiments.py
-generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
+generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
 ---
 
 # Case studies and DOI reproduction
@@ -60,7 +58,7 @@ These are ingest guards, not a claim that every low-level archive or bundle read
 
 ### Nested surface inputs
 
-The same path policy drives bundle emission, rebasing, and the ingest existence check. The check visits every configured local terrain source (`surface_preparation.sources[*].path`), the optional local footprint file (`surface_preparation.footprints.path`), and directories keyed by adapter (`prebuilt_model_directories.{*}.path`) alongside top-level carried inputs. Relative values become absolute under the extracted root. A descriptor-backed source has no local `.path` to materialize at ingest; its retrieval belongs to the ensemble's submission prefetch, not this gate.
+The same path policy drives bundle emission, rebasing, and the ingest existence check. Alongside top-level inputs, it visits local terrain sources (`surface_preparation.sources[*].path`), the optional local footprint file (`surface_preparation.footprints.path`), adapter-keyed directories (`prebuilt_model_directories.{*}.path`), and the configured initial-condition raster (`initial_condition.path`) or polygons (`initial_condition.polygons`). Relative values become absolute under the extracted root. A descriptor-backed source has no local `.path` to materialize at ingest; its retrieval belongs to the ensemble's submission prefetch, not this gate.
 
 A missing nested path follows the same `input_deposit` lookup as a top-level path: the rebased absolute target must match the deposit's bundle-relative location. A directly fetchable input is downloaded to that location with the manifest's digest pin when present. Otherwise ingest reports the missing path and available citation before constructing the config models. An existing shapefile without its required `.shx` or `.dbf` sidecar is rejected as unreadable.
 

@@ -5,14 +5,20 @@ description: Local test selections, CI admission and execution, build venues, ca
 tags: [testing, development, cache, slurm]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-08T05:14:51.964Z
+    at: 2026-12-12T05:22:13.427Z
 sources:
   - id: openwiki-source-c76dbd374b147a4d382c3c19
     resource: repo://.github/workflows/compile-tests.yml
+  - id: openwiki-source-aaac71800db8e4e59696f0e6
+    resource: repo://.github/workflows/credentialed.yml
   - id: openwiki-source-2882cbcad6c855772ed9aeb8
     resource: repo://.github/workflows/determinism-rerun.yml
   - id: openwiki-source-5ce6899b10b8ff0812fc4d94
     resource: repo://.github/workflows/memory-budget.yml
+  - id: openwiki-source-32dd575794652a24e94320ac
+    resource: repo://.github/workflows/release-gate.yml
+  - id: openwiki-source-7220d091118f00cf48ebbac9
+    resource: repo://.github/workflows/solver-remainder.yml
   - id: openwiki-source-4f2678f93d3fd3835f9f2909
     resource: repo://.github/workflows/test.yml
   - id: openwiki-source-5fd879e8b1a9ca380f062f2d
@@ -27,6 +33,10 @@ sources:
     resource: repo://pyproject.toml
   - id: openwiki-source-3726d7f6ee51c134f4876b71
     resource: repo://scripts/ci/run_isolated_nodes.py
+  - id: openwiki-source-46ea1595ba6af31adccb16ee
+    resource: repo://scripts/full_suite.py
+  - id: openwiki-source-aa3c3ea246171b46756de257
+    resource: repo://scripts/release_gate.py
   - id: openwiki-source-e4e3b234839bf932f2ec7085
     resource: repo://src/hhemt/_compile_venue.py
   - id: openwiki-source-96397097f3d27f30d5183c33
@@ -39,7 +49,9 @@ sources:
     resource: repo://src/hhemt/suite/aggregate.py
   - id: openwiki-source-166ee737d9669c432b59eb8b
     resource: repo://src/hhemt/suite/partition.py
-generated: { by: "omp", at: "2026-12-08T05:14:51.964Z" }
+  - id: openwiki-source-1eb6a61d042052ba1402c2eb
+    resource: repo://uv.lock
+generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
 ---
 
 # Development checks, suite campaigns, and fixture caches
@@ -60,6 +72,7 @@ Supported recipes, for a checkout with its test sources restored:
 | `just test-fast` | Conda-backed Gate A: excludes slow, compile-tier, and Snakemake-subprocess tests; forbids compile. |
 | `just test-no-compile-no-subprocess` | Includes non-slow and slow tests outside those two special tiers; xdist uses all cores with `loadgroup`. |
 | `just test-gated` | Gate B: no built-in marker filter, requires the compile tier, writes a JSONL ledger, and inherits rather than declares the build venue. |
+| `just test-full` | Runs F via `scripts/full_suite.py`: disk-checked local selection with per-test evidence, not a release gate. |
 | `just qa` | Formatting, fixing lint/import order, type checking, two structural scripts, then Gate A's marker expression in the hook environment. This recipe mutates formatting/lint findings. |
 | `just docs-check` | Runs the same `docs_gates.sh` entrypoint as documented for CI. |
 
@@ -67,13 +80,13 @@ The hook-backed QA environment and conda Gate A use the same marker expression, 
 
 ## CI checks and diagnostic runs
 
-- **Admission** runs separately from execution. `pytest-admission check --base` checks the full test population against the PR base or push parent. `pyproject.toml` points the plugin at `tests/contracts.toml` and `tests/admission_record.json` and maps the developer (`D`), toolchain (`H`), and non-required destinations to workflow jobs.
-- **Cluster-only membership declaration.** The admission configuration also registers `tests/cluster_only_nodes.toml` as a hand-kept TOML list with field `node.id`, alongside the isolation and override lists. This establishes the configured location and membership field, not a new CI execution destination. The list and test-side census implementation are absent from this working tree; the actual membership, completeness checks, and census receipt behavior cannot be verified here.
-- **Required developer execution** uses eight fast-tier shards plus a separate `isolated-nodes` job. Shards exclude the isolated list and keep `xdist_group` tests on one worker within a shard. The required `build (ubuntu-latest, 3.12)` fan-in runs even after upstream failure, checks the shard node IDs against an unsharded collection with the same exclusions, and requires all shards, admission, and isolated gating to succeed.
-- **Process isolation** is not another shard. The gating job selects `gating` entries from `tests/isolated_nodes.toml`, declares the toolchain venue, and covers the listed Snakemake-subprocess tests that have no laptop recipe. The launcher runs one pytest process per node with xdist disabled and emits one JUnit file per node. Failed or empty collection cannot read as a pass. The separate `memory-budget.yml` job applies the fast-tier marker filter to the `nonrequired` group, also one process per item. The workflow describes this check as non-required; failures still report red.
+- **Admission** runs separately from execution. `pytest-admission check --base` checks the full test population against the PR base or the tested commit's parent. The manifest names `tests/contracts.toml` and `tests/admission_record.json` and registers D, H, nonrequired, solver-remainder, credentialed, and cluster destinations. The `cluster` destination is list-backed: `tests/cluster_only_nodes.toml` supplies `node.id` and is also a hand-kept list. This checkout does not establish actual membership or census results.
+- **Hosted developer (D)** uses eight fast-tier shards plus a separate `isolated-nodes` job. Shards exclude `cluster_only` and listed isolated nodes, and keep `xdist_group` tests together within each shard. The required `build (ubuntu-latest, 3.12)` fan-in checks their node IDs against an unsharded collection with the same exclusions and requires shards, admission and the gating isolated job to succeed.
+- **Process isolation** is not another shard. The gating job declares `toolchain` and selects non-cluster entries in the `gating` group. It runs one pytest process per node with xdist disabled and writes one JUnit file per node; failed or empty collection is not a pass. The same job runs a separate explicit gap selection serially in one pytest process, with failure reported but nonblocking. Dedicated Snakemake-subprocess selections belong to CI and cluster campaigns rather than the focused contributor recipes above. The separate `memory-budget.yml` check runs the fast-tier `nonrequired` isolated group one process per node. Its failures are visible but not required status checks.
+- **Hosted toolchain (H)** runs an explicit compile-bearing selection, not the whole compile tier. The workflow declares the toolchain venue and required-tier behavior; an exact pass record for the compile-relevant tree can replace a fresh run unless `force_full_run` is set. The scheduled `solver-remainder` job is separate: it runs an explicit serial selection and distinguishes selected nodes from observed outcomes.
 - **Locked gating versus diagnostics.** Developer checks use `uv sync --locked --extra test --extra docs`; the separate compile gate uses a conda toolchain and a locked test install. Determinism reruns resolve the subject to one commit before repeating the workflow and comparing artifacts. Named-node diagnostics use a separate harness checkout and run in the subject environment. They can run nodes alone or deliberately install an experimental constrained package set; the workflow checks that set against the recorded environment. That arm is not a substitute for the locked required checks.
 
-The test extra pins `pytest-admission==0.3.0`. The project fixes the uv resolution cutoff and grants a separate cutoff to this plugin rather than moving the cutoff for all dependencies.
+The test extra and lock pin `pytest-admission==0.6.0`. Its package-specific uv cutoff is `2026-12-11T00:00:00Z`; the global cutoff for other packages remains `2026-11-16T17:00:00Z`.
 
 The isolated launcher also accepts `--nodes` to bypass collection and run explicitly supplied node IDs in order. When `HHEMT_EFFECTIVE_INPUTS` is set, it loads `record_effective_inputs` explicitly on each node's pytest command line rather than via inherited plugin environment, so a child pytest launched by a test does not inherit that setting.
 
@@ -99,6 +112,14 @@ Chunk results are not interchangeable with individual assertions:
 Aggregation separately tracks failed, unevaluated, absent, structurally skipped, and incidentally skipped tests. Incidental skips are not automatically benign: their messages remain evidence for interpretation.
 
 `scope=array` covers the scheduler-evaluable set only. `scope=union` requires complement evidence; absent complement chunks or unattempted declared complement nodes force scope back to array. Triage reruns prior failed/unevaluated tests and is bound to `scope=triage`; tier-restricted plans are bound to `scope=tier`. File-list plans are bound to `scope=selection` and write no campaign ledger entry. None of these narrower scopes supports a whole-suite green claim.
+
+## Local coverage record and release evidence
+
+F checks free disk against the shared and per-checkout footprint before starting one pytest child. It excludes the bound cluster catalogue and credentialed set. With enough disk, only the child gets toolchain permission. Below the disk threshold, F removes any inherited permission, deselects compile-tier items, and records H or solver-remainder selection as coverage by a job, not a pass. It refuses missing hosted selection coverage or drift between planned and actual selection.
+
+The credentialed workflow uses a Zenodo sandbox and HydroShare test credentials, checks expiry and access before testing, and emits a commit-bound `result.json`. Its outcome is separate from hosted solver or cluster evidence.
+
+The release workflow runs no tests. It checks the candidate commit's D and H check runs, the credentialed result, the cluster run's `summary.selection.json`, and the separately produced `scope=union` summary. The cluster summary must have `scope=selection`: its declared file list must cover files named by the cluster catalogue and may add only suite-tail files. That file-level check does not turn it into union evidence. Both summaries must name the candidate, report `GREEN` with nonzero coverage, and have no failed, unevaluated or absent tests. Failed, skipped, missing or wrong-commit evidence refuses release; unreadable evidence has a distinct failure exit.
 
 ## Fixture identity and completion
 

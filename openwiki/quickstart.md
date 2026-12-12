@@ -5,7 +5,7 @@ description: Install the supported environment, enter through CLI or Toolkit, pr
 tags: [quickstart, navigation, installation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T05:10:44.247Z
+    at: 2026-12-12T05:22:13.427Z
 sources:
   - id: openwiki-source-701ea48ca27e88217baaad35
     resource: repo://docs/_snippets/install-commands.md
@@ -17,6 +17,8 @@ sources:
     resource: repo://docs/how-to/installation.md
   - id: openwiki-source-830668a989b5de3f7924699f
     resource: repo://docs/quickstart.md
+  - id: openwiki-source-c59fe4336a371ea1052a01dd
+    resource: repo://justfile
   - id: openwiki-source-05ccef8d4cf1698187f20464
     resource: repo://pyproject.toml
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
@@ -41,7 +43,7 @@ sources:
     resource: repo://src/hhemt/surface/config.py
   - id: openwiki-source-b0507628fb9723a5ed011ffa
     resource: repo://src/hhemt/toolkit.py
-generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
+generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
 ---
 
 # Quickstart and task routing
@@ -50,7 +52,7 @@ hhemt orchestrates surface-only, coupled surface–drainage, and standalone drai
 
 ## Install the supported stack
 
-The package requires Python 3.11 or 3.12. The recommended production/HPC installation is the repository's pinned conda environment, followed by the two dependency-preserving pip steps:
+From the repository checkout, use the pinned conda **runtime** environment for production, especially on HPC. The package supports Python 3.11 and 3.12. Install the environment and then apply the two dependency-preserving pip steps:
 
 ```bash
 conda env create -n hhemt --file environment.yaml
@@ -61,7 +63,7 @@ pip install -e . --no-deps
 
 Do not omit `--no-deps` within this route: pip dependency resolution can displace the conda numerical stack. `PYTHONNOUSERSITE=1` prevents user-site packages from shadowing the environment when that is a concern. The lightweight pip route is reduced-support; `[hpc]` supplies the SLURM executor/jobstep/storage plugins. Snakemake itself is a core dependency. See `docs/how-to/installation.md` for environment constraints and alternatives.
 
-Installing Python tooling does not compile solver binaries. Native execution expects the appropriate solver build before a run; container execution uses its image's binary. See [Solver builds and containers](integrations/solver-builds-and-containers.md).
+The Python installation does not build the solver. Native runs need a separate solver build with `git` and `make` on `PATH` and the compiler, CMake, and MPI from the conda environment. Container runs use the solver in the image. See [Solver builds and containers](integrations/solver-builds-and-containers.md).
 
 ## Start with two configurations
 
@@ -100,7 +102,13 @@ Compile the solver matching your enabled model and hardware; the coupled compile
 
 For native builds of other selections, use `python -m hhemt.setup_workflow` with the same `--system-config` and `--analysis-config`, plus `--compile-triton-only` for `triton` or `tritonloose` (they share the same build), or `--compile-swmm` for `swmm`. For GPU builds, also pass `--hpc-system-config` and `--target-partition`.
 
-For tests, build capability is declared separately from the requirement that compile-tier tests pass. On a permitted toolchain machine, `HHEMT_COMPILE_VENUE=toolchain` admits solver compilation and SWMM execution in pytest; `HHEMT_REQUIRE_COMPILE_TIER=1` makes compile-tier skips fail. `just test-gated` sets the latter but does not declare the venue. See [Testing and development](operations/testing-and-development.md) for the distinction between local fast checks and release gates.
+## Development checks
+
+The standard `just qa` workflow uses the separate uv-backed hook environment (`scripts/hook_env.sh --python 3.12`) for fast checks; it is not the production conda runtime. The compile gate uses the `hhemt` conda environment and the native toolchain.
+
+For tests, venue permission and the requirement to run the compile tier are independent. On a permitted toolchain machine, export `HHEMT_COMPILE_VENUE=toolchain` to admit solver compilation and SWMM execution in pytest. `HHEMT_REQUIRE_COMPILE_TIER=1` makes compile-tier skips fail. `just test-gated` sets the requirement but does not declare the venue. See [Testing and development](operations/testing-and-development.md) for the local checks and release gates.
+
+## Try the Norfolk example
 
 The repository's `docs/quickstart.md` also provides a Norfolk example through `NorfolkIreneExperiment.load(hhemt_sha=...)`. It requires your actual full toolkit commit and can fetch the public case-study data; this page has not fetched it. The example's serial/local configuration requires no HPC. Auto execution follows configuration, not merely the presence of a SLURM environment.
 
@@ -114,10 +122,12 @@ The repository's `docs/quickstart.md` also provides a Norfolk example through `N
 | Fill system/analysis/HPC/report configs and understand validation | [Configuration and validation](concepts/configuration-and-validation.md) |
 | Read DataTrees, summaries, time series, and dimensions | [Output data model](concepts/output-data-model.md) |
 | Configure optional coupled exchange captures | [Coupling diagnostics](concepts/coupling-diagnostics.md) |
+| Interpret solver captures, verification measures, and missing-evidence verdicts | [Solver verification measures](concepts/solver-verification.md) |
 | Prepare weather, GIS, SWMM inputs and coupling boundaries | [Scenario inputs and SWMM](integrations/scenario-inputs-and-swmm.md) |
 | Configure terrain sources, retrieval, missing cells, or building footprints | [Surface preparation and source retrieval](integrations/surface-preparation-and-retrieval.md) |
 | Compile native solvers or build/resolve SIFs | [Solver builds and containers](integrations/solver-builds-and-containers.md) |
 | Run or resume a normal ensemble | [Ensemble lifecycle](workflows/ensemble-lifecycle.md) |
+| Diagnose time-series allocation, per-event writes, or two-pass recovery | [Time-series consolidation and recovery](workflows/time-series-consolidation.md) |
 | Reproduce a published or descriptor-based experiment | [Experiment reproduction](workflows/experiment-reproduction.md) |
 | Build parameter/compute sweeps or synthetic cases | [Sensitivity and synthetic experiments](workflows/sensitivity-and-synthetic-experiments.md) |
 | Select EDA figures and notebooks | [Exploratory analysis](workflows/exploratory-analysis.md) |

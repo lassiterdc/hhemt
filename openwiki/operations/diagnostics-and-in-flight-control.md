@@ -5,12 +5,14 @@ description: Artifact-first triage, structured validation, scheduler and resume 
 tags: [diagnostics, operations, status, recovery, liveness]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T05:10:44.247Z
+    at: 2026-12-12T05:22:13.427Z
 sources:
   - id: openwiki-source-fcae922be8b4da21a5427bac
     resource: repo://docs/how-to/diagnosing-a-failed-run.md
   - id: openwiki-source-d0aca4d822ef0805992e41ff
     resource: repo://docs/how-to/in-flight-operations.md
+  - id: openwiki-source-9760498c3e46b9bbad0459f1
+    resource: repo://src/hhemt/adapters/swmm.py
   - id: openwiki-source-5431e03c2c45d821378132c1
     resource: repo://src/hhemt/adapters/tritonswmm.py
   - id: openwiki-source-b9d0ed732962cf4f4ec1584c
@@ -33,14 +35,16 @@ sources:
     resource: repo://src/hhemt/slurm_job_recovery.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-06T05:10:44.247Z" }
+generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
 ---
 
 # Diagnosing and controlling analyses
 
 ## Start with the failed boundary
 
-Use `hhemt run --system-config my_system.yaml --analysis-config my_analysis.yaml --status`, then inspect the first incomplete phase's artifacts. A green solver exit, SLURM `COMPLETED`, or an exited batch-job tmux session does not establish solver completion. The adapter judges completion: the TRITON log marker is `Simulation ends`, standalone SWMM uses `EPA SWMM completed` without a same-line error, and the coupled adapter also requires a finalized `hydraulics.rpt`. Per-simulation logs are overwritten on each attempt, so use `.snakemake/slurm_logs/` for attempt history.
+Use `hhemt run --system-config my_system.yaml --analysis-config my_analysis.yaml --status`, then inspect the first incomplete phase's artifacts. A green solver exit, SLURM `COMPLETED`, or an exited batch-job tmux session does not establish solver completion. The adapter judges completion from its own evidence. TRITON-only requires `Simulation ends` and `performance.txt`; standalone SWMM uses `EPA SWMM completed` without a same-line error as its log fallback and requires a finalized, error-free report. Coupled TRITON-SWMM requires a finalized, error-free `hydraulics.rpt`; missing `performance.txt` there can warn without invalidating execution completion. Use `.snakemake/slurm_logs/` for attempt history: stage zero truncates the model log, while later stages append.
+
+For a model with a launch chain, a stage verdict is not a whole-run verdict. The runner stops at the first stage judged failed or incomplete and names it and the stages not started. Whole-run status requires every stage to read complete. A retry starts at the first stage not already complete; a pending force-rerun starts at stage zero.
 
 The `_status/` ladder is setup (`a_setup_*`) → separate preparation when enabled (`b_prepare_*`) → per-model/event execution (`c_run_*`) → per-model/event processing (`d_process_*`) → regular-analysis per-scenario fan-in (`f_consolidate_scenario_evt-*`) → analysis/member consolidation (`e_consolidate_*`) → experiment consolidation (`f_consolidate_experiment_*`). Follow the affected event and model rather than looking for the last filename in a sorted listing. Flag JSON sidecars identify rule/model/member/event. Native setup failures may require a separate solver compile; container setup uses the image's solver instead.
 
@@ -74,7 +78,9 @@ After member consolidation reclaims the scenario directories, the status table c
 
 The evidence audit compares attempted resumes with captured solver events. A shortfall can mean an aborted resume, changed solver marker, failed ledger write, degraded log read, or an unreached harvest sink; it does not uniquely diagnose which. More recorded rows than the current counter are not automatically a defect: member force-reruns can restart the counter while older ledger rows survive. Non-monotone attempts disclose these eras.
 
-Scheduler recovery unions plugin-report IDs, the job index, IDs already retained in its store, and submission IDs from Snakemake invocation logs. It queries `sacct -D` for job, batch, and numeric step rows, retains partial recovery, and returns explicit coverage counts. The caller's `RunMethod` is essential: numeric steps mean attempts for `batch_job`, but different simulations sharing one allocation for `1_job_many_srun_tasks`. Missing accounting is not evidence of zero cost or successful execution. Consolidated-store failure warns without destroying the already-written recovery CSV.
+Scheduler recovery unions plugin-report IDs, the job index, IDs already retained in its store, and submission IDs from Snakemake invocation logs. With `sacct` on `PATH`, it queries `sacct -D` for duplicate job instances, batch rows and numeric step rows; an unavailable binary skips the query, and a timeout or unsuccessful query can leave gaps. Recovery retains partial results and returns explicit coverage counts. The caller's `RunMethod` is essential: numeric steps mean attempts for `batch_job`, but different simulations sharing one allocation for `1_job_many_srun_tasks`. Missing accounting is not a failed-job state or evidence of zero cost or successful execution. Consolidated-store failure warns without destroying the already-written recovery CSV.
+
+For a coupled hotstart using the standard `out_tritonswmm` directory, a missing or interrupted SWMM snapshot can cause the adapter to step back to an older complete checkpoint with a published snapshot. It does not step past a `.failed` snapshot marker to an older checkpoint; the marked checkpoint remains selected for solver refusal or explicitly configured failed-write replay. Forced reruns prune the hotstart configurations and bypass step-back.
 
 ## A retry protects one model's output
 

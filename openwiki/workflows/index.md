@@ -6,3 +6,4 @@
 - [Reporting, render bundles, and experiment combination](reporting-and-portable-bundles.md) - Select report renderer sets, consume portable bundles without rerunning simulations, and combine compatible completed experiments.
 - [Reprocessing, invalidation, and data retention](reprocessing-and-retention.md) - Choose a rebuild floor, understand mtime and log invalidation, and preserve recovery guarantees when raw or per-scenario data is removed.
 - [Sensitivity members and synthetic experiments](sensitivity-and-synthetic-experiments.md) - Trace sensitivity member identities and reusable system targets, primary aggregation, synthetic input generation, and descriptor-driven experiment execution.
+- [Time-series consolidation and recovery](time-series-consolidation.md) - Follow Snakemake allocation, per-event writes, verification and cleanup into the analysis Zarr, including sensitivity members and explicit two-pass recovery.
