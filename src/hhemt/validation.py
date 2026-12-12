@@ -25,8 +25,9 @@ from pathlib import Path
 from typing import Any
 
 from hhemt.adapters import registry
+from hhemt.adapters.base import EXTERNAL_BOUNDARY_KINDS
 from hhemt.adapters.license import configured_stages, license_refusals, provision_routes
-from hhemt.config.analysis import adapter_listed, analysis_config, enabled_keys
+from hhemt.config.analysis import adapter_listed, analysis_config, effective_open_boundaries, enabled_keys
 from hhemt.config.system import system_config
 from hhemt.exceptions import ConfigurationError
 from hhemt.sif.identity import verify_solver_image
@@ -3526,27 +3527,111 @@ def _validate_footprint_treatment(cfg_system: Any, cfg_analysis: analysis_config
 
 
 def _validate_initial_condition(cfg_analysis: analysis_config, result: ValidationResult) -> None:
-    """DR-5: a set ``initial_condition`` stanza is refused for every listed adapter that reads no initial water surface.
+    """DR-10: a set initial-water setting is refused for every listed adapter that cannot start from it.
 
-    The stanza is judged whether it seeds from open water or supplies a raster, because either one asks every listed
-    adapter to start from that water. One error names each refused key, so one run reports all of them; an
-    unset stanza refuses nothing.
+    A set ``initial_condition`` stanza is judged by its ``source`` against each adapter's ``initial_water_sources``,
+    and a set discharge raster against ``reads_initial_discharge``. One error names each refused key, so one run
+    reports all of them; an unset setting refuses nothing.
     """
     stanza = getattr(cfg_analysis, "initial_condition", None)
-    if stanza is None:
-        return
+    discharge_fields = [
+        name
+        for name in ("TRITON_initial_qx_raster", "TRITON_initial_qy_raster")
+        if getattr(cfg_analysis, name, None) is not None
+    ]
     for key, descriptor in _licensed_adapter_descriptors(cfg_analysis):
-        if descriptor.reads_initial_water_surface:
-            continue
+        if stanza is not None and stanza.source not in descriptor.initial_water_sources:
+            reads = sorted(descriptor.initial_water_sources) or "no initial water source"
+            result.add_error(
+                field="analysis.initial_condition",
+                message=(
+                    f"Adapter {key!r} cannot start from the initial_condition source {stanza.source!r}; "
+                    f"it reads {reads}"
+                ),
+                current_value=stanza.source,
+                fix_hint=f"Drop {key!r} from adapter_keys, or unset initial_condition",
+            )
+        if discharge_fields and not descriptor.reads_initial_discharge:
+            result.add_error(
+                field=f"analysis.{discharge_fields[0]}",
+                message=f"Adapter {key!r} reads no initial discharge, and the analysis sets {discharge_fields}",
+                current_value=discharge_fields,
+                fix_hint=f"Drop {key!r} from adapter_keys, or unset {' and '.join(discharge_fields)}",
+            )
+
+
+def _validate_adapter_capabilities(
+    cfg_system: system_config, cfg_analysis: analysis_config, result: ValidationResult
+) -> None:
+    """DR-3, DR-8 and DR-14: the refusals that read a descriptor's declared capability, before any run is queued.
+
+    Boundary kinds: a record of the boundary layer whose kind a listed adapter does not translate is refused,
+    naming the adapter, the record and the kind. Open edge: a listed adapter that cannot give an open edge is refused
+    when its effective ``open_boundaries`` value is 1. Mesh: an adapter that declares mesh modes needs
+    ``system.hecras_mesh`` set to one of them. Every refusal is accumulated.
+    """
+    from hhemt import water_level_boundary as wlb
+
+    unregistered = sorted(
+        key
+        for key in (getattr(cfg_analysis, "open_boundaries_by_adapter", None) or {})
+        if not registry.is_registered(key)
+    )
+    if unregistered:
         result.add_error(
-            field="analysis.initial_condition",
-            message=(
-                f"Adapter {key!r} declares that it reads no initial water surface, and the analysis sets "
-                f"initial_condition ({stanza.source})"
-            ),
-            current_value=stanza.source,
-            fix_hint=f"Drop {key!r} from adapter_keys, or unset initial_condition",
+            field="analysis.open_boundaries_by_adapter",
+            message=f"open_boundaries_by_adapter names key(s) {unregistered} that no registered adapter has",
+            current_value=unregistered,
+            fix_hint="Name a registered adapter key, or remove the entry",
         )
+    descriptors = list(_licensed_adapter_descriptors(cfg_analysis))
+    records: tuple = ()
+    if any(d.external_boundary_kinds != EXTERNAL_BOUNDARY_KINDS for _key, d in descriptors):
+        records, _problems = wlb.boundary_records_for(cfg_analysis, cfg_system)
+    mesh = getattr(cfg_system, "hecras_mesh", None)
+    for key, descriptor in descriptors:
+        untranslated = [
+            (record.index, record.kind)
+            for record in records
+            if record.kind in wlb.BOUNDARY_TYPES and record.kind not in descriptor.external_boundary_kinds
+        ]
+        if untranslated:
+            result.add_error(
+                field="analysis.external_boundary_type_attribute",
+                message=(
+                    f"Adapter {key!r} translates the boundary kinds {sorted(descriptor.external_boundary_kinds)}; "
+                    f"the boundary layer holds record(s) of another kind: {untranslated}"
+                ),
+                current_value=untranslated,
+                fix_hint=f"Change those records to a kind {key!r} translates, or drop {key!r} from adapter_keys",
+            )
+        effective = effective_open_boundaries(cfg_analysis, key)
+        if effective == 1 and not descriptor.gives_open_edge:
+            overridden = key in (getattr(cfg_analysis, "open_boundaries_by_adapter", None) or {})
+            result.add_error(
+                field="analysis.open_boundaries_by_adapter" if overridden else "analysis.open_boundaries",
+                message=f"Adapter {key!r} cannot give an open edge, and its open_boundaries value is 1",
+                current_value=effective,
+                fix_hint=f"Set open_boundaries_by_adapter: {{{key}: 0}}",
+            )
+        if not descriptor.mesh_modes:
+            continue
+        if mesh is None:
+            result.add_error(
+                field="system.hecras_mesh",
+                message=f"Adapter {key!r} reads a mesh setting, and system.hecras_mesh is unset",
+                fix_hint=f"Set hecras_mesh.mode to one of {sorted(descriptor.mesh_modes)}",
+            )
+        elif mesh.mode not in descriptor.mesh_modes:
+            result.add_error(
+                field="system.hecras_mesh.mode",
+                message=(
+                    f"Adapter {key!r} does not read the mesh mode {mesh.mode!r}; it reads "
+                    f"{sorted(descriptor.mesh_modes)}"
+                ),
+                current_value=mesh.mode,
+                fix_hint=f"Set hecras_mesh.mode to one of {sorted(descriptor.mesh_modes)}",
+            )
 
 
 def _validate_open_water_seeding(
@@ -3853,6 +3938,7 @@ def preflight_validate(
     _validate_data_years(cfg_system, result)
     _validate_footprint_treatment(cfg_system, cfg_analysis, result)
     _validate_initial_condition(cfg_analysis, result)
+    _validate_adapter_capabilities(cfg_system, cfg_analysis, result)
     _validate_open_water_seeding(cfg_system, cfg_analysis, result)
     _validate_prebuilt_model_directories(cfg_analysis, result)
     _validate_external_boundaries(cfg_system, cfg_analysis, result)

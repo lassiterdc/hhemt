@@ -194,11 +194,18 @@ def test_runoff_sources_for_names_one_source_per_distinct_consumer_in_registrati
     assert _kinds(scenario) == expected
 
 
-def test_tritonloose_names_the_flooding_source_and_no_other_adapter_names_one():
+def test_the_loose_adapters_name_the_flooding_source_and_no_other_adapter_names_one():
     from hhemt.adapters import registry
 
     names = {key: registry.descriptor(key).runoff_sources["swmm_hydrographs"] for key in registry.ADAPTER_MODULES}
-    assert names == {"triton": "hydrology", "tritonswmm": "hydrology", "swmm": "hydrology", "tritonloose": "flooding"}
+    assert names == {
+        "triton": "hydrology",
+        "tritonswmm": "hydrology",
+        "swmm": "hydrology",
+        "tritonloose": "flooding",
+        "hecras2d": "hydrology",
+        "hecras2dloose": "flooding",
+    }
 
 
 def test_the_stage_runs_the_flooding_source_after_the_hydrology_source(tmp_path, monkeypatch):

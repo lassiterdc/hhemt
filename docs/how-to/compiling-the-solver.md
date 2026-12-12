@@ -82,6 +82,16 @@ The check of an analysis reads the log that the build left in the build director
 
 No other change calls for a rebuild. Updating hhemt, changing `execution_mode` or `multi_sim_run_method`, editing the analysis config, and `hhemt run --mode fresh` all leave the build in place. Under `--mode`, the value `fresh` clears the analysis directory. The build lives under the software directory.
 
+## Build the HEC-RAS terrain and geometry
+
+The `hecras2d` adapter compiles nothing. Its build is the terrain and the meshed, preprocessed geometry, made once per system and mesh setting by the preparation image, so every event copies them and preprocesses only its own plan. Run setup with `--build-hecras2d` to make it. Any other call asserts the build exists and stops with the same flag in its message.
+
+The build needs the preparation image and the native-solver entry named in `solver_images` under `hecras2d`, as `prepare` and `solve`, and `hecras_mesh.mode: grid_matched`. The image holds the Wine prefix tarball at `/opt/hhemt/hecras/prefix.tgz`. A `solve` image holds the Linux solver folder of the HEC-RAS 7.0.2 installer at `/opt/hhemt/hecras/Linux/Linux`; a `solve` engine entry names that folder as its `engine_dir`.
+
+The Rivanna measurement of HEC-RAS 7.0.2 limits what the adapter accepts. It refuses the variable mesh (pythonnet does not start under Wine), a supplied initial-water raster (the solver ignores an initial-condition results file) and rain on the grid (no precipitation values were written). Open-water seeding is the one initial-water source it declares, as one Initial Conditions Point per open-water polygon; that record's text form is not written yet, so an analysis that seeds stops when the event's inputs are built.
+
+The `hecras2dloose` adapter is the HEC-RAS counterpart of `tritonloose`. Stock SWMM routes the network with ponding off, and each node's flooding enters HEC-RAS in the cell that holds the node. Nothing returns to the network. It takes the same measured limits as `hecras2d`, and it needs the same `solver_images` entries and `hecras_mesh` stanza under the key `hecras2dloose`. Make its build with `--build-hecras2dloose`. The build is its own, because the geometry holds one inflow line in every cell that holds a node, where `hecras2d` holds one only at the outlets that subcatchments drain to. When an analysis lists `tritonloose` and `hecras2dloose` together, one loose SWMM run per event serves both.
+
 ## If an analysis stops at setup
 
 An analysis stops at the first step when the setup check finds a model that is not compiled. [Diagnosing a failed analysis](diagnosing-a-failed-run.md#setup-says-a-model-is-enabled-but-not-compiled) shows the line that the setup check leaves in the setup log and the remedy. The compile on this page for your machine satisfies the check.

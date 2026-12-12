@@ -64,7 +64,8 @@ class SWMMAdapter:
             launch_capabilities=base.LaunchCapabilities(frozenset({base.ParallelForm.SERIAL})),
             accepted_scenario_inputs=frozenset({base.ScenarioInput.SWMM_NETWORK}),
             # Standalone SWMM starts from the network's own initial conditions and has no surface to seed (DR-5).
-            reads_initial_water_surface=False,
+            initial_water_sources=frozenset(),
+            reads_initial_discharge=False,
             runoff_sources={"swmm_hydrographs": "hydrology"},
             # SWMM's own hydrology applies the infiltration the subcatchments declare.
             applies_rainfall_losses=True,

@@ -65,6 +65,8 @@ ADAPTER_MODULES: dict[str, str] = {
     "tritonswmm": "hhemt.adapters.tritonswmm",
     "swmm": "hhemt.adapters.swmm",
     "tritonloose": "hhemt.adapters.tritonloose",
+    "hecras2d": "hhemt.adapters.hecras2d",
+    "hecras2dloose": "hhemt.adapters.hecras2dloose",
 }
 
 #: The adapters an analysis that states no ``adapter_keys`` runs (DR-7), in registration order. Pinned to the three
@@ -88,6 +90,8 @@ ADAPTER_SINKS: Mapping[str, tuple[str, ...] | str] = {
     "swmm": ("hhemt.system:TRITONSWMM_system.compile_SWMM",),
     "tritonloose": ("hhemt.system:TRITONSWMM_system.compile_TRITON_only",),
     "double": NO_SINKS,
+    "hecras2d": ("hhemt.run_simulation:run_image_stage",),
+    "hecras2dloose": ("hhemt.run_simulation:run_image_stage",),
 }
 
 #: The colon-separated module list the registry imports at first use (ADR-2, DR-3), so a

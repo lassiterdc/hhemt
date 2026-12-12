@@ -45,7 +45,14 @@ COMPILE_FLAGS = {
     "tritonswmm": "--compile-triton-swmm",
     "swmm": "--compile-swmm",
     "tritonloose": "--compile-triton-only",
+    "hecras2d": "--build-hecras2d",
+    "hecras2dloose": "--build-hecras2dloose",
 }
+
+#: The keys whose provision is a compile the stand-in system below can record. The HEC-RAS keys build a terrain and a
+#: preprocessed geometry in an image from a real DEM, so their provision gate is read in tests/test_hecras2d_adapter.py.
+HECRAS_KEYS = ("hecras2d", "hecras2dloose")
+STANDIN_COMPILE_KEYS = tuple(key for key in ADAPTER_KEYS if key not in HECRAS_KEYS)
 
 
 def _log(prepared: bool):
@@ -91,6 +98,8 @@ def _switched_scenario(**switches) -> TRITONSWMM_scenario:
                 ("tritonswmm", "tritonswmm"),
                 ("swmm", "swmm"),
                 ("tritonloose", "tritonloose"),
+                ("hecras2d", "hecras2d"),
+                ("hecras2dloose", "hecras2dloose"),
             )
             if switches.get(name, True)
         ),
@@ -156,6 +165,8 @@ def _args(**flags) -> SimpleNamespace:
         compile_triton_only=False,
         compile_triton_swmm=False,
         compile_swmm=False,
+        build_hecras2d=False,
+        build_hecras2dloose=False,
         recompile_if_already_done=False,
         hpc_system_config=None,
     )
@@ -263,7 +274,9 @@ def test_every_enabled_adapter_runs_its_act_once_in_registration_order(monkeypat
     # standalone SWMM act, whose unit refusal the base ran before the hydrology model. Phase 2
     # is the surface readers, in registration order. Together: each enabled act exactly once.
     assert before == ["swmm"], f"the pre-runoff phase ran {before}"
-    assert called == before + ["triton", "tritonswmm", "tritonloose"], f"both phases ran {called}"
+    assert called == before + ["triton", "tritonswmm", "tritonloose", "hecras2d", "hecras2dloose"], (
+        f"both phases ran {called}"
+    )
     assert sorted(called) == sorted(ADAPTER_KEYS), "an enabled adapter's act ran zero or twice"
 
 
@@ -271,7 +284,9 @@ def test_a_switched_off_adapter_is_not_called(monkeypatch):
     called: list[str] = []
     _spy_build_inputs(monkeypatch, called)
 
-    _switched_scenario(triton=False, swmm=False, tritonloose=False)._write_adapter_inputs()
+    _switched_scenario(
+        triton=False, swmm=False, tritonloose=False, hecras2d=False, hecras2dloose=False
+    )._write_adapter_inputs()
 
     assert called == ["tritonswmm"], "a switched-off adapter's act must not run"
 
@@ -283,10 +298,12 @@ def test_the_coupled_act_runs_for_any_surface_model_and_only_then(monkeypatch):
     coupled adapter runs whenever a surface model runs". A standalone-SWMM-only system has no
     surface model, and the base wrote no coupled cfg there.
     """
-    scenario = _switched_scenario(triton=True, tritonswmm=False, swmm=False)
+    scenario = _switched_scenario(triton=True, tritonswmm=False, swmm=False, hecras2d=False, hecras2dloose=False)
     assert scenario._adapter_runs("tritonswmm"), "a TRITON-only system must still write the coupled cfg"
 
-    scenario = _switched_scenario(triton=False, tritonswmm=False, swmm=True, tritonloose=False)
+    scenario = _switched_scenario(
+        triton=False, tritonswmm=False, swmm=True, tritonloose=False, hecras2d=False, hecras2dloose=False
+    )
     assert not scenario._adapter_runs("tritonswmm"), "a SWMM-only system has no coupled cfg in the base"
     assert scenario._adapter_runs("swmm")
 
@@ -309,11 +326,11 @@ def test_the_coupling_rewrite_runs_only_under_the_coupled_switch(monkeypatch):
         raising=False,
     )
 
-    triton_only = _switched_scenario(triton=True, tritonswmm=False, swmm=False)
+    triton_only = _switched_scenario(triton=True, tritonswmm=False, swmm=False, hecras2d=False, hecras2dloose=False)
     registry.get("tritonswmm").build_inputs(triton_only)
     assert rewrites == [], "a TRITON-only system must not rewrite its hydraulics model"
 
-    coupled = _switched_scenario(triton=False, tritonswmm=True, swmm=False)
+    coupled = _switched_scenario(triton=False, tritonswmm=True, swmm=False, hecras2d=False, hecras2dloose=False)
     registry.get("tritonswmm").build_inputs(coupled)
     assert rewrites == ["rewrite"], "the coupled model's own switch must still select its inflow nodes"
 
@@ -343,7 +360,7 @@ def test_each_adapter_declares_the_compile_flag_the_direct_invocation_uses():
         assert flag in sw._compile_tier_message(key, refused=True)
 
 
-@pytest.mark.parametrize("key", ADAPTER_KEYS)
+@pytest.mark.parametrize("key", STANDIN_COMPILE_KEYS)
 def test_provision_compiles_and_verifies_when_the_build_was_requested(key):
     system = _ProvisionSystem(on=key, present=False, produce=True)
     system.requested_builds = frozenset({key})
@@ -353,7 +370,7 @@ def test_provision_compiles_and_verifies_when_the_build_was_requested(key):
     assert system.compiled == [key], "a requested build must be produced through the adapter's own compile"
 
 
-@pytest.mark.parametrize("key", ADAPTER_KEYS)
+@pytest.mark.parametrize("key", STANDIN_COMPILE_KEYS)
 def test_provision_refuses_a_requested_build_that_produced_nothing(key):
     system = _ProvisionSystem(on=key, present=False, produce=False)
     system.requested_builds = frozenset({key})
@@ -363,7 +380,7 @@ def test_provision_refuses_a_requested_build_that_produced_nothing(key):
     assert system.compiled == [key]
 
 
-@pytest.mark.parametrize("key", ADAPTER_KEYS)
+@pytest.mark.parametrize("key", STANDIN_COMPILE_KEYS)
 def test_provision_builds_nothing_when_no_build_was_requested(key):
     """D84: a workflow-driven setup rule asserts the tier; it never races another node's build."""
     system = _ProvisionSystem(on=key, present=True)
@@ -373,7 +390,7 @@ def test_provision_builds_nothing_when_no_build_was_requested(key):
     assert system.compiled == []
 
 
-@pytest.mark.parametrize("key", ADAPTER_KEYS)
+@pytest.mark.parametrize("key", STANDIN_COMPILE_KEYS)
 def test_provision_refuses_an_absent_build_when_none_was_requested(key):
     system = _ProvisionSystem(on=key, present=False)
 
@@ -387,7 +404,7 @@ def test_provision_refuses_an_absent_build_when_none_was_requested(key):
 # ---------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("key", ADAPTER_KEYS)
+@pytest.mark.parametrize("key", STANDIN_COMPILE_KEYS)
 def test_the_setup_loop_provisions_every_enabled_adapter(key):
     system = _ProvisionSystem(on=key, present=True)
 

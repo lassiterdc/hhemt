@@ -86,6 +86,7 @@ The configuration pins pytest-admission 0.2.1, which reads the isolated-node tab
 | `src/hhemt/retrieval/descriptors/noaa_crm.py::fetch#1` | `hhemt.retrieval.descriptors.noaa_crm:fetch` | Reads the NOAA coverage capabilities over the network. |
 | `src/hhemt/run_simulation.py::probe_slurm_planned_seconds#1` | non-launching | Reads scheduler planned time. |
 | `src/hhemt/run_simulation.py::probe_slurm_planned_seconds#2` | non-launching | Reads scheduler planned-time fallback. |
+| `src/hhemt/run_simulation.py::run_image_stage#1` | `hhemt.run_simulation:run_image_stage` | Runs a HEC-RAS provision stage in its image outside a run. |
 | `src/hhemt/run_simulation.py::TRITONSWMM_run._create_subprocess_sim_run_launcher.launcher#1` | `hhemt.run_simulation:TRITONSWMM_run._create_subprocess_sim_run_launcher` | Returned closure starts simulation runner. |
 | `src/hhemt/run_simulation_runner.py::_run_slurm_command#1` | non-launching | Reads scheduler budget/status. |
 | `src/hhemt/run_simulation_runner.py::_read_launched_step_id#1` | non-launching | Discovers launched step id. |

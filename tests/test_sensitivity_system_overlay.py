@@ -86,6 +86,8 @@ def _alternate(tmp_path: Path, name: str, current):
     text = str(annotation)
     if name == "crs":
         return {"horizontal_epsg": 6440, "vertical_epsg": 5703}
+    if name == "hecras_mesh":
+        return {"mode": "variable", "nominal_cell_size_m": 12.5} if current is None else None
     if name == "surface_preparation":
         alt = tmp_path / "alt_surface_source.tif"
         alt.write_bytes(b"")

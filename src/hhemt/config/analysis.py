@@ -166,6 +166,17 @@ def adapter_listed(cfg_analysis: object, key: str) -> bool:
     return key in stated
 
 
+def effective_open_boundaries(cfg_analysis: object, key: str) -> int:
+    """The ``open_boundaries`` value adapter ``key`` runs with: its ``open_boundaries_by_adapter`` entry, else the base.
+
+    The one core function every reader of the per-adapter value calls (DR-14): the TRITON cfg writers and
+    preflight's open-edge refusal. A module-level reader, like ``enabled_keys``, so a stand-in config that
+    states no mapping reads as an empty one.
+    """
+    by_adapter = getattr(cfg_analysis, "open_boundaries_by_adapter", None) or {}
+    return by_adapter.get(key, cfg_analysis.open_boundaries)
+
+
 def model_enabled(system: object, key: str) -> bool:
     """Whether ``key``'s model runs for ``system``: THE enablement read of a system (ADR-4).
 
@@ -2043,6 +2054,15 @@ class analysis_config(cfgBaseModel):
         ...,
         description="0 for closed and 1 for open. The value applies to all boundaries wherever external "
         "boundary conditions are otherwise undefined.",
+    )
+    open_boundaries_by_adapter: dict[str, Literal[0, 1]] = Field(
+        default_factory=dict,
+        description="Per-adapter override of `open_boundaries`, from an adapter key to 0 for closed or 1 for open. "
+        "An adapter with no entry runs with `open_boundaries`. Empty by default, so every adapter uses the base "
+        "value. An adapter that cannot give an open edge is refused at preflight when its value is 1, so an "
+        "ensemble that mixes such an adapter with TRITON members sets `{that_key: 0}` here and keeps "
+        "`open_boundaries: 1` for TRITON.",
+        json_schema_extra=field_meta(),
     )
 
     # TRITON SETTINGS. Each is rendered into the cfg

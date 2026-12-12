@@ -1,0 +1,848 @@
+"""The HEC-RAS family: the shared adapter class, its two-stage chain, the per-stage judge and the license records.
+
+DR-1's family module for the HEC-RAS side of the seam. ``hecras2d`` and ``hecras2dloose`` subclass
+:class:`HecrasAdapter`; what differs between keys is the descriptor and the input writer, so each key's module
+declares those and this module owns everything else:
+
+* the license declaration: one :class:`ProgramLicense` per program the preparation image installs (DR-9), in the
+  recipe's order, and nothing else (``hecras-prepare.def``'s ``org.hhemt.licensed_programs`` label);
+* the two-stage chain: ``prepare`` runs the static script under Wine in the preparation image (DR-2), ``solve`` runs
+  HEC-RAS 7.0.2's native Linux ``RasUnsteady`` outside Wine (measurement record, ``hecras_7_0_2.native_solve``);
+* the shared build (DR-5): terrain and meshed, preprocessed geometry, once per system and mesh setting, run by
+  ``provision`` through :func:`hhemt.run_simulation.run_image_stage`;
+* the measured branches (DR-12): each step the Rivanna measurement found without a working route is a refusal here,
+  with the measurement's own words.
+
+No module under ``hhemt.adapters`` imports ``ras_commander`` (SR-2); it runs only inside the preparation image.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import shlex
+import shutil
+from collections.abc import Mapping, Sequence
+from datetime import datetime, timedelta
+from pathlib import Path
+
+from hhemt.adapters import _hecras_project as hp
+from hhemt.adapters import base
+from hhemt.adapters.license import PROVISION_ROUTES, LicenseDeclaration, ProgramLicense
+from hhemt.exceptions import ConfigurationError
+
+#: The HEC-RAS release the license reading, the plan text and the preparation flags name (G17).
+HECRAS_VERSION = "7.0.2"
+
+#: The two launch stages, in order. The names are what ``solver_images`` is keyed by.
+PREPARE_STAGE = "prepare"
+SOLVE_STAGE = "solve"
+
+#: The preparation image's Wine prefix tarball, as the user files it in the image (``hecras-prepare.def``, the
+#: prefix-tarball route); untarred per run onto node-local disk.
+PREFIX_TARBALL_IN_IMAGE = "/opt/hhemt/hecras/prefix.tgz"
+
+#: Where the native solver lives inside a solve-stage image; an engine entry names its own directory.
+NATIVE_SOLVER_IN_IMAGE = "/opt/hhemt/hecras/Linux/Linux"
+
+#: The Ras.exe flags that make preprocessing also write the files the native Linux solver reads (7.x).
+RAS_FLAGS = "-c -Linux"
+
+#: The names the project's files carry in every run directory.
+PROJECT_STEM = "proj"
+GEOMETRY_NUMBER = "01"
+PLAN_NUMBER = "01"
+
+#: DR-12: the measured branches. Each is the measurement record's own finding (``hecras_7_0_2`` steps), quoted by the
+#: refusal that implements it. Preflight reads the descriptor (mesh modes, initial-water sources, runoff sources);
+#: these texts are what the adapter's own acts say when something reaches them anyway.
+VARIABLE_MESH_REFUSAL = (
+    "the variable mesh is not available: the Rivanna measurement of HEC-RAS 7.0.2 found the mesher cannot be driven "
+    "headless in the preparation image (GeomMesh.generate_computation_points raised RuntimeError: Failed to "
+    "initialize Python.Runtime.dll, because pythonnet does not start under Wine). Set hecras_mesh.mode to "
+    "grid_matched"
+)
+INITIAL_RASTER_REFUSAL = (
+    "a supplied initial-water raster is not available: the Rivanna measurement found HEC-RAS 7.0.2 accepts an "
+    "initial-condition results file silently and ignores it (the water surface of the run equals the dry start "
+    "from the first output step), so only seed_from_open_water, written as one Initial Conditions Point per "
+    "open-water polygon, can start the model"
+)
+RAIN_ON_GRID_REFUSAL = (
+    "rain on the grid is not accepted: the Rivanna measurement of HEC-RAS 7.0.2 wrote no precipitation values from "
+    "gridded NetCDF rain and the solver aborted in 0.1 s ('unable to open group ... group not found'). Use "
+    "runoff_source swmm_hydrographs"
+)
+INITIAL_POINTS_REFUSAL = (
+    "open-water seeding needs one Initial Conditions Point per open-water polygon (the measured fallback), and no "
+    "text form for that record is written or measured yet"
+)
+
+SOLVE_FINISHED_MARKER = "Finished Unsteady Flow Simulation"
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# License records: exactly the programs hecras-prepare.def installs, in its order (DR-9, OD-29)
+# ----------------------------------------------------------------------------------------------------------------
+
+_READ = "2026-12-12"
+_CONTAINER = frozenset({"container_image"})
+_CONTAINER_OR_ENGINE = frozenset({"container_image", "user_supplied_binary"})
+
+
+def _record(program, terms_name, terms_version, conditions, *, spdx=None, routes=_CONTAINER, status="conditional"):
+    return ProgramLicense(
+        program=program,
+        terms_name=terms_name,
+        terms_version=terms_version,
+        date_read=_READ,
+        status=status,
+        permitted_routes=routes,
+        acceptance_required=False,
+        conditions=tuple(conditions),
+        spdx=spdx,
+    )
+
+
+_BSD3 = (
+    "Redistributions of source code must retain the above copyright notice, this list of conditions and the "
+    "following disclaimer.",
+    "Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the "
+    "following disclaimer in the documentation and/or other materials provided with the distribution.",
+)
+_MIT = (
+    "The above copyright notice and this permission notice shall be included in all copies or substantial portions "
+    "of the Software.",
+)
+_LGPL = (
+    "Wine is free software; you can redistribute it and/or modify it under the terms of the GNU Lesser General "
+    "Public License as published by the Free Software Foundation; either version 2.1 of the License, or (at your "
+    "option) any later version.",
+)
+
+#: The recipe's ``org.hhemt.licensed_programs`` tokens, mapped to their reading, in the recipe's order.
+LICENSED_PROGRAMS: Mapping[str, ProgramLicense] = {
+    "wine": _record(
+        "Wine (winehq-stable 11.0.0.0~jammy-1)",
+        "GNU LGPL 2.1 or later (gitlab.winehq.org/wine/wine wine-11.0:LICENSE)",
+        "wine-11.0:LICENSE",
+        _LGPL,
+        spdx="LGPL-2.1-or-later",
+    ),
+    "xvfb": _record(
+        "Xvfb (X.Org X server)",
+        "X.Org standard copyright (MIT variant), xserver COPYING",
+        "xorg/xserver@master:COPYING",
+        (
+            "The above copyright notice and this permission notice (including the next paragraph) shall be included "
+            "in all copies or substantial portions of the Software.",
+        ),
+        spdx="MIT",
+    ),
+    "python-windows": _record(
+        "Python for Windows 3.11.9",
+        "Python Software Foundation License Version 2 (cpython v3.11.9:LICENSE)",
+        "python/cpython@v3.11.9:LICENSE",
+        (
+            "PSF's License Agreement and PSF's notice of copyright, i.e., \"Copyright (c) 2001 ... 2023 Python "
+            'Software Foundation; All Rights Reserved" are retained in Python alone or in any derivative version '
+            "prepared by Licensee.",
+            "This License Agreement does not grant permission to use PSF trademarks or trade name in a trademark "
+            "sense to endorse or promote products or services of Licensee, or any third party.",
+        ),
+        spdx="Python-2.0",
+    ),
+    "pip": _record(
+        "pip (get-pip commit 9edf34e)", "MIT (pypa/pip 24.0 LICENSE.txt)", "pypa/pip@24.0:LICENSE.txt", _MIT, spdx="MIT"
+    ),
+    "ras-commander": _record(
+        "ras-commander 0.126.0",
+        "MIT (gpt-cmdr/ras-commander LICENSE, read from main; the 0.126.0 tag has no LICENSE file)",
+        "gpt-cmdr/ras-commander@main:LICENSE",
+        _MIT,
+        spdx="MIT",
+    ),
+    "geopandas": _record(
+        "geopandas (ras-commander[full] dependency)",
+        "BSD 3-Clause (geopandas LICENSE.txt, main)",
+        "geopandas/geopandas@main:LICENSE.txt",
+        (
+            *_BSD3,
+            "Neither the name of GeoPandas nor the names of its contributors may be used to endorse or promote "
+            "products derived from this software without specific prior written permission.",
+        ),
+        spdx="BSD-3-Clause",
+    ),
+    "rasterio": _record(
+        "rasterio (ras-commander[full] dependency)",
+        "BSD 3-Clause (rasterio LICENSE.txt, main)",
+        "rasterio/rasterio@main:LICENSE.txt",
+        (
+            *_BSD3,
+            "Neither the name of Mapbox nor the names of its contributors may be used to endorse or promote "
+            "products derived from this software without specific prior written permission.",
+        ),
+        spdx="BSD-3-Clause",
+    ),
+    "scipy": _record(
+        "scipy (ras-commander[full] dependency)",
+        "BSD 3-Clause (scipy LICENSE.txt, main)",
+        "scipy/scipy@main:LICENSE.txt",
+        (
+            "1. Redistributions of source code must retain the above copyright notice, this list of conditions and "
+            "the following disclaimer.",
+            "2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions "
+            "and the following disclaimer in the documentation and/or other materials provided with the "
+            "distribution.",
+            "3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse "
+            "or promote products derived from this software without specific prior written permission.",
+        ),
+        spdx="BSD-3-Clause",
+    ),
+    "psutil": _record(
+        "psutil 7.2.2",
+        "BSD 3-Clause (psutil release-7.2.2 LICENSE)",
+        "giampaolo/psutil@release-7.2.2:LICENSE",
+        (
+            *_BSD3,
+            "Neither the name of the psutil authors nor the names of its contributors may be used to endorse or "
+            "promote products derived from this software without specific prior written permission.",
+        ),
+        spdx="BSD-3-Clause",
+    ),
+    "pythonnet": _record(
+        "pythonnet 3.2.1",
+        "MIT (pythonnet LICENSE, v3.0.5 tag; the 3.2.1 tag was not read)",
+        "pythonnet/pythonnet@v3.0.5:LICENSE",
+        _MIT,
+        spdx="MIT",
+    ),
+    "winetricks": _record(
+        "winetricks 20240105",
+        "GNU LGPL 2.1 or later (Winetricks/winetricks 20240105, src/winetricks header)",
+        "Winetricks/winetricks@20240105:src/winetricks",
+        (
+            "This program is free software; you can redistribute it and/or modify it under the terms of the GNU "
+            "Lesser General Public License as published by the Free Software Foundation; either version 2.1 of the "
+            "License, or (at your option) any later version.",
+        ),
+        spdx="LGPL-2.1-or-later",
+    ),
+    "dotnet48": _record(
+        "Microsoft .NET Framework 4.8 (ndp48-x86-x64-allos-enu.exe, winetricks dotnet48)",
+        "Microsoft Software Supplemental License Terms, .NET Framework and associated language packs for Microsoft "
+        "Windows operating system (1033/eula.rtf of the installer)",
+        "ndp48-x86-x64-allos-enu.exe sha256 95889d6d",
+        (
+            "If you are licensed to use Microsoft Windows operating system software (the software), you may use "
+            "this supplement. You may not use it if you do not have a license for the software.",
+            "distribute Distributable Code to run on a platform other than the Windows platform",
+            "You may not alter any copyright, trademark or patent notice in the Distributable Code",
+        ),
+    ),
+    "vcrun2019": _record(
+        "Microsoft Visual C++ 2019 Runtime (vc_redist.x86.exe, winetricks vcrun2019)",
+        "Microsoft Software License Terms, Microsoft Visual C++ 2019 Runtime (installer bundle, aka.ms/vs/16 build "
+        "sha256 38c9437e; winetricks pins an earlier build of the same product)",
+        "vc_redist.x86.exe sha256 38c9437e",
+        (
+            "You may install and use any number of copies of the software.",
+            "reverse engineer, decompile or disassemble the software, or otherwise attempt to derive the source "
+            "code for the software except, and only to the extent required by third party licensing terms "
+            "governing the use of certain open source components that may be included in the software",
+            "share, publish, rent or lease the software, or provide the software as a stand-alone offering for "
+            "others to use, or transfer the software or this agreement to any third party.",
+        ),
+    ),
+    "gdiplus": _record(
+        "Microsoft GDI+ (gdiplus.dll of windows6.1-KB976932-X86.exe, winetricks gdiplus)",
+        "Windows 7 Service Pack 1 package KB976932: the package carries no client license text of its own "
+        '(its descriptor reads clientEULA=""); only its copyright notice was read',
+        "windows6.1-KB976932-X86.exe sha256 e5449839",
+        ("(c) Microsoft Corporation. All rights reserved.",),
+    ),
+    "corefonts": _record(
+        "Microsoft core fonts (arial32.exe and its siblings, winetricks corefonts)",
+        "End-User License Agreement for Microsoft Software (Microsoft TrueType Fonts), shipped in each font installer",
+        "corefonts andale32.exe/arial32.exe EULA",
+        (
+            "Reproduction and Distribution. You may reproduce and distribute an unlimited number of copies of the "
+            "SOFTWARE PRODUCT; provided that each copy shall be a true and complete copy, including all copyright "
+            "and trademark notices, and shall be accompanied by a copy of this EULA. Copies of the SOFTWARE "
+            "PRODUCT may not be distributed for profit either on a standalone basis or included as part of your "
+            "own product.",
+            "You may not rename, edit or create any derivative works from the SOFTWARE PRODUCT, other than "
+            "subsetting when embedding them in documents.",
+        ),
+    ),
+    "hec-ras": ProgramLicense(
+        program="HEC-RAS 7.0.2",
+        terms_name="Terms and Conditions of Use for HEC Software (hec.usace.army.mil terms_and_conditions.aspx)",
+        terms_version="hec.usace.army.mil terms_and_conditions.aspx read 2026-12-12 for HEC-RAS 7.0.2",
+        date_read=_READ,
+        status="conditional",
+        permitted_routes=_CONTAINER_OR_ENGINE,
+        acceptance_required=True,
+        conditions=(
+            "By using HEC software you voluntarily accept the following terms and conditions.",
+            "User may reproduce and distribute the HEC Software provided that the recipient agrees to the Terms and "
+            "Conditions for Use noted herein.",
+            "The HEC Software may not be modified, abridged, decompiled, disassembled, unobfuscated or reverse "
+            "engineered.",
+            "The name of the HEC Software must not be used to endorse or promote products derived from the HEC "
+            "Software. Products derived from the HEC Software may not be called the HEC Software nor may any part "
+            "of the HEC Software name appear within the name of derived products.",
+            "No part of the HEC Software may be exported or re-exported in contravention of U.S. export laws or "
+            "regulations.",
+        ),
+    ),
+}
+
+assert set(LICENSED_PROGRAMS) and all(r.permitted_routes <= PROVISION_ROUTES for r in LICENSED_PROGRAMS.values())
+
+#: Terms acceptance (the user's) is read from ``solver_license_acceptance`` against this version.
+HECRAS_TERMS_VERSION = LICENSED_PROGRAMS["hec-ras"].terms_version
+
+
+def hecras_license_declaration(*extra: ProgramLicense) -> LicenseDeclaration:
+    """The declaration of a HEC-RAS key: the recipe's programs in its order, then any ``extra`` of that key."""
+    return LicenseDeclaration((*LICENSED_PROGRAMS.values(), *extra))
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# Paths of a run: all under the scenario's sim folder, spelled once
+# ----------------------------------------------------------------------------------------------------------------
+
+
+def run_dir(scenario_or_run, output_dir: str = "out_hecras2d") -> Path:
+    """The event's HEC-RAS project directory: ``{sim_folder}/{output_dir}``, the descriptor's ``output_dir`` of the key.
+
+    Each key of the family runs in its own directory, so a plain and a loose member of one scenario never share files.
+    """
+    scen = getattr(scenario_or_run, "_scenario", scenario_or_run)
+    return Path(scen.scen_paths.sim_folder) / output_dir
+
+
+def project_file(folder: Path, suffix: str) -> Path:
+    return Path(folder) / f"{PROJECT_STEM}.{suffix}"
+
+
+def tmp_hdf(folder: Path) -> Path:
+    """The plan HDF the preparation writes and the native solver fills (measurement: the fixture is the tmp.hdf)."""
+    return project_file(folder, f"p{PLAN_NUMBER}.tmp.hdf")
+
+
+def shared_build_dir(system, mesh: hp.MeshSettings, grid: hp.PreparedGrid, source: str = "hydrology") -> Path:
+    """The once-per-system, once-per-mesh-setting build directory (DR-5), per inflow-line ``source`` (DR-7).
+
+    The geometry holds one inflow line for every cell the runoff source can send water to, so two sources that
+    name different cells (the hydrology outlets and the flooding nodes) are two builds, and a key never reads a
+    geometry built for the other's lines.
+    """
+    stamp = hashlib.sha256(
+        json.dumps([mesh.mode, grid.__dict__, HECRAS_VERSION, source], sort_keys=True).encode()
+    ).hexdigest()
+    return Path(system.cfg_system.system_directory) / "hecras" / stamp[:16]
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# Stage vectors
+# ----------------------------------------------------------------------------------------------------------------
+
+
+def prepare_stage_script(folder: Path, params_name: str) -> str:
+    """The ``bash -c`` body of the preparation stage: node-local prefix, then the static script under Wine (DR-2).
+
+    The measured route (``hecras-prepare.def``): untar the prefix tarball onto node-local disk, ``WINEPREFIX`` at it,
+    ``WINEDLLOVERRIDES`` unset (a .NET program such as RasProcess.exe needs mscoree and mshtml), run the script with
+    the image's Windows Python under ``xvfb-run``. The measurement bound the prefix at ``/wp``; this vector uses the
+    per-job directory itself and is not measured at another path.
+    """
+    z = f"Z:{folder}".replace("/", "\\")
+    return (
+        "set -eu; "
+        'WP="$(mktemp -d "${TMPDIR:-/tmp}/hhemt_wp.XXXXXX")"; trap \'rm -rf "$WP"\' EXIT; '
+        f'tar xzf {shlex.quote(PREFIX_TARBALL_IN_IMAGE)} -C "$WP"; '
+        'export WINEPREFIX="$WP" WINEDEBUG=-all WINEARCH=win64 DISPLAY=; unset WINEDLLOVERRIDES; '
+        'PY="$(find "$WP/drive_c" -iname python.exe -path "*Python311*" | grep -v venv | head -n 1)"; '
+        f'xvfb-run -a wine "$PY" "{z}\\hecras_prepare.py" "{z}\\{params_name}"'
+    )
+
+
+def solve_stage_script(folder: Path, solver_dir: str, threads: int) -> str:
+    """The ``bash -c`` body of the solve stage: the native ``RasUnsteady`` run in the event folder, outside Wine."""
+    libs = ":".join(f"{solver_dir}/{sub}" for sub in ("libs", "libs/mkl", "libs/rhel_8"))
+    return (
+        "set -eu; "
+        f"cd {shlex.quote(str(folder))}; "
+        f'export LD_LIBRARY_PATH="{libs}:${{LD_LIBRARY_PATH:-}}" OMP_NUM_THREADS={threads} MKL_NUM_THREADS={threads}; '
+        f"{shlex.quote(solver_dir + '/RasUnsteady')} {shlex.quote(tmp_hdf(folder).name)} x{PLAN_NUMBER}"
+    )
+
+
+def stage_entries(cfg_system, key: str) -> Mapping[str, object]:
+    """The ``solver_images`` entries of ``key`` by stage name; a stage with none refuses, naming it."""
+    entries = (getattr(cfg_system, "solver_images", None) or {}).get(key) or {}
+    missing = [name for name in (PREPARE_STAGE, SOLVE_STAGE) if name not in entries]
+    if missing:
+        raise ConfigurationError(
+            field=f"solver_images.{key}",
+            message=f"adapter {key!r} names no image or engine for launch stage(s) {missing}",
+            fix_hint=f"File the image with `hhemt import-image`; name it under solver_images.{key}.{missing[0]}",
+        )
+    return entries
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# The adapter
+# ----------------------------------------------------------------------------------------------------------------
+
+
+class HecrasAdapter:
+    """The seam's adapter for HEC-RAS 2D: shared build in provision, event preprocessing, native solve."""
+
+    #: Overridden by each key's module (its key, flag and descriptor).
+    KEY = ""
+    COMPILE_FLAG = ""
+
+    def declare(self) -> base.Descriptor:  # pragma: no cover - subclasses declare
+        raise NotImplementedError
+
+    # --- provision: the shared build (DR-5) ---------------------------------------------------------------------
+
+    def provision(self, system) -> None:
+        """Assert the shared build exists, or run it when this invocation was asked to (``COMPILE_FLAG``).
+
+        ``system.requested_builds`` is set only by ``setup_workflow`` from its compile flags, so every other caller
+        gets the assertion, which names the flag.
+        """
+        key = self.declare().key
+        mesh = _mesh_settings(system.cfg_system)
+        grid = prepared_grid(system)
+        source = self.inflow_source()
+        folder = shared_build_dir(system, mesh, grid, source)
+        if key in getattr(system, "requested_builds", frozenset()):
+            from hhemt.run_simulation import run_image_stage
+
+            build_shared(
+                system,
+                key,
+                mesh,
+                grid,
+                folder,
+                run_stage=run_image_stage,
+                recompile=getattr(system, "recompile_if_already_done", False),
+            )
+        if not shared_build_complete(folder):
+            raise ValueError(
+                f"the HEC-RAS shared build for {key!r} does not exist at {folder}; "
+                f"run setup with {self.COMPILE_FLAG} to build the terrain and the preprocessed geometry"
+            )
+
+    def inflow_source(self) -> str:
+        """The runoff source whose cells the shared geometry gets inflow lines for (DR-7): the descriptor's own."""
+        return self.declare().runoff_sources["swmm_hydrographs"]
+
+    # --- build_inputs: the event's plan ---------------------------------------------------------------------------
+
+    def build_inputs(self, scenario) -> None:  # pragma: no cover - the input writer is the key's own
+        raise NotImplementedError
+
+    # --- compose_launch: two stages -------------------------------------------------------------------------------
+
+    def stage_count(self, run) -> int:
+        """The chain is ``prepare`` then ``solve``; the core reads this without composing the chain."""
+        return 2
+
+    def compose_launch(
+        self, run, *, pickup_where_leftoff: bool, debug: bool = False, verbose: bool = True, executable=None
+    ):
+        """Return the two launch stages. The core wraps each with its image (``apptainer exec``) when it has one."""
+        key = self.declare().key
+        folder = run_dir(run, self.declare().output_dir)
+        entries = stage_entries(run._analysis._system.cfg_system, key)
+        threads = int(getattr(run._analysis.cfg_analysis, "n_omp_threads", None) or 1)
+        prepare, solve = entries[PREPARE_STAGE], entries[SOLVE_STAGE]
+        if prepare.engine_dir is not None:
+            raise ConfigurationError(
+                field=f"solver_images.{key}.{PREPARE_STAGE}",
+                message=f"adapter {key!r}: the preparation stage runs in the Wine image and takes no engine directory",
+            )
+        solver_dir = NATIVE_SOLVER_IN_IMAGE if solve.engine_dir is None else str(Path(solve.engine_dir))
+        return (
+            base.LaunchStage(
+                name=PREPARE_STAGE,
+                executable="bash",
+                arguments=("-c", shlex.quote(prepare_stage_script(folder, "hecras_prepare.json"))),
+                image=prepare.sha256,
+            ),
+            base.LaunchStage(
+                name=SOLVE_STAGE,
+                executable="bash",
+                arguments=("-c", shlex.quote(solve_stage_script(folder, solver_dir, threads))),
+                image=solve.sha256 if solve.engine_dir is None else None,
+            ),
+        )
+
+    # --- judge_completion: each stage reads its own files ---------------------------------------------------------
+
+    def judge_completion(self, run, stage: int):
+        """Stage 0 is COMPLETE when the preparation record says every step ok and the solver inputs exist; stage 1
+        when the solver printed its finish line and the plan HDF holds results. Never an exit code alone."""
+        folder = run_dir(run, self.declare().output_dir)
+        if stage == 0:
+            record = folder / "prepare_result.json"
+            try:
+                steps = json.loads(record.read_text())["steps"]
+            except (OSError, ValueError, KeyError):
+                return base.CompletionVerdict.INCOMPLETE
+            inputs = (tmp_hdf(folder), project_file(folder, f"b{PLAN_NUMBER}"), project_file(folder, f"x{PLAN_NUMBER}"))
+            ok = bool(steps) and all(s.get("ok") for s in steps) and all(p.is_file() for p in inputs)
+            return base.CompletionVerdict.COMPLETE if ok else base.CompletionVerdict.INCOMPLETE
+        log = run._analysis_level_model_logfile(self.declare().key)
+        finished = log.exists() and SOLVE_FINISHED_MARKER in log.read_text(errors="replace")
+        return (
+            base.CompletionVerdict.COMPLETE
+            if finished and has_results(tmp_hdf(folder))
+            else base.CompletionVerdict.INCOMPLETE
+        )
+
+    def consolidate(self, scenario) -> None:
+        """Read the solved plan HDF into the native-mesh store of this scenario (DR-16).
+
+        The store is written beside the other processed outputs of the scenario. The terrain the surface residual is
+        checked against is the prepared DEM sampled at the real cell centres, the terrain TRITON measures depth from.
+        """
+        from hhemt.adapters._hecras_results import read_plan_hdf
+        from hhemt.exceptions import ProcessingError
+        from hhemt.utils import write_zarr
+
+        folder = run_dir(scenario, self.declare().output_dir)
+        plan = tmp_hdf(folder)
+        if not has_results(plan):
+            raise ProcessingError("consolidate a HEC-RAS run", plan, "the plan HDF holds no results to read")
+        system, analysis = scenario._system, scenario._analysis
+        dem = Path(system.sys_paths.dem_processed)
+        ds = read_plan_hdf(
+            plan,
+            terrain_m=lambda x, y: sample_dem(dem, x, y),
+            terrain_source=f"prepared DEM {dem.name} at the cell centre",
+            flood_velocity_min_depth_m=analysis.cfg_analysis.flood_velocity_min_depth_m,
+        )
+        out = Path(scenario.scen_paths.sim_folder) / "processed" / f"{self.declare().key}_mesh_summary.zarr"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        write_zarr(ds, out)
+
+    # --- no checkpoints: HEC-RAS has no hotstart, so a resume is a clean start ------------------------------------
+
+    def hotstart_cfg_dir(self, run) -> Path | None:
+        """HEC-RAS writes no checkpoint, so it has no hotstart directory."""
+        return None
+
+    def complete_hotstart_cfgs(self, run) -> list[tuple[int, Path]]:
+        """HEC-RAS writes no checkpoint, so nothing is complete."""
+        return []
+
+    def retrieve_hotstart_cfg(self, run) -> Path | None:
+        """HEC-RAS always starts clean: it has no checkpoint to resume from."""
+        return None
+
+    def prune_hotstart_cfgs_above_step(self, run, *, target_step: int) -> int:
+        """HEC-RAS has no checkpoint to prune."""
+        return 0
+
+    # --- per-scenario reads the core makes ------------------------------------------------------------------------
+
+    def host_executable(self, run) -> Path | None:
+        return None
+
+    def output_dir(self, run) -> Path | None:
+        return run_dir(run, self.declare().output_dir)
+
+    def container_output_dir(self, run) -> Path | None:
+        return None
+
+
+def has_results(path: Path) -> bool:
+    """Whether ``path`` is a plan HDF holding a results group (the solver wrote into it)."""
+    import h5py
+
+    if not Path(path).is_file():
+        return False
+    try:
+        with h5py.File(path, "r") as hdf:
+            return "Results" in hdf
+    except OSError:
+        return False
+
+
+def sample_dem(dem: Path, x, y):
+    """The prepared DEM's value at each ``(x, y)``, NaN where the cell is nodata or outside the grid."""
+    import numpy as np
+    import rasterio
+
+    with rasterio.open(dem) as src:
+        values = src.sample(
+            zip(np.asarray(x, dtype="float64"), np.asarray(y, dtype="float64"), strict=True), masked=True
+        )
+        return np.array([np.ma.filled(v.astype("float64"), np.nan)[0] for v in values], dtype="float64")
+
+
+def resource_evidence(analysis, scen, event_iloc: int, key: str) -> dict:
+    """Expected resources, and what the solver's own files show of them (G28).
+
+    The solve stage runs the serial form with ``n_omp_threads`` threads (``OMP_NUM_THREADS``), CPU only. The plan HDF
+    records the HEC-RAS release that wrote it; nothing in the measured outputs records how many threads the solver
+    used (the plan's own core setting is a request, 40 in the measured file, where the solver printed 4), so the
+    observed thread count is ``None`` and not a guess.
+    """
+    import h5py
+
+    threads = int(analysis.cfg_analysis.n_omp_threads or 1)
+    build = None
+    from hhemt.adapters import registry
+
+    plan = tmp_hdf(run_dir(scen, registry.descriptor(key).output_dir))
+    if plan.is_file():
+        try:
+            with h5py.File(plan, "r") as hdf:
+                version = hdf.attrs.get("File Version")
+            build = version.decode() if isinstance(version, bytes) else version
+        except OSError:
+            build = None
+    return {
+        "run_mode": "serial" if threads == 1 else "openmp",
+        "n_mpi_procs": 1,
+        "n_omp_threads": threads,
+        "n_gpus": 0,
+        "backend_used": "cpu",
+        "n_nodes": 1,
+        "actual_nTasks": 1,
+        "actual_omp_threads": None,
+        "actual_gpus": None,
+        "actual_total_gpus": None,
+        "actual_gpu_backend": "none",
+        "actual_distinct_gpus": None,
+        "gpu_binding_verdict": None,
+        "actual_build_type": build,
+        "actual_cpu": None,
+        "actual_gpu": None,
+    }
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# The shared build (DR-5)
+# ----------------------------------------------------------------------------------------------------------------
+
+
+def _mesh_settings(cfg_system) -> hp.MeshSettings:
+    mesh = getattr(cfg_system, "hecras_mesh", None)
+    if mesh is None:
+        raise ConfigurationError(
+            field="system.hecras_mesh", message="a HEC-RAS adapter reads a mesh setting and system.hecras_mesh is unset"
+        )
+    if mesh.mode == "variable":
+        raise ConfigurationError(field="system.hecras_mesh.mode", message=VARIABLE_MESH_REFUSAL)
+    return hp.MeshSettings(mesh.mode)
+
+
+def prepared_grid(system) -> hp.PreparedGrid:
+    """The prepared DEM's grid from its ESRI-ASCII header (the grid TRITON solves on)."""
+    from hhemt.adapters._triton_family import read_triton_grid_header
+
+    header = read_triton_grid_header(system.sys_paths.dem_processed)
+    cell = header["cellsize"]
+    return hp.PreparedGrid(
+        header["ncols"], header["nrows"], cell, header["xllcorner"], header["yllcorner"] + header["nrows"] * cell
+    )
+
+
+def shared_build_complete(folder: Path) -> bool:
+    """The shared build holds a preprocessed geometry and every step of its record is ok."""
+    record = Path(folder) / "shared_result.json"
+    try:
+        steps = json.loads(record.read_text())["steps"]
+    except (OSError, ValueError, KeyError):
+        return False
+    return (
+        bool(steps)
+        and all(step.get("ok") for step in steps)
+        and (Path(folder) / f"{PROJECT_STEM}.g{GEOMETRY_NUMBER}.hdf").is_file()
+    )
+
+
+def build_shared(system, key, mesh, grid, folder: Path, *, run_stage, recompile: bool) -> None:
+    """Write the shared project text and terrain input, then run the preparation script's shared stage in its image.
+
+    ``run_stage`` is :func:`hhemt.run_simulation.run_image_stage`, the core helper that wraps an image stage outside a
+    run. The terrain DEM is padded by two cells on every side (measured: a terrain of exactly the grid's extent is
+    refused by CompleteGeometry). The inflow lines follow the key's own runoff source (DR-7).
+    """
+    import numpy as np
+    import rasterio
+    from pyproj import CRS
+    from rasterio.transform import from_origin
+
+    from hhemt.adapters import registry
+
+    if not recompile and shared_build_complete(folder):
+        return
+    if folder.exists():
+        shutil.rmtree(folder)
+    (folder / "Terrain").mkdir(parents=True)
+    cfg = system.cfg_system
+    epsg = int(cfg.crs.horizontal_epsg)
+    pad = 2
+    values = np.loadtxt(system.sys_paths.dem_processed, skiprows=6, dtype="f4")
+    padded = np.pad(values, pad, mode="edge")
+    with rasterio.open(
+        folder / "dem.tif",
+        "w",
+        driver="GTiff",
+        height=padded.shape[0],
+        width=padded.shape[1],
+        count=1,
+        dtype="float32",
+        crs=f"EPSG:{epsg}",
+        transform=from_origin(
+            grid.x_min - pad * grid.cell_size_m, grid.y_max + pad * grid.cell_size_m, grid.cell_size_m, grid.cell_size_m
+        ),
+        nodata=-9999.0,
+    ) as dst:
+        dst.write(padded, 1)
+    (folder / "Terrain" / "Projection.prj").write_text(CRS.from_epsg(epsg).to_wkt(version="WKT1_ESRI") + "\n")
+    manning = _constant_mannings(cfg)
+    inflow, boundaries = shared_geometry_inputs(system, registry.descriptor(key).runoff_sources["swmm_hydrographs"])
+    hp.write_text_file(folder / f"{PROJECT_STEM}.prj", hp.write_project_text(PROJECT_STEM))
+    hp.write_text_file(
+        project_file(folder, f"g{GEOMETRY_NUMBER}"),
+        hp.write_geometry_text(grid, mesh, inflow, boundaries, mannings_n=manning),
+    )
+    hp.write_text_file(project_file(folder, "rasmap"), hp.write_rasmap_text(".\\Terrain\\Projection.prj"))
+    placeholder_series = {point.name: [0.0, 0.0] for point in inflow}
+    settings = hp.UnsteadySettings(hydrograph_interval_s=3600, computation_interval_s=5, output_interval_s=300)
+    start = datetime(2000, 1, 1)
+    hp.write_text_file(
+        project_file(folder, "u01"),
+        hp.write_unsteady_text(settings, placeholder_series, inflow, boundaries, _flat_stage(boundaries)),
+    )
+    hp.write_text_file(
+        project_file(folder, "p01"), hp.write_plan_text(start, start + timedelta(hours=1), settings, title=PROJECT_STEM)
+    )
+    (folder / "inflow_points.json").write_text(json.dumps([[p.name, p.x, p.y] for p in inflow]))
+    entries = stage_entries(cfg, key)
+    cspec_dir = str(folder)
+    params = {
+        "stage": "shared_build",
+        "project_dir": f"Z:{cspec_dir}".replace("/", "\\"),
+        "ras_version": HECRAS_VERSION,
+        "plan": PLAN_NUMBER,
+        "geometry": GEOMETRY_NUMBER,
+        "result_path": f"Z:{folder / 'shared_result.json'}".replace("/", "\\"),
+        "ras_flags": RAS_FLAGS,
+        "dem_raster": f"Z:{folder / 'dem.tif'}".replace("/", "\\"),
+        "projection_prj": f"Z:{folder / 'Terrain' / 'Projection.prj'}".replace("/", "\\"),
+        "units": "Meters",
+        "terrain_hdf": f"Z:{folder / 'Terrain' / 'Terrain.hdf'}".replace("/", "\\"),
+        "mesh_mode": mesh.mode,
+    }
+    staged = hp.stage_preparation_script(folder, params)
+    (folder / "script.sha256").write_text(staged.sha256 + "\n")
+    code = run_stage(
+        system,
+        key,
+        PREPARE_STAGE,
+        image=entries[PREPARE_STAGE].sha256,
+        executable="bash",
+        arguments=("-c", shlex.quote(prepare_stage_script(folder, staged.parameters.name))),
+        logfile=folder / "shared_build.log",
+        workdir=folder,
+    )
+    if code != 0 or not shared_build_complete(folder):
+        raise ValueError(f"the HEC-RAS shared build failed (exit {code}); see {folder / 'shared_build.log'}")
+
+
+def _flat_stage(boundaries: Sequence) -> dict[int, list[float]]:
+    return {record.index: [0.0, 0.0] for record in boundaries if record.kind == "water_level"}
+
+
+def _constant_mannings(cfg_system) -> float:
+    """Manning's n of the geometry: the system's constant. A raster is refused, because the writer takes one value."""
+    if not cfg_system.toggle_use_constant_mannings:
+        raise ConfigurationError(
+            field="toggle_use_constant_mannings",
+            message="the HEC-RAS geometry text carries one Manning's n; a Manning's raster is not written",
+            fix_hint="set toggle_use_constant_mannings and constant_mannings",
+        )
+    return float(cfg_system.constant_mannings)
+
+
+def hydrology_inflow_nodes(swmm_model: Path) -> list[tuple[float, float]]:
+    """The positions of the nodes the base SWMM model's subcatchments drain to, sorted, once each (DR-7, hydrology).
+
+    The shared geometry holds one inflow line for each such position, so it is the same for every event.
+    """
+    import swmmio
+
+    model = swmmio.Model(str(swmm_model))
+    coordinates = model.inp.coordinates
+    subcatchments = model.inp.subcatchments
+    nodes = sorted({str(name) for name in subcatchments["Outlet"] if str(name) in coordinates.index})
+    return [(float(coordinates.loc[name, "X"]), float(coordinates.loc[name, "Y"])) for name in nodes]
+
+
+def flooding_inflow_nodes(swmm_model: Path, grid: hp.PreparedGrid) -> list[tuple[float, float]]:
+    """The centre of every DEM cell that holds a non-outfall node of the base SWMM model, sorted, once each (DR-7).
+
+    The flooding source writes each node's flooding at the DEM cell nearest the node, as the cell's centre
+    (``return_df_of_nodes_grouped_by_DEM_gridcell``), so the geometry's line for a node lies in that same cell: ties
+    go to the west and the north, as the nearest-cell rule there does, and a node outside the grid takes the nearest
+    edge cell. Two nodes in one cell share one line.
+    """
+    import numpy as np
+    import pandas as pd
+    import swmmio
+
+    from hhemt.scenario import inp_node_table
+    from hhemt.swmm_runnable import DUMMY_NODE_PREFIX
+
+    model = swmmio.Model(str(swmm_model))
+    nodes = inp_node_table(model)
+    coordinates = model.inp.coordinates
+    coordinates = coordinates.copy() if coordinates is not None else pd.DataFrame(columns=["X", "Y"])
+    coordinates.index = coordinates.index.astype(str)
+    xs = grid.x_min + (np.arange(grid.ncols) + 0.5) * grid.cell_size_m
+    ys = grid.y_max - (np.arange(grid.nrows) + 0.5) * grid.cell_size_m
+    cells: dict[tuple[int, int], tuple[float, float]] = {}
+    for name, node_type in nodes["NodeType"].items():
+        if node_type == "OUTFALL" or str(name).startswith(DUMMY_NODE_PREFIX):
+            continue
+        if name not in coordinates.index:
+            raise ConfigurationError(
+                field="SWMM_model",
+                message=f"node {name!r} of {swmm_model} has no [COORDINATES] row, so its DEM cell is unknown",
+            )
+        col = int(np.argmin(np.abs(xs - float(coordinates.loc[name, "X"]))))
+        row = int(np.argmin(np.abs(ys - float(coordinates.loc[name, "Y"]))))
+        cells.setdefault((row, col), (float(xs[col]), float(ys[row])))
+    return [cells[cell] for cell in sorted(cells)]
+
+
+def shared_geometry_inputs(system, source: str = "hydrology"):
+    """Every inflow point the shared geometry gets a line for, and the external-boundary records (DR-7, DR-8).
+
+    ``source`` is the runoff source of the key being built: ``hydrology`` takes the nodes the subcatchments drain to,
+    ``flooding`` every non-outfall node's cell.
+    """
+    from hhemt import water_level_boundary as wlb
+
+    analysis = system._analysis
+    records, _problems = wlb.boundary_records_for(analysis.cfg_analysis, system.cfg_system)
+    swmm_model = system.cfg_system.SWMM_model
+    if source == "hydrology":
+        points = hydrology_inflow_nodes(swmm_model)
+    elif source == "flooding":
+        points = flooding_inflow_nodes(swmm_model, prepared_grid(system))
+    else:
+        raise ValueError(f"no inflow-line rule for the runoff source {source!r}")
+    return [hp.InflowPoint(f"n{i}", x, y) for i, (x, y) in enumerate(points, start=1)], list(records)

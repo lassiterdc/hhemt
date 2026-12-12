@@ -138,6 +138,12 @@ def _every_path_field_absolute(tmp_path: Path) -> SimpleNamespace:
             "TRITONSWMM_software_directory": str(out / "triton_src"),
             "subcatchment_raingage_mapping": str(_put(sd / "map.csv")),
             "observation_points": str(_put(sd / "gis" / "obs.csv")),
+            "hecras_mesh": {
+                "mode": "variable",
+                "nominal_cell_size_m": 10.0,
+                "breaklines": [{"path": str(_put(out / "mesh" / "breaklines.gpkg")), "cell_size_m": 2.0}],
+                "refinement_regions": [{"path": str(_put(sd / "gis" / "refine.gpkg")), "cell_size_m": 5.0}],
+            },
         },
         analysis_over={
             "weather_timeseries": str(_put(ad / "in" / "weather.nc")),

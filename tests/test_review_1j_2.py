@@ -35,7 +35,12 @@ def test_every_declared_sink_resolves_to_a_real_attribute(key, sinks):
         assert callable(obj), (key, sink)
 
 
-@pytest.mark.parametrize(("key", "sinks"), _declared_sink_pairs())
+#: The adapters whose provision is a compile of the system; ``hecras2d``'s provision runs an image stage through
+#: ``run_image_stage`` and its sink is read in tests/test_hecras2d_adapter.py.
+_COMPILE_SINK_PAIRS = [(k, v) for k, v in _declared_sink_pairs() if all(s.startswith("hhemt.system:") for s in v)]
+
+
+@pytest.mark.parametrize(("key", "sinks"), _COMPILE_SINK_PAIRS)
 def test_the_declared_sink_is_the_compile_call_the_adapters_provision_makes(key, sinks):
     """Probe: a declaration naming a configured but different sink would pass the shipped check."""
     called: list[str] = []

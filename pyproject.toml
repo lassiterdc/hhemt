@@ -265,6 +265,8 @@ invalid-assignment = "ignore"
 hhemt = [
     "report_templates/**/*",
     "sif/recipes/*.def",
+    "sif/solver_recipes/*.def",
+    "adapters/hecras_prepare.py.in",
     "invalidating_fixes.yaml"
 ]
 
@@ -273,6 +275,7 @@ sinks = [
     "hhemt.system:TRITONSWMM_system.compile_TRITON_SWMM",
     "hhemt.system:TRITONSWMM_system.compile_TRITON_only",
     "hhemt.system:TRITONSWMM_system.compile_SWMM",
+    "hhemt.run_simulation:run_image_stage",
     "hhemt.system:TRITONSWMM_system._download_tritonswmm_source",
     "hhemt.system:TRITONSWMM_system._compile_backend_locked",
     "hhemt.system:TRITONSWMM_system._compile_triton_only_backend_locked",

@@ -71,6 +71,25 @@ class ParallelForm(StrEnum):
     GPU = "gpu"
 
 
+#: The initial-water sources of the ``analysis_config.initial_condition`` stanza (DR-10).
+INITIAL_WATER_SOURCES: frozenset[str] = frozenset({"seed_from_open_water", "supplied_raster"})
+
+#: The external-boundary record kinds (DR-8); equal to ``water_level_boundary.BOUNDARY_TYPES``, which this module
+#: cannot import without a cycle, and a test pins the two together.
+EXTERNAL_BOUNDARY_KINDS: frozenset[str] = frozenset({"water_level", "free_outflow", "normal_slope", "froude_number"})
+
+#: The modes of ``system_config.hecras_mesh`` (DR-3).
+MESH_MODES: frozenset[str] = frozenset({"grid_matched", "variable"})
+
+
+def _require_frozen_subset(name: str, values: frozenset[str], allowed: frozenset[str]) -> None:
+    if not isinstance(values, frozenset):
+        raise ValueError(f"{name} must be a frozenset; got {values!r}")
+    unknown = set(values) - allowed
+    if unknown:
+        raise ValueError(f"{name} carries unknown value(s) {sorted(unknown)}; expected a subset of {sorted(allowed)}")
+
+
 class ScenarioInput(StrEnum):
     """A prepared scenario input an adapter may read.
 
@@ -280,9 +299,21 @@ class Descriptor:
     #: a subset of ``PREBUILT_CONTENT_KINDS``. An analysis may name a ``prebuilt_model_directories`` entry only for
     #: an adapter whose set is non-empty.
     prebuilt_contents: frozenset[str] = frozenset()
-    #: DR-5/DR-6: whether the solver reads an initial water surface. Preflight refuses an analysis whose
-    #: ``initial_condition`` stanza is set and which lists an adapter that declares False.
-    reads_initial_water_surface: bool = False
+    #: DR-10: the initial-water sources this adapter can start from, a subset of ``INITIAL_WATER_SOURCES``. Preflight
+    #: refuses a set ``initial_condition`` stanza whose ``source`` is not in the set of a listed adapter.
+    initial_water_sources: frozenset[str] = frozenset()
+    #: DR-10: whether the solver reads initial discharge rasters. Preflight refuses ``TRITON_initial_qx_raster`` or
+    #: ``TRITON_initial_qy_raster`` while a listed adapter declares False.
+    reads_initial_discharge: bool = False
+    #: DR-8: the external-boundary record kinds this adapter translates, a subset of ``EXTERNAL_BOUNDARY_KINDS``.
+    #: Preflight refuses a boundary layer holding a kind outside the set of a listed adapter. The default is every kind.
+    external_boundary_kinds: frozenset[str] = EXTERNAL_BOUNDARY_KINDS
+    #: DR-14: whether the solver can give an open edge (``open_boundaries`` 1). Preflight refuses an adapter whose
+    #: effective open-boundary value is 1 while this is False.
+    gives_open_edge: bool = True
+    #: DR-3: the ``system_config.hecras_mesh`` modes this adapter reads, a subset of ``MESH_MODES``. A non-empty set
+    #: makes the stanza required while the adapter is listed, and preflight refuses a mode outside the set.
+    mesh_modes: frozenset[str] = frozenset()
     #: DR-8: the variable names this adapter consolidates beyond hhemt's CF tables, each mapped to its attribute
     #: entry in the shape of a ``cf_conventions`` table entry. The extension is private to this adapter: the
     #: consolidation gate reads it only for a group this adapter owns.
@@ -298,10 +329,14 @@ class Descriptor:
     supplementary_inputs: tuple[SupplementaryInput, ...] = ()
 
     def __post_init__(self) -> None:
-        if not isinstance(self.reads_initial_water_surface, bool):
-            raise ValueError(
-                f"Descriptor.reads_initial_water_surface must be a bool; got {self.reads_initial_water_surface!r}"
-            )
+        _require_frozen_subset("Descriptor.initial_water_sources", self.initial_water_sources, INITIAL_WATER_SOURCES)
+        _require_frozen_subset(
+            "Descriptor.external_boundary_kinds", self.external_boundary_kinds, EXTERNAL_BOUNDARY_KINDS
+        )
+        _require_frozen_subset("Descriptor.mesh_modes", self.mesh_modes, MESH_MODES)
+        for flag in ("reads_initial_discharge", "gives_open_edge"):
+            if not isinstance(getattr(self, flag), bool):
+                raise ValueError(f"Descriptor.{flag} must be a bool; got {getattr(self, flag)!r}")
         _require_non_empty("Descriptor.key", self.key)
         _require_non_empty("Descriptor.label", self.label)
         if self.license_declaration is not None and not isinstance(self.license_declaration, LicenseDeclaration):

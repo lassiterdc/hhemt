@@ -3066,6 +3066,42 @@ for _stem, _label in _RUNOFF_QUAL_ROW_LABELS.items():
     )
 
 
+#: The two water-surface-elevation names of a solver that stores the water surface itself (DR-16: HEC-RAS), as
+#: opposed to a depth. Kept OUT of `_CF_VARIABLE_MAP` for the reason the water-quality table is: they exist only in
+#: the store of an adapter that writes them, so they join the GATED union `_ADVERTISABLE_VARIABLES` and are
+#: advertised only for a store that holds them. `variable_entry` and `known_variable_names` read this table.
+_WATER_SURFACE_CF_VARIABLE_MAP: dict[str, dict[str, str | None]] = {
+    "max_water_surface_elevation": {
+        "standard_name": "water_surface_height_above_reference_datum",
+        "long_name": "Maximum water-surface elevation (solver's own water surface, not depth plus terrain)",
+        "units": "m",
+        "cell_methods": "time: maximum",
+    },
+    "water_surface_elevation": {
+        "standard_name": "water_surface_height_above_reference_datum",
+        "long_name": "Water-surface elevation timeseries (solver's own water surface, not depth plus terrain)",
+        "units": "m",
+        "cell_methods": None,
+    },
+}
+
+_WATER_SURFACE_QUANTITY_PROVENANCE: dict[str, dict[str, str]] = {
+    "max_water_surface_elevation": {
+        "spatial_representation": "grid cell",
+        "source_variables": "water_surface_elevation",
+        "operation": "maximum over reported timesteps of the water-surface elevation the solver wrote",
+        "operation_expr": "max_t WSE(t)",
+        "reduced_coordinate": "timestep",
+    },
+    "water_surface_elevation": {
+        "spatial_representation": "grid cell",
+        "source_variables": "the solver's water-surface elevation output",
+        "operation": "raw model output (timeseries, no reduction)",
+        "reduced_coordinate": "none",
+    },
+}
+
+
 #: Every variable `metadata.build_analysis_crate` may advertise in `variableMeasured`.
 #:
 #: DECLARED HERE AND IMPORTED BY `metadata.py` RATHER THAN REBUILT THERE, because the
@@ -3088,6 +3124,7 @@ _ADVERTISABLE_VARIABLES: dict[str, dict[str, str | None]] = {
     **_CF_VARIABLE_MAP,
     **_CF_PERFORMANCE_VARIABLES,
     **_WATER_QUALITY_CF_VARIABLE_MAP,
+    **_WATER_SURFACE_CF_VARIABLE_MAP,
 }
 
 
@@ -3100,6 +3137,7 @@ _DESCRIBED_VARIABLES: dict[str, dict[str, str]] = {
     **_QUANTITY_PROVENANCE,
     **_PERF_QUANTITY_PROVENANCE,
     **_WQ_QUANTITY_PROVENANCE,
+    **_WATER_SURFACE_QUANTITY_PROVENANCE,
 }
 
 
@@ -3317,6 +3355,7 @@ def variable_entry(name: Any, mode: str) -> dict[str, str | None] | None:
         _CF_VARIABLE_OVERRIDES_BY_MODE.get(mode, {}).get(name)
         or _CF_VARIABLE_MAP.get(name)
         or _WATER_QUALITY_CF_VARIABLE_MAP.get(name)
+        or _WATER_SURFACE_CF_VARIABLE_MAP.get(name)
         or (_EDA_CF_VARIABLE_MAP.get(name) if mode.startswith("eda_") else None)
         or (_eda_dynamic_entry(str(name)) if mode.startswith("eda_") else None)
     )
@@ -3333,6 +3372,7 @@ def known_variable_names(owner: Any = None) -> frozenset[str]:
     names = (
         set(_CF_VARIABLE_MAP)
         | set(_WATER_QUALITY_CF_VARIABLE_MAP)
+        | set(_WATER_SURFACE_CF_VARIABLE_MAP)
         | set(_EDA_CF_VARIABLE_MAP)
         | set(_CF_PERFORMANCE_VARIABLES)
     )

@@ -226,14 +226,21 @@ def test_the_stanza_is_a_discriminated_union_on_source_and_each_old_spelling_is_
     assert "TRITON_initial_qy_raster" in analysis_config.model_fields
 
 
-def test_the_descriptor_declares_whether_an_adapter_reads_an_initial_water_surface():
-    """Class: DR-5's flag. The three TRITON-family adapters read it, standalone SWMM does not, and it must be a bool."""
-    declared = {key: registry.descriptor(key).reads_initial_water_surface for key in ("triton", "tritonswmm", "swmm")}
-    assert declared == {"triton": True, "tritonswmm": True, "swmm": False}
-    assert registry.descriptor("tritonloose").reads_initial_water_surface is True
-    assert Descriptor("x", "X", LaunchCapabilities(frozenset({"serial"}))).reads_initial_water_surface is False
-    with pytest.raises(ValueError, match="reads_initial_water_surface must be a bool"):
-        Descriptor("x", "X", LaunchCapabilities(frozenset({"serial"})), reads_initial_water_surface="yes")
+def test_the_descriptor_declares_which_initial_water_sources_and_discharge_an_adapter_reads():
+    """Class: DR-10's fields. The TRITON-family adapters read both sources and the discharge rasters, standalone
+    SWMM reads none, the defaults read none, and a source outside the vocabulary or a non-bool flag is refused."""
+    both = frozenset({"seed_from_open_water", "supplied_raster"})
+    for key in ("triton", "tritonswmm", "tritonloose"):
+        descriptor = registry.descriptor(key)
+        assert (descriptor.initial_water_sources, descriptor.reads_initial_discharge) == (both, True), key
+    swmm = registry.descriptor("swmm")
+    assert (swmm.initial_water_sources, swmm.reads_initial_discharge) == (frozenset(), False)
+    bare = Descriptor("x", "X", LaunchCapabilities(frozenset({"serial"})))
+    assert (bare.initial_water_sources, bare.reads_initial_discharge) == (frozenset(), False)
+    with pytest.raises(ValueError, match="initial_water_sources carries unknown value"):
+        Descriptor("x", "X", LaunchCapabilities(frozenset({"serial"})), initial_water_sources=frozenset({"rasterr"}))
+    with pytest.raises(ValueError, match="reads_initial_discharge must be a bool"):
+        Descriptor("x", "X", LaunchCapabilities(frozenset({"serial"})), reads_initial_discharge="yes")
 
 
 def _preflight(tmp_path, keys, condition) -> ValidationResult:
@@ -243,16 +250,32 @@ def _preflight(tmp_path, keys, condition) -> ValidationResult:
     return result
 
 
-def test_preflight_refuses_a_set_stanza_for_each_listed_adapter_that_reads_no_initial_water(tmp_path):
-    """Class: DR-5's refusal, naming each refused key; an unset stanza and a reading adapter refuse nothing."""
+def test_preflight_refuses_a_set_stanza_for_each_listed_adapter_that_cannot_start_from_its_source(tmp_path):
+    """Class: DR-10's refusal, naming each refused key and the source; an unset stanza and a reading adapter refuse
+    nothing."""
     raster = tmp_path / "h.asc"
     raster.write_text("x")
     condition = {"source": "supplied_raster", "path": str(raster), "kind": "depth"}
     refused = _preflight(tmp_path, ["triton", "swmm"], condition)
     assert [error.field for error in refused.errors] == ["analysis.initial_condition"]
     assert "'swmm'" in refused.errors[0].message and "'triton'" not in refused.errors[0].message
+    assert "'supplied_raster'" in refused.errors[0].message
     assert _preflight(tmp_path, ["triton", "tritonswmm"], condition).errors == []
     assert _preflight(tmp_path, ["triton", "swmm"], None).errors == []
+
+
+def test_preflight_refuses_a_discharge_raster_for_an_adapter_that_reads_no_initial_discharge(tmp_path):
+    """Class: DR-10's discharge refusal. A set raster is refused for standalone SWMM only, naming the field."""
+    qx = tmp_path / "qx.asc"
+    qx.write_text("x")
+    cfg = _analysis(tmp_path, adapter_keys=["triton", "swmm"], TRITON_initial_qx_raster=str(qx))
+    result = ValidationResult()
+    _validate_initial_condition(cfg, result)
+    assert [error.field for error in result.errors] == ["analysis.TRITON_initial_qx_raster"]
+    assert "'swmm'" in result.errors[0].message and "'triton'" not in result.errors[0].message
+    clean = ValidationResult()
+    _validate_initial_condition(_analysis(tmp_path, adapter_keys=["triton", "swmm"]), clean)
+    assert clean.errors == []
 
 
 def _stamp(root: Path, layout: int) -> None:

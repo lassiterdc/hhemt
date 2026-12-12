@@ -23,12 +23,24 @@ from tests.test_prebuilt_model_entry import analysis_cfg, entry, preflight
 
 BUILD_ATTR = "compilation_triton_only_successful"
 
+#: The flooding runoff source's five paths: the core spells them for any listed adapter that declares the source.
+FLOODING_FIELDS = frozenset(
+    {"swmm_loose_inp", "swmm_loose_rpt_file", "swmm_loose_out_file", "hyg_loose_timeseries", "hyg_loose_locs"}
+)
+
 
 # --- AC-A-2: registration, descriptor, license -------------------------------------------------------------------
 
 
 def test_tritonloose_registers_last_and_registry_get_raises_no_license_error():
-    assert list(registry.ADAPTER_MODULES) == ["triton", "tritonswmm", "swmm", "tritonloose"]
+    assert list(registry.ADAPTER_MODULES) == [
+        "triton",
+        "tritonswmm",
+        "swmm",
+        "tritonloose",
+        "hecras2d",
+        "hecras2dloose",
+    ]
     assert registry.get("tritonloose").declare().key == "tritonloose"
 
 
@@ -77,18 +89,20 @@ def test_the_family_record_names_path_fields_that_exist():
     assert family.mode == "triton_loose"
 
 
-def test_scenario_paths_declares_every_dr5_field_and_none_when_disabled(tmp_path):
+def test_scenario_paths_declares_the_seven_adapter_owned_fields_and_none_when_disabled(tmp_path):
+    """The flooding source's five paths are the core's (DR-15), so tritonloose declares the other seven."""
     kwargs = dict(sim_folder=tmp_path / "sim", processed_output_folder=tmp_path / "proc", out_type="zarr", system=None)
     on = registry.scenario_paths("tritonloose", enabled=True, **kwargs)
     off = registry.scenario_paths("tritonloose", enabled=False, **kwargs)
     assert set(on.fields) == set(off.fields)
-    assert len(on.fields) == 12
+    assert len(on.fields) == 7
     assert set(on.fields) <= set(ScenarioPaths.__dataclass_fields__)
     assert all(value is None for value in off.fields.values())
     assert all(value is not None for value in on.fields.values())
     assert on.fields["tritonloose_cfg"] == tmp_path / "sim" / "TRITON_loose.cfg"
     assert on.fields["out_tritonloose"] == tmp_path / "sim" / "out_tritonloose"
     assert on.directories == (tmp_path / "sim" / "out_tritonloose",)
+    assert not FLOODING_FIELDS & set(on.fields)
 
 
 # --- AC-A-3: the shared TRITON-only build ------------------------------------------------------------------------

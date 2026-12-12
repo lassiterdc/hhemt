@@ -72,6 +72,7 @@ _NESTED_PATH_FIELDS: dict[str, tuple[str, ...]] = {
     "surface_preparation": ("surface_preparation.sources[*].path", "surface_preparation.footprints.path"),
     "prebuilt_model_directories": ("prebuilt_model_directories.{*}.path",),
     "initial_condition": ("initial_condition.path", "initial_condition.polygons"),
+    "hecras_mesh": ("hecras_mesh.breaklines[*].path", "hecras_mesh.refinement_regions[*].path"),
 }
 
 # Per-field policy table. Keys mirror the Pydantic field names on
@@ -82,6 +83,8 @@ _PATH_FIELD_POLICY: dict[str, PathPolicy] = {
     "watershed_gis_polygon": PathPolicy.BUNDLE_RELATIVE,
     "surface_preparation.sources[*].path": PathPolicy.BUNDLE_RELATIVE_LIST,
     "surface_preparation.footprints.path": PathPolicy.BUNDLE_RELATIVE_OR_NONE,
+    "hecras_mesh.breaklines[*].path": PathPolicy.BUNDLE_RELATIVE_LIST,
+    "hecras_mesh.refinement_regions[*].path": PathPolicy.BUNDLE_RELATIVE_LIST,
     "landuse_lookup_file": PathPolicy.BUNDLE_RELATIVE_OR_NONE,
     "SWMM_model": PathPolicy.BUNDLE_RELATIVE,
     "swmm_coupling_nodes_file": PathPolicy.BUNDLE_RELATIVE_OR_NONE,
@@ -193,6 +196,21 @@ _EXCLUDABLE_CATALOG: dict[str, ExcludableInput] = {
         reproducibility_cost=(
             "Modest. Excluding it makes a reproduced run need an input_deposit fetch before the footprint "
             "layer can be built."
+        ),
+    ),
+    "hecras_mesh.breaklines[*].path": ExcludableInput(
+        description="The breakline files of the HEC-RAS variable mesh, one per entry of hecras_mesh.breaklines.",
+        reproducibility_cost=(
+            "Small. Excluding them makes a reproduced variable mesh need a fetch route, because the breaklines "
+            "decide where HEC-RAS places its cells."
+        ),
+    ),
+    "hecras_mesh.refinement_regions[*].path": ExcludableInput(
+        description="The refinement-region files of the HEC-RAS variable mesh, one per entry of "
+        "hecras_mesh.refinement_regions.",
+        reproducibility_cost=(
+            "Small. Excluding them makes a reproduced variable mesh need a fetch route, because the regions "
+            "decide where HEC-RAS places its cells."
         ),
     ),
     "prebuilt_model_directories.{*}.path": ExcludableInput(
@@ -401,14 +419,13 @@ def get_path_field(cfg: Any, name: str) -> Any:
         key = step[:-3] if star else step
         last = index == len(steps) - 1
         following: list[Any] = []
-        fanned = fanned or mapped
+        fanned = fanned or mapped or star
         for node in nodes:
             if mapped:
                 following.extend(node.values() if isinstance(node, dict) else [])
                 continue
             child = node.get(key) if isinstance(node, dict) else getattr(node, key, None)
             if star:
-                fanned = True
                 following.extend(child or [])
             elif child is not None or last:
                 following.append(child)

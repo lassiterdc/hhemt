@@ -73,9 +73,10 @@ BASE_PATHS: dict[str, Path] = {
 }
 
 #: The twelve fields of the ``tritonloose`` model (DR-5), spelled as ``src/hhemt/paths.py`` declares them: each
-#: defaults to ``None``. The base had no such model, and no ``tritonloose`` adapter is registered among the three
-#: keys this file builds, so every one stays ``None`` here; they are a separate table so that ``BASE_PATHS`` keeps
-#: holding only what the base spelled.
+#: defaults to ``None``. The base had no such model, and no listed adapter among the three keys this file builds
+#: declares one, so every one stays ``None`` here; they are a separate table so that ``BASE_PATHS`` keeps
+#: holding only what the base spelled. Seven belong to the ``tritonloose`` adapter and five to the core, which spells
+#: them for any listed adapter that declares the flooding runoff source (DR-15; ``FLOODING_FIELDS`` below).
 LOOSE_FIELDS: frozenset[str] = frozenset(
     {
         "out_tritonloose",
@@ -341,3 +342,55 @@ def test_the_path_builder_reads_no_model_toggle():
         if isinstance(node, ast.Attribute) and node.attr.startswith("toggle_") and node.attr.endswith("_model")
     ]
     assert toggle_reads == []
+
+
+#: The flooding runoff source's five paths, which the core spells when a listed adapter declares that source.
+FLOODING_FIELDS = (
+    "swmm_loose_inp",
+    "swmm_loose_rpt_file",
+    "swmm_loose_out_file",
+    "hyg_loose_timeseries",
+    "hyg_loose_locs",
+)
+
+
+def _flooding_build(*keys: str):
+    system = _SystemStub()
+    system.enabled_adapter_keys = keys
+    return build_scenario_paths(sim_folder=SIM, out_type=OUT_TYPE, system=system)
+
+
+@pytest.mark.parametrize("keys", [("tritonloose",), ("hecras2dloose",), ("tritonloose", "hecras2dloose")])
+def test_a_listed_flooding_adapter_gets_the_five_flooding_paths_once(keys):
+    """DR-15: the core spells the flooding source's paths whichever loose adapter is listed, alone or together."""
+    paths, directories = _flooding_build(*keys)
+    assert paths.swmm_loose_inp == SIM / "swmm_loose" / "loose.inp"
+    assert paths.swmm_loose_rpt_file == SIM / "swmm_loose" / "loose.rpt"
+    assert paths.swmm_loose_out_file == SIM / "swmm_loose" / "loose.out"
+    assert paths.hyg_loose_timeseries == SIM / "strmflow_loose" / "tseries.hyg"
+    assert paths.hyg_loose_locs == SIM / "strmflow_loose" / "loc.txt"
+    assert directories.count(SIM / "swmm_loose") == 1
+
+
+@pytest.mark.parametrize("keys", [("triton",), ("hecras2d",), ("triton", "tritonswmm", "swmm", "hecras2d")])
+def test_no_flooding_paths_without_a_listed_flooding_adapter(keys):
+    """The five paths stay None, and the swmm_loose directory is not made, unless an adapter reads the source."""
+    paths, directories = _flooding_build(*keys)
+    for name in FLOODING_FIELDS:
+        assert getattr(paths, name) is None, name
+    assert SIM / "swmm_loose" not in directories
+
+
+def test_a_second_owner_of_a_flooding_path_is_refused(monkeypatch):
+    """One ScenarioPaths field has one owner: an adapter that declares a core-spelled flooding path is refused."""
+    original = registry.scenario_paths
+
+    def _claiming(key, **context):
+        declared = original(key, **context)
+        if key != "tritonloose":
+            return declared
+        return dataclasses.replace(declared, fields={**declared.fields, "swmm_loose_inp": Path("/elsewhere/loose.inp")})
+
+    monkeypatch.setattr(registry, "scenario_paths", _claiming)
+    with pytest.raises(ValueError, match="one ScenarioPaths field has one owner"):
+        _flooding_build("tritonloose")

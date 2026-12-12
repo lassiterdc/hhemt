@@ -1,0 +1,273 @@
+"""The one static HEC-RAS preparation script (DR-2), run by the image's Windows Python under Wine.
+
+    python hecras_prepare.py parameters.json
+
+hhemt copies this file byte for byte into each run directory as ``hecras_prepare.py``, writes the JSON parameters
+beside it and records the script's SHA-256 with the run. It serves two stages with two parameter files (DR-5):
+
+``shared_build``   once per system and mesh setting, in provision: the terrain HDF from the prepared DEM, the mesh
+                   (grid-matched points are already written by hhemt; ``variable`` mode asks HEC-RAS's mesher for them)
+                   and the geometry preprocessing.
+``event_prepare``  once per event: preprocessing of the event's plan (boundary data, initial water, rain), against
+                   the copied shared geometry.
+
+Parameters (JSON object):
+
+    stage                   "shared_build" or "event_prepare"
+    project_dir             the HEC-RAS project folder (Windows path as the image sees it)
+    ras_version             HEC-RAS version string ras-commander selects, e.g. "6.6"
+    plan                    plan number, e.g. "01"
+    geometry                geometry number, e.g. "01"
+    result_path             where this run writes its result record (JSON)
+    steps                   optional list restricting the stage to some of its steps
+    ras_flags               optional, default "-c": the Ras.exe flags; "-c -Linux" (HEC-RAS 7.x) preprocesses for the Linux solver
+    continue_on_failure     optional bool, default false: run every step even after one failed (the measurement)
+    accept_tcu              optional bool, default false: authorizes ras-commander to accept HEC-RAS's Terms and
+                            Conditions dialog for the Windows user of this run (the measurement sets it; hhemt never does)
+    -- shared_build only --
+    dem_raster              the prepared DEM (GeoTIFF)
+    projection_prj          the CRS file HEC-RAS reads
+    units                   "Meters" or "Feet", the terrain's elevation units
+    terrain_hdf             the terrain HDF to create
+    mesh_mode               "grid_matched" or "variable"
+    nominal_cell_size_m     variable mode: the mesher's nominal cell size
+    horizontal_epsg         variable mode: the system CRS's EPSG code; refinement regions are reprojected to it
+    refinement_regions      variable mode: [{"path": ..., "cell_size_m": ...}]
+
+The script never raises out of a step: each step's outcome (``ok``, seconds, a detail or the failure text) is one entry
+of the result record, because the Rivanna measurement of DR-13 records exactly those outcomes. It exits non-zero when any
+step it ran failed.
+
+This file is not a Python module of the package: its suffix keeps the adapter import guard from reading the
+``ras_commander`` import, which is legitimate only inside the preparation image (SR-2).
+"""
+
+import hashlib
+import json
+import sys
+import time
+import traceback
+from pathlib import Path
+
+SHARED_STEPS = (
+    "terrain",
+    "mesh",
+    "preprocess_geometry",
+    "associate_terrain",
+    "associate_terrain_attrs",
+    "complete_geometry",
+)
+EVENT_STEPS = ("preprocess_plan",)
+
+
+def _timed(record, name, call):
+    start = time.monotonic()
+    entry = {"step": name, "ok": False}
+    try:
+        detail = call()
+        entry["ok"] = True
+        if detail is not None:
+            entry["detail"] = detail
+    except Exception as exc:  # noqa: BLE001 - a step's failure text IS the measurement
+        entry["detail"] = "".join(traceback.format_exception_only(type(exc), exc)).strip()
+        entry["traceback"] = traceback.format_exc()
+    entry["seconds"] = round(time.monotonic() - start, 3)
+    record["steps"].append(entry)
+    print(f"[hecras_prepare] {name}: {'ok' if entry['ok'] else 'FAILED'} in {entry['seconds']} s", flush=True)
+    return entry["ok"]
+
+
+def _init(params):
+    from ras_commander import init_ras_project
+
+    # accept_tcu is the measurement's explicit, per-run authorization (never defaulted on): HEC-RAS shows a modal
+    # Terms and Conditions dialog that blocks a headless launch until the terms are accepted for the Windows user.
+    init_ras_project(params["project_dir"], params["ras_version"], accept_tcu=params.get("accept_tcu", False))
+
+
+def _terrain(params):
+    from ras_commander import RasTerrain
+
+    out = RasTerrain.create_terrain_hdf(
+        input_rasters=[params["dem_raster"]],
+        output_hdf=params["terrain_hdf"],
+        projection_prj=params["projection_prj"],
+        units=params.get("units", "Meters"),
+        hecras_version=params["ras_version"],
+    )
+    return {"terrain_hdf": str(out)}
+
+
+def _mesh(params):
+    mode = params["mesh_mode"]
+    if mode == "grid_matched":
+        return "points already written by hhemt; nothing to generate"
+    from ras_commander.geom import GeomMesh
+
+    # Breaklines are already in the geometry text: hhemt's writer authors the BreakLine blocks from the system's
+    # breakline layers (DR-1), and GeomMesh.generate reads them from the .g## text with their near and far spacing.
+    cell = params["nominal_cell_size_m"]
+    # hhemt writes no geometry HDF (ADR-22) and both add_refinement_region and generate refuse a geometry without a
+    # compiled one, so the first generate compiles it through Ras.exe; the regions, reprojected into the system
+    # CRS as the writer reprojects the breaklines, are added to it before the second generate places the points.
+    # generate needs a points block to compile, and the writer wrote none for this mode, so HEC's own regular-interval
+    # point generator seeds one from the perimeter and the nominal cell size; the mesher then places the real points.
+    seed = GeomMesh.generate_computation_points(params["geometry"], cell_size=cell)
+    if not seed.ok:
+        raise RuntimeError(f"HEC-RAS point generator reported failure: {seed}")
+    result = GeomMesh.generate(params["geometry"], cell_size=cell, recompile_via_rasexe=True)
+    regions = params.get("refinement_regions", [])
+    if regions and result.ok:
+        import geopandas as gpd
+
+        for spec in regions:
+            layer = gpd.read_file(spec["path"]).to_crs(epsg=params["horizontal_epsg"])
+            for polygon in layer.explode(index_parts=False).geometry:
+                GeomMesh.add_refinement_region(params["geometry"], polygon, spec["cell_size_m"])
+        result = GeomMesh.generate(params["geometry"], cell_size=cell)
+    if not result.ok:
+        raise RuntimeError(f"HEC-RAS mesher reported failure: {result}")
+    return {"mesher": "GeomMesh.generate", "nominal_cell_size_m": cell}
+
+
+def _associate_terrain(params):
+    """Register the terrain HDF in the project's .rasmap and associate it with the compiled geometry HDF.
+
+    create_terrain_hdf only writes the terrain HDF; RasMap.add_terrain_layer and RasMap.associate_geometry_layers
+    (which needs the compiled geometry HDF, so this step follows preprocess_geometry) are what make HEC-RAS read it.
+    Whether the geometry needs a second preprocessing for the association to reach its products is settled by the
+    measurement.
+    """
+    from ras_commander import RasMap
+
+    project = Path(params["project_dir"])
+    rasmap = next(project.glob("*.rasmap"))
+    RasMap.add_terrain_layer(params["terrain_hdf"], rasmap, projection_prj=params["projection_prj"])
+    geom_file = next(project.glob(f"*.g{params['geometry']}"))
+    RasMap.associate_geometry_layers(next(project.glob("*.prj")), geom_file, terrain_hdf_path=params["terrain_hdf"])
+    return {"rasmap": str(rasmap), "geometry": str(geom_file)}
+
+
+def _run_ras(params):
+    """Run ``Ras.exe -c project plan`` as one raw quoted command line, the way HEC-RAS's own parser requires.
+
+    ras-commander's GeomPreprocessor and RasPreprocess launch the same command but monitor the process tree with
+    psutil, whose process queries fail under Wine (WinError 6, measured), so the library reports a failure that is not
+    HEC-RAS's. This runs the command directly and reports what HEC-RAS itself did: its return code, its time and
+    the files it wrote.
+    """
+    import subprocess
+
+    from ras_commander import ras
+
+    project = Path(params["project_dir"])
+    prj = next(project.glob("*.prj"))
+    plan = next(project.glob(f"*.p{params['plan']}"))
+    before = {path.name: path.stat().st_mtime_ns for path in project.iterdir() if path.is_file()}
+    flags = params.get("ras_flags", "-c")  # "-c -Linux" (7.x) also writes the files the native Linux solver reads
+    command = f'"{ras.ras_exe_path}" {flags} "{prj}" "{plan}"'
+    done = subprocess.run(command, timeout=params.get("ras_timeout_s", 600), capture_output=True, text=True)
+    written = sorted(
+        path.name
+        for path in project.iterdir()
+        if path.is_file() and before.get(path.name) != path.stat().st_mtime_ns
+    )
+    detail = {"command": command, "return_code": done.returncode, "written": written}
+    if done.returncode != 0:
+        raise RuntimeError(f"Ras.exe returned {done.returncode}: {detail}")
+    return detail
+
+
+def _preprocess_geometry(params):
+    detail = _run_ras(params)
+    geometry_hdf = f"{next(Path(params['project_dir']).glob('*.prj')).stem}.g{params['geometry']}.hdf"
+    if geometry_hdf not in detail["written"]:
+        raise RuntimeError(f"HEC-RAS did not write the compiled geometry {geometry_hdf}: {detail}")
+    return detail
+
+
+def _associate_terrain_attrs(params):
+    """Probe: set the terrain association attributes of the compiled geometry HDF directly (no pythonnet).
+
+    ``RasMap.associate_geometry_layers`` needs pythonnet, which does not initialize under Wine. HEC-RAS records the
+    association as attributes of the HDF's /Geometry group (Terrain Filename, Terrain Layername, Terrain File Date);
+    this writes them with h5py so the measurement can see whether CompleteGeometry then accepts the geometry. It
+    edits a file HEC-RAS wrote, in the preparation image only; no hhemt module writes a geometry HDF (ADR-22).
+    """
+    import h5py
+
+    project = Path(params["project_dir"])
+    geometry_hdf = project / f"{next(project.glob('*.prj')).stem}.g{params['geometry']}.hdf"
+    terrain = Path(params["terrain_hdf"])
+    layer = terrain.stem
+    with h5py.File(geometry_hdf, "r+") as hdf:
+        geometry = hdf["Geometry"]
+        before = {k: geometry.attrs.get(k) for k in ("Terrain Filename", "Terrain Layername", "Terrain File Date")}
+        geometry.attrs["Terrain Filename"] = f".\\Terrain\\{terrain.name}"
+        geometry.attrs["Terrain Layername"] = layer
+    return {"geometry_hdf": str(geometry_hdf), "before": {k: str(v) for k, v in before.items()}, "layer": layer}
+
+
+def _complete_geometry(params):
+    """RASMapper's geometry completion (``RasProcess.exe CompleteGeometry``): the 2D mesh's property tables.
+
+    Ras.exe -c compiles the geometry's features; the property tables need the terrain associated with the geometry,
+    which ras-commander wraps as RasProcess.compute_geometry.
+    """
+    from ras_commander import RasProcess
+
+    project = Path(params["project_dir"])
+    geometry_hdf = project / f"{next(project.glob('*.prj')).stem}.g{params['geometry']}.hdf"
+    completed = RasProcess.compute_geometry(geometry_hdf, rasmap_path=next(project.glob("*.rasmap")))
+    detail = {k: (v if isinstance(v, (str, int, float, bool, type(None))) else str(v)) for k, v in completed.items()}
+    if not completed.get("success"):
+        raise RuntimeError(f"CompleteGeometry did not complete the geometry: {detail}")
+    return detail
+
+
+def _preprocess_plan(params):
+    return _run_ras(params)
+
+
+_CALLS = {
+    "terrain": _terrain,
+    "mesh": _mesh,
+    "preprocess_geometry": _preprocess_geometry,
+    "associate_terrain": _associate_terrain,
+    "associate_terrain_attrs": _associate_terrain_attrs,
+    "complete_geometry": _complete_geometry,
+    "preprocess_plan": _preprocess_plan,
+}
+
+
+def main(argv):
+    params_path = Path(argv[1])
+    params = json.loads(params_path.read_text())
+    stage = params["stage"]
+    defaults = {"shared_build": SHARED_STEPS, "event_prepare": EVENT_STEPS}
+    if stage not in defaults:
+        print(f"[hecras_prepare] unknown stage {stage!r}", file=sys.stderr, flush=True)
+        return 2
+    steps = params.get("steps") or defaults[stage]
+    record = {
+        "stage": stage,
+        "script_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        "parameters": str(params_path),
+        "steps": [],
+    }
+    ok = _timed(record, "init_project", lambda: _init(params))
+    keep_going = params.get("continue_on_failure", False)
+    for name in steps:
+        if not ok and not keep_going:
+            break
+        if name not in defaults[stage]:
+            record["steps"].append({"step": name, "ok": False, "detail": f"{name!r} is not a step of {stage}"})
+            ok = False
+            continue
+        ok = _timed(record, name, lambda name=name: _CALLS[name](params))
+    Path(params["result_path"]).write_text(json.dumps(record, indent=2) + "\n")
+    return 0 if all(step["ok"] for step in record["steps"]) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

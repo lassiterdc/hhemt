@@ -87,9 +87,11 @@ class SWMMFloodingRunoff:
     """The loose model's runoff source (DR-4): stock EPA SWMM routes the network and the flooding is the inflow.
 
     The full-role model is written with ponding switched off, so water that leaves a node is FLOODING the
-    ``.out`` reports per node; each non-outfall node's flooding series, grouped by DEM cell, is the TRITON
+    ``.out`` reports per node; each non-outfall node's flooding series, grouped by DEM cell, is the solver's
     hydrograph. The model lands at ``scen_paths.swmm_loose_inp`` and the hydrographs at ``hyg_loose_timeseries`` /
-    ``hyg_loose_locs``; the source owns no other path.
+    ``hyg_loose_locs``; the source owns no other path. Those five paths are spelled by the core
+    (``scenario.build_scenario_paths``) for any listed adapter that declares this source, so ``tritonloose`` and
+    ``hecras2dloose`` listed together share one run of this source (``runoff_sources_for`` names it once).
     """
 
     def __init__(self, scenario: TRITONSWMM_scenario) -> None:

@@ -1,0 +1,207 @@
+{
+  "schema": 1,
+  "chunk": "1b.1",
+  "run": "hhemt_12-11_1033_hecras-2d-adapter",
+  "venue": "rivanna",
+  "script_sha256": "5aa27bfe2de89e0ef042fcd170b0681b0f0595baf1b527ad5cc4ea4806f04700",
+  "plan_hdf_fixture": {
+    "path": null,
+    "sha256": null,
+    "status": "blocked",
+    "detail": "blocked: the native solve stage needs a Linux HEC-RAS 6.6 build and none exists on HEC's release page (Linux builds are 6.7 and later). Under Wine, Ras.exe -c on the full plan (Run UNet -1) returned 0 in 2.9 s and wrote no plan HDF (job 24367027, case R), so no solve ran."
+  },
+  "water_balance_one_inflow_line": {
+    "open_item": "OI-8",
+    "status": "blocked",
+    "detail": "blocked: the native solve stage needs a Linux HEC-RAS 6.6 build and none exists on HEC's release page (Linux builds are 6.7 and later). Under Wine, Ras.exe -c on the full plan (Run UNet -1) returned 0 in 2.9 s and wrote no plan HDF (job 24367027, case R), so no solve ran.",
+    "assumptions": [
+      "In variable mode the inflow line is half the nominal mesh cell and kept inside the DEM cell, but HEC-RAS's mesher places the faces, so containment of the whole hydrograph in one mesh cell is measured here and not guaranteed by construction.",
+      "HEC-RAS reads hydrograph ordinates in fixed 8-character fields, so a flow below about 1e-6 m3/s is written as 0 and 2.8e-5 m3/s (1 mm/h on a 10 m cell) keeps two significant digits; that quantization bounds the precision of this water-balance figure for small cells."
+    ]
+  },
+  "steps": {
+    "terrain": {
+      "open_item": "OI-1",
+      "measures": "RasTerrain.create_terrain_hdf under Wine, shared build; then registered in the project's .rasmap and associated with the compiled geometry (associate_terrain step)",
+      "status": "passed",
+      "seconds": 3.142,
+      "detail": "RasTerrain.create_terrain_hdf (RasProcess.exe CreateTerrain) under Wine wrote Terrain.hdf from the 20 x 20 float32 DEM at 10 m in 3.1 s (case A, final run; 2.0 to 4.7 s over earlier runs). It fails with Windows code 3221225781 (DLL not found) in 0.1 s while WINEDLLOVERRIDES=mscoree,mshtml= is set, so the stage must run without that override. Associating the terrain with the geometry is a separate step (terrain_association_and_geometry_completion), which fails. Environment of every run: Rivanna job 24367027, Wine prefix from prefix.tgz on node-local disk, Ubuntu 22.04 base with WineHQ 11.0; the prefix needed psutil, ras-commander[full], pythonnet, GDI+ and core fonts, and RegAsm of RasMapperLib added per job (see the recipe header); text files must have CRLF line endings."
+    },
+    "grid_matched_mesh": {
+      "open_item": "OI-2",
+      "measures": "hhemt-written grid-matched points accepted by HEC-RAS geometry preprocessing",
+      "status": "passed",
+      "seconds": 1.612,
+      "detail": "Ras.exe -c (one raw quoted command line) compiled the hhemt-written grid-matched geometry in 1.6 s (case A): proj.g01.hdf holds one 2D flow area, Cell Count 400 for the 20 x 20 grid, and its Cell Points equal hhemt's grid_matched_points in value and order. The geometry text needed 'Storage Area Area=' and 'Storage Area Min Elev=' beside 'Storage Area Is2D=-1': without them HEC-RAS read the area as a plain storage area. Completing the mesh's property tables failed (see terrain_association_and_geometry_completion). ras-commander's own GeomPreprocessor and RasPreprocess report FAILED in about 2 s under Wine because their psutil process monitoring raises WinError 6, so the script launches Ras.exe itself."
+    },
+    "variable_mesh": {
+      "open_item": "OI-3",
+      "measures": "HEC-RAS mesher with breaklines and refinement regions, headless route",
+      "status": "failed",
+      "seconds": 0.251,
+      "detail": "GeomMesh.generate_computation_points raised RuntimeError: Failed to initialize Python.Runtime.dll (case B0). The worker's stderr: pythonnet System.TypeInitializationException in Python.Runtime.Platform.WindowsLoader.GetAllModules, Win32Exception Access denied. ras-commander's mesher needs pythonnet, which does not initialize under Wine here (pythonnet 3.2.1), so HEC-RAS's mesher cannot be driven headless in this image: DR-12 applies to variable mode."
+    },
+    "geometry_reuse": {
+      "open_item": "OI-4",
+      "measures": "a preprocessed geometry copied into a second event's plan, two events timed against one shared build",
+      "status": "failed",
+      "seconds": null,
+      "detail": "Four events (C to F) were run on cp -a copies of case A. In the final run Ras.exe rewrote proj.g01.hdf in every event (identical bytes, sha256 prefix 0246aee4bb77, so no change of content) beside proj.u01.hdf; events took 1.0 to 1.4 s against 1.6 s for the first geometry compile, too small to show a saving. In an earlier run (job 24365567) in which case A had only the Ras.exe compile, the events did not rewrite proj.g01.hdf and wrote only proj.u01.hdf and the data-errors file: reuse held for a geometry Ras.exe had just compiled and not for the one left flagged incomplete by the failed CompleteGeometry attempt. Reuse of a completed geometry is therefore unmeasured until the terrain association works."
+    },
+    "preprocessing": {
+      "open_item": "OI-2",
+      "measures": "event plan preprocessing (boundary data) against the shared geometry",
+      "status": "passed",
+      "seconds": 1.046,
+      "detail": "Event plan preprocessing by Ras.exe -c on copies of case A: C 1.05 s, D 1.20 s, E 1.17 s, F 1.36 s (final run), return code 0, proj.u01.hdf written with the event conditions. HEC-RAS notes 'The interval for detailed output is less than the hydrograph output interval' in the data-errors file. The plan's solver did not start, so no plan HDF exists."
+    },
+    "native_solve": {
+      "open_item": "OI-7",
+      "measures": "native solve, plan HDF fixture written, cell velocity output dataset paths",
+      "status": "blocked",
+      "seconds": null,
+      "detail": "blocked: the native solve stage needs a Linux HEC-RAS 6.6 build and none exists on HEC's release page (Linux builds are 6.7 and later). Under Wine, Ras.exe -c on the full plan (Run UNet -1) returned 0 in 2.9 s and wrote no plan HDF (job 24367027, case R), so no solve ran."
+    },
+    "rain_on_grid": {
+      "open_item": "OI-6",
+      "measures": "gridded NetCDF precipitation through the preparation stage",
+      "status": "failed",
+      "seconds": 1.168,
+      "detail": "Case E: Ras.exe parsed the gridded precipitation (Event Conditions/Meteorology/Precipitation: Enabled 1, Mode Gridded, Source 'GDAL Raster File(s)', GDAL Filename rain.nc, Interpolation Nearest) but wrote no Values dataset, and GDAL Datasetname came back empty although the unsteady text names one. Ras.exe -c alone does not materialize the rain; ras-commander runs RasProcess.exe CompletePreProcess for that, which this run did not do, and the NetCDF variable naming is unsettled, so the outcome is a failure of this instrument's route and not yet of HEC-RAS accepting NetCDF rain."
+    },
+    "cell_velocity_output": {
+      "open_item": "OI-7",
+      "measures": "plan output option for cell velocity and result dataset paths",
+      "status": "blocked",
+      "seconds": null,
+      "detail": "blocked: the native solve stage needs a Linux HEC-RAS 6.6 build and none exists on HEC's release page (Linux builds are 6.7 and later). Under Wine, Ras.exe -c on the full plan (Run UNet -1) returned 0 in 2.9 s and wrote no plan HDF (job 24367027, case R), so no solve ran."
+    },
+    "initial_condition_results_file": {
+      "open_item": "OI-5",
+      "measures": "HEC-RAS starting from the hhemt-written one-step results file",
+      "status": "blocked",
+      "seconds": null,
+      "detail": "Case F: Ras.exe -c returned 0 with 'Prior WS Filename=ic.hdf' in the unsteady file, but the event's proj.u01.hdf records no initial-condition data, so preprocessing neither accepts nor rejects the file; whether HEC-RAS starts from it is decided by the solve, which is blocked (see native_solve)."
+    },
+    "variable_mesh_breaklines": {
+      "open_item": "OI-3",
+      "measures": "breaklines in variable mode: the writer authors the BreakLine blocks from the system's breakline layers and GeomMesh.generate reads them from the geometry text with their near and far spacing",
+      "status": "blocked",
+      "seconds": null,
+      "detail": "blocked behind variable_mesh: the writer authored the BreakLine block into the geometry text (case B1) but the mesher that reads it never ran because pythonnet did not initialize. The route (block in the geometry text, then generate) is untested, not refuted."
+    },
+    "terrain_association_and_geometry_completion": {
+      "open_item": "OI-1",
+      "measures": "registering the terrain in the project's .rasmap and associating it with the compiled geometry, then RASMapper's geometry completion (2D property tables)",
+      "status": "failed",
+      "seconds": 0.676,
+      "detail": "associate_terrain: RasMap.associate_geometry_layers raised RuntimeError: Isolated RASMapper call 'set_geometry_association' failed: Failed to initialize Python.Runtime.dll (pythonnet, Win32Exception Access denied in WindowsLoader.GetAllModules). complete_geometry: RasProcess.exe CompleteGeometry returned 0 but reported 'Perimeter 1: Cannot recompute 2D property tables - No terrain is associated with this geometry', 'Geometry Writer Failed', Complete Geometry=False. The terrain association needs pythonnet under Wine, which does not initialize here; a route that edits the geometry HDF's terrain association without pythonnet is not known. Environment of every run: Rivanna job 24367027, Wine prefix from prefix.tgz on node-local disk, Ubuntu 22.04 base with WineHQ 11.0; the prefix needed psutil, ras-commander[full], pythonnet, GDI+ and core fonts, and RegAsm of RasMapperLib added per job (see the recipe header); text files must have CRLF line endings."
+    }
+  },
+  "text_form_evidence": {
+    "oi": "OI-2",
+    "status": "closed by measurement for the points block",
+    "source": "tests/fixtures/hecras/hec_example_forms.json",
+    "detail": "HEC-RAS compiled hhemt's grid-matched geometry text: 2D flow area with 400 cells at hhemt's points in hhemt's order. Two measured corrections to the text form: CRLF line endings are required, and 'Storage Area Area=' and 'Storage Area Min Elev=' must accompany 'Storage Area Is2D=-1'."
+  },
+  "driver": "tests/fixtures/hecras/measure_driver.py (build, run, wait, pull); cases A, B0, B1, C, D, E, F staged on Rivanna scratch run1b1 with the writer and the byte-identical script",
+  "terms_acceptance": {
+    "gate": "G15",
+    "question": "Q1",
+    "developer_words": "agreed",
+    "to_recommendation": "Accept HEC's terms yourself, then I let the coder pass `accept_tcu=True` in the measurement script and record your words in the measurement record.",
+    "source": "the run's user-decisions record, gate G15",
+    "scope": "The acceptance applies only to the throwaway Wine prefix on Rivanna scratch used by this measurement. The driver passes accept_tcu=True in the stage parameters and records the release sentinel through ras-commander's RasTcu (the GUI route RasTcu.accept_gui_terms cannot run under Wine); hecras_prepare.py.in reads accept_tcu from its parameters, default false, and no shipped hhemt code sets it.",
+    "receipt": "Rivanna run1b1/tcu_receipt.json: accepted_before false, sentinel_written true, accepted_after true"
+  },
+  "measurement_job": "Rivanna 24367027 (final run of tests/fixtures/hecras/measure_driver.py at this record's script hash); earlier jobs cited in the step details",
+  "hecras_7_0_2": {
+    "decision": "G17: measure on HEC-RAS 7.0.2, which ships a Linux solver; keep 6.6 as the baseline above, unchanged.",
+    "environment": "Rivanna job 24378354 (final measurement run), HEC-RAS 7.0.2 installed in a Wine prefix made from the 6.6 prefix (prefix702.tgz), the native solver from the same installer's Linux/Linux folder run on the compute node outside Wine and outside the container; DEM padded by 2 cells on every side; geometry perimeter closed, one vertex per row; plan Instantaneous Interval not below Output Interval; Ras.exe flags '-c -Linux'.",
+    "script_sha256": "51c1320dd9f28d5a74dbc01544374dbbc20ffd49de73459a3164fa70d6fa0652",
+    "steps": {
+      "terrain": {
+        "open_item": "OI-1",
+        "status": "passed",
+        "seconds": 2.469,
+        "detail": "RasTerrain.create_terrain_hdf under Wine with hecras_version 7.0.2 wrote Terrain.hdf. The terrain must extend beyond the 2D area: with a terrain of exactly the grid's extent CompleteGeometry refused ('The terrain associated with this geometry does not completely cover the 2D Flow Area', many perimeter faces named), so the shared build pads the DEM by whole cells (2 here). Rivanna job 24378354 (final measurement run), HEC-RAS 7.0.2 installed in a Wine prefix made from the 6.6 prefix (prefix702.tgz), the native solver from the same installer's Linux/Linux folder run on the compute node outside Wine and outside the container; DEM padded by 2 cells on every side; geometry perimeter closed, one vertex per row; plan Instantaneous Interval not below Output Interval; Ras.exe flags '-c -Linux'."
+      },
+      "terrain_association_and_geometry_completion": {
+        "open_item": "OI-1",
+        "status": "passed",
+        "seconds": 7.264,
+        "detail": "RasMap.associate_geometry_layers fails exactly as under 6.6 (0.805 s; pythonnet 'Failed to initialize Python.Runtime.dll', Win32Exception Access denied in WindowsLoader.GetAllModules). The route that works without pythonnet: write the geometry HDF's /Geometry attributes Terrain Filename and Terrain Layername with h5py (0.02 s), register the terrain layer in the .rasmap, then RasProcess.exe CompleteGeometry computes the 2D property tables (7.246 s, success True). Without padding it fails as the terrain entry says."
+      },
+      "grid_matched_mesh": {
+        "open_item": "OI-2",
+        "status": "passed",
+        "seconds": 6.688,
+        "detail": "Ras.exe -c -Linux compiled the hhemt grid-matched geometry: 2D flow area Perimeter 1, 400 cells at hhemt's cell centres in hhemt's order (plus 80 perimeter ghost cells in the preprocessed HDF, 480 cell centres), 840 faces, 441 facepoints. Text-form defects found and fixed against 7.0.2: the perimeter polygon must be closed and written one vertex per row (an open polygon or two vertices per row gave 'Polygon error - please inspect your perimeter for duplicate points'; variants V1 to V3 of the first run), and the plan's Instantaneous Interval must not be below its Output Interval. 'Storage Area Area=' and 'Storage Area Min Elev=' are required beside 'Storage Area Is2D=-1' (found under 6.6). Rivanna job 24378354 (final measurement run), HEC-RAS 7.0.2 installed in a Wine prefix made from the 6.6 prefix (prefix702.tgz), the native solver from the same installer's Linux/Linux folder run on the compute node outside Wine and outside the container; DEM padded by 2 cells on every side; geometry perimeter closed, one vertex per row; plan Instantaneous Interval not below Output Interval; Ras.exe flags '-c -Linux'."
+      },
+      "variable_mesh": {
+        "open_item": "OI-3",
+        "status": "failed",
+        "seconds": 0.259,
+        "detail": "GeomMesh.generate_computation_points raised RuntimeError: Failed to initialize Python.Runtime.dll (pythonnet under Wine, same text as 6.6 and 7.0.2 retried). Without the seed points the geometry text has no 2D points, Ras.exe -c -Linux writes a preprocessed HDF but CompleteGeometry then reports \"2D Flow Area 'Perimeter 1' was not created successfully\" (cases B0, B1). HEC-RAS's mesher cannot be driven headless in this image; DR-12 applies to variable mode."
+      },
+      "variable_mesh_breaklines": {
+        "open_item": "OI-3",
+        "status": "blocked",
+        "seconds": null,
+        "detail": "blocked behind variable_mesh: the writer authors the BreakLine block (case B1) but the mesh that would honour it is never generated because pythonnet does not initialize; untested, not refuted."
+      },
+      "geometry_reuse": {
+        "open_item": "OI-4",
+        "status": "passed",
+        "seconds": 9.724,
+        "detail": "Four events (C, D, E, F) ran on cp -a copies of the completed shared build A: none repeated the terrain, the association or CompleteGeometry (shared build total 16.4 s for terrain, preprocessing and completion), each ran only Ras.exe -c -Linux (9.724, 9.279, 6.582, 9.332 s) and produced a working tmp.hdf, b01 and x01 for the solver. HEC-RAS rewrote proj.g01.hdf in each event (different hash, 52 KB larger than the shared geometry, identical size across events) with the event's preprocessing, so the geometry is reused but not byte-stable. Timing saving is small at this size (a 20 x 20 grid)."
+      },
+      "preprocessing": {
+        "open_item": "OI-2",
+        "status": "passed",
+        "seconds": 9.724,
+        "detail": "Event plan preprocessing by Ras.exe -c -Linux on copies of A: C, D, F wrote proj.p01.tmp.hdf, proj.b01 and proj.x01 (the inputs of the Linux solver) in 7.5 to 8.0 s; E (rain) wrote them too but the solver aborts (see rain_on_grid)."
+      },
+      "native_solve": {
+        "open_item": "OI-7",
+        "status": "passed",
+        "seconds": 0.598031,
+        "detail": "RasUnsteady (HEC-RAS 7.0.2 Linux, from the installer's Linux/Linux folder) run by hand on a Rivanna node outside Wine as 'RasUnsteady proj.p01.tmp.hdf x01' with its libs on LD_LIBRARY_PATH: C 0.598031 s, D 0.550035 s, F 0.571015 s, return code 0, 400 cells, 4 cores, Diffusion Wave equation set, 5 s time step, 13 output steps, 'Finished Unsteady Flow Simulation', HEC volume accounting error 7.1 m3 (0.59 %). After the 'Finished' line the solver prints 'HDF_ERROR ... The geometry is missing or incomplete' while closing; the results are in the tmp.hdf regardless. It is promoted to proj.p01.hdf by HEC's own tools, not by the solver, so the fixture is the tmp.hdf."
+      },
+      "cell_velocity_output": {
+        "open_item": "OI-7",
+        "status": "passed",
+        "seconds": null,
+        "detail": "The plan key 'HDF Additional Output Variable=Cell Velocity' works: the results hold 'Cell Velocity - Velocity X' and '- Velocity Y', shape (13, 480), beside Water Surface (13, 480), Face Velocity (13, 840) and the Summary Output maxima, under Results/Unsteady/Output/Output Blocks/Base Output/Unsteady Time Series/2D Flow Areas/Perimeter 1/. There is no Depth dataset: depth is Water Surface minus Geometry/2D Flow Areas/Perimeter 1/Cells Minimum Elevation. Maximum cell speed in case C 0.46 m/s."
+      },
+      "rain_on_grid": {
+        "open_item": "OI-6",
+        "status": "failed",
+        "seconds": 6.582,
+        "detail": "Case E: Ras.exe -c -Linux parsed the gridded precipitation (Enabled 1, Mode Gridded, Source 'GDAL Raster File(s)', Filename rain.nc, Nearest) but wrote no Values dataset and no dataset name; the solver aborted in 0.1 s with an HDF5 'unable to open group ... group not found' error and wrote no results. The route through RasProcess.exe CompletePreProcess (ras-commander materializes rain that way) and the NetCDF variable naming were not tried, so this is the instrument's failure, not yet HEC-RAS refusing NetCDF rain."
+      },
+      "initial_condition_results_file": {
+        "open_item": "OI-5",
+        "status": "failed",
+        "seconds": 9.332,
+        "detail": "Case F: with 'Prior WS Filename=ic.hdf' in the unsteady text (the hhemt-written one-step results file, water level 11 m in every cell) the solver ran and its Water Surface results are identical to case C's from the first output step: the file is accepted silently and not used. Tried only with the hand-written file; a genuine HEC plan HDF as the prior file and the 2D restart route ('Use Restart', .rst file) are untried."
+      }
+    },
+    "plan_hdf_fixture": {
+      "path": "hecras_7_0_2_event_C.p01.hdf",
+      "sha256": "77feae409d36735a9481a05575e8c93aa45b50ae9b0dc21d91941a39e599c5f2",
+      "status": "passed",
+      "detail": "Case C's proj.p01.tmp.hdf after the native solve: Geometry (400 real cells and 80 ghost cells, 840 faces), Event Conditions and Results (Water Surface, Cell Velocity X and Y, Face Velocity, boundary flows, summary maxima). 635 KB."
+    },
+    "water_balance_one_inflow_line": {
+      "open_item": "OI-8",
+      "status": "passed",
+      "detail": "Case C: the inflow line's whole hydrograph enters one cell. The solver's 'Inflow n1 - Flow per Cell' series (one column) equals the 'Inflow n1' flow series exactly, 1200.00 m3 over the hour (series 0, .25, .5, .75, 1, .75, .5, .25, 0 m3/s at 5 min), and the cell with the largest rise in water level is cell 205, whose centre (500055, 4100095) is the outlet's position: containment in one cell holds in grid_matched mode. Case D (peak 2.5 m3/s) delivered 3000.00 m3 the same way. Out through the downslope normal-depth boundary 1188.4 m3, so 11.6 m3 remain in the domain against HEC's own accounting error of 7.1 m3 (0.59 % of 1200); the wet-cell storage estimate from Cells Surface Area was not usable (NaN depths). Not run: an outlet within the edge margin of a cell edge, and variable mode, where containment is measured not guaranteed.",
+      "assumptions": [
+        "In variable mode the inflow line is half the nominal mesh cell and kept inside the DEM cell, but HEC-RAS's mesher places the faces, so containment of the whole hydrograph in one mesh cell is measured here and not guaranteed by construction.",
+        "HEC-RAS reads hydrograph ordinates in fixed 8-character fields, so a flow below about 1e-6 m3/s is written as 0 and 2.8e-5 m3/s (1 mm/h on a 10 m cell) keeps two significant digits; that quantization bounds the precision of this water-balance figure for small cells."
+      ]
+    }
+  },
+  "baseline_6_6_note": "The top-level steps, plan_hdf_fixture, water_balance_one_inflow_line and script_sha256 are the HEC-RAS 6.6 baseline, measured with an earlier revision of hecras_prepare.py.in (the hash here is that revision's); they are kept unchanged. The current script and the current results are under hecras_7_0_2."
+}

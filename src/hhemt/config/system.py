@@ -88,6 +88,49 @@ class SolverImageEntry(BaseModel):
         return self
 
 
+class HecrasMeshFile(BaseModel):
+    """One breakline or refinement-region GIS file of a variable mesh, with its own cell size."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    path: Path = Field(description="GIS file of the breaklines, or of the refinement-region polygons.")
+    cell_size_m: float = Field(gt=0, description="Nominal cell size in meters for the features of this file.")
+
+
+class HecrasMesh(BaseModel):
+    """The HEC-RAS mesh stanza (DR-3): a mode, and for the variable mode the inputs of HEC-RAS's own mesher."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["grid_matched", "variable"] = Field(
+        description="`grid_matched` puts one cell on each DEM cell; `variable` lets HEC-RAS's mesher place the cells."
+    )
+    nominal_cell_size_m: float | None = Field(
+        default=None,
+        gt=0,
+        description="Nominal cell size in meters of the variable mesh. Required when `mode` is `variable`.",
+    )
+    breaklines: list[HecrasMeshFile] = Field(
+        default_factory=list, description="Breakline files of the variable mesh, each with its own cell size."
+    )
+    refinement_regions: list[HecrasMeshFile] = Field(
+        default_factory=list, description="Refinement-region files of the variable mesh, each with its own cell size."
+    )
+
+    @model_validator(mode="after")
+    def _mode_fixes_the_inputs(self) -> "HecrasMesh":
+        """The variable mode needs a nominal size; the grid-matched mode takes none of the variable inputs."""
+        if self.mode == "variable" and self.nominal_cell_size_m is None:
+            raise ValueError("hecras_mesh.nominal_cell_size_m is required when mode is 'variable'")
+        variable_inputs = self.nominal_cell_size_m is not None or self.breaklines or self.refinement_regions
+        if self.mode == "grid_matched" and variable_inputs:
+            raise ValueError(
+                "hecras_mesh.nominal_cell_size_m, breaklines and refinement_regions apply only to mode 'variable'; "
+                "grid_matched puts one cell on each DEM cell"
+            )
+        return self
+
+
 class system_config(cfgBaseModel):
     """Pydantic model for TRITON-SWMM system configuration.
 
@@ -341,6 +384,18 @@ class system_config(cfgBaseModel):
         ),
         json_schema_extra=field_meta(),
     )
+    hecras_mesh: HecrasMesh | None = Field(
+        default=None,
+        description=(
+            "How the HEC-RAS 2D mesh is made. Unset for a system that lists no HEC-RAS adapter; preflight "
+            "refuses an analysis that lists a HEC-RAS adapter while this is unset, because the mesh decides the "
+            "results and has no default. `mode: grid_matched` puts one HEC-RAS cell on each DEM cell, the grid "
+            "TRITON solves on, so a comparison maps cell to cell. `mode: variable` takes the inputs HEC-RAS's own "
+            "mesher takes: `nominal_cell_size_m`, and optional `breaklines` and `refinement_regions`, each a list of "
+            "`{path, cell_size_m}` GIS files with their own cell size, and HEC-RAS places the cells."
+        ),
+        json_schema_extra=field_meta(),
+    )
     # ATTRIBUTES
     landuse_lookup_class_id_colname: str | None = Field(
         None,
@@ -510,6 +565,18 @@ class system_config(cfgBaseModel):
         for path in referenced:
             if not Path(path).expanduser().exists():
                 raise ValueError(f"File does not exist: {Path(path).expanduser()}")
+        return v
+
+    @field_validator("hecras_mesh", mode="after")
+    @classmethod
+    def _check_hecras_mesh_files_exist(cls, v, info):
+        """Refuse a breakline or refinement-region file that does not exist, under the base class's load mode."""
+        context = getattr(info, "context", None) or {}
+        if v is None or context.get("existence", "runnable") != "runnable":
+            return v
+        for entry in (*v.breaklines, *v.refinement_regions):
+            if not Path(entry.path).expanduser().exists():
+                raise ValueError(f"File does not exist: {Path(entry.path).expanduser()}")
         return v
 
     @field_validator("TRITONSWMM_extra_c_flags", mode="after")

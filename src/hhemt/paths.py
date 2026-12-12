@@ -155,6 +155,9 @@ class ScenarioPaths(MainDataClass):
     output_tritonloose_summary: Path | None = None
     output_tritonloose_performance_timeseries: Path | None = None
     output_tritonloose_performance_summary: Path | None = None
+    # The loose SWMM flooding source's paths. More than one adapter reads this source (``tritonloose`` and
+    # ``hecras2dloose``), so no adapter owns them: ``scenario.build_scenario_paths`` spells them, and only when an
+    # enabled adapter's descriptor declares the flooding runoff source (DR-15). None otherwise.
     swmm_loose_inp: Path | None = None
     swmm_loose_rpt_file: Path | None = None
     swmm_loose_out_file: Path | None = None

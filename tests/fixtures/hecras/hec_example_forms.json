@@ -1,0 +1,320 @@
+{
+ "source": "HEC-RAS 6.6 Example_Projects_6_6.zip, hec-downloads release 1.0.33",
+ "archive_sha256": "ea239b506155a2dfeda2af80b3c2af948eef42c40218bcd65de472cfed386887",
+ "url": "https://github.com/HydrologicEngineeringCenter/hec-downloads/releases/download/1.0.33/Example_Projects_6_6.zip",
+ "note": "Verbatim lines (latin-1, trailing text kept) of HEC's own example project files; each entry names its member path and 1-based line. The files carry 'Program Version=5.xx' because HEC upgrades the text format lazily.",
+ "excerpts": [
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.g11",
+   "line": 5,
+   "text": "Storage Area=BaldEagleCr     ,2041757.9831029,344478.0688224",
+   "form": "storage_area"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.g11",
+   "line": 6,
+   "text": "Storage Area Surface Line= 495 ",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.g11",
+   "line": 7,
+   "text": "2009315.70791633321138.385272103                ",
+   "form": "row16"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.g11",
+   "line": 505,
+   "text": "Storage Area Is2D=-1",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.g11",
+   "line": 506,
+   "text": "Storage Area Point Generation Data=,,500,500",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.g11",
+   "line": 507,
+   "text": "Storage Area 2D Points= 3359 ",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.g11",
+   "line": 508,
+   "text": "2083680.69988222370757.5825543722084180.69988222370757.582554372",
+   "form": "row16"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.g11",
+   "line": 2189,
+   "text": "Storage Area Mannings=0.04",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.g11",
+   "line": 3060,
+   "text": "BC Line Name=DSNormalDepth",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.g11",
+   "line": 3061,
+   "text": "BC Line Storage Area=BaldEagleCr     ",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.g11",
+   "line": 3062,
+   "text": "BC Line Start Position= 2082015.99445498 , 363997.292370394 ",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.g11",
+   "line": 3063,
+   "text": "BC Line Middle Position= 2082847.36324737 , 364334.143387414 ",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.g11",
+   "line": 3064,
+   "text": "BC Line End Position= 2083638.40926417 , 364749.692640526 ",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.g11",
+   "line": 3065,
+   "text": "BC Line Arc= 3 ",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.g11",
+   "line": 3066,
+   "text": "2082015.99445498363997.2923703942083215.28733245364483.217544854",
+   "form": "row16"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.g11",
+   "line": 2860,
+   "text": "BreakLine Name=Upper",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.g11",
+   "line": 2861,
+   "text": "BreakLine CellSize Min=",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.g11",
+   "line": 2862,
+   "text": "BreakLine CellSize Max=",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.g11",
+   "line": 2863,
+   "text": "BreakLine Polyline= 99 ",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.u13",
+   "line": 8,
+   "text": "Boundary Location=                ,                ,        ,        ,                ,BaldEagleCr     ,                ,Upstream Inflow ",
+   "form": "boundary_location"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.u13",
+   "line": 4,
+   "text": "Boundary Location=                ,                ,        ,        ,                ,BaldEagleCr     ,                ,DSNormalDepth   ",
+   "form": "boundary_location"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.u13",
+   "line": 5,
+   "text": "Friction Slope=0.0003",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.u09",
+   "line": 22,
+   "text": "Flow Hydrograph= 204 ",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.u09",
+   "line": 23,
+   "text": "    5000 5229.73 5580.71 5959.22  6366.9 6805.35 7275.93 7779.77 8317.91 8891.23",
+   "form": "row8"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.u09",
+   "line": 44,
+   "text": "Flow Hydrograph Slope= 0.002 ",
+   "form": "header"
+  },
+  {
+   "file": "2D Sediment Transport/Chippewa_2D/Chippewa_2D.u04",
+   "line": 52,
+   "text": "Stage Hydrograph= 93 ",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.p13",
+   "line": 1,
+   "text": "Plan Title=PMF with Multi 2D Areas",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.p13",
+   "line": 3,
+   "text": "Short Identifier=PMF Multi 2D                                                    ",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.p13",
+   "line": 4,
+   "text": "Simulation Date=01JAN1999,1200,04JAN1999,1200",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.p13",
+   "line": 5,
+   "text": "Geom File=g06",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.p13",
+   "line": 6,
+   "text": "Flow File=u07",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.p13",
+   "line": 29,
+   "text": "Computation Interval=30SEC",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.p13",
+   "line": 30,
+   "text": "Output Interval=30MIN",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.p13",
+   "line": 31,
+   "text": "Instantaneous Interval=1HOUR",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.p13",
+   "line": 32,
+   "text": "Mapping Interval=30MIN",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.p13",
+   "line": 41,
+   "text": "Run HTab= 1 ",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.p13",
+   "line": 42,
+   "text": "Run UNet= 1 ",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.p13",
+   "line": 44,
+   "text": "Run PostProcess= 1 ",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.p13",
+   "line": 46,
+   "text": "Run RASMapper= 0 ",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.p13",
+   "line": 91,
+   "text": "UNET D2 Name=193",
+   "form": "header"
+  },
+  {
+   "file": "1D Unsteady Flow Hydraulics/Dam Breaching/BaldEagleDamBrk.prj",
+   "line": 1,
+   "text": "Proj Title=Bald Eagle Creek Example Dam Break Study",
+   "form": "header"
+  },
+  {
+   "file": "1D Unsteady Flow Hydraulics/Dam Breaching/BaldEagleDamBrk.prj",
+   "line": 2,
+   "text": "Current Plan=p06",
+   "form": "header"
+  },
+  {
+   "file": "1D Unsteady Flow Hydraulics/Dam Breaching/BaldEagleDamBrk.prj",
+   "line": 9,
+   "text": "Unsteady File=u02",
+   "form": "header"
+  },
+  {
+   "file": "1D Unsteady Flow Hydraulics/Dam Breaching/BaldEagleDamBrk.prj",
+   "line": 13,
+   "text": "Plan File=p07",
+   "form": "header"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.rasmap",
+   "line": 1,
+   "text": "<RASMapper>",
+   "form": "rasmap"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.rasmap",
+   "line": 2,
+   "text": "  <Version>2.0.0</Version>",
+   "form": "rasmap"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.rasmap",
+   "line": 3,
+   "text": "  <RASProjectionFilename Filename=\".\\Terrain\\Projection.prj\" />",
+   "form": "rasmap"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.rasmap",
+   "line": 505,
+   "text": "  <Results Checked=\"True\" Expanded=\"True\" />",
+   "form": "rasmap"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.rasmap",
+   "line": 532,
+   "text": "  <Terrains Checked=\"True\" Expanded=\"True\">",
+   "form": "rasmap"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.rasmap",
+   "line": 540,
+   "text": "  </Terrains>",
+   "form": "rasmap"
+  },
+  {
+   "file": "2D Unsteady Flow Hydraulics/BaldEagleCrkMulti2D/BaldEagleDamBrk.rasmap",
+   "line": 585,
+   "text": "</RASMapper>",
+   "form": "rasmap"
+  },
+  {
+   "file": "2D Sediment Transport/Weise_2D/Weise.rasmap",
+   "line": 237,
+   "text": "  <Units>SI Units</Units>",
+   "form": "rasmap"
+  }
+ ]
+}

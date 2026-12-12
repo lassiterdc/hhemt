@@ -1,0 +1,106 @@
+# =============================================================================
+# hhemt HEC-RAS 2D preparation image (DR-9).
+#
+# PURPOSE: the image the HEC-RAS preparation stage runs in: Wine, a Windows Python,
+# ras-commander and a HEC-RAS installation. The stage runs hecras_prepare.py (DR-2)
+# under it for the per-system shared build (terrain, mesh, geometry preprocessing)
+# and for each event's plan preprocessing. The native HEC-RAS solve stage runs in a
+# separate image that this recipe does not describe.
+#
+# LICENSE (ADR-21, SR-3): hhemt never downloads the HEC installer, builds or publishes
+# this image. The user supplies the HEC-RAS installer on their own filesystem, builds
+# the image themselves, and files it with `hhemt import-image`. The license declaration
+# of the HEC-RAS adapters records exactly the programs installed below, in this order:
+#   1. WineHQ's Wine (winehq-stable 11.0.0.0~jammy-1, from dl.winehq.org; it replaces
+#      Ubuntu's own wine package) and Xvfb;
+#   2. Python for Windows 3.11.9, installed per user, and pip through get-pip.py;
+#   3. ras-commander[full] 0.126.0 (its optional geopandas, rasterio and scipy dependencies are
+#      imported by RasProcess), psutil 7.2.2 and pythonnet 3.2.1;
+#   4. winetricks 20240105, and through it Microsoft .NET Framework 4.8, the Visual C++ 2019
+#      runtime, GDI+ (gdiplus) and the core fonts (corefonts);
+#   5. HEC-RAS (6.6 measured as the baseline, 7.0.2 as the candidate), from the user-supplied installer.
+# This is the measured order: wineboot, Python, pip with ras-commander and psutil, winetricks, HEC-RAS.
+#
+# MEASURED (Rivanna, 2026-12), the reasons for this shape:
+#   * Wine from Ubuntu 24.04 segfaults inside the Rivanna container, whose host kernel is
+#     EL8 (4.18); Ubuntu 22.04 with WineHQ's Wine 11.0 runs there (the developer ruled the
+#     base 22.04, gate G16).
+#   * A full `apptainer build` of every step in this file is NOT possible rootless on
+#     Rivanna: dpkg under fakeroot fails on Wine's server directory, and a two-stage build
+#     also failed. The image is therefore made by the PREFIX-TARBALL ROUTE: %post installs
+#     the apt packages only (the base image, built successfully), and the Wine prefix is made
+#     by the hand steps in %help, run once inside that base image and packed as prefix.tgz.
+#     The two halves were verified as separate hand steps, never as one build.
+#   * The prefix must live on NODE-LOCAL disk at run time (not on /scratch) and be owned by
+#     the running user: untar prefix.tgz into a per-job directory, bind it at /wp, and run
+#     with WINEPREFIX=/wp. `apptainer exec` bypasses %runscript, so the stage vector is built
+#     by the adapter: xvfb-run -a wine <python.exe> hecras_prepare.py <parameters.json>,
+#     with WINEDLLOVERRIDES unset (mscoree and mshtml must NOT be overridden when a .NET
+#     program such as RasProcess.exe runs).
+#   * HEC-RAS's installer takes InstallShield switches: `/s /v"/qn"`. `/S` hangs.
+# =============================================================================
+
+Bootstrap: docker
+# ubuntu:22.04 pinned by its multi-arch index digest; digest-only form (apptainer rejects tag@digest).
+From: ubuntu@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+
+%post
+    set -eu
+    export DEBIAN_FRONTEND=noninteractive
+    # Rootless build: apt's sandbox user is not mapped.
+    printf 'APT::Sandbox::User "root";\n' > /etc/apt/apt.conf.d/00rootless-nosandbox
+    dpkg --add-architecture i386
+    apt-get update
+    apt-get install -y --no-install-recommends \
+        ca-certificates wget gnupg2 xvfb xauth cabextract unzip software-properties-common
+    mkdir -pm755 /etc/apt/keyrings
+    wget -q -O /etc/apt/keyrings/winehq-archive.key https://dl.winehq.org/wine-builds/winehq.key
+    wget -q -NP /etc/apt/sources.list.d/ https://dl.winehq.org/wine-builds/ubuntu/dists/jammy/winehq-jammy.sources
+    apt-get update
+    apt-get install -y --install-recommends winehq-stable=11.0.0.0~jammy-1
+    wine --version
+
+%help
+    The prefix-tarball route (see the header): run these steps once inside this image, with the HEC-RAS
+    installer (HEC-RAS_66_Setup.exe) and python-3.11.9-amd64.exe beside them, then pack the prefix.
+
+      export WINEPREFIX=/wp WINEDEBUG=-all WINEARCH=win64 DISPLAY=
+      # 1. the prefix (mscoree and mshtml are overridden for wineboot only)
+      WINEDLLOVERRIDES=mscoree,mshtml= xvfb-run -a wineboot -u
+      # 2. Python for Windows 3.11.9, per user, no launcher
+      echo "5ee42c4eee1e6b4464bb23722f90b45303f79442df63083f05322f1785f5fdde  python-3.11.9-amd64.exe" | sha256sum -c -
+      WINEDLLOVERRIDES=mscoree,mshtml= xvfb-run -a wine python-3.11.9-amd64.exe /quiet InstallAllUsers=0 Include_launcher=0
+      PY=$(find /wp/drive_c -iname python.exe -path "*Python311*" | grep -v venv | head -n 1)
+      # 3. pip (commit-pinned), then ras-commander and psutil
+      wget -q https://raw.githubusercontent.com/pypa/get-pip/9edf34e63c97ae4e17aa160eee12e31269daa4b4/public/get-pip.py
+      echo "5e94c07a6edd97b0253953e677990add4f01a9ae5a56ee3ff00fbfa17156985f  get-pip.py" | sha256sum -c -
+      WINEDLLOVERRIDES=mscoree,mshtml= xvfb-run -a wine "$PY" get-pip.py
+      WINEDLLOVERRIDES=mscoree,mshtml= xvfb-run -a wine "$PY" -m pip install "ras-commander[full]==0.126.0" psutil==7.2.2 pythonnet==3.2.1
+      # 4. .NET Framework 4.8 and the Visual C++ 2019 runtime, with no override
+      wget -q https://raw.githubusercontent.com/Winetricks/winetricks/20240105/src/winetricks
+      echo "8f28985b06e9e04b5268e2aef3429b2a0f6abd4fd12c4a30472dfe66355128fa  winetricks" | sha256sum -c -
+      chmod +x winetricks && xvfb-run -a ./winetricks -q dotnet48 vcrun2019 gdiplus corefonts
+      # 5. HEC-RAS 6.6 from the user's installer (InstallShield switches; /S hangs)
+      xvfb-run -a wine HEC-RAS_66_Setup.exe /s /v"/qn /l*v C:\\hecras_install.log"
+      # 6. pack the prefix
+      cd /wp && tar czf prefix.tgz .
+
+    Measured additions the run also needs (see tests/fixtures/hecras/measure_driver.py):
+      * the installer's COM registration of RasMapper did not survive in the prefix (Ras.exe then shows
+        "ActiveX component can't create object"); register it with .NET's RegAsm /codebase on
+        RasMapperLib.dll, with both Framework and Framework64;
+      * link the HEC-RAS GDAL folder beside the Python: ln -s "<HEC-RAS 6.6>/GDAL" "$(dirname $PY)/GDAL";
+      * HEC-RAS's terms and conditions must be accepted for the prefix's Windows user (the developer's
+        decision, recorded with the measurement), by writing the release sentinel through ras-commander's RasTcu;
+      * every HEC-RAS text file must have CRLF line endings (hhemt.adapters._hecras_project.write_text_file).
+    Measured limits under Wine: pythonnet does not initialize (Python.Runtime.dll, Access denied), so
+    ras-commander's mesher and terrain-association calls fail; its psutil-based process monitoring also fails
+    (WinError 6), so the script runs Ras.exe -c itself.
+
+%environment
+    export WINEARCH=win64
+    export WINEDEBUG=-all
+
+%labels
+    org.hhemt.image_role hecras-prepare
+    org.hhemt.licensed_programs wine,xvfb,python-windows,pip,ras-commander,geopandas,rasterio,scipy,psutil,pythonnet,winetricks,dotnet48,vcrun2019,gdiplus,corefonts,hec-ras

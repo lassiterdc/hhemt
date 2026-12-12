@@ -204,8 +204,9 @@ class TritonSWMMAdapter:
             # The TRITON surface solver does not honour a nodata cell (dem_utils.h:153, triton-custom 5557064).
             realizes_masked_cells=False,
             footprint_treatments=_triton_family.FOOTPRINT_TREATMENTS,
-            # TRITON-SWMM reads an initial water depth through its h_infile cfg key (DR-5).
-            reads_initial_water_surface=True,
+            # TRITON-SWMM reads an initial water depth through its h_infile cfg key and its discharge rasters (DR-10).
+            initial_water_sources=frozenset({"seed_from_open_water", "supplied_raster"}),
+            reads_initial_discharge=True,
             runoff_sources={"swmm_hydrographs": "hydrology", "rain_on_grid": "rain_on_grid"},
             applies_rainfall_losses=False,
             launch_capabilities=base.LaunchCapabilities(

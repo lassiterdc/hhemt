@@ -243,8 +243,9 @@ class TritonAdapter:
             realizes_masked_cells=False,
             footprint_treatments=_triton_family.FOOTPRINT_TREATMENTS,
             prebuilt_contents=_triton_family.PREBUILT_CONTENTS,
-            # TRITON reads an initial water depth through its h_infile cfg key (DR-5).
-            reads_initial_water_surface=True,
+            # TRITON reads an initial water depth through its h_infile cfg key and its discharge rasters (DR-10).
+            initial_water_sources=frozenset({"seed_from_open_water", "supplied_raster"}),
+            reads_initial_discharge=True,
             # Under ``swmm_hydrographs`` TRITON reads the hydrology hydrographs; under ``rain_on_grid``, its rain zones.
             runoff_sources={"swmm_hydrographs": "hydrology", "rain_on_grid": "rain_on_grid"},
             # TRITON applies no infiltration or interception: its rain-on-grid input is gross rainfall (DR-7).

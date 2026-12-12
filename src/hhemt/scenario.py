@@ -18,7 +18,7 @@ import hhemt.utils as utils
 from hhemt import runoff
 from hhemt.adapters import ScenarioInput, registry
 from hhemt.adapters._triton_family import rain_on_grid_cfg_settings, triton_dem_path
-from hhemt.config.analysis import enabled_keys, model_enabled, ordered_adapter_keys
+from hhemt.config.analysis import effective_open_boundaries, enabled_keys, model_enabled, ordered_adapter_keys
 from hhemt.exceptions import CompilationError, ConfigurationError, ProcessingError
 from hhemt.log import (
     LogField,
@@ -1355,14 +1355,16 @@ def build_scenario_paths(
     # ScenarioPaths' fields, and each value's type is fixed by the adapter that declared it.
     fields: dict[str, Any] = {}
     directories: list[Path] = []
+    flooding_source = False
     for key in registry.keys():
+        enabled = registry.model_switched_on(key, system) if enabled_keys is None else key in enabled_keys
         declared = registry.scenario_paths(
             key,
             sim_folder=sim_folder,
             processed_output_folder=processed_output_folder,
             out_type=out_type,
             system=system,
-            enabled=None if enabled_keys is None else key in enabled_keys,
+            enabled=enabled,
         )
         clashes = set(declared.fields) & set(fields)
         if clashes:
@@ -1372,6 +1374,29 @@ def build_scenario_paths(
             )
         fields.update(declared.fields)
         directories.extend(declared.directories)
+        flooding_source = flooding_source or (
+            enabled and "flooding" in registry.descriptor(key).runoff_sources.values()
+        )
+
+    # The loose SWMM flooding source is read by every adapter that declares it (`tritonloose`, `hecras2dloose`), so
+    # its five paths have no single adapter owner: the core spells them, from a capability and not a key (DR-15).
+    if flooding_source:
+        loose_swmm, loose_hyg = sim_folder / "swmm_loose", sim_folder / "strmflow_loose"
+        flooding = {
+            "swmm_loose_inp": loose_swmm / "loose.inp",
+            "swmm_loose_rpt_file": loose_swmm / "loose.rpt",
+            "swmm_loose_out_file": loose_swmm / "loose.out",
+            "hyg_loose_timeseries": loose_hyg / "tseries.hyg",
+            "hyg_loose_locs": loose_hyg / "loc.txt",
+        }
+        clashes = set(flooding) & set(fields)
+        if clashes:
+            raise ValueError(
+                f"an adapter declares scenario path field(s) {sorted(clashes)} that the core spells for the flooding "
+                "runoff source; one ScenarioPaths field has one owner"
+            )
+        fields.update(flooding)
+        directories.append(loose_swmm)
 
     known = {field.name for field in dataclasses.fields(ScenarioPaths)}
     unknown = set(fields) - known
@@ -1734,7 +1759,7 @@ class TRITONSWMM_scenario:
         constant_mannings = self._system.cfg_system.constant_mannings
         hydraulic_timestep_s = self._analysis.cfg_analysis.hydraulic_timestep_s
         TRITON_reporting_timestep_s = self._analysis.cfg_analysis.TRITON_reporting_timestep_s
-        open_boundaries = self._analysis.cfg_analysis.open_boundaries
+        open_boundaries = effective_open_boundaries(self._analysis.cfg_analysis, key)
 
         if use_constant_mannings:
             const_man_toggle = ""
@@ -1987,7 +2012,7 @@ class TRITONSWMM_scenario:
         constant_mannings = self._system.cfg_system.constant_mannings
         hydraulic_timestep_s = self._analysis.cfg_analysis.hydraulic_timestep_s
         TRITON_reporting_timestep_s = self._analysis.cfg_analysis.TRITON_reporting_timestep_s
-        open_boundaries = self._analysis.cfg_analysis.open_boundaries
+        open_boundaries = effective_open_boundaries(self._analysis.cfg_analysis, key)
 
         if use_constant_mannings:
             const_man_toggle = ""

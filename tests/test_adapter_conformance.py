@@ -468,3 +468,88 @@ def test_standalone_resource_reader_keeps_cpu_only_expectations(tmp_path, monkey
     assert (row["run_mode"], row["n_mpi_procs"], row["n_gpus"], row["n_nodes"]) == ("openmp", 1, 0, 1)
     assert row["actual_omp_threads"] == 4
     assert row["actual_cpu"] is None and row["actual_gpu"] is None
+
+
+# ---------------------------------------------------------------------------------------
+# hecras2d, with its solve stage replaced by the committed 7.0.2 plan HDF (DR-16)
+# ---------------------------------------------------------------------------------------
+
+HECRAS_PLAN_HDF = Path(__file__).parent / "fixtures" / "hecras" / "hecras_7_0_2_event_C.p01.hdf"
+
+
+def _hecras_scenario(tmp_path: Path, dem_offset: np.ndarray | None = None):
+    """A scenario whose run directory holds the fixture as the solved plan, and a prepared DEM on its 20 x 20 grid.
+
+    The DEM is the plan's own ground height plus ``dem_offset`` (zero by default), laid out as the solver's cells are:
+    row-major from the north-west cell.
+    """
+    import shutil
+    from types import SimpleNamespace
+
+    from hhemt.adapters import _hecras_results
+
+    sim = tmp_path / "sim"
+    folder = sim / "out_hecras2d"
+    folder.mkdir(parents=True)
+    shutil.copy(HECRAS_PLAN_HDF, folder / "proj.p01.tmp.hdf")
+    ground = _hecras_results.read_plan_hdf(HECRAS_PLAN_HDF)["ground_elevation"].values.astype("float64")
+    dem = ground + (0.0 if dem_offset is None else dem_offset)
+    asc = tmp_path / "dem.asc"
+    rows = "\n".join(" ".join(f"{v:.6f}" for v in row) for row in dem.reshape(20, 20))
+    asc.write_text(
+        f"ncols 20\nnrows 20\nxllcorner 500000\nyllcorner 4100000\ncellsize 10\nNODATA_value -9999\n{rows}\n"
+    )
+    return SimpleNamespace(
+        _system=SimpleNamespace(sys_paths=SimpleNamespace(dem_processed=asc)),
+        _analysis=SimpleNamespace(cfg_analysis=SimpleNamespace(flood_velocity_min_depth_m=0.001, n_omp_threads=4)),
+        scen_paths=SimpleNamespace(sim_folder=sim),
+    )
+
+
+def test_hecras2d_answers_the_checkpoint_reads_as_a_solver_with_no_hotstart(tmp_path):
+    """HEC-RAS 7.0.2 has no hotstart: every resume question is answered 'none', and the descriptor says so."""
+    adapter = registry.get("hecras2d")
+    declared = adapter.declare()
+    run = _hecras_scenario(tmp_path)
+    assert declared.writes_checkpoints is False and declared.hotstart_cfg_dir is None
+    assert adapter.hotstart_cfg_dir(run) is None
+    assert adapter.complete_hotstart_cfgs(run) == []
+    assert adapter.retrieve_hotstart_cfg(run) is None
+    assert adapter.prune_hotstart_cfgs_above_step(run, target_step=0) == 0
+
+
+def test_hecras2d_resource_reader_reports_the_requested_threads_and_only_what_the_plan_shows(tmp_path):
+    scenario = _hecras_scenario(tmp_path)
+    analysis = scenario._analysis
+    reader = registry.descriptor("hecras2d").resource_reader
+    assert reader is not None
+    row = reader(analysis, scenario, 0, "hecras2d")
+    assert (row["run_mode"], row["n_omp_threads"], row["n_gpus"], row["n_mpi_procs"]) == ("openmp", 4, 0, 1)
+    assert "7.0.2" in row["actual_build_type"]
+    # nothing in a plan HDF records the threads the solver used, so none is claimed
+    assert row["actual_omp_threads"] is None and row["actual_gpus"] is None
+
+
+def test_hecras2d_consolidates_the_plan_into_a_native_mesh_store_with_its_terrain_residual(tmp_path):
+    """The act reads the plan, samples the prepared DEM at the cell centres, and records where the grounds differ."""
+    from hhemt import regrid
+
+    offset = np.zeros(400)
+    offset[137] = 0.25
+    scenario = _hecras_scenario(tmp_path, dem_offset=offset)
+    registry.get("hecras2d").consolidate(scenario)
+    ds = xr.open_zarr(scenario.scen_paths.sim_folder / "processed" / "hecras2d_mesh_summary.zarr").load()
+    regrid.check_mesh_store(ds, "hecras2d/mesh/summary")
+    assert ds.sizes["mesh_face"] == 400 and ds.sizes["mesh_node"] == 441
+    assert float(ds["max_abs_water_surface_residual"]) == pytest.approx(0.25, abs=1e-5)
+    assert float(np.abs(ds["terrain_elevation"] - ds["ground_elevation"]).argmax("mesh_face")) == 137
+    assert "prepared DEM" in ds["terrain_elevation"].attrs["terrain_source"]
+
+
+def test_hecras2d_consolidate_refuses_a_run_with_no_solved_plan(tmp_path):
+    from hhemt.exceptions import ProcessingError
+
+    scenario = _hecras_scenario(tmp_path)
+    (scenario.scen_paths.sim_folder / "out_hecras2d" / "proj.p01.tmp.hdf").unlink()
+    with pytest.raises(ProcessingError, match="no results"):
+        registry.get("hecras2d").consolidate(scenario)

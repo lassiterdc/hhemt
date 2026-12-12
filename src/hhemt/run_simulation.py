@@ -104,9 +104,12 @@ def _warn_if_swmm_producer_drifted(
 # each adapter declares `in_sif_executable` on the descriptor it returns. The table stays
 # module-level and keyed because `tests/test_default_exe_names_match_recipe_installs.py`
 # cross-checks it against what every shipped image recipe installs, which keeps the fallback
-# name and the recipe from drifting.
+# name and the recipe from drifting. An adapter whose solver is not in the cluster SIF (the HEC-RAS stages run in
+# images named by digest) declares no name and has no entry.
 _DEFAULT_EXE_NAME: dict[str, str] = {
-    key: registry.descriptor(key).in_sif_executable for key in registry.ADAPTER_MODULES
+    key: registry.descriptor(key).in_sif_executable
+    for key in registry.ADAPTER_MODULES
+    if registry.descriptor(key).in_sif_executable
 }
 
 
@@ -192,6 +195,56 @@ def image_stage_executable(run, stage: base.LaunchStage, model_type: str) -> str
     gpu = f"{cspec.gpu_flag} " if (run._analysis.cfg_analysis.run_mode == "gpu" and cspec.gpu_flag) else ""
     extra = (" ".join(cspec.extra_exec_args) + " ") if cspec.extra_exec_args else ""
     return f"apptainer exec {gpu}{extra}{sif} {stage.executable}"
+
+
+def run_image_stage(
+    system,
+    model_type: str,
+    stage_name: str,
+    *,
+    image: str,
+    executable: str,
+    arguments: tuple[str, ...] = (),
+    logfile: Path,
+    workdir: Path,
+    timeout_s: float | None = None,
+) -> int:
+    """Run one image-bearing stage OUTSIDE a run with the core's own wrapping, and return its exit code (DR-5).
+
+    The provision act of an adapter whose build runs in an image (the HEC-RAS shared build) has no run to launch a
+    stage through, so this is the one place that wraps such a stage: ``apptainer exec`` over the image the digest
+    names under ``container.sif_root``, the cluster's apptainer module and binds, and the system and working
+    directories. The stage's output goes to ``logfile``.
+    """
+    from hhemt.sif.identity import resolve_solver_image
+
+    cspec = resolve_container_spec(getattr(system, "cfg_hpc_system", None))
+    if cspec is None:
+        raise ConfigurationError(
+            field="container",
+            message=(
+                f"adapter {model_type!r}, stage {stage_name!r} runs in image {image} but "
+                "hpc_system_config.container is unset"
+            ),
+        )
+    sif = resolve_solver_image(cspec.sif_root, model_type, stage_name, image)
+    binds = [
+        *cspec.binds,
+        *system_directory_bind(system.cfg_system.system_directory, cspec.binds),
+        f"{workdir}:{workdir}",
+    ]
+    extra = (" ".join(cspec.extra_exec_args) + " ") if cspec.extra_exec_args else ""
+    module = f"module load {cspec.apptainer_module}; " if cspec.apptainer_module else ""
+    command = (
+        f'{module}export APPTAINER_BIND="{",".join(binds)}${{APPTAINER_BIND:+,$APPTAINER_BIND}}"; '
+        f"apptainer exec {extra}{sif} {executable} {' '.join(arguments)}"
+    )
+    Path(logfile).parent.mkdir(parents=True, exist_ok=True)
+    with open(logfile, "w") as handle:
+        done = subprocess.run(
+            ["bash", "-lc", command], stdout=handle, stderr=subprocess.STDOUT, timeout=timeout_s, check=False
+        )
+    return done.returncode
 
 
 def record_hotstart_resume(run, model_type: str, cfg: Path, sim_start_reporting_tstep: int, *, verbose: bool) -> None:

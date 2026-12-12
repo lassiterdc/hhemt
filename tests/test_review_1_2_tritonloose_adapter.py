@@ -16,6 +16,7 @@ from hhemt.adapters.triton import TritonAdapter
 from hhemt.adapters.tritonloose import TritonLooseAdapter
 from hhemt.paths import ScenarioPaths
 from hhemt.report_renderers.cross_experiment_disk_utilization import _MODEL_TIERS, model_from_groups
+from hhemt.scenario import build_scenario_paths
 from hhemt.system import build_needed
 
 BUILD_ATTR = "compilation_triton_only_successful"
@@ -48,7 +49,7 @@ def test_the_loose_descriptor_is_a_distinct_object_sharing_only_the_build() -> N
 
 def test_the_three_existing_keys_keep_their_registration_order() -> None:
     assert list(registry.ADAPTER_MODULES)[:3] == ["triton", "tritonswmm", "swmm"]
-    assert list(registry.ADAPTER_MODULES)[-1] == "tritonloose"
+    assert list(registry.ADAPTER_MODULES)[3] == "tritonloose"
 
 
 def test_no_scenario_path_field_has_two_owners(tmp_path: Path) -> None:
@@ -73,8 +74,14 @@ def test_loose_paths_are_under_the_scenario_folder_and_distinct(tmp_path: Path) 
     assert (
         on.fields["tritonloose_cfg"] != registry.scenario_paths("triton", enabled=True, **kwargs).fields["triton_cfg"]
     )
+    # The three SWMM files are the flooding source's, which the core spells for a listed flooding adapter (DR-15).
+    system = SimpleNamespace(enabled_adapter_keys=("tritonloose",), swmm_executable=tmp_path / "swmm")
+    core, _directories = build_scenario_paths(
+        sim_folder=tmp_path / "s", out_type="zarr", system=system, enabled_keys=("tritonloose",)
+    )
     for name in ("swmm_loose_inp", "swmm_loose_rpt_file", "swmm_loose_out_file"):
-        assert on.fields[name].parent == tmp_path / "s" / "swmm_loose"
+        assert name not in on.fields
+        assert getattr(core, name).parent == tmp_path / "s" / "swmm_loose"
     assert (
         on.fields["sim_tritonloose_executable"].parent
         != registry.scenario_paths("triton", enabled=True, **kwargs).fields["sim_triton_executable"].parent

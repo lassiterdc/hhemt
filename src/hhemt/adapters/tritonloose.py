@@ -52,8 +52,9 @@ class TritonLooseAdapter(TritonAdapter):
             footprint_treatments=_triton_family.FOOTPRINT_TREATMENTS,
             # It takes no prebuilt model directory: stage_prebuilt_surface rewrites the literal triton_cfg.
             prebuilt_contents=frozenset(),
-            # The loose adapter reads the initial water depth through the same h_infile cfg key (DR-5).
-            reads_initial_water_surface=True,
+            # The loose adapter reads the initial water through the same h_infile cfg key and rasters (DR-10).
+            initial_water_sources=frozenset({"seed_from_open_water", "supplied_raster"}),
+            reads_initial_discharge=True,
             runoff_sources={"swmm_hydrographs": "flooding"},
             applies_rainfall_losses=False,
             launch_capabilities=base.LaunchCapabilities(
@@ -109,7 +110,11 @@ class TritonLooseAdapter(TritonAdapter):
 def scenario_paths(
     *, sim_folder, processed_output_folder, out_type: str, system, enabled: bool
 ) -> registry.AdapterScenarioPaths:
-    """DR-5's per-scenario paths for ``tritonloose``, gated like ``triton``'s: every field is ``None`` when off."""
+    """DR-5's per-scenario paths for ``tritonloose``, gated like ``triton``'s: every field is ``None`` when off.
+
+    The flooding source's five paths (``swmm_loose_*``, ``hyg_loose_*``) are the core's (``build_scenario_paths``): a
+    source more than one adapter reads has no single adapter owner (DR-15).
+    """
     names = (
         "out_tritonloose",
         "tritonloose_cfg",
@@ -118,11 +123,6 @@ def scenario_paths(
         "output_tritonloose_summary",
         "output_tritonloose_performance_timeseries",
         "output_tritonloose_performance_summary",
-        "swmm_loose_inp",
-        "swmm_loose_rpt_file",
-        "swmm_loose_out_file",
-        "hyg_loose_timeseries",
-        "hyg_loose_locs",
     )
     if not enabled:
         return registry.AdapterScenarioPaths(fields=dict.fromkeys(names))
@@ -137,11 +137,6 @@ def scenario_paths(
             "output_tritonloose_performance_timeseries": processed_output_folder
             / f"TRITON_loose_perf_tseries.{out_type}",
             "output_tritonloose_performance_summary": processed_output_folder / f"TRITON_loose_perf_summary.{out_type}",
-            "swmm_loose_inp": sim_folder / "swmm_loose" / "loose.inp",
-            "swmm_loose_rpt_file": sim_folder / "swmm_loose" / "loose.rpt",
-            "swmm_loose_out_file": sim_folder / "swmm_loose" / "loose.out",
-            "hyg_loose_timeseries": sim_folder / "strmflow_loose" / "tseries.hyg",
-            "hyg_loose_locs": sim_folder / "strmflow_loose" / "loc.txt",
         },
         directories=(out_tritonloose,),
     )
