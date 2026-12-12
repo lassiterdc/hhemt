@@ -2911,6 +2911,8 @@ def _validate_coupling_diagnostics(cfg_system: system_config, cfg_analysis: anal
         ),
         "swmm_coupling_interval": getattr(cfg_analysis, "swmm_coupling_interval", 1) != 1,
         "swmm_coupling_lag": getattr(cfg_analysis, "swmm_coupling_lag", 0) != 0,
+        "swmm_substep": bool(getattr(cfg_analysis, "swmm_substep", False)),
+        "swmm_book_surface_flood": bool(getattr(cfg_analysis, "swmm_book_surface_flood", False)),
     }
     if not adapter_listed(cfg_analysis, "tritonswmm"):
         for name, is_set in settings.items():

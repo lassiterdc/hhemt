@@ -10,9 +10,12 @@ and (c) eight per-node statistics, without ever holding the whole file in memory
 
 File layout, as the solver writes it (little-endian, no padding)::
 
-    header : int32 magic ; int32 num_nodes ; int32 value_width        (12 bytes)
+    header : int32 magic ; int32 num_nodes ; int32 value_width        (12 bytes; magic V2)
+             int32 magic ; int32 num_nodes ; int32 value_width ; int32 coupling_flags   (16 bytes; magic V3)
     record : value_t dt  ; value_t exchange_q[0 .. num_nodes - 1]     (one per solver step)
 
+``coupling_flags`` (V3 only; bit 0 = sub-stepping on) does not change the record layout, so the
+records of a V3 file follow its 16-byte header exactly as those of a V2 file follow its 12-byte one.
 ``value_t`` is ``float32`` or ``float64`` according to ``value_width`` (4 or 8). ``dt`` is the step
 length in seconds. ``exchange_q`` is in cubic feet per second, positive when water moves from the
 street surface into the sewer, because SWMM's internal flow unit is cfs and a positive lateral
@@ -48,6 +51,7 @@ from .exceptions import ProcessingError
 __all__ = [
     "EXCHANGE_LOG_MAGIC_V1",
     "EXCHANGE_LOG_MAGIC_V2",
+    "EXCHANGE_LOG_MAGIC_V3",
     "FT3_TO_M3_FACTOR",
     "STATISTIC_NAMES",
     "ExchangeBlock",
@@ -66,9 +70,12 @@ FT3_TO_M3_FACTOR = 0.028316847
 # "SWM2": written by solver builds whose log header carries the value width. "SWMM": the older
 # header, which has no width field and cannot be decoded safely (see ``read_exchange_sidefile``).
 EXCHANGE_LOG_MAGIC_V2 = 0x53574D32
+# "SWM3": V2 plus an int32 ``coupling_flags`` word (bit 0 = sub-stepping on); the records are unchanged.
+EXCHANGE_LOG_MAGIC_V3 = 0x53574D33
 EXCHANGE_LOG_MAGIC_V1 = 0x53574D4D
 
 _HEADER_BYTES = 12
+_HEADER_BYTES_V3 = 16
 _SUPPORTED_VALUE_WIDTHS = (4, 8)
 
 # Upper bound on the bytes one block copies into float64. A block is the unit of memory use, so
@@ -136,6 +143,7 @@ class ExchangeSeries:
     node_ids: tuple[str, ...]
     value_width: int
     n_steps: int
+    header_bytes: int = _HEADER_BYTES
 
     @property
     def record_bytes(self) -> int:
@@ -172,7 +180,7 @@ class ExchangeSeries:
             self.path,
             dtype=np.dtype(f"<f{self.value_width}"),
             mode="r",
-            offset=_HEADER_BYTES,
+            offset=self.header_bytes,
             shape=(self.n_steps, 1 + len(self.node_ids)),
         )
         clock_s = 0.0
@@ -282,7 +290,7 @@ class ReportingIntervalSeries:
 def read_exchange_sidefile(path: str | Path, coupling_nodes_file: str | Path) -> ExchangeSeries:
     """Validate an exchange side-file against its coupling-node list and return a streaming handle.
 
-    Nothing past the 12-byte header is read here; records are read when the handle is streamed.
+    Nothing past the 12-byte (V2) or 16-byte (V3) header is read here; records are read when the handle is streamed.
 
     Parameters
     ----------
@@ -301,7 +309,7 @@ def read_exchange_sidefile(path: str | Path, coupling_nodes_file: str | Path) ->
     ProcessingError
         If the file is shorter than its header, carries the older ``SWMM`` header (its value width
         is not recorded, so a record cannot be decoded without guessing it), carries an unknown
-        magic, a width other than 4 or 8, a ``num_nodes`` that differs from the node list's length,
+        magic (V2 and V3 decode), a V3 file shorter than its 16-byte header, a width other than 4 or 8, a ``num_nodes`` that differs from the node list's length,
         no records, or a trailing partial record; or if the node list repeats a name.
     """
     path = Path(path)
@@ -317,13 +325,18 @@ def read_exchange_sidefile(path: str | Path, coupling_nodes_file: str | Path) ->
             "decode exchange side-file",
             path,
             f"magic {magic:#010x} is the older SWMM header, which records no value width; "
-            f"only magic {EXCHANGE_LOG_MAGIC_V2:#010x} files can be decoded",
+            f"only magic {EXCHANGE_LOG_MAGIC_V2:#010x} and {EXCHANGE_LOG_MAGIC_V3:#010x} files can be decoded",
         )
-    if magic != EXCHANGE_LOG_MAGIC_V2:
+    if magic not in (EXCHANGE_LOG_MAGIC_V2, EXCHANGE_LOG_MAGIC_V3):
         raise ProcessingError(
             "decode exchange side-file",
             path,
-            f"found magic {magic:#010x}, expected {EXCHANGE_LOG_MAGIC_V2:#010x}",
+            f"found magic {magic:#010x}, expected {EXCHANGE_LOG_MAGIC_V2:#010x} or {EXCHANGE_LOG_MAGIC_V3:#010x}",
+        )
+    header_bytes = _HEADER_BYTES_V3 if magic == EXCHANGE_LOG_MAGIC_V3 else _HEADER_BYTES
+    if size < header_bytes:
+        raise ProcessingError(
+            "decode exchange side-file", path, f"{size} bytes is shorter than the {header_bytes}-byte header"
         )
     if value_width not in _SUPPORTED_VALUE_WIDTHS:
         raise ProcessingError(
@@ -340,7 +353,7 @@ def read_exchange_sidefile(path: str | Path, coupling_nodes_file: str | Path) ->
     if len(set(node_ids)) != len(node_ids):
         raise ProcessingError("decode exchange side-file", path, f"{coupling_nodes_file} repeats a node name")
     record_bytes = value_width * (1 + num_nodes)
-    n_steps, partial = divmod(size - _HEADER_BYTES, record_bytes)
+    n_steps, partial = divmod(size - header_bytes, record_bytes)
     if partial:
         raise ProcessingError(
             "decode exchange side-file",
@@ -349,7 +362,9 @@ def read_exchange_sidefile(path: str | Path, coupling_nodes_file: str | Path) ->
         )
     if n_steps == 0:
         raise ProcessingError("decode exchange side-file", path, "the file holds a header and no records")
-    return ExchangeSeries(path=path, node_ids=node_ids, value_width=value_width, n_steps=n_steps)
+    return ExchangeSeries(
+        path=path, node_ids=node_ids, value_width=value_width, n_steps=n_steps, header_bytes=header_bytes
+    )
 
 
 def exchange_statistics(series: ExchangeSeries, *, block_records: int | None = None) -> ExchangeStatistics:

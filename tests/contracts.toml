@@ -27,3 +27,4 @@ cluster-only-membership = "A cluster-only test missing from the exact node list,
 salvage-comparison-record = "A contract group's existing tests are deleted only after a recorded comparison shows each kills nothing the rebuilt group's tests miss."
 adapter-sink-declarations = "Every adapter in the seam registry declares its launch-layer sinks or declares none, and an adapter that declares neither fails collection."
 launch-side-on-double = "Setup-workflow provision behaviour is asserted through the seam test double, with no solver and no compile."
+exchange-v3-header = "The exchange side-file readers accept the V3 header and read the same records as the V2 header."

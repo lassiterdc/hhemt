@@ -32,6 +32,25 @@ def _unknown(ds, capture: str) -> list[str]:
     return sorted(str(name) for name in ds.data_vars if str(name) not in known)
 
 
+def _names_bound_to(reader: ast.FunctionDef, variable: str) -> set[str]:
+    """The string keys of the dict literal ``variable`` is assigned in ``reader``, plus each ``variable["name"] = ...``."""
+    names: set[str] = set()
+    for node in ast.walk(reader):
+        if not isinstance(node, ast.Assign):
+            continue
+        for target in node.targets:
+            if isinstance(target, ast.Name) and target.id == variable and isinstance(node.value, ast.Dict):
+                names |= {key.value for key in node.value.keys if isinstance(key, ast.Constant)}
+            if (
+                isinstance(target, ast.Subscript)
+                and isinstance(target.value, ast.Name)
+                and target.value.id == variable
+                and isinstance(target.slice, ast.Constant)
+            ):
+                names.add(target.slice.value)
+    return names
+
+
 def _decoded_names(reader_name: str) -> set[str]:
     """The data-variable names ``reader_name`` builds: the string keys of each ``xr.Dataset({...})`` it constructs.
 
@@ -44,6 +63,8 @@ def _decoded_names(reader_name: str) -> set[str]:
         is_dataset = isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "Dataset"
         if is_dataset and node.args and isinstance(node.args[0], ast.Dict):
             names |= {key.value for key in node.args[0].keys if isinstance(key, ast.Constant)}
+        elif is_dataset and node.args and isinstance(node.args[0], ast.Name):
+            names |= _names_bound_to(reader, node.args[0].id)
     if reader_name == "read_domain_balance":
         columns = coupling_diagnostics._DOMAIN_BALANCE_COLUMNS_WITH_OUTFALL
         names |= set(columns) - {coupling_diagnostics._DOMAIN_BALANCE_TIME_COLUMN}

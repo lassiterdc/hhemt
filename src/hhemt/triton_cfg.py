@@ -178,6 +178,8 @@ SWMM_DIAG_LINKS_KEY = "swmm_diag_links"
 SWMM_DIAG_NODE_PATH3_KEY = "swmm_diag_node_path3_per_step"
 SWMM_COUPLING_INTERVAL_KEY = "swmm_coupling_interval"
 SWMM_COUPLING_LAG_KEY = "swmm_coupling_lag"
+SWMM_SUBSTEP_KEY = "swmm_substep"
+SWMM_BOOK_SURFACE_FLOOD_KEY = "swmm_book_surface_flood"
 #: The value of ``swmm_diagnostic_links`` that records every link; any other value is the path of a file naming them.
 DIAG_LINKS_ALL = "ALL"
 
@@ -258,6 +260,10 @@ def render_triton_cfg(mapping: dict, *, coupled: bool) -> str:
             extra.append(f"{SWMM_COUPLING_INTERVAL_KEY}={values['COUPLING_INTERVAL']}")
         if values.get("COUPLING_LAG") not in (None, 0):
             extra.append(f"{SWMM_COUPLING_LAG_KEY}={values['COUPLING_LAG']}")
+        if values.get("SUBSTEP"):
+            extra.append(f"{SWMM_SUBSTEP_KEY}=1")
+        if values.get("BOOK_SURFACE_FLOOD"):
+            extra.append(f"{SWMM_BOOK_SURFACE_FLOOD_KEY}=1")
     if extra:
         text = text.rstrip("\n") + "\n" + "\n".join(extra) + "\n"
     return text
@@ -307,6 +313,10 @@ def _coupling_diagnostic_settings(cfg_analysis) -> dict:
     lag = getattr(cfg_analysis, "swmm_coupling_lag", 0)
     if lag != 0:
         settings["COUPLING_LAG"] = lag
+    if getattr(cfg_analysis, "swmm_substep", False):
+        settings["SUBSTEP"] = 1
+    if getattr(cfg_analysis, "swmm_book_surface_flood", False):
+        settings["BOOK_SURFACE_FLOOD"] = 1
     return settings
 
 

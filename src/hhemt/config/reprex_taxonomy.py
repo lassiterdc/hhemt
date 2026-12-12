@@ -237,6 +237,8 @@ _FIELD_BUCKET: dict[str, Bucket] = {
     "swmm_diagnostic_node_path3_per_step": "experiment",
     "swmm_coupling_interval": "experiment",
     "swmm_coupling_lag": "experiment",
+    "swmm_substep": "experiment",
+    "swmm_book_surface_flood": "experiment",
     "swmm_report_step_s": "experiment",
     "TRITONSWMM_extra_c_flags": "experiment",
     # Gates whether the per-scenario time-series stores survive the consolidation, so it decides WHAT LANDS on disk.

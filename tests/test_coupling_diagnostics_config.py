@@ -30,6 +30,8 @@ NEW_ANALYSIS_FIELDS = (
     "swmm_coupling_interval",
     "swmm_coupling_lag",
     "swmm_report_step_s",
+    "swmm_substep",
+    "swmm_book_surface_flood",
 )
 NEW_SYSTEM_FIELDS = ("TRITONSWMM_extra_c_flags",)
 
@@ -113,6 +115,8 @@ def test_the_fields_exist_and_default_to_the_values_that_leave_a_run_unchanged()
         "swmm_coupling_interval": 1,
         "swmm_coupling_lag": 0,
         "swmm_report_step_s": None,
+        "swmm_substep": False,
+        "swmm_book_surface_flood": False,
     }
     for name, default in expected.items():
         assert name in analysis_config.model_fields, f"{name} is not an analysis field"
@@ -245,7 +249,7 @@ def test_an_analysis_at_the_defaults_renders_the_cfg_an_analysis_without_the_fie
     pre_change = _render(coupled, _stand_in())
     at_defaults = _render(coupled, _stand_in(**_real_defaults()))
     assert at_defaults == pre_change
-    for token in ("diag_", "swmm_diag", "swmm_coupling_interval", "swmm_coupling_lag"):
+    for token in ("diag_", "swmm_diag", "swmm_coupling_interval", "swmm_coupling_lag", "swmm_substep", "swmm_book"):
         assert token not in at_defaults, token
 
 
@@ -305,6 +309,9 @@ def test_the_toggle_writes_the_four_capture_keys_once_each_at_column_zero_with_v
         ({"swmm_coupling_interval": 4}, ["swmm_coupling_interval=4"]),
         ({"swmm_coupling_lag": 1}, ["swmm_coupling_lag=1"]),
         ({"swmm_coupling_interval": 4, "swmm_coupling_lag": 1}, ["swmm_coupling_interval=4", "swmm_coupling_lag=1"]),
+        ({"swmm_substep": True}, ["swmm_substep=1"]),
+        ({"swmm_book_surface_flood": True}, ["swmm_book_surface_flood=1"]),
+        ({"swmm_substep": True, "swmm_book_surface_flood": True}, ["swmm_substep=1", "swmm_book_surface_flood=1"]),
     ],
 )
 def test_a_setting_that_departs_from_its_default_writes_exactly_its_own_line_and_only_in_the_coupled_cfg(
@@ -336,6 +343,8 @@ def test_a_setting_that_departs_from_its_default_writes_exactly_its_own_line_and
         {"swmm_coupling_lag": 0},
         {"toggle_coupling_diagnostics": False},
         {"swmm_diagnostic_node_path3_per_step": False},
+        {"swmm_substep": False},
+        {"swmm_book_surface_flood": False},
     ],
 )
 def test_a_value_set_explicitly_to_its_default_writes_nothing(over) -> None:
@@ -379,6 +388,10 @@ def _errors(result, *names) -> list:
         (True, {"swmm_coupling_interval": 4}, False),
         (False, {"swmm_coupling_lag": 1}, True),
         (True, {"swmm_coupling_lag": 1}, False),
+        (False, {"swmm_substep": True}, True),
+        (True, {"swmm_substep": True}, False),
+        (False, {"swmm_book_surface_flood": True}, True),
+        (True, {"swmm_book_surface_flood": True}, False),
         (False, {}, False),
         (True, {}, False),
     ],
@@ -405,7 +418,8 @@ def test_preflight_refuses_a_coupling_setting_only_when_the_coupled_model_is_off
         SimpleNamespace(**{**_real_defaults(), "adapter_keys": ["tritonswmm"] if coupled else [], **over}),
         result,
     )
-    assert bool(_errors(result, "toggle_coupling_diagnostics", "swmm_diagnostic_", "swmm_coupling_")) is refused
+    names = ("toggle_coupling_diagnostics", "swmm_diagnostic_", "swmm_coupling_", "swmm_substep", "swmm_book_surface_flood")
+    assert bool(_errors(result, *names)) is refused
 
 
 def test_preflight_refuses_a_links_file_that_does_not_exist_and_admits_all_and_an_existing_file(tmp_path) -> None:

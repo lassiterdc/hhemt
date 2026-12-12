@@ -1736,6 +1736,48 @@ class analysis_config(cfgBaseModel):
         ),
         json_schema_extra=field_meta(),
     )
+    swmm_substep: bool = Field(
+        default=False,
+        description=(
+            "Sets whether SWMM takes routing sub-steps inside each TRITON step, in the coupled model only. At the "
+            "default False, SWMM takes one routing step per TRITON step whatever step limit SWMM computes. At True, "
+            "SWMM divides each TRITON step into as many equal sub-steps as its own step limit requires, and the "
+            "depths TRITON reads are those at the end of the last sub-step. The exchange volume TRITON applied is "
+            "the same for every sub-step. A value of True changes hydraulic results by design and writes the "
+            "sub-step counts of each TRITON step into the SWMM step capture file. "
+            "The toolkit writes the line `swmm_substep=1` into the TRITON cfg of each coupled scenario only when "
+            "the value is True, so a run that leaves the field at False emits a cfg byte-identical to a cfg "
+            "emitted before the field existed. A run resumed from a checkpoint must use the value the run started "
+            "with, and the solver refuses a resume under the other value. Applies only to a coupled system with "
+            "the `tritonswmm` adapter listed, and preflight refuses True when the coupled model is off. "
+            "The spelling of the key is load-bearing in the solver repository, and the solver pin is part of the "
+            "contract with no check on the pin. A solver that predates the key ignores the key and steps SWMM "
+            "once per TRITON step."
+        ),
+        json_schema_extra=field_meta(),
+    )
+    swmm_book_surface_flood: bool = Field(
+        default=False,
+        description=(
+            "Sets whether SWMM books the surface exchange at a coupled node by its direction, in the coupled "
+            "model only. At the default False, the exchange joins the node's FLOW inflow and the sum is booked by "
+            "its sign, so water sent to the surface books as External Outflow and Flooding Loss stays near 0. At "
+            "True, water sent to the surface books as Flooding Loss and water drained from the surface books as "
+            "External Inflow, apart from the node's own FLOW inflow, which keeps its booking. The Node Flooding "
+            "Summary of a coupled node then counts the volume sent to the surface. The option changes the report "
+            "and no hydraulic value: depths, flows and the replay file are identical to the last bit with the "
+            "option on and off. "
+            "The toolkit writes the line `swmm_book_surface_flood=1` into the TRITON cfg of each coupled "
+            "scenario only when the value is True, so a run that leaves the field at False emits a cfg "
+            "byte-identical to a cfg emitted before the field existed. A run resumed under the other value "
+            "produces a report whose totals mix the two bookings. Applies only to a coupled system with the "
+            "`tritonswmm` adapter listed, and preflight refuses True when the coupled model is off. "
+            "The spelling of the key is load-bearing in the solver repository, and the solver pin is part of the "
+            "contract with no check on the pin. A solver that predates the key ignores the key and books the "
+            "exchange as before."
+        ),
+        json_schema_extra=field_meta(),
+    )
     swmm_report_step_s: int | None = Field(
         default=None,
         ge=1,

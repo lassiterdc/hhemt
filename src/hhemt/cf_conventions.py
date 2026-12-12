@@ -1416,15 +1416,24 @@ _COUPLED_MEANING_NODE: dict[str, str] = {
         "In the coupled model this reads 0 for any node whose water reached its full depth, which is where "
         "sewer-to-street exchange becomes possible."
     ),
+    "tot_flooded_vol": (
+        "In the coupled model this is the ponded rise of the node, so it is not water lost from the network. With "
+        "swmm_book_surface_flood on, at a coupled node it is instead the volume the sewer sent to the surface over "
+        "the run, and its sum over the coupled nodes equals system_flooding; an uncoupled node keeps the ponded rise."
+    ),
     "system_flooding": (
         "In the coupled model this is near 0 because overflow is held as ponded volume above full depth rather than "
-        "lost from the network."
+        "lost from the network. With swmm_book_surface_flood on, it is the volume the sewer sent to the surface "
+        "over the run, summed over the coupled nodes."
     ),
     "routing_continuity_external_inflow": (
         "In the coupled model this is the sum over nodes and steps of the positive part of FLOW inflow plus exchange."
     ),
     "routing_continuity_external_outflow": (
-        "In the coupled model this adds the negative part of FLOW inflow plus exchange to outfall discharge."
+        "In the coupled model this adds the negative part of FLOW inflow plus exchange to outfall discharge. With "
+        "swmm_book_surface_flood on, the exchange is not in this term: water sent to the surface is booked as "
+        "system_flooding and water drained from the surface as external inflow, so this holds the negative part of "
+        "FLOW inflow alone plus outfall discharge."
     ),
     "routing_step_smallest": "In the coupled model the step sizes are TRITON's coupled step as applied to SWMM.",
     "routing_step_mean": "In the coupled model the step sizes are TRITON's coupled step as applied to SWMM.",

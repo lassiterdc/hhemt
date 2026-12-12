@@ -154,6 +154,11 @@ _COUPLING_DIAGNOSTICS_VOCABULARY: dict[str, dict[str, str | None]] = {
     "swmm_step_path3_volume_pos": _entry("m3", "Domain sum of the positive part of the path-3 flooding volume"),
     "swmm_step_path3_volume_neg": _entry("m3", "Domain sum of the negative part of the path-3 flooding volume"),
     "swmm_step_link_volume": _entry("m3", "Domain sum of link volume at the end of the step"),
+    "swmm_step_n_substeps": _entry("1", "SWMM routing sub-steps the coupled step took"),
+    "swmm_step_n_nonconv_substeps": _entry(
+        "1", "Sub-steps of the coupled step that ended with any non-outfall node non-converged"
+    ),
+    "swmm_step_swmm_clock": _entry("s", "SWMM routing clock at the end of the coupled step"),
     "nonconverged_node_index": _entry("1", "SWMM node index of a node left non-converged, step by step"),
     # edge_flux
     "edge_flux": _entry("m3 s-1", "Mass flux through the domain edge in the step"),

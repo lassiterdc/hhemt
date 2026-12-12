@@ -118,6 +118,41 @@ def test_step_diag_decodes_every_field_of_every_ragged_record(tmp_path):
     assert ds["swmm_step_nonconverged_nodes"].sum().item() == ds["nonconverged_node_index"].size
 
 
+def _step_record_v2(simtime, dt, trials, bad_nodes, p3_pos, p3_neg, link_volume, n_sub, n_bad_sub, clock) -> bytes:
+    fixed = struct.pack(
+        "<ddiiddd" "iid", simtime, dt, trials, len(bad_nodes), p3_pos, p3_neg, link_volume, n_sub, n_bad_sub, clock
+    )
+    return fixed + b"".join(struct.pack("<i", n) for n in bad_nodes)
+
+
+def test_step_diag_dsp2_decodes_the_substep_fields_and_keeps_every_dsp1_field(tmp_path):
+    """Property: a file with the ``DSP2`` magic carries a 64-byte fixed part whose last three fields decode as
+    ``swmm_step_n_substeps``, ``swmm_step_n_nonconv_substeps`` and ``swmm_step_swmm_clock``, the node blocks still
+    follow at the same count offset, and a DSP1 file decodes without those variables.
+
+    Class: ragged records of the wider layout. What kills it: reading DSP2 with the 48-byte stride (every record
+    after the first mis-slices), swapping the two int32 counts, or adding the variables to a DSP1 Dataset.
+    Second correct implementation: a two-pass reader; same arrays.
+    """
+    path = _write(
+        tmp_path / "swmm_step_diag.bin",
+        struct.pack("<iiii", 0x44535032, 1, 8, 0),
+        _step_record_v2(10.0, 0.5, 6, [], 100.0, -20.0, 7.0, 3, 0, 10.0),
+        _step_record_v2(10.5, 0.5, 9, [3, 5], 200.0, -40.0, 8.0, 2, 1, 10.5),
+        _step_record_v2(11.0, 0.5, 2, [5], 300.0, -60.0, 9.0, 1, 1, 11.0000001),
+    )
+    ds = read_swmm_step_diag(path)
+    np.testing.assert_array_equal(ds["swmm_step_n_substeps"].values, [3, 2, 1])
+    np.testing.assert_array_equal(ds["swmm_step_n_nonconv_substeps"].values, [0, 1, 1])
+    np.testing.assert_array_equal(ds["swmm_step_swmm_clock"].values, [10.0, 10.5, 11.0000001])
+    np.testing.assert_array_equal(ds["swmm_step_trials"].values, [6, 9, 2])
+    np.testing.assert_array_equal(ds["nonconverged_node_index"].values, [3, 5, 5])
+    np.testing.assert_array_equal(ds["swmm_step_nonconverged_nodes"].values, [0, 2, 1])
+    assert ds["swmm_step_n_substeps"].dtype == np.dtype("int32")
+    dsp1 = read_swmm_step_diag(_three_step_file(tmp_path))
+    assert "swmm_step_n_substeps" not in dsp1 and "swmm_step_swmm_clock" not in dsp1
+
+
 def test_step_diag_of_a_header_only_file_is_empty_not_an_error(tmp_path):
     """Property: a run that wrote no step records decodes to an empty Dataset.
 

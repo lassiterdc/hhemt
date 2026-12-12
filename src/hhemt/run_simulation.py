@@ -30,7 +30,7 @@ import numpy as np
 from hhemt.adapters import base, registry
 from hhemt.config.analysis import system_adapter_keys
 from hhemt.config.hpc_system import resolve_container_spec, system_directory_bind
-from hhemt.coupling_exchange import EXCHANGE_LOG_MAGIC_V2
+from hhemt.coupling_exchange import EXCHANGE_LOG_MAGIC_V2, EXCHANGE_LOG_MAGIC_V3
 from hhemt.exceptions import ConfigurationError, SimulationError
 from hhemt.resource_management import _parse_slurm_allocated_gpus
 from hhemt.scenario import TRITONSWMM_scenario, compute_event_id_slug
@@ -663,7 +663,8 @@ def exchange_replay_coverage_s(path: Path | str) -> float | None:
 
     Returns None, and the resume picker then behaves as it did before this reader existed, for a path
     that is not a readable file, a header shorter than 12 bytes, a magic that is not
-    ``EXCHANGE_LOG_MAGIC_V2``, a value width other than 4 or 8, or a negative node count. A layout the
+    ``EXCHANGE_LOG_MAGIC_V2`` or ``EXCHANGE_LOG_MAGIC_V3`` (whose 16-byte header carries a fourth
+    ``coupling_flags`` word before the records), a V3 header shorter than 16 bytes, a value width other than 4 or 8, or a negative node count. A layout the
     toolkit does not know is never guessed at.
     """
     path = Path(path)
@@ -674,13 +675,16 @@ def exchange_replay_coverage_s(path: Path | str) -> float | None:
         magic, num_nodes, value_width = (int(v) for v in np.fromfile(path, dtype="<i4", count=3))
     except OSError:
         return None
-    if magic != EXCHANGE_LOG_MAGIC_V2 or value_width not in (4, 8) or num_nodes < 0:
+    if magic not in (EXCHANGE_LOG_MAGIC_V2, EXCHANGE_LOG_MAGIC_V3) or value_width not in (4, 8) or num_nodes < 0:
+        return None
+    header_bytes = 16 if magic == EXCHANGE_LOG_MAGIC_V3 else 12
+    if size < header_bytes:
         return None
     dtype = np.dtype("<f4") if value_width == 4 else np.dtype("<f8")
-    n_records = (size - 12) // (value_width * (1 + num_nodes))
+    n_records = (size - header_bytes) // (value_width * (1 + num_nodes))
     if n_records == 0:
         return 0.0
-    records = np.memmap(path, dtype=dtype, mode="r", offset=12, shape=(n_records, 1 + num_nodes))
+    records = np.memmap(path, dtype=dtype, mode="r", offset=header_bytes, shape=(n_records, 1 + num_nodes))
     block_records = max(1, _EXCHANGE_REPLAY_COVERAGE_BLOCK_BYTES // (value_width * (1 + num_nodes)))
     cum = dtype.type(0)
     for start in range(0, n_records, block_records):

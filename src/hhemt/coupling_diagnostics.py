@@ -63,6 +63,7 @@ __all__ = [
     "MAGIC_SWMM_NODE_PATH3",
     "MAGIC_SWMM_NODE_PATH3_STEP",
     "MAGIC_SWMM_STEP_DIAG",
+    "MAGIC_SWMM_STEP_DIAG_V2",
     "read_diag_header",
     "read_domain_balance",
     "read_edge_flux",
@@ -90,6 +91,7 @@ MAGIC_EDGE_FLUX = 0x44454631
 MAGIC_DT_LIMITER = 0x44444C31
 MAGIC_OUTFALL_STAGE = 0x444F5331  # "DOS1"
 MAGIC_EXCHANGE_HOLD = 0x45484331  # "EHC1"
+MAGIC_SWMM_STEP_DIAG_V2 = 0x44535032  # "DSP2": swmm_step_diag.bin written with swmm_substep on
 _EXCHANGE_HOLD_HEADER_BYTES = 20  # magic, version, value_width, n_nodes, n_outfalls
 
 # Reason codes of a ``dt_limiter.bin`` record: why the step took the length it took.
@@ -100,7 +102,8 @@ DT_LIMITER_REASONS: dict[int, str] = {
 }
 
 _STEP_RECORD = struct.Struct("<ddiiddd")  # simtime, dt, trials, n_nonconv, p3_pos, p3_neg, link_volume
-_STEP_RECORD_BYTES = _STEP_RECORD.size
+# DSP2: the DSP1 fields, then n_substeps, n_nonconv_substeps, swmm_clock_s (the count offset stays 20).
+_STEP_RECORD_V2 = struct.Struct("<ddiidddiid")
 _NODE_STEP_DTYPE_FIELDS = (("simtime", "<f8"), ("dt", "<f8"))
 _EDGE_FLUX_DTYPE = np.dtype([("simtime", "<f8"), ("west", "<f8"), ("east", "<f8"), ("south", "<f8"), ("north", "<f8")])
 _DT_LIMITER_DTYPE = np.dtype(
@@ -243,7 +246,13 @@ def read_swmm_step_diag(path: str | Path) -> xr.Dataset:
     """Decode ``swmm_step_diag.bin``, the per-SWMM-step record, into a Dataset on dim ``swmm_step``.
 
     Each step is a 48-byte record ``{f64 simtime, f64 dt, i32 trials, i32 n_nonconv, f64 p3_pos,
-    f64 p3_neg, f64 link_volume}`` followed by ``n_nonconv`` int32 node indices. The block length
+    f64 p3_neg, f64 link_volume}`` followed by ``n_nonconv`` int32 node indices. A file written with
+    sub-stepping on carries the ``DSP2`` magic and a 64-byte record, the same fields followed by
+    ``{i32 n_substeps, i32 n_nonconv_substeps, f64 swmm_clock_s}``; those three decode as the variables
+    ``swmm_step_n_substeps``, ``swmm_step_n_nonconv_substeps`` and ``swmm_step_swmm_clock`` (seconds, the SWMM
+    routing clock at the end of the step) and are absent from the Dataset of a ``DSP1`` file. With sub-stepping
+    on, a record describes a whole coupled step: ``swmm_step_trials`` is the sum over its sub-steps and
+    ``swmm_step_nonconverged_nodes`` counts the nodes non-converged at the end of any sub-step. The block length
     varies per step, so the file is walked once from the front and cannot be memory-mapped as an
     array; the walk accumulates each field in a Python list, which measured about 9.6 times the
     file's size in peak memory on a 500,000-step file.
@@ -260,7 +269,13 @@ def read_swmm_step_diag(path: str | Path) -> xr.Dataset:
         node count.
     """
     path = Path(path)
-    read_diag_header(path, MAGIC_SWMM_STEP_DIAG, 0)
+    # The magic decides the record layout: DSP2 (sub-stepping on) appends three fields to the DSP1 fixed part, and
+    # any other first word goes to the DSP1 check, which refuses it by name.
+    first = np.fromfile(path, dtype="<i4", count=1)
+    substep = bool(first.size) and int(first[0]) == MAGIC_SWMM_STEP_DIAG_V2
+    read_diag_header(path, MAGIC_SWMM_STEP_DIAG_V2 if substep else MAGIC_SWMM_STEP_DIAG, 0)
+    record = _STEP_RECORD_V2 if substep else _STEP_RECORD
+    record_bytes = record.size
     raw = np.memmap(path, dtype="u1", mode="r")
     size = raw.size
     view = memoryview(raw)
@@ -271,19 +286,23 @@ def read_swmm_step_diag(path: str | Path) -> xr.Dataset:
     p3_pos: list[float] = []
     p3_neg: list[float] = []
     link_volume: list[float] = []
+    n_substeps: list[int] = []
+    n_nonconv_substeps: list[int] = []
+    swmm_clock: list[float] = []
     node_blocks: list[np.ndarray] = []
     pos = DIAG_HEADER_BYTES
     while pos < size:
-        if pos + _STEP_RECORD_BYTES > size:
+        if pos + record_bytes > size:
             raise ProcessingError(
                 "decode swmm step diagnostics", path, f"record {len(simtime)} is cut off at byte {size}"
             )
-        t, step_dt, n_trials, n_bad, pos_sum, neg_sum, link_sum = _STEP_RECORD.unpack_from(view, pos)
+        fields = record.unpack_from(view, pos)
+        t, step_dt, n_trials, n_bad, pos_sum, neg_sum, link_sum = fields[:7]
         if n_bad < 0:
             raise ProcessingError(
                 "decode swmm step diagnostics", path, f"record {len(simtime)} carries a negative node count {n_bad}"
             )
-        block_end = pos + _STEP_RECORD_BYTES + 4 * n_bad
+        block_end = pos + record_bytes + 4 * n_bad
         if block_end > size:
             raise ProcessingError(
                 "decode swmm step diagnostics",
@@ -291,7 +310,7 @@ def read_swmm_step_diag(path: str | Path) -> xr.Dataset:
                 f"the node block of record {len(simtime)} is cut off at byte {size}",
             )
         if n_bad:
-            node_blocks.append(np.frombuffer(view, dtype="<i4", count=n_bad, offset=pos + _STEP_RECORD_BYTES).copy())
+            node_blocks.append(np.frombuffer(view, dtype="<i4", count=n_bad, offset=pos + record_bytes).copy())
         simtime.append(t)
         dt.append(step_dt)
         trials.append(n_trials)
@@ -299,20 +318,29 @@ def read_swmm_step_diag(path: str | Path) -> xr.Dataset:
         p3_pos.append(pos_sum)
         p3_neg.append(neg_sum)
         link_volume.append(link_sum)
+        if substep:
+            n_substeps.append(fields[7])
+            n_nonconv_substeps.append(fields[8])
+            swmm_clock.append(fields[9])
         pos = block_end
     del view
     nonconverged = np.concatenate(node_blocks) if node_blocks else np.zeros(0, dtype="<i4")
     n_steps = len(simtime)
+    data_vars = {
+        "swmm_step_dt": ("swmm_step", np.asarray(dt)),
+        "swmm_step_trials": ("swmm_step", np.asarray(trials, dtype="int32")),
+        "swmm_step_nonconverged_nodes": ("swmm_step", np.asarray(n_nonconv, dtype="int32")),
+        "swmm_step_path3_volume_pos": ("swmm_step", np.asarray(p3_pos) * FT3_TO_M3_FACTOR),
+        "swmm_step_path3_volume_neg": ("swmm_step", np.asarray(p3_neg) * FT3_TO_M3_FACTOR),
+        "swmm_step_link_volume": ("swmm_step", np.asarray(link_volume) * FT3_TO_M3_FACTOR),
+        "nonconverged_node_index": ("nonconverged_entry", nonconverged),
+    }
+    if substep:
+        data_vars["swmm_step_n_substeps"] = ("swmm_step", np.asarray(n_substeps, dtype="int32"))
+        data_vars["swmm_step_n_nonconv_substeps"] = ("swmm_step", np.asarray(n_nonconv_substeps, dtype="int32"))
+        data_vars["swmm_step_swmm_clock"] = ("swmm_step", np.asarray(swmm_clock))
     ds = xr.Dataset(
-        {
-            "swmm_step_dt": ("swmm_step", np.asarray(dt)),
-            "swmm_step_trials": ("swmm_step", np.asarray(trials, dtype="int32")),
-            "swmm_step_nonconverged_nodes": ("swmm_step", np.asarray(n_nonconv, dtype="int32")),
-            "swmm_step_path3_volume_pos": ("swmm_step", np.asarray(p3_pos) * FT3_TO_M3_FACTOR),
-            "swmm_step_path3_volume_neg": ("swmm_step", np.asarray(p3_neg) * FT3_TO_M3_FACTOR),
-            "swmm_step_link_volume": ("swmm_step", np.asarray(link_volume) * FT3_TO_M3_FACTOR),
-            "nonconverged_node_index": ("nonconverged_entry", nonconverged),
-        },
+        data_vars,
         coords={"swmm_step": np.arange(n_steps), "simtime": ("swmm_step", np.asarray(simtime))},
     )
     for name, units, long_name in (
@@ -324,6 +352,17 @@ def read_swmm_step_diag(path: str | Path) -> xr.Dataset:
         ("swmm_step_link_volume", "m3", "Domain sum of link volume at the end of the step"),
     ):
         ds[name].attrs.update(units=units, long_name=long_name)
+    if substep:
+        for name, units, long_name in (
+            ("swmm_step_n_substeps", "1", "SWMM routing sub-steps the coupled step took"),
+            (
+                "swmm_step_n_nonconv_substeps",
+                "1",
+                "Sub-steps of the coupled step that ended with any non-outfall node non-converged",
+            ),
+            ("swmm_step_swmm_clock", "s", "SWMM routing clock at the end of the coupled step"),
+        ):
+            ds[name].attrs.update(units=units, long_name=long_name)
     ds["nonconverged_node_index"].attrs.update(
         units="1", long_name="SWMM node index of a node left non-converged, step by step in file order"
     )
