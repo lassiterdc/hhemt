@@ -5832,3 +5832,27 @@ non_breaking_allowlist:
     layout_signature: 7b7404aae4b040885fedacf86ea729da035f4837e5f54ca1131c67a33c0faf10
     justification: |-
       Rain-on-grid confirmation fix: the count of TRITON inflow sources and the simulation-window input now read one shared predicate, _swmm_hydrology_runs (the runoff source is SWMM hydrology), instead of the hydrology toggle alone. A scenario that runs SWMM hydrology counts exactly as before. A scenario that does not (rain_on_grid, loose-only, swmm-only) counts 0 where it died reading strmflow/loc.txt, a file that source never writes. No persisted field, file name or file format changes, so analyses written by earlier layout versions read unchanged.
+  - path: src/hhemt/cf_conventions.py
+    layout_signature: 3d68daec287b4bffb8e34ea3b1608ac39d4725fd75633089d9a7b3364c667017
+    justification: |-
+      Landing L2 (HEC-RAS 2D adapter): additive, defaulted fields and helpers only (analysis open_boundaries_by_adapter, system hecras_mesh, descriptor capability fields, CF water-surface names, effective_open_boundaries reader); no existing on-disk layout path, name or value changes, so no migration is owed.
+  - path: src/hhemt/config/analysis.py
+    layout_signature: 2eeabf0947728df48ab3c90c0ea4a8f77f0fb5f856fab13d773eca908292b05e
+    justification: |-
+      Landing L2 (HEC-RAS 2D adapter): additive, defaulted fields and helpers only (analysis open_boundaries_by_adapter, system hecras_mesh, descriptor capability fields, CF water-surface names, effective_open_boundaries reader); no existing on-disk layout path, name or value changes, so no migration is owed.
+  - path: src/hhemt/config/reprex_taxonomy.py
+    layout_signature: 02e705e0c1a54ac8a037288a9efee7c5a1a9e30319eac71a7e73c613cd9f4ed6
+    justification: |-
+      Landing L2 (HEC-RAS 2D adapter): additive, defaulted fields and helpers only (analysis open_boundaries_by_adapter, system hecras_mesh, descriptor capability fields, CF water-surface names, effective_open_boundaries reader); no existing on-disk layout path, name or value changes, so no migration is owed.
+  - path: src/hhemt/config/system.py
+    layout_signature: 5e13a92459258444f3830ff12812d24ab48a410ac9e08fe07025e2f9d0596d4c
+    justification: |-
+      Landing L2 (HEC-RAS 2D adapter): additive, defaulted fields and helpers only (analysis open_boundaries_by_adapter, system hecras_mesh, descriptor capability fields, CF water-surface names, effective_open_boundaries reader); no existing on-disk layout path, name or value changes, so no migration is owed.
+  - path: src/hhemt/paths.py
+    layout_signature: 6670fb690f37aa9521bbe8a39589c266f5bf05b6bd8a7d8e7371c5c75f55f967
+    justification: |-
+      Landing L2 (HEC-RAS 2D adapter): additive, defaulted fields and helpers only (analysis open_boundaries_by_adapter, system hecras_mesh, descriptor capability fields, CF water-surface names, effective_open_boundaries reader); no existing on-disk layout path, name or value changes, so no migration is owed.
+  - path: src/hhemt/scenario.py
+    layout_signature: e13bac2db24f5a81e9282b8112c5ec056ef14850ecd689aec7e15fc417d52644
+    justification: |-
+      Landing L2 (HEC-RAS 2D adapter): additive, defaulted fields and helpers only (analysis open_boundaries_by_adapter, system hecras_mesh, descriptor capability fields, CF water-surface names, effective_open_boundaries reader); no existing on-disk layout path, name or value changes, so no migration is owed.
