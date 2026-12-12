@@ -5,7 +5,6 @@ from __future__ import annotations
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from hhemt import runoff
 from hhemt.adapters import base, registry
 from hhemt.config.analysis import analysis_config
 from hhemt.config.system import SolverImageEntry, system_config
@@ -87,14 +86,6 @@ def test_registered_adapters_declare_their_runoff_sources_and_losses() -> None:
     assert declared["tritonloose"].runoff_sources == {"swmm_hydrographs": "flooding"}
     assert declared["swmm"].runoff_sources == {"swmm_hydrographs": "hydrology"}
     assert [key for key, d in declared.items() if d.applies_rainfall_losses] == ["swmm"]
-
-
-def test_runoff_source_name_reads_the_descriptor_and_the_module_attribute_is_gone() -> None:
-    import hhemt.adapters.tritonloose as loose
-
-    assert runoff.runoff_source_name("tritonloose") == "flooding"
-    assert runoff.runoff_source_name("triton") == "hydrology"
-    assert not hasattr(loose, "RUNOFF_SOURCE")
 
 
 def test_analysis_runoff_source_defaults_to_swmm_hydrographs_and_refuses_another_value() -> None:

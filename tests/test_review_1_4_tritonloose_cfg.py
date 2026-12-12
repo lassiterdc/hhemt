@@ -98,6 +98,23 @@ def test_a_swmm_only_analysis_with_the_toggle_off_reads_the_hydraulics_window(tm
     assert scen._swmm_inp_for_sim_duration() == scen.scen_paths.swmm_hydraulics_inp
 
 
+def test_a_rain_on_grid_analysis_with_the_toggle_on_counts_zero_sources_without_reading_the_file(
+    tmp_path, monkeypatch
+) -> None:
+    """Only SWMM hydrology writes ``strmflow/loc.txt``: under ``rain_on_grid`` the count is 0, whatever the toggle."""
+    scen, _ = _scenario(tmp_path, monkeypatch, hydrology=True)
+    del scen._n_hydrograph_sources  # the fixture stubs the count; this test is about the real one
+    scen._system.enabled_adapter_keys = ("triton",)
+    scen.scen_paths.hyg_locs = tmp_path / "strmflow" / "loc.txt"  # never written, as under rain_on_grid
+    scen._analysis.cfg_analysis.runoff_source = "rain_on_grid"
+    assert scen._n_hydrograph_sources() == 0
+
+    scen._analysis.cfg_analysis.runoff_source = "swmm_hydrographs"
+    scen.scen_paths.hyg_locs.parent.mkdir()
+    scen.scen_paths.hyg_locs.write_text("%X-Location,Y-Location\n1,1\n2,2\n")
+    assert scen._n_hydrograph_sources() == 2
+
+
 def test_the_old_wrapper_name_is_gone_but_the_gate_stays(tmp_path, monkeypatch) -> None:
     assert callable(scenario_module.TRITONSWMM_scenario._generate_TRITON_cfg)
     assert callable(scenario_module.TRITONSWMM_scenario._write_surface_triton_cfg)

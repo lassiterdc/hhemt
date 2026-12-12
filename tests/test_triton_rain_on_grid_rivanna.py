@@ -15,10 +15,11 @@ import re
 import numpy as np
 import pandas as pd
 import pytest
+import yaml
 
 from hhemt.scenario import TRITONSWMM_scenario
 from hhemt.sif.pins import resolve_full_sha
-from tests._failing_fixture_helpers import clone_analysis_to_tmp
+from tests._failing_fixture_helpers import construct_analysis_from_paths, prepare_clone_dir
 
 pytestmark = pytest.mark.rivanna_only
 
@@ -29,7 +30,13 @@ _ARMS = {"triton": ("triton_cfg", "out_triton"), "tritonswmm": ("triton_swmm_cfg
 def _max_depth(raw_out_dir) -> float:
     files = sorted(raw_out_dir.rglob("MH_*"))
     assert files, f"no maximum-depth output under {raw_out_dir}"
-    return max(float(np.nanmax(np.loadtxt(f, ndmin=2))) for f in files)
+    depths = []
+    for f in files:
+        # output_format=BIN: float64 values, the first two the grid dimensions (y, x), the rest the cells
+        data = np.fromfile(f, dtype=np.float64)
+        assert data.size == 2 + int(data[0]) * int(data[1]), f"{f} is not a (y, x) binary grid"
+        depths.append(float(np.nanmax(data[2:])))
+    return max(depths)
 
 
 @pytest.mark.parametrize("key", sorted(_ARMS))
@@ -37,15 +44,19 @@ def test_solver_reads_the_zone_map_completes_with_non_zero_depth(
     key, synth_all_models_analysis_cached, tritonswmm_cpu_compiled, triton_only_cpu_compiled, tmp_path, capsys
 ) -> None:
     cfg_attr, out_attr = _ARMS[key]
-    analysis = clone_analysis_to_tmp(synth_all_models_analysis_cached, tmp_path)
-    cfg_analysis, cfg_system = analysis.cfg_analysis, analysis._system.cfg_system
-    cfg_analysis.adapter_keys = [key]
-    cfg_analysis.runoff_source = "rain_on_grid"
-    cfg_analysis.run_mode = "serial"
-    cfg_analysis.n_mpi_procs = 1
-    cfg_analysis.n_omp_threads = 1
-    cfg_analysis.n_gpus = 0
-    cfg_system.rain_on_grid_outside_rate_mm_per_hr = 0.0
+    # The settings go into the cloned YAMLs BEFORE the analysis is constructed: scenario preparation runs in a
+    # subprocess that reloads configuration from disk, so an in-memory assignment never reaches the cfg writer.
+    paths = prepare_clone_dir(synth_all_models_analysis_cached, tmp_path)
+    ana = yaml.safe_load(paths["analysis_yaml"].read_text())
+    ana.update(
+        adapter_keys=[key], runoff_source="rain_on_grid", run_mode="serial", n_mpi_procs=1, n_omp_threads=1, n_gpus=0
+    )
+    paths["analysis_yaml"].write_text(yaml.safe_dump(ana, sort_keys=False))
+    sysc = yaml.safe_load(paths["system_yaml"].read_text())
+    sysc["rain_on_grid_outside_rate_mm_per_hr"] = 0.0
+    paths["system_yaml"].write_text(yaml.safe_dump(sysc, sort_keys=False))
+    analysis = construct_analysis_from_paths(paths)
+    cfg_system = analysis._system.cfg_system
     assert cfg_system.subcatchment_raingage_mapping is not None, "the synthetic case must map subcatchments to gauges"
     gauges = pd.read_csv(cfg_system.subcatchment_raingage_mapping)[
         cfg_system.subcatchment_raingage_mapping_gage_id_colname

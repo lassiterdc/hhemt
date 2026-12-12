@@ -177,11 +177,14 @@ class RainOnGridRunoff:
         self._scenario = scenario
 
     def write_model(self) -> None:
-        """Write the zone raster: the prepared DEM's ESRI-ASCII header over integer zone ids, one per cell."""
+        """Write the zone raster: one integer zone id per DEM cell, as a bare grid with no header.
+
+        TRITON reads ``runoff_map`` as a plain matrix of the DEM's dimensions, as it reads the Manning's file. Given the
+        DEM's six-line ESRI ASCII header it stopped with ``Invalid dimension of .../zones.asc (row,col): (36,10)``
+        (30 data rows plus 6 header rows), measured on Rivanna at TRITON commit ``deefa6e6``.
+        """
         import numpy as np
         import rioxarray as rxr
-
-        from hhemt.utils import read_header
 
         scenario = self._scenario
         cfg_system = scenario._system.cfg_system
@@ -194,7 +197,6 @@ class RainOnGridRunoff:
         zone_file = rain_on_grid_paths(scenario).zone_raster
         zone_file.parent.mkdir(parents=True, exist_ok=True)
         with open(zone_file, "w") as f:
-            f.write("".join(read_header(dem_processed, 6)))
             np.savetxt(f, zones, fmt="%d")
 
     def run(self, *, rerun_if_exists: bool) -> None:

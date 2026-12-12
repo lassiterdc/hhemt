@@ -202,6 +202,8 @@ jobs:
             tests/test_synth_static_plots.py::test_static_plots_generates_system_overview_figure \
             tests/test_synth_swmm_output_inventory.py::test_both_families_carry_the_binary_output_series_on_the_axis_of_depth \
             tests/test_synth_swmm_output_inventory.py::test_the_coupled_inflow_series_come_from_the_binary_output_not_the_report \
+            'tests/test_triton_rain_on_grid_rivanna.py::test_solver_reads_the_zone_map_completes_with_non_zero_depth[triton]' \
+            'tests/test_triton_rain_on_grid_rivanna.py::test_solver_reads_the_zone_map_completes_with_non_zero_depth[tritonswmm]' \
             tests/test_unread_settings_rulings.py::test_benchmarking_plotly_render_reads_the_aggregation_at_the_scaling_series \
             tests/test_unread_settings_rulings.py::test_benchmarking_static_render_reaches_the_label_and_both_encoding_reads \
             tests/test_unread_settings_rulings.py::test_conduit_render_reaches_its_label_and_quantile_reads \

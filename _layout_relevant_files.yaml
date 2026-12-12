@@ -5828,3 +5828,7 @@ non_breaking_allowlist:
     layout_signature: 325ff31e6096d712cc14b631331fab96465a9d4d717ab35372b1354048d31200
     justification: |-
       Hecras-seam run (hhemt_12-09_1730_hecras-seam-three-pips): adds optional configuration fields and processing that default to unset or to today's behaviour (runoff_source defaults to swmm_hydrographs; rain_on_grid_outside_rate_mm_per_hr, solver_images and supplementary_inputs default to unset; launch stages carry the same single process today). Older analysis and system directories and configs load and run unchanged, so no on-disk state is renamed or reshaped. Classified non-breaking by the coordinator on the developer's instruction to land without serialization; the layout_signature stamps the file as committed.
+  - path: src/hhemt/scenario.py
+    layout_signature: 7b7404aae4b040885fedacf86ea729da035f4837e5f54ca1131c67a33c0faf10
+    justification: |-
+      Rain-on-grid confirmation fix: the count of TRITON inflow sources and the simulation-window input now read one shared predicate, _swmm_hydrology_runs (the runoff source is SWMM hydrology), instead of the hydrology toggle alone. A scenario that runs SWMM hydrology counts exactly as before. A scenario that does not (rain_on_grid, loose-only, swmm-only) counts 0 where it died reading strmflow/loc.txt, a file that source never writes. No persisted field, file name or file format changes, so analyses written by earlier layout versions read unchanged.

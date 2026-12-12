@@ -87,15 +87,15 @@ def _scenario(tmp_path: Path, *, units: str = "mm/hr", step_minutes: int = 60, g
 
 
 def _read_zone_raster(path: Path):
-    lines = path.read_text().splitlines()
-    return "\n".join(lines[:6]) + "\n", np.loadtxt(lines[6:], dtype=str)
+    return np.loadtxt(path, dtype=str)
 
 
 def test_the_zone_raster_labels_each_gauge_zone_and_the_cells_outside_both_with_one_extra_id(tmp_path) -> None:
     scenario = _scenario(tmp_path)
     runoff.RainOnGridRunoff(scenario).write_model()
-    header, cells = _read_zone_raster(runoff.rain_on_grid_paths(scenario).zone_raster)
-    assert header == DEM_HEADER
+    zone_file = runoff.rain_on_grid_paths(scenario).zone_raster
+    assert not zone_file.read_text().startswith("ncols"), "TRITON reads the zone map as a bare grid, with no header"
+    cells = _read_zone_raster(zone_file)
     assert all(token.lstrip("-").isdigit() for token in cells.ravel())  # integers, never "1.0"
     zones = cells.astype(int)
     assert zones.shape == (6, 6)
@@ -132,7 +132,7 @@ def test_gauge_names_match_as_swmm_matches_them_so_g2_and_g2_lower_are_one_gauge
     """SUB2 names gauge ``g2`` and the mapping lists ``G2``: SWMM folds case, so SUB2 is zone 1, not an error."""
     scenario = _scenario(tmp_path)
     runoff.RainOnGridRunoff(scenario).write_model()
-    zones = _read_zone_raster(runoff.rain_on_grid_paths(scenario).zone_raster)[1].astype(int)
+    zones = _read_zone_raster(runoff.rain_on_grid_paths(scenario).zone_raster).astype(int)
     assert zones[0, 5] == 1
 
 

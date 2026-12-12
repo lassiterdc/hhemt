@@ -42,7 +42,7 @@ PEAK_DEPTH_RENDERER = "peak_flood_depth"
 #: passed with a real zone map: TRITON read ``runoff_map`` and ``runoff_filename``, and rain fell by zone (DR-8).
 #: A SHA is added here by the confirmation run that passed at it, never by hand; ``preflight_validate`` refuses a
 #: ``rain_on_grid`` analysis of a TRITON-family adapter whose ``TRITONSWMM_branch_key`` is not a member (DR-9).
-CONFIRMED_RAIN_ON_GRID_COMMITS: frozenset[str] = frozenset()
+CONFIRMED_RAIN_ON_GRID_COMMITS: frozenset[str] = frozenset({"deefa6e6fcb26184a60eb8242dc82dcc3cab9618"})
 
 #: Public processing-status vocabulary, not adapter identity.
 STATUS_KEY = "triton"

@@ -1878,6 +1878,14 @@ nodes = [
 
 [[unproven]]
 kind = "external"
+key = "credential_preflight_probe"
+reason = "no [[external]] row"
+nodes = [
+  "tests/test_review_1h_1.py::test_real_credentialed_result_shape_is_admitted",
+]
+
+[[unproven]]
+kind = "external"
 key = "eda_kind_table"
 reason = "no [[external]] row"
 nodes = [
@@ -1945,6 +1953,16 @@ nodes = [
 
 [[unproven]]
 kind = "external"
+key = "http"
+reason = "no [[external]] row"
+nodes = [
+  "tests/test_review_1h_1.py::test_transport_failures_are_unreadable_evidence_not_a_traceback[exc0]",
+  "tests/test_review_1h_1.py::test_transport_failures_are_unreadable_evidence_not_a_traceback[exc1]",
+  "tests/test_review_1h_1.py::test_transport_failures_are_unreadable_evidence_not_a_traceback[exc2]",
+]
+
+[[unproven]]
+kind = "external"
 key = "local_src"
 reason = "no [[external]] row"
 nodes = [
@@ -1997,6 +2015,61 @@ key = "pytest_admission"
 reason = "no [[external]] row"
 nodes = [
   "tests/test_review_c1_compile_workflow.py::test_hosted_solver_partition_is_the_ruled_collection",
+]
+
+[[unproven]]
+kind = "external"
+key = "release_gate_probe"
+reason = "no [[external]] row"
+nodes = [
+  "tests/test_review_1h_1.py::test_a_selection_summary_that_names_no_list_is_not_the_cluster_list",
+  "tests/test_review_1h_1.py::test_a_summary_the_aggregator_can_write_for_the_cluster_list_is_admitted",
+  "tests/test_review_1h_1.py::test_fetch_follows_pagination",
+  "tests/test_review_1h_1.py::test_malformed_suite_summary_is_unreadable_exit_2[bad0]",
+  "tests/test_review_1h_1.py::test_malformed_suite_summary_is_unreadable_exit_2[bad1]",
+  "tests/test_review_1h_1.py::test_real_credentialed_result_shape_is_admitted",
+  "tests/test_review_1h_1.py::test_selection_summary_over_a_tiny_file_list_is_not_the_cluster_list",
+  "tests/test_review_1h_1.py::test_transport_failures_are_unreadable_evidence_not_a_traceback[exc0]",
+  "tests/test_review_1h_1.py::test_transport_failures_are_unreadable_evidence_not_a_traceback[exc1]",
+  "tests/test_review_1h_1.py::test_transport_failures_are_unreadable_evidence_not_a_traceback[exc2]",
+]
+
+[[unproven]]
+kind = "external"
+key = "release_gate_under_test"
+reason = "no [[external]] row"
+nodes = [
+  "tests/test_release_gate.py::test_a_credentialed_result_for_another_commit_or_not_passed_refuses[mutation0]",
+  "tests/test_release_gate.py::test_a_credentialed_result_for_another_commit_or_not_passed_refuses[mutation1]",
+  "tests/test_release_gate.py::test_a_credentialed_result_for_another_commit_or_not_passed_refuses[mutation2]",
+  "tests/test_release_gate.py::test_a_missing_skipped_failed_or_other_commit_check_run_refuses[runs0-no check run named 'admission']",
+  "tests/test_release_gate.py::test_a_missing_skipped_failed_or_other_commit_check_run_refuses[runs1-no check run named 'compile-synth-render-gate']",
+  "tests/test_release_gate.py::test_a_missing_skipped_failed_or_other_commit_check_run_refuses[runs2-no check run named 'shard']",
+  "tests/test_release_gate.py::test_a_missing_skipped_failed_or_other_commit_check_run_refuses[runs3-concluded 'skipped']",
+  "tests/test_release_gate.py::test_a_missing_skipped_failed_or_other_commit_check_run_refuses[runs4-concluded 'failure']",
+  "tests/test_release_gate.py::test_a_missing_skipped_failed_or_other_commit_check_run_refuses[runs5-concluded 'cancelled']",
+  "tests/test_release_gate.py::test_a_missing_skipped_failed_or_other_commit_check_run_refuses[runs6-in_progress]",
+  "tests/test_release_gate.py::test_a_missing_skipped_failed_or_other_commit_check_run_refuses[runs7-not the candidate]",
+  "tests/test_release_gate.py::test_a_suite_summary_of_another_commit_scope_or_with_unclean_counts_refuses[mutation0-selection_summary]",
+  "tests/test_release_gate.py::test_a_suite_summary_of_another_commit_scope_or_with_unclean_counts_refuses[mutation0-union_summary]",
+  "tests/test_release_gate.py::test_a_suite_summary_of_another_commit_scope_or_with_unclean_counts_refuses[mutation1-selection_summary]",
+  "tests/test_release_gate.py::test_a_suite_summary_of_another_commit_scope_or_with_unclean_counts_refuses[mutation1-union_summary]",
+  "tests/test_release_gate.py::test_a_suite_summary_of_another_commit_scope_or_with_unclean_counts_refuses[mutation2-selection_summary]",
+  "tests/test_release_gate.py::test_a_suite_summary_of_another_commit_scope_or_with_unclean_counts_refuses[mutation2-union_summary]",
+  "tests/test_release_gate.py::test_a_suite_summary_of_another_commit_scope_or_with_unclean_counts_refuses[mutation3-selection_summary]",
+  "tests/test_release_gate.py::test_a_suite_summary_of_another_commit_scope_or_with_unclean_counts_refuses[mutation3-union_summary]",
+  "tests/test_release_gate.py::test_a_suite_summary_of_another_commit_scope_or_with_unclean_counts_refuses[mutation4-selection_summary]",
+  "tests/test_release_gate.py::test_a_suite_summary_of_another_commit_scope_or_with_unclean_counts_refuses[mutation4-union_summary]",
+  "tests/test_release_gate.py::test_a_suite_summary_of_another_commit_scope_or_with_unclean_counts_refuses[mutation5-selection_summary]",
+  "tests/test_release_gate.py::test_a_suite_summary_of_another_commit_scope_or_with_unclean_counts_refuses[mutation5-union_summary]",
+  "tests/test_release_gate.py::test_a_suite_summary_of_another_commit_scope_or_with_unclean_counts_refuses[mutation6-selection_summary]",
+  "tests/test_release_gate.py::test_a_suite_summary_of_another_commit_scope_or_with_unclean_counts_refuses[mutation6-union_summary]",
+  "tests/test_release_gate.py::test_complete_set_at_one_commit_is_admitted_and_counts_are_printed",
+  "tests/test_release_gate.py::test_main_exit_codes_and_the_api_read_is_for_the_resolved_commit",
+  "tests/test_release_gate.py::test_one_failed_shard_among_passing_shards_refuses",
+  "tests/test_release_gate.py::test_selection_summary_is_not_accepted_as_the_union_summary",
+  "tests/test_release_gate.py::test_selection_summary_must_name_the_cluster_list_files_and_only_them_plus_the_tail",
+  "tests/test_release_gate.py::test_unreadable_evidence_is_exit_2_and_not_a_refusal_of_the_candidate",
 ]
 
 [[unproven]]
@@ -4763,6 +4836,8 @@ nodes = [
   "tests/test_build_3b_1_review.py::test_a_queued_sensitivity_token_is_renamed_to_the_keyed_spelling",
   "tests/test_build_3b_1_review.py::test_every_stored_member_analysis_copy_gets_the_list_and_every_switch_leaves",
   "tests/test_build_3b_1_review.py::test_the_migrated_list_is_in_registration_order_whatever_the_switch_order",
+  "tests/test_build_hecras_seam_1b_1_review.py::test_analysis_runoff_source_defaults_to_swmm_hydrographs_and_refuses_another_value",
+  "tests/test_build_hecras_seam_1b_1_review.py::test_solver_image_entry_is_a_digest_alone_or_an_engine_with_all_three_fields",
   "tests/test_bundle.py::test_reprex_config_loads_minimal",
   "tests/test_cache_clear.py::test_bare_invocation_lists_four_roots_and_removes_nothing",
   "tests/test_cache_clear.py::test_detect_liveness_ignores_an_unheld_canonical_lock",
@@ -5036,6 +5111,35 @@ nodes = [
   "tests/test_planning_cruft_code.py::test_run_accepts_no_events_argument",
   "tests/test_prebuilt_model_entry.py::test_a_license_with_a_blank_dataset_or_license_or_an_unknown_field_is_refused_at_load",
   "tests/test_profile_unit.py::test_emitted_profile_report_is_typed_generated_index_on_both_render_paths",
+  "tests/test_release_gate.py::test_a_credentialed_result_for_another_commit_or_not_passed_refuses[mutation0]",
+  "tests/test_release_gate.py::test_a_credentialed_result_for_another_commit_or_not_passed_refuses[mutation1]",
+  "tests/test_release_gate.py::test_a_credentialed_result_for_another_commit_or_not_passed_refuses[mutation2]",
+  "tests/test_release_gate.py::test_a_missing_skipped_failed_or_other_commit_check_run_refuses[runs0-no check run named 'admission']",
+  "tests/test_release_gate.py::test_a_missing_skipped_failed_or_other_commit_check_run_refuses[runs1-no check run named 'compile-synth-render-gate']",
+  "tests/test_release_gate.py::test_a_missing_skipped_failed_or_other_commit_check_run_refuses[runs2-no check run named 'shard']",
+  "tests/test_release_gate.py::test_a_missing_skipped_failed_or_other_commit_check_run_refuses[runs3-concluded 'skipped']",
+  "tests/test_release_gate.py::test_a_missing_skipped_failed_or_other_commit_check_run_refuses[runs4-concluded 'failure']",
+  "tests/test_release_gate.py::test_a_missing_skipped_failed_or_other_commit_check_run_refuses[runs5-concluded 'cancelled']",
+  "tests/test_release_gate.py::test_a_missing_skipped_failed_or_other_commit_check_run_refuses[runs6-in_progress]",
+  "tests/test_release_gate.py::test_a_missing_skipped_failed_or_other_commit_check_run_refuses[runs7-not the candidate]",
+  "tests/test_release_gate.py::test_a_suite_summary_of_another_commit_scope_or_with_unclean_counts_refuses[mutation0-selection_summary]",
+  "tests/test_release_gate.py::test_a_suite_summary_of_another_commit_scope_or_with_unclean_counts_refuses[mutation0-union_summary]",
+  "tests/test_release_gate.py::test_a_suite_summary_of_another_commit_scope_or_with_unclean_counts_refuses[mutation1-selection_summary]",
+  "tests/test_release_gate.py::test_a_suite_summary_of_another_commit_scope_or_with_unclean_counts_refuses[mutation1-union_summary]",
+  "tests/test_release_gate.py::test_a_suite_summary_of_another_commit_scope_or_with_unclean_counts_refuses[mutation2-selection_summary]",
+  "tests/test_release_gate.py::test_a_suite_summary_of_another_commit_scope_or_with_unclean_counts_refuses[mutation2-union_summary]",
+  "tests/test_release_gate.py::test_a_suite_summary_of_another_commit_scope_or_with_unclean_counts_refuses[mutation3-selection_summary]",
+  "tests/test_release_gate.py::test_a_suite_summary_of_another_commit_scope_or_with_unclean_counts_refuses[mutation3-union_summary]",
+  "tests/test_release_gate.py::test_a_suite_summary_of_another_commit_scope_or_with_unclean_counts_refuses[mutation4-selection_summary]",
+  "tests/test_release_gate.py::test_a_suite_summary_of_another_commit_scope_or_with_unclean_counts_refuses[mutation4-union_summary]",
+  "tests/test_release_gate.py::test_a_suite_summary_of_another_commit_scope_or_with_unclean_counts_refuses[mutation5-selection_summary]",
+  "tests/test_release_gate.py::test_a_suite_summary_of_another_commit_scope_or_with_unclean_counts_refuses[mutation5-union_summary]",
+  "tests/test_release_gate.py::test_a_suite_summary_of_another_commit_scope_or_with_unclean_counts_refuses[mutation6-selection_summary]",
+  "tests/test_release_gate.py::test_a_suite_summary_of_another_commit_scope_or_with_unclean_counts_refuses[mutation6-union_summary]",
+  "tests/test_release_gate.py::test_complete_set_at_one_commit_is_admitted_and_counts_are_printed",
+  "tests/test_release_gate.py::test_one_failed_shard_among_passing_shards_refuses",
+  "tests/test_release_gate.py::test_selection_summary_is_not_accepted_as_the_union_summary",
+  "tests/test_release_gate.py::test_selection_summary_must_name_the_cluster_list_files_and_only_them_plus_the_tail",
   "tests/test_report_html_mode_wiring.py::test_reprocess_forwards_the_override_to_the_builder[None]",
   "tests/test_report_html_mode_wiring.py::test_reprocess_forwards_the_override_to_the_builder[override1]",
   "tests/test_report_html_mode_wiring.py::test_reprocess_forwards_the_override_to_the_builder[override2]",
@@ -5063,6 +5167,9 @@ nodes = [
   "tests/test_review_1a5_layout_migration.py::test_stores_under_member_and_legacy_sub_analysis_trees_are_converted[members-member_0]",
   "tests/test_review_1a5_layout_migration.py::test_stores_under_member_and_legacy_sub_analysis_trees_are_converted[subanalyses-sa_1]",
   "tests/test_review_1a5_layout_migration.py::test_the_converted_units_equal_the_toolkits_unit_table_for_all_three_names",
+  "tests/test_review_1h_1.py::test_transport_failures_are_unreadable_evidence_not_a_traceback[exc0]",
+  "tests/test_review_1h_1.py::test_transport_failures_are_unreadable_evidence_not_a_traceback[exc1]",
+  "tests/test_review_1h_1.py::test_transport_failures_are_unreadable_evidence_not_a_traceback[exc2]",
   "tests/test_review_1q1_run_setup_phase.py::test_every_facade_layer_takes_run_setup_phase_defaulting_true_and_refuses_the_old_keyword[SensitivityAnalysisWorkflowBuilder.submit_workflow]",
   "tests/test_review_1q1_run_setup_phase.py::test_every_facade_layer_takes_run_setup_phase_defaulting_true_and_refuses_the_old_keyword[SnakemakeWorkflowBuilder.generate_snakefile_content]",
   "tests/test_review_1q1_run_setup_phase.py::test_every_facade_layer_takes_run_setup_phase_defaulting_true_and_refuses_the_old_keyword[SnakemakeWorkflowBuilder.submit_workflow]",
@@ -9436,6 +9543,8 @@ nodes = [
   "tests/test_synth_sensitivity_csv_row_rerun.py::test_one_row_edit_triggers_only_that_chain",
   "tests/test_synth_sensitivity_csv_row_rerun.py::test_orphan_cleanup_deletes_only_the_orphan",
   "tests/test_synth_sensitivity_csv_row_rerun.py::test_row_removal_preserves_surviving_fingerprints",
+  "tests/test_triton_rain_on_grid_rivanna.py::test_solver_reads_the_zone_map_completes_with_non_zero_depth[triton]",
+  "tests/test_triton_rain_on_grid_rivanna.py::test_solver_reads_the_zone_map_completes_with_non_zero_depth[tritonswmm]",
   "tests/test_version_migration_state.py::test_analysis_run_stamps_version_file",
   "tests/test_version_migration_state.py::test_concurrent_stamping_yields_single_write",
   "tests/test_version_migration_state.py::test_infer_returns_zero_for_legacy_iloc_prefix",
@@ -9644,6 +9753,8 @@ nodes = [
   "tests/test_synth_static_plots.py::test_static_plots_generates_system_overview_figure",
   "tests/test_synth_swmm_output_inventory.py::test_both_families_carry_the_binary_output_series_on_the_axis_of_depth",
   "tests/test_synth_swmm_output_inventory.py::test_the_coupled_inflow_series_come_from_the_binary_output_not_the_report",
+  "tests/test_triton_rain_on_grid_rivanna.py::test_solver_reads_the_zone_map_completes_with_non_zero_depth[triton]",
+  "tests/test_triton_rain_on_grid_rivanna.py::test_solver_reads_the_zone_map_completes_with_non_zero_depth[tritonswmm]",
   "tests/test_unread_settings_rulings.py::test_benchmarking_plotly_render_reads_the_aggregation_at_the_scaling_series",
   "tests/test_unread_settings_rulings.py::test_benchmarking_static_render_reaches_the_label_and_both_encoding_reads",
   "tests/test_unread_settings_rulings.py::test_conduit_render_reaches_its_label_and_quantile_reads",
@@ -9836,6 +9947,8 @@ nodes = [
   "tests/test_synth_static_plots.py::test_static_plots_generates_system_overview_figure",
   "tests/test_synth_swmm_output_inventory.py::test_both_families_carry_the_binary_output_series_on_the_axis_of_depth",
   "tests/test_synth_swmm_output_inventory.py::test_the_coupled_inflow_series_come_from_the_binary_output_not_the_report",
+  "tests/test_triton_rain_on_grid_rivanna.py::test_solver_reads_the_zone_map_completes_with_non_zero_depth[triton]",
+  "tests/test_triton_rain_on_grid_rivanna.py::test_solver_reads_the_zone_map_completes_with_non_zero_depth[tritonswmm]",
   "tests/test_unread_settings_rulings.py::test_benchmarking_plotly_render_reads_the_aggregation_at_the_scaling_series",
   "tests/test_unread_settings_rulings.py::test_benchmarking_static_render_reaches_the_label_and_both_encoding_reads",
   "tests/test_unread_settings_rulings.py::test_conduit_render_reaches_its_label_and_quantile_reads",
@@ -10996,6 +11109,14 @@ key = "tests/test_runoff_source.py::test_the_flooding_source_closes_on_the_repor
 reason = "pytest.skip(\"executes SWMM; the declared venue does not permit that\")"
 nodes = [
   "tests/test_runoff_source.py::test_the_flooding_source_closes_on_the_report_and_a_dry_event_is_recorded",
+]
+
+[[unproven]]
+kind = "site"
+key = "tests/test_selection_gap_fates.py::test_the_plugin_reports_a_selecting_job_for_every_node_and_the_fated_one_for_every_row::pytest.importorskip#1"
+reason = "pytest.importorskip(\"pytest_admission.cli\", reason=\"pytest-admission is not installed in this environment\")"
+nodes = [
+  "tests/test_selection_gap_fates.py::test_the_plugin_reports_a_selecting_job_for_every_node_and_the_fated_one_for_every_row",
 ]
 
 [[unproven]]

@@ -1656,28 +1656,38 @@ class TRITONSWMM_scenario:
         secs = seconds % 60
         return f"{hours:02d}:{minutes:02d}:{secs:02d}"
 
-    def _n_hydrograph_sources(self) -> int:
-        """Count of TRITON inflow sources, 0 when SWMM hydrology is disabled.
+    def _swmm_hydrology_runs(self) -> bool:
+        """True when an enabled adapter's runoff source is SWMM hydrology (`runoff.runoff_sources_for`, DR-3).
 
-        `strmflow/loc.txt` is written by `write_hydrograph_files`, which the
-        `toggle_use_swmm_for_hydrology` gate in `prepare_scenario` correctly skips
-        when `toggle_use_swmm_for_hydrology` is False -- so
-        both cfg generators' `pd.read_csv(hyg_locs)` died on a file that is
-        absent by design. Zero is not a fallback value here: with hydrology off
-        there are no inflow hydrographs at all, so it is the count.
+        SWMM hydrology runs only when `toggle_use_swmm_for_hydrology` is on AND an enabled adapter names it, and it is
+        the only source that writes `hydro.inp` and the hydrograph files. ONE expression with two consumers,
+        deliberately: `_n_hydrograph_sources` and `_swmm_inp_for_sim_duration` each read a file only this source
+        writes, and a second inline conditional is the second declaration that drifts. It did drift: the count gated
+        on the toggle alone, so a `rain_on_grid` scenario (toggle on, source not SWMM hydrology) died reading
+        `strmflow/loc.txt`, a file that source never writes.
+        """
+        return any(isinstance(source, runoff.SWMMHydrologyRunoff) for source in runoff.runoff_sources_for(self))
+
+    def _n_hydrograph_sources(self) -> int:
+        """Count of TRITON inflow sources, 0 when SWMM hydrology does not run.
+
+        `strmflow/loc.txt` is written by `write_hydrograph_files`, which `prepare_scenario` skips whenever SWMM
+        hydrology does not run (`_swmm_hydrology_runs`): the toggle off, or an analysis whose adapters name only
+        another source such as `rain_on_grid` -- so both cfg generators' `pd.read_csv(hyg_locs)` died on a file that
+        is absent by design. Zero is not a fallback value here: with no hydrology run there are no inflow
+        hydrographs at all, so it is the count.
 
         Paired with `_swmm_inp_for_sim_duration`; between them they cover all
         four unconditional hydrology-derived reads on the prepare path.
         """
-        if not self._system.cfg_system.toggle_use_swmm_for_hydrology:
+        if not self._swmm_hydrology_runs():
             return 0
         return len(pd.read_csv(self.scen_paths.hyg_locs))
 
     def _swmm_inp_for_sim_duration(self) -> Path:
         """The `.inp` to read `[OPTIONS]` START/END from when computing SIM_DUR_S.
 
-        `hydro.inp` is written ONLY by the SWMM hydrology runoff source, which runs only when
-        `toggle_use_swmm_for_hydrology` is on AND an enabled adapter names it (`runoff.runoff_sources_for`, DR-3).
+        `hydro.inp` is written ONLY by the SWMM hydrology runoff source (`_swmm_hydrology_runs`).
         Both TRITON cfg generators and the forcing-window check read a window, so a scenario in which no hydrology
         run happens -- the toggle off, or an analysis whose adapters name only another source (a loose-only or
         swmm-only analysis) -- died at `swmmio.Model` with a bare FileNotFoundError on a file that was never written.
@@ -1687,12 +1697,8 @@ class TRITONSWMM_scenario:
         which sets START_DATE/START_TIME/END_DATE/END_TIME once
         from one `first_tstep`/`last_tstep` pair, so `hydraulics.inp` -- written
         unconditionally -- carries an identical simulation window by construction.
-
-        ONE expression with two consumers, deliberately: a second inline
-        conditional in `_generate_TRITON_cfg` is the second declaration that
-        drifts, which is the defect `model_logfile_for` exists to prevent.
         """
-        if any(isinstance(source, runoff.SWMMHydrologyRunoff) for source in runoff.runoff_sources_for(self)):
+        if self._swmm_hydrology_runs():
             return Path(self.scen_paths.swmm_hydro_inp)
         return Path(self.scen_paths.swmm_hydraulics_inp)
 
