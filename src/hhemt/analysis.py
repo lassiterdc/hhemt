@@ -4242,6 +4242,17 @@ class TRITONSWMM_analysis:
         _tmp.replace(cfg_yaml)
         return cfg_yaml
 
+    def _report_format(self, format: "Literal['html','zip'] | None") -> "Literal['html','zip']":
+        """The format ``render_report`` renders: ``format`` when named, else ``report_html_mode`` over ``plots/``."""
+        if format is None:
+            from .config.report import report_figure_bytes, resolve_report_format
+
+            _cfg_report = getattr(self, "_cfg_report", None) or self.cfg_analysis.report
+            format = resolve_report_format(
+                _cfg_report.interactive.report_html_mode, report_figure_bytes(self.analysis_paths.analysis_dir)
+            )
+        return format
+
     def render_report(
         self,
         format: "Literal['html','zip'] | None" = None,
@@ -4312,13 +4323,7 @@ class TRITONSWMM_analysis:
         snakefile = self.analysis_paths.analysis_dir / snakefile_name
         _assert_snakefile_package_current(snakefile)
         _chose_format_here = format is None
-        if format is None:
-            from .config.report import report_figure_bytes, resolve_report_format
-
-            _cfg_report = getattr(self, "_cfg_report", None) or self.cfg_analysis.report
-            format = resolve_report_format(
-                _cfg_report.interactive.report_html_mode, report_figure_bytes(self.analysis_paths.analysis_dir)
-            )
+        format = TRITONSWMM_analysis._report_format(self, format)
         out = self.analysis_paths.analysis_dir / f"analysis_report.{format}"
         css_path = self.analysis_paths.analysis_dir / "report" / "report.css"
         # Brand-theme resolution. The dominant render path is

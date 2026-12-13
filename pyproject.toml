@@ -112,7 +112,7 @@ test = [
     "ruff==0.15.17",
     "ty==0.0.49",
     "pytest>=9,<9.2",  # pytest 9.2.0 stops reading the node id pytest-xdist 3.8.0 writes, so --dist loadgroup silently stops grouping
-    "pytest-admission==0.6.0",
+    "pytest-admission==0.7.0",
     # The kill-matrix mutant list (DR-13): mutmut generates the mutants pytest-admission's runner measures.
     "mutmut==3.8.1",
     "pytest-xdist>=3.0",
@@ -222,7 +222,7 @@ package = true
 # time, run `uv lock`, and review the diff of uv.lock like any dependency change.
 exclude-newer = "2026-11-16T17:00:00Z"
 # Admit the configured plugin release; all other packages retain the cutoff above.
-exclude-newer-package = { pytest-admission = "2026-12-11T00:00:00Z" }
+exclude-newer-package = { pytest-admission = "2026-12-12T02:25:42Z" }
 
 [tool.ty.environment]
   # Two tiers, per ### D144. UNSET -> .venv, the REPORTING stack (numpy 2.x / pandas 3.x),
@@ -317,6 +317,17 @@ sinks = [
     "hhemt.retrieval.descriptors:download",
     "hhemt.retrieval.descriptors.noaa_crm:fetch",
 ]
+# The seven compile and source-download sinks matched by method name when the walk cannot resolve a call's receiver
+# (a compile made through a fixture's returned object). Opt-in: other sinks share method names with unrelated callables.
+attribute_sinks = [
+    "hhemt.system:TRITONSWMM_system.compile_TRITON_SWMM",
+    "hhemt.system:TRITONSWMM_system.compile_TRITON_only",
+    "hhemt.system:TRITONSWMM_system.compile_SWMM",
+    "hhemt.system:TRITONSWMM_system._download_tritonswmm_source",
+    "hhemt.system:TRITONSWMM_system._compile_backend_locked",
+    "hhemt.system:TRITONSWMM_system._compile_triton_only_backend_locked",
+    "hhemt.system:TRITONSWMM_system._compile_SWMM_locked",
+]
 project_roots = ["src/hhemt", "tests"]
 registry = "tests/contracts.toml"
 record = "tests/admission_record.json"
@@ -389,6 +400,11 @@ field = "OVERRIDE_ISOLATED_NODE_IDS"
 
 [[tool.pytest-admission.hand_kept_lists]]
 path = "tests/cluster_only_nodes.toml"
+format = "toml"
+field = "node.id"
+
+[[tool.pytest-admission.hand_kept_lists]]
+path = "tests/simulation_census.toml"
 format = "toml"
 field = "node.id"
 

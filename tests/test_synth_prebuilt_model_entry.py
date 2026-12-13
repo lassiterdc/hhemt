@@ -49,6 +49,7 @@ def _depth_groups(analysis) -> dict[str, xr.Dataset]:
 
 
 def test_a_prebuilt_copy_of_a_prepared_runs_triton_inputs_reproduces_that_run(tmp_path, monkeypatch):
+    """Simulation-bearing because: it runs real TRITON analyses and compares their prepared inputs and results."""
     monkeypatch.setenv(_TEST_RUNS_ROOT_OVERRIDE_ENV, str(tmp_path))
     get_or_build_synthetic_case(DEFAULT_PARAMS, source_raster=None)
 

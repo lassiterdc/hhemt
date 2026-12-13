@@ -686,20 +686,30 @@ def test_arm_10_a_tier0_change_regenerates_the_derived_raster(tmp_path, monkeypa
     import rasterio
 
     import tests.fixtures.test_case_builder as tcb
+    from hhemt.analysis import TRITONSWMM_analysis as _RealAnalysis
     from tests.fixtures.synthetic_model import cache as synth_cache
 
     class _StubAnalysis:
-        """The analysis object, reduced to the two attributes this builder consumes.
+        """The analysis object, reduced to what this builder and the system's input preparation consume.
 
-        A synthetic builder touches its analysis for ``cfg_analysis.toggle_sensitivity_analysis``
-        and ``analysis_paths.analysis_dir`` only. The real constructor refuses a checkout with
-        modified tracked files, and every Build-stage tree has them by construction, so using
-        the real object would make this arm unrunnable exactly where it is needed.
+        A synthetic builder touches its analysis for ``cfg_analysis.toggle_sensitivity_analysis`` and
+        ``analysis_paths.analysis_dir``, and the system's input preparation then calls ``bind_surface_record``, which
+        is the real method (it reads ``analysis_paths.analysis_dir`` and nothing else). ``analysis_dir`` is the
+        absolute directory ``{system_directory}/{analysis_id}`` beside the analysis yaml it was given, so nothing the
+        preparation writes under it lands in the working directory. The real constructor refuses a checkout with
+        modified tracked files, and every Build-stage tree has them by construction, so using the real object would
+        make this arm unrunnable exactly where it is needed.
         """
 
-        def __init__(self, *_args, **_kwargs):
+        bind_surface_record = _RealAnalysis.bind_surface_record
+
+        def __init__(self, analysis_yaml, *_args, **_kwargs):
+            import yaml
+
+            analysis_yaml = Path(analysis_yaml)
+            analysis_id = yaml.safe_load(analysis_yaml.read_text())["analysis_id"]
             self.cfg_analysis = type("_Cfg", (), {"toggle_sensitivity_analysis": False})()
-            self.analysis_paths = type("_Paths", (), {"analysis_dir": Path(".")})()
+            self.analysis_paths = type("_Paths", (), {"analysis_dir": analysis_yaml.parent.resolve() / analysis_id})()
 
     monkeypatch.setattr(tcb, "provision_borrower", lambda *_a, **_k: None)
     monkeypatch.setattr(tcb, "TRITONSWMM_analysis", _StubAnalysis)

@@ -23,7 +23,6 @@ import pytest
 from hhemt.bundle._reprex import extract_reprex_bundle
 from hhemt.experiments import TRITON_SWMM_experiment
 from hhemt.publishing import _resolve_upload
-from tests.hydroshare_fakes import FakeBagHS as _FakeHS
 
 
 def _tree(root: Path) -> dict[str, bytes | None]:
@@ -36,10 +35,11 @@ def _tree(root: Path) -> dict[str, bytes | None]:
 
 
 def _hydroshare_fetch(src_zip: Path, work: Path) -> Path:
+    """Land ``src_zip`` as the HydroShare fetch does once the download has saved it beside ``dest``."""
     work.mkdir(exist_ok=True)
-    return TRITON_SWMM_experiment._fetch_deposit_files(
-        "hydroshare", res_identifier="abc", dest=work / "case", hs=_FakeHS(src_zip), validate=False
-    )
+    staged = work / "abc.zip"
+    staged.write_bytes(src_zip.read_bytes())
+    return TRITON_SWMM_experiment._land_hydroshare_bag(staged, work / "case", expected_manifest=None, validate=False)
 
 
 def _extract_with(site: str, src_zip: Path, workdir: Path) -> Path:
@@ -87,6 +87,7 @@ def _zip_of(path: Path, names: list[str]) -> None:
             zf.writestr(zipfile.ZipInfo(name), b"" if name.endswith("/") else f"entry {index} of {name}\n".encode() * 3)
 
 
+@pytest.mark.contract("hydroshare-bag-landing")
 @pytest.mark.parametrize("site", ["reprex", "hydroshare"])
 def test_site_lands_the_tree_extractall_lands_for_unusual_and_hostile_entry_names(tmp_path, site):
     """Property: the call site writes exactly the files and directories ``ZipFile.extractall`` writes.
@@ -145,6 +146,7 @@ def _flip_payload_byte(path: Path, name: str) -> None:
     path.write_bytes(bytes(raw))
 
 
+@pytest.mark.contract("hydroshare-bag-landing")
 @pytest.mark.parametrize("site", ["reprex", "hydroshare"])
 @pytest.mark.parametrize("damage", ["bad_crc_in_a_middle_member", "not_a_zip_at_all", "truncated_zip"])
 def test_site_raises_the_exception_the_stdlib_raises_on_a_damaged_archive(tmp_path, site, damage):
@@ -187,6 +189,7 @@ def test_site_raises_the_exception_the_stdlib_raises_on_a_damaged_archive(tmp_pa
     assert str(got.value) == str(expected)
 
 
+@pytest.mark.contract("hydroshare-bag-landing")
 def test_hydroshare_fetch_overwrites_a_same_size_stale_file_already_in_the_target(tmp_path):
     """Property: a file already on disk at an entry's path is replaced by the entry's bytes, whatever its size.
 

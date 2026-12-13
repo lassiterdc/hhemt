@@ -5856,3 +5856,11 @@ non_breaking_allowlist:
     layout_signature: e13bac2db24f5a81e9282b8112c5ec056ef14850ecd689aec7e15fc417d52644
     justification: |-
       Landing L2 (HEC-RAS 2D adapter): additive, defaulted fields and helpers only (analysis open_boundaries_by_adapter, system hecras_mesh, descriptor capability fields, CF water-surface names, effective_open_boundaries reader); no existing on-disk layout path, name or value changes, so no migration is owed.
+  - path: src/hhemt/config/analysis.py
+    layout_signature: 99590021b0e03690b1caaf6292c612ed7c9369d8309699ca1fb6a370a6a0c041
+    justification: |-
+      Landing L2 of the corpus-reset run: one field description string reworded (open_boundaries_by_adapter); no field, type, default or alias changed.
+  - path: src/hhemt/sensitivity_analysis.py
+    layout_signature: 3a237224cc58ed96a47799857127886fa0f17e5f33d3b86d4da15c4cee89e671
+    justification: |-
+      Landing L2 of the corpus-reset run: behaviour-preserving extraction of helpers; no persisted layout changed.

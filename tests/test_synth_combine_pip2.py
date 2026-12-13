@@ -61,12 +61,21 @@ sys.meta_path.insert(0, _ClearDirty())
 
 
 @pytest.fixture
-def golden_rendered(golden_multisim_analysis, monkeypatch, tmp_path):
+def golden_rendered(golden_extractor, monkeypatch, tmp_path):
     """The multi-sim golden with a rendered report: a golden carries no plots, so a dry run writes the Snakefile and a
     local reprocess renders the report stage from the golden's data. The interpreter directory goes on ``PATH`` (the
-    workflow calls a bare ``python`` and ``snakemake``) and the identity shim on the children's ``PYTHONPATH``."""
-    from tests.fixtures.golden_trees import dry_run_plan
+    workflow calls a bare ``python`` and ``snakemake``) and the identity shim on the children's ``PYTHONPATH``.
 
+    The golden's consolidated store was built by the two-pass method and holds no allocation record, so the reprocess
+    that rebuilds it must consolidate by the two passes; the write-through refuses it unless
+    ``toggle_timeseries_two_pass_fallback: true`` is stated in the analysis config (as ``golden_multisim_two_pass``
+    does), which is stated in the config text before construction."""
+    from tests.fixtures.golden_trees import construct_golden_analysis, dry_run_plan
+
+    system_dir = golden_extractor("multisim")
+    cfg = system_dir / "analysis_config.yaml"
+    cfg.write_text(cfg.read_text() + "\ntoggle_timeseries_two_pass_fallback: true\n")
+    golden_multisim_analysis = construct_golden_analysis(system_dir)
     shim_dir = tmp_path / "identity_shim"
     shim_dir.mkdir()
     (shim_dir / "sitecustomize.py").write_text(_IDENTITY_SHIM)
@@ -121,6 +130,8 @@ def test_combine_pip2_roundtrip(golden_rendered, tmp_path):
     from the bundle directory.
     A second correct implementation still passes: one that lays out paired_figures/ subfolders
     differently below each base directory, since only per-base presence is asserted.
+
+    Simulation-bearing because: the bundles it combines derive from a real run; hand-built ones cannot show composition.
     """
     a, b = _two_bundles(golden_rendered, tmp_path)
     cb = combine_bundle([a, b], unzipped=True)  # raises if a BLOCKING divergence exists (none here)

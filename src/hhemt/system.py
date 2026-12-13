@@ -732,7 +732,22 @@ class TRITONSWMM_system:
 
     def _download_tritonswmm_source(self, verbose: bool = True):
         """Download TRITON-SWMM source code from git repository."""
-        TRITONSWMM_software_directory = self.cfg_system.TRITONSWMM_software_directory
+        TRITONSWMM_system._clone_tritonswmm_source(
+            url=self.cfg_system.TRITONSWMM_git_URL,
+            branch_key=self.cfg_system.TRITONSWMM_branch_key,
+            target=self.cfg_system.TRITONSWMM_software_directory,
+            config_path=self.system_config_yaml,
+            verbose=verbose,
+        )
+
+    @staticmethod
+    def _clone_tritonswmm_source(*, url, branch_key, target: Path, config_path, verbose: bool = True) -> None:
+        """Clone ``url`` to ``target``, check out ``branch_key`` when one is set, and initialise the submodules.
+
+        The provisioning half of ``_download_tritonswmm_source``, split out so the clone target and the steps'
+        refusals are checked over a local remote. ``config_path`` names the system config in a refusal.
+        """
+        TRITONSWMM_software_directory = target
 
         if verbose:
             print(
@@ -803,7 +818,7 @@ class TRITONSWMM_system:
                     "explicit post-condition. Check for a held file handle, a read-only "
                     "child, or a concurrent process using this tree."
                 ),
-                config_path=self.system_config_yaml,
+                config_path=config_path,
             )
 
         # STEP 2 -- clone. The clone TARGET is named EXPLICITLY from the configured
@@ -818,15 +833,15 @@ class TRITONSWMM_system:
         # pin would verify clean.
         _run_step(
             "clone",
-            ["git", "clone", str(self.cfg_system.TRITONSWMM_git_URL), TRITONSWMM_software_directory.name],
+            ["git", "clone", str(url), TRITONSWMM_software_directory.name],
             cwd=TRITONSWMM_software_directory.parent,
         )
 
         # STEP 3 -- checkout the pin, when one is configured.
-        if self.cfg_system.TRITONSWMM_branch_key:
+        if branch_key:
             _run_step(
                 "checkout",
-                ["git", "checkout", str(self.cfg_system.TRITONSWMM_branch_key)],
+                ["git", "checkout", str(branch_key)],
                 cwd=TRITONSWMM_software_directory,
             )
 
@@ -2081,26 +2096,13 @@ class TRITONSWMM_system:
                 return_code=1,
             ) from exc
 
-    def _compile_SWMM_locked(
-        self,
-        recompile_if_already_done_successfully: bool,
-        redownload_swmm_if_exists: bool,
-        verbose: bool,
-        build_dir: Path,
-    ):
-        """Compile standalone SWMM. Caller MUST hold the per-build-dir compile lock."""
-        if self.compilation_swmm_successful and not recompile_if_already_done_successfully:
-            if verbose:
-                print("[SWMM] Already compiled successfully (skipping)", flush=True)
-            return
+    def _write_swmm_compile_script(self, build_dir: Path, *, redownload_swmm_if_exists: bool) -> Path:
+        """Write ``compile_swmm.sh`` under ``build_dir`` and return its path; start no process.
 
-        if verbose:
-            print(f"\n{'=' * 60}", flush=True)
-            print("Compiling Standalone EPA SWMM", flush=True)
-            print("=" * 60, flush=True)
-
+        The generating half of ``_compile_SWMM_locked``, split out so the script's text (the clone branch, the
+        producer check, the module loads) is checked without a compile.
+        """
         swmm_source_dir = build_dir / "swmm_source"
-        logfile = build_dir / "compilation.log"
         script_file = build_dir / "compile_swmm.sh"
 
         # Generate compilation script
@@ -2187,6 +2189,32 @@ class TRITONSWMM_system:
         build_dir.mkdir(parents=True, exist_ok=True)
         script_file.write_text("\n".join(bash_script_lines))
         script_file.chmod(0o755)
+        return script_file
+
+    def _compile_SWMM_locked(
+        self,
+        recompile_if_already_done_successfully: bool,
+        redownload_swmm_if_exists: bool,
+        verbose: bool,
+        build_dir: Path,
+    ):
+        """Compile standalone SWMM. Caller MUST hold the per-build-dir compile lock."""
+        if self.compilation_swmm_successful and not recompile_if_already_done_successfully:
+            if verbose:
+                print("[SWMM] Already compiled successfully (skipping)", flush=True)
+            return
+
+        if verbose:
+            print(f"\n{'=' * 60}", flush=True)
+            print("Compiling Standalone EPA SWMM", flush=True)
+            print("=" * 60, flush=True)
+
+        swmm_source_dir = build_dir / "swmm_source"
+        logfile = build_dir / "compilation.log"
+
+        script_file = TRITONSWMM_system._write_swmm_compile_script(
+            self, build_dir, redownload_swmm_if_exists=redownload_swmm_if_exists
+        )
 
         if verbose:
             print("[SWMM] Starting compilation...", flush=True)

@@ -107,6 +107,8 @@ def test_stored_flood_velocity_equals_discharge_over_depth_from_the_raw_rasters(
     file count), a skipped arm (this test fails rather than skips).
     Second correct implementation: any reduction that recomputes the same four quantities from the stored
     timeseries instead of the raw files; it passes because it agrees to float32 rounding.
+
+    Simulation-bearing because: it recomputes velocity from the raw rasters a real solver run wrote.
     """
     arm_name, out_dir_attr, summary_attr, tseries_attr = arm
     analysis = synthetic_multisim_completed

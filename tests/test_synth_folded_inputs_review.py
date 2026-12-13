@@ -20,8 +20,6 @@ import pytest
 import tests.conftest as suite_conftest
 import tests.test_synth_01_singlesim as single
 
-pytestmark = [pytest.mark.usefixtures("tritonswmm_cpu_compiled")]
-
 _REPO = Path(__file__).resolve().parents[1]
 _TESTS = _REPO / "tests"
 _CONFTEST = _TESTS / "conftest.py"
@@ -212,6 +210,7 @@ def test_the_docs_page_names_only_identifiers_the_merged_code_defines():
     assert not missing, f"the page names identifiers that no source file defines: {missing}"
 
 
+@pytest.mark.usefixtures("tritonswmm_cpu_compiled")
 def test_the_run_stage_assertion_holds_when_the_file_is_entered_again_on_the_cached_tree(
     synth_all_models_analysis_cached,
 ):
@@ -234,6 +233,8 @@ def test_the_run_stage_assertion_holds_when_the_file_is_entered_again_on_the_cac
     time (the toolkit's force marker), or keeps the solver-read evidence in a place the clearing does not reach.
     Invocation: not isolatable from this tree - discrimination shown instead: a run stage that forces the solver to
     execute, or one that reads persisted evidence, greens this test.
+
+    Simulation-bearing because: it needs the warm cached tree left by a real run and processing stage.
     """
     analysis = synth_all_models_analysis_cached
     single.test_prepare_all_scenarios(analysis)

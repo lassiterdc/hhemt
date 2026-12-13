@@ -25,13 +25,12 @@ from hhemt.eda.cross_sim_identity import (
 
 # ---- Non-sensitivity skip + graceful-absent (BOTH build) and the build-free kernel ----
 #
-# The first two members reach a BUILT fixture and compile on a cold cache:
-# `test_non_sensitivity_returns_skipped` via `synth_multi_sim_analysis_cached`
-# (`retrieve_synth_multi_sim_test_case`) and `test_validate_analysis_graceful_absent` via
-# `synthetic_multisim_completed`, whose own fixture argument is `tritonswmm_cpu_compiled`.
-# Only the second carries `slow`, so an `-m "not slow"` selection does NOT exclude the first —
-# deselect both by node id to run this file where compiling is not permitted. The three
-# `compare_variable_exact` / `_combine_cells` members take no fixture and run anywhere.
+# The first member, `test_non_sensitivity_returns_skipped`, reaches a BUILT fixture and compiles on a cold cache, via
+# `synth_multi_sim_analysis_cached` (`retrieve_synth_multi_sim_test_case`); it does not carry `slow`, so an
+# `-m "not slow"` selection does NOT exclude it — deselect it by node id to run this file where compiling is not
+# permitted. `test_validate_analysis_graceful_absent` reads the multisim golden and the sensitivity tests below read
+# the sensitivity golden, so neither compiles. The three `compare_variable_exact` / `_combine_cells` members take no
+# fixture and run anywhere.
 
 
 def test_non_sensitivity_returns_skipped(synth_multi_sim_analysis_cached):
@@ -46,9 +45,10 @@ def test_non_sensitivity_returns_skipped(synth_multi_sim_analysis_cached):
     assert "N/A" in result.verdict.summary
 
 
+@pytest.mark.contract("eda-cross-sim-identity")
 @pytest.mark.requires_snakemake_subprocess
 @pytest.mark.slow
-def test_validate_analysis_graceful_absent(synthetic_multisim_completed):
+def test_validate_analysis_graceful_absent(golden_multisim_analysis):
     """No eda/ dir -> no EDA row; validate_analysis is unchanged from today.
 
     Uses the built (post-consolidate) multisim fixture because validate_analysis
@@ -57,7 +57,7 @@ def test_validate_analysis_graceful_absent(synthetic_multisim_completed):
     Byte identity across compute configurations row."""
     from hhemt.analysis_validation import validate_analysis
 
-    report = validate_analysis(synthetic_multisim_completed)
+    report = validate_analysis(golden_multisim_analysis)
     assert not any(c.name == "Byte identity across compute configurations" for c in report.checks)
 
 
@@ -106,7 +106,7 @@ def test_combine_cells_single_and_multi():
     cell — the minimal native+container suite, one non-reference sub + one event — is the
     DEGENERATE combine_by_coords case (raises "Could not find any dimension coordinates"
     on the Rivanna py3.11 xarray). The helper returns the lone cell directly there and
-    still hypercube-stitches N>=2. The slow synthetic_sensitivity_completed fixture has
+    still hypercube-stitches N>=2. The sensitivity golden has
     multiple subs, so it never exercised the single-cell path."""
     from hhemt.eda.cross_sim_identity import _combine_cells
 
@@ -143,21 +143,21 @@ def test_combine_cells_single_and_multi():
 # ---- Slow tier (one real build, session-cached): summaries-present sensitivity ----
 
 
+@pytest.mark.contract("eda-cross-sim-identity")
 @pytest.mark.requires_snakemake_subprocess
 @pytest.mark.slow
-def test_sensitivity_master_identical_passes(synthetic_sensitivity_completed):
+def test_sensitivity_master_identical_passes(golden_sensitivity_analysis):
     """On a benchmarking sensitivity master whose subs vary ONLY compute config,
     every tracked variable is bit-identical and the verdict passes; the artifact
     + verdict JSON are written under {analysis_dir}/eda/.
 
-    Substrate: synthetic_sensitivity_completed (conftest.py) runs the synth
-    sensitivity master once per session to the f_consolidate_experiment_complete
-    state, materializing per-member summaries on disk. The equality presupposes that
-    the synth solver is bit-reproducible across the 4 compute modes; if a future
-    substrate stops being so, the response is to RE-SCOPE this to 'the check ran and
+    Substrate: golden_sensitivity_analysis (tests/fixtures/golden_trees.py) extracts the committed sensitivity
+    golden, a finished master at the f_consolidate_experiment_complete state with per-member summaries on disk.
+    The equality presupposes that the golden's four compute modes carry bit-identical values; if a future
+    golden stops doing so, the response is to RE-SCOPE this to 'the check ran and
     returned a well-formed verdict + artifact', never to relax the equality in place —
     a relaxed equality is a check that cannot fail."""
-    analysis = synthetic_sensitivity_completed.experiment
+    analysis = golden_sensitivity_analysis
     result = check_cross_sim_identity(analysis)
     assert result.skipped is False
     assert result.verdict is not None
@@ -188,9 +188,10 @@ def test_sensitivity_master_identical_passes(synthetic_sensitivity_completed):
     assert result.verdict.applicable is True
 
 
+@pytest.mark.contract("eda-cross-sim-identity")
 @pytest.mark.requires_snakemake_subprocess
 @pytest.mark.slow
-def test_sensitivity_master_across_family_characterizes(synthetic_sensitivity_completed):
+def test_sensitivity_master_across_family_characterizes(golden_sensitivity_analysis):
     """Across-family (``within_family=False``): the verdict NEVER asserts equality.
 
     Whether or not the subs are bit-identical, the across-family verdict is
@@ -198,7 +199,7 @@ def test_sensitivity_master_across_family_characterizes(synthetic_sensitivity_co
     the contribution). The persisted artifact + verdict JSON are still written
     under {analysis_dir}/eda/, and the verdict's name/contract is unchanged — only
     passed/summary/details semantics branch on within_family."""
-    analysis = synthetic_sensitivity_completed.experiment
+    analysis = golden_sensitivity_analysis
     result = check_cross_sim_identity(analysis, within_family=False)
     assert result.skipped is False
     assert result.verdict is not None
@@ -214,13 +215,14 @@ def test_sensitivity_master_across_family_characterizes(synthetic_sensitivity_co
     assert vp["passed"] is True
 
 
+@pytest.mark.contract("eda-cross-sim-identity")
 @pytest.mark.requires_snakemake_subprocess
 @pytest.mark.slow
-def test_verdict_surfaces_in_validate_analysis(synthetic_sensitivity_completed):
+def test_verdict_surfaces_in_validate_analysis(golden_sensitivity_analysis):
     """A persisted EDA verdict is merged into validate_analysis()'s ValidationReport."""
     from hhemt.analysis_validation import validate_analysis
 
-    analysis = synthetic_sensitivity_completed.experiment
+    analysis = golden_sensitivity_analysis
     check_cross_sim_identity(analysis)
     report = validate_analysis(analysis)
     eda_checks = [c for c in report.checks if c.name == "Byte identity across compute configurations"]
@@ -228,9 +230,10 @@ def test_verdict_surfaces_in_validate_analysis(synthetic_sensitivity_completed):
     assert eda_checks[0].level == "aggregate"
 
 
+@pytest.mark.contract("eda-cross-sim-identity")
 @pytest.mark.requires_snakemake_subprocess
 @pytest.mark.slow
-def test_identity_group_partition_persisted(synthetic_sensitivity_completed):
+def test_identity_group_partition_persisted(golden_sensitivity_analysis):
     """The additive byte-identity PARTITION (identity_group) is persisted into the artifact.
 
     Producer contract: identity_group is int32 with dims `("sa_id",)`. The coordinate the
@@ -244,7 +247,7 @@ def test_identity_group_partition_persisted(synthetic_sensitivity_completed):
     reference_group attr. Two subs share a label iff byte-identical on the config-diff
     variables at every event -- so on a bit-identical master (verdict passed) every sub +
     the reference collapse to ONE group."""
-    analysis = synthetic_sensitivity_completed.experiment
+    analysis = golden_sensitivity_analysis
     result = check_cross_sim_identity(analysis)
     ds = xr.open_zarr(result.artifact_path, consolidated=False)
 

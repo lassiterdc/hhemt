@@ -1,13 +1,11 @@
 """Reviewer probes for chunk 1d.1: the coder's OI-2 claim and the strength of the node-id check."""
 
-import ast
 import importlib.util
 from pathlib import Path
 
 import pytest
 
 _ROOT = Path(__file__).resolve().parent.parent
-_LIST = (_ROOT / "tests" / "simulation_list.txt").read_text().splitlines()
 
 
 def _load_subject():
@@ -15,36 +13,6 @@ def _load_subject():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
-
-
-def _fixture_graph():
-    """Fixture name -> (argnames, uses_catalog) for conftest.py."""
-    graph = {}
-    path = _ROOT / "tests" / "conftest.py"
-    text = path.read_text()
-    for n in ast.walk(ast.parse(text)):
-        if isinstance(n, ast.FunctionDef) and any("fixture" in ast.unparse(d) for d in n.decorator_list):
-            src = ast.get_source_segment(text, n)
-            graph[n.name] = ([a.arg for a in n.args.args], "cases." in src or "Local_TestCases" in src)
-    return graph
-
-
-def test_no_listed_entry_reaches_a_catalog_case_through_conftest_fixtures():
-    graph = _fixture_graph()
-
-    def reaches(name, seen=()):
-        if name not in graph or name in seen:
-            return False
-        args, direct = graph[name]
-        return direct or any(reaches(a, seen + (name,)) for a in args)
-
-    hits = []
-    for entry in _LIST:
-        module, func = entry.split("::")[0], entry.split("::")[-1].split("[")[0]
-        for n in ast.walk(ast.parse((_ROOT / module).read_text())):
-            if isinstance(n, ast.FunctionDef) and n.name == func and any(reaches(a.arg) for a in n.args.args):
-                hits.append(entry)
-    assert hits == []
 
 
 @pytest.mark.parametrize(

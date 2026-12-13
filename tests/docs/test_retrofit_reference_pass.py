@@ -7,8 +7,8 @@ each has a finder over the syntax tree of the module that decides it:
 
 - `TRITONSWMM_analysis.run` takes `report_config` and, when the argument is given, loads that file, else reads
   `self.cfg_analysis.report`;
-- `TRITONSWMM_analysis.render_report` resolves the settings of a render as `getattr(self, "_cfg_report", None) or
-  self.cfg_analysis.report`;
+- `TRITONSWMM_analysis.render_report`, through `_report_format`, resolves the settings of a render as
+  `getattr(self, "_cfg_report", None) or self.cfg_analysis.report`;
 - `render_report_runner` sets `analysis._cfg_report` from the `--report-config` file when the workflow passes one.
 
 The page is read by anchor (the code spans `report_config=` and `analysis.run()` and the `report_html_mode` setting
@@ -82,9 +82,15 @@ def run_resolves_report_config_then_analysis_report(source: str) -> bool:
 
 
 def render_reads_run_report_before_analysis_report(source: str) -> bool:
-    """True when `render_report` sets `_cfg_report` from `getattr(self, "_cfg_report", None) or <analysis report>`."""
-    fn = _method(source, "TRITONSWMM_analysis", "render_report")
-    if fn is None:
+    """True when `render_report` calls `_report_format`, which reads the run-entry report before the analysis one.
+
+    The assignment read is `getattr(self, "_cfg_report", None) or <analysis report>`.
+    """
+    render = _method(source, "TRITONSWMM_analysis", "render_report")
+    fn = _method(source, "TRITONSWMM_analysis", "_report_format")
+    if render is None or fn is None:
+        return False
+    if not any(isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "_report_format" for n in ast.walk(render)):
         return False
     for node in ast.walk(fn):
         value = node.value if isinstance(node, ast.Assign) else None
@@ -150,7 +156,8 @@ def test_run_prefers_the_given_report_config_over_the_analysis_report():
 def test_render_report_reads_the_run_entry_report_before_the_analysis_report():
     """Property: `render_report` takes the settings of a render from the run-entry report, else the analysis report.
 
-    Class: the `_cfg_report` assignment in `TRITONSWMM_analysis.render_report`. Why it is required: the container
+    Class: the `_cfg_report` assignment in `TRITONSWMM_analysis._report_format`, which `render_report` calls.
+    Why it is required: the container
     choice of a run given `report_config=` is made here, so the page sentence holds only while this line reads the
     run-entry value first. What kills it: reading `self.cfg_analysis.report` alone. A second correct implementation
     under which it still passes: one that names the run-entry attribute through a property, because the finder reads

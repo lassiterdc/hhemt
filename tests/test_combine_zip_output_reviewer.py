@@ -13,9 +13,13 @@ import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 import hhemt.bundle as bundle_pkg
 from hhemt.bundle import _combine as C
 from hhemt.version_migration.constants import BUNDLE_MANIFEST_FILENAME
+
+pytestmark = pytest.mark.usefixtures("scheduler_binaries_absent")
 
 
 def test_combine_command_called_from_python_passes_real_values_for_every_option(tmp_path: Path, monkeypatch) -> None:

@@ -93,16 +93,17 @@ def test_nan_dry_cells_count_identical():
 # ---- Slow tier: the harness against the synth sensitivity master ----
 
 
+@pytest.mark.contract("config-diff-predicates-agree")
 @pytest.mark.requires_snakemake_subprocess
 @pytest.mark.slow
-def test_synth_master_compliant_equals_positional(synthetic_sensitivity_completed):
+def test_synth_master_compliant_equals_positional(golden_sensitivity_analysis):
     """On the synth sensitivity master (shared DEM grid) the compliant and positional
     predicates AGREE for every (sub, tracked-variable) -- no reporting-calc artifact.
 
     Agreement, NOT identity: the synth solver need not be bit-reproducible across the compute
     modes; what R3 guards is that the two predicates never DISAGREE on aligned data (a
     disagreement is what _config_diff.py's positional read would misreport)."""
-    master = Path(synthetic_sensitivity_completed.experiment.analysis_paths.analysis_dir)
+    master = Path(golden_sensitivity_analysis.analysis_paths.analysis_dir)
     out_type = _detect_out_type(master)
     subs = sorted(d for d in (master / "members").glob("member_*") if d.is_dir())
     assert len(subs) >= 2, "a sensitivity master must have >=2 members"

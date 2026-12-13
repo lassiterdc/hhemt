@@ -35,17 +35,15 @@ The configuration pins pytest-admission 0.2.1, which reads the isolated-node tab
 | `src/hhemt/experiment_definition.py::_fetch_sdist_chunks#2` | `hhemt.experiment_definition:_fetch_sdist_chunks` | Streams source archive. |
 | `src/hhemt/experiments.py::TRITON_SWMM_experiment._fetch_deposit_files#1` | `hhemt.experiments:TRITON_SWMM_experiment._fetch_deposit_files` | Reads Zenodo record. |
 | `src/hhemt/experiments.py::TRITON_SWMM_experiment._fetch_deposit_files#2` | `hhemt.experiments:TRITON_SWMM_experiment._fetch_deposit_files` | Reads HydroShare resource. |
-| `src/hhemt/experiments.py::TRITON_SWMM_experiment._download_hydroshare_bag#1` | `hhemt.experiments:TRITON_SWMM_experiment._download_hydroshare_bag` | Polls/downloads resource archive. |
-| `src/hhemt/experiments.py::TRITON_SWMM_experiment._download_hydroshare_bag#2` | non-launching | Writes already downloaded response bytes locally. |
+| `src/hhemt/experiments.py::TRITON_SWMM_experiment._poll_for_bag#1` | `hhemt.experiments:TRITON_SWMM_experiment._download_hydroshare_bag` | Polls/downloads resource archive. |
+| `src/hhemt/experiments.py::TRITON_SWMM_experiment._poll_for_bag#2` | non-launching | Writes already downloaded response bytes locally. |
 | `src/hhemt/experiments.py::TRITON_SWMM_experiment._fetch_single_hydroshare_zip#1` | `hhemt.experiments:TRITON_SWMM_experiment._fetch_single_hydroshare_zip` | Obtains resource for direct zip fetch. |
 | `src/hhemt/experiments.py::TRITON_SWMM_experiment._fetch_single_hydroshare_zip#2` | `hhemt.experiments:TRITON_SWMM_experiment._fetch_single_hydroshare_zip` | Lists remote files. |
 | `src/hhemt/experiments.py::TRITON_SWMM_experiment._fetch_single_hydroshare_zip#3` | `hhemt.experiments:TRITON_SWMM_experiment._fetch_single_hydroshare_zip` | Downloads resource file. |
 | `src/hhemt/experiments.py::TRITON_SWMM_experiment._fetch_file_by_url#1` | `hhemt.experiments:TRITON_SWMM_experiment._fetch_file_by_url` | Downloads URL. |
-| `src/hhemt/experiments.py::TRITON_SWMM_experiment._connect_to_hydroshare#1` | non-launching | Constructs anonymous client; validation request follows separately. |
-| `src/hhemt/experiments.py::TRITON_SWMM_experiment._connect_to_hydroshare#2` | `hhemt.experiments:TRITON_SWMM_experiment._connect_to_hydroshare` | Validates public resource remotely. |
-| `src/hhemt/experiments.py::TRITON_SWMM_experiment._connect_to_hydroshare#3` | `hhemt.experiments:TRITON_SWMM_experiment._connect_to_hydroshare` | Authenticates credentialed client. |
-| `src/hhemt/experiments.py::TRITON_SWMM_experiment._connect_to_hydroshare#4` | `hhemt.experiments:TRITON_SWMM_experiment._connect_to_hydroshare` | Validates credentialed resource. |
-| `src/hhemt/experiments.py::TRITON_SWMM_experiment._connect_to_hydroshare#5` | `hhemt.experiments:TRITON_SWMM_experiment._connect_to_hydroshare` | Interactive sign-in. |
+| `src/hhemt/experiments.py::TRITON_SWMM_experiment._connect_with#1` | `hhemt.experiments:TRITON_SWMM_experiment._connect_to_hydroshare` | Validates public resource remotely. |
+| `src/hhemt/experiments.py::TRITON_SWMM_experiment._connect_with#2` | `hhemt.experiments:TRITON_SWMM_experiment._connect_to_hydroshare` | Validates credentialed resource. |
+| `src/hhemt/experiments.py::TRITON_SWMM_experiment._connect_with#3` | `hhemt.experiments:TRITON_SWMM_experiment._connect_to_hydroshare` | Interactive sign-in. |
 | `src/hhemt/export_scenario_status.py::gather_hpc_partition_info#1` | non-launching | Discovers status tool availability. |
 | `src/hhemt/export_scenario_status.py::gather_hpc_partition_info#2` | non-launching | Reads partition inventory. |
 | `src/hhemt/export_scenario_status.py::gather_hpc_partition_info#3` | non-launching | Reads partition details. |
@@ -58,24 +56,23 @@ The configuration pins pytest-admission 0.2.1, which reads the isolated-node tab
 | `src/hhemt/globus_transfer.py::GlobusTransferManager._get_authenticated_client#3` | non-launching | Builds authorization URL. |
 | `src/hhemt/globus_transfer.py::GlobusTransferManager._get_authenticated_client#4` | `hhemt.globus_transfer:GlobusTransferManager._get_authenticated_client` | Exchanges authorization code remotely. |
 | `src/hhemt/globus_transfer.py::GlobusTransferManager._get_authenticated_client#5` | non-launching | Constructs transfer client with authorizer. |
-| `src/hhemt/invalidating_fixes_skew.py::fetch_remote_registry#1` | non-launching | Builds request object without opening it. |
-| `src/hhemt/invalidating_fixes_skew.py::fetch_remote_registry#2` | `hhemt.invalidating_fixes_skew:fetch_remote_registry` | Reads remote registry. |
+| `src/hhemt/invalidating_fixes_skew.py::_read_registry#1` | `hhemt.invalidating_fixes_skew:fetch_remote_registry` | Reads remote registry (builds the request its opener opens). |
 | `src/hhemt/provenance.py::_describe_version#1` | non-launching | Reads version from git. |
 | `src/hhemt/provenance.py::_is_dirty#1` | non-launching | Reads dirty status. |
 | `src/hhemt/publishing.py::_ZenodoTarget.publish#1` | non-launching | Constructs HTTP session. |
-| `src/hhemt/publishing.py::_ZenodoTarget.publish#2` | `hhemt.publishing:_ZenodoTarget.publish` | Creates remote draft. |
-| `src/hhemt/publishing.py::_ZenodoTarget.publish#3` | `hhemt.publishing:_ZenodoTarget.publish` | Updates metadata. |
-| `src/hhemt/publishing.py::_ZenodoTarget.publish#4` | `hhemt.publishing:_ZenodoTarget.publish` | Initializes file upload. |
-| `src/hhemt/publishing.py::_ZenodoTarget.publish#5` | `hhemt.publishing:_ZenodoTarget.publish` | Uploads file content. |
-| `src/hhemt/publishing.py::_ZenodoTarget.publish#6` | `hhemt.publishing:_ZenodoTarget.publish` | Commits file upload. |
-| `src/hhemt/publishing.py::_ZenodoTarget.publish#7` | `hhemt.publishing:_ZenodoTarget.publish` | Publishes draft. |
-| `src/hhemt/publishing.py::_ZenodoTarget.publish#8` | `hhemt.publishing:_ZenodoTarget.publish` | Reads published record. |
+| `src/hhemt/publishing.py::_ZenodoTarget._publish_via#1` | `hhemt.publishing:_ZenodoTarget.publish` | Creates remote draft. |
+| `src/hhemt/publishing.py::_ZenodoTarget._publish_via#2` | `hhemt.publishing:_ZenodoTarget.publish` | Updates metadata. |
+| `src/hhemt/publishing.py::_ZenodoTarget._publish_via#3` | `hhemt.publishing:_ZenodoTarget.publish` | Initializes file upload. |
+| `src/hhemt/publishing.py::_ZenodoTarget._publish_via#4` | `hhemt.publishing:_ZenodoTarget.publish` | Uploads file content. |
+| `src/hhemt/publishing.py::_ZenodoTarget._publish_via#5` | `hhemt.publishing:_ZenodoTarget.publish` | Commits file upload. |
+| `src/hhemt/publishing.py::_ZenodoTarget._publish_via#6` | `hhemt.publishing:_ZenodoTarget.publish` | Publishes draft. |
+| `src/hhemt/publishing.py::_ZenodoTarget._publish_via#7` | `hhemt.publishing:_ZenodoTarget.publish` | Reads published record. |
 | `src/hhemt/publishing.py::_ZenodoTarget._backfill_software_edge#1` | `hhemt.publishing:_ZenodoTarget._backfill_software_edge` | Updates related software record. |
 | `src/hhemt/publishing.py::_HydroShareTarget.publish#1` | `hhemt.publishing:_HydroShareTarget.publish` | Authenticates HydroShare client. |
-| `src/hhemt/publishing.py::_HydroShareTarget.publish#2` | `hhemt.publishing:_HydroShareTarget.publish` | Creates resource. |
-| `src/hhemt/publishing.py::_HydroShareTarget.publish#3` | `hhemt.publishing:_HydroShareTarget.publish` | Uploads resource file. |
-| `src/hhemt/publishing.py::_HydroShareTarget.publish#4` | `hhemt.publishing:_HydroShareTarget.publish` | Saves remote metadata. |
-| `src/hhemt/publishing.py::_HydroShareTarget.publish#5` | `hhemt.publishing:_HydroShareTarget.publish` | Makes remote resource public. |
+| `src/hhemt/publishing.py::_HydroShareTarget._publish_via#1` | `hhemt.publishing:_HydroShareTarget.publish` | Creates resource. |
+| `src/hhemt/publishing.py::_HydroShareTarget._publish_via#2` | `hhemt.publishing:_HydroShareTarget.publish` | Uploads resource file. |
+| `src/hhemt/publishing.py::_HydroShareTarget._publish_via#3` | `hhemt.publishing:_HydroShareTarget.publish` | Saves remote metadata. |
+| `src/hhemt/publishing.py::_HydroShareTarget._publish_via#4` | `hhemt.publishing:_HydroShareTarget.publish` | Makes remote resource public. |
 | `src/hhemt/recompute.py::_in_git_checkout#1` | non-launching | Checks git checkout. |
 | `src/hhemt/recompute.py::_repo_is_shallow#1` | non-launching | Checks shallow history. |
 | `src/hhemt/recompute.py::_sha_exists#1` | non-launching | Checks commit existence. |
@@ -86,11 +83,11 @@ The configuration pins pytest-admission 0.2.1, which reads the isolated-node tab
 | `src/hhemt/retrieval/descriptors/noaa_crm.py::fetch#1` | `hhemt.retrieval.descriptors.noaa_crm:fetch` | Reads the NOAA coverage capabilities over the network. |
 | `src/hhemt/run_simulation.py::probe_slurm_planned_seconds#1` | non-launching | Reads scheduler planned time. |
 | `src/hhemt/run_simulation.py::probe_slurm_planned_seconds#2` | non-launching | Reads scheduler planned-time fallback. |
+| `src/hhemt/run_simulation.py::_spawn_stage_process#1` | `hhemt.run_simulation:TRITONSWMM_run._create_subprocess_sim_run_launcher` | Returned closure starts simulation runner. |
 | `src/hhemt/run_simulation.py::run_image_stage#1` | `hhemt.run_simulation:run_image_stage` | Runs a HEC-RAS provision stage in its image outside a run. |
-| `src/hhemt/run_simulation.py::TRITONSWMM_run._create_subprocess_sim_run_launcher.launcher#1` | `hhemt.run_simulation:TRITONSWMM_run._create_subprocess_sim_run_launcher` | Returned closure starts simulation runner. |
 | `src/hhemt/run_simulation_runner.py::_run_slurm_command#1` | non-launching | Reads scheduler budget/status. |
 | `src/hhemt/run_simulation_runner.py::_read_launched_step_id#1` | non-launching | Discovers launched step id. |
-| `src/hhemt/run_simulation_runner.py::main#1` | `hhemt.run_simulation_runner:main` | Starts solver process. |
+| `src/hhemt/run_simulation_runner.py::main._spawn_stage#1` | `hhemt.run_simulation_runner:main` | Starts solver process. |
 | `src/hhemt/scenario.py::require_triton_reading_key#1` | non-launching | Reads source commit. |
 | `src/hhemt/scenario.py::require_triton_reading_key#2` | non-launching | Checks required solver ancestry. |
 | `src/hhemt/sensitivity_analysis.py::TRITONSWMM_sensitivity_analysis.render_report#1` | `hhemt.sensitivity_analysis:TRITONSWMM_sensitivity_analysis.render_report` | Runs report workflow. |
@@ -113,7 +110,7 @@ The configuration pins pytest-admission 0.2.1, which reads the isolated-node tab
 | `src/hhemt/suite/_runner.py::_sibling_resolution#1` | non-launching | Checks imported package location. |
 | `src/hhemt/suite/_runner.py::_run_pytest_child#1` | `hhemt.suite._runner:_run_pytest_child` | Runs test process. |
 | `src/hhemt/surface/ingest.py::prefetch_surface_inputs#1` | non-launching | The matched call is an append to a local list named `requests`, which the census reads as the HTTP module; no network call is made here, and the descriptor network reads are the retrieval sink rows above. |
-| `src/hhemt/system.py::TRITONSWMM_system._download_tritonswmm_source._run_step#1` | `hhemt.system:TRITONSWMM_system._download_tritonswmm_source` | Fetches source through git. |
+| `src/hhemt/system.py::TRITONSWMM_system._clone_tritonswmm_source._run_step#1` | `hhemt.system:TRITONSWMM_system._download_tritonswmm_source` | Fetches source through git. |
 | `src/hhemt/system.py::TRITONSWMM_system._verify_tritonswmm_pin._rev_parse#1` | non-launching | Resolves configured source pin. |
 | `src/hhemt/system.py::TRITONSWMM_system._capture_tritonswmm_provenance#1` | non-launching | Reads producing source commit. |
 | `src/hhemt/system.py::TRITONSWMM_system._capture_tritonswmm_provenance#2` | non-launching | Reads producing commit date. |

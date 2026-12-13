@@ -2101,7 +2101,7 @@ class analysis_config(cfgBaseModel):
         default_factory=dict,
         description="Per-adapter override of `open_boundaries`, from an adapter key to 0 for closed or 1 for open. "
         "An adapter with no entry runs with `open_boundaries`. Empty by default, so every adapter uses the base "
-        "value. An adapter that cannot give an open edge is refused at preflight when its value is 1, so an "
+        "value. An adapter that has no open edge to give is refused at preflight when its value is 1, so an "
         "ensemble that mixes such an adapter with TRITON members sets `{that_key: 0}` here and keeps "
         "`open_boundaries: 1` for TRITON.",
         json_schema_extra=field_meta(),

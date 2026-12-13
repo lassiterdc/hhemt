@@ -26,6 +26,7 @@ from, so this file stays independent of it).
 from __future__ import annotations
 
 import hashlib
+import shutil
 import zipfile
 from pathlib import Path
 
@@ -34,7 +35,6 @@ import yaml
 
 from hhemt.exceptions import ProcessingError
 from hhemt.experiments import NorfolkIreneExperiment, NorfolkObservedExperiment, TRITON_SWMM_experiment
-from tests.hydroshare_fakes import FakeBagHS as _FakeHS
 
 _BIG = b"big-dem-bytes" * 500
 _SMALL = b"small-csv\n" * 20
@@ -87,16 +87,19 @@ _MANIFEST = {f"{_REL}/fullres_dem_m.tif": _sha(_BIG), f"{_REL}/table.csv": _sha(
 
 
 def _fetch(tmp_path: Path, zip_path: Path, *, manifest):
-    return TRITON_SWMM_experiment._fetch_deposit_files(
-        "hydroshare",
-        res_identifier=_RID,
-        dest=tmp_path / "out" / "case",
-        expected_manifest=manifest,
-        hs=_FakeHS(zip_path),
-        validate=True,
-    )
+    """Land the staged bag zip as the HydroShare fetch does once the download has saved it beside ``dest``.
+
+    The bag checks run in ``_land_hydroshare_bag``, the step ``_fetch_deposit_files`` takes after the download; it
+    starts no network request.
+    """
+    dest = tmp_path / "out" / "case"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    staged = dest.parent / f"{_RID}.zip"
+    shutil.copyfile(zip_path, staged)
+    return TRITON_SWMM_experiment._land_hydroshare_bag(staged, dest, expected_manifest=manifest, validate=True)
 
 
+@pytest.mark.contract("hydroshare-bag-landing")
 @pytest.mark.parametrize("absent", [None, {}], ids=["none", "empty-dict"])
 def test_manifest_absent_with_a_multipart_etag_is_refused_and_says_to_pin_a_manifest(tmp_path, absent):
     """NEW CAPABILITY. Plausible wrong implementation: skip the md5 arm whenever any ``-N`` entry
@@ -123,6 +126,7 @@ def test_manifest_absent_with_a_multipart_etag_is_refused_and_says_to_pin_a_mani
     assert "fullres_dem_m.tif" in reason
 
 
+@pytest.mark.contract("hydroshare-bag-landing")
 def test_manifest_absent_without_an_etag_and_a_plain_md5_bag_still_returns(tmp_path):
     """Both-states control for the refusal above: it varies the PROPERTY (an etag suffix), not the
     token. The same bag with plain md5 entries and no manifest must still fetch, so the refusal
@@ -132,6 +136,7 @@ def test_manifest_absent_without_an_etag_and_a_plain_md5_bag_still_returns(tmp_p
     assert (got / _REL / "fullres_dem_m.tif").read_bytes() == _BIG
 
 
+@pytest.mark.contract("hydroshare-bag-landing")
 def test_manifest_absent_and_a_plain_md5_corruption_is_still_refused_by_full_validation(tmp_path):
     """REGRESSION arm (the pre-change tree also raised here). Full bagit validation is kept when
     the manifest is absent, so a corrupted payload with a plain md5 is refused with the bagit
@@ -143,6 +148,7 @@ def test_manifest_absent_and_a_plain_md5_corruption_is_still_refused_by_full_val
     assert "no checkable md5" not in str(ei.value.reason)
 
 
+@pytest.mark.contract("hydroshare-bag-landing")
 def test_pinned_manifest_with_a_corrupted_declared_file_still_raises_case_manifest_verification(tmp_path):
     """NEW CAPABILITY. Plausible wrong implementation: with a pinned manifest, skip bagit entirely
     AND skip ``_verify_manifest`` too (treating the pin as sufficient on its face). Under it the
@@ -161,6 +167,7 @@ def test_pinned_manifest_with_a_corrupted_declared_file_still_raises_case_manife
     assert ei.value.operation == "case_manifest_verification"
 
 
+@pytest.mark.contract("hydroshare-bag-landing")
 def test_pinned_manifest_with_an_etag_and_an_intact_payload_returns(tmp_path):
     """Both-states anchor for the pinned path: the multipart etag alone no longer refuses, and the
     payload root is returned with the DEM bytes intact. Differs from the reviewer's target test in
@@ -171,6 +178,7 @@ def test_pinned_manifest_with_an_etag_and_an_intact_payload_returns(tmp_path):
     assert (got / _REL / "fullres_dem_m.tif").read_bytes() == _BIG
 
 
+@pytest.mark.contract("hydroshare-bag-landing")
 def test_pinned_manifest_still_refuses_a_structurally_incomplete_bag(tmp_path):
     """NEW CAPABILITY. Plausible wrong implementation: pinned path skips bagit completely (the
     ``validate=False`` shape for HydroShare). Under it a bag whose manifest-md5 lists a payload

@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import json
 import os
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -372,11 +371,14 @@ def test_publish_analysis_reprex_bundle_defaults_container_defs_none(tmp_path, m
 # --------------------------------------------------------------------------------------
 
 
-def test_zenodo_lets_zenodo_mint_and_embeds_native_metadata(tmp_path, monkeypatch):
-    sess = _patch_zenodo_session(monkeypatch)
+@pytest.mark.contract("zenodo-deposit-flow")
+def test_zenodo_lets_zenodo_mint_and_embeds_native_metadata(tmp_path):
+    sess = _RecordingSession()
     # Sidecar root name -> metadata.title (InvenioRDM-mandatory).
     _write_sidecar(tmp_path, "CC0-1.0")
-    result = publishing._ZenodoTarget().publish(
+    result = publishing._ZenodoTarget()._publish_via(
+        sess,
+        base=publishing._ZENODO_DEFAULT_BASE,
         deposit=[tmp_path / "ro-crate-metadata.json"],
         license_spdx="CC0-1.0",
         software_doi="10.5281/zenodo.999",
@@ -427,22 +429,29 @@ def test_zenodo_lets_zenodo_mint_and_embeds_native_metadata(tmp_path, monkeypatc
     }
 
 
-def test_zenodo_missing_token_raises(tmp_path, monkeypatch):
+@pytest.mark.contract("zenodo-deposit-flow")
+def test_zenodo_missing_token_raises(monkeypatch):
     monkeypatch.delenv("HHEMT_ZENODO_TOKEN", raising=False)
     with pytest.raises(PublishError) as ei:
-        publishing._ZenodoTarget().publish(deposit=[], license_spdx="CC0-1.0", software_doi=None, analysis_dir=tmp_path)
+        publishing._zenodo_credentials()
     assert "HHEMT_ZENODO_TOKEN" in ei.value.status
 
 
-def test_zenodo_http_error_raises_publisherror(tmp_path, monkeypatch):
+@pytest.mark.contract("zenodo-deposit-flow")
+def test_zenodo_http_error_raises_publisherror(tmp_path):
     class _FailSession(_RecordingSession):
         def _respond(self, url):
             return _Resp(500, {}, text="boom")
 
-    monkeypatch.setattr(publishing.requests, "Session", lambda: _FailSession())
-    monkeypatch.setenv("HHEMT_ZENODO_TOKEN", "tok")
     with pytest.raises(PublishError) as ei:
-        publishing._ZenodoTarget().publish(deposit=[], license_spdx="CC0-1.0", software_doi=None, analysis_dir=tmp_path)
+        publishing._ZenodoTarget()._publish_via(
+            _FailSession(),
+            base=publishing._ZENODO_DEFAULT_BASE,
+            deposit=[],
+            license_spdx="CC0-1.0",
+            software_doi=None,
+            analysis_dir=tmp_path,
+        )
     assert "create draft failed" in ei.value.status
 
 
@@ -469,27 +478,24 @@ class _FakeResource:
         self.public = public
 
 
-def _install_fake_hsclient(monkeypatch, resource):
-    class _FakeHS:
-        def __init__(self, username=None, password=None):
-            self.username = username
+class _FakeHS:
+    """The connected hsclient the HydroShare deposit step is handed: ``create`` returns the resource."""
 
-        def create(self):
-            return resource
+    def __init__(self, resource):
+        self._resource = resource
 
-    monkeypatch.setitem(sys.modules, "hsclient", SimpleNamespace(HydroShare=_FakeHS))
+    def create(self):
+        return self._resource
 
 
-def test_hydroshare_stops_before_doi_and_returns_manual_step(tmp_path, monkeypatch):
+@pytest.mark.contract("hydroshare-deposit-flow")
+def test_hydroshare_stops_before_doi_and_returns_manual_step(tmp_path):
     resource = _FakeResource()
-    _install_fake_hsclient(monkeypatch, resource)
-    monkeypatch.setenv("HHEMT_HYDROSHARE_USERNAME", "u")
-    monkeypatch.setenv("HHEMT_HYDROSHARE_PASSWORD", "p")
     f1 = tmp_path / "ro-crate-metadata.json"
     f1.write_text("{}")
 
-    result = publishing._HydroShareTarget().publish(
-        deposit=[f1], license_spdx="CC0-1.0", software_doi="10.5281/zenodo.999", analysis_dir=tmp_path
+    result = publishing._HydroShareTarget()._publish_via(
+        _FakeHS(resource), deposit=[f1], license_spdx="CC0-1.0", software_doi="10.5281/zenodo.999"
     )
 
     assert result["data_doi"] is None
@@ -502,13 +508,11 @@ def test_hydroshare_stops_before_doi_and_returns_manual_step(tmp_path, monkeypat
     assert resource.uploaded == [str(f1)]
 
 
-def test_hydroshare_missing_credentials_raises(tmp_path, monkeypatch):
-    _install_fake_hsclient(monkeypatch, _FakeResource())
+@pytest.mark.contract("hydroshare-deposit-flow")
+def test_hydroshare_missing_credentials_raises(monkeypatch):
     monkeypatch.delenv("HHEMT_HYDROSHARE_USERNAME", raising=False)
     with pytest.raises(PublishError) as ei:
-        publishing._HydroShareTarget().publish(
-            deposit=[], license_spdx="CC0-1.0", software_doi=None, analysis_dir=tmp_path
-        )
+        publishing._hydroshare_credentials()
     assert "HHEMT_HYDROSHARE_USERNAME" in ei.value.status
 
 

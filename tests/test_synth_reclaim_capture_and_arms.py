@@ -157,6 +157,8 @@ def test_per_node_capture_is_bit_identical_to_the_written_hydrograph(synth_prepa
     the capture over each (dem_x_coord, dem_y_coord) group reproduces them.
     float32 is lossless w.r.t. SWMM's REAL4, so the only tolerance owed is the
     float64 accumulation order of the sum itself.
+
+    Simulation-bearing because: the capture is compared with tseries.hyg that real SWMM preparation wrote.
     """
     import numpy as np
     import pandas as pd

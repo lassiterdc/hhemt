@@ -43,6 +43,7 @@ def _max_depth(raw_out_dir) -> float:
 def test_solver_reads_the_zone_map_completes_with_non_zero_depth(
     key, synth_all_models_analysis_cached, tritonswmm_cpu_compiled, triton_only_cpu_compiled, tmp_path, capsys
 ) -> None:
+    """Simulation-bearing because: only the real solver shows it reads the zone map and computes non-zero depth."""
     cfg_attr, out_attr = _ARMS[key]
     # The settings go into the cloned YAMLs BEFORE the analysis is constructed: scenario preparation runs in a
     # subprocess that reloads configuration from disk, so an in-memory assignment never reaches the cfg writer.

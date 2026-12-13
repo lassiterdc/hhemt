@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from hhemt.analysis import TRITONSWMM_analysis
 from hhemt.log import TRITONSWMM_analysis_log
 
@@ -23,8 +25,9 @@ def test_locked_write_preserves_concurrent_field(tmp_path):
 
 
 # TEST-NEW-2 (main agent authored) — rollups compute on read; persisted fields gone (VMS-D).
-def test_rollups_compute_on_read_and_are_not_persisted(synthetic_multisim_completed):
-    a = getattr(synthetic_multisim_completed, "analysis", synthetic_multisim_completed)
+@pytest.mark.contract("log-rollups-compute-on-read")
+def test_rollups_compute_on_read_and_are_not_persisted(golden_multisim_analysis):
+    a = getattr(golden_multisim_analysis, "analysis", golden_multisim_analysis)
     for f in (
         "all_scenarios_created",
         "all_sims_run",
@@ -96,7 +99,7 @@ def test_legacy_model_log_without_n_resumes_key_coalesces_zero(tmp_path):
 # TEST-NEW-3 (main agent authored) — read-only construction authors no log write (VMS-SW2-renderer).
 # Uses the *cached* (start_from_scratch=False) multisim fixture so it does NOT wipe the
 # shared `synth_multi_sim` cache that the session-scoped `synthetic_multisim_completed`
-# fixture (used by test_synth_flag_writes / test_synth_07) depends on when these files
+# fixture (still used by the solver-bearing tests) depends on when these files
 # run in the same pytest session. The start_from_scratch=True variant would destroy that
 # shared state and cascade unrelated fixture-precondition failures.
 def test_readonly_construction_writes_no_log(synth_multi_sim_analysis_cached):

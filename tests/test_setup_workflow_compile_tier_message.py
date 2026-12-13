@@ -491,10 +491,17 @@ def test_the_three_model_arms_do_not_share_a_compile_flag() -> None:
 
     The mapping is built from the adapters (DR-3), and an arm answers to its registered key
     AND to its tree family, so ``values()`` repeats each pair: the arms are its DISTINCT
-    pairs, and the flag set is pinned to the three the direct invocation accepts.
+    pairs, and the flag set is pinned to the three compile flags the direct invocation accepts and the two build
+    flags of the HEC-RAS adapter pair (``--build-hecras2d``, ``--build-hecras2dloose``).
     """
     flags = sorted({flag for _label, flag in sw._COMPILE_TARGETS.values()})
-    assert flags == ["--compile-swmm", "--compile-triton-only", "--compile-triton-swmm"]
+    assert flags == [
+        "--build-hecras2d",
+        "--build-hecras2dloose",
+        "--compile-swmm",
+        "--compile-triton-only",
+        "--compile-triton-swmm",
+    ]
     for model_key in _MODEL_KEYS:
         _label, own_flag = sw._COMPILE_TARGETS[model_key]
         message = sw._compile_tier_message(model_key, refused=True, gpu_target=True)

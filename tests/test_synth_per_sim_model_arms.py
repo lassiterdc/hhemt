@@ -167,7 +167,8 @@ def test_registry_emits_one_per_sim_template_not_two():
     assert sel.rule_spec_template[0].rule_name == "plot_per_sim_event_page"
 
 
-def test_composite_page_renders_end_to_end(synthetic_multisim_completed_isolated, tmp_path):
+@pytest.mark.contract("composite-page-per-sim-arms")
+def test_composite_page_renders_end_to_end(golden_multisim_analysis, tmp_path):
     """END-TO-END render of the composite page (S18, added round 8).
 
     The other 17 tests in this file are UNIT-level -- arm matrix, signatures,
@@ -185,7 +186,7 @@ def test_composite_page_renders_end_to_end(synthetic_multisim_completed_isolated
     from hhemt.report_renderers import per_sim_event_page
     from hhemt.report_renderers._model_arms import MODEL_DISPLAY_NAMES, page_sections
 
-    analysis = synthetic_multisim_completed_isolated
+    analysis = golden_multisim_analysis
     out = tmp_path / "event_page__evt.event_index.0.html"
 
     result = per_sim_event_page.render(analysis, report_config(), out, event_iloc=0)

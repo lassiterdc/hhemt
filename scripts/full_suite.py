@@ -61,11 +61,11 @@ SHARED_FOOTPRINT = 443 * MIB
 CHECKOUT_FOOTPRINT = 857 * MIB
 
 CATALOGUE_PATH = "tests/cluster_only_nodes.toml"
-#: c_sha256 of the catalogue, bound by the corrected cluster-membership receipt (hhemt 5438feeefa).
-CATALOGUE_SHA256 = "e2c8576fb424befaca18fa39d0597b030b315bd256f84b2a9243f6991a0d90ac"
+#: c_sha256 of the catalogue: the sha256 of tests/cluster_only_nodes.toml, as the verdict artifact records it.
+CATALOGUE_SHA256 = "f511b501da61bed712ac77df2a427a719c4bc609b33ee36e5126a13fefb2b984"
 EVIDENCE_PATH = "tests/cluster_membership_evidence.toml"
 #: evidence_sha256 of the same receipt; the unproven rows are read from this file.
-EVIDENCE_SHA256 = "9771421c2f3608435bdd0851ed267b737c16001c06e6c3134e8a7a0bac3f5070"
+EVIDENCE_SHA256 = "f92f1e2bcb461071132f77b328cafdcf2d69e91c41c938550c9250f70c7fbab2"
 HOSTED_JOB = "H"
 REMAINDER_JOB = "solver-remainder"
 CREDENTIALED_JOB = "credentialed"

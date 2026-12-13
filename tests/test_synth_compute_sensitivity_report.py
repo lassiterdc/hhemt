@@ -83,6 +83,8 @@ def test_r12_combined_report_assembles_from_two_sensitivity_masters(golden_sensi
 
     The first bundle is emitted from the sensitivity golden after the EDA facade has produced its figure manifest
     (bundle emission needs a manifest sidecar under ``plots/``), unpacked, and the second is a filesystem copy of it.
+
+    Simulation-bearing because: the two masters are bundles emitted from a real sensitivity run.
     """
     import shutil
     import sys

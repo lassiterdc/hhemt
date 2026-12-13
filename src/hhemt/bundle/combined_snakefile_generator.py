@@ -821,6 +821,18 @@ def _plot_id_facets(plot_id: str, *, models: str = "") -> dict[str, str]:
     return facets
 
 
+def _combined_category_order(bundle_root: Path) -> list[str]:
+    """The combined report's sidebar order: the combined set's fixed cross-experiment categories, then the child
+    figure categories the composed pages carry, so every harvested category is ranked (an unranked category sorts
+    last, alphabetically, under ``_react_surgery``'s comparator).
+
+    Derived from ``child_crates/`` on disk so ``regenerate_report()`` with no re-merge recomputes it identically.
+    """
+    fixed = list(get_reporting_set("combined").category_order)  # the fixed cross-experiment categories
+    child_categories = _distinct_child_categories(bundle_root)  # child FIGURE categories, not experiment ids
+    return fixed + child_categories
+
+
 def _distinct_child_categories(bundle_root: Path) -> list[str]:
     """Ordered distinct figure categories the composed per-experiment pages use (each child figure's
     ORIGINAL report category), excluding the combined set's own cross-experiment categories. These
@@ -1035,14 +1047,7 @@ def render_combined_report_via_snakemake(bundle_root: Path, *, formats: tuple[st
         apply_post_process_surgery_to_zip,
     )
 
-    # Sidebar order: the combined set's fixed cross-experiment categories, then the child
-    # figure categories the composed pages carry, so every harvested category is ranked
-    # (an unranked category sorts last, alphabetically, under _react_surgery's comparator).
-    # Derived from child_crates/ on disk so regenerate_report() with no re-merge recomputes
-    # it identically.
-    _fixed = list(get_reporting_set("combined").category_order)  # the fixed cross-experiment categories
-    _eids = _distinct_child_categories(bundle_root)  # child FIGURE categories, not experiment ids
-    category_order = _fixed + _eids
+    category_order = _combined_category_order(bundle_root)
     for fmt in formats:
         output_path = bundle_root / f"analysis_report.{fmt}"
         cmd = [

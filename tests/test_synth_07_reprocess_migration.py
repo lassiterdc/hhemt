@@ -19,9 +19,10 @@ from __future__ import annotations
 
 import pytest
 
+pytestmark = pytest.mark.contract("reprocess-layout-stamp")
 
-@pytest.mark.usefixtures("tritonswmm_cpu_compiled")
-def test_reprocess_refuses_when_layout_outdated(synthetic_multisim_completed_isolated):
+
+def test_reprocess_refuses_when_layout_outdated(golden_multisim_analysis):
     """When ``_version.json`` states a version older than the current
     LAYOUT_VERSION, reprocess() must REFUSE and leave the record untouched.
 
@@ -33,7 +34,7 @@ def test_reprocess_refuses_when_layout_outdated(synthetic_multisim_completed_iso
     from hhemt.version_migration.exceptions import LayoutVersionError
     from hhemt.version_migration.state import VERSION_FILE_NAME, read_version_file
 
-    a = synthetic_multisim_completed_isolated
+    a = golden_multisim_analysis
     analysis_dir = a.analysis_paths.analysis_dir
 
     # Force-stamp at LAYOUT_VERSION - 1 to simulate a pre-migration target.
@@ -79,8 +80,7 @@ def test_reprocess_refuses_when_layout_outdated(synthetic_multisim_completed_iso
     )
 
 
-@pytest.mark.usefixtures("tritonswmm_cpu_compiled")
-def test_reprocess_idempotent_when_current(synthetic_multisim_completed_isolated):
+def test_reprocess_idempotent_when_current(golden_multisim):
     """When ``_version.json`` is already at current ``LAYOUT_VERSION``,
     reprocess() must not re-write the file (stamp_new_target is idempotent
     at the same version)."""
@@ -90,7 +90,7 @@ def test_reprocess_idempotent_when_current(synthetic_multisim_completed_isolated
         stamp_new_target,
     )
 
-    a = synthetic_multisim_completed_isolated
+    a = golden_multisim
     analysis_dir = a.analysis_paths.analysis_dir
 
     # Ensure the analysis is at current LAYOUT_VERSION before the test body.

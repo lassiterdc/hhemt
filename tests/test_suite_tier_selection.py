@@ -178,33 +178,19 @@ def test_a_tier_plan_credits_a_file_with_the_selected_durations_only(tmp_path):
     assert R._file_durations(tmp_path / "prior", None) == {"tests/test_f.py": pytest.approx(110.0)}
 
 
+@pytest.mark.contract("tier-plan-selected-durations")
 def test_the_tier_plan_passes_the_selected_ids_to_the_duration_table(tmp_path, monkeypatch):
     """``plan`` hands ``_file_durations`` the plan's node ids under a tier and nothing at the default.
 
-    Input class: the two selections, through the real ``plan`` with its collection and manifest build stubbed to
-    capture the argument. Required because the helper's filter is inert unless the plan supplies the ids. Killed by
-    a plan that always passes ``None`` (the file total is credited).
+    Input class: the two selections, through ``_planned_durations``, the step ``plan`` takes the table from, with
+    ``_file_durations`` stubbed to capture the argument. Required because the helper's filter is inert unless the
+    plan supplies the ids. Killed by a plan that always passes ``None`` (the file total is credited).
     """
-    from hhemt.suite import partition as P
-
     seen: list[object] = []
-    monkeypatch.setattr(R, "_sha_and_dirty", lambda repo: ("a" * 40, False))
-    monkeypatch.setattr(R, "warm", lambda *a, **k: None)
-    monkeypatch.setattr(R, "_compile_precondition", lambda *a, **k: {})
     monkeypatch.setattr(R, "_file_durations", lambda d, only=None: seen.append(only) or {"x": 1.0})
-    monkeypatch.setattr(R, "collect", lambda repo, py, tier="all": (["t.py::a"], {"t.py::a": []}, {}, []))
-    monkeypatch.setattr(P, "build_manifest", lambda **k: {"chunk_count": 1, "chunks": [], "run_id": k["run_id"]})
-    monkeypatch.setattr(P, "write_manifest", lambda m, d: Path(d).mkdir(parents=True, exist_ok=True))
-    import hhemt.suite as S
-
-    monkeypatch.setattr(S, "write_version_expectation", lambda *a, **k: None)
-    monkeypatch.setattr(S, "verify_version_conformance", lambda *a, **k: ("MATCH", {}))
-    monkeypatch.setattr("hhemt.cache.paths.tier_address_for", lambda repo: "addr")
     for tier in ("compile_tier", "all"):
-        args = R.build_parser().parse_args(
-            ["--toolkit", str(tmp_path), "--runs-root", str(tmp_path / tier), "--durations-from", str(tmp_path)]
-        )
-        args.select_tier = tier
-        args.warm_performed_externally = False
-        R.plan(args)
+        args = R.build_parser().parse_args(["--toolkit", str(tmp_path), "--durations-from", str(tmp_path)])
+        assert R._planned_durations(args, tier, ["t.py::a"]) == {"x": 1.0}
     assert seen == [{"t.py::a"}, None]
+    args = R.build_parser().parse_args(["--toolkit", str(tmp_path)])
+    assert R._planned_durations(args, "all", ["t.py::a"]) is None

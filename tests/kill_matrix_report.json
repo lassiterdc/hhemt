@@ -4868,12 +4868,118 @@
   "groups": [
    {
     "contract": "golden-dry-run-planning",
+    "existing_nodes": [
+     "tests/test_defaults_clear_everything.py::test_df_status_reads_a_cleared_performance_summary_of_a_kept_directory",
+     "tests/test_df_status_removed_scenarios.py::test_df_status_returns_the_captured_row_of_a_removed_scenario_and_the_export_completes",
+     "tests/test_df_status_removed_scenarios.py::test_the_event_page_reads_a_removed_scenarios_geometry_from_the_kept_inp_and_never_builds_its_run",
+     "tests/test_report_rule_stems_honour_clear_raw_override.py::test_a_production_write_records_the_config_value_when_no_override_is_passed",
+     "tests/test_report_rule_stems_honour_clear_raw_override.py::test_only_the_production_snakefile_writes_the_record",
+     "tests/test_review_1e10_removed_scenario_status.py::test_the_kept_geometry_of_a_removed_event_is_the_conduit_bearing_file_the_live_scenario_holds",
+     "tests/test_review_1e4_defaults.py::test_df_status_of_a_kept_scenario_whose_summaries_were_cleared_matches_the_uncleared_reading[swmm]",
+     "tests/test_review_1e4_defaults.py::test_df_status_of_a_kept_scenario_whose_summaries_were_cleared_matches_the_uncleared_reading[triton]",
+     "tests/test_review_1e4_defaults.py::test_df_status_of_a_kept_scenario_whose_summaries_were_cleared_matches_the_uncleared_reading[tritonswmm]",
+     "tests/test_submit_driver_claim_and_snakefile_write.py::test_dry_run_never_displaces_an_existing_snakefile",
+     "tests/test_submit_driver_claim_and_snakefile_write.py::test_dry_run_on_a_fresh_tree_still_creates_the_production_snakefile",
+     "tests/test_submit_driver_claim_and_snakefile_write.py::test_real_submit_always_targets_the_production_snakefile",
+     "tests/test_workflow_retry_policy.py::test_failed_dry_run_raises_workflow_planning_error",
+     "tests/test_workflow_retry_policy.py::test_raise_if_dry_run_failed_helper",
+     "tests/test_workflow_retry_policy.py::test_waited_single_job_run_is_swept",
+     "tests/test_workflow_retry_policy.py::test_waited_single_job_run_reads_every_error_path_spelling[i-two-timestamps]",
+     "tests/test_workflow_retry_policy.py::test_waited_single_job_run_reads_every_error_path_spelling[ii-user-error-line]",
+     "tests/test_workflow_retry_policy.py::test_waited_single_job_run_reads_every_error_path_spelling[iii-short-spelling]",
+     "tests/test_workflow_retry_policy.py::test_waited_single_job_run_reads_every_error_path_spelling[iv-long-prefix]"
+    ],
     "initial": true,
+    "keep": [
+     "tests/test_report_rule_stems_honour_clear_raw_override.py::test_only_the_production_snakefile_writes_the_record",
+     "tests/test_submit_driver_claim_and_snakefile_write.py::test_dry_run_never_displaces_an_existing_snakefile",
+     "tests/test_submit_driver_claim_and_snakefile_write.py::test_dry_run_on_a_fresh_tree_still_creates_the_production_snakefile",
+     "tests/test_submit_driver_claim_and_snakefile_write.py::test_real_submit_always_targets_the_production_snakefile",
+     "tests/test_workflow_retry_policy.py::test_failed_dry_run_raises_workflow_planning_error",
+     "tests/test_workflow_retry_policy.py::test_raise_if_dry_run_failed_helper"
+    ],
+    "kill_sets": {
+     "tests/test_defaults_clear_everything.py::test_df_status_reads_a_cleared_performance_summary_of_a_kept_directory": [],
+     "tests/test_df_status_removed_scenarios.py::test_df_status_returns_the_captured_row_of_a_removed_scenario_and_the_export_completes": [],
+     "tests/test_df_status_removed_scenarios.py::test_the_event_page_reads_a_removed_scenarios_geometry_from_the_kept_inp_and_never_builds_its_run": [],
+     "tests/test_golden_conformance.py::test_a_mutation_in_each_layer_is_rejected[consolidated]": [],
+     "tests/test_golden_conformance.py::test_a_mutation_in_each_layer_is_rejected[raw]": [],
+     "tests/test_golden_conformance.py::test_a_mutation_in_each_layer_is_rejected[records]": [],
+     "tests/test_golden_conformance.py::test_a_mutation_in_each_layer_is_rejected[summary]": [],
+     "tests/test_golden_conformance.py::test_a_run_flag_older_than_its_input_plans_that_scenarios_downstream_jobs": [],
+     "tests/test_golden_conformance.py::test_fresh_multisim_extraction_plans_report_stage_jobs_only": [],
+     "tests/test_golden_conformance.py::test_fresh_sensitivity_extraction_plans_report_stage_jobs_only": [],
+     "tests/test_golden_conformance.py::test_multisim_golden_constructs_and_validates": [],
+     "tests/test_golden_conformance.py::test_sensitivity_golden_constructs_and_validates": [],
+     "tests/test_golden_conformance.py::test_the_unmutated_golden_passes_every_mutation_check": [],
+     "tests/test_report_rule_stems_honour_clear_raw_override.py::test_a_production_write_records_the_config_value_when_no_override_is_passed": [],
+     "tests/test_report_rule_stems_honour_clear_raw_override.py::test_only_the_production_snakefile_writes_the_record": [
+      "src/hhemt/workflow.py#4"
+     ],
+     "tests/test_review_1e10_removed_scenario_status.py::test_the_kept_geometry_of_a_removed_event_is_the_conduit_bearing_file_the_live_scenario_holds": [],
+     "tests/test_review_1e4_defaults.py::test_df_status_of_a_kept_scenario_whose_summaries_were_cleared_matches_the_uncleared_reading[swmm]": [],
+     "tests/test_review_1e4_defaults.py::test_df_status_of_a_kept_scenario_whose_summaries_were_cleared_matches_the_uncleared_reading[triton]": [],
+     "tests/test_review_1e4_defaults.py::test_df_status_of_a_kept_scenario_whose_summaries_were_cleared_matches_the_uncleared_reading[tritonswmm]": [],
+     "tests/test_submit_driver_claim_and_snakefile_write.py::test_dry_run_never_displaces_an_existing_snakefile": [
+      "src/hhemt/workflow.py#1",
+      "src/hhemt/workflow.py#2",
+      "src/hhemt/workflow.py#4"
+     ],
+     "tests/test_submit_driver_claim_and_snakefile_write.py::test_dry_run_on_a_fresh_tree_still_creates_the_production_snakefile": [
+      "src/hhemt/workflow.py#1",
+      "src/hhemt/workflow.py#2"
+     ],
+     "tests/test_submit_driver_claim_and_snakefile_write.py::test_real_submit_always_targets_the_production_snakefile": [
+      "src/hhemt/workflow.py#1",
+      "src/hhemt/workflow.py#2"
+     ],
+     "tests/test_workflow_retry_policy.py::test_failed_dry_run_raises_workflow_planning_error": [
+      "src/hhemt/workflow.py#7"
+     ],
+     "tests/test_workflow_retry_policy.py::test_raise_if_dry_run_failed_helper": [
+      "src/hhemt/workflow.py#7"
+     ],
+     "tests/test_workflow_retry_policy.py::test_waited_single_job_run_is_swept": [],
+     "tests/test_workflow_retry_policy.py::test_waited_single_job_run_reads_every_error_path_spelling[i-two-timestamps]": [],
+     "tests/test_workflow_retry_policy.py::test_waited_single_job_run_reads_every_error_path_spelling[ii-user-error-line]": [],
+     "tests/test_workflow_retry_policy.py::test_waited_single_job_run_reads_every_error_path_spelling[iii-short-spelling]": [],
+     "tests/test_workflow_retry_policy.py::test_waited_single_job_run_reads_every_error_path_spelling[iv-long-prefix]": []
+    },
+    "measured_commit": "c280e9a1397198f913bf19991210e34fa9a5bc6d",
     "order": 1,
     "rebuilt_files": [
      "tests/test_golden_conformance.py"
     ],
-    "status": "unmeasured"
+    "rebuilt_nodes": [
+     "tests/test_golden_conformance.py::test_a_mutation_in_each_layer_is_rejected[consolidated]",
+     "tests/test_golden_conformance.py::test_a_mutation_in_each_layer_is_rejected[raw]",
+     "tests/test_golden_conformance.py::test_a_mutation_in_each_layer_is_rejected[records]",
+     "tests/test_golden_conformance.py::test_a_mutation_in_each_layer_is_rejected[summary]",
+     "tests/test_golden_conformance.py::test_a_run_flag_older_than_its_input_plans_that_scenarios_downstream_jobs",
+     "tests/test_golden_conformance.py::test_fresh_multisim_extraction_plans_report_stage_jobs_only",
+     "tests/test_golden_conformance.py::test_fresh_sensitivity_extraction_plans_report_stage_jobs_only",
+     "tests/test_golden_conformance.py::test_multisim_golden_constructs_and_validates",
+     "tests/test_golden_conformance.py::test_sensitivity_golden_constructs_and_validates",
+     "tests/test_golden_conformance.py::test_the_unmutated_golden_passes_every_mutation_check"
+    ],
+    "removable": [],
+    "scope": "The matrix mutated only the dry-run planning functions: the helpers of snakemake_dry_run_report.py, capped at 16 mutants, and workflow._raise_if_dry_run_failed and workflow._resolve_snakefile_path, capped at 8. It ran against the rebuilt file tests/test_golden_conformance.py plus the 8 existing test files that name dry_run_plan or those functions, so only those 19 existing nodes carry a verdict. No existing test is deleted on this result. The group's full coverage footprint (311 source files) was not measured. measured_commit names the commit whose source the matrix ran; the Rivanna copy of the tree was a plain directory copy with no .git, a 40-hex HHEMT_SHA file standing in for the checkout identity (archive mode), and tests/ at the state of the run branch tip before the final regression repairs, so it is the source state, not the byte-exact tree.",
+    "status": "measured",
+    "ungradable": {
+     "tests/test_defaults_clear_everything.py::test_df_status_reads_a_cleared_performance_summary_of_a_kept_directory": "instrument_blind",
+     "tests/test_df_status_removed_scenarios.py::test_df_status_returns_the_captured_row_of_a_removed_scenario_and_the_export_completes": "instrument_blind",
+     "tests/test_df_status_removed_scenarios.py::test_the_event_page_reads_a_removed_scenarios_geometry_from_the_kept_inp_and_never_builds_its_run": "instrument_blind",
+     "tests/test_report_rule_stems_honour_clear_raw_override.py::test_a_production_write_records_the_config_value_when_no_override_is_passed": "instrument_blind",
+     "tests/test_review_1e10_removed_scenario_status.py::test_the_kept_geometry_of_a_removed_event_is_the_conduit_bearing_file_the_live_scenario_holds": "instrument_blind",
+     "tests/test_review_1e4_defaults.py::test_df_status_of_a_kept_scenario_whose_summaries_were_cleared_matches_the_uncleared_reading[swmm]": "instrument_blind",
+     "tests/test_review_1e4_defaults.py::test_df_status_of_a_kept_scenario_whose_summaries_were_cleared_matches_the_uncleared_reading[triton]": "instrument_blind",
+     "tests/test_review_1e4_defaults.py::test_df_status_of_a_kept_scenario_whose_summaries_were_cleared_matches_the_uncleared_reading[tritonswmm]": "instrument_blind",
+     "tests/test_workflow_retry_policy.py::test_waited_single_job_run_is_swept": "instrument_blind",
+     "tests/test_workflow_retry_policy.py::test_waited_single_job_run_reads_every_error_path_spelling[i-two-timestamps]": "instrument_blind",
+     "tests/test_workflow_retry_policy.py::test_waited_single_job_run_reads_every_error_path_spelling[ii-user-error-line]": "instrument_blind",
+     "tests/test_workflow_retry_policy.py::test_waited_single_job_run_reads_every_error_path_spelling[iii-short-spelling]": "instrument_blind",
+     "tests/test_workflow_retry_policy.py::test_waited_single_job_run_reads_every_error_path_spelling[iv-long-prefix]": "instrument_blind"
+    }
    }
   ],
   "harness": {

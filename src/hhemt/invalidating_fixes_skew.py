@@ -16,6 +16,7 @@ import importlib.metadata
 import logging
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import yaml
@@ -79,10 +80,19 @@ def fetch_remote_registry(timeout: float = _SKEW_FETCH_TIMEOUT_S) -> str | None:
     non-strict degrade). Every failure emits a NON-SILENT INFO naming the GitHub URL so
     the user can check manually — the degrade is surfaced, never swallowed.
     """
+    return _read_registry(urllib.request.urlopen, timeout)
+
+
+def _read_registry(opener, timeout: float) -> str | None:
+    """The read of ``fetch_remote_registry`` through ``opener`` (``urllib.request.urlopen``'s call shape).
+
+    Split out so the degrade on every failure and the returned text are checked over a stand-in opener without a
+    connection.
+    """
     req = urllib.request.Request(_REGISTRY_RAW_URL, headers={"User-Agent": "hhemt-skew-check"})
     try:
         # Pinned https:// URL built from module constants (no user input) — not an SSRF surface.
-        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
+        with opener(req, timeout=timeout) as resp:  # noqa: S310
             status = getattr(resp, "status", None)
             if status is not None and status != 200:
                 logger.info(
@@ -162,16 +172,24 @@ def _fixes_affecting(fixes: list[InvalidatingFix], local_version: str | None) ->
     return affecting
 
 
-def discover_version_skew(*, local_version: str | None = None, timeout: float = _SKEW_FETCH_TIMEOUT_S) -> SkewResult:
+def discover_version_skew(
+    *,
+    local_version: str | None = None,
+    timeout: float = _SKEW_FETCH_TIMEOUT_S,
+    fetch: Callable[..., str | None] | None = None,
+) -> SkewResult:
     """Opt-in remote version-skew discovery.
 
     Fetches the canonical registry, finds remote fixes affecting the installed version,
     and flags those NOT in the local registry (the actionable skew). Best-effort:
     unreachable/malformed remote -> ``reachable=False`` with empty lists (the fetch
     already emitted the non-silent INFO). Never raises, never blocks past ``timeout``.
+
+    ``fetch`` is the network seam: ``None`` reads the registry through ``fetch_remote_registry``; a test hands a
+    function returning the registry text (or ``None``), so the discovery runs without a connection.
     """
     resolved_version = local_version if local_version is not None else _installed_version()
-    text = fetch_remote_registry(timeout=timeout)
+    text = (fetch or fetch_remote_registry)(timeout=timeout)
     if text is None:
         return SkewResult(reachable=False, local_version=resolved_version, affecting=[], new_fixes=[])
     remote = parse_remote_registry(text)

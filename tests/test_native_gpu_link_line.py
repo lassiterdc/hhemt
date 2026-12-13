@@ -79,6 +79,8 @@ def test_the_a100_script_selects_ampere80_and_the_cuda_branch_compilers(tmp_path
     (``Kokkos_ARCH_AMPERE86``) or to the HIP branch. Both-states anchor: the a6000 script below carries
     ``AMPERE86``, so the literal is not satisfied by every GPU script. Killed by: a wrong architecture row in
     ``CUDA_ARCH_MAP`` or a lost compiler pin.
+
+    Simulation-bearing because: the architecture row is read from the script the real GPU compile sink renders.
     """
     script = _render(monkeypatch, tmp_path, A100_PARTITION)
 
@@ -100,6 +102,8 @@ def test_the_a100_script_captures_the_conda_lib_dir_before_the_module_purge(tmp_
     ``module purge``, so a capture after the purge would leave ``-L/lib`` and bind the wrong-arch libgcc_s.
     Plausible wrong implementation: moving the capture below the purge while keeping the fail-fast check. Killed by:
     any ordering that puts the assignment at or after the purge line.
+
+    Simulation-bearing because: the ordering is read from the script the real GPU compile sink renders.
     """
     script = _render(monkeypatch, tmp_path, A100_PARTITION)
     capture = script.index('CONDA_LIB="${CONDA_PREFIX:+${CONDA_PREFIX}/lib}"')
@@ -118,6 +122,8 @@ def test_the_a100_link_inputs_are_conda_libstdcpp_then_libgcc_inside_one_no_as_n
     a GPU fix that drops the libstdc++ pin (the link falls back to the module gcc's libstdc++ and loses
     ``GLIBCXX_3.4.31``) or that orders libgcc_s before libstdc++ (the depender-before-provider rule). Killed by: a
     missing, reordered or duplicated pin, and a removed or replaced ``-L`` token.
+
+    Simulation-bearing because: the link inputs are read from the script the real GPU compile sink renders.
     """
     script = _render(monkeypatch, tmp_path, A100_PARTITION)
     arguments = re.findall(r'-DCMAKE_CXX_STANDARD_LIBRARIES="([^"]*)"', script)
@@ -144,6 +150,8 @@ def test_the_a100_script_differs_from_the_a6000_script_only_in_the_kokkos_archit
     per-hardware branch the rest of the rendering does not have). Killed by: any text that differs for a reason other
     than the architecture row. A fix that changes the CUDA link for both hardware strings still passes, which is the
     intended boundary of this test (the link-result-dependent assertion lives in the file that runs the link).
+
+    Simulation-bearing because: both scripts come from the real GPU compile sink, so the diff is the real one.
     """
     a100 = _render(monkeypatch, tmp_path / "a100", A100_PARTITION)
     a6000 = _render(monkeypatch, tmp_path / "a6000", A6000_PARTITION)
@@ -163,6 +171,8 @@ def test_the_rendered_script_is_not_empty_and_is_bash(partition, tmp_path, monke
 
     Class: CONTROL. A render that failed silently and returned an empty string would satisfy any negative assertion
     above; this fails it. Killed by: an empty or truncated script.
+
+    Simulation-bearing because: it checks the script the real GPU compile sink renders is non-empty bash.
     """
     script = _render(monkeypatch, tmp_path, partition)
 

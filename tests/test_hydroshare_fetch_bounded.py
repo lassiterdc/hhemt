@@ -55,6 +55,7 @@ class _FakeClock:
         self.now += seconds
 
 
+@pytest.mark.contract("hydroshare-bag-wait-is-bounded")
 def test_a_bag_that_is_never_ready_raises_at_the_deadline_with_the_server_status(tmp_path, monkeypatch):
     """The deadline fires after a bounded number of polls, and the message names what an operator needs.
 
@@ -67,9 +68,10 @@ def test_a_bag_that_is_never_ready_raises_at_the_deadline_with_the_server_status
     monkeypatch.setenv("HHEMT_HYDROSHARE_BAG_TIMEOUT_S", "1")
     monkeypatch.setattr(TRITON_SWMM_experiment, "_HYDROSHARE_BAG_POLL_INTERVAL_S", 0.1)
     fake = FakeBagHS(None)
+    session, path = TRITON_SWMM_experiment._hydroshare_session_and_bag_path(fake.resource(_RID))
     with pytest.raises(ProcessingError) as ei:
-        TRITON_SWMM_experiment._fetch_deposit_files(
-            "hydroshare", res_identifier=_RID, dest=tmp_path / "out" / "case", hs=fake, validate=False
+        TRITON_SWMM_experiment._poll_for_bag(
+            session, path, _RID, tmp_path, TRITON_SWMM_experiment._hydroshare_bag_timeout_s()
         )
     assert ei.value.operation == "hydroshare_bag_wait"
     reason = str(ei.value.reason)
@@ -82,13 +84,12 @@ def test_a_bag_that_is_never_ready_raises_at_the_deadline_with_the_server_status
     assert clock.now == pytest.approx(1.0), "the wait must end at the deadline, not before or after"
 
 
+@pytest.mark.contract("hydroshare-bag-wait-is-bounded")
 @pytest.mark.parametrize("bad", ["0", "-5", "soon", "inf", "nan"])
 def test_a_bad_deadline_setting_is_refused_and_names_the_variable(tmp_path, monkeypatch, bad):
     monkeypatch.setenv("HHEMT_HYDROSHARE_BAG_TIMEOUT_S", bad)
     with pytest.raises(ConfigurationError) as ei:
-        TRITON_SWMM_experiment._fetch_deposit_files(
-            "hydroshare", res_identifier=_RID, dest=tmp_path / "out" / "case", hs=FakeBagHS(None), validate=False
-        )
+        TRITON_SWMM_experiment._hydroshare_bag_timeout_s()
     assert "HHEMT_HYDROSHARE_BAG_TIMEOUT_S" in str(ei.value)
 
 

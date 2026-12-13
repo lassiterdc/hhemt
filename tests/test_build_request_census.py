@@ -241,13 +241,21 @@ _EXCUSES: tuple[_Excuse, ...] = (
     ),
     _Excuse(
         _STUBBED,
-        "tests/test_report_html_mode_wiring.py",
-        'monkeypatch.setattr(generator, "write_reprocess_snakefile", _writer)',
-        (
-            "tests/test_report_html_mode_wiring.py::test_submit_reprocess_workflow_forwards_the_override_to_the_writer[None]",
-            "tests/test_report_html_mode_wiring.py::test_submit_reprocess_workflow_forwards_the_override_to_the_writer[override1]",
-            "tests/test_report_html_mode_wiring.py::test_submit_reprocess_workflow_forwards_the_override_to_the_writer[override2]",
-        ),
+        "tests/test_review_launch_split.py",
+        'monkeypatch.setattr(workflow_module.SnakemakeWorkflowBuilder, "_stage_reprocess_snakefile", _stage)',
+        ("tests/test_review_launch_split.py::test_submit_reprocess_workflow_forwards_every_staging_argument",),
+    ),
+    _Excuse(
+        _STUBBED,
+        "tests/test_cleanup_orphans_on_run.py",
+        'return_value={"success": True, "mode": "local", "snakefile_path": None, "message": "ok"},',
+        ("tests/test_cleanup_orphans_on_run.py::test_run_cleans_when_flag_true",),
+    ),
+    _Excuse(
+        _STUBBED,
+        "tests/test_synth_07_reprocess.py",
+        'lambda **kwargs: {"success": True, "mode": "tmux", "job_id": None, "session_name": None},',
+        ("tests/test_synth_07_reprocess.py::test_dry_run_submit_workflow_leaves_no_orchestrator_sentinel",),
     ),
     _Excuse(
         _REFUSES,

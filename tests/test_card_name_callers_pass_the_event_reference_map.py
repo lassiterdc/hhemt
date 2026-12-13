@@ -21,12 +21,13 @@ import hhemt
 _SRC = Path(hhemt.__file__).parent
 
 # The five functions that build the event map handed to card-name rendering: the
-# analysis, sensitivity and bundle-regeneration renders (through post-render surgery),
+# analysis, sensitivity and bundle-regeneration renders (through post-render surgery,
+# which the bundle holds in `Bundle._apply_report_surgery`),
 # and the combined report's page harvest and its own render.
 _CARD_NAME_CALLERS = (
     ("analysis.py", "TRITONSWMM_analysis.render_report"),
     ("sensitivity_analysis.py", "TRITONSWMM_sensitivity_analysis.render_report"),
-    ("bundle/__init__.py", "Bundle.regenerate_report"),
+    ("bundle/__init__.py", "Bundle._apply_report_surgery"),
     ("bundle/combined_snakefile_generator.py", "_harvest_per_experiment_rule_specs"),
     ("bundle/combined_snakefile_generator.py", "render_combined_report_via_snakemake"),
 )

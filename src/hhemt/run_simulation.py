@@ -664,8 +664,8 @@ def exchange_replay_coverage_s(path: Path | str) -> float | None:
     Returns None, and the resume picker then behaves as it did before this reader existed, for a path
     that is not a readable file, a header shorter than 12 bytes, a magic that is not
     ``EXCHANGE_LOG_MAGIC_V2`` or ``EXCHANGE_LOG_MAGIC_V3`` (whose 16-byte header carries a fourth
-    ``coupling_flags`` word before the records), a V3 header shorter than 16 bytes, a value width other than 4 or 8, or a negative node count. A layout the
-    toolkit does not know is never guessed at.
+    ``coupling_flags`` word before the records), a V3 header shorter than 16 bytes, a value width other than 4 or 8,
+    or a negative node count. A layout the toolkit does not know is never guessed at.
     """
     path = Path(path)
     try:
@@ -888,6 +888,19 @@ def raise_if_pmix_gds_failure(logfile: Path | None, *, event_iloc: int, model_ty
                     raise PMIxSharedMemoryError(event_iloc, model_type, logfile, line.strip())
     except OSError:
         return
+
+
+def raise_if_failed_solver_exit_names_pmix(
+    returncode: int, logfile: Path | None, *, event_iloc: int, model_type: str
+) -> None:
+    """Run the PMIx detector for a solver that exited non-zero, and for no other exit.
+
+    A solver that exited 0 never raises, even when its log quotes the PMIx text, because the
+    text in a log of a completed run is not a failure. This is the check ``finalize_sim`` makes
+    after the solver's process has been waited on.
+    """
+    if returncode != 0:
+        raise_if_pmix_gds_failure(logfile, event_iloc=event_iloc, model_type=model_type)
 
 
 class TRITONSWMM_run:
@@ -2229,8 +2242,7 @@ class TRITONSWMM_run:
 
             # After the verbose report, so the raw output is still shown before the error
             # replaces a bare nonzero return code with the PMIx cause and its remedy.
-            if rc != 0:
-                raise_if_pmix_gds_failure(sim_logfile, event_iloc=event_iloc, model_type=model_type)
+            raise_if_failed_solver_exit_names_pmix(rc, sim_logfile, event_iloc=event_iloc, model_type=model_type)
 
         return launcher, finalize_sim
 

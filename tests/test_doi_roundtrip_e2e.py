@@ -273,6 +273,8 @@ def test_leg1_self_contained_roundtrip_runs(licensed_synth_multi_sim, prebuilt_s
 
     This leg compiles and simulates, so it is the slow check for a machine that can build the solver, and it is not
     the quick check of the round trip. ``tests/test_zenodo_roundtrip_light_e2e.py`` is the quick check.
+
+    Simulation-bearing because: only a real compile and run shows a DOI-fetched bundle runs with no input fetch.
     """
     _require_token()
 
@@ -303,6 +305,8 @@ def test_leg2_exclude_config_roundtrip_fetches_by_reference(
     The bundle omits ``weather_timeseries``, records an input_deposit block for it, and the
     consumer's ingest fetches it through the per-file seam and sha256-verifies it before the
     fail-closed gate.
+
+    Simulation-bearing because: only a real run shows an input fetched by reference still lets the bundle run.
     """
     _require_token()
     input_url = os.environ.get("HHEMT_E2E_INPUT_URL")

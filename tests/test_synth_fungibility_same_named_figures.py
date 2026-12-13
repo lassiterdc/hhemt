@@ -111,7 +111,10 @@ def test_same_named_figures_are_fungible(
         differing ONLY by SWMM-specific artifacts (adapts by DROPPING only SWMM), and
     (c) the pure-TRITON figure introduces NO source the coupled figure lacks.
     Non-vacuity: at least one shared figure must actually drop a SWMM source, else the
-    subset relation holds trivially and proves nothing."""
+    subset relation holds trivially and proves nothing.
+
+    Simulation-bearing because: the figures and manifests come from two real rendered sensitivity masters.
+    """
     tri_dir = Path(rendered_synth_sensitivity_triton_only.analysis_paths.analysis_dir)
     cpl_dir = Path(rendered_synth_sensitivity.analysis_paths.analysis_dir)
     tri = _sources_by_plot(tri_dir / "plots", tri_dir.name)

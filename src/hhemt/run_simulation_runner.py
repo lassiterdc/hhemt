@@ -483,6 +483,48 @@ def _native_compile_error_or_skip_in_container(analysis, system, model_type: str
     return None
 
 
+def _account_for_incomplete_run(
+    scenario, run, analysis, model_logfile, *, event_iloc, model_type, resumed_step, marker_ctx
+) -> int:
+    """Account for a solver attempt that ended without completing, and return the runner's exit code 1.
+
+    Raises ``PMIxSharedMemoryError`` when the model log carries the PMIx ``gds/shmem2`` text; the caller's
+    ``except`` arm then logs the cause and its remedy and records the terminal failure once.
+    """
+    logger.error(f"[{event_iloc}] Simulation did not complete successfully")
+    # A resume the solver refused because the exchange-replay side-file stops short of the
+    # checkpoint it was handed would be refused again by every retry: the picker returns the
+    # same newest cfg. Set aside the checkpoints the side-file does not cover HERE, while this
+    # attempt's model log still holds the refusal (it is reopened "w" by the next exec), so the
+    # next attempt resumes from one it does cover. Sited before the failure is counted and
+    # caught on its own: the attempt still fails and is counted exactly as before, so the
+    # budget is unchanged, and a defect in the repair must not turn into a second failure.
+    try:
+        _fallback = run.fall_back_from_exchange_replay_refusal(
+            model_logfile, resumed_step=resumed_step, model_type=model_type
+        )
+        if _fallback is not None:
+            logger.warning(f"[{event_iloc}] {_fallback.message}")
+    except Exception as _fb_err:
+        logger.warning(f"[{event_iloc}] exchange-replay resume fallback failed (non-fatal): {_fb_err}")
+    # Raised inside the caller's try so its except arm logs the PMIx cause and its remedy
+    # and records the terminal failure once. Without this call a SLURM run, the only
+    # path that runs MPI under PMIx, ends as a bare "did not complete" and a _failed_
+    # marker, because this runner never goes through finalize_sim.
+    from hhemt.run_simulation import raise_if_pmix_gds_failure
+
+    raise_if_pmix_gds_failure(model_logfile, event_iloc=event_iloc, model_type=model_type)
+    _n_fail = _bump_terminal_failures(scenario, model_type)
+    if _n_fail is not None:
+        logger.error(
+            f"[{event_iloc}] Consecutive terminal failures for this "
+            f"(member, event, model_type): {_n_fail} of "
+            f"{analysis.cfg_analysis.hpc_consecutive_failure_budget_simulate} budgeted."
+        )
+    _write_failed_marker(marker_ctx)
+    return 1
+
+
 def main():
     """Main entry point for simulation execution subprocess."""
     parser = argparse.ArgumentParser(description="Run a single simulation in a subprocess")
@@ -1202,38 +1244,16 @@ def main():
                 scenario.get_log(model_type).force_rerun_pending.set(True)
         # Verify completion via log file check (no refresh needed - we'll check the log file directly)
         if not scenario.run.model_run_completed(model_type):
-            logger.error(f"[{event_iloc}] Simulation did not complete successfully")
-            # A resume the solver refused because the exchange-replay side-file stops short of the
-            # checkpoint it was handed would be refused again by every retry: the picker returns the
-            # same newest cfg. Set aside the checkpoints the side-file does not cover HERE, while this
-            # attempt's model log still holds the refusal (it is reopened "w" by the next exec), so the
-            # next attempt resumes from one it does cover. Sited before the failure is counted and
-            # caught on its own: the attempt still fails and is counted exactly as before, so the
-            # budget is unchanged, and a defect in the repair must not turn into a second failure.
-            try:
-                _fallback = run.fall_back_from_exchange_replay_refusal(
-                    model_logfile, resumed_step=sim_start_reporting_tstep, model_type=model_type
-                )
-                if _fallback is not None:
-                    logger.warning(f"[{event_iloc}] {_fallback.message}")
-            except Exception as _fb_err:
-                logger.warning(f"[{event_iloc}] exchange-replay resume fallback failed (non-fatal): {_fb_err}")
-            # Raised inside the try so the except arm below logs the PMIx cause and its remedy
-            # and records the terminal failure once. Without this call a SLURM run, the only
-            # path that runs MPI under PMIx, ends as a bare "did not complete" and a _failed_
-            # marker, because this runner never goes through finalize_sim.
-            from hhemt.run_simulation import raise_if_pmix_gds_failure
-
-            raise_if_pmix_gds_failure(model_logfile, event_iloc=event_iloc, model_type=model_type)
-            _n_fail = _bump_terminal_failures(scenario, model_type)
-            if _n_fail is not None:
-                logger.error(
-                    f"[{event_iloc}] Consecutive terminal failures for this "
-                    f"(member, event, model_type): {_n_fail} of "
-                    f"{analysis.cfg_analysis.hpc_consecutive_failure_budget_simulate} budgeted."
-                )
-            _write_failed_marker(_marker_ctx)
-            return 1
+            return _account_for_incomplete_run(
+                scenario,
+                run,
+                analysis,
+                model_logfile,
+                event_iloc=event_iloc,
+                model_type=model_type,
+                resumed_step=sim_start_reporting_tstep,
+                marker_ctx=_marker_ctx,
+            )
 
         logger.info(f"[{event_iloc}] Simulation completed successfully")
         # A COMPLETING attempt resets the consecutive-failure budget: the counter is

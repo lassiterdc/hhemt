@@ -110,7 +110,10 @@ def _exercise_add_remove_rerun(analysis, *, kind: str) -> None:
 @_REAL_RERUN_MARKS[1]
 def test_rerun_triggers_multi_sim_add_remove(triton_only_cpu_compiled, synth_multi_sim_analysis):
     """Multi-sim: add+remove a scenario row in weather_events_to_simulate, re-run,
-    assert untouched scenarios were not re-executed."""
+    assert untouched scenarios were not re-executed.
+
+    Simulation-bearing because: that untouched scenarios do not re-execute is observed on real workflow reruns.
+    """
     _exercise_add_remove_rerun(synth_multi_sim_analysis, kind="multi_sim")
 
 

@@ -122,6 +122,8 @@ def test_the_rendered_a100_script_builds_triton_exe(a100_build):
     ``undefined reference to opal_common_ofi_*``. Killed by: a link failure, because the fixture raises
     ``CompilationError`` and the executable is absent. The compile log is printed by the fixture's verbose output and
     is the artifact the coordinator pastes.
+
+    Simulation-bearing because: only a real A100 compile and link shows triton.exe builds without undefined refs.
     """
     system, triton_exe, __ = a100_build
     log_text = system.sys_paths.compilation_logfile_gpu.read_text()
@@ -171,6 +173,8 @@ def test_the_launchers_ld_library_path_resolves_mpi_to_the_modules_and_libstdcpp
     MPI-dependent libraries at run time, which breaks multi-rank wire-up. Both-states anchor: the libstdc++ line must
     resolve under conda, so a resolution that sent everything to the modules fails here too. Killed by: any MPI
     library under conda, or libstdc++ outside it.
+
+    Simulation-bearing because: ldd of a real A100-built triton.exe shows which MPI and libstdc++ it binds.
     """
     __, triton_exe, modules = a100_build
     assert triton_exe is not None, "no triton.exe to inspect"

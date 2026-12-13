@@ -438,6 +438,20 @@ class Bundle:
                     ),
                 )
 
+    def _report_format(self, format: Literal["html", "zip"] | None) -> Literal["html", "zip"]:
+        """The format ``regenerate_report`` renders: ``format`` when named, else the bundled analysis setting.
+
+        ``None`` reads ``report.interactive.report_html_mode`` from the bundle's ``cfg_analysis.yaml``
+        and, for ``"auto"``, the bytes of the figure files under the bundle's ``plots/``.
+        """
+        if format is None:
+            from hhemt.config.report import report_figure_bytes, resolve_report_format
+
+            format = resolve_report_format(
+                self._cfg_analysis.report.interactive.report_html_mode, report_figure_bytes(self._root)
+            )
+        return format
+
     def regenerate_report(
         self, *, format: Literal["html", "zip"] | None = None, declare_stale_plots: bool = False
     ) -> Path:
@@ -547,12 +561,7 @@ class Bundle:
                 f"left behind by an interrupted prior render."
             )
 
-        if format is None:
-            from hhemt.config.report import report_figure_bytes, resolve_report_format
-
-            format = resolve_report_format(
-                self._cfg_analysis.report.interactive.report_html_mode, report_figure_bytes(self._root)
-            )
+        format = Bundle._report_format(self, format)
         output_path = self._root / f"analysis_report.{format}"
 
         # Build snakemake invocation. cwd= is set on the subprocess, not
@@ -625,16 +634,24 @@ class Bundle:
                 f"{proc.returncode}. See log: {logs_dir / 'regenerate.log'}"
             )
 
-        # Apply React-bundle post-process surgery. ``bundle_mode=True`` drops
-        # the bundle-irrelevant chrome (Workflow + Statistics menu items, the
-        # empty-after-drops "General" ListHeading), because a regenerated
-        # bundle's Workflow and Statistics panels describe only the
-        # regeneration DAG. The unconditional steps (title clear, About drop,
-        # navbar text, category-sort comparator, toggle and render-guard
-        # patches, showCategory auto-pop, click delegate, initial view to
-        # "metadata", card-name humanization) apply to both formats via
-        # either branch. The comparator ranks categories by the bundled config's
-        # reporting-set order, resolved below as ``_category_order``.
+        Bundle._apply_report_surgery(self, output_path, format, _theme)
+
+        return output_path
+
+    def _apply_report_surgery(self, output_path: Path, format: Literal["html", "zip"], theme) -> None:
+        """Apply the React-bundle post-process surgery to the report ``snakemake --report`` wrote at ``output_path``.
+
+        ``bundle_mode=True`` drops the bundle-irrelevant chrome (Workflow + Statistics menu items, the
+        empty-after-drops "General" ListHeading), because a regenerated
+        bundle's Workflow and Statistics panels describe only the
+        regeneration DAG. The unconditional steps (title clear, About drop,
+        navbar text, category-sort comparator, toggle and render-guard
+        patches, showCategory auto-pop, click delegate, initial view to
+        "metadata", card-name humanization) apply to both formats via
+        either branch. The comparator ranks categories by the bundled config's
+        reporting-set order, resolved below as ``_category_order``. No process starts here: the
+        Snakemake steps run before this one in ``regenerate_report``.
+        """
         from ..report_renderers._react_surgery import (
             apply_post_process_surgery,
             apply_post_process_surgery_to_zip,
@@ -643,7 +660,7 @@ class Bundle:
         # Navbar upper-left brand text from the bundled theme, defaulting to the
         # bundle's analysis_id; None makes the surgery use its own fixed text,
         # "H&H Ensemble Modeling Toolkit".
-        _navbar = _theme.upper_left_text or (self._cfg_analysis.analysis_id if self._cfg_analysis else None)
+        _navbar = theme.upper_left_text or (self._cfg_analysis.analysis_id if self._cfg_analysis else None)
         # Resolve member_id card names to derived compute-config labels, from the
         # bundle's own scenario_status.csv. Threaded to BOTH branches so the html
         # and the zip cannot diverge on card names.
@@ -685,5 +702,3 @@ class Bundle:
                 member_labels=_member_labels,
                 event_labels=_event_labels,
             )
-
-        return output_path

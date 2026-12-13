@@ -16,7 +16,7 @@ resolution-markers = [
 exclude-newer = "2026-11-16T17:00:00Z"
 
 [options.exclude-newer-package]
-pytest-admission = "2026-12-11T00:00:00Z"
+pytest-admission = "2026-12-12T02:25:42Z"
 
 [[package]]
 name = "aenum"
@@ -1131,7 +1131,7 @@ requires-dist = [
     { name = "pyproj" },
     { name = "pyswmm", specifier = ">=2,<2.2" },
     { name = "pytest", marker = "extra == 'test'", specifier = ">=9,<9.2" },
-    { name = "pytest-admission", marker = "extra == 'test'", specifier = "==0.6.0" },
+    { name = "pytest-admission", marker = "extra == 'test'", specifier = "==0.7.0" },
     { name = "pytest-xdist", marker = "extra == 'test'", specifier = ">=3.0" },
     { name = "pyyaml" },
     { name = "rasterio" },
@@ -2899,16 +2899,16 @@ wheels = [
 
 [[package]]
 name = "pytest-admission"
-version = "0.6.0"
+version = "0.7.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "coverage" },
     { name = "pytest" },
     { name = "pyyaml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/34/92/99cf6717b036fcd52cff8e0f4fe4b6b44b568e45103503fe21b1a3922e85/pytest_admission-0.6.0.tar.gz", hash = "sha256:dc3da609f8c15682be9ed9dee6f51481ae3621ce242d144f5c39f8a94f4c6be5", size = 73800, upload-time = "2026-12-10T23:55:27.761Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d3/4b/8d8fecd0ec9b0e6259914616a48486343a88d9c89452da07705355cfa079/pytest_admission-0.7.0.tar.gz", hash = "sha256:a01e00a90f9062115a87fb0909abfa7791cac0aee964fee7201364eca9c3d85c", size = 76475, upload-time = "2026-12-12T02:23:07.716Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e4/00/5209831bab849c1a1b833835f531c0ac0d6219026b972eee6c0647bd2687/pytest_admission-0.6.0-py3-none-any.whl", hash = "sha256:4815fc1a93b09c33b642ac6637d0506a880439637027b8d3293647ccf88086b7", size = 52512, upload-time = "2026-12-10T23:55:26.536Z" },
+    { url = "https://files.pythonhosted.org/packages/a1/52/8e7d8957877b8d03eeba6a81d0d8367c0240bbbd9f21f473626f6195dd9f/pytest_admission-0.7.0-py3-none-any.whl", hash = "sha256:d2cc9796b442e3c45eb4089851d066f8767071757bdb21b9d3cbefa4b5ca185d", size = 53472, upload-time = "2026-12-12T02:23:06.631Z" },
 ]
 
 [[package]]

@@ -24,31 +24,18 @@ _MPL_SPECIFIC_DEFAULTS = {
 }
 
 
-@pytest.fixture(scope="module")
-def eda_master_clone(synthetic_sensitivity_completed, tmp_path_factory):
-    """One clone of the completed synth sensitivity master for this module, under a `tmp_path_factory` directory.
+@pytest.fixture
+def eda_plot_id(golden_sensitivity_analysis):
+    """Run .eda() on the sensitivity golden's master; return the rendered EDA plot-ID.
 
-    Module-scoped because `eda_plot_id` below is: a module-scoped fixture cannot request the function-scoped
-    `synthetic_sensitivity_completed_isolated` (pytest raises ScopeMismatch), so the clone is made here through the
-    same helper that fixture uses. The tests in this module only read the plot ID `eda_plot_id` returns, so none of
-    them mutates the clone."""
-    from tests._failing_fixture_helpers import clone_analysis_to_tmp
-
-    master_clone = clone_analysis_to_tmp(
-        synthetic_sensitivity_completed.experiment, tmp_path_factory.mktemp("eda_master_clone")
-    )
-    return master_clone.sensitivity
-
-
-@pytest.fixture(scope="module")
-def eda_plot_id(eda_master_clone):
-    """Run .eda() once on the synth sensitivity master clone; return the rendered EDA plot-ID."""
-    analysis = eda_master_clone.experiment
-    result = analysis.eda()
+    The golden is function-scoped (each test extracts its own copy into its `tmp_path`), so this fixture is too: the
+    tests in this module only read the plot ID, and none of them mutates the tree."""
+    result = golden_sensitivity_analysis.eda()
     assert result.plot_paths, "expected >=1 rendered EDA plot on the sensitivity master"
     return result.plot_paths[0].stem  # the figure stem IS the canonical ADR-2 plot-ID
 
 
+@pytest.mark.contract("eda-plot-promotion")
 def test_static_config_roundtrips_with_eda_plot_id(eda_plot_id, tmp_path):
     out = tmp_path / f"{eda_plot_id}.yaml"
     written = promote_eda_plot_to_static_config(eda_plot_id, output_path=out, caption="cross-sim identity")
@@ -59,6 +46,7 @@ def test_static_config_roundtrips_with_eda_plot_id(eda_plot_id, tmp_path):
     assert loaded.plot_id == eda_plot_id  # R5 plot-ID single-source
 
 
+@pytest.mark.contract("eda-plot-promotion")
 def test_emit_populates_only_neutral_fields(eda_plot_id, tmp_path):
     out = tmp_path / f"{eda_plot_id}.yaml"
     loaded = StaticPlotBaseConfig.model_validate(
@@ -74,6 +62,7 @@ def test_invalid_plot_id_charset_raises(tmp_path):
         promote_eda_plot_to_static_config("bad-id-with-hyphen", output_path=tmp_path / "x.yaml")
 
 
+@pytest.mark.contract("eda-plot-promotion")
 def test_default_output_path_is_cwd_relative_not_analysis_dir(eda_plot_id, monkeypatch, tmp_path):
     # R4: output_path=None resolves to a cwd-relative promoted_static_configs/{plot_id}.yaml,
     # NEVER under analysis_dir/. chdir into tmp_path so the default dir is hermetic.

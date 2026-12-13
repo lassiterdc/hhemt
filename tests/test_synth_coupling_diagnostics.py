@@ -250,6 +250,8 @@ def test_every_requested_capture_is_written_ingested_and_non_empty(coupled_arm) 
     on. Both-states anchor: the control is the off arm of the next test, where the same assertions find nothing.
     Killed by: any of those. A second correct implementation ingests the raw-only file lazily on demand; the
     property is that no store or group of it exists.
+
+    Simulation-bearing because: the real solver writes each capture, which is then ingested and read.
     """
     from hhemt.analysis_validation import check_coupling_diagnostics
     from hhemt.process_simulation import (
@@ -289,6 +291,8 @@ def test_with_every_toggle_off_no_capture_file_store_or_group_exists(coupled_arm
 
     Second correct implementation: the solver writes its capture files under another subdirectory of the output
     directory; the recursive glob still finds every file of the on arm and none of the off arm, so the test passes.
+
+    Simulation-bearing because: absence of capture files shows only in the outputs of a real run.
     """
     from hhemt.analysis_validation import check_coupling_diagnostics
     from hhemt.process_simulation import COUPLING_CAPTURES, COUPLING_RAW_ONLY_CAPTURES
@@ -317,6 +321,8 @@ def test_ingested_variables_carry_the_units_and_flag_values_the_decoders_define(
 
     Second correct implementation: the units come from a CF table entry instead of the reader's own attribute; the
     stored attribute is the same string, so the test passes.
+
+    Simulation-bearing because: units and flags are read from variables ingested from real capture output.
     """
     arm = coupled_arm("on")
     expected_units = {
@@ -400,6 +406,8 @@ def test_the_step_capture_agrees_with_the_side_file_the_per_node_account_and_the
 
     Second correct implementation: the step file is decoded through one numpy structured dtype in place of a
     record-walking loop; every identity here holds unchanged, so the test passes.
+
+    Simulation-bearing because: it cross-checks four real outputs that only a coupled solver run writes.
     """
     from hhemt.coupling_diagnostics import (
         MAGIC_SWMM_NODE_PATH3_STEP,
@@ -475,6 +483,8 @@ def test_the_balance_closes_and_its_edge_volumes_are_the_step_fluxes_times_the_s
 
     Second correct implementation: the edge volume is summed with each step's start taken from the previous
     record's end; the identity is the same sum, so the test passes.
+
+    Simulation-bearing because: the balance closes only on step fluxes a real coupled solver wrote.
     """
     arm = coupled_arm("on")
     edge = _scenario_store(arm, "edge_flux")
@@ -520,6 +530,8 @@ def test_the_surface_captures_share_the_step_clock_and_the_interval_clock(couple
 
     Second correct implementation: the limiter record is written before the edge record within one step; both stay
     stamped with the step end, so every equality here holds.
+
+    Simulation-bearing because: the clocks are those of real surface captures from a coupled run.
     """
     from tests.fixtures.synthetic_model.cache import DEFAULT_PARAMS
 
@@ -568,6 +580,8 @@ def test_the_node_store_carries_the_per_node_account_with_the_totals_of_the_capt
 
     Second correct implementation: the account is attached in a separate pass after the series are written; the
     stored values and their totals are the same.
+
+    Simulation-bearing because: the totals come from a real capture ingested into the node store.
     """
     arm = coupled_arm("on")
     store = _node_store(arm)
@@ -599,6 +613,8 @@ def test_the_tree_carries_every_capture_group_the_timers_and_the_root_stamp(coup
 
     Second correct implementation: each capture is consolidated through a region write in place of a whole-group
     rewrite; the groups hold the same values.
+
+    Simulation-bearing because: the groups and timers are produced by ingesting a real run.
     """
     arm = coupled_arm("on")
     for name in _CAPTURE_NAMES:
@@ -635,6 +651,8 @@ def test_diag_is_nonzero_with_a_capture_on_zero_with_none_and_the_swmm_timers_ne
 
     Second correct implementation: the timers are read from the per-rank series store in place of the summary
     store; the same orderings hold.
+
+    Simulation-bearing because: the diagnostic timers are written only by a real coupled run.
     """
     on = coupled_arm("on")
     off = coupled_arm("off")
@@ -670,6 +688,8 @@ def test_the_coupling_interval_arm_steps_swmm_less_often_and_the_tree_says_so(co
 
     Second correct implementation: the lag is a one-step queue and the interval a running mean of the exchange;
     both give the same file-level facts asserted here.
+
+    Simulation-bearing because: the SWMM step count comes from the tree of a real coupled run.
     """
     from hhemt.analysis_validation import check_coupling_diagnostics
 
@@ -709,6 +729,8 @@ def test_a_different_swmm_report_step_leaves_the_rasters_and_the_side_file_byte_
 
     Second correct implementation: the SWMM report step is set through the model template in place of the config
     field; the rasters and the side-file are the same bytes, so the test passes.
+
+    Simulation-bearing because: byte identity across two real coupled runs cannot be faked.
     """
     off = coupled_arm("off")
     report = coupled_arm("report_step")
@@ -735,6 +757,8 @@ def test_the_swmm_series_land_on_the_report_step_axis_while_triton_keeps_its_own
 
     Second correct implementation: the SWMM series are reindexed onto their own axis at consolidation in place of
     at write; the group axis is the same.
+
+    Simulation-bearing because: the two time axes are those of a real coupled run, not a stand-in.
     """
     off = coupled_arm("off")
     report = coupled_arm("report_step")
@@ -773,6 +797,8 @@ def test_the_capture_toggles_leave_the_rasters_and_the_side_file_byte_identical(
     difference is the toggles' doing. Killed by: a capture that writes into solver state, which changes a raster
     or the side-file. Second correct implementation: the captures record through a read-only copy of the arrays;
     the raster and side-file bytes are unchanged, so the test passes.
+
+    Simulation-bearing because: byte identity across toggles needs a real solver run of each arm.
     """
     off = coupled_arm("off")
     on = coupled_arm("on")

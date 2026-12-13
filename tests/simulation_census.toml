@@ -1,0 +1,1828 @@
+# The simulation census (DR-3): one row per node that is on tests/simulation_list.txt or holds a `synthetic_*_completed*`
+# fixture. `kind` is one of post-run-read, post-run-launch, launch-side, piece, solver. `fate` is `listed` while the node
+# stays on the list and otherwise the file or fixture the node moved to; tests/test_simulation_census.py checks the table
+# against collection and against the list.
+#
+# Initial classification (chunk B1), a first reading the chunks that move tests revise row by row:
+#   - a completed-fixture holder in tests/test_synth_07_reprocess.py, tests/test_synth_07_reprocess_migration.py or
+#     tests/test_synth_08_sensitivity_reprocess.py is `post-run-launch`; every other holder is `post-run-read`;
+#   - a test of the three remaining launch-side files (tests/test_report_html_mode_wiring.py,
+#     tests/test_review_c2_failure_message.py, tests/test_snakemake_launch_env_guard.py) is `launch-side`;
+#   - any other test whose route ends in a compile sink or the solver run launcher is `solver`;
+#   - a test whose routes end only in network fetch, publish or source-clone sinks is `piece`;
+#   - every remaining test (workflow, scheduling, render, subprocess or suite-runner sinks) is `launch-side`.
+
+[[node]]
+id = "tests/test_bundle.py::test_reprex_bundle_carries_runnable_set"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_bundle_regenerate_report_category_order.py::test_rerender_passes_the_named_sets_full_order[benchmarking-html]"
+kind = "piece"
+fate = "bundle.Bundle._apply_report_surgery"
+
+[[node]]
+id = "tests/test_bundle_regenerate_report_category_order.py::test_rerender_passes_the_named_sets_full_order[benchmarking-zip]"
+kind = "piece"
+fate = "bundle.Bundle._apply_report_surgery"
+
+[[node]]
+id = "tests/test_bundle_regenerate_report_category_order.py::test_rerender_passes_the_named_sets_full_order[combined-html]"
+kind = "piece"
+fate = "bundle.Bundle._apply_report_surgery"
+
+[[node]]
+id = "tests/test_bundle_regenerate_report_category_order.py::test_rerender_passes_the_named_sets_full_order[combined-zip]"
+kind = "piece"
+fate = "bundle.Bundle._apply_report_surgery"
+
+[[node]]
+id = "tests/test_bundle_regenerate_report_category_order.py::test_rerender_with_an_unknown_set_degrades_to_the_registry_default[html]"
+kind = "piece"
+fate = "bundle.Bundle._apply_report_surgery"
+
+[[node]]
+id = "tests/test_bundle_regenerate_report_category_order.py::test_rerender_with_an_unknown_set_degrades_to_the_registry_default[zip]"
+kind = "piece"
+fate = "bundle.Bundle._apply_report_surgery"
+
+[[node]]
+id = "tests/test_bundle_regenerate_report_category_order.py::test_rerender_without_a_named_set_uses_the_sentinel_resolution[sensitivity-html]"
+kind = "piece"
+fate = "bundle.Bundle._apply_report_surgery"
+
+[[node]]
+id = "tests/test_bundle_regenerate_report_category_order.py::test_rerender_without_a_named_set_uses_the_sentinel_resolution[sensitivity-zip]"
+kind = "piece"
+fate = "bundle.Bundle._apply_report_surgery"
+
+[[node]]
+id = "tests/test_bundle_regenerate_report_category_order.py::test_rerender_without_a_named_set_uses_the_sentinel_resolution[standard-html]"
+kind = "piece"
+fate = "bundle.Bundle._apply_report_surgery"
+
+[[node]]
+id = "tests/test_bundle_regenerate_report_category_order.py::test_rerender_without_a_named_set_uses_the_sentinel_resolution[standard-zip]"
+kind = "piece"
+fate = "bundle.Bundle._apply_report_surgery"
+
+[[node]]
+id = "tests/test_case_manifest.py::test_connect_anonymous_first"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._connect_with"
+
+[[node]]
+id = "tests/test_case_manifest.py::test_connect_falls_back_to_sign_in"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._connect_with"
+
+[[node]]
+id = "tests/test_case_manifest.py::test_connect_uses_env_credentials_for_private_resource"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._connect_with"
+
+[[node]]
+id = "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_dry_run"
+kind = "post-run-read"
+fate = "golden_sensitivity_analysis"
+
+[[node]]
+id = "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_force_deletes"
+kind = "post-run-read"
+fate = "golden_sensitivity_analysis"
+
+[[node]]
+id = "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_force_required"
+kind = "post-run-read"
+fate = "golden_sensitivity_analysis"
+
+[[node]]
+id = "tests/test_cleanup_orphans_on_run.py::test_find_orphan_datatree_groups"
+kind = "post-run-read"
+fate = "golden_sensitivity_analysis"
+
+[[node]]
+id = "tests/test_cleanup_orphans_on_run.py::test_find_orphan_input_fingerprints"
+kind = "post-run-read"
+fate = "golden_sensitivity_analysis"
+
+[[node]]
+id = "tests/test_cleanup_orphans_on_run.py::test_find_orphan_status_flags"
+kind = "post-run-read"
+fate = "golden_sensitivity_analysis"
+
+[[node]]
+id = "tests/test_cleanup_orphans_on_run.py::test_run_aborts_when_orphans_and_flag_false"
+kind = "post-run-read"
+fate = "golden_sensitivity_analysis"
+
+[[node]]
+id = "tests/test_cleanup_orphans_on_run.py::test_run_cleans_when_flag_true"
+kind = "post-run-read"
+fate = "golden_sensitivity_analysis"
+
+[[node]]
+id = "tests/test_cleanup_orphans_on_run.py::test_run_dry_run_preserves_all_orphans"
+kind = "post-run-read"
+fate = "golden_sensitivity_analysis"
+
+[[node]]
+id = "tests/test_combine_bundle.py::test_blocking_aborts"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_combine_bundle.py::test_combined_emit_deterministic"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_combine_bundle.py::test_requires_two_bundles"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_combine_child_rerender.py::test_child_rerender_erases_a_planted_sentinel"
+kind = "piece"
+fate = "bundle._combine._rerender_child_report_figures"
+
+[[node]]
+id = "tests/test_combine_sidebar_order.py::test_combined_sidebar_order_is_fixed_categories_then_child_figure_categories"
+kind = "piece"
+fate = "bundle.combined_snakefile_generator._combined_category_order"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_a_combine_leaves_every_input_directory_and_zip_unchanged"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_a_directory_and_a_zip_of_the_same_bundle_give_identical_combined_root_files"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_a_failed_render_leaves_no_output_and_no_working_folder"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_a_metadata_only_member_zip_is_refused_before_the_working_folder_or_output_exists"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_a_zip_input_that_is_not_a_bundle_archive_is_refused_with_a_clear_error"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_an_input_without_a_manifest_is_reported_by_the_bundle_loader_and_leaves_no_working_folder"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_an_output_ending_zip_is_used_as_given_and_a_rerun_replaces_it_without_a_partial"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_each_child_tree_is_opened_once_across_the_combine"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_from_zip_unpacks_root_files_and_each_members_render_set_with_refreshed_figures[False]"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_from_zip_unpacks_root_files_and_each_members_render_set_with_refreshed_figures[True]"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_read_models_are_identical_between_full_members_and_the_render_set"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_regenerate_report_on_an_archive_handle_and_on_from_zip_render_in_the_unpacked_folder"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_report_from_bundle_routes_a_combined_zip_to_combinedbundle"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_stale_working_folders_are_removed_at_start_and_live_ones_are_kept"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_the_combined_zip_is_deterministic_for_one_set_of_inputs"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_the_default_output_is_one_zip_with_member_zips_root_files_and_refreshed_figures"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_the_working_folder_holds_the_render_set_and_the_unzipped_output_holds_full_members"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_two_inputs_with_one_experiment_id_get_distinct_child_folders"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_combine_zip_io.py::test_unzipped_replaces_an_existing_folder_and_holds_refreshed_figures_over_full_members"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_combine_zip_output_reviewer.py::test_combine_command_called_from_python_passes_real_values_for_every_option"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_cross_solver_direct_render_gate.py::test_emit_path_absent_read_model_writes_neither_figure_nor_manifest"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_cross_solver_direct_render_gate.py::test_emit_path_multi_solver_writes_the_figure_and_its_manifest"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_cross_solver_direct_render_gate.py::test_emit_path_single_solver_writes_neither_figure_nor_manifest"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_cross_solver_direct_render_gate.py::test_mutation_arm_the_ungated_loop_does_write_the_figure_on_a_single_solver_combine"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_cross_solver_direct_render_gate.py::test_regenerate_path_multi_solver_writes_the_figure_and_its_manifest"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_cross_solver_direct_render_gate.py::test_regenerate_path_without_a_multi_solver_read_model_writes_neither_figure_nor_manifest[absent]"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_cross_solver_direct_render_gate.py::test_regenerate_path_without_a_multi_solver_read_model_writes_neither_figure_nor_manifest[single-solver]"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_cross_solver_provenance_reviewer.py::test_a_one_pin_two_builds_refusal_precedes_the_merge_and_every_write_and_no_flag_waives_it[date-False]"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_cross_solver_provenance_reviewer.py::test_a_one_pin_two_builds_refusal_precedes_the_merge_and_every_write_and_no_flag_waives_it[date-True]"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_cross_solver_provenance_reviewer.py::test_a_one_pin_two_builds_refusal_precedes_the_merge_and_every_write_and_no_flag_waives_it[sha-False]"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_cross_solver_provenance_reviewer.py::test_a_one_pin_two_builds_refusal_precedes_the_merge_and_every_write_and_no_flag_waives_it[sha-True]"
+kind = "launch-side"
+fate = "bundle._combine._render_combined_report(report_step)"
+
+[[node]]
+id = "tests/test_doi_roundtrip_e2e.py::test_leg1_self_contained_roundtrip_runs"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_doi_roundtrip_e2e.py::test_leg2_exclude_config_roundtrip_fetches_by_reference"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_eda_cross_sim_identity.py::test_identity_group_partition_persisted"
+kind = "post-run-read"
+fate = "golden_sensitivity_analysis"
+
+[[node]]
+id = "tests/test_eda_cross_sim_identity.py::test_sensitivity_master_across_family_characterizes"
+kind = "post-run-read"
+fate = "golden_sensitivity_analysis"
+
+[[node]]
+id = "tests/test_eda_cross_sim_identity.py::test_sensitivity_master_identical_passes"
+kind = "post-run-read"
+fate = "golden_sensitivity_analysis"
+
+[[node]]
+id = "tests/test_eda_cross_sim_identity.py::test_validate_analysis_graceful_absent"
+kind = "post-run-read"
+fate = "golden_multisim_analysis"
+
+[[node]]
+id = "tests/test_eda_cross_sim_identity.py::test_verdict_surfaces_in_validate_analysis"
+kind = "post-run-read"
+fate = "golden_sensitivity_analysis"
+
+[[node]]
+id = "tests/test_experiment_definition_runner.py::test_run_experiment_assume_yes_proceeds"
+kind = "launch-side"
+fate = "experiment_definition._verify_toolkit_pin_sdist(fetch_chunks)"
+
+[[node]]
+id = "tests/test_experiment_definition_runner.py::test_run_experiment_forwards_mode_to_tk_run"
+kind = "launch-side"
+fate = "experiment_definition._verify_toolkit_pin_sdist(fetch_chunks)"
+
+[[node]]
+id = "tests/test_experiment_definition_runner.py::test_run_experiment_non_tty_refuses_override"
+kind = "launch-side"
+fate = "experiment_definition._verify_toolkit_pin_sdist(fetch_chunks)"
+
+[[node]]
+id = "tests/test_experiment_definition_runner.py::test_run_experiment_threads_override_force_rerun_to_tk_run"
+kind = "launch-side"
+fate = "experiment_definition._verify_toolkit_pin_sdist(fetch_chunks)"
+
+[[node]]
+id = "tests/test_experiment_definition_runner.py::test_run_experiment_wait_autodetect[False-False-12345-False]"
+kind = "launch-side"
+fate = "experiment_definition._verify_toolkit_pin_sdist(fetch_chunks)"
+
+[[node]]
+id = "tests/test_experiment_definition_runner.py::test_run_experiment_wait_autodetect[None-False-12345-True]"
+kind = "launch-side"
+fate = "experiment_definition._verify_toolkit_pin_sdist(fetch_chunks)"
+
+[[node]]
+id = "tests/test_experiment_definition_runner.py::test_run_experiment_wait_autodetect[None-False-None-False]"
+kind = "launch-side"
+fate = "experiment_definition._verify_toolkit_pin_sdist(fetch_chunks)"
+
+[[node]]
+id = "tests/test_experiment_definition_runner.py::test_run_experiment_wait_autodetect[None-True-12345-False]"
+kind = "launch-side"
+fate = "experiment_definition._verify_toolkit_pin_sdist(fetch_chunks)"
+
+[[node]]
+id = "tests/test_experiment_definition_runner.py::test_run_experiment_wait_autodetect[True-False-None-True]"
+kind = "launch-side"
+fate = "experiment_definition._verify_toolkit_pin_sdist(fetch_chunks)"
+
+[[node]]
+id = "tests/test_experiments_from_doi.py::test_from_doi_happy_path_is_runnable_and_self_contained"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_experiments_from_doi.py::test_from_doi_missing_input_fails_closed"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_experiments_from_doi.py::test_from_doi_no_main_entity_fails_closed"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_experiments_hydroshare_bag_validation.py::test_manifest_absent_and_a_plain_md5_corruption_is_still_refused_by_full_validation"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_experiments_hydroshare_bag_validation.py::test_manifest_absent_with_a_multipart_etag_is_refused_and_says_to_pin_a_manifest[empty-dict]"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_experiments_hydroshare_bag_validation.py::test_manifest_absent_with_a_multipart_etag_is_refused_and_says_to_pin_a_manifest[none]"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_experiments_hydroshare_bag_validation.py::test_manifest_absent_without_an_etag_and_a_plain_md5_bag_still_returns"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_experiments_hydroshare_bag_validation.py::test_pinned_manifest_still_refuses_a_structurally_incomplete_bag"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_experiments_hydroshare_bag_validation.py::test_pinned_manifest_with_a_corrupted_declared_file_still_raises_case_manifest_verification"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_experiments_hydroshare_bag_validation.py::test_pinned_manifest_with_an_etag_and_an_intact_payload_returns"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_extract_zip_call_sites.py::test_hydroshare_fetch_extracts_the_bag_without_extractall"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_extract_zip_call_sites.py::test_hydroshare_fetch_still_refuses_a_bag_with_several_top_level_folders"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_extract_zip_sites_reviewer.py::test_hydroshare_fetch_overwrites_a_same_size_stale_file_already_in_the_target"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_extract_zip_sites_reviewer.py::test_site_lands_the_tree_extractall_lands_for_unusual_and_hostile_entry_names[hydroshare]"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_extract_zip_sites_reviewer.py::test_site_lands_the_tree_extractall_lands_for_unusual_and_hostile_entry_names[reprex]"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_extract_zip_sites_reviewer.py::test_site_raises_the_exception_the_stdlib_raises_on_a_damaged_archive[bad_crc_in_a_middle_member-hydroshare]"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_extract_zip_sites_reviewer.py::test_site_raises_the_exception_the_stdlib_raises_on_a_damaged_archive[bad_crc_in_a_middle_member-reprex]"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_extract_zip_sites_reviewer.py::test_site_raises_the_exception_the_stdlib_raises_on_a_damaged_archive[not_a_zip_at_all-hydroshare]"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_extract_zip_sites_reviewer.py::test_site_raises_the_exception_the_stdlib_raises_on_a_damaged_archive[not_a_zip_at_all-reprex]"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_extract_zip_sites_reviewer.py::test_site_raises_the_exception_the_stdlib_raises_on_a_damaged_archive[truncated_zip-hydroshare]"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_extract_zip_sites_reviewer.py::test_site_raises_the_exception_the_stdlib_raises_on_a_damaged_archive[truncated_zip-reprex]"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_hydroshare_fetch_bounded.py::test_a_bad_deadline_setting_is_refused_and_names_the_variable[-5]"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._hydroshare_bag_timeout_s"
+
+[[node]]
+id = "tests/test_hydroshare_fetch_bounded.py::test_a_bad_deadline_setting_is_refused_and_names_the_variable[0]"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._hydroshare_bag_timeout_s"
+
+[[node]]
+id = "tests/test_hydroshare_fetch_bounded.py::test_a_bad_deadline_setting_is_refused_and_names_the_variable[inf]"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._hydroshare_bag_timeout_s"
+
+[[node]]
+id = "tests/test_hydroshare_fetch_bounded.py::test_a_bad_deadline_setting_is_refused_and_names_the_variable[nan]"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._hydroshare_bag_timeout_s"
+
+[[node]]
+id = "tests/test_hydroshare_fetch_bounded.py::test_a_bad_deadline_setting_is_refused_and_names_the_variable[soon]"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._hydroshare_bag_timeout_s"
+
+[[node]]
+id = "tests/test_hydroshare_fetch_bounded.py::test_a_bag_that_is_never_ready_raises_at_the_deadline_with_the_server_status"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._poll_for_bag"
+
+[[node]]
+id = "tests/test_hydroshare_roundtrip_light_e2e.py::test_a_staged_zip_round_trips_through_the_hydroshare_fetch_in_under_two_minutes"
+kind = "piece"
+fate = "listed"
+
+[[node]]
+id = "tests/test_invalidating_fixes_skew.py::test_fetch_200_returns_text"
+kind = "piece"
+fate = "invalidating_fixes_skew._read_registry"
+
+[[node]]
+id = "tests/test_invalidating_fixes_skew.py::test_fetch_non_200_returns_none"
+kind = "piece"
+fate = "invalidating_fixes_skew._read_registry"
+
+[[node]]
+id = "tests/test_invalidating_fixes_skew.py::test_fetch_offline_returns_none_and_logs"
+kind = "piece"
+fate = "invalidating_fixes_skew._read_registry"
+
+[[node]]
+id = "tests/test_invalidating_fixes_skew.py::test_skew_fix_already_in_local_registry_is_not_new"
+kind = "launch-side"
+fate = "invalidating_fixes_skew.discover_version_skew(fetch)"
+
+[[node]]
+id = "tests/test_invalidating_fixes_skew.py::test_skew_fix_not_affecting_installed_version"
+kind = "launch-side"
+fate = "invalidating_fixes_skew.discover_version_skew(fetch)"
+
+[[node]]
+id = "tests/test_invalidating_fixes_skew.py::test_skew_malformed_remote_is_unreachable"
+kind = "launch-side"
+fate = "invalidating_fixes_skew.discover_version_skew(fetch)"
+
+[[node]]
+id = "tests/test_invalidating_fixes_skew.py::test_skew_offline_is_unreachable_and_never_raises"
+kind = "launch-side"
+fate = "invalidating_fixes_skew.discover_version_skew(fetch)"
+
+[[node]]
+id = "tests/test_invalidating_fixes_skew.py::test_skew_reachable_new_fix"
+kind = "launch-side"
+fate = "invalidating_fixes_skew.discover_version_skew(fetch)"
+
+[[node]]
+id = "tests/test_log_concurrency.py::test_rollups_compute_on_read_and_are_not_persisted"
+kind = "post-run-read"
+fate = "golden_multisim_analysis"
+
+[[node]]
+id = "tests/test_model_selection_end_to_end_rivanna.py::test_model_selection_procedure_end_to_end"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_cfg_output_folders"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_logs_directory"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_paths_created"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_toggles"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_multi_model_integration.py::TestSWMMOnlyIntegration::test_swmm_only_paths_created"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_multi_model_integration.py::TestSWMMOnlyIntegration::test_swmm_only_toggles"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_multi_model_integration.py::TestTRITONOnlyIntegration::test_triton_only_cfg_generation"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_multi_model_integration.py::TestTRITONOnlyIntegration::test_triton_only_paths_created"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_native_c_flags.py::test_a_value_reaches_the_c_flags_after_fopenmp_inside_the_quotes_and_changes_nothing_else[cpu]"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_native_c_flags.py::test_a_value_reaches_the_c_flags_after_fopenmp_inside_the_quotes_and_changes_nothing_else[cuda]"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_native_c_flags.py::test_a_value_reaches_the_c_flags_after_fopenmp_inside_the_quotes_and_changes_nothing_else[hip]"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_native_c_flags.py::test_the_c_flags_never_reach_the_cxx_flags_or_the_linker_flags"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_native_c_flags.py::test_the_default_renders_the_legacy_c_flags_at_each_coupled_site_and_the_empty_string_is_the_default[cpu]"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_native_c_flags.py::test_the_default_renders_the_legacy_c_flags_at_each_coupled_site_and_the_empty_string_is_the_default[cuda]"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_native_c_flags.py::test_the_default_renders_the_legacy_c_flags_at_each_coupled_site_and_the_empty_string_is_the_default[hip]"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_native_c_flags.py::test_the_triton_only_compile_is_not_edited"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_native_gpu_link_line.py::test_the_a100_link_inputs_are_conda_libstdcpp_then_libgcc_inside_one_no_as_needed_scope"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_native_gpu_link_line.py::test_the_a100_script_captures_the_conda_lib_dir_before_the_module_purge"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_native_gpu_link_line.py::test_the_a100_script_differs_from_the_a6000_script_only_in_the_kokkos_architecture"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_native_gpu_link_line.py::test_the_a100_script_selects_ampere80_and_the_cuda_branch_compilers"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_native_gpu_link_line.py::test_the_rendered_script_is_not_empty_and_is_bash[gpu-a100-80]"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_native_gpu_link_line.py::test_the_rendered_script_is_not_empty_and_is_bash[gpu-a6000]"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_native_gpu_link_rivanna.py::test_the_launchers_ld_library_path_resolves_mpi_to_the_modules_and_libstdcpp_to_conda"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_native_gpu_link_rivanna.py::test_the_rendered_a100_script_builds_triton_exe"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_publishing.py::test_hydroshare_missing_credentials_raises"
+kind = "piece"
+fate = "publishing._hydroshare_credentials"
+
+[[node]]
+id = "tests/test_publishing.py::test_hydroshare_stops_before_doi_and_returns_manual_step"
+kind = "piece"
+fate = "publishing._HydroShareTarget._publish_via"
+
+[[node]]
+id = "tests/test_publishing.py::test_zenodo_http_error_raises_publisherror"
+kind = "piece"
+fate = "publishing._ZenodoTarget._publish_via"
+
+[[node]]
+id = "tests/test_publishing.py::test_zenodo_lets_zenodo_mint_and_embeds_native_metadata"
+kind = "piece"
+fate = "publishing._ZenodoTarget._publish_via"
+
+[[node]]
+id = "tests/test_publishing.py::test_zenodo_missing_token_raises"
+kind = "piece"
+fate = "publishing._zenodo_credentials"
+
+[[node]]
+id = "tests/test_report_html_mode_wiring.py::test_bundle_regenerate_report_reads_the_setting[auto-14999999-html]"
+kind = "piece"
+fate = "bundle.Bundle._report_format"
+
+[[node]]
+id = "tests/test_report_html_mode_wiring.py::test_bundle_regenerate_report_reads_the_setting[auto-15000000-zip]"
+kind = "piece"
+fate = "bundle.Bundle._report_format"
+
+[[node]]
+id = "tests/test_report_html_mode_wiring.py::test_bundle_regenerate_report_reads_the_setting[html-15000000-html]"
+kind = "piece"
+fate = "bundle.Bundle._report_format"
+
+[[node]]
+id = "tests/test_report_html_mode_wiring.py::test_bundle_regenerate_report_reads_the_setting[zip-0-zip]"
+kind = "piece"
+fate = "bundle.Bundle._report_format"
+
+[[node]]
+id = "tests/test_report_html_mode_wiring.py::test_combined_bundle_regenerate_report_sums_root_and_children[0-0-html]"
+kind = "piece"
+fate = "bundle._combine.CombinedBundle._report_format"
+
+[[node]]
+id = "tests/test_report_html_mode_wiring.py::test_combined_bundle_regenerate_report_sums_root_and_children[0-15000000-zip]"
+kind = "piece"
+fate = "bundle._combine.CombinedBundle._report_format"
+
+[[node]]
+id = "tests/test_report_html_mode_wiring.py::test_combined_bundle_regenerate_report_sums_root_and_children[14999999-0-html]"
+kind = "piece"
+fate = "bundle._combine.CombinedBundle._report_format"
+
+[[node]]
+id = "tests/test_report_html_mode_wiring.py::test_combined_bundle_regenerate_report_sums_root_and_children[14999999-1-zip]"
+kind = "piece"
+fate = "bundle._combine.CombinedBundle._report_format"
+
+[[node]]
+id = "tests/test_report_html_mode_wiring.py::test_control_an_explicit_format_beats_the_analysis_setting"
+kind = "piece"
+fate = "analysis.TRITONSWMM_analysis._report_format"
+
+[[node]]
+id = "tests/test_report_html_mode_wiring.py::test_control_an_explicit_format_beats_the_bundle_setting"
+kind = "piece"
+fate = "bundle.Bundle._report_format"
+
+[[node]]
+id = "tests/test_report_html_mode_wiring.py::test_submit_reprocess_workflow_forwards_the_override_to_the_writer[None]"
+kind = "piece"
+fate = "workflow.SnakemakeWorkflowBuilder._stage_reprocess_snakefile"
+
+[[node]]
+id = "tests/test_report_html_mode_wiring.py::test_submit_reprocess_workflow_forwards_the_override_to_the_writer[override1]"
+kind = "piece"
+fate = "workflow.SnakemakeWorkflowBuilder._stage_reprocess_snakefile"
+
+[[node]]
+id = "tests/test_report_html_mode_wiring.py::test_submit_reprocess_workflow_forwards_the_override_to_the_writer[override2]"
+kind = "piece"
+fate = "workflow.SnakemakeWorkflowBuilder._stage_reprocess_snakefile"
+
+[[node]]
+id = "tests/test_review_1k2_resource_verify.py::test_a_corrupted_file_against_a_pinned_manifest_is_refused_whatever_validate_says"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_review_1k2_resource_verify.py::test_absent_manifest_plus_multipart_etag_stays_refused_by_default"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_review_1k2_resource_verify.py::test_default_fetch_with_pinned_manifest_tolerates_a_multipart_etag"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_review_1k2_resource_verify.py::test_validate_false_with_pinned_manifest_returns_the_payload_root"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_review_1k2_resource_verify.py::test_validate_false_without_a_manifest_accepts_a_corrupted_payload"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_review_c2_failure_message.py::test_blocking_local_failure_message_keeps_the_log_path_and_the_failing_block[one-never-finished-block]"
+kind = "piece"
+fate = "workflow.format_local_snakemake_failure_message"
+
+[[node]]
+id = "tests/test_review_c2_failure_message.py::test_blocking_local_failure_message_keeps_the_log_path_and_the_failing_block[retried-to-success-block-then-never-finished-block]"
+kind = "piece"
+fate = "workflow.format_local_snakemake_failure_message"
+
+[[node]]
+id = "tests/test_review_c2_failure_message.py::test_failure_message_reaches_the_caller_when_the_sweep_names_no_rule"
+kind = "piece"
+fate = "workflow.format_local_snakemake_failure_message"
+
+[[node]]
+id = "tests/test_review_m1_case_manifest.py::test_absent_arm_refuses_an_etag_with_the_pin_a_manifest_reason_and_accepts_a_clean_bag[None]"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_review_m1_case_manifest.py::test_absent_arm_refuses_an_etag_with_the_pin_a_manifest_reason_and_accepts_a_clean_bag[manifest1]"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_review_m1_case_manifest.py::test_absent_arm_still_full_validates_a_corrupted_clean_etag_free_bag_with_the_old_reason"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_review_m1_case_manifest.py::test_pinned_arm_corrupted_declared_file_with_validate_true_is_case_manifest_verification"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_review_m1_case_manifest.py::test_pinned_arm_does_not_content_check_a_payload_file_the_manifest_does_not_declare"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_review_m1_case_manifest.py::test_pinned_arm_keeps_the_structural_checks_a_missing_declared_file_is_refused"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_review_m1_case_manifest.py::test_pinned_arm_keeps_the_structural_checks_an_undeclared_payload_file_is_refused"
+kind = "piece"
+fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
+
+[[node]]
+id = "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[coupling]"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[outfalls]"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[role-text]"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[surface]"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_sensitivity_render_report_refuses_stale_plots.py::test_declared_stale_plots_lets_the_render_continue"
+kind = "piece"
+fate = "sensitivity_analysis.TRITONSWMM_sensitivity_analysis._render_preflight"
+
+[[node]]
+id = "tests/test_sensitivity_render_report_refuses_stale_plots.py::test_same_build_master_reaches_the_snakefile_check"
+kind = "piece"
+fate = "sensitivity_analysis.TRITONSWMM_sensitivity_analysis._render_preflight"
+
+[[node]]
+id = "tests/test_sensitivity_render_report_refuses_stale_plots.py::test_stale_master_is_refused_before_the_snakefile_check[every_figure_from_another_build]"
+kind = "piece"
+fate = "sensitivity_analysis.TRITONSWMM_sensitivity_analysis._render_preflight"
+
+[[node]]
+id = "tests/test_sensitivity_render_report_refuses_stale_plots.py::test_stale_master_is_refused_before_the_snakefile_check[only_a_per_member_figure_from_another_build]"
+kind = "piece"
+fate = "sensitivity_analysis.TRITONSWMM_sensitivity_analysis._render_preflight"
+
+[[node]]
+id = "tests/test_sensitivity_render_report_reprocess_refuses_stale_plots.py::test_reprocess_render_of_a_same_build_master_reaches_the_snakefile_check"
+kind = "piece"
+fate = "sensitivity_analysis.TRITONSWMM_sensitivity_analysis._render_preflight"
+
+[[node]]
+id = "tests/test_sensitivity_render_report_reprocess_refuses_stale_plots.py::test_reprocess_render_refuses_a_stale_master"
+kind = "piece"
+fate = "sensitivity_analysis.TRITONSWMM_sensitivity_analysis._render_preflight"
+
+[[node]]
+id = "tests/test_setup_target_resources.py::test_swmm_compile_script_pins_the_module_compiler"
+kind = "piece"
+fate = "system.TRITONSWMM_system._write_swmm_compile_script"
+
+[[node]]
+id = "tests/test_setup_target_resources.py::test_swmm_compile_script_produces_conda_lib_before_consuming_it"
+kind = "piece"
+fate = "system.TRITONSWMM_system._write_swmm_compile_script"
+
+[[node]]
+id = "tests/test_setup_target_resources.py::test_swmm_compile_script_unchanged_without_modules"
+kind = "piece"
+fate = "system.TRITONSWMM_system._write_swmm_compile_script"
+
+[[node]]
+id = "tests/test_snakemake_launch_env_guard.py::test_finalize_raises_the_pmix_error_only_for_a_failed_solver_whose_log_carries_the_text"
+kind = "piece"
+fate = "run_simulation.raise_if_failed_solver_exit_names_pmix"
+
+[[node]]
+id = "tests/test_snakemake_launch_env_guard.py::test_runner_failure_with_the_pmix_text_logs_the_remedy_and_without_it_does_not"
+kind = "piece"
+fate = "run_simulation_runner._account_for_incomplete_run"
+
+[[node]]
+id = "tests/test_suite_complement_runner_review.py::test_a_directory_without_a_manifest_is_refused"
+kind = "piece"
+fate = "suite._runner._append_complement_chunk"
+
+[[node]]
+id = "tests/test_suite_complement_runner_review.py::test_a_run_holding_a_complement_chunk_is_refused_whatever_its_position"
+kind = "piece"
+fate = "suite._runner._append_complement_chunk"
+
+[[node]]
+id = "tests/test_suite_complement_runner_review.py::test_an_empty_declared_complement_is_refused_and_appends_nothing"
+kind = "piece"
+fate = "suite._runner._append_complement_chunk"
+
+[[node]]
+id = "tests/test_suite_complement_runner_review.py::test_the_mode_without_a_run_dir_is_refused"
+kind = "piece"
+fate = "suite._runner._require_run_dir"
+
+[[node]]
+id = "tests/test_suite_file_list.py::test_a_list_naming_an_untracked_non_test_or_missing_path_is_refused_naming_that_path_and_the_list[missing]"
+kind = "piece"
+fate = "suite._runner._planned_selection"
+
+[[node]]
+id = "tests/test_suite_file_list.py::test_a_list_naming_an_untracked_non_test_or_missing_path_is_refused_naming_that_path_and_the_list[not-test-named]"
+kind = "piece"
+fate = "suite._runner._planned_selection"
+
+[[node]]
+id = "tests/test_suite_file_list.py::test_a_list_naming_an_untracked_non_test_or_missing_path_is_refused_naming_that_path_and_the_list[untracked]"
+kind = "piece"
+fate = "suite._runner._planned_selection"
+
+[[node]]
+id = "tests/test_suite_file_list.py::test_a_list_that_omits_the_tail_file_is_refused_before_collection_naming_that_file_and_the_list"
+kind = "piece"
+fate = "suite._runner._planned_selection"
+
+[[node]]
+id = "tests/test_suite_file_list.py::test_select_files_with_a_tier_selection_is_refused_naming_both_flags"
+kind = "piece"
+fate = "suite._runner._planned_selection"
+
+[[node]]
+id = "tests/test_suite_tail_element.py::test_the_tail_chunks_command_carries_no_n_and_no_dist_at_manifest_workers_8[1-False]"
+kind = "piece"
+fate = "suite._runner._chunk_worker_count"
+
+[[node]]
+id = "tests/test_suite_tail_element.py::test_the_tail_chunks_command_carries_no_n_and_no_dist_at_manifest_workers_8[None-True]"
+kind = "piece"
+fate = "suite._runner._chunk_worker_count"
+
+[[node]]
+id = "tests/test_suite_tier_selection.py::test_the_tier_plan_passes_the_selected_ids_to_the_duration_table"
+kind = "piece"
+fate = "suite._runner._planned_durations"
+
+[[node]]
+id = "tests/test_swmm_marker_producer_check.py::test_checks_are_emitted_when_the_clone_branch_does_not_fire"
+kind = "piece"
+fate = "system.TRITONSWMM_system._write_swmm_compile_script"
+
+[[node]]
+id = "tests/test_swmm_marker_producer_check.py::test_checks_follow_the_clone_block_when_it_does_fire"
+kind = "piece"
+fate = "system.TRITONSWMM_system._write_swmm_compile_script"
+
+[[node]]
+id = "tests/test_swmm_marker_producer_check.py::test_the_check_cannot_abort_a_set_e_script"
+kind = "piece"
+fate = "system.TRITONSWMM_system._write_swmm_compile_script"
+
+[[node]]
+id = "tests/test_swmm_marker_producer_check.py::test_the_script_interpolates_the_literals_rather_than_retyping_them"
+kind = "piece"
+fate = "system.TRITONSWMM_system._write_swmm_compile_script"
+
+[[node]]
+id = "tests/test_swmm_marker_producer_check_reviewer.py::test_review_emitted_check_reads_the_variable_the_clone_wrote_to"
+kind = "piece"
+fate = "system.TRITONSWMM_system._write_swmm_compile_script"
+
+[[node]]
+id = "tests/test_swmm_marker_producer_check_reviewer.py::test_review_emitted_check_targets_main_c_only"
+kind = "piece"
+fate = "system.TRITONSWMM_system._write_swmm_compile_script"
+
+[[node]]
+id = "tests/test_swmm_marker_producer_check_reviewer.py::test_review_item2_checks_emitted_when_the_clone_branch_does_not_fire"
+kind = "piece"
+fate = "system.TRITONSWMM_system._write_swmm_compile_script"
+
+[[node]]
+id = "tests/test_swmm_marker_producer_check_reviewer.py::test_review_item2_checks_follow_the_clone_when_it_fires"
+kind = "piece"
+fate = "system.TRITONSWMM_system._write_swmm_compile_script"
+
+[[node]]
+id = "tests/test_swmm_marker_producer_check_reviewer.py::test_review_literals_are_interpolated_from_the_module"
+kind = "piece"
+fate = "system.TRITONSWMM_system._write_swmm_compile_script"
+
+[[node]]
+id = "tests/test_synth_00_compile_models.py::test_compile_swmm"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_00_compile_models.py::test_compile_triton_only"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_00_compile_models.py::test_compile_tritonswmm"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_00_compile_models.py::test_process_system_level_inputs_writes_the_triton_dem"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_00_compile_models.py::test_process_system_level_inputs_writes_the_triton_mannings"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_01_singlesim.py::test_hydrology_variant_local_runoff_invariant"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_01_singlesim.py::test_load_system_and_analysis"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_01_singlesim.py::test_observation_series_consolidate_into_the_one_analysis_store"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_01_singlesim.py::test_prepare_all_scenarios"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_01_singlesim.py::test_process_sim"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_01_singlesim.py::test_run_sim"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_01_singlesim.py::test_swmm_cross_model_consistency"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_02_multisim.py::test_concurrently_process_scenario_timeseries"
+kind = "post-run-read"
+fate = "golden_extractor"
+
+[[node]]
+id = "tests/test_synth_02_multisim.py::test_isolated_fixture_does_not_perturb_session_tree"
+kind = "post-run-read"
+fate = "golden_multisim_analysis"
+
+[[node]]
+id = "tests/test_synth_02_multisim.py::test_run_multisim_concurrently"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_04_multisim_with_snakemake.py::test_cleanup_stale_metadata_auto_applies_after_rule_rename"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_04_multisim_with_snakemake.py::test_cleanup_stale_metadata_disabled_skips_invocation"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_04_multisim_with_snakemake.py::test_completed_default_run_leaves_no_scenario_directory_and_replans_nothing"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_04_multisim_with_snakemake.py::test_errors_and_warnings_declares_exactly_validation_report"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_04_multisim_with_snakemake.py::test_export_scenario_status_is_read_only_against_a_removed_analysis"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_04_multisim_with_snakemake.py::test_no_html_content_in_svg_file_references"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_04_multisim_with_snakemake.py::test_plot_sources_attribution"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_04_multisim_with_snakemake.py::test_render_report_idempotent"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_04_multisim_with_snakemake.py::test_render_report_includes_disk_utilization_card"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_04_multisim_with_snakemake.py::test_render_survives_missing_backing_file[disk_utilization-_status/_du.json]"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_04_multisim_with_snakemake.py::test_render_survives_missing_backing_file[errors_and_warnings-validation_report.json]"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_04_multisim_with_snakemake.py::test_render_survives_missing_backing_file[per_analysis_summary-scenario_status.csv]"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_04_multisim_with_snakemake.py::test_render_survives_missing_backing_file[scenario_status_appendix-scenario_status.csv]"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_04_multisim_with_snakemake.py::test_renderer_provenance_audit_passes_for_all_multisim_renderers"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_04_multisim_with_snakemake.py::test_run_and_render_report"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_04_multisim_with_snakemake.py::test_scenario_status_csv_disk_utilization_column"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_concurrency_and_process_monitoring"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_end_to_end"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_04_multisim_with_snakemake.py::test_synth_render_report_interactive_html"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_no_html_content_in_svg_file_references"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_plot_sources_attribution"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_render_report_idempotent"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_renderer_provenance_audit_passes_for_all_sensitivity_renderers"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_run_and_render_report"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_snakemake_sensitivity_workflow_execution"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_synth_render_report_interactive_zip"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_06_sensitivity_analysis_triton_and_swmm_only.py::test_sensitivity_analysis_swmm_only_execution"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_07_reprocess.py::test_consolidate_to_datatree_rebuilds_when_log_incomplete"
+kind = "post-run-launch"
+fate = "golden_multisim_two_pass"
+
+[[node]]
+id = "tests/test_synth_07_reprocess.py::test_dry_run_submit_workflow_leaves_no_orchestrator_sentinel"
+kind = "post-run-launch"
+fate = "golden_multisim"
+
+[[node]]
+id = "tests/test_synth_07_reprocess.py::test_reprocess_dry_run_no_destructive_mutation"
+kind = "post-run-launch"
+fate = "golden_multisim"
+
+[[node]]
+id = "tests/test_synth_07_reprocess.py::test_reprocess_never_calls_input_even_with_stale_lock"
+kind = "post-run-launch"
+fate = "golden_multisim"
+
+[[node]]
+id = "tests/test_synth_07_reprocess.py::test_reprocess_proceeds_with_submitted_workers_no_orchestrator"
+kind = "post-run-launch"
+fate = "golden_multisim"
+
+[[node]]
+id = "tests/test_synth_07_reprocess.py::test_reprocess_refusal_does_not_destroy_the_report"
+kind = "post-run-launch"
+fate = "golden_multisim"
+
+[[node]]
+id = "tests/test_synth_07_reprocess.py::test_reprocess_refuses_fast_with_live_orchestrator"
+kind = "post-run-launch"
+fate = "golden_multisim"
+
+[[node]]
+id = "tests/test_synth_07_reprocess.py::test_reprocess_render_only"
+kind = "post-run-launch"
+fate = "golden_multisim"
+
+[[node]]
+id = "tests/test_synth_07_reprocess_migration.py::test_reprocess_idempotent_when_current"
+kind = "post-run-launch"
+fate = "golden_multisim_analysis"
+
+[[node]]
+id = "tests/test_synth_07_reprocess_migration.py::test_reprocess_refuses_when_layout_outdated"
+kind = "post-run-launch"
+fate = "golden_multisim_analysis"
+
+[[node]]
+id = "tests/test_synth_07_validation_report.py::test_errors_and_warnings_renders_html_multi_sim_real"
+kind = "post-run-read"
+fate = "golden_multisim_analysis"
+
+[[node]]
+id = "tests/test_synth_07_validation_report.py::test_errors_and_warnings_renders_html_sensitivity_real"
+kind = "post-run-read"
+fate = "golden_sensitivity_analysis"
+
+[[node]]
+id = "tests/test_synth_07_validation_report.py::test_validation_report_multi_sim_failing_disk_mutations"
+kind = "post-run-read"
+fate = "golden_multisim_analysis"
+
+[[node]]
+id = "tests/test_synth_07_validation_report.py::test_validation_report_sensitivity_failing_disk_mutations"
+kind = "post-run-read"
+fate = "golden_sensitivity_analysis"
+
+[[node]]
+id = "tests/test_synth_08_sensitivity_reprocess.py::test_failed_scoped_delete_raises_instead_of_consolidating_stale"
+kind = "post-run-launch"
+fate = "golden_member"
+
+[[node]]
+id = "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_dry_run_no_destructive_mutation"
+kind = "post-run-launch"
+fate = "golden_member"
+
+[[node]]
+id = "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_refuses_fast_with_live_orchestrator"
+kind = "post-run-launch"
+fate = "golden_member"
+
+[[node]]
+id = "tests/test_synth_09_from_doi_run_proof.py::test_from_doi_reconstituted_bundle_runs_locally"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_09_reprex_roundtrip.py::test_analysis_reprex_bundle_degenerate_dispatch"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_09_reprex_roundtrip.py::test_reprex_roundtrip_carries_and_resolves_every_sweep_sheet_path_cell"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_09_reprex_roundtrip.py::test_reprex_roundtrip_native_problem_pairs_and_amendments"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_09_reprex_roundtrip.py::test_reprex_sif_digest_match_and_mismatch"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_analysis_test_end_to_end.py::test_synth_analysis_test_sensitivity"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_combine_pip2.py::test_combine_pip2_roundtrip"
+kind = "launch-side"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_compute_sensitivity_report.py::test_r12_combined_report_assembles_from_two_sensitivity_masters"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_config_diff_verification.py::test_synth_master_compliant_equals_positional"
+kind = "post-run-read"
+fate = "golden_sensitivity_analysis"
+
+[[node]]
+id = "tests/test_synth_coupling_diagnostics.py::test_a_different_swmm_report_step_leaves_the_rasters_and_the_side_file_byte_identical"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_coupling_diagnostics.py::test_diag_is_nonzero_with_a_capture_on_zero_with_none_and_the_swmm_timers_nest"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_coupling_diagnostics.py::test_every_requested_capture_is_written_ingested_and_non_empty"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_coupling_diagnostics.py::test_ingested_variables_carry_the_units_and_flag_values_the_decoders_define"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_coupling_diagnostics.py::test_the_balance_closes_and_its_edge_volumes_are_the_step_fluxes_times_the_step_length"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_coupling_diagnostics.py::test_the_capture_toggles_leave_the_rasters_and_the_side_file_byte_identical"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_coupling_diagnostics.py::test_the_coupling_interval_arm_steps_swmm_less_often_and_the_tree_says_so"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_coupling_diagnostics.py::test_the_node_store_carries_the_per_node_account_with_the_totals_of_the_capture"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_coupling_diagnostics.py::test_the_step_capture_agrees_with_the_side_file_the_per_node_account_and_the_per_step_files"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_coupling_diagnostics.py::test_the_surface_captures_share_the_step_clock_and_the_interval_clock"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_coupling_diagnostics.py::test_the_swmm_series_land_on_the_report_step_axis_while_triton_keeps_its_own"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_coupling_diagnostics.py::test_the_tree_carries_every_capture_group_the_timers_and_the_root_stamp"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_coupling_diagnostics.py::test_with_every_toggle_off_no_capture_file_store_or_group_exists"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_du_sentinel_integrity.py::test_all_du_sentinels_walk_errors_zero"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_du_sentinel_integrity.py::test_delete_dry_run_no_fallback_walk_warning"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_eda_plotting.py::test_render_cross_sim_identity_emits_master_rooted_with_source"
+kind = "post-run-read"
+fate = "golden_sensitivity_analysis"
+
+[[node]]
+id = "tests/test_synth_eda_plotting.py::test_unknown_eda_plot_kind_raises"
+kind = "post-run-read"
+fate = "golden_sensitivity_analysis"
+
+[[node]]
+id = "tests/test_synth_eda_promotion.py::test_default_output_path_is_cwd_relative_not_analysis_dir"
+kind = "post-run-read"
+fate = "golden_sensitivity_analysis"
+
+[[node]]
+id = "tests/test_synth_eda_promotion.py::test_emit_populates_only_neutral_fields"
+kind = "post-run-read"
+fate = "golden_sensitivity_analysis"
+
+[[node]]
+id = "tests/test_synth_eda_promotion.py::test_static_config_roundtrips_with_eda_plot_id"
+kind = "post-run-read"
+fate = "golden_sensitivity_analysis"
+
+[[node]]
+id = "tests/test_synth_flag_writes.py::test_override_force_rerun_clears_processing_log_outputs"
+kind = "post-run-read"
+fate = "golden_sensitivity_analysis"
+
+[[node]]
+id = "tests/test_synth_flag_writes.py::test_override_force_rerun_does_not_clear_other_member_processing_log"
+kind = "post-run-read"
+fate = "golden_sensitivity_analysis"
+
+[[node]]
+id = "tests/test_synth_flag_writes.py::test_override_force_rerun_event_iloc_invalidates_only_named_events"
+kind = "post-run-read"
+fate = "golden_multisim_analysis"
+
+[[node]]
+id = "tests/test_synth_flag_writes.py::test_run_emits_flag_and_sidecar"
+kind = "post-run-read"
+fate = "golden_multisim_analysis"
+
+[[node]]
+id = "tests/test_synth_flood_velocity_from_raw.py::test_stored_flood_velocity_equals_discharge_over_depth_from_the_raw_rasters[triton]"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_flood_velocity_from_raw.py::test_stored_flood_velocity_equals_discharge_over_depth_from_the_raw_rasters[tritonswmm]"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_folded_inputs_review.py::test_the_run_stage_assertion_holds_when_the_file_is_entered_again_on_the_cached_tree"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_footprint_apply.py::test_a_triton_run_reads_the_adapter_owned_treated_dem"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_fungibility_same_named_figures.py::test_same_named_figures_are_fungible"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_legend_toggle_audit.py::test_conduit_flow_legend_togglable"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_legend_toggle_audit.py::test_peak_flood_depth_legend_togglable"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_legend_toggle_audit.py::test_sensitivity_benchmarking_legend_togglable"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_legend_toggle_audit.py::test_system_overview_legend_togglable"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_manhole_table.py::test_a_coupling_node_without_a_row_refuses_at_run_entry_naming_the_toggle"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_manhole_table.py::test_a_node_without_a_row_takes_the_constants_when_the_toggle_is_on"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_manhole_table.py::test_a_table_of_the_constants_changes_no_raster_and_no_exchange_byte"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_manhole_table.py::test_a_table_with_one_node_changed_runs_carries_both_values_and_changes_the_rasters"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_open_water_outfall_review.py::test_a_driven_outfall_changes_the_rasters"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_open_water_outfall_review.py::test_a_driven_outfall_closes_the_domain_balance_with_the_two_new_terms"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_open_water_outfall_review.py::test_a_driven_outfall_writes_its_stage_capture_and_the_ingested_series"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_open_water_outfall_review.py::test_a_wet_cell_sets_the_stage_to_the_cells_level_and_the_sewer_takes_backflow"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_open_water_outfall_review.py::test_clear_raw_all_leaves_the_stage_capture_and_the_ingestion_read_it"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_open_water_outfall_review.py::test_crown_rim_runs_with_the_outlet_conduits_area_equivalent_diameter[crown]"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_open_water_outfall_review.py::test_crown_rim_runs_with_the_outlet_conduits_area_equivalent_diameter[crown_rim]"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_open_water_outfall_review.py::test_crown_rim_under_the_dem_rim_route_exempts_the_listed_node_only"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_open_water_outfall_review.py::test_the_node_store_series_integrate_to_the_capture_they_were_read_from"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_open_water_outfall_review.py::test_with_no_list_the_work_branch_solver_writes_what_the_pinned_solver_wrote"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_per_sim_model_arms.py::test_composite_page_renders_end_to_end"
+kind = "post-run-read"
+fate = "golden_multisim_analysis"
+
+[[node]]
+id = "tests/test_synth_prebuilt_model_entry.py::test_a_prebuilt_copy_of_a_prepared_runs_triton_inputs_reproduces_that_run"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_prepare_hydrology_disabled.py::test_prepare_scenario_with_hydrology_disabled_does_not_raise"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_reclaim_capture_and_arms.py::test_per_node_capture_is_bit_identical_to_the_written_hydrograph"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_sensitivity_csv_row_rerun.py::test_orphan_cleanup_deletes_only_the_orphan"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_sensitivity_csv_row_rerun.py::test_row_removal_preserves_surviving_fingerprints"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_static_plots.py::test_static_plots_generates_conduit_flow_figure"
+kind = "post-run-read"
+fate = "golden_multisim_analysis"
+
+[[node]]
+id = "tests/test_synth_static_plots.py::test_static_plots_generates_publication_figure"
+kind = "post-run-read"
+fate = "golden_multisim_analysis"
+
+[[node]]
+id = "tests/test_synth_static_plots.py::test_static_plots_generates_sensitivity_benchmarking_figure"
+kind = "post-run-read"
+fate = "golden_sensitivity_analysis"
+
+[[node]]
+id = "tests/test_synth_static_plots.py::test_static_plots_generates_system_overview_figure"
+kind = "post-run-read"
+fate = "golden_multisim_analysis"
+
+[[node]]
+id = "tests/test_synth_swmm_output_inventory.py::test_both_families_carry_the_binary_output_series_on_the_axis_of_depth"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_swmm_output_inventory.py::test_the_coupled_inflow_series_come_from_the_binary_output_not_the_report"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_triage_1m1_src_repairs.py::test_hydroshare_warns_when_creators_are_given_and_stays_silent_otherwise"
+kind = "piece"
+fate = "publishing._warn_hydroshare_creators_unapplied"
+
+[[node]]
+id = "tests/test_triton_rain_on_grid_rivanna.py::test_solver_reads_the_zone_map_completes_with_non_zero_depth[triton]"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_triton_rain_on_grid_rivanna.py::test_solver_reads_the_zone_map_completes_with_non_zero_depth[tritonswmm]"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_tritonswmm_clone_target.py::test_absent_parent_is_created"
+kind = "piece"
+fate = "system.TRITONSWMM_system._clone_tritonswmm_source"
+
+[[node]]
+id = "tests/test_tritonswmm_clone_target.py::test_clone_lands_at_the_configured_directory_not_the_repo_name"
+kind = "piece"
+fate = "system.TRITONSWMM_system._clone_tritonswmm_source"
+
+[[node]]
+id = "tests/test_tritonswmm_clone_target.py::test_preexisting_target_is_replaced"
+kind = "piece"
+fate = "system.TRITONSWMM_system._clone_tritonswmm_source"
+
+[[node]]
+id = "tests/test_tritonswmm_clone_target.py::test_two_remotes_named_triton_do_not_collide"
+kind = "piece"
+fate = "system.TRITONSWMM_system._clone_tritonswmm_source"
+
+[[node]]
+id = "tests/test_unread_settings_rulings.py::test_benchmarking_plotly_render_reads_the_aggregation_at_the_scaling_series"
+kind = "post-run-read"
+fate = "golden_sensitivity_analysis"
+
+[[node]]
+id = "tests/test_unread_settings_rulings.py::test_benchmarking_static_render_reaches_the_label_and_both_encoding_reads"
+kind = "post-run-read"
+fate = "golden_sensitivity_analysis"
+
+[[node]]
+id = "tests/test_unread_settings_rulings.py::test_conduit_render_reaches_its_label_and_quantile_reads"
+kind = "post-run-read"
+fate = "golden_multisim_analysis"
+
+[[node]]
+id = "tests/test_unread_settings_rulings.py::test_depth_plotly_render_reaches_the_lower_clip"
+kind = "post-run-read"
+fate = "golden_multisim_analysis"
+
+[[node]]
+id = "tests/test_unread_settings_rulings.py::test_depth_render_independent_policy_drops_both_cross_event_ranges"
+kind = "post-run-read"
+fate = "golden_multisim_analysis"
+
+[[node]]
+id = "tests/test_unread_settings_rulings.py::test_depth_render_quantile_strategy_takes_the_quantile_across_events_when_shared"
+kind = "post-run-read"
+fate = "golden_multisim_analysis"
+
+[[node]]
+id = "tests/test_unread_settings_rulings.py::test_depth_render_reaches_its_clip_label_and_shared_range_reads"
+kind = "post-run-read"
+fate = "golden_multisim_analysis"
+
+[[node]]
+id = "tests/test_unread_settings_rulings.py::test_run_experiment_verifies_the_pin_digest_before_anything_else"
+kind = "launch-side"
+fate = "experiment_definition._verify_toolkit_pin_sdist(fetch_chunks)"
+
+[[node]]
+id = "tests/test_unread_settings_rulings.py::test_sdist_pin_index_failure_that_is_not_an_oserror_still_refuses_naming_the_pin[connection-dropped]"
+kind = "launch-side"
+fate = "experiment_definition._verify_toolkit_pin_sdist(fetch_chunks)"
+
+[[node]]
+id = "tests/test_unread_settings_rulings.py::test_sdist_pin_index_failure_that_is_not_an_oserror_still_refuses_naming_the_pin[html-answer]"
+kind = "launch-side"
+fate = "experiment_definition._verify_toolkit_pin_sdist(fetch_chunks)"
+
+[[node]]
+id = "tests/test_unread_settings_rulings.py::test_sdist_pin_match_passes_and_mismatch_names_both_digests"
+kind = "launch-side"
+fate = "experiment_definition._verify_toolkit_pin_sdist(fetch_chunks)"
+
+[[node]]
+id = "tests/test_unread_settings_rulings.py::test_sdist_pin_unreachable_index_refuses_naming_the_pin"
+kind = "launch-side"
+fate = "experiment_definition._verify_toolkit_pin_sdist(fetch_chunks)"
+
+[[node]]
+id = "tests/test_unread_settings_rulings.py::test_sdist_pin_unset_fetches_nothing"
+kind = "launch-side"
+fate = "experiment_definition._verify_toolkit_pin_sdist(fetch_chunks)"
+
+[[node]]
+id = "tests/test_unread_settings_rulings.py::test_system_overview_render_reaches_its_label"
+kind = "post-run-read"
+fate = "golden_multisim_analysis"
+
+[[node]]
+id = "tests/test_workflow_local_failure_message.py::test_a_finished_local_run_returns_the_rule_blocks_it_read_from_the_log"
+kind = "piece"
+fate = "workflow.local_snakemake_run_result"
+
+[[node]]
+id = "tests/test_workflow_rerun_triggers_empirical.py::test_rerun_triggers_multi_sim_add_remove"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_launch_split.py::test_analysis_render_report_renders_what_the_piece_returned[None]"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_launch_split.py::test_analysis_render_report_renders_what_the_piece_returned[html]"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_launch_split.py::test_bundle_regenerate_report_renders_what_the_piece_returned[None]"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_launch_split.py::test_bundle_regenerate_report_renders_what_the_piece_returned[html]"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_launch_split.py::test_submit_reprocess_workflow_continues_with_the_staged_path_and_mode[local]"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_launch_split.py::test_submit_reprocess_workflow_continues_with_the_staged_path_and_mode[slurm]"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_launch_split.py::test_submit_reprocess_workflow_forwards_every_staging_argument"
+kind = "solver"
+fate = "listed"

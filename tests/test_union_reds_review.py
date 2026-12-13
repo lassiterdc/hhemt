@@ -108,9 +108,17 @@ def test_the_ten_outfall_tests_are_unchanged_as_syntax():
         pytest.skip(f"base commit {base} is not reachable from this clone")
     now = (hook._REPO / "tests" / "test_synth_open_water_outfall_review.py").read_text(encoding="utf-8")
 
+    def without_statement(fn):
+        """The function with its docstring's `Simulation-bearing because:` line removed (DR-5 adds that one line)."""
+        doc = ast.get_docstring(fn, clean=False)
+        if doc is not None:
+            kept = "\n".join(ln for ln in doc.split("\n") if not ln.strip().startswith("Simulation-bearing because:"))
+            fn.body[0].value.value = kept.rstrip()
+        return ast.dump(fn)
+
     def tests(src):
         return {
-            n.name: ast.dump(n)
+            n.name: without_statement(n)
             for n in ast.walk(ast.parse(src))
             if isinstance(n, ast.FunctionDef) and n.name.startswith("test_")
         }

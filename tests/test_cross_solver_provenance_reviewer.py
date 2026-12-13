@@ -24,6 +24,8 @@ from hhemt.log import TRITONSWMM_system_log
 from hhemt.report_renderers import cross_solver_comparison as R
 from hhemt.system import TRITONSWMM_system
 
+pytestmark = pytest.mark.usefixtures("scheduler_binaries_absent")
+
 _CPU = {
     "run_mode": "clean",
     "n_mpi_procs": 1,

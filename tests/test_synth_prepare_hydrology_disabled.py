@@ -18,6 +18,7 @@ from hhemt.exceptions import ProcessingError
 def test_prepare_scenario_with_hydrology_disabled_does_not_raise(
     synth_case_hydrology_disabled,
 ):
+    """Simulation-bearing because: prepare_scenario on a real case runs the SWMM preparation with hydrology off."""
     analysis = synth_case_hydrology_disabled
     scen = analysis._retrieve_sim_run_processing_object(0)._scenario
     try:

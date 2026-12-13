@@ -4,8 +4,8 @@ For every setting built here, one arm shows that the
 default gives the output the code gave before the setting was read, and one arm shows that a
 moved value changes it. A must-fire control runs the moved-value check against a reader that
 ignores the setting and requires the check to fail, so a check that passes for any reader is
-caught. The tests that take a `*_completed_isolated` fixture compile and run the solver and belong on a
-cluster; the others compile and run nothing.
+caught. No test here compiles or runs the solver: the tests that need a finished tree read a golden
+(`golden_multisim_analysis`, `golden_sensitivity_analysis`).
 """
 
 from __future__ import annotations
@@ -592,8 +592,8 @@ def test_sdist_pin_index_failure_that_is_not_an_oserror_still_refuses_naming_the
 #
 # The tests above call the helpers directly, so a deleted call from `render()`, `preflight_validate()`,
 # `run_experiment()` or `reprex()` would leave them green. The tests below reach each read site THROUGH the
-# entry point and go red when that one call is deleted. The first three groups run on the laptop; the
-# render groups use a synthetic completed fixture, so they are compile-tier and run on Rivanna.
+# entry point and go red when that one call is deleted. All the groups run on the laptop; the
+# render groups read a golden tree, so they compile and run no solver.
 
 
 def _spy(monkeypatch, module, name, calls):
@@ -734,11 +734,26 @@ def test_run_experiment_verifies_the_pin_digest_before_anything_else(monkeypatch
 # Render groups (compile-tier: Rivanna).
 
 
+_SYNTH_SENSITIVITY_REPORT = (
+    Path(__file__).parent / "fixtures" / "synthetic_model" / "report_config_synth_sensitivity.yaml"
+)
+
+
+def _sensitivity_report_cfg(analysis):
+    """The report config of a sensitivity golden, whose analysis config carries ``report: {}``, with the
+    ``sensitivity`` stanza the synthetic sensitivity case study's report config states."""
+    from hhemt.config.report import SensitivityReportConfig
+
+    stanza = yaml.safe_load(_SYNTH_SENSITIVITY_REPORT.read_text(encoding="utf-8"))["sensitivity"]
+    return analysis.cfg_analysis.report.model_copy(update={"sensitivity": SensitivityReportConfig(**stanza)})
+
+
 def _report_cfg_with_backend(analysis, backend, **sensitivity_update):
     report = analysis.cfg_analysis.report
     update = {"interactive": report.interactive.model_copy(update={"static_backend": backend})}
     if sensitivity_update:
-        update["sensitivity"] = report.sensitivity.model_copy(update=sensitivity_update)
+        sensitivity = report.sensitivity or _sensitivity_report_cfg(analysis).sensitivity
+        update["sensitivity"] = sensitivity.model_copy(update=sensitivity_update)
     return report.model_copy(update=update)
 
 
@@ -748,11 +763,10 @@ def _depth_static(**kw):
     )
 
 
+@pytest.mark.contract("unread-settings-reach-renderers")
 @pytest.mark.slow
 @pytest.mark.compile_tier
-def test_depth_render_reaches_its_clip_label_and_shared_range_reads(
-    synthetic_multisim_completed_isolated, tmp_path, monkeypatch
-):
+def test_depth_render_reaches_its_clip_label_and_shared_range_reads(golden_multisim_analysis, tmp_path, monkeypatch):
     """Property: a static depth render reaches the lower-clip, label and shared-range reads of the shared policy.
 
     Class: `per_sim_peak_flood_depth.render` with a static config (`panel_scale_policy` shared, `subplot_label`
@@ -761,7 +775,7 @@ def test_depth_render_reaches_its_clip_label_and_shared_range_reads(
     """
     import hhemt.report_renderers.per_sim_peak_flood_depth as pfd
 
-    analysis = synthetic_multisim_completed_isolated
+    analysis = golden_multisim_analysis
     calls = {}
     for name in (
         "_apply_depth_clip_quantile_lower",
@@ -778,11 +792,10 @@ def test_depth_render_reaches_its_clip_label_and_shared_range_reads(
     assert calls["_shared_depth_max"] and calls["_shared_wse_range"]
 
 
+@pytest.mark.contract("unread-settings-reach-renderers")
 @pytest.mark.slow
 @pytest.mark.compile_tier
-def test_depth_render_independent_policy_drops_both_cross_event_ranges(
-    synthetic_multisim_completed_isolated, tmp_path, monkeypatch
-):
+def test_depth_render_independent_policy_drops_both_cross_event_ranges(golden_multisim_analysis, tmp_path, monkeypatch):
     """Property: `panel_scale_policy="independent"` makes the depth render skip the depth and WSE cross-event scans.
 
     Class: the same render with the independent policy. What kills it: deleting the policy read at either
@@ -791,7 +804,7 @@ def test_depth_render_independent_policy_drops_both_cross_event_ranges(
     import hhemt.report_renderers.per_sim_peak_flood_depth as pfd
     from hhemt.config.viz_vocabulary import PanelScalePolicy
 
-    analysis = synthetic_multisim_completed_isolated
+    analysis = golden_multisim_analysis
     calls = {}
     _spy(monkeypatch, pfd, "_shared_depth_max", calls)
     _spy(monkeypatch, pfd, "_shared_wse_range", calls)
@@ -800,10 +813,11 @@ def test_depth_render_independent_policy_drops_both_cross_event_ranges(
     assert "_shared_depth_max" not in calls and "_shared_wse_range" not in calls
 
 
+@pytest.mark.contract("unread-settings-reach-renderers")
 @pytest.mark.slow
 @pytest.mark.compile_tier
 def test_depth_render_quantile_strategy_takes_the_quantile_across_events_when_shared(
-    synthetic_multisim_completed_isolated, tmp_path, monkeypatch
+    golden_multisim_analysis, tmp_path, monkeypatch
 ):
     """Property: `vmin_vmax_strategy="quantile"` sets the depth upper bound across events (shared) or per figure.
 
@@ -813,7 +827,7 @@ def test_depth_render_quantile_strategy_takes_the_quantile_across_events_when_sh
     import hhemt.report_renderers.per_sim_peak_flood_depth as pfd
     from hhemt.config.viz_vocabulary import PanelScalePolicy, VminVmaxStrategy
 
-    analysis = synthetic_multisim_completed_isolated
+    analysis = golden_multisim_analysis
     shared_calls = {}
     _spy(monkeypatch, pfd, "_static_quantile_depth_vmax", shared_calls)
     _spy(monkeypatch, pfd, "_shared_depth_range", shared_calls)
@@ -832,9 +846,10 @@ def test_depth_render_quantile_strategy_takes_the_quantile_across_events_when_sh
     assert "_shared_depth_range" not in independent_calls
 
 
+@pytest.mark.contract("unread-settings-reach-renderers")
 @pytest.mark.slow
 @pytest.mark.compile_tier
-def test_depth_plotly_render_reaches_the_lower_clip(synthetic_multisim_completed_isolated, tmp_path, monkeypatch):
+def test_depth_plotly_render_reaches_the_lower_clip(golden_multisim_analysis, tmp_path, monkeypatch):
     """Property: the interactive depth figure builder applies the lower clip.
 
     Class: `per_sim_peak_flood_depth.render` with the plotly backend and no static config. What kills it:
@@ -842,18 +857,17 @@ def test_depth_plotly_render_reaches_the_lower_clip(synthetic_multisim_completed
     """
     import hhemt.report_renderers.per_sim_peak_flood_depth as pfd
 
-    analysis = synthetic_multisim_completed_isolated
+    analysis = golden_multisim_analysis
     calls = {}
     _spy(monkeypatch, pfd, "_apply_depth_clip_quantile_lower", calls)
     pfd.render(analysis, _report_cfg_with_backend(analysis, "plotly"), tmp_path / "depth.html", event_iloc=0)
     assert any(c[0] == "_build_peak_flood_depth_figure" for c in calls["_apply_depth_clip_quantile_lower"])
 
 
+@pytest.mark.contract("unread-settings-reach-renderers")
 @pytest.mark.slow
 @pytest.mark.compile_tier
-def test_conduit_render_reaches_its_label_and_quantile_reads(
-    synthetic_multisim_completed_isolated, tmp_path, monkeypatch
-):
+def test_conduit_render_reaches_its_label_and_quantile_reads(golden_multisim_analysis, tmp_path, monkeypatch):
     """Property: a static conduit-flow render draws the label and takes the peak-flow quantile.
 
     Class: `per_sim_conduit_flow.render` with `subplot_label` and a quantile strategy. What kills it:
@@ -863,7 +877,7 @@ def test_conduit_render_reaches_its_label_and_quantile_reads(
     from hhemt.config.static_plots import ConduitFlowStaticConfig
     from hhemt.config.viz_vocabulary import VminVmaxStrategy
 
-    analysis = synthetic_multisim_completed_isolated
+    analysis = golden_multisim_analysis
     calls = {}
     _spy(monkeypatch, cf, "_draw_static_subplot_label", calls)
     _spy(monkeypatch, cf.np, "nanquantile", calls)
@@ -879,9 +893,10 @@ def test_conduit_render_reaches_its_label_and_quantile_reads(
     assert any(len(c[1]) > 1 and c[1][1] == 0.37 for c in calls["nanquantile"])
 
 
+@pytest.mark.contract("unread-settings-reach-renderers")
 @pytest.mark.slow
 @pytest.mark.compile_tier
-def test_system_overview_render_reaches_its_label(synthetic_multisim_completed_isolated, tmp_path, monkeypatch):
+def test_system_overview_render_reaches_its_label(golden_multisim_analysis, tmp_path, monkeypatch):
     """Property: a static system-overview render draws the label.
 
     Class: `system_overview.render` with `subplot_label`. What kills it: deleting the label call (M6c).
@@ -889,7 +904,7 @@ def test_system_overview_render_reaches_its_label(synthetic_multisim_completed_i
     import hhemt.report_renderers.system_overview as so
     from hhemt.config.static_plots import SystemOverviewStaticConfig
 
-    analysis = synthetic_multisim_completed_isolated
+    analysis = golden_multisim_analysis
     calls = {}
     _spy(monkeypatch, so, "_draw_static_subplot_label", calls)
     static = SystemOverviewStaticConfig(plot_id="system_overview", renderer_kind="system_overview", subplot_label="(c)")
@@ -897,10 +912,11 @@ def test_system_overview_render_reaches_its_label(synthetic_multisim_completed_i
     assert calls["_draw_static_subplot_label"][0][1][1].subplot_label == "(c)"
 
 
+@pytest.mark.contract("unread-settings-reach-renderers")
 @pytest.mark.slow
 @pytest.mark.compile_tier
 def test_benchmarking_static_render_reaches_the_label_and_both_encoding_reads(
-    synthetic_sensitivity_completed_isolated, tmp_path, monkeypatch
+    golden_sensitivity_analysis, tmp_path, monkeypatch
 ):
     """Property: a static benchmarking render draws the label and applies the value encoding in both panel functions.
 
@@ -911,7 +927,7 @@ def test_benchmarking_static_render_reaches_the_label_and_both_encoding_reads(
     import hhemt.report_renderers.system_overview as so
     from hhemt.config.viz_vocabulary import ValueEncodingPolicy
 
-    analysis = synthetic_sensitivity_completed_isolated.experiment
+    analysis = golden_sensitivity_analysis
     calls = {}
     _spy(monkeypatch, so, "_draw_static_subplot_label", calls)
     _spy(monkeypatch, sb, "_apply_value_encoding", calls)
@@ -922,17 +938,22 @@ def test_benchmarking_static_render_reaches_the_label_and_both_encoding_reads(
         value_encoding_policy=ValueEncodingPolicy.one_to_one_dict,
     )
     sb.render(
-        analysis, analysis.cfg_analysis.report, tmp_path / "bench.pdf", independent_var="n_devices", static_cfg=static
+        analysis,
+        _sensitivity_report_cfg(analysis),
+        tmp_path / "bench.pdf",
+        independent_var="n_devices",
+        static_cfg=static,
     )
     assert calls["_draw_static_subplot_label"][0][1][1].subplot_label == "(d)"
     callers = {c[0] for c in calls["_apply_value_encoding"]}
     assert {"_draw_panel", "_draw_metric_panel"} <= callers
 
 
+@pytest.mark.contract("unread-settings-reach-renderers")
 @pytest.mark.slow
 @pytest.mark.compile_tier
 def test_benchmarking_plotly_render_reads_the_aggregation_at_the_scaling_series(
-    synthetic_sensitivity_completed_isolated, tmp_path, monkeypatch
+    golden_sensitivity_analysis, tmp_path, monkeypatch
 ):
     """Property: the interactive benchmarking render passes `aggregation` to the scaling series.
 
@@ -943,7 +964,7 @@ def test_benchmarking_plotly_render_reads_the_aggregation_at_the_scaling_series(
     """
     import hhemt.report_renderers.sensitivity_benchmarking as sb
 
-    analysis = synthetic_sensitivity_completed_isolated.experiment
+    analysis = golden_sensitivity_analysis
     calls = {}
     _spy(monkeypatch, sb, "_compute_scaling_series", calls)
     report = _report_cfg_with_backend(analysis, "plotly", aggregation="max")

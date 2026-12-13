@@ -232,23 +232,10 @@ def _fake_self(tmp_path: Path, *, tag: str = "v5.2.4") -> SimpleNamespace:
 
 
 def _generate_script(tmp_path: Path, monkeypatch, *, redownload: bool = False) -> str:
-    import hhemt.system as system_mod
-
-    def _fake_run(cmd, stdout=None, stderr=None, **kwargs):
-        # The emitter polls its logfile for this marker before returning.
-        if stdout is not None:
-            stdout.write("script finished\n")
-        return SimpleNamespace(returncode=0)
-
-    monkeypatch.setattr(system_mod.subprocess, "run", _fake_run)
-    TRITONSWMM_system._compile_SWMM_locked(
-        _fake_self(tmp_path),
-        recompile_if_already_done_successfully=True,
-        redownload_swmm_if_exists=redownload,
-        verbose=False,
-        build_dir=tmp_path,
-    )
-    return (tmp_path / "compile_swmm.sh").read_text()
+    """The text of the script ``_compile_SWMM_locked`` writes, from the step that writes it; nothing is run."""
+    return TRITONSWMM_system._write_swmm_compile_script(
+        _fake_self(tmp_path), tmp_path, redownload_swmm_if_exists=redownload
+    ).read_text()
 
 
 def _grep_needle(marker: str) -> str:
@@ -260,6 +247,7 @@ def _grep_needle(marker: str) -> str:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.contract("swmm-compile-script-checks-producer")
 def test_review_item2_checks_emitted_when_the_clone_branch_does_not_fire(tmp_path, monkeypatch) -> None:
     """THE arm. A pre-existing clone at another tag never re-runs the clone branch.
 
@@ -284,6 +272,7 @@ def test_review_item2_checks_emitted_when_the_clone_branch_does_not_fire(tmp_pat
         assert named, f"no WARNING line names {marker!r}"
 
 
+@pytest.mark.contract("swmm-compile-script-checks-producer")
 def test_review_item2_checks_follow_the_clone_when_it_fires(tmp_path, monkeypatch) -> None:
     """The paired arm: when the clone DOES fire, the checks come after it."""
     text = _generate_script(tmp_path, monkeypatch, redownload=True)
@@ -292,6 +281,7 @@ def test_review_item2_checks_follow_the_clone_when_it_fires(tmp_path, monkeypatc
         assert text.index(_grep_needle(marker)) > clone_at
 
 
+@pytest.mark.contract("swmm-compile-script-checks-producer")
 def test_review_emitted_check_reads_the_variable_the_clone_wrote_to(tmp_path, monkeypatch) -> None:
     """``SWMM_SOURCE_DIR`` must be bound BEFORE the check uses it.
 
@@ -311,6 +301,7 @@ def test_review_emitted_check_reads_the_variable_the_clone_wrote_to(tmp_path, mo
     assert "${SWMM_SOURCE_DIR}/src/run/main.c" in text
 
 
+@pytest.mark.contract("swmm-compile-script-checks-producer")
 def test_review_emitted_check_targets_main_c_only(tmp_path, monkeypatch) -> None:
     """Scoped to ``main.c``: a tree-wide grep would match ``src/solver/text.h``."""
     text = _generate_script(tmp_path, monkeypatch, redownload=False)
@@ -383,6 +374,7 @@ def test_review_emitted_check_ignores_text_h_when_executed(tmp_path: Path) -> No
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.contract("swmm-compile-script-checks-producer")
 def test_review_literals_are_interpolated_from_the_module(tmp_path, monkeypatch) -> None:
     """One source: changing the module tuple must reach the generated bash.
 

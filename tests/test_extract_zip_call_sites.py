@@ -22,7 +22,6 @@ import pytest
 from hhemt.bundle._reprex import extract_reprex_bundle
 from hhemt.exceptions import ProcessingError
 from hhemt.experiments import TRITON_SWMM_experiment
-from tests.hydroshare_fakes import FakeBagHS as _FakeHS
 
 
 def _refuse_extractall(monkeypatch) -> None:
@@ -110,6 +109,7 @@ _BAG_FILES = {
 }
 
 
+@pytest.mark.contract("hydroshare-bag-landing")
 def test_hydroshare_fetch_extracts_the_bag_without_extractall(tmp_path, monkeypatch):
     """Property: the HydroShare fetch lands the bag's files under ``dest`` and never calls ``extractall``.
 
@@ -127,17 +127,18 @@ def test_hydroshare_fetch_extracts_the_bag_without_extractall(tmp_path, monkeypa
     work = tmp_path / "work"
     work.mkdir()
     dest = work / "case"
-    got = TRITON_SWMM_experiment._fetch_deposit_files(
-        "hydroshare", res_identifier="abc", dest=dest, hs=_FakeHS(src), validate=False
-    )
+    staged = work / "abc.zip"
+    staged.write_bytes(src.read_bytes())
+    got = TRITON_SWMM_experiment._land_hydroshare_bag(staged, dest, expected_manifest=None, validate=False)
     assert got == dest
     tree = _tree(dest)
     assert tree["data/contents/a.csv"] == _BAG_FILES["mybag/data/contents/a.csv"]
     assert tree["data/contents/sub/b.bin"] == _BAG_FILES["mybag/data/contents/sub/b.bin"]
     assert "data/contents/emptydir/" in tree
-    assert not (work / "resource.zip").exists(), "the downloaded zip must be removed"
+    assert not staged.exists(), "the downloaded zip must be removed"
 
 
+@pytest.mark.contract("hydroshare-bag-landing")
 def test_hydroshare_fetch_still_refuses_a_bag_with_several_top_level_folders(tmp_path):
     """Property, differently positioned: a zip with two top-level folders is refused with ``ProcessingError``.
 
@@ -150,7 +151,7 @@ def test_hydroshare_fetch_still_refuses_a_bag_with_several_top_level_folders(tmp
     _make_zip(src, {"one/x.txt": b"x", "two/y.txt": b"y"})
     work = tmp_path / "work"
     work.mkdir()
+    staged = work / "abc.zip"
+    staged.write_bytes(src.read_bytes())
     with pytest.raises(ProcessingError):
-        TRITON_SWMM_experiment._fetch_deposit_files(
-            "hydroshare", res_identifier="abc", dest=work / "case", hs=_FakeHS(src), validate=False
-        )
+        TRITON_SWMM_experiment._land_hydroshare_bag(staged, work / "case", expected_manifest=None, validate=False)

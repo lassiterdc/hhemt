@@ -6,12 +6,10 @@ with ``sensitivity.reprocess(start_with="consolidate", execution_mode="local")``
 to regenerate ``sensitivity_datatree.zarr`` (and the master consolidate
 flag) without re-running any simulation rule.
 
-Eight rows of this module run on the committed sensitivity GOLDEN (``golden_member``, built from
+Every row of this module runs on the committed sensitivity GOLDEN (``golden_member``, built from
 ``tests/fixtures/golden_trees.py``) instead of a session-scoped completed synthetic tree: they extract the golden into
-``tmp_path`` and reprocess it for real, so they need no solver build. The three rows that still use
-``synthetic_sensitivity_completed_isolated`` (the dry-run no-mutation row, the live-orchestrator refusal and the
-failed-scoped-delete row) keep that fixture and stay in the Rivanna tier. Each converted row asserts what it asserted
-before: the master datatree zarr's mtime advances or is preserved, or the reprocess succeeds.
+``tmp_path`` and reprocess it, or refuse to, so they need no solver build. Each row asserts what it asserted
+before: the master datatree zarr's mtime advances or is preserved, the reprocess succeeds or the refusal arrives.
 
 Phase 3 (reprocess_orchestrator_liveness_gate) adds the sensitivity
 analogues of gate-integration scenarios (a)/(b)/(e) against the master
@@ -34,7 +32,7 @@ from hhemt.provenance import store_build_mismatch
 from hhemt.utils import resolve_experiment_tree
 from hhemt.workflow import _NON_INTERACTIVE_LOCK_CLEAR_ENV, WorkflowError
 
-pytestmark = [pytest.mark.requires_snakemake_subprocess]
+pytestmark = [pytest.mark.requires_snakemake_subprocess, pytest.mark.contract("sensitivity-reprocess-downstream-only")]
 
 # A reprocess runs its rules as child interpreters, and each child constructs an analysis, which refuses a toolkit
 # checkout with uncommitted tracked changes (``hhemt.validation.running_identity`` -> ``dirty``). The golden fixtures
@@ -310,9 +308,7 @@ def test_sensitivity_reprocess_proceeds_with_submitted_workers_no_orchestrator(
         worker.unlink(missing_ok=True)
 
 
-def test_sensitivity_reprocess_refuses_fast_with_live_orchestrator(
-    synthetic_sensitivity_completed_isolated, monkeypatch
-):
+def test_sensitivity_reprocess_refuses_fast_with_live_orchestrator(golden_member, monkeypatch):
     """(b) R3: a live master ``_orchestrator/`` DRIVER sentinel makes the
     sensitivity reprocess refuse fast with a ``WorkflowError``.
 
@@ -320,7 +316,7 @@ def test_sensitivity_reprocess_refuses_fast_with_live_orchestrator(
     master flags are invalidated (the facade's pre-invalidation is irrelevant —
     the gate fires first in submit).
     """
-    member = synthetic_sensitivity_completed_isolated
+    member = golden_member
     builder = member._workflow_builder
     master_dir = member.experiment.analysis_paths.analysis_dir
     osent.write_orchestrator_sentinel(master_dir, driver_id="live-driver", workflow_submission_mode="local", pid=4242)
@@ -375,12 +371,12 @@ def test_sensitivity_reprocess_never_calls_input_even_with_stale_lock(golden_mem
         stale_lock.unlink(missing_ok=True)
 
 
-def test_sensitivity_reprocess_dry_run_no_destructive_mutation(synthetic_sensitivity_completed_isolated):
+def test_sensitivity_reprocess_dry_run_no_destructive_mutation(golden_member):
     """R3/R4: sensitivity.reprocess(dry_run=True, start_with='consolidate') must NOT
     delete the master or any member datatree zarr, nor re-stamp _du.json sentinels."""
     from hhemt.du_sentinels import compute_and_write_scope_sentinel
 
-    member = synthetic_sensitivity_completed_isolated
+    member = golden_member
     master_zarr = resolve_experiment_tree(member.analysis_paths.analysis_dir)
     assert master_zarr is not None and master_zarr.exists(), "fixture precondition: master zarr present"
     sub_zarrs = [
@@ -602,7 +598,7 @@ def _stub_delete(member, calls, *, success):
 
 
 def test_failed_scoped_delete_raises_instead_of_consolidating_stale(
-    synthetic_sensitivity_completed_isolated,
+    golden_member,
     monkeypatch,
 ):
     """A scoped reprocess-delete that reports failure must RAISE, not fall through.
@@ -624,7 +620,7 @@ def test_failed_scoped_delete_raises_instead_of_consolidating_stale(
     # If a THIRD test needs this acknowledgement, extract a named fixture rather than
     # copying the literal a third time.
     monkeypatch.setenv("HHEMT_ALLOW_NODE_LOCAL_CONFIGS", "1")
-    member = synthetic_sensitivity_completed_isolated
+    member = golden_member
     _force_hpc(member)
     calls = []
     _stub_delete(member, calls, success=False)

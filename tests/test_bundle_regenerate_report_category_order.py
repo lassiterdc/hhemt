@@ -8,9 +8,10 @@ passes none, the surgery falls back to its own five-name default, which lacks
 so the re-rendered sidebar ends "Metadata", "Workflow Performance" while the original
 report ends "Workflow Performance", "Metadata".
 
-Every step before the surgery call is replaced with a stub, and the two surgery entry
-points are replaced with recorders. No solver runs and no Snakemake process starts.
-``regenerate_report`` runs unbound against a stand-in carrying only what it reads.
+The test calls the surgery step of ``regenerate_report`` (``Bundle._apply_report_surgery``), the
+unit the category order is chosen in, with the two surgery entry points replaced by recorders. The
+step starts no process: the Snakemake steps run before it in ``regenerate_report`` and are not under
+test. The step runs unbound against a stand-in carrying only what it reads.
 """
 
 from __future__ import annotations
@@ -21,13 +22,12 @@ from types import SimpleNamespace
 import pytest
 
 import hhemt.bundle as bundle
-import hhemt.bundle.snakefile_generator as snakefile_generator
-import hhemt.provenance as provenance
-import hhemt.report_plot_ids as report_plot_ids
 import hhemt.report_renderers._react_surgery as react_surgery
-import hhemt.workflow as workflow
+from hhemt.config.brand_theme import DEFAULT_BRAND_THEME
 from hhemt.config.report import DEFAULT_REPORT_CONFIG, report_config
 from hhemt.report_renderers._reporting_sets import get_reporting_set
+
+pytestmark = pytest.mark.contract("rerender-sidebar-order")
 
 _FORMATS = ("html", "zip")
 
@@ -43,18 +43,10 @@ def _report_cfg(reporting_set):
 
 
 def _regenerate_and_capture(monkeypatch, tmp_path, fmt, cfg_analysis):
-    """Run ``regenerate_report`` with everything before the surgery stubbed.
+    """Run the surgery step of ``regenerate_report`` with the two surgery entry points recorded.
 
     Returns the ``category_order`` the surgery entry point for ``fmt`` received.
     """
-    monkeypatch.setattr(provenance, "assert_plots_match_running_build", lambda *_a, **_kw: None)
-    monkeypatch.setattr(report_plot_ids, "member_labels_from_status", lambda _d: {})
-    monkeypatch.setattr(report_plot_ids, "event_sidebar_labels_from_status", lambda _d: {})
-    monkeypatch.setattr(workflow, "_emit_report_artifacts", lambda *_a, **_kw: None)
-    monkeypatch.setattr(workflow, "_brand_theme_css_map", lambda _t: {})
-    monkeypatch.setattr(snakefile_generator, "write_regeneration_snakefile", lambda *_a, **_kw: None)
-    monkeypatch.setattr(bundle, "run_subprocess_with_tee", lambda *_a, **_kw: SimpleNamespace(returncode=0))
-
     captured = {}
 
     def _html(text, **kwargs):
@@ -67,14 +59,10 @@ def _regenerate_and_capture(monkeypatch, tmp_path, fmt, cfg_analysis):
     monkeypatch.setattr(react_surgery, "apply_post_process_surgery", _html)
     monkeypatch.setattr(react_surgery, "apply_post_process_surgery_to_zip", _zip)
 
-    (tmp_path / f"analysis_report.{fmt}").write_text("rendered")
-    stand_in = SimpleNamespace(
-        _root=tmp_path,
-        _cfg_analysis=cfg_analysis,
-        _read_static_backend=lambda: "plotly",
-        _assert_render_inputs_present=lambda: None,
-    )
-    bundle.Bundle.regenerate_report(stand_in, format=fmt)
+    output_path = tmp_path / f"analysis_report.{fmt}"
+    output_path.write_text("rendered")
+    stand_in = SimpleNamespace(_root=tmp_path, _cfg_analysis=cfg_analysis)
+    bundle.Bundle._apply_report_surgery(stand_in, output_path, fmt, DEFAULT_BRAND_THEME)
     # None when the call site passed no order, which is the surgery's own default.
     return captured.get("category_order")
 

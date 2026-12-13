@@ -63,7 +63,10 @@ class TestTRITONOnlyIntegration:
         return Local_TestCases.retrieve_synth_all_models_test_case(start_from_scratch=True)
 
     def test_triton_only_paths_created(self, triton_only_case):
-        """Test that TRITON-only creates correct paths."""
+        """Test that TRITON-only creates correct paths.
+
+        Simulation-bearing because: its fixture builds a real TRITON-only system whose scenario paths it reads.
+        """
         system = triton_only_case.system
         analysis = system.analysis
 
@@ -81,7 +84,10 @@ class TestTRITONOnlyIntegration:
 
     @pytest.mark.usefixtures("triton_only_cpu_compiled")
     def test_triton_only_cfg_generation(self, triton_cfg_case):
-        """Test that TRITON.cfg has inp_filename commented out."""
+        """Test that TRITON.cfg has inp_filename commented out.
+
+        Simulation-bearing because: it prepares a scenario on the compiled TRITON-only build and reads the cfg written.
+        """
         system = triton_cfg_case.system
         analysis = system.analysis
 
@@ -110,7 +116,10 @@ class TestSWMMOnlyIntegration:
         return Local_TestCases.retrieve_synth_swmm_only_test_case(start_from_scratch=True)
 
     def test_swmm_only_toggles(self, swmm_only_case):
-        """The SWMM-only case enables exactly the SWMM toggle."""
+        """The SWMM-only case enables exactly the SWMM toggle.
+
+        Simulation-bearing because: a real SWMM-only system derives the enabled adapter keys; a stub would not.
+        """
         system = swmm_only_case.system
         _ = system.analysis  # system.analysis is a property that RAISES when unset; the bind IS the check
 
@@ -118,7 +127,10 @@ class TestSWMMOnlyIntegration:
         assert tuple(system.enabled_adapter_keys) == ("swmm",)
 
     def test_swmm_only_paths_created(self, swmm_only_case):
-        """Test that SWMM-only creates correct paths."""
+        """Test that SWMM-only creates correct paths.
+
+        Simulation-bearing because: its fixture builds a real SWMM-only system whose scenario paths it reads.
+        """
         system = swmm_only_case.system
         analysis = system.analysis
 
@@ -158,13 +170,19 @@ class TestAllModelsIntegration:
         return Local_TestCases.retrieve_synth_all_models_test_case(start_from_scratch=True)
 
     def test_all_models_toggles(self, all_models_case):
-        """Test that all model toggles are enabled."""
+        """Test that all model toggles are enabled.
+
+        Simulation-bearing because: a real all-models system derives the enabled adapter keys; a stub would not.
+        """
         system = all_models_case.system
 
         assert tuple(system.enabled_adapter_keys) == ("triton", "tritonswmm", "swmm")
 
     def test_all_models_paths_created(self, all_models_case):
-        """Test that all model-specific paths are created."""
+        """Test that all model-specific paths are created.
+
+        Simulation-bearing because: its fixture builds a real all-models system whose scenario paths it reads.
+        """
         system = all_models_case.system
         analysis = system.analysis
 
@@ -244,7 +262,10 @@ class TestAllModelsIntegration:
 
     @pytest.mark.usefixtures("triton_only_cpu_compiled")
     def test_all_models_cfg_output_folders(self, all_models_case):
-        """Test that CFG files have correct output_folder directives."""
+        """Test that CFG files have correct output_folder directives.
+
+        Simulation-bearing because: prepare_scenario on the compiled builds writes the real cfg files it reads.
+        """
         system = all_models_case.system
         analysis = system.analysis
 
@@ -282,7 +303,10 @@ class TestAllModelsIntegration:
 
     @pytest.mark.usefixtures("triton_only_cpu_compiled")
     def test_all_models_logs_directory(self, all_models_case):
-        """Test that centralized logs/ directory is created."""
+        """Test that centralized logs/ directory is created.
+
+        Simulation-bearing because: prepare_scenario on the compiled builds creates the real logs directory.
+        """
         system = all_models_case.system
         analysis = system.analysis
 

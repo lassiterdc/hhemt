@@ -26,6 +26,8 @@ from tests.test_suite_tier_selection import _env, _git, _project
 
 _TAIL_FILE = "tests/test_synth_00_compile_models.py"
 
+pytestmark = pytest.mark.contract("selection-list-refusals")
+
 
 def _list(tmp_path: Path, *lines: str, name: str = "selection.txt") -> Path:
     path = tmp_path / name
@@ -34,10 +36,15 @@ def _list(tmp_path: Path, *lines: str, name: str = "selection.txt") -> Path:
 
 
 def _refusal(repo: Path, list_path: Path, *extra: str) -> str:
-    """Run the planner's ``main`` in process and return the text of the refusal it raises."""
+    """Run the planner's selection step in process and return the text of the refusal it raises.
+
+    ``_planned_selection`` is the step ``plan`` runs first, before the warm and before any collection, so a refusal
+    here costs nothing and starts no process.
+    """
     argv = ["--toolkit", str(repo), "--runs-root", str(repo.parent / "runs"), "--select-files", str(list_path), *extra]
+    args = R.build_parser().parse_args(argv)
     with pytest.raises(SystemExit) as excinfo:
-        R.main(argv)
+        R._planned_selection(Path(args.toolkit).resolve(), args)
     return str(excinfo.value)
 
 

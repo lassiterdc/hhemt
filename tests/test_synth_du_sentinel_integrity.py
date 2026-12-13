@@ -54,6 +54,7 @@ from hhemt.du_sentinels import Scope, read_du_sentinel
 
 
 def test_all_du_sentinels_walk_errors_zero(synthetic_sensitivity_completed):
+    """Simulation-bearing because: the _du.json sentinels are written by a completed real sensitivity run."""
     # Assert what the FIXTURE guarantees, not what a fully-re-materialized tree
     # happens to carry. Note the limit on that guarantee, because this file states it
     # twenty lines up: the warm-cache caveat records that a tree cached before the
@@ -108,6 +109,7 @@ def test_all_du_sentinels_walk_errors_zero(synthetic_sensitivity_completed):
 
 
 def test_delete_dry_run_no_fallback_walk_warning(synthetic_sensitivity_completed, capsys):
+    """Simulation-bearing because: it reads the sentinels a completed real run wrote; a fake lacks them."""
     # analysis.delete() has NO dry_run parameter; the dry-run is a CLI-level
     # concept reached through cli._print_delete_dry_run_summary (module-importable).
     # On a sensitivity master it reads each per-sub sentinel AND the master

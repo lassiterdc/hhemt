@@ -46,6 +46,7 @@ def _cfg_value(path: Path, key: str) -> str:
 
 
 def test_a_triton_run_reads_the_adapter_owned_treated_dem(tmp_path, monkeypatch):
+    """Simulation-bearing because: only a real TRITON run shows the solver reads the adapter-owned treated DEM."""
     monkeypatch.setenv(_TEST_RUNS_ROOT_OVERRIDE_ENV, str(tmp_path))
     artifacts = get_or_build_synthetic_case(DEFAULT_PARAMS, source_raster=None)
     with rasterio.open(artifacts.dem) as dem:

@@ -12,6 +12,8 @@ Tiering:
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 import yaml
 
@@ -21,8 +23,12 @@ from hhemt.static_snakefile_generator import (
     _load_static_config,
     generate_static_snakefile,
 )
+from tests.fixtures.golden_trees import construct_golden_analysis
 
 _RENDERER_KIND = "per_sim_peak_flood_depth"
+_SYNTH_SENSITIVITY_REPORT = (
+    Path(__file__).parent / "fixtures" / "synthetic_model" / "report_config_synth_sensitivity.yaml"
+)
 
 
 def _write_peak_flood_depth_config(path, plot_id, *, output_format="pdf", **overrides):
@@ -174,12 +180,13 @@ def test_static_plots_facade_empty_configs_raises(synth_multi_sim_analysis):
         analysis.static_plots(override_static_plot_configs=[])
 
 
+@pytest.mark.contract("static-plots-render")
 @pytest.mark.slow
 @pytest.mark.requires_snakemake_subprocess
-def test_static_plots_generates_publication_figure(synthetic_multisim_completed_isolated, tmp_path):
+def test_static_plots_generates_publication_figure(golden_multisim_analysis, tmp_path):
     """static_plots() produces static_plots/{plot_id}.pdf for the peak-flood-depth
     exemplar, distributed via the local executor, with a bare-output Snakefile."""
-    analysis = synthetic_multisim_completed_isolated
+    analysis = golden_multisim_analysis
     plot_id = _first_event_plot_id(analysis)
     cfg = _write_peak_flood_depth_config(tmp_path / f"{plot_id}.yaml", plot_id)
 
@@ -193,14 +200,15 @@ def test_static_plots_generates_publication_figure(synthetic_multisim_completed_
     assert "rule render_report" not in snakefile_static
 
 
+@pytest.mark.contract("static-plots-render")
 @pytest.mark.slow
 @pytest.mark.requires_snakemake_subprocess
-def test_static_plots_generates_conduit_flow_figure(synthetic_multisim_completed_isolated, tmp_path):
+def test_static_plots_generates_conduit_flow_figure(golden_multisim_analysis, tmp_path):
     """Phase 3: static_plots() produces static_plots/{plot_id}.pdf via the
     publication static_cfg branch on the per-sim conduit-flow renderer (per-sim —
     carries an --event-iloc selector), distributed via the local executor,
     bare-output Snakefile."""
-    analysis = synthetic_multisim_completed_isolated
+    analysis = golden_multisim_analysis
     plot_id = _first_event_conduit_flow_plot_id(analysis)
     cfg = tmp_path / f"{plot_id}.yaml"
     cfg.write_text(
@@ -220,13 +228,14 @@ def test_static_plots_generates_conduit_flow_figure(synthetic_multisim_completed
     assert "rule render_report" not in snakefile_static
 
 
+@pytest.mark.contract("static-plots-render")
 @pytest.mark.slow
 @pytest.mark.requires_snakemake_subprocess
-def test_static_plots_generates_system_overview_figure(synthetic_multisim_completed_isolated, tmp_path):
+def test_static_plots_generates_system_overview_figure(golden_multisim_analysis, tmp_path):
     """Phase 2: static_plots() produces static_plots/system_overview.pdf via the
     publication static_cfg branch on the system-overview renderer (system-level —
     no event selector), distributed via the local executor, bare-output Snakefile."""
-    analysis = synthetic_multisim_completed_isolated
+    analysis = golden_multisim_analysis
     plot_id = "system_overview"
     cfg = tmp_path / f"{plot_id}.yaml"
     cfg.write_text(
@@ -246,15 +255,24 @@ def test_static_plots_generates_system_overview_figure(synthetic_multisim_comple
     assert "rule render_report" not in snakefile_static
 
 
+@pytest.mark.contract("static-plots-render")
 @pytest.mark.slow
 @pytest.mark.requires_snakemake_subprocess
-def test_static_plots_generates_sensitivity_benchmarking_figure(synthetic_sensitivity_completed_isolated, tmp_path):
+def test_static_plots_generates_sensitivity_benchmarking_figure(golden_extractor, tmp_path):
     """Phase 4: static_plots() produces static_plots/{plot_id}.pdf via the publication
     static_cfg branch on the sensitivity-benchmarking renderer (the chart-shaped,
     no-colorbar case; KEEP-no-hybrid — Plotly branch untouched). The benchmarking
     x-axis variable rides the plot_id's var.{name} selector → --independent-var.
-    Uses the sensitivity synth fixture (master analysis carries .sensitivity)."""
-    analysis = synthetic_sensitivity_completed_isolated.experiment
+    Uses the sensitivity golden (master analysis carries .sensitivity), whose analysis config states ``report: {}``:
+    the benchmarking renderer runs in a Snakemake subprocess that reads that config, so the synthetic sensitivity
+    case study's ``sensitivity`` report stanza is written into the extracted config before the analysis is built."""
+    system_dir = golden_extractor("sensitivity")
+    cfg_path = system_dir / "analysis_config.yaml"
+    stanza = yaml.safe_load(_SYNTH_SENSITIVITY_REPORT.read_text(encoding="utf-8"))["sensitivity"]
+    text = cfg_path.read_text()
+    assert "report: {}\n" in text, "the golden's analysis config no longer states an empty report"
+    cfg_path.write_text(text.replace("report: {}\n", yaml.safe_dump({"report": {"sensitivity": stanza}})))
+    analysis = construct_golden_analysis(system_dir)
     # n_devices is the synth benchmarking x-axis with data (see
     # test_synth_05_sensitivity_analysis_with_snakemake.py: benchmarking__n_devices.vs.total).
     plot_id = "sensitivity_benchmarking__var.n_devices"

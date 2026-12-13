@@ -1344,6 +1344,36 @@ def extract_snakemake_error_blocks(
     return blocks, total
 
 
+def local_snakemake_run_result(
+    returncode: int, snakemake_logfile: Path, snakefile_path: Path, *, verbose: bool
+) -> dict:
+    """The dict a finished local Snakemake run returns: success on exit 0, else the failure message with rule blocks."""
+    if returncode != 0:
+        error_msg = format_local_snakemake_failure_message(returncode, snakemake_logfile, snakefile_path)
+        if verbose:
+            print(f"[Snakemake] ERROR: {error_msg}", flush=True)
+        return {
+            "success": False,
+            "mode": "local",
+            "snakefile_path": snakefile_path,
+            "job_id": None,
+            "message": error_msg,
+            "snakemake_logfile": snakemake_logfile,
+        }
+
+    if verbose:
+        print("[Snakemake] Workflow completed successfully", flush=True)
+
+    return {
+        "success": True,
+        "mode": "local",
+        "snakefile_path": snakefile_path,
+        "job_id": None,
+        "message": "Workflow completed successfully",
+        "snakemake_logfile": snakemake_logfile,
+    }
+
+
 def format_local_snakemake_failure_message(returncode: int, snakemake_logfile: Path, snakefile_path: Path) -> str:
     """Compose the message a failed local Snakemake run returns: return code, log file, failing rule blocks."""
     parts = [
@@ -5595,30 +5625,7 @@ ${{CONDA_PREFIX}}/bin/python -m snakemake \\
                 cmd = " ".join(cmd_args)
                 print(f"[Snakemake] command: \n     {cmd}")
 
-            if result.returncode != 0:
-                error_msg = format_local_snakemake_failure_message(result.returncode, snakemake_logfile, snakefile_path)
-                if verbose:
-                    print(f"[Snakemake] ERROR: {error_msg}", flush=True)
-                return {
-                    "success": False,
-                    "mode": "local",
-                    "snakefile_path": snakefile_path,
-                    "job_id": None,
-                    "message": error_msg,
-                    "snakemake_logfile": snakemake_logfile,
-                }
-
-            if verbose:
-                print("[Snakemake] Workflow completed successfully", flush=True)
-
-            return {
-                "success": True,
-                "mode": "local",
-                "snakefile_path": snakefile_path,
-                "job_id": None,
-                "message": "Workflow completed successfully",
-                "snakemake_logfile": snakemake_logfile,
-            }
+            return local_snakemake_run_result(result.returncode, snakemake_logfile, snakefile_path, verbose=verbose)
 
         except Exception as e:
             error_msg = f"Failed to run Snakemake: {str(e)}"
@@ -7975,6 +7982,50 @@ exit $snakemake_status
         self.analysis._refresh_log()
         return result
 
+    def _stage_reprocess_snakefile(
+        self,
+        *,
+        start_with: Literal["process", "consolidate", "render"],
+        execution_mode: Literal["auto", "local", "slurm"],
+        multi_sim_run_method_override: str | None,
+        override_report_formats: list[str] | None,
+        verbose: bool,
+    ) -> tuple[Path, Literal["local", "slurm"]]:
+        """Resolve the execution mode and write the reprocess Snakefile; start no Snakemake process.
+
+        The first half of ``submit_reprocess_workflow``, split out so the Snakefile it writes (and the
+        ``override_report_formats`` it is told to write for) can be checked without a launch.
+        """
+        from hhemt.reprocess_snakefile_generator import (
+            write_reprocess_snakefile,
+        )
+
+        # Effective execution dispatch — reprocess overrides take precedence.
+        effective_method = (
+            multi_sim_run_method_override
+            if multi_sim_run_method_override is not None
+            else self.cfg_analysis.multi_sim_run_method
+        )
+        mode: Literal["local", "slurm"] = resolve_execution_locus(execution_mode, effective_method)
+
+        if verbose:
+            print(
+                f"[Snakemake] Submitting reprocess workflow (start_with={start_with!r}, "
+                f"mode={mode}, method={effective_method})",
+                flush=True,
+            )
+
+        # Write the reprocess-scoped Snakefile.
+        snakefile_path = write_reprocess_snakefile(
+            self, start_with=start_with, override_report_formats=override_report_formats
+        )
+        if verbose:
+            print(
+                f"[Snakemake] Reprocess Snakefile generated: {snakefile_path}",
+                flush=True,
+            )
+        return snakefile_path, mode
+
     def submit_reprocess_workflow(
         self,
         *,
@@ -8027,34 +8078,14 @@ exit $snakemake_status
             ``mode``, ``snakefile_path``, ``job_id``, ``message``,
             ``snakemake_logfile``).
         """
-        from hhemt.reprocess_snakefile_generator import (
-            write_reprocess_snakefile,
+        snakefile_path, mode = SnakemakeWorkflowBuilder._stage_reprocess_snakefile(
+            self,
+            start_with=start_with,
+            execution_mode=execution_mode,
+            multi_sim_run_method_override=multi_sim_run_method_override,
+            override_report_formats=override_report_formats,
+            verbose=verbose,
         )
-
-        # Effective execution dispatch — reprocess overrides take precedence.
-        effective_method = (
-            multi_sim_run_method_override
-            if multi_sim_run_method_override is not None
-            else self.cfg_analysis.multi_sim_run_method
-        )
-        mode: Literal["local", "slurm"] = resolve_execution_locus(execution_mode, effective_method)
-
-        if verbose:
-            print(
-                f"[Snakemake] Submitting reprocess workflow (start_with={start_with!r}, "
-                f"mode={mode}, method={effective_method})",
-                flush=True,
-            )
-
-        # Write the reprocess-scoped Snakefile.
-        snakefile_path = write_reprocess_snakefile(
-            self, start_with=start_with, override_report_formats=override_report_formats
-        )
-        if verbose:
-            print(
-                f"[Snakemake] Reprocess Snakefile generated: {snakefile_path}",
-                flush=True,
-            )
 
         # Logs.
         logs_dir = self.analysis_paths.analysis_log_directory

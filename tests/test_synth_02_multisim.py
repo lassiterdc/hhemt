@@ -1,23 +1,11 @@
 """Synthetic-model multi-sim tier: run the synth multi-sim analysis's sims concurrently,
-process and consolidate a completed tree, and check that reprocessing an isolated clone
-leaves the shared session tree untouched."""
+process and consolidate a finished golden tree, and check that reprocessing a clone
+leaves the tree it was cloned from untouched."""
 
 import pytest
 
 import tests.utils_for_testing as tst_ut
-
-pytestmark = [
-    # Every test here depends on the compiled TRITON-SWMM CPU binaries, in its body or through
-    # its fixtures. test_run_multisim_concurrently compiles, prepares scenarios and runs
-    # concurrent sims in its own body; the other two consume the completed multisim tree
-    # (synthetic_multisim_completed, directly or through its isolated clone), whose fixture
-    # runs the multisim workflow when its cached tree is not complete. synth_multi_sim carries
-    # toggle_triton_model=True, so preparing its scenarios also needs the SHARED TRITON-only
-    # build, which only triton_only_cpu_compiled (or the test_synth_00 TEST) produces.
-    # Requesting both for the whole module applies their skip-vs-hard-fail gate to all three;
-    # see test_synth_00_compile_models for that contract.
-    pytest.mark.usefixtures("tritonswmm_cpu_compiled", "triton_only_cpu_compiled"),
-]
+from tests.fixtures.golden_trees import construct_golden_analysis
 
 
 def _prepare_and_run_sims_concurrently(analysis):
@@ -26,7 +14,7 @@ def _prepare_and_run_sims_concurrently(analysis):
     Called by ``test_run_multisim_concurrently``, which owns its producer this way: it
     runs a per-test ``tmp_path`` tree (a0571450) rather than reading a cache that an
     earlier test may or may not have run. The processing test owns its producer through
-    ``synthetic_multisim_completed_isolated`` instead, whose session fixture runs the tree.
+    ``golden_multisim_analysis`` instead, which extracts a finished tree.
     """
     analysis._system.compile_TRITON_SWMM(recompile_if_already_done_successfully=False)
     prepare_scenario_launchers = analysis.retrieve_prepare_scenario_launchers(
@@ -37,7 +25,15 @@ def _prepare_and_run_sims_concurrently(analysis):
     analysis.run_simulations_concurrently(launch_functions, verbose=True)
 
 
+# test_run_multisim_concurrently compiles, prepares scenarios and runs concurrent sims in its own body, so it depends on
+# the compiled TRITON-SWMM CPU binaries. synth_multi_sim carries toggle_triton_model=True, so preparing its scenarios
+# also needs the SHARED TRITON-only build, which only triton_only_cpu_compiled (or the test_synth_00 TEST) produces.
+# Requesting both applies their skip-vs-hard-fail gate; see test_synth_00_compile_models for that contract. The
+# processing and clone tests below read a golden tree and need neither.
+@pytest.mark.contract("multisim-concurrent-run")
+@pytest.mark.usefixtures("tritonswmm_cpu_compiled", "triton_only_cpu_compiled")
 def test_run_multisim_concurrently(synth_multi_sim_analysis):
+    """Simulation-bearing because: it runs several real simulations at once and checks every scenario ran."""
     analysis = synth_multi_sim_analysis
     _prepare_and_run_sims_concurrently(analysis)
 
@@ -46,8 +42,14 @@ def test_run_multisim_concurrently(synth_multi_sim_analysis):
     tst_ut.assert_scenarios_run(analysis)
 
 
-def test_concurrently_process_scenario_timeseries(synthetic_multisim_completed_isolated):
-    analysis = synthetic_multisim_completed_isolated
+@pytest.mark.contract("multisim-processing-and-clone-isolation")
+def test_concurrently_process_scenario_timeseries(golden_extractor):
+    # The golden is configured for the write-through, so consolidating its processed series with no allocation record
+    # needs the two-pass fallback, which this test exercises (it processes every scenario itself, then consolidates).
+    system_dir = golden_extractor("multisim")
+    cfg = system_dir / "analysis_config.yaml"
+    cfg.write_text(cfg.read_text() + "toggle_timeseries_two_pass_fallback: true\n")
+    analysis = construct_golden_analysis(system_dir)
     enabled_models = tst_ut.get_enabled_model_types(analysis)
 
     for event_iloc in analysis.df_sims.index:
@@ -98,16 +100,15 @@ def test_concurrently_process_scenario_timeseries(synthetic_multisim_completed_i
     )
 
 
-def test_isolated_fixture_does_not_perturb_session_tree(
-    synthetic_multisim_completed, synthetic_multisim_completed_isolated
-):
-    """States the copy-on-read contract: a destructive op on the isolated clone
-    writes no file under the shared session tree's analysis directory.
+@pytest.mark.contract("multisim-processing-and-clone-isolation")
+def test_isolated_fixture_does_not_perturb_session_tree(golden_multisim_analysis, tmp_path):
+    """States the copy-on-read contract: a destructive op on a clone made by ``clone_analysis_to_tmp``
+    (the helper the ``*_isolated`` fixtures use) writes no file under the analysis directory it was cloned from.
 
-    Collected under the suite's own invocation (``pytest --collect-only -q tests/``
-    lists it). Its fixtures reach the compile tier, so it runs with the
-    compile-tier tests, not in the fast tier."""
-    session_dir = synthetic_multisim_completed.analysis_paths.analysis_dir
+    The tree cloned from is the multisim golden, so no solver is compiled or run."""
+    from tests._failing_fixture_helpers import clone_analysis_to_tmp
+
+    session_dir = golden_multisim_analysis.analysis_paths.analysis_dir
 
     def _files(root):
         return sorted(
@@ -117,7 +118,7 @@ def test_isolated_fixture_does_not_perturb_session_tree(
         )
 
     before = _files(session_dir)
-    a = synthetic_multisim_completed_isolated
+    a = clone_analysis_to_tmp(golden_multisim_analysis, tmp_path)
     a.reprocess(
         start_with="consolidate",
         execution_mode="local",

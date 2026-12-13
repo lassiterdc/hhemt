@@ -49,4 +49,5 @@ def _assert_analysis_test_completes(analysis, *, min_groups: int = 1):
 
 @pytest.mark.usefixtures("tritonswmm_cpu_compiled")
 def test_synth_analysis_test_sensitivity(synth_sensitivity_analysis):
+    """Simulation-bearing because: analysis.test() runs real simulations over the sensitivity analysis."""
     _assert_analysis_test_completes(synth_sensitivity_analysis, min_groups=2)

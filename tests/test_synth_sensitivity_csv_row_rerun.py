@@ -261,6 +261,8 @@ def test_row_removal_preserves_surviving_fingerprints(tmp_path, monkeypatch):
     member's mtime would redden it.
 
     Not yet in force: the body raises NotImplementedError under a strict xfail.
+
+    Simulation-bearing because: its body needs a real 3-row workflow run to show fingerprints survive removal.
     """
     monkeypatch.setenv(_TEST_RUNS_ROOT_OVERRIDE_ENV, str(tmp_path))
     # Planned body: build the 3-row case, run it, record survivors' fingerprint mtimes,
@@ -290,6 +292,8 @@ def test_orphan_cleanup_deletes_only_the_orphan(tmp_path, monkeypatch):
     -- dry_run=False -- and is why it cannot share a test with the dry-run arm.
 
     Not yet in force: the body raises NotImplementedError under a strict xfail.
+
+    Simulation-bearing because: its body needs cleanup over a real 3-row run to show only the orphan goes.
     """
     monkeypatch.setenv(_TEST_RUNS_ROOT_OVERRIDE_ENV, str(tmp_path))
     raise NotImplementedError(

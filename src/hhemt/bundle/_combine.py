@@ -55,7 +55,7 @@ import subprocess
 import tempfile
 import time
 import zipfile
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -1520,7 +1520,14 @@ def _rerender_child_report_figures(bundle_root: Path) -> None:
                 continue  # leave the already-rendered figure in place
 
 
-def _render_combined_report(merged, report, output_path: Path, *, formats: tuple[str, ...] = ("html", "zip")) -> None:
+def _render_combined_report(
+    merged,
+    report,
+    output_path: Path,
+    *,
+    formats: tuple[str, ...] = ("html", "zip"),
+    report_step: Callable[..., None] | None = None,
+) -> None:
     """Render the combined cross-experiment figures, then emit a REAL Snakemake
     ``--report`` (first-class chrome/nav/CSS), reusing the single-bundle machinery.
 
@@ -1534,6 +1541,10 @@ def _render_combined_report(merged, report, output_path: Path, *, formats: tuple
     React surgery per requested format. ``merged`` / ``report`` stay unused (the
     renderers read the on-disk read-models), so ``CombinedBundle.regenerate_report``
     re-invokes with ``None, None`` and no re-merge.
+
+    ``report_step`` is the launch seam of the combine flow: the one place it starts Snakemake. ``None``
+    runs ``render_combined_report_via_snakemake``; a test of the flow around the report (the merge, the
+    packaging, the refusals) hands a recorder, so it starts no process.
     """
     import importlib
 
@@ -1564,7 +1575,7 @@ def _render_combined_report(merged, report, output_path: Path, *, formats: tuple
     # reaches the combined report even on a scrubbed child. System-free; CR4-safe (this
     # whole function is monkeypatched out in the byte-identity test).
     _rerender_child_report_figures(output_path)
-    render_combined_report_via_snakemake(output_path, formats=formats)
+    (report_step or render_combined_report_via_snakemake)(output_path, formats=formats)
 
 
 #: Record written beside an unpacked zip that says which zip it came from, so a repeat unpack can
@@ -1776,6 +1787,18 @@ class CombinedBundle:
         """
         return self._root
 
+    def _report_format(self, format: Literal["html", "zip"] | None) -> Literal["html", "zip"]:
+        """The format ``regenerate_report`` renders: ``format`` when named, else ``auto`` over the combined figures."""
+        if format is None:
+            from hhemt.config.report import report_figure_bytes, resolve_report_format
+
+            # The combined report shows its own figures and the child bundles' figures in place.
+            _children = sorted(c for c in (self._root / "child_crates").glob("*") if c.is_dir())
+            format = resolve_report_format(
+                "auto", report_figure_bytes(self._root) + sum(report_figure_bytes(c) for c in _children)
+            )
+        return format
+
     def regenerate_report(
         self, *, format: Literal["html", "zip"] | None = None, declare_stale_plots: bool = False
     ) -> Path:
@@ -1800,14 +1823,7 @@ class CombinedBundle:
                 format=format, declare_stale_plots=declare_stale_plots
             )
         assert_plots_match_running_build(self._root, declare_stale_plots=declare_stale_plots)
-        if format is None:
-            from hhemt.config.report import report_figure_bytes, resolve_report_format
-
-            # The combined report shows its own figures and the child bundles' figures in place.
-            _children = sorted(c for c in (self._root / "child_crates").glob("*") if c.is_dir())
-            format = resolve_report_format(
-                "auto", report_figure_bytes(self._root) + sum(report_figure_bytes(c) for c in _children)
-            )
+        format = CombinedBundle._report_format(self, format)
         _render_combined_report(None, None, self._root, formats=(format,))
         report = self._root / f"analysis_report.{format}"
         if not report.exists():

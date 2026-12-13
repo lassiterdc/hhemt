@@ -22,6 +22,7 @@ target test, so it could not stay green once the defect was repaired.
 from __future__ import annotations
 
 import hashlib
+import shutil
 import zipfile
 from pathlib import Path
 
@@ -30,7 +31,6 @@ import pytest
 
 from hhemt.exceptions import ProcessingError
 from hhemt.experiments import TRITON_SWMM_experiment
-from tests.hydroshare_fakes import FakeBagHS as _FakeHS
 
 _BIG = b"big-dem-bytes" * 500
 _SMALL = b"small-csv\n" * 20
@@ -91,14 +91,16 @@ _MANIFEST = {
 
 
 def _fetch(tmp_path: Path, zip_path: Path, *, manifest, validate: bool = True):
-    return TRITON_SWMM_experiment._fetch_deposit_files(
-        "hydroshare",
-        res_identifier=_RID,
-        dest=tmp_path / "out" / "case",
-        expected_manifest=manifest,
-        hs=_FakeHS(zip_path),
-        validate=validate,
-    )
+    """Land the staged bag zip as the HydroShare fetch does once the download has saved it beside ``dest``.
+
+    The download is not under test here (the fetch's session calls have their own tests); the extraction, the bag
+    checks and the manifest check are, and they run in ``_land_hydroshare_bag``, which starts no network request.
+    """
+    dest = tmp_path / "out" / "case"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    staged = dest.parent / f"{_RID}.zip"
+    shutil.copyfile(zip_path, staged)
+    return TRITON_SWMM_experiment._land_hydroshare_bag(staged, dest, expected_manifest=manifest, validate=validate)
 
 
 def test_fixture_etag_bag_fails_bagit_on_exactly_the_etag_file_and_the_manifest_passes(tmp_path):
@@ -129,6 +131,7 @@ def test_fixture_etag_bag_fails_bagit_on_exactly_the_etag_file_and_the_manifest_
     assert bagit.Bag(str(root2 / _RID)).is_valid() is True  # must-be-nonzero control
 
 
+@pytest.mark.contract("hydroshare-bag-landing")
 def test_validate_false_with_pinned_manifest_returns_the_payload_root(tmp_path):
     """Characterization of option 3: validate=False returns, because _verify_manifest still runs for HydroShare."""
     z = _make_bag_zip(tmp_path, multipart_etag_on="fullres_dem_m.tif")
@@ -136,6 +139,7 @@ def test_validate_false_with_pinned_manifest_returns_the_payload_root(tmp_path):
     assert (got / "data" / "contents" / "external" / "fullres_dem_m.tif").read_bytes() == _BIG
 
 
+@pytest.mark.contract("hydroshare-bag-landing")
 def test_validate_false_without_a_manifest_accepts_a_corrupted_payload(tmp_path):
     """Why option 3 alone is unsafe: with no manifest, validate=False leaves NO integrity check.
 
@@ -155,6 +159,7 @@ def test_validate_false_without_a_manifest_accepts_a_corrupted_payload(tmp_path)
     assert ei.value.operation == "hydroshare_bag_validation"
 
 
+@pytest.mark.contract("hydroshare-bag-landing")
 def test_a_corrupted_file_against_a_pinned_manifest_is_refused_whatever_validate_says(tmp_path):
     """The sha256 arm is the real gate: a corrupted declared file raises case_manifest_verification."""
     z = _make_bag_zip(tmp_path, multipart_etag_on=None, corrupt="table.csv")
@@ -163,6 +168,7 @@ def test_a_corrupted_file_against_a_pinned_manifest_is_refused_whatever_validate
     assert ei.value.operation == "case_manifest_verification"
 
 
+@pytest.mark.contract("hydroshare-bag-landing")
 def test_absent_manifest_plus_multipart_etag_stays_refused_by_default(tmp_path):
     """Pin for the other half of the recommended behaviour: with no manifest, an unverifiable etag is refused."""
     z = _make_bag_zip(tmp_path, multipart_etag_on="fullres_dem_m.tif")
@@ -170,6 +176,7 @@ def test_absent_manifest_plus_multipart_etag_stays_refused_by_default(tmp_path):
         _fetch(tmp_path, z, manifest=None, validate=True)
 
 
+@pytest.mark.contract("hydroshare-bag-landing")
 def test_default_fetch_with_pinned_manifest_tolerates_a_multipart_etag(tmp_path):
     z = _make_bag_zip(tmp_path, multipart_etag_on="fullres_dem_m.tif")
     got = _fetch(tmp_path, z, manifest=_MANIFEST, validate=True)

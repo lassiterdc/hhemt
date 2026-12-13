@@ -185,30 +185,17 @@ def test_the_facades_default_creators_to_none(monkeypatch):
 # --- row 23: the HydroShare target does not silently drop creators ---------------------------------
 
 
-def _hydroshare_publish(monkeypatch, **kw):
-    """Call `_HydroShareTarget.publish` against a stubbed hsclient that raises on use, so no
-    network is reached and the call ends at the first hsclient touch."""
+@pytest.mark.contract("hydroshare-publish-says-creators-unapplied")
+def test_hydroshare_warns_when_creators_are_given_and_stays_silent_otherwise():
+    """The notice ``_HydroShareTarget.publish`` raises before it touches hsclient: no client, no network."""
     import hhemt.publishing as publishing
 
-    def _stub_hydroshare(**_kw):
-        raise RuntimeError("stubbed hsclient")
-
-    monkeypatch.setitem(sys.modules, "hsclient", SimpleNamespace(HydroShare=_stub_hydroshare))
-    monkeypatch.setenv("HHEMT_HYDROSHARE_USERNAME", "u")
-    monkeypatch.setenv("HHEMT_HYDROSHARE_PASSWORD", "p")
-    with pytest.raises(RuntimeError, match="stubbed hsclient"):
-        publishing._HydroShareTarget().publish(
-            deposit=[], license_spdx="CC-BY-4.0", software_doi=None, analysis_dir=Path("."), **kw
-        )
-
-
-def test_hydroshare_warns_when_creators_are_given_and_stays_silent_otherwise(monkeypatch):
     with pytest.warns(UserWarning, match="does not apply `creators`"):
-        _hydroshare_publish(monkeypatch, creators=_CREATORS)
+        publishing._warn_hydroshare_creators_unapplied(_CREATORS)
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        _hydroshare_publish(monkeypatch)
-        _hydroshare_publish(monkeypatch, creators=None)
+        publishing._warn_hydroshare_creators_unapplied(None)
+        publishing._warn_hydroshare_creators_unapplied([])
 
 
 # --- row 32: no CLI error line interpolates producer text into Rich markup unescaped ---------------

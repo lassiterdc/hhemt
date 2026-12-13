@@ -6,7 +6,7 @@ of the release-PR run puts the return code, the log file path and each ``Error i
 returned message, and makes the resume banner list the sims that still owe a completion flag.
 
 No solver, compile or Snakemake subprocess runs here. The log is fabricated text in the layout of Snakemake
-9.15.0's plain-text log, and the subprocess boundary is replaced by a stand-in that writes that text.
+9.15.0's plain-text log, and the exit code and the log are handed to the step that turns them into the result.
 
 Each test docstring states Property, Class, Why it is required, What kills it, and a second correct
 implementation under which it still passes.
@@ -16,6 +16,8 @@ from __future__ import annotations
 
 from pathlib import Path
 from types import SimpleNamespace
+
+import pytest
 
 from hhemt import workflow as wf
 from hhemt.analysis import _RESUME_BANNER_MAX_NAMED_SIMS, TRITONSWMM_analysis
@@ -184,44 +186,32 @@ def test_message_for_a_log_without_blocks_or_a_missing_log_still_names_code_and_
     assert "return code 3" in msg and str(absent) in msg and "could not be read" in msg
 
 
-def test_run_snakemake_local_returns_the_rule_blocks_it_read_from_the_log(tmp_path: Path, monkeypatch):
-    """Property: the dict ``run_snakemake_local`` returns on a nonzero exit carries the failing rule in ``message``.
+@pytest.mark.contract("local-run-result-names-failing-rule")
+def test_a_finished_local_run_returns_the_rule_blocks_it_read_from_the_log(tmp_path: Path):
+    """Property: the dict a finished local run returns on a nonzero exit carries the failing rule in ``message``.
 
-    Class: nonzero Snakemake exits through the real method body, with the subprocess boundary replaced by a
-    stand-in that writes a fabricated log into the file the method opened and exits 1 (REGRESSION: red against the
+    Class: nonzero Snakemake exits whose log holds an ``Error in rule`` block, through ``local_snakemake_run_result``,
+    the step ``run_snakemake_local`` hands the exit code and the log it wrote to (REGRESSION: red against the
     pre-change message, which names no rule). The success arm, exit 0, is asserted unchanged. Why required: the
-    format function being right is not the same as the failure path calling it. What kills it: leaving the old
-    ``error_msg`` line in place. Second correct implementation: building the message in ``analysis.py`` from the
-    returned ``snakemake_logfile`` instead of inside the builder.
+    format function being right is not the same as the failure path calling it. What kills it: building the result's
+    message without the formatter. Second correct implementation: building the message in ``analysis.py`` from the
+    returned ``snakemake_logfile`` instead of inside the builder. No Snakemake process starts: the exit code and the
+    log are the inputs.
     """
-    log_text = _log(_block("c_run_tritonswmm", 7))
-
-    def fake_run(cmd, cwd, stdout, stderr, text, check):
-        stdout.write(log_text if fake_run.returncode else "Workflow finished\n")
-        return SimpleNamespace(returncode=fake_run.returncode)
-
-    monkeypatch.setattr(wf.subprocess, "run", fake_run)
     analysis_dir = tmp_path / "analysis"
     (analysis_dir / "logs").mkdir(parents=True)
-    stub = SimpleNamespace(
-        analysis_paths=SimpleNamespace(analysis_dir=analysis_dir, analysis_log_directory=analysis_dir / "logs"),
-        cfg_analysis=SimpleNamespace(local_cpu_cores_for_workflow=1),
-        generate_snakemake_config=lambda mode: {},
-        write_snakemake_config=lambda config, mode: analysis_dir / "profile",
-        _get_snakemake_base_cmd=lambda: ["snakemake"],
-        _pre_snakemake_invocation_guards=lambda *a, **k: None,
-    )
+    logfile = analysis_dir / "logs" / "snakemake_master.log"
     snakefile = analysis_dir / "Snakefile"
 
-    fake_run.returncode = 1
-    failed = wf.SnakemakeWorkflowBuilder.run_snakemake_local(stub, snakefile, verbose=False)
+    logfile.write_text(_log(_block("c_run_tritonswmm", 7)))
+    failed = wf.local_snakemake_run_result(1, logfile, snakefile, verbose=False)
     assert failed["success"] is False
     assert "Error in rule c_run_tritonswmm:" in failed["message"]
     assert "return code 1" in failed["message"]
     assert str(failed["snakemake_logfile"]) in failed["message"]
 
-    fake_run.returncode = 0
-    ok = wf.SnakemakeWorkflowBuilder.run_snakemake_local(stub, snakefile, verbose=False)
+    logfile.write_text("Workflow finished\n")
+    ok = wf.local_snakemake_run_result(0, logfile, snakefile, verbose=False)
     assert ok["success"] is True and ok["message"] == "Workflow completed successfully"
 
 

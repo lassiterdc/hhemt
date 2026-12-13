@@ -36,6 +36,7 @@ from tests.fixtures.outfall_tier import provision_outfall_tier
 
 @pytest.mark.usefixtures("tritonswmm_cpu_compiled")
 def test_process_system_level_inputs_writes_the_triton_dem(synth_all_models_analysis):
+    """Simulation-bearing because: the DEM it shapes is written by real preprocessing on a compiled system."""
     analysis = synth_all_models_analysis
     analysis._system.process_system_level_inputs()
     rds = analysis._system.processed_dem_rds
@@ -47,6 +48,7 @@ def test_process_system_level_inputs_writes_the_triton_dem(synth_all_models_anal
 
 @pytest.mark.usefixtures("tritonswmm_cpu_compiled")
 def test_process_system_level_inputs_writes_the_triton_mannings(synth_all_models_analysis):
+    """Simulation-bearing because: the raster it shapes is written by real preprocessing on a compiled system."""
     analysis = synth_all_models_analysis
     analysis._system.process_system_level_inputs()
     rds = analysis._system.mannings_rds
@@ -55,6 +57,7 @@ def test_process_system_level_inputs_writes_the_triton_mannings(synth_all_models
 
 @pytest.mark.compile_tier
 def test_compile_swmm(synth_all_models_analysis):
+    """Simulation-bearing because: only a real SWMM build yields the executable and log it asserts on."""
     analysis = synth_all_models_analysis
     analysis._system.compile_SWMM(
         recompile_if_already_done_successfully=True,
@@ -72,6 +75,7 @@ def test_compile_swmm(synth_all_models_analysis):
 # compiles fine on the bare runner, so that coverage is preserved.
 @pytest.mark.usefixtures("tritonswmm_cpu_compiled")
 def test_compile_tritonswmm(synth_all_models_analysis):
+    """Simulation-bearing because: only a real TRITON-SWMM build yields the executable and log it asserts on."""
     analysis = synth_all_models_analysis
     analysis._system.compile_TRITON_SWMM(
         recompile_if_already_done_successfully=True,
@@ -83,6 +87,7 @@ def test_compile_tritonswmm(synth_all_models_analysis):
 
 @pytest.mark.usefixtures("tritonswmm_cpu_compiled")
 def test_compile_triton_only(synth_all_models_analysis):
+    """Simulation-bearing because: only a real TRITON-only build yields the executable and log it asserts on."""
     analysis = synth_all_models_analysis
     analysis._system.compile_TRITON_only(recompile_if_already_done_successfully=True, verbose=True)
     tst_ut.assert_triton_compiled(analysis)

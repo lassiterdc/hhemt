@@ -1058,16 +1058,30 @@ def kept_whole_lines(manifest: dict) -> list[str]:
     return lines
 
 
+def _planned_durations(args: argparse.Namespace, select_tier: str, node_ids: list[str]) -> dict[str, float] | None:
+    """The prior run's per-file durations the plan balances chunks with, over the plan's node ids under a tier."""
+    if not args.durations_from:
+        return None
+    return _file_durations(Path(args.durations_from), None if select_tier == "all" else set(node_ids))
+
+
+def _planned_selection(repo: Path, args: argparse.Namespace) -> tuple[list[str] | None, str]:
+    """The ``--select-files`` list a plan covers and its digest; ``(None, "")`` without one.
+
+    Read and validated first, before the warm and before any collection: a refused list must cost nothing, and a
+    path dropped silently would be a test that never ran.
+    """
+    if not getattr(args, "select_files", None):
+        return None, ""
+    list_path = Path(args.select_files)
+    select_files, select_files_sha256 = _read_select_files(list_path)
+    _validate_select_files(repo, list_path, select_files, getattr(args, "select_tier", "all") or "all")
+    return select_files, select_files_sha256
+
+
 def plan(args: argparse.Namespace) -> int:
     repo = Path(args.toolkit).resolve()
-    # A FILE-LIST SELECTION is read and validated first, before the warm and before any collection: a refused list
-    # must cost nothing, and a path dropped silently would be a test that never ran.
-    select_files: list[str] | None = None
-    select_files_sha256 = ""
-    if getattr(args, "select_files", None):
-        list_path = Path(args.select_files)
-        select_files, select_files_sha256 = _read_select_files(list_path)
-        _validate_select_files(repo, list_path, select_files, getattr(args, "select_tier", "all") or "all")
+    select_files, select_files_sha256 = _planned_selection(repo, args)
     sha, dirty = _sha_and_dirty(repo)
     if dirty and not args.allow_dirty:
         raise SystemExit(f"refusing to submit: {repo} is dirty; pass --allow-dirty to override")
@@ -1147,11 +1161,7 @@ def plan(args: argparse.Namespace) -> int:
         declared_complement=declared_complement,
         cheap_bins=args.cheap_bins,
         heavy_split_budget_s=(None if args.heavy_split_budget_min is None else args.heavy_split_budget_min * 60.0),
-        durations=(
-            _file_durations(Path(args.durations_from), None if select_tier == "all" else set(node_ids))
-            if args.durations_from
-            else None
-        ),
+        durations=_planned_durations(args, select_tier, node_ids),
         tree_isolation_per_chunk=bool(args.isolate_trees_per_chunk),
         tail_node_ids=tail_ids or None,
     )
@@ -1641,6 +1651,12 @@ def _run_pytest_child(cmd: list[str], cwd: Path, env: dict[str, str], *, term_gr
             proc_box[0].wait()
 
 
+def _chunk_worker_count(manifest: dict, own_chunk: dict | None) -> int:
+    """The worker count a chunk runs at: its own ``workers`` (the tail, the complement: 1), else the manifest's."""
+    own_workers = (own_chunk or {}).get("workers")
+    return int(own_workers or manifest.get("chunk_workers") or 1)
+
+
 def run_chunk(args: argparse.Namespace) -> int:
     run_dir = Path(args.run_dir).resolve()
 
@@ -1780,10 +1796,7 @@ def run_chunk(args: argparse.Namespace) -> int:
     basetemp = _chunk_basetemp(manifest["run_id"], cid)
     # A chunk that carries its own `workers` (the tail, the complement: 1) runs at that; every other chunk at the
     # manifest's.
-    own_workers = (own_chunk or {}).get("workers")
-    cmd = _chunk_pytest_cmd(
-        args.python, junit, basetemp, node_ids, int(own_workers or manifest.get("chunk_workers") or 1)
-    )
+    cmd = _chunk_pytest_cmd(args.python, junit, basetemp, node_ids, _chunk_worker_count(manifest, own_chunk))
     harvest = None
     kept_trees = None
     kept_trees_error = None
@@ -1912,8 +1925,8 @@ def run_chunk(args: argparse.Namespace) -> int:
     return rc
 
 
-def complement(args: argparse.Namespace) -> int:
-    """Append the complement chunk to an existing run's manifest, then run it as that chunk.
+def _append_complement_chunk(args: argparse.Namespace) -> int:
+    """Append the complement chunk to an existing run's manifest and return its chunk id; start nothing.
 
     The chunk carries the manifest's `declared_complement` (the plan-time node ids that hold a structural gate),
     `kind: "cheap"`, `workers: 1` and `covers: "complement"`. It takes the next chunk id, so `chunk_count` rises by
@@ -1951,7 +1964,12 @@ def complement(args: argparse.Namespace) -> int:
     (run_dir / "chunk_count").write_text(f"{cid + 1}\n", encoding="utf-8")
     print(f"complement_chunk={cid}")
     print(f"chunk_count={cid + 1}")
-    args.chunk = cid
+    return cid
+
+
+def complement(args: argparse.Namespace) -> int:
+    """Append the complement chunk to an existing run's manifest, then run it as that chunk."""
+    args.chunk = _append_complement_chunk(args)
     return run_chunk(args)
 
 
@@ -2077,17 +2095,29 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
-def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+def _require_run_dir(args: argparse.Namespace) -> None:
+    """Refuse the two modes that act on a run (``--complement``, ``--chunk``) when ``--run-dir`` is missing.
+
+    ``--triage`` is dispatched first and names its own inputs, so it is exempt.
+    """
     if args.triage:
-        return triage(args)
+        return
     if args.complement:
         if not args.run_dir:
             raise SystemExit("--complement requires --run-dir")
+        return
+    if args.chunk is not None and not args.run_dir:
+        raise SystemExit("--chunk requires --run-dir")
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    _require_run_dir(args)
+    if args.triage:
+        return triage(args)
+    if args.complement:
         return complement(args)
     if args.chunk is not None:
-        if not args.run_dir:
-            raise SystemExit("--chunk requires --run-dir")
         return run_chunk(args)
     return plan(args)
 

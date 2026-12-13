@@ -109,6 +109,7 @@ def _ran_multisim(synth_multi_sim_analysis_cached):
 @pytest.mark.slow
 @pytest.mark.usefixtures("tritonswmm_cpu_compiled")
 def test_system_overview_legend_togglable(_ran_multisim, monkeypatch, tmp_path):
+    """Simulation-bearing because: the figure is rendered from the outputs of a real multi-sim run."""
     analysis = _ran_multisim
     report_cfg = analysis.cfg_analysis.report
     out = tmp_path / "system_overview.html"
@@ -124,6 +125,7 @@ def test_system_overview_legend_togglable(_ran_multisim, monkeypatch, tmp_path):
 @pytest.mark.slow
 @pytest.mark.usefixtures("tritonswmm_cpu_compiled")
 def test_peak_flood_depth_legend_togglable(_ran_multisim, monkeypatch, tmp_path):
+    """Simulation-bearing because: the figure is rendered from the rasters of a real multi-sim run."""
     analysis = _ran_multisim
     report_cfg = analysis.cfg_analysis.report
     event_iloc = int(analysis.df_sims.index[0])
@@ -140,6 +142,7 @@ def test_peak_flood_depth_legend_togglable(_ran_multisim, monkeypatch, tmp_path)
 @pytest.mark.slow
 @pytest.mark.usefixtures("tritonswmm_cpu_compiled")
 def test_conduit_flow_legend_togglable(_ran_multisim, monkeypatch, tmp_path):
+    """Simulation-bearing because: the figure is rendered from the SWMM output of a real coupled run."""
     analysis = _ran_multisim
     report_cfg = analysis.cfg_analysis.report
     event_iloc = int(analysis.df_sims.index[0])
@@ -176,6 +179,7 @@ def _ran_sensitivity(tritonswmm_cpu_compiled, synth_sensitivity_analysis_cached)
 
 @pytest.mark.slow
 def test_sensitivity_benchmarking_legend_togglable(_ran_sensitivity, monkeypatch, tmp_path):
+    """Simulation-bearing because: the figure is rendered from the outputs of a real sensitivity run."""
     analysis = _ran_sensitivity
     report_cfg = analysis.cfg_analysis.report
     assert report_cfg.sensitivity is not None, "sensitivity report cfg must be set for the benchmarking renderer"

@@ -326,6 +326,30 @@ ordinal = 1
 class = "optional-import"
 quote = "pytest.importorskip(\"hhemt\")"
 
+[[site]]
+file = "tests/test_hecras_measurement_record.py"
+qualname = "test_the_7_0_2_plan_hdf_fixture_is_the_committed_file_and_holds_the_solver_results"
+callee = "pytest.importorskip"
+ordinal = 1
+class = "optional-import"
+quote = "h5py = pytest.importorskip(\"h5py\")"
+
+[[site]]
+file = "tests/test_hecras_project_writer.py"
+qualname = "test_numpy_numbers_are_finite_numbers_and_a_two_vertex_line_has_its_midpoint"
+callee = "pytest.importorskip"
+ordinal = 1
+class = "optional-import"
+quote = "np = pytest.importorskip(\"numpy\")"
+
+[[site]]
+file = "tests/test_hecras_project_writer.py"
+qualname = "test_read_breaklines_reads_every_line_part_in_the_system_crs"
+callee = "pytest.importorskip"
+ordinal = 1
+class = "optional-import"
+quote = "gpd = pytest.importorskip(\"geopandas\")"
+
 [[hole]]
 file = "src/hhemt/processing_analysis.py"
 qualname = "TRITONSWMM_analysis_post_processing._write_summary_group_by_event"
@@ -1031,6 +1055,162 @@ witness = "literal-domain"
 quote = "real(*args, observation_file=observation_file, **kwargs)"
 
 [[exemption]]
+id = "tests/test_combine_bundle.py::test_blocking_aborts"
+site = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
+
+[[exemption]]
+id = "tests/test_combine_bundle.py::test_requires_two_bundles"
+site = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
+
+[[exemption]]
+id = "tests/test_combine_zip_io.py::test_a_combine_leaves_every_input_directory_and_zip_unchanged"
+site = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
+
+[[exemption]]
+id = "tests/test_combine_zip_io.py::test_a_directory_and_a_zip_of_the_same_bundle_give_identical_combined_root_files"
+site = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
+
+[[exemption]]
+id = "tests/test_combine_zip_io.py::test_a_failed_render_leaves_no_output_and_no_working_folder"
+site = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
+
+[[exemption]]
+id = "tests/test_combine_zip_io.py::test_a_metadata_only_member_zip_is_refused_before_the_working_folder_or_output_exists"
+site = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
+
+[[exemption]]
+id = "tests/test_combine_zip_io.py::test_a_zip_input_that_is_not_a_bundle_archive_is_refused_with_a_clear_error"
+site = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
+
+[[exemption]]
+id = "tests/test_combine_zip_io.py::test_an_input_without_a_manifest_is_reported_by_the_bundle_loader_and_leaves_no_working_folder"
+site = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
+
+[[exemption]]
+id = "tests/test_combine_zip_io.py::test_an_output_ending_zip_is_used_as_given_and_a_rerun_replaces_it_without_a_partial"
+site = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
+
+[[exemption]]
+id = "tests/test_combine_zip_io.py::test_each_child_tree_is_opened_once_across_the_combine"
+site = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
+
+[[exemption]]
+id = "tests/test_combine_zip_io.py::test_from_zip_unpacks_root_files_and_each_members_render_set_with_refreshed_figures[False]"
+site = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
+
+[[exemption]]
+id = "tests/test_combine_zip_io.py::test_from_zip_unpacks_root_files_and_each_members_render_set_with_refreshed_figures[True]"
+site = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
+
+[[exemption]]
+id = "tests/test_combine_zip_io.py::test_read_models_are_identical_between_full_members_and_the_render_set"
+site = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
+
+[[exemption]]
+id = "tests/test_combine_zip_io.py::test_regenerate_report_on_an_archive_handle_and_on_from_zip_render_in_the_unpacked_folder"
+site = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
+
+[[exemption]]
+id = "tests/test_combine_zip_io.py::test_report_from_bundle_routes_a_combined_zip_to_combinedbundle"
+site = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
+
+[[exemption]]
+id = "tests/test_combine_zip_io.py::test_stale_working_folders_are_removed_at_start_and_live_ones_are_kept"
+site = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(C.subprocess, \"run\", lambda *a, **k: SimpleNamespace(stdout=\"222\\n\", returncode=0))"
+
+[[exemption]]
+id = "tests/test_combine_zip_io.py::test_the_combined_zip_is_deterministic_for_one_set_of_inputs"
+site = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
+
+[[exemption]]
+id = "tests/test_combine_zip_io.py::test_the_default_output_is_one_zip_with_member_zips_root_files_and_refreshed_figures"
+site = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
+
+[[exemption]]
+id = "tests/test_combine_zip_io.py::test_the_working_folder_holds_the_render_set_and_the_unzipped_output_holds_full_members"
+site = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
+
+[[exemption]]
+id = "tests/test_combine_zip_io.py::test_two_inputs_with_one_experiment_id_get_distinct_child_folders"
+site = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
+
+[[exemption]]
+id = "tests/test_combine_zip_io.py::test_unzipped_replaces_an_existing_folder_and_holds_refreshed_figures_over_full_members"
+site = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
+
+[[exemption]]
+id = "tests/test_combine_zip_output_reviewer.py::test_combine_command_called_from_python_passes_real_values_for_every_option"
+site = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
+
+[[exemption]]
+id = "tests/test_cross_solver_provenance_reviewer.py::test_a_one_pin_two_builds_refusal_precedes_the_merge_and_every_write_and_no_flag_waives_it[date-False]"
+site = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
+
+[[exemption]]
+id = "tests/test_cross_solver_provenance_reviewer.py::test_a_one_pin_two_builds_refusal_precedes_the_merge_and_every_write_and_no_flag_waives_it[date-True]"
+site = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
+
+[[exemption]]
+id = "tests/test_cross_solver_provenance_reviewer.py::test_a_one_pin_two_builds_refusal_precedes_the_merge_and_every_write_and_no_flag_waives_it[sha-False]"
+site = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
+
+[[exemption]]
+id = "tests/test_cross_solver_provenance_reviewer.py::test_a_one_pin_two_builds_refusal_precedes_the_merge_and_every_write_and_no_flag_waives_it[sha-True]"
+site = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
+
+[[exemption]]
 id = "tests/test_launched_step_id.py::test_multiple_solver_steps_refuse_rather_than_pick"
 site = "src/hhemt/run_simulation_runner.py::_read_launched_step_id::subprocess.run#1"
 category = "stubbed"
@@ -1092,24 +1272,30 @@ quote = "monkeypatch.setattr(\"hhemt.run_simulation.probe_slurm_planned_seconds\
 
 [[exemption]]
 id = "tests/test_queued_rekey_and_cancel_set.py::test_recover_pending_ages_out_unrekeyed_token_PIN"
-site = "src/hhemt/workflow.py::_squeue_live_jobids::subprocess.run#1"
-category = "stubbed"
-quote = "monkeypatch.setattr(wf, \"_squeue_live_jobids\", lambda uuids, **kw: None)"
-
-[[exemption]]
-id = "tests/test_queued_rekey_and_cancel_set.py::test_recover_pending_ages_out_unrekeyed_token_PIN"
 site = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1"
 category = "stubbed"
 quote = "monkeypatch.setattr(wf, \"_sacct_states_batched\", lambda jids, **kw: {})"
 
 [[exemption]]
+id = "tests/test_queued_rekey_and_cancel_set.py::test_recover_pending_ages_out_unrekeyed_token_PIN"
+site = "src/hhemt/workflow.py::_squeue_live_jobids::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(wf, \"_squeue_live_jobids\", lambda uuids, **kw: None)"
+
+[[exemption]]
+id = "tests/test_queued_rekey_and_cancel_set.py::test_recover_pending_tiers[sacct_rows0-squeue_live0-False-False]"
+site = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(wf, \"_sacct_states_batched\", lambda jids, **kw: sacct_rows)"
+
+[[exemption]]
 id = "tests/test_queued_rekey_and_cancel_set.py::test_recover_pending_tiers[sacct_rows0-squeue_live0-False-False]"
 site = "src/hhemt/workflow.py::_squeue_live_jobids::subprocess.run#1"
 category = "stubbed"
 quote = "monkeypatch.setattr(wf, \"_squeue_live_jobids\", lambda uuids, **kw: squeue_live)"
 
 [[exemption]]
-id = "tests/test_queued_rekey_and_cancel_set.py::test_recover_pending_tiers[sacct_rows0-squeue_live0-False-False]"
+id = "tests/test_queued_rekey_and_cancel_set.py::test_recover_pending_tiers[sacct_rows1-squeue_live1-True-True]"
 site = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1"
 category = "stubbed"
 quote = "monkeypatch.setattr(wf, \"_sacct_states_batched\", lambda jids, **kw: sacct_rows)"
@@ -1121,7 +1307,7 @@ category = "stubbed"
 quote = "monkeypatch.setattr(wf, \"_squeue_live_jobids\", lambda uuids, **kw: squeue_live)"
 
 [[exemption]]
-id = "tests/test_queued_rekey_and_cancel_set.py::test_recover_pending_tiers[sacct_rows1-squeue_live1-True-True]"
+id = "tests/test_queued_rekey_and_cancel_set.py::test_recover_pending_tiers[sacct_rows2-squeue_live2-True-True]"
 site = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1"
 category = "stubbed"
 quote = "monkeypatch.setattr(wf, \"_sacct_states_batched\", lambda jids, **kw: sacct_rows)"
@@ -1133,7 +1319,7 @@ category = "stubbed"
 quote = "monkeypatch.setattr(wf, \"_squeue_live_jobids\", lambda uuids, **kw: squeue_live)"
 
 [[exemption]]
-id = "tests/test_queued_rekey_and_cancel_set.py::test_recover_pending_tiers[sacct_rows2-squeue_live2-True-True]"
+id = "tests/test_queued_rekey_and_cancel_set.py::test_recover_pending_tiers[sacct_rows3-squeue_live3-False-False]"
 site = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1"
 category = "stubbed"
 quote = "monkeypatch.setattr(wf, \"_sacct_states_batched\", lambda jids, **kw: sacct_rows)"
@@ -1145,7 +1331,7 @@ category = "stubbed"
 quote = "monkeypatch.setattr(wf, \"_squeue_live_jobids\", lambda uuids, **kw: squeue_live)"
 
 [[exemption]]
-id = "tests/test_queued_rekey_and_cancel_set.py::test_recover_pending_tiers[sacct_rows3-squeue_live3-False-False]"
+id = "tests/test_queued_rekey_and_cancel_set.py::test_recover_pending_tiers[sacct_rows4-None-True-True]"
 site = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1"
 category = "stubbed"
 quote = "monkeypatch.setattr(wf, \"_sacct_states_batched\", lambda jids, **kw: sacct_rows)"
@@ -1155,12 +1341,6 @@ id = "tests/test_queued_rekey_and_cancel_set.py::test_recover_pending_tiers[sacc
 site = "src/hhemt/workflow.py::_squeue_live_jobids::subprocess.run#1"
 category = "stubbed"
 quote = "monkeypatch.setattr(wf, \"_squeue_live_jobids\", lambda uuids, **kw: squeue_live)"
-
-[[exemption]]
-id = "tests/test_queued_rekey_and_cancel_set.py::test_recover_pending_tiers[sacct_rows4-None-True-True]"
-site = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1"
-category = "stubbed"
-quote = "monkeypatch.setattr(wf, \"_sacct_states_batched\", lambda jids, **kw: sacct_rows)"
 
 [[exemption]]
 id = "tests/test_queued_rekey_and_cancel_set.py::test_selective_cancel_widens_skips_reclaiming_and_scancels_before_kill"
@@ -1169,64 +1349,70 @@ category = "stubbed"
 quote = "monkeypatch.setattr(subprocess, \"run\", _record)"
 
 [[exemption]]
-id = "tests/test_synth_04_multisim_with_snakemake.py::test_export_scenario_status_is_read_only_against_a_removed_analysis"
-site = "src/hhemt/slurm_job_recovery.py::recover_rows::subprocess.run#1"
-category = "guarded"
-quote = "shutil.which(\"sacct\")"
-
-[[exemption]]
-id = "tests/test_synth_06_submission_guard.py::TestWaitRuleInLoopLiveness::test_job_is_dead_confirmed_absent_then_nonterminal_returns_false"
-site = "src/hhemt/slurm_liveness.py::_slurm_job_is_live::subprocess.run#1"
-category = "stubbed"
-quote = "monkeypatch.setattr(sl, \"_slurm_job_is_live\", lambda jid, **k: False)"
-
-[[exemption]]
-id = "tests/test_synth_06_submission_guard.py::TestWaitRuleInLoopLiveness::test_job_is_dead_confirmed_absent_then_nonterminal_returns_false"
+id = "tests/test_review_launch_split.py::test_submit_reprocess_workflow_continues_with_the_staged_path_and_mode[local]"
 site = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1"
 category = "stubbed"
-quote = "monkeypatch.setattr(sl, \"_sacct_states_batched\", lambda ids, **k: {\"123\": (\"PENDING\", \"0:0\", \"Priority\")})"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
 
 [[exemption]]
-id = "tests/test_synth_06_submission_guard.py::TestWaitRuleInLoopLiveness::test_job_is_dead_confirmed_absent_then_terminal_returns_true"
+id = "tests/test_review_launch_split.py::test_submit_reprocess_workflow_continues_with_the_staged_path_and_mode[local]"
 site = "src/hhemt/slurm_liveness.py::_slurm_job_is_live::subprocess.run#1"
 category = "stubbed"
-quote = "monkeypatch.setattr(sl, \"_slurm_job_is_live\", lambda jid, **k: False)"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
 
 [[exemption]]
-id = "tests/test_synth_06_submission_guard.py::TestWaitRuleInLoopLiveness::test_job_is_dead_confirmed_absent_then_terminal_returns_true"
+id = "tests/test_review_launch_split.py::test_submit_reprocess_workflow_continues_with_the_staged_path_and_mode[local]"
+site = "src/hhemt/workflow.py::_squeue_live_jobids::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
+
+[[exemption]]
+id = "tests/test_review_launch_split.py::test_submit_reprocess_workflow_continues_with_the_staged_path_and_mode[slurm]"
 site = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1"
 category = "stubbed"
-quote = "monkeypatch.setattr(sl, \"_sacct_states_batched\", lambda ids, **k: {\"123\": (\"CANCELLED\", \"0:0\", \"None\")})"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
 
 [[exemption]]
-id = "tests/test_synth_06_submission_guard.py::TestWaitRuleInLoopLiveness::test_job_is_dead_confirmed_absent_then_unknown_returns_false"
+id = "tests/test_review_launch_split.py::test_submit_reprocess_workflow_continues_with_the_staged_path_and_mode[slurm]"
 site = "src/hhemt/slurm_liveness.py::_slurm_job_is_live::subprocess.run#1"
 category = "stubbed"
-quote = "monkeypatch.setattr(sl, \"_slurm_job_is_live\", lambda jid, **k: False)"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
 
 [[exemption]]
-id = "tests/test_synth_06_submission_guard.py::TestWaitRuleInLoopLiveness::test_job_is_dead_confirmed_absent_then_unknown_returns_false"
+id = "tests/test_review_launch_split.py::test_submit_reprocess_workflow_continues_with_the_staged_path_and_mode[slurm]"
+site = "src/hhemt/workflow.py::_squeue_live_jobids::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
+
+[[exemption]]
+id = "tests/test_review_launch_split.py::test_submit_reprocess_workflow_forwards_every_staging_argument"
 site = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1"
 category = "stubbed"
-quote = "monkeypatch.setattr(sl, \"_sacct_states_batched\", lambda ids, **k: {})"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
 
 [[exemption]]
-id = "tests/test_synth_06_submission_guard.py::TestWaitRuleInLoopLiveness::test_job_is_dead_confirmed_live_squeue_returns_false"
+id = "tests/test_review_launch_split.py::test_submit_reprocess_workflow_forwards_every_staging_argument"
 site = "src/hhemt/slurm_liveness.py::_slurm_job_is_live::subprocess.run#1"
 category = "stubbed"
-quote = "monkeypatch.setattr(sl, \"_slurm_job_is_live\", lambda jid, **k: True)"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
 
 [[exemption]]
-id = "tests/test_synth_06_submission_guard.py::TestWaitRuleInLoopLiveness::test_job_is_dead_confirmed_live_squeue_returns_false"
+id = "tests/test_review_launch_split.py::test_submit_reprocess_workflow_forwards_every_staging_argument"
+site = "src/hhemt/workflow.py::_squeue_live_jobids::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
+
+[[exemption]]
+id = "tests/test_review_reporting_moves.py::test_run_snakemake_local_result_dict_for_exit_1_and_0"
 site = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1"
 category = "stubbed"
-quote = "monkeypatch.setattr( sl, \"_sacct_states_batched\", lambda ids, **k: pytest.fail(\"sacct called though squeue live\") )"
+quote = "monkeypatch.setattr(workflow.subprocess, \"run\", fake_run)"
 
 [[exemption]]
-id = "tests/test_workflow_performance_job_set.py::test_backfill_roster_includes_submitted_ids"
-site = "src/hhemt/slurm_job_recovery.py::recover_rows::subprocess.run#1"
+id = "tests/test_review_reporting_moves.py::test_run_snakemake_local_result_dict_for_exit_1_and_0"
+site = "src/hhemt/workflow.py::_squeue_live_jobids::subprocess.run#1"
 category = "stubbed"
-quote = "monkeypatch.setattr(sjr, \"recover_rows\", _stub_recover_rows)"
+quote = "monkeypatch.setattr(workflow.subprocess, \"run\", fake_run)"
 
 [[exemption]]
 id = "tests/test_slurm_job_recovery.py::test_recovery_with_sacct_on_the_path_queries_it_and_returns_its_rows"
@@ -1241,22 +1427,64 @@ category = "stubbed"
 quote = "monkeypatch.setattr(subprocess, \"run\", _launched)"
 
 [[exemption]]
-id = "tests/test_combine_zip_io.py::test_stale_working_folders_are_removed_at_start_and_live_ones_are_kept"
-site = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
-category = "stubbed"
-quote = "monkeypatch.setattr(C.subprocess, \"run\", lambda *a, **k: SimpleNamespace(stdout=\"222\\n\", returncode=0))"
+id = "tests/test_synth_04_multisim_with_snakemake.py::test_export_scenario_status_is_read_only_against_a_removed_analysis"
+site = "src/hhemt/slurm_job_recovery.py::recover_rows::subprocess.run#1"
+category = "guarded"
+quote = "shutil.which(\"sacct\")"
 
 [[exemption]]
-id = "tests/test_workflow_local_failure_message.py::test_run_snakemake_local_returns_the_rule_blocks_it_read_from_the_log"
+id = "tests/test_synth_06_submission_guard.py::TestWaitRuleInLoopLiveness::test_job_is_dead_confirmed_absent_then_nonterminal_returns_false"
 site = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1"
 category = "stubbed"
-quote = "monkeypatch.setattr(wf.subprocess, \"run\", fake_run)"
+quote = "monkeypatch.setattr(sl, \"_sacct_states_batched\", lambda ids, **k: {\"123\": (\"PENDING\", \"0:0\", \"Priority\")})"
 
 [[exemption]]
-id = "tests/test_workflow_local_failure_message.py::test_run_snakemake_local_returns_the_rule_blocks_it_read_from_the_log"
-site = "src/hhemt/workflow.py::_squeue_live_jobids::subprocess.run#1"
+id = "tests/test_synth_06_submission_guard.py::TestWaitRuleInLoopLiveness::test_job_is_dead_confirmed_absent_then_nonterminal_returns_false"
+site = "src/hhemt/slurm_liveness.py::_slurm_job_is_live::subprocess.run#1"
 category = "stubbed"
-quote = "monkeypatch.setattr(wf.subprocess, \"run\", fake_run)"
+quote = "monkeypatch.setattr(sl, \"_slurm_job_is_live\", lambda jid, **k: False)"
+
+[[exemption]]
+id = "tests/test_synth_06_submission_guard.py::TestWaitRuleInLoopLiveness::test_job_is_dead_confirmed_absent_then_terminal_returns_true"
+site = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(sl, \"_sacct_states_batched\", lambda ids, **k: {\"123\": (\"CANCELLED\", \"0:0\", \"None\")})"
+
+[[exemption]]
+id = "tests/test_synth_06_submission_guard.py::TestWaitRuleInLoopLiveness::test_job_is_dead_confirmed_absent_then_terminal_returns_true"
+site = "src/hhemt/slurm_liveness.py::_slurm_job_is_live::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(sl, \"_slurm_job_is_live\", lambda jid, **k: False)"
+
+[[exemption]]
+id = "tests/test_synth_06_submission_guard.py::TestWaitRuleInLoopLiveness::test_job_is_dead_confirmed_absent_then_unknown_returns_false"
+site = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(sl, \"_sacct_states_batched\", lambda ids, **k: {})"
+
+[[exemption]]
+id = "tests/test_synth_06_submission_guard.py::TestWaitRuleInLoopLiveness::test_job_is_dead_confirmed_absent_then_unknown_returns_false"
+site = "src/hhemt/slurm_liveness.py::_slurm_job_is_live::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(sl, \"_slurm_job_is_live\", lambda jid, **k: False)"
+
+[[exemption]]
+id = "tests/test_synth_06_submission_guard.py::TestWaitRuleInLoopLiveness::test_job_is_dead_confirmed_live_squeue_returns_false"
+site = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr( sl, \"_sacct_states_batched\", lambda ids, **k: pytest.fail(\"sacct called though squeue live\") )"
+
+[[exemption]]
+id = "tests/test_synth_06_submission_guard.py::TestWaitRuleInLoopLiveness::test_job_is_dead_confirmed_live_squeue_returns_false"
+site = "src/hhemt/slurm_liveness.py::_slurm_job_is_live::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(sl, \"_slurm_job_is_live\", lambda jid, **k: True)"
+
+[[exemption]]
+id = "tests/test_workflow_performance_job_set.py::test_backfill_roster_includes_submitted_ids"
+site = "src/hhemt/slurm_job_recovery.py::recover_rows::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(sjr, \"recover_rows\", _stub_recover_rows)"
 
 [[external]]
 module = "PIL"
@@ -2406,15 +2634,6 @@ nodes = [
   "tests/test_check_docs_content_memo_review.py::test_a_derivation_that_cannot_be_pickled_still_fails_loudly_and_publishes_nothing",
   "tests/test_check_docs_content_memo_review.py::test_a_value_equal_to_itself_but_not_to_its_round_trip_copy_is_refused_on_every_call",
   "tests/test_check_docs_content_memo_review.py::test_the_refusal_is_scoped_to_its_key_and_name_pair",
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_dry_run",
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_force_deletes",
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_force_required",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_datatree_groups",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_input_fingerprints",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_status_flags",
-  "tests/test_cleanup_orphans_on_run.py::test_run_aborts_when_orphans_and_flag_false",
-  "tests/test_cleanup_orphans_on_run.py::test_run_cleans_when_flag_true",
-  "tests/test_cleanup_orphans_on_run.py::test_run_dry_run_preserves_all_orphans",
   "tests/test_compile_lock.py::test_gate_runs_inside_the_lock",
   "tests/test_compile_lock.py::test_lock_timeout_names_the_lock_path",
   "tests/test_consolidate_zarr_metadata_migration_reviewer.py::test_a_format_2_store_without_its_zmetadata_ends_carrying_it",
@@ -2432,11 +2651,6 @@ nodes = [
   "tests/test_consolidate_zarr_metadata_migration_reviewer.py::test_the_walk_indexes_the_stores_readers_open_and_leaves_the_excluded_ones_alone[sims/e0/processed/TRITONSWMM_perf_summary.zarr-True]",
   "tests/test_consolidate_zarr_metadata_migration_reviewer.py::test_the_walk_indexes_the_stores_readers_open_and_leaves_the_excluded_ones_alone[sims/e0/processed/x.zarr.chapters/chapter_00000.zarr-False]",
   "tests/test_consolidated_metadata_check.py::test_the_analysis_level_check_requires_an_index_only_at_the_new_layout",
-  "tests/test_eda_cross_sim_identity.py::test_identity_group_partition_persisted",
-  "tests/test_eda_cross_sim_identity.py::test_sensitivity_master_across_family_characterizes",
-  "tests/test_eda_cross_sim_identity.py::test_sensitivity_master_identical_passes",
-  "tests/test_eda_cross_sim_identity.py::test_validate_analysis_graceful_absent",
-  "tests/test_eda_cross_sim_identity.py::test_verdict_surfaces_in_validate_analysis",
   "tests/test_family_parity_consolidation.py::test_migration_31_moves_the_swmm_only_and_triton_only_summary_groups_and_leaves_no_series_store",
   "tests/test_filelock_compat.py::test_resolve_creates_missing_parent",
   "tests/test_filelock_compat.py::test_resolve_falls_back_to_soft_when_flock_unsupported",
@@ -2446,7 +2660,6 @@ nodes = [
   "tests/test_initial_condition_stanza.py::test_v0038_states_only_the_settings_a_depth_raster_had",
   "tests/test_layout_35_adapter_list.py::test_a_generated_target_that_disagrees_is_refused_naming_both_files",
   "tests/test_layout_35_adapter_list.py::test_layout_34_with_only_the_coupled_switch_migrates_to_the_list",
-  "tests/test_log_concurrency.py::test_rollups_compute_on_read_and_are_not_persisted",
   "tests/test_outfall_tier_provisioning.py::test_a_chunk_context_call_does_not_provision_and_a_warm_context_call_does",
   "tests/test_outfall_tier_provisioning.py::test_the_warm_target_provisions_the_tier_at_the_pin_and_directory_the_outfall_tests_use",
   "tests/test_planning_cruft_code.py::test_run_accepts_no_events_argument",
@@ -2512,61 +2725,21 @@ nodes = [
   "tests/test_session_tree_build_lock.py::test_with_the_lock_exactly_one_worker_builds_and_the_rest_adopt",
   "tests/test_session_tree_build_lock.py::test_without_the_lock_more_than_one_worker_builds",
   "tests/test_synth_00_compile_models.py::test_provision_the_open_water_outfall_solver_tier",
-  "tests/test_synth_02_multisim.py::test_concurrently_process_scenario_timeseries",
-  "tests/test_synth_02_multisim.py::test_isolated_fixture_does_not_perturb_session_tree",
-  "tests/test_synth_07_reprocess.py::test_consolidate_to_datatree_rebuilds_when_log_incomplete",
-  "tests/test_synth_07_reprocess.py::test_dry_run_submit_workflow_leaves_no_orchestrator_sentinel",
-  "tests/test_synth_07_reprocess.py::test_reprocess_dry_run_no_destructive_mutation",
-  "tests/test_synth_07_reprocess.py::test_reprocess_never_calls_input_even_with_stale_lock",
-  "tests/test_synth_07_reprocess.py::test_reprocess_proceeds_with_submitted_workers_no_orchestrator",
-  "tests/test_synth_07_reprocess.py::test_reprocess_refusal_does_not_destroy_the_report",
-  "tests/test_synth_07_reprocess.py::test_reprocess_refuses_fast_with_live_orchestrator",
-  "tests/test_synth_07_reprocess.py::test_reprocess_render_only",
   "tests/test_synth_07_reprocess_migration.py::test_reprocess_idempotent_when_current",
   "tests/test_synth_07_reprocess_migration.py::test_reprocess_refuses_when_layout_outdated",
-  "tests/test_synth_07_validation_report.py::test_errors_and_warnings_renders_html_multi_sim_real",
-  "tests/test_synth_07_validation_report.py::test_errors_and_warnings_renders_html_sensitivity_real",
-  "tests/test_synth_07_validation_report.py::test_validation_report_multi_sim_failing_disk_mutations",
-  "tests/test_synth_07_validation_report.py::test_validation_report_sensitivity_failing_disk_mutations",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_failed_scoped_delete_raises_instead_of_consolidating_stale",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_dry_run_no_destructive_mutation",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_refuses_fast_with_live_orchestrator",
   "tests/test_synth_cache_path_budget.py::test_reaper_path_arm_drops_a_superseded_tier",
   "tests/test_synth_cache_path_budget.py::test_reaper_path_arm_keeps_a_tier_its_checkout_still_mints",
   "tests/test_synth_cache_path_budget.py::test_reaper_path_arm_keeps_a_tier_whose_origin_holds_no_toolkit",
-  "tests/test_synth_config_diff_verification.py::test_synth_master_compliant_equals_positional",
   "tests/test_synth_du_sentinel_integrity.py::test_all_du_sentinels_walk_errors_zero",
   "tests/test_synth_du_sentinel_integrity.py::test_delete_dry_run_no_fallback_walk_warning",
-  "tests/test_synth_eda_plotting.py::test_render_cross_sim_identity_emits_master_rooted_with_source",
-  "tests/test_synth_eda_plotting.py::test_unknown_eda_plot_kind_raises",
-  "tests/test_synth_eda_promotion.py::test_default_output_path_is_cwd_relative_not_analysis_dir",
-  "tests/test_synth_eda_promotion.py::test_emit_populates_only_neutral_fields",
-  "tests/test_synth_eda_promotion.py::test_static_config_roundtrips_with_eda_plot_id",
-  "tests/test_synth_flag_writes.py::test_override_force_rerun_clears_processing_log_outputs",
-  "tests/test_synth_flag_writes.py::test_override_force_rerun_does_not_clear_other_member_processing_log",
-  "tests/test_synth_flag_writes.py::test_override_force_rerun_event_iloc_invalidates_only_named_events",
-  "tests/test_synth_flag_writes.py::test_run_emits_flag_and_sidecar",
   "tests/test_synth_flood_velocity_from_raw.py::test_stored_flood_velocity_equals_discharge_over_depth_from_the_raw_rasters[triton]",
   "tests/test_synth_flood_velocity_from_raw.py::test_stored_flood_velocity_equals_discharge_over_depth_from_the_raw_rasters[tritonswmm]",
   "tests/test_synth_footprint_apply.py::test_a_triton_run_reads_the_adapter_owned_treated_dem",
-  "tests/test_synth_per_sim_model_arms.py::test_composite_page_renders_end_to_end",
   "tests/test_synth_prebuilt_model_entry.py::test_a_prebuilt_copy_of_a_prepared_runs_triton_inputs_reproduces_that_run",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_conduit_flow_figure",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_publication_figure",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_sensitivity_benchmarking_figure",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_system_overview_figure",
   "tests/test_synth_swmm_output_inventory.py::test_both_families_carry_the_binary_output_series_on_the_axis_of_depth",
   "tests/test_synth_swmm_output_inventory.py::test_the_coupled_inflow_series_come_from_the_binary_output_not_the_report",
   "tests/test_union_reds_review.py::test_the_warm_target_fails_and_does_not_pass_when_the_canonical_store_is_unavailable",
   "tests/test_union_reds_review.py::test_the_warm_target_skips_under_the_opt_out",
-  "tests/test_unread_settings_rulings.py::test_benchmarking_plotly_render_reads_the_aggregation_at_the_scaling_series",
-  "tests/test_unread_settings_rulings.py::test_benchmarking_static_render_reaches_the_label_and_both_encoding_reads",
-  "tests/test_unread_settings_rulings.py::test_conduit_render_reaches_its_label_and_quantile_reads",
-  "tests/test_unread_settings_rulings.py::test_depth_plotly_render_reaches_the_lower_clip",
-  "tests/test_unread_settings_rulings.py::test_depth_render_independent_policy_drops_both_cross_event_ranges",
-  "tests/test_unread_settings_rulings.py::test_depth_render_quantile_strategy_takes_the_quantile_across_events_when_shared",
-  "tests/test_unread_settings_rulings.py::test_depth_render_reaches_its_clip_label_and_shared_range_reads",
-  "tests/test_unread_settings_rulings.py::test_system_overview_render_reaches_its_label",
   "tests/test_v0029_remove_unread_settings.py::test_a_dry_run_writes_nothing",
   "tests/test_v0029_remove_unread_settings.py::test_a_second_run_changes_no_byte",
   "tests/test_v0029_remove_unread_settings.py::test_a_tree_without_the_keys_is_unchanged_byte_for_byte",
@@ -4296,22 +4469,9 @@ nodes = [
 
 [[unproven]]
 kind = "hole"
-key = "src/hhemt/eda/_plotting.py::render_eda_plots::value-call#1"
-reason = "no [[hole]] row"
-nodes = [
-  "tests/test_synth_eda_plotting.py::test_render_cross_sim_identity_emits_master_rooted_with_source",
-  "tests/test_synth_eda_plotting.py::test_unknown_eda_plot_kind_raises",
-]
-
-[[unproven]]
-kind = "hole"
 key = "src/hhemt/model_defects.py::resolve::value-call#1"
 reason = "no [[hole]] row"
 nodes = [
-  "tests/test_eda_cross_sim_identity.py::test_validate_analysis_graceful_absent",
-  "tests/test_eda_cross_sim_identity.py::test_verdict_surfaces_in_validate_analysis",
-  "tests/test_synth_07_validation_report.py::test_validation_report_multi_sim_failing_disk_mutations",
-  "tests/test_synth_07_validation_report.py::test_validation_report_sensitivity_failing_disk_mutations",
   "tests/test_synth_footprint_apply.py::test_a_triton_run_reads_the_adapter_owned_treated_dem",
   "tests/test_synth_prebuilt_model_entry.py::test_a_prebuilt_copy_of_a_prepared_runs_triton_inputs_reproduces_that_run",
 ]
@@ -4321,89 +4481,8 @@ kind = "hole"
 key = "src/hhemt/model_defects.py::resolve::value-call#2"
 reason = "no [[hole]] row"
 nodes = [
-  "tests/test_eda_cross_sim_identity.py::test_validate_analysis_graceful_absent",
-  "tests/test_eda_cross_sim_identity.py::test_verdict_surfaces_in_validate_analysis",
-  "tests/test_synth_07_validation_report.py::test_validation_report_multi_sim_failing_disk_mutations",
-  "tests/test_synth_07_validation_report.py::test_validation_report_sensitivity_failing_disk_mutations",
   "tests/test_synth_footprint_apply.py::test_a_triton_run_reads_the_adapter_owned_treated_dem",
   "tests/test_synth_prebuilt_model_entry.py::test_a_prebuilt_copy_of_a_prepared_runs_triton_inputs_reproduces_that_run",
-]
-
-[[unproven]]
-kind = "hole"
-key = "src/hhemt/report_renderers/per_sim_conduit_flow.py::_build_conduit_flow_figure::value-call#1"
-reason = "no [[hole]] row"
-nodes = [
-  "tests/test_synth_per_sim_model_arms.py::test_composite_page_renders_end_to_end",
-  "tests/test_unread_settings_rulings.py::test_conduit_render_reaches_its_label_and_quantile_reads",
-]
-
-[[unproven]]
-kind = "hole"
-key = "src/hhemt/report_renderers/per_sim_conduit_flow.py::_build_conduit_flow_figure::value-call#2"
-reason = "no [[hole]] row"
-nodes = [
-  "tests/test_synth_per_sim_model_arms.py::test_composite_page_renders_end_to_end",
-  "tests/test_unread_settings_rulings.py::test_conduit_render_reaches_its_label_and_quantile_reads",
-]
-
-[[unproven]]
-kind = "hole"
-key = "src/hhemt/report_renderers/per_sim_conduit_flow.py::_mpl_cmap_to_plotly_colorscale::value-call#1"
-reason = "no [[hole]] row"
-nodes = [
-  "tests/test_synth_per_sim_model_arms.py::test_composite_page_renders_end_to_end",
-  "tests/test_unread_settings_rulings.py::test_conduit_render_reaches_its_label_and_quantile_reads",
-]
-
-[[unproven]]
-kind = "hole"
-key = "src/hhemt/report_renderers/per_sim_conduit_flow.py::_mpl_cmap_to_plotly_colorscale::value-call#2"
-reason = "no [[hole]] row"
-nodes = [
-  "tests/test_synth_per_sim_model_arms.py::test_composite_page_renders_end_to_end",
-  "tests/test_unread_settings_rulings.py::test_conduit_render_reaches_its_label_and_quantile_reads",
-]
-
-[[unproven]]
-kind = "hole"
-key = "src/hhemt/report_renderers/per_sim_conduit_flow.py::_mpl_cmap_to_plotly_colorscale::value-call#3"
-reason = "no [[hole]] row"
-nodes = [
-  "tests/test_synth_per_sim_model_arms.py::test_composite_page_renders_end_to_end",
-  "tests/test_unread_settings_rulings.py::test_conduit_render_reaches_its_label_and_quantile_reads",
-]
-
-[[unproven]]
-kind = "hole"
-key = "src/hhemt/report_renderers/per_sim_conduit_flow.py::render::value-call#1"
-reason = "no [[hole]] row"
-nodes = [
-  "tests/test_unread_settings_rulings.py::test_conduit_render_reaches_its_label_and_quantile_reads",
-]
-
-[[unproven]]
-kind = "hole"
-key = "src/hhemt/report_renderers/per_sim_conduit_flow.py::render::value-call#2"
-reason = "no [[hole]] row"
-nodes = [
-  "tests/test_unread_settings_rulings.py::test_conduit_render_reaches_its_label_and_quantile_reads",
-]
-
-[[unproven]]
-kind = "hole"
-key = "src/hhemt/report_renderers/system_overview.py::_matplotlib_cmap_to_plotly_colorscale::value-call#1"
-reason = "no [[hole]] row"
-nodes = [
-  "tests/test_unread_settings_rulings.py::test_system_overview_render_reaches_its_label",
-]
-
-[[unproven]]
-kind = "hole"
-key = "src/hhemt/report_renderers/system_overview.py::_render_plotly_branch::value-call#1"
-reason = "no [[hole]] row"
-nodes = [
-  "tests/test_unread_settings_rulings.py::test_system_overview_render_reaches_its_label",
 ]
 
 [[unproven]]
@@ -4437,26 +4516,8 @@ key = "src/hhemt/scenario_records.py::all_members_for_reading_of::value-call#1"
 reason = "no [[hole]] row"
 nodes = [
   "tests/test_consolidated_metadata_check.py::test_the_analysis_level_check_requires_an_index_only_at_the_new_layout",
-  "tests/test_eda_cross_sim_identity.py::test_identity_group_partition_persisted",
-  "tests/test_eda_cross_sim_identity.py::test_sensitivity_master_across_family_characterizes",
-  "tests/test_eda_cross_sim_identity.py::test_sensitivity_master_identical_passes",
-  "tests/test_eda_cross_sim_identity.py::test_validate_analysis_graceful_absent",
-  "tests/test_eda_cross_sim_identity.py::test_verdict_surfaces_in_validate_analysis",
-  "tests/test_synth_02_multisim.py::test_concurrently_process_scenario_timeseries",
-  "tests/test_synth_07_validation_report.py::test_validation_report_multi_sim_failing_disk_mutations",
-  "tests/test_synth_07_validation_report.py::test_validation_report_sensitivity_failing_disk_mutations",
-  "tests/test_synth_eda_plotting.py::test_render_cross_sim_identity_emits_master_rooted_with_source",
   "tests/test_synth_footprint_apply.py::test_a_triton_run_reads_the_adapter_owned_treated_dem",
-  "tests/test_synth_per_sim_model_arms.py::test_composite_page_renders_end_to_end",
   "tests/test_synth_prebuilt_model_entry.py::test_a_prebuilt_copy_of_a_prepared_runs_triton_inputs_reproduces_that_run",
-  "tests/test_unread_settings_rulings.py::test_benchmarking_plotly_render_reads_the_aggregation_at_the_scaling_series",
-  "tests/test_unread_settings_rulings.py::test_benchmarking_static_render_reaches_the_label_and_both_encoding_reads",
-  "tests/test_unread_settings_rulings.py::test_conduit_render_reaches_its_label_and_quantile_reads",
-  "tests/test_unread_settings_rulings.py::test_depth_plotly_render_reaches_the_lower_clip",
-  "tests/test_unread_settings_rulings.py::test_depth_render_independent_policy_drops_both_cross_event_ranges",
-  "tests/test_unread_settings_rulings.py::test_depth_render_quantile_strategy_takes_the_quantile_across_events_when_shared",
-  "tests/test_unread_settings_rulings.py::test_depth_render_reaches_its_clip_label_and_shared_range_reads",
-  "tests/test_unread_settings_rulings.py::test_system_overview_render_reaches_its_label",
 ]
 
 [[unproven]]
@@ -4469,6 +4530,8 @@ nodes = [
   "tests/test_review_v0028_migration.py::test_every_per_scenario_store_of_the_golden_is_recovered_from_its_layout_26_back_port",
   "tests/test_review_v0028_migration.py::test_the_consolidated_tree_is_recovered_node_by_node_and_one_name_is_split_by_tier",
   "tests/test_review_v0028_migration.py::test_the_d16_d17_d18_names_and_attributes_after_migration",
+  "tests/test_synth_07_reprocess_migration.py::test_reprocess_idempotent_when_current",
+  "tests/test_synth_07_reprocess_migration.py::test_reprocess_refuses_when_layout_outdated",
 ]
 
 [[unproven]]
@@ -4490,10 +4553,6 @@ nodes = [
   "tests/test_consolidate_zarr_metadata_migration_reviewer.py::test_the_walk_indexes_the_stores_readers_open_and_leaves_the_excluded_ones_alone[sims/e0/out_triton/stray.zarr-False]",
   "tests/test_consolidate_zarr_metadata_migration_reviewer.py::test_the_walk_indexes_the_stores_readers_open_and_leaves_the_excluded_ones_alone[sims/e0/processed/TRITONSWMM_perf_summary.zarr-True]",
   "tests/test_consolidate_zarr_metadata_migration_reviewer.py::test_the_walk_indexes_the_stores_readers_open_and_leaves_the_excluded_ones_alone[sims/e0/processed/x.zarr.chapters/chapter_00000.zarr-False]",
-  "tests/test_eda_cross_sim_identity.py::test_identity_group_partition_persisted",
-  "tests/test_eda_cross_sim_identity.py::test_sensitivity_master_across_family_characterizes",
-  "tests/test_eda_cross_sim_identity.py::test_sensitivity_master_identical_passes",
-  "tests/test_eda_cross_sim_identity.py::test_verdict_surfaces_in_validate_analysis",
   "tests/test_family_parity_consolidation.py::test_migration_31_moves_the_swmm_only_and_triton_only_summary_groups_and_leaves_no_series_store",
   "tests/test_review_migration_followups.py::test_the_string_swap_leaves_an_indexed_store_whose_other_arrays_are_unchanged[indexed_before]",
   "tests/test_review_migration_followups.py::test_the_string_swap_leaves_an_indexed_store_whose_other_arrays_are_unchanged[unindexed_before]",
@@ -4502,7 +4561,8 @@ nodes = [
   "tests/test_review_v0028_migration.py::test_every_per_scenario_store_of_the_golden_is_recovered_from_its_layout_26_back_port",
   "tests/test_review_v0028_migration.py::test_the_consolidated_tree_is_recovered_node_by_node_and_one_name_is_split_by_tier",
   "tests/test_review_v0028_migration.py::test_the_d16_d17_d18_names_and_attributes_after_migration",
-  "tests/test_synth_eda_plotting.py::test_render_cross_sim_identity_emits_master_rooted_with_source",
+  "tests/test_synth_07_reprocess_migration.py::test_reprocess_idempotent_when_current",
+  "tests/test_synth_07_reprocess_migration.py::test_reprocess_refuses_when_layout_outdated",
   "tests/test_version_migration_v0028.py::test_every_store_the_migration_rewrites_ends_with_a_current_consolidated_metadata_index",
   "tests/test_version_migration_v0031.py::test_a_dry_run_changes_no_byte",
   "tests/test_version_migration_v0031.py::test_a_fold_made_to_fail_the_read_back_keeps_the_sensitivity_series_store",
@@ -4608,72 +4668,15 @@ kind = "hole"
 key = "tests/conftest.py::_adopt_or_build_session_tree::value-call#1"
 reason = "no [[hole]] row"
 nodes = [
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_dry_run",
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_force_deletes",
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_force_required",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_datatree_groups",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_input_fingerprints",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_status_flags",
-  "tests/test_cleanup_orphans_on_run.py::test_run_aborts_when_orphans_and_flag_false",
-  "tests/test_cleanup_orphans_on_run.py::test_run_cleans_when_flag_true",
-  "tests/test_cleanup_orphans_on_run.py::test_run_dry_run_preserves_all_orphans",
-  "tests/test_eda_cross_sim_identity.py::test_identity_group_partition_persisted",
-  "tests/test_eda_cross_sim_identity.py::test_sensitivity_master_across_family_characterizes",
-  "tests/test_eda_cross_sim_identity.py::test_sensitivity_master_identical_passes",
-  "tests/test_eda_cross_sim_identity.py::test_validate_analysis_graceful_absent",
-  "tests/test_eda_cross_sim_identity.py::test_verdict_surfaces_in_validate_analysis",
-  "tests/test_log_concurrency.py::test_rollups_compute_on_read_and_are_not_persisted",
   "tests/test_session_tree_build_lock.py::test_the_snakemake_state_is_removed_only_while_the_lock_is_held",
   "tests/test_session_tree_build_lock.py::test_with_the_lock_exactly_one_worker_builds_and_the_rest_adopt",
   "tests/test_session_tree_build_lock.py::test_without_the_lock_more_than_one_worker_builds",
-  "tests/test_synth_02_multisim.py::test_concurrently_process_scenario_timeseries",
-  "tests/test_synth_02_multisim.py::test_isolated_fixture_does_not_perturb_session_tree",
-  "tests/test_synth_07_reprocess.py::test_consolidate_to_datatree_rebuilds_when_log_incomplete",
-  "tests/test_synth_07_reprocess.py::test_dry_run_submit_workflow_leaves_no_orchestrator_sentinel",
-  "tests/test_synth_07_reprocess.py::test_reprocess_dry_run_no_destructive_mutation",
-  "tests/test_synth_07_reprocess.py::test_reprocess_never_calls_input_even_with_stale_lock",
-  "tests/test_synth_07_reprocess.py::test_reprocess_proceeds_with_submitted_workers_no_orchestrator",
-  "tests/test_synth_07_reprocess.py::test_reprocess_refusal_does_not_destroy_the_report",
-  "tests/test_synth_07_reprocess.py::test_reprocess_refuses_fast_with_live_orchestrator",
-  "tests/test_synth_07_reprocess.py::test_reprocess_render_only",
-  "tests/test_synth_07_reprocess_migration.py::test_reprocess_idempotent_when_current",
-  "tests/test_synth_07_reprocess_migration.py::test_reprocess_refuses_when_layout_outdated",
-  "tests/test_synth_07_validation_report.py::test_errors_and_warnings_renders_html_multi_sim_real",
-  "tests/test_synth_07_validation_report.py::test_errors_and_warnings_renders_html_sensitivity_real",
-  "tests/test_synth_07_validation_report.py::test_validation_report_multi_sim_failing_disk_mutations",
-  "tests/test_synth_07_validation_report.py::test_validation_report_sensitivity_failing_disk_mutations",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_failed_scoped_delete_raises_instead_of_consolidating_stale",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_dry_run_no_destructive_mutation",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_refuses_fast_with_live_orchestrator",
-  "tests/test_synth_config_diff_verification.py::test_synth_master_compliant_equals_positional",
   "tests/test_synth_du_sentinel_integrity.py::test_all_du_sentinels_walk_errors_zero",
   "tests/test_synth_du_sentinel_integrity.py::test_delete_dry_run_no_fallback_walk_warning",
-  "tests/test_synth_eda_plotting.py::test_render_cross_sim_identity_emits_master_rooted_with_source",
-  "tests/test_synth_eda_plotting.py::test_unknown_eda_plot_kind_raises",
-  "tests/test_synth_eda_promotion.py::test_default_output_path_is_cwd_relative_not_analysis_dir",
-  "tests/test_synth_eda_promotion.py::test_emit_populates_only_neutral_fields",
-  "tests/test_synth_eda_promotion.py::test_static_config_roundtrips_with_eda_plot_id",
-  "tests/test_synth_flag_writes.py::test_override_force_rerun_clears_processing_log_outputs",
-  "tests/test_synth_flag_writes.py::test_override_force_rerun_does_not_clear_other_member_processing_log",
-  "tests/test_synth_flag_writes.py::test_override_force_rerun_event_iloc_invalidates_only_named_events",
-  "tests/test_synth_flag_writes.py::test_run_emits_flag_and_sidecar",
   "tests/test_synth_flood_velocity_from_raw.py::test_stored_flood_velocity_equals_discharge_over_depth_from_the_raw_rasters[triton]",
   "tests/test_synth_flood_velocity_from_raw.py::test_stored_flood_velocity_equals_discharge_over_depth_from_the_raw_rasters[tritonswmm]",
-  "tests/test_synth_per_sim_model_arms.py::test_composite_page_renders_end_to_end",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_conduit_flow_figure",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_publication_figure",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_sensitivity_benchmarking_figure",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_system_overview_figure",
   "tests/test_synth_swmm_output_inventory.py::test_both_families_carry_the_binary_output_series_on_the_axis_of_depth",
   "tests/test_synth_swmm_output_inventory.py::test_the_coupled_inflow_series_come_from_the_binary_output_not_the_report",
-  "tests/test_unread_settings_rulings.py::test_benchmarking_plotly_render_reads_the_aggregation_at_the_scaling_series",
-  "tests/test_unread_settings_rulings.py::test_benchmarking_static_render_reaches_the_label_and_both_encoding_reads",
-  "tests/test_unread_settings_rulings.py::test_conduit_render_reaches_its_label_and_quantile_reads",
-  "tests/test_unread_settings_rulings.py::test_depth_plotly_render_reaches_the_lower_clip",
-  "tests/test_unread_settings_rulings.py::test_depth_render_independent_policy_drops_both_cross_event_ranges",
-  "tests/test_unread_settings_rulings.py::test_depth_render_quantile_strategy_takes_the_quantile_across_events_when_shared",
-  "tests/test_unread_settings_rulings.py::test_depth_render_reaches_its_clip_label_and_shared_range_reads",
-  "tests/test_unread_settings_rulings.py::test_system_overview_render_reaches_its_label",
 ]
 
 [[unproven]]
@@ -4681,72 +4684,15 @@ kind = "hole"
 key = "tests/conftest.py::_adopt_or_build_session_tree::value-call#2"
 reason = "no [[hole]] row"
 nodes = [
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_dry_run",
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_force_deletes",
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_force_required",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_datatree_groups",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_input_fingerprints",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_status_flags",
-  "tests/test_cleanup_orphans_on_run.py::test_run_aborts_when_orphans_and_flag_false",
-  "tests/test_cleanup_orphans_on_run.py::test_run_cleans_when_flag_true",
-  "tests/test_cleanup_orphans_on_run.py::test_run_dry_run_preserves_all_orphans",
-  "tests/test_eda_cross_sim_identity.py::test_identity_group_partition_persisted",
-  "tests/test_eda_cross_sim_identity.py::test_sensitivity_master_across_family_characterizes",
-  "tests/test_eda_cross_sim_identity.py::test_sensitivity_master_identical_passes",
-  "tests/test_eda_cross_sim_identity.py::test_validate_analysis_graceful_absent",
-  "tests/test_eda_cross_sim_identity.py::test_verdict_surfaces_in_validate_analysis",
-  "tests/test_log_concurrency.py::test_rollups_compute_on_read_and_are_not_persisted",
   "tests/test_session_tree_build_lock.py::test_the_snakemake_state_is_removed_only_while_the_lock_is_held",
   "tests/test_session_tree_build_lock.py::test_with_the_lock_exactly_one_worker_builds_and_the_rest_adopt",
   "tests/test_session_tree_build_lock.py::test_without_the_lock_more_than_one_worker_builds",
-  "tests/test_synth_02_multisim.py::test_concurrently_process_scenario_timeseries",
-  "tests/test_synth_02_multisim.py::test_isolated_fixture_does_not_perturb_session_tree",
-  "tests/test_synth_07_reprocess.py::test_consolidate_to_datatree_rebuilds_when_log_incomplete",
-  "tests/test_synth_07_reprocess.py::test_dry_run_submit_workflow_leaves_no_orchestrator_sentinel",
-  "tests/test_synth_07_reprocess.py::test_reprocess_dry_run_no_destructive_mutation",
-  "tests/test_synth_07_reprocess.py::test_reprocess_never_calls_input_even_with_stale_lock",
-  "tests/test_synth_07_reprocess.py::test_reprocess_proceeds_with_submitted_workers_no_orchestrator",
-  "tests/test_synth_07_reprocess.py::test_reprocess_refusal_does_not_destroy_the_report",
-  "tests/test_synth_07_reprocess.py::test_reprocess_refuses_fast_with_live_orchestrator",
-  "tests/test_synth_07_reprocess.py::test_reprocess_render_only",
-  "tests/test_synth_07_reprocess_migration.py::test_reprocess_idempotent_when_current",
-  "tests/test_synth_07_reprocess_migration.py::test_reprocess_refuses_when_layout_outdated",
-  "tests/test_synth_07_validation_report.py::test_errors_and_warnings_renders_html_multi_sim_real",
-  "tests/test_synth_07_validation_report.py::test_errors_and_warnings_renders_html_sensitivity_real",
-  "tests/test_synth_07_validation_report.py::test_validation_report_multi_sim_failing_disk_mutations",
-  "tests/test_synth_07_validation_report.py::test_validation_report_sensitivity_failing_disk_mutations",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_failed_scoped_delete_raises_instead_of_consolidating_stale",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_dry_run_no_destructive_mutation",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_refuses_fast_with_live_orchestrator",
-  "tests/test_synth_config_diff_verification.py::test_synth_master_compliant_equals_positional",
   "tests/test_synth_du_sentinel_integrity.py::test_all_du_sentinels_walk_errors_zero",
   "tests/test_synth_du_sentinel_integrity.py::test_delete_dry_run_no_fallback_walk_warning",
-  "tests/test_synth_eda_plotting.py::test_render_cross_sim_identity_emits_master_rooted_with_source",
-  "tests/test_synth_eda_plotting.py::test_unknown_eda_plot_kind_raises",
-  "tests/test_synth_eda_promotion.py::test_default_output_path_is_cwd_relative_not_analysis_dir",
-  "tests/test_synth_eda_promotion.py::test_emit_populates_only_neutral_fields",
-  "tests/test_synth_eda_promotion.py::test_static_config_roundtrips_with_eda_plot_id",
-  "tests/test_synth_flag_writes.py::test_override_force_rerun_clears_processing_log_outputs",
-  "tests/test_synth_flag_writes.py::test_override_force_rerun_does_not_clear_other_member_processing_log",
-  "tests/test_synth_flag_writes.py::test_override_force_rerun_event_iloc_invalidates_only_named_events",
-  "tests/test_synth_flag_writes.py::test_run_emits_flag_and_sidecar",
   "tests/test_synth_flood_velocity_from_raw.py::test_stored_flood_velocity_equals_discharge_over_depth_from_the_raw_rasters[triton]",
   "tests/test_synth_flood_velocity_from_raw.py::test_stored_flood_velocity_equals_discharge_over_depth_from_the_raw_rasters[tritonswmm]",
-  "tests/test_synth_per_sim_model_arms.py::test_composite_page_renders_end_to_end",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_conduit_flow_figure",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_publication_figure",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_sensitivity_benchmarking_figure",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_system_overview_figure",
   "tests/test_synth_swmm_output_inventory.py::test_both_families_carry_the_binary_output_series_on_the_axis_of_depth",
   "tests/test_synth_swmm_output_inventory.py::test_the_coupled_inflow_series_come_from_the_binary_output_not_the_report",
-  "tests/test_unread_settings_rulings.py::test_benchmarking_plotly_render_reads_the_aggregation_at_the_scaling_series",
-  "tests/test_unread_settings_rulings.py::test_benchmarking_static_render_reaches_the_label_and_both_encoding_reads",
-  "tests/test_unread_settings_rulings.py::test_conduit_render_reaches_its_label_and_quantile_reads",
-  "tests/test_unread_settings_rulings.py::test_depth_plotly_render_reaches_the_lower_clip",
-  "tests/test_unread_settings_rulings.py::test_depth_render_independent_policy_drops_both_cross_event_ranges",
-  "tests/test_unread_settings_rulings.py::test_depth_render_quantile_strategy_takes_the_quantile_across_events_when_shared",
-  "tests/test_unread_settings_rulings.py::test_depth_render_reaches_its_clip_label_and_shared_range_reads",
-  "tests/test_unread_settings_rulings.py::test_system_overview_render_reaches_its_label",
 ]
 
 [[unproven]]
@@ -4754,72 +4700,15 @@ kind = "hole"
 key = "tests/conftest.py::_adopt_or_build_session_tree::value-call#3"
 reason = "no [[hole]] row"
 nodes = [
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_dry_run",
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_force_deletes",
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_force_required",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_datatree_groups",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_input_fingerprints",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_status_flags",
-  "tests/test_cleanup_orphans_on_run.py::test_run_aborts_when_orphans_and_flag_false",
-  "tests/test_cleanup_orphans_on_run.py::test_run_cleans_when_flag_true",
-  "tests/test_cleanup_orphans_on_run.py::test_run_dry_run_preserves_all_orphans",
-  "tests/test_eda_cross_sim_identity.py::test_identity_group_partition_persisted",
-  "tests/test_eda_cross_sim_identity.py::test_sensitivity_master_across_family_characterizes",
-  "tests/test_eda_cross_sim_identity.py::test_sensitivity_master_identical_passes",
-  "tests/test_eda_cross_sim_identity.py::test_validate_analysis_graceful_absent",
-  "tests/test_eda_cross_sim_identity.py::test_verdict_surfaces_in_validate_analysis",
-  "tests/test_log_concurrency.py::test_rollups_compute_on_read_and_are_not_persisted",
   "tests/test_session_tree_build_lock.py::test_the_snakemake_state_is_removed_only_while_the_lock_is_held",
   "tests/test_session_tree_build_lock.py::test_with_the_lock_exactly_one_worker_builds_and_the_rest_adopt",
   "tests/test_session_tree_build_lock.py::test_without_the_lock_more_than_one_worker_builds",
-  "tests/test_synth_02_multisim.py::test_concurrently_process_scenario_timeseries",
-  "tests/test_synth_02_multisim.py::test_isolated_fixture_does_not_perturb_session_tree",
-  "tests/test_synth_07_reprocess.py::test_consolidate_to_datatree_rebuilds_when_log_incomplete",
-  "tests/test_synth_07_reprocess.py::test_dry_run_submit_workflow_leaves_no_orchestrator_sentinel",
-  "tests/test_synth_07_reprocess.py::test_reprocess_dry_run_no_destructive_mutation",
-  "tests/test_synth_07_reprocess.py::test_reprocess_never_calls_input_even_with_stale_lock",
-  "tests/test_synth_07_reprocess.py::test_reprocess_proceeds_with_submitted_workers_no_orchestrator",
-  "tests/test_synth_07_reprocess.py::test_reprocess_refusal_does_not_destroy_the_report",
-  "tests/test_synth_07_reprocess.py::test_reprocess_refuses_fast_with_live_orchestrator",
-  "tests/test_synth_07_reprocess.py::test_reprocess_render_only",
-  "tests/test_synth_07_reprocess_migration.py::test_reprocess_idempotent_when_current",
-  "tests/test_synth_07_reprocess_migration.py::test_reprocess_refuses_when_layout_outdated",
-  "tests/test_synth_07_validation_report.py::test_errors_and_warnings_renders_html_multi_sim_real",
-  "tests/test_synth_07_validation_report.py::test_errors_and_warnings_renders_html_sensitivity_real",
-  "tests/test_synth_07_validation_report.py::test_validation_report_multi_sim_failing_disk_mutations",
-  "tests/test_synth_07_validation_report.py::test_validation_report_sensitivity_failing_disk_mutations",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_failed_scoped_delete_raises_instead_of_consolidating_stale",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_dry_run_no_destructive_mutation",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_refuses_fast_with_live_orchestrator",
-  "tests/test_synth_config_diff_verification.py::test_synth_master_compliant_equals_positional",
   "tests/test_synth_du_sentinel_integrity.py::test_all_du_sentinels_walk_errors_zero",
   "tests/test_synth_du_sentinel_integrity.py::test_delete_dry_run_no_fallback_walk_warning",
-  "tests/test_synth_eda_plotting.py::test_render_cross_sim_identity_emits_master_rooted_with_source",
-  "tests/test_synth_eda_plotting.py::test_unknown_eda_plot_kind_raises",
-  "tests/test_synth_eda_promotion.py::test_default_output_path_is_cwd_relative_not_analysis_dir",
-  "tests/test_synth_eda_promotion.py::test_emit_populates_only_neutral_fields",
-  "tests/test_synth_eda_promotion.py::test_static_config_roundtrips_with_eda_plot_id",
-  "tests/test_synth_flag_writes.py::test_override_force_rerun_clears_processing_log_outputs",
-  "tests/test_synth_flag_writes.py::test_override_force_rerun_does_not_clear_other_member_processing_log",
-  "tests/test_synth_flag_writes.py::test_override_force_rerun_event_iloc_invalidates_only_named_events",
-  "tests/test_synth_flag_writes.py::test_run_emits_flag_and_sidecar",
   "tests/test_synth_flood_velocity_from_raw.py::test_stored_flood_velocity_equals_discharge_over_depth_from_the_raw_rasters[triton]",
   "tests/test_synth_flood_velocity_from_raw.py::test_stored_flood_velocity_equals_discharge_over_depth_from_the_raw_rasters[tritonswmm]",
-  "tests/test_synth_per_sim_model_arms.py::test_composite_page_renders_end_to_end",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_conduit_flow_figure",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_publication_figure",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_sensitivity_benchmarking_figure",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_system_overview_figure",
   "tests/test_synth_swmm_output_inventory.py::test_both_families_carry_the_binary_output_series_on_the_axis_of_depth",
   "tests/test_synth_swmm_output_inventory.py::test_the_coupled_inflow_series_come_from_the_binary_output_not_the_report",
-  "tests/test_unread_settings_rulings.py::test_benchmarking_plotly_render_reads_the_aggregation_at_the_scaling_series",
-  "tests/test_unread_settings_rulings.py::test_benchmarking_static_render_reaches_the_label_and_both_encoding_reads",
-  "tests/test_unread_settings_rulings.py::test_conduit_render_reaches_its_label_and_quantile_reads",
-  "tests/test_unread_settings_rulings.py::test_depth_plotly_render_reaches_the_lower_clip",
-  "tests/test_unread_settings_rulings.py::test_depth_render_independent_policy_drops_both_cross_event_ranges",
-  "tests/test_unread_settings_rulings.py::test_depth_render_quantile_strategy_takes_the_quantile_across_events_when_shared",
-  "tests/test_unread_settings_rulings.py::test_depth_render_reaches_its_clip_label_and_shared_range_reads",
-  "tests/test_unread_settings_rulings.py::test_system_overview_render_reaches_its_label",
 ]
 
 [[unproven]]
@@ -4907,15 +4796,6 @@ nodes = [
   "tests/test_check_docs_content_memo_review.py::test_a_value_equal_to_itself_but_not_to_its_round_trip_copy_is_refused_on_every_call",
   "tests/test_check_docs_content_memo_review.py::test_the_refusal_is_scoped_to_its_key_and_name_pair",
   "tests/test_citation_gate.py::test_the_seeding_path_is_callable_with_the_signature_the_gate_declares",
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_dry_run",
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_force_deletes",
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_force_required",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_datatree_groups",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_input_fingerprints",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_status_flags",
-  "tests/test_cleanup_orphans_on_run.py::test_run_aborts_when_orphans_and_flag_false",
-  "tests/test_cleanup_orphans_on_run.py::test_run_cleans_when_flag_true",
-  "tests/test_cleanup_orphans_on_run.py::test_run_dry_run_preserves_all_orphans",
   "tests/test_compile_lock.py::test_gate_runs_inside_the_lock",
   "tests/test_compile_lock.py::test_lock_timeout_names_the_lock_path",
   "tests/test_config_analysis_report_field.py::test_analysis_config_rejects_missing_report",
@@ -5028,11 +4908,6 @@ nodes = [
   "tests/test_credential_preflight.py::test_the_warning_window_is_a_calendar_day_count_with_a_sharp_edge",
   "tests/test_debug_flag_keep_previous_snapshots.py::test_debug_is_a_parameter_at_every_layer_the_flag_crosses",
   "tests/test_dem_rim_validation_review.py::test_the_new_field_is_a_defaulted_bool_and_the_resolution_stays_a_closed_optional_literal",
-  "tests/test_eda_cross_sim_identity.py::test_identity_group_partition_persisted",
-  "tests/test_eda_cross_sim_identity.py::test_sensitivity_master_across_family_characterizes",
-  "tests/test_eda_cross_sim_identity.py::test_sensitivity_master_identical_passes",
-  "tests/test_eda_cross_sim_identity.py::test_validate_analysis_graceful_absent",
-  "tests/test_eda_cross_sim_identity.py::test_verdict_surfaces_in_validate_analysis",
   "tests/test_experiment_definition_schema.py::test_literal_operator_local_path_is_rejected",
   "tests/test_experiment_definition_schema.py::test_undepositable_input_is_rejected",
   "tests/test_experiment_definition_schema.py::test_unknown_key_is_rejected",
@@ -5126,7 +5001,6 @@ nodes = [
   "tests/test_load_mode.py::test_absent_context_still_raises",
   "tests/test_load_mode.py::test_direct_constructor_cannot_opt_out",
   "tests/test_load_mode.py::test_explicit_runnable_intent_raises",
-  "tests/test_log_concurrency.py::test_rollups_compute_on_read_and_are_not_persisted",
   "tests/test_open_boundaries_by_adapter.py::test_a_variable_mesh_carries_its_files_each_with_a_cell_size",
   "tests/test_open_boundaries_by_adapter.py::test_an_entry_other_than_zero_or_one_is_refused_at_load",
   "tests/test_open_boundaries_by_adapter.py::test_the_mesh_stanza_refuses_inputs_its_mode_does_not_take[kwargs0-nominal_cell_size_m is required]",
@@ -5349,47 +5223,19 @@ nodes = [
   "tests/test_swmm_runnable_prepare_review.py::test_the_single_swmm_model_must_declare_cms_by_the_last_flow_units_line[[OPTIONS]\\nFLOW_UNITS MLD\\n-True]",
   "tests/test_swmm_runnable_prepare_review.py::test_the_single_swmm_model_must_declare_cms_by_the_last_flow_units_line[[OPTIONS]\\nINFILTRATION HORTON\\n-True]",
   "tests/test_synth_00_compile_models.py::test_provision_the_open_water_outfall_solver_tier",
-  "tests/test_synth_02_multisim.py::test_concurrently_process_scenario_timeseries",
-  "tests/test_synth_02_multisim.py::test_isolated_fixture_does_not_perturb_session_tree",
   "tests/test_synth_06_submission_guard.py::TestWaitRuleInLoopLiveness::test_workflow_reexports_resolve",
-  "tests/test_synth_07_reprocess.py::test_consolidate_to_datatree_rebuilds_when_log_incomplete",
-  "tests/test_synth_07_reprocess.py::test_dry_run_submit_workflow_leaves_no_orchestrator_sentinel",
-  "tests/test_synth_07_reprocess.py::test_reprocess_dry_run_no_destructive_mutation",
-  "tests/test_synth_07_reprocess.py::test_reprocess_never_calls_input_even_with_stale_lock",
-  "tests/test_synth_07_reprocess.py::test_reprocess_proceeds_with_submitted_workers_no_orchestrator",
-  "tests/test_synth_07_reprocess.py::test_reprocess_refusal_does_not_destroy_the_report",
-  "tests/test_synth_07_reprocess.py::test_reprocess_refuses_fast_with_live_orchestrator",
-  "tests/test_synth_07_reprocess.py::test_reprocess_render_only",
   "tests/test_synth_07_reprocess_migration.py::test_reprocess_idempotent_when_current",
   "tests/test_synth_07_reprocess_migration.py::test_reprocess_refuses_when_layout_outdated",
-  "tests/test_synth_07_validation_report.py::test_errors_and_warnings_renders_html_multi_sim_real",
-  "tests/test_synth_07_validation_report.py::test_errors_and_warnings_renders_html_sensitivity_real",
-  "tests/test_synth_07_validation_report.py::test_validation_report_multi_sim_failing_disk_mutations",
-  "tests/test_synth_07_validation_report.py::test_validation_report_sensitivity_failing_disk_mutations",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_failed_scoped_delete_raises_instead_of_consolidating_stale",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_dry_run_no_destructive_mutation",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_refuses_fast_with_live_orchestrator",
   "tests/test_synth_cache_path_budget.py::test_reaper_path_arm_drops_a_superseded_tier",
   "tests/test_synth_cache_path_budget.py::test_reaper_path_arm_keeps_a_tier_its_checkout_still_mints",
   "tests/test_synth_cache_path_budget.py::test_reaper_path_arm_keeps_a_tier_whose_origin_holds_no_toolkit",
   "tests/test_synth_cleanP_mint_and_stamp_check.py::test_default_variant_is_byte_identical_to_the_historical_name",
   "tests/test_synth_cleanP_mint_and_stamp_check.py::test_the_declared_population_is_a_required_keyword_argument",
-  "tests/test_synth_config_diff_verification.py::test_synth_master_compliant_equals_positional",
   "tests/test_synth_du_sentinel_integrity.py::test_all_du_sentinels_walk_errors_zero",
   "tests/test_synth_du_sentinel_integrity.py::test_delete_dry_run_no_fallback_walk_warning",
-  "tests/test_synth_eda_plotting.py::test_render_cross_sim_identity_emits_master_rooted_with_source",
-  "tests/test_synth_eda_plotting.py::test_unknown_eda_plot_kind_raises",
-  "tests/test_synth_eda_promotion.py::test_default_output_path_is_cwd_relative_not_analysis_dir",
-  "tests/test_synth_eda_promotion.py::test_emit_populates_only_neutral_fields",
-  "tests/test_synth_eda_promotion.py::test_static_config_roundtrips_with_eda_plot_id",
-  "tests/test_synth_flag_writes.py::test_override_force_rerun_clears_processing_log_outputs",
-  "tests/test_synth_flag_writes.py::test_override_force_rerun_does_not_clear_other_member_processing_log",
-  "tests/test_synth_flag_writes.py::test_override_force_rerun_event_iloc_invalidates_only_named_events",
-  "tests/test_synth_flag_writes.py::test_run_emits_flag_and_sidecar",
   "tests/test_synth_flood_velocity_from_raw.py::test_stored_flood_velocity_equals_discharge_over_depth_from_the_raw_rasters[triton]",
   "tests/test_synth_flood_velocity_from_raw.py::test_stored_flood_velocity_equals_discharge_over_depth_from_the_raw_rasters[tritonswmm]",
   "tests/test_synth_footprint_apply.py::test_a_triton_run_reads_the_adapter_owned_treated_dem",
-  "tests/test_synth_per_sim_model_arms.py::test_composite_page_renders_end_to_end",
   "tests/test_synth_prebuilt_model_entry.py::test_a_prebuilt_copy_of_a_prepared_runs_triton_inputs_reproduces_that_run",
   "tests/test_synth_remove_after_processing.py::test_reclaim_policy_validator_rejects[bad0]",
   "tests/test_synth_remove_after_processing.py::test_reclaim_policy_validator_rejects[bad1]",
@@ -5402,10 +5248,6 @@ nodes = [
   "tests/test_synth_resume_schedule.py::test_field_validator_rejects_invalid_schedule[bad_schedule3]",
   "tests/test_synth_resume_schedule.py::test_field_validator_rejects_invalid_schedule[bad_schedule4]",
   "tests/test_synth_resume_schedule.py::test_field_validator_rejects_invalid_schedule[bad_schedule5]",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_conduit_flow_figure",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_publication_figure",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_sensitivity_benchmarking_figure",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_system_overview_figure",
   "tests/test_synth_swmm_output_inventory.py::test_both_families_carry_the_binary_output_series_on_the_axis_of_depth",
   "tests/test_synth_swmm_output_inventory.py::test_the_coupled_inflow_series_come_from_the_binary_output_not_the_report",
   "tests/test_timeseries_keys_have_no_default.py::test_a_config_that_omits_either_key_is_refused_naming_the_field[timeseries_keep_triton_gridded]",
@@ -5445,14 +5287,6 @@ nodes = [
   "tests/test_triton_launch_env_wiring.py::test_pmix_mca_gds_in_the_extra_environment_is_refused_with_a_message_naming_the_key_and_the_fix",
   "tests/test_union_reds_review.py::test_the_warm_target_fails_and_does_not_pass_when_the_canonical_store_is_unavailable",
   "tests/test_union_reds_review.py::test_the_warm_target_skips_under_the_opt_out",
-  "tests/test_unread_settings_rulings.py::test_benchmarking_plotly_render_reads_the_aggregation_at_the_scaling_series",
-  "tests/test_unread_settings_rulings.py::test_benchmarking_static_render_reaches_the_label_and_both_encoding_reads",
-  "tests/test_unread_settings_rulings.py::test_conduit_render_reaches_its_label_and_quantile_reads",
-  "tests/test_unread_settings_rulings.py::test_depth_plotly_render_reaches_the_lower_clip",
-  "tests/test_unread_settings_rulings.py::test_depth_render_independent_policy_drops_both_cross_event_ranges",
-  "tests/test_unread_settings_rulings.py::test_depth_render_quantile_strategy_takes_the_quantile_across_events_when_shared",
-  "tests/test_unread_settings_rulings.py::test_depth_render_reaches_its_clip_label_and_shared_range_reads",
-  "tests/test_unread_settings_rulings.py::test_system_overview_render_reaches_its_label",
   "tests/test_v0029_remove_unread_settings.py::test_a_dry_run_writes_nothing",
   "tests/test_v0029_remove_unread_settings.py::test_a_second_run_changes_no_byte",
   "tests/test_v0029_remove_unread_settings.py::test_a_tree_without_the_keys_is_unchanged_byte_for_byte",
@@ -7095,37 +6929,8 @@ kind = "hole"
 key = "tests/conftest.py::synthetic_sensitivity_completed::unresolved-call::submit_workflow#1"
 reason = "no [[hole]] row"
 nodes = [
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_dry_run",
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_force_deletes",
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_force_required",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_datatree_groups",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_input_fingerprints",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_status_flags",
-  "tests/test_cleanup_orphans_on_run.py::test_run_aborts_when_orphans_and_flag_false",
-  "tests/test_cleanup_orphans_on_run.py::test_run_cleans_when_flag_true",
-  "tests/test_cleanup_orphans_on_run.py::test_run_dry_run_preserves_all_orphans",
-  "tests/test_eda_cross_sim_identity.py::test_identity_group_partition_persisted",
-  "tests/test_eda_cross_sim_identity.py::test_sensitivity_master_across_family_characterizes",
-  "tests/test_eda_cross_sim_identity.py::test_sensitivity_master_identical_passes",
-  "tests/test_eda_cross_sim_identity.py::test_verdict_surfaces_in_validate_analysis",
-  "tests/test_synth_07_validation_report.py::test_errors_and_warnings_renders_html_sensitivity_real",
-  "tests/test_synth_07_validation_report.py::test_validation_report_sensitivity_failing_disk_mutations",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_failed_scoped_delete_raises_instead_of_consolidating_stale",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_dry_run_no_destructive_mutation",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_refuses_fast_with_live_orchestrator",
-  "tests/test_synth_config_diff_verification.py::test_synth_master_compliant_equals_positional",
   "tests/test_synth_du_sentinel_integrity.py::test_all_du_sentinels_walk_errors_zero",
   "tests/test_synth_du_sentinel_integrity.py::test_delete_dry_run_no_fallback_walk_warning",
-  "tests/test_synth_eda_plotting.py::test_render_cross_sim_identity_emits_master_rooted_with_source",
-  "tests/test_synth_eda_plotting.py::test_unknown_eda_plot_kind_raises",
-  "tests/test_synth_eda_promotion.py::test_default_output_path_is_cwd_relative_not_analysis_dir",
-  "tests/test_synth_eda_promotion.py::test_emit_populates_only_neutral_fields",
-  "tests/test_synth_eda_promotion.py::test_static_config_roundtrips_with_eda_plot_id",
-  "tests/test_synth_flag_writes.py::test_override_force_rerun_clears_processing_log_outputs",
-  "tests/test_synth_flag_writes.py::test_override_force_rerun_does_not_clear_other_member_processing_log",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_sensitivity_benchmarking_figure",
-  "tests/test_unread_settings_rulings.py::test_benchmarking_plotly_render_reads_the_aggregation_at_the_scaling_series",
-  "tests/test_unread_settings_rulings.py::test_benchmarking_static_render_reaches_the_label_and_both_encoding_reads",
 ]
 
 [[unproven]]
@@ -7133,71 +6938,14 @@ kind = "hole"
 key = "tests/conftest.py::tritonswmm_cpu_compiled::value-call#1"
 reason = "no [[hole]] row"
 nodes = [
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_dry_run",
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_force_deletes",
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_force_required",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_datatree_groups",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_input_fingerprints",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_status_flags",
-  "tests/test_cleanup_orphans_on_run.py::test_run_aborts_when_orphans_and_flag_false",
-  "tests/test_cleanup_orphans_on_run.py::test_run_cleans_when_flag_true",
-  "tests/test_cleanup_orphans_on_run.py::test_run_dry_run_preserves_all_orphans",
-  "tests/test_eda_cross_sim_identity.py::test_identity_group_partition_persisted",
-  "tests/test_eda_cross_sim_identity.py::test_sensitivity_master_across_family_characterizes",
-  "tests/test_eda_cross_sim_identity.py::test_sensitivity_master_identical_passes",
-  "tests/test_eda_cross_sim_identity.py::test_validate_analysis_graceful_absent",
-  "tests/test_eda_cross_sim_identity.py::test_verdict_surfaces_in_validate_analysis",
-  "tests/test_log_concurrency.py::test_rollups_compute_on_read_and_are_not_persisted",
-  "tests/test_synth_02_multisim.py::test_concurrently_process_scenario_timeseries",
-  "tests/test_synth_02_multisim.py::test_isolated_fixture_does_not_perturb_session_tree",
-  "tests/test_synth_07_reprocess.py::test_consolidate_to_datatree_rebuilds_when_log_incomplete",
-  "tests/test_synth_07_reprocess.py::test_dry_run_submit_workflow_leaves_no_orchestrator_sentinel",
-  "tests/test_synth_07_reprocess.py::test_reprocess_dry_run_no_destructive_mutation",
-  "tests/test_synth_07_reprocess.py::test_reprocess_never_calls_input_even_with_stale_lock",
-  "tests/test_synth_07_reprocess.py::test_reprocess_proceeds_with_submitted_workers_no_orchestrator",
-  "tests/test_synth_07_reprocess.py::test_reprocess_refusal_does_not_destroy_the_report",
-  "tests/test_synth_07_reprocess.py::test_reprocess_refuses_fast_with_live_orchestrator",
-  "tests/test_synth_07_reprocess.py::test_reprocess_render_only",
-  "tests/test_synth_07_reprocess_migration.py::test_reprocess_idempotent_when_current",
-  "tests/test_synth_07_reprocess_migration.py::test_reprocess_refuses_when_layout_outdated",
-  "tests/test_synth_07_validation_report.py::test_errors_and_warnings_renders_html_multi_sim_real",
-  "tests/test_synth_07_validation_report.py::test_errors_and_warnings_renders_html_sensitivity_real",
-  "tests/test_synth_07_validation_report.py::test_validation_report_multi_sim_failing_disk_mutations",
-  "tests/test_synth_07_validation_report.py::test_validation_report_sensitivity_failing_disk_mutations",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_failed_scoped_delete_raises_instead_of_consolidating_stale",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_dry_run_no_destructive_mutation",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_refuses_fast_with_live_orchestrator",
-  "tests/test_synth_config_diff_verification.py::test_synth_master_compliant_equals_positional",
   "tests/test_synth_du_sentinel_integrity.py::test_all_du_sentinels_walk_errors_zero",
   "tests/test_synth_du_sentinel_integrity.py::test_delete_dry_run_no_fallback_walk_warning",
-  "tests/test_synth_eda_plotting.py::test_render_cross_sim_identity_emits_master_rooted_with_source",
-  "tests/test_synth_eda_plotting.py::test_unknown_eda_plot_kind_raises",
-  "tests/test_synth_eda_promotion.py::test_default_output_path_is_cwd_relative_not_analysis_dir",
-  "tests/test_synth_eda_promotion.py::test_emit_populates_only_neutral_fields",
-  "tests/test_synth_eda_promotion.py::test_static_config_roundtrips_with_eda_plot_id",
-  "tests/test_synth_flag_writes.py::test_override_force_rerun_clears_processing_log_outputs",
-  "tests/test_synth_flag_writes.py::test_override_force_rerun_does_not_clear_other_member_processing_log",
-  "tests/test_synth_flag_writes.py::test_override_force_rerun_event_iloc_invalidates_only_named_events",
-  "tests/test_synth_flag_writes.py::test_run_emits_flag_and_sidecar",
   "tests/test_synth_flood_velocity_from_raw.py::test_stored_flood_velocity_equals_discharge_over_depth_from_the_raw_rasters[triton]",
   "tests/test_synth_flood_velocity_from_raw.py::test_stored_flood_velocity_equals_discharge_over_depth_from_the_raw_rasters[tritonswmm]",
   "tests/test_synth_footprint_apply.py::test_a_triton_run_reads_the_adapter_owned_treated_dem",
-  "tests/test_synth_per_sim_model_arms.py::test_composite_page_renders_end_to_end",
   "tests/test_synth_prebuilt_model_entry.py::test_a_prebuilt_copy_of_a_prepared_runs_triton_inputs_reproduces_that_run",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_conduit_flow_figure",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_publication_figure",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_sensitivity_benchmarking_figure",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_system_overview_figure",
   "tests/test_synth_swmm_output_inventory.py::test_both_families_carry_the_binary_output_series_on_the_axis_of_depth",
   "tests/test_synth_swmm_output_inventory.py::test_the_coupled_inflow_series_come_from_the_binary_output_not_the_report",
-  "tests/test_unread_settings_rulings.py::test_benchmarking_plotly_render_reads_the_aggregation_at_the_scaling_series",
-  "tests/test_unread_settings_rulings.py::test_benchmarking_static_render_reaches_the_label_and_both_encoding_reads",
-  "tests/test_unread_settings_rulings.py::test_conduit_render_reaches_its_label_and_quantile_reads",
-  "tests/test_unread_settings_rulings.py::test_depth_plotly_render_reaches_the_lower_clip",
-  "tests/test_unread_settings_rulings.py::test_depth_render_independent_policy_drops_both_cross_event_ranges",
-  "tests/test_unread_settings_rulings.py::test_depth_render_quantile_strategy_takes_the_quantile_across_events_when_shared",
-  "tests/test_unread_settings_rulings.py::test_depth_render_reaches_its_clip_label_and_shared_range_reads",
-  "tests/test_unread_settings_rulings.py::test_system_overview_render_reaches_its_label",
 ]
 
 [[unproven]]
@@ -7214,6 +6962,15 @@ key = "tests/docs/test_retrofit_interactive_pass.py::test_trim_script_writes_a_s
 reason = "no [[hole]] row"
 nodes = [
   "tests/docs/test_retrofit_interactive_pass.py::test_trim_script_writes_a_store_that_passes_the_same_checks",
+]
+
+[[unproven]]
+kind = "hole"
+key = "tests/fixtures/golden_trees.py::golden_multisim_analysis::value-call#1"
+reason = "no [[hole]] row"
+nodes = [
+  "tests/test_synth_07_reprocess_migration.py::test_reprocess_idempotent_when_current",
+  "tests/test_synth_07_reprocess_migration.py::test_reprocess_refuses_when_layout_outdated",
 ]
 
 [[unproven]]
@@ -8717,21 +8474,6 @@ nodes = [
 
 [[unproven]]
 kind = "hole"
-key = "tests/test_unread_settings_rulings.py::_spy::value-call#1"
-reason = "no [[hole]] row"
-nodes = [
-  "tests/test_unread_settings_rulings.py::test_benchmarking_plotly_render_reads_the_aggregation_at_the_scaling_series",
-  "tests/test_unread_settings_rulings.py::test_benchmarking_static_render_reaches_the_label_and_both_encoding_reads",
-  "tests/test_unread_settings_rulings.py::test_conduit_render_reaches_its_label_and_quantile_reads",
-  "tests/test_unread_settings_rulings.py::test_depth_plotly_render_reaches_the_lower_clip",
-  "tests/test_unread_settings_rulings.py::test_depth_render_independent_policy_drops_both_cross_event_ranges",
-  "tests/test_unread_settings_rulings.py::test_depth_render_quantile_strategy_takes_the_quantile_across_events_when_shared",
-  "tests/test_unread_settings_rulings.py::test_depth_render_reaches_its_clip_label_and_shared_range_reads",
-  "tests/test_unread_settings_rulings.py::test_system_overview_render_reaches_its_label",
-]
-
-[[unproven]]
-kind = "hole"
 key = "tests/test_version_migration_state.py::test_submit_workflow_stamps_version_file::unresolved-call::submit_workflow#1"
 reason = "no [[hole]] row"
 nodes = [
@@ -9533,37 +9275,6 @@ nodes = [
   "tests/test_report_config_run_entry.py::test_two_different_run_entry_configs_write_two_files_and_two_snakefiles",
   "tests/test_report_config_run_entry.py::test_two_writers_of_one_content_named_file_leave_one_file_and_no_temporary",
   "tests/test_review_1e10_removed_scenario_status.py::test_the_kept_geometry_of_a_removed_event_is_the_conduit_bearing_file_the_live_scenario_holds",
-  "tests/test_snakemake_launch_env_guard.py::test_both_login_node_scripts_carry_the_guard_and_the_compute_node_script_does_not",
-  "tests/test_snakemake_launch_env_guard.py::test_detector_names_the_cause_and_the_fix_for_both_failure_forms_and_stays_silent_otherwise",
-  "tests/test_snakemake_launch_env_guard.py::test_every_python_snakemake_launch_is_built_from_the_guarded_base_command",
-  "tests/test_snakemake_launch_env_guard.py::test_finalize_raises_the_pmix_error_only_for_a_failed_solver_whose_log_carries_the_text",
-  "tests/test_snakemake_launch_env_guard.py::test_guard_words_cover_only_the_variables_the_user_has_not_set",
-  "tests/test_snakemake_launch_env_guard.py::test_pmix_error_is_a_simulation_error_with_the_simulation_exit_code",
-  "tests/test_snakemake_launch_env_guard.py::test_the_base_command_guards_the_child_and_never_touches_this_process",
-  "tests/test_snakemake_launch_env_guard.py::test_the_shell_guard_defaults_unset_variables_and_keeps_exported_ones",
-  "tests/test_synth_07_reprocess.py::test_consolidate_to_datatree_rebuilds_when_log_incomplete",
-  "tests/test_synth_07_reprocess.py::test_dry_run_submit_workflow_leaves_no_orchestrator_sentinel",
-  "tests/test_synth_07_reprocess.py::test_reprocess_consolidate_default_preserves_zarr",
-  "tests/test_synth_07_reprocess.py::test_reprocess_consolidate_regenerate_existing_rebuilds_zarr",
-  "tests/test_synth_07_reprocess.py::test_reprocess_dry_run_no_destructive_mutation",
-  "tests/test_synth_07_reprocess.py::test_reprocess_never_calls_input_even_with_stale_lock",
-  "tests/test_synth_07_reprocess.py::test_reprocess_proceeds_with_submitted_workers_no_orchestrator",
-  "tests/test_synth_07_reprocess.py::test_reprocess_refusal_does_not_destroy_the_report",
-  "tests/test_synth_07_reprocess.py::test_reprocess_refuses_fast_with_live_orchestrator",
-  "tests/test_synth_07_reprocess.py::test_reprocess_render_only",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_a_changed_tree_has_a_different_signature",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_explicit_local_execution_mode_is_not_overridden_by_run_method",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_failed_scoped_delete_raises_instead_of_consolidating_stale",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_reprocess_conditional_emit_over_partial_state",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_reprocess_rebuild_rewrites_summary",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_consolidate_default_preserves_zarr",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_consolidate_regenerate_existing_rebuilds_zarr",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_consolidate_subset_member_ids",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_dry_run_no_destructive_mutation",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_never_calls_input_even_with_stale_lock",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_proceeds_with_submitted_workers_no_orchestrator",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_refuses_fast_with_live_orchestrator",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_unlink_dprocess_flags_for_regenerate_clears_only_matching_flags",
   "tests/test_synth_sensitivity_csv_row_rerun.py::test_dry_run_orphan_cleanup_does_not_mutate",
   "tests/test_synth_sensitivity_csv_row_rerun.py::test_empty_independent_vars_degenerate_case",
   "tests/test_synth_sensitivity_csv_row_rerun.py::test_fingerprint_files_written_on_first_invocation",
@@ -9607,26 +9318,11 @@ key = "tests/conftest.py::tritonswmm_cpu_compiled::pytest.skip#1"
 reason = "pytest.skip(msg, allow_module_level=False)"
 nodes = [
   "tests/test_bundle.py::test_reprex_bundle_carries_runnable_set",
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_dry_run",
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_force_deletes",
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_force_required",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_datatree_groups",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_input_fingerprints",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_status_flags",
-  "tests/test_cleanup_orphans_on_run.py::test_run_aborts_when_orphans_and_flag_false",
-  "tests/test_cleanup_orphans_on_run.py::test_run_cleans_when_flag_true",
-  "tests/test_cleanup_orphans_on_run.py::test_run_dry_run_preserves_all_orphans",
   "tests/test_doi_roundtrip_e2e.py::test_leg1_self_contained_roundtrip_runs",
   "tests/test_doi_roundtrip_e2e.py::test_leg2_exclude_config_roundtrip_fetches_by_reference",
-  "tests/test_eda_cross_sim_identity.py::test_identity_group_partition_persisted",
-  "tests/test_eda_cross_sim_identity.py::test_sensitivity_master_across_family_characterizes",
-  "tests/test_eda_cross_sim_identity.py::test_sensitivity_master_identical_passes",
-  "tests/test_eda_cross_sim_identity.py::test_validate_analysis_graceful_absent",
-  "tests/test_eda_cross_sim_identity.py::test_verdict_surfaces_in_validate_analysis",
   "tests/test_experiments_from_doi.py::test_from_doi_happy_path_is_runnable_and_self_contained",
   "tests/test_experiments_from_doi.py::test_from_doi_missing_input_fails_closed",
   "tests/test_experiments_from_doi.py::test_from_doi_no_main_entity_fails_closed",
-  "tests/test_log_concurrency.py::test_rollups_compute_on_read_and_are_not_persisted",
   "tests/test_model_selection_end_to_end_rivanna.py::test_model_selection_procedure_end_to_end",
   "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_cfg_output_folders",
   "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_logs_directory",
@@ -9653,8 +9349,6 @@ nodes = [
   "tests/test_synth_01_singlesim.py::test_process_sim",
   "tests/test_synth_01_singlesim.py::test_run_sim",
   "tests/test_synth_01_singlesim.py::test_swmm_cross_model_consistency",
-  "tests/test_synth_02_multisim.py::test_concurrently_process_scenario_timeseries",
-  "tests/test_synth_02_multisim.py::test_isolated_fixture_does_not_perturb_session_tree",
   "tests/test_synth_02_multisim.py::test_run_multisim_concurrently",
   "tests/test_synth_04_multisim_with_snakemake.py::test_cleanup_stale_metadata_auto_applies_after_rule_rename",
   "tests/test_synth_04_multisim_with_snakemake.py::test_cleanup_stale_metadata_disabled_skips_invocation",
@@ -9683,34 +9377,16 @@ nodes = [
   "tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_snakemake_sensitivity_workflow_execution",
   "tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_synth_render_report_interactive_zip",
   "tests/test_synth_06_sensitivity_analysis_triton_and_swmm_only.py::test_sensitivity_analysis_swmm_only_execution",
-  "tests/test_synth_07_reprocess.py::test_consolidate_to_datatree_rebuilds_when_log_incomplete",
-  "tests/test_synth_07_reprocess.py::test_dry_run_submit_workflow_leaves_no_orchestrator_sentinel",
-  "tests/test_synth_07_reprocess.py::test_reprocess_dry_run_no_destructive_mutation",
-  "tests/test_synth_07_reprocess.py::test_reprocess_never_calls_input_even_with_stale_lock",
-  "tests/test_synth_07_reprocess.py::test_reprocess_proceeds_with_submitted_workers_no_orchestrator",
-  "tests/test_synth_07_reprocess.py::test_reprocess_refusal_does_not_destroy_the_report",
-  "tests/test_synth_07_reprocess.py::test_reprocess_refuses_fast_with_live_orchestrator",
-  "tests/test_synth_07_reprocess.py::test_reprocess_render_only",
-  "tests/test_synth_07_reprocess_migration.py::test_reprocess_idempotent_when_current",
-  "tests/test_synth_07_reprocess_migration.py::test_reprocess_refuses_when_layout_outdated",
-  "tests/test_synth_07_validation_report.py::test_errors_and_warnings_renders_html_multi_sim_real",
-  "tests/test_synth_07_validation_report.py::test_errors_and_warnings_renders_html_sensitivity_real",
-  "tests/test_synth_07_validation_report.py::test_validation_report_multi_sim_failing_disk_mutations",
-  "tests/test_synth_07_validation_report.py::test_validation_report_sensitivity_failing_disk_mutations",
   "tests/test_synth_08_bundle_round_trip.py::test_bundle_baseline_wrapper_section_matches[rendered_synth_multi_sim]",
   "tests/test_synth_08_bundle_round_trip.py::test_bundle_baseline_wrapper_section_matches[rendered_synth_sensitivity]",
   "tests/test_synth_08_bundle_round_trip.py::test_bundle_round_trip[rendered_synth_multi_sim]",
   "tests/test_synth_08_bundle_round_trip.py::test_bundle_round_trip[rendered_synth_sensitivity]",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_failed_scoped_delete_raises_instead_of_consolidating_stale",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_dry_run_no_destructive_mutation",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_refuses_fast_with_live_orchestrator",
   "tests/test_synth_09_from_doi_run_proof.py::test_from_doi_reconstituted_bundle_runs_locally",
   "tests/test_synth_09_reprex_roundtrip.py::test_analysis_reprex_bundle_degenerate_dispatch",
   "tests/test_synth_09_reprex_roundtrip.py::test_reprex_roundtrip_carries_and_resolves_every_sweep_sheet_path_cell",
   "tests/test_synth_09_reprex_roundtrip.py::test_reprex_roundtrip_native_problem_pairs_and_amendments",
   "tests/test_synth_09_reprex_roundtrip.py::test_reprex_sif_digest_match_and_mismatch",
   "tests/test_synth_analysis_test_end_to_end.py::test_synth_analysis_test_sensitivity",
-  "tests/test_synth_config_diff_verification.py::test_synth_master_compliant_equals_positional",
   "tests/test_synth_coupling_diagnostics.py::test_a_different_swmm_report_step_leaves_the_rasters_and_the_side_file_byte_identical",
   "tests/test_synth_coupling_diagnostics.py::test_diag_is_nonzero_with_a_capture_on_zero_with_none_and_the_swmm_timers_nest",
   "tests/test_synth_coupling_diagnostics.py::test_every_requested_capture_is_written_ingested_and_non_empty",
@@ -9734,21 +9410,8 @@ nodes = [
   "tests/test_synth_coupling_flux.py::test_with_consolidation_off_the_hydrology_capture_is_kept_and_no_hydrology_group_is_written",
   "tests/test_synth_du_sentinel_integrity.py::test_all_du_sentinels_walk_errors_zero",
   "tests/test_synth_du_sentinel_integrity.py::test_delete_dry_run_no_fallback_walk_warning",
-  "tests/test_synth_eda_plotting.py::test_render_cross_sim_identity_emits_master_rooted_with_source",
-  "tests/test_synth_eda_plotting.py::test_unknown_eda_plot_kind_raises",
-  "tests/test_synth_eda_promotion.py::test_default_output_path_is_cwd_relative_not_analysis_dir",
-  "tests/test_synth_eda_promotion.py::test_emit_populates_only_neutral_fields",
-  "tests/test_synth_eda_promotion.py::test_static_config_roundtrips_with_eda_plot_id",
-  "tests/test_synth_flag_writes.py::test_override_force_rerun_clears_processing_log_outputs",
-  "tests/test_synth_flag_writes.py::test_override_force_rerun_does_not_clear_other_member_processing_log",
-  "tests/test_synth_flag_writes.py::test_override_force_rerun_event_iloc_invalidates_only_named_events",
-  "tests/test_synth_flag_writes.py::test_run_emits_flag_and_sidecar",
   "tests/test_synth_flood_velocity_from_raw.py::test_stored_flood_velocity_equals_discharge_over_depth_from_the_raw_rasters[triton]",
   "tests/test_synth_flood_velocity_from_raw.py::test_stored_flood_velocity_equals_discharge_over_depth_from_the_raw_rasters[tritonswmm]",
-  "tests/test_synth_folded_inputs_review.py::test_the_docs_page_names_only_identifiers_the_merged_code_defines",
-  "tests/test_synth_folded_inputs_review.py::test_the_folded_points_sit_on_interior_floodplain_cells_of_the_synthetic_dem",
-  "tests/test_synth_folded_inputs_review.py::test_the_overlay_reaches_one_fixture_and_two_consumer_files",
-  "tests/test_synth_folded_inputs_review.py::test_the_overlay_writes_only_triton_input_fields",
   "tests/test_synth_folded_inputs_review.py::test_the_run_stage_assertion_holds_when_the_file_is_entered_again_on_the_cached_tree",
   "tests/test_synth_footprint_apply.py::test_a_triton_run_reads_the_adapter_owned_treated_dem",
   "tests/test_synth_fungibility_same_named_figures.py::test_same_named_figures_are_fungible",
@@ -9770,28 +9433,15 @@ nodes = [
   "tests/test_synth_open_water_outfall_review.py::test_crown_rim_under_the_dem_rim_route_exempts_the_listed_node_only",
   "tests/test_synth_open_water_outfall_review.py::test_the_node_store_series_integrate_to_the_capture_they_were_read_from",
   "tests/test_synth_open_water_outfall_review.py::test_with_no_list_the_work_branch_solver_writes_what_the_pinned_solver_wrote",
-  "tests/test_synth_per_sim_model_arms.py::test_composite_page_renders_end_to_end",
   "tests/test_synth_prebuilt_model_entry.py::test_a_prebuilt_copy_of_a_prepared_runs_triton_inputs_reproduces_that_run",
   "tests/test_synth_prepare_hydrology_disabled.py::test_prepare_scenario_with_hydrology_disabled_does_not_raise",
   "tests/test_synth_reclaim_capture_and_arms.py::test_per_node_capture_is_bit_identical_to_the_written_hydrograph",
   "tests/test_synth_sensitivity_csv_row_rerun.py::test_orphan_cleanup_deletes_only_the_orphan",
   "tests/test_synth_sensitivity_csv_row_rerun.py::test_row_removal_preserves_surviving_fingerprints",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_conduit_flow_figure",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_publication_figure",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_sensitivity_benchmarking_figure",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_system_overview_figure",
   "tests/test_synth_swmm_output_inventory.py::test_both_families_carry_the_binary_output_series_on_the_axis_of_depth",
   "tests/test_synth_swmm_output_inventory.py::test_the_coupled_inflow_series_come_from_the_binary_output_not_the_report",
   "tests/test_triton_rain_on_grid_rivanna.py::test_solver_reads_the_zone_map_completes_with_non_zero_depth[triton]",
   "tests/test_triton_rain_on_grid_rivanna.py::test_solver_reads_the_zone_map_completes_with_non_zero_depth[tritonswmm]",
-  "tests/test_unread_settings_rulings.py::test_benchmarking_plotly_render_reads_the_aggregation_at_the_scaling_series",
-  "tests/test_unread_settings_rulings.py::test_benchmarking_static_render_reaches_the_label_and_both_encoding_reads",
-  "tests/test_unread_settings_rulings.py::test_conduit_render_reaches_its_label_and_quantile_reads",
-  "tests/test_unread_settings_rulings.py::test_depth_plotly_render_reaches_the_lower_clip",
-  "tests/test_unread_settings_rulings.py::test_depth_render_independent_policy_drops_both_cross_event_ranges",
-  "tests/test_unread_settings_rulings.py::test_depth_render_quantile_strategy_takes_the_quantile_across_events_when_shared",
-  "tests/test_unread_settings_rulings.py::test_depth_render_reaches_its_clip_label_and_shared_range_reads",
-  "tests/test_unread_settings_rulings.py::test_system_overview_render_reaches_its_label",
   "tests/test_workflow_rerun_triggers_empirical.py::test_rerun_triggers_multi_sim_add_remove",
 ]
 
@@ -9801,26 +9451,11 @@ key = "tests/conftest.py::tritonswmm_cpu_compiled::pytest.skip#2"
 reason = "pytest.skip(swmm_mismatch, allow_module_level=False)"
 nodes = [
   "tests/test_bundle.py::test_reprex_bundle_carries_runnable_set",
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_dry_run",
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_force_deletes",
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_force_required",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_datatree_groups",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_input_fingerprints",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_status_flags",
-  "tests/test_cleanup_orphans_on_run.py::test_run_aborts_when_orphans_and_flag_false",
-  "tests/test_cleanup_orphans_on_run.py::test_run_cleans_when_flag_true",
-  "tests/test_cleanup_orphans_on_run.py::test_run_dry_run_preserves_all_orphans",
   "tests/test_doi_roundtrip_e2e.py::test_leg1_self_contained_roundtrip_runs",
   "tests/test_doi_roundtrip_e2e.py::test_leg2_exclude_config_roundtrip_fetches_by_reference",
-  "tests/test_eda_cross_sim_identity.py::test_identity_group_partition_persisted",
-  "tests/test_eda_cross_sim_identity.py::test_sensitivity_master_across_family_characterizes",
-  "tests/test_eda_cross_sim_identity.py::test_sensitivity_master_identical_passes",
-  "tests/test_eda_cross_sim_identity.py::test_validate_analysis_graceful_absent",
-  "tests/test_eda_cross_sim_identity.py::test_verdict_surfaces_in_validate_analysis",
   "tests/test_experiments_from_doi.py::test_from_doi_happy_path_is_runnable_and_self_contained",
   "tests/test_experiments_from_doi.py::test_from_doi_missing_input_fails_closed",
   "tests/test_experiments_from_doi.py::test_from_doi_no_main_entity_fails_closed",
-  "tests/test_log_concurrency.py::test_rollups_compute_on_read_and_are_not_persisted",
   "tests/test_model_selection_end_to_end_rivanna.py::test_model_selection_procedure_end_to_end",
   "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_cfg_output_folders",
   "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_logs_directory",
@@ -9847,8 +9482,6 @@ nodes = [
   "tests/test_synth_01_singlesim.py::test_process_sim",
   "tests/test_synth_01_singlesim.py::test_run_sim",
   "tests/test_synth_01_singlesim.py::test_swmm_cross_model_consistency",
-  "tests/test_synth_02_multisim.py::test_concurrently_process_scenario_timeseries",
-  "tests/test_synth_02_multisim.py::test_isolated_fixture_does_not_perturb_session_tree",
   "tests/test_synth_02_multisim.py::test_run_multisim_concurrently",
   "tests/test_synth_04_multisim_with_snakemake.py::test_cleanup_stale_metadata_auto_applies_after_rule_rename",
   "tests/test_synth_04_multisim_with_snakemake.py::test_cleanup_stale_metadata_disabled_skips_invocation",
@@ -9877,34 +9510,16 @@ nodes = [
   "tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_snakemake_sensitivity_workflow_execution",
   "tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_synth_render_report_interactive_zip",
   "tests/test_synth_06_sensitivity_analysis_triton_and_swmm_only.py::test_sensitivity_analysis_swmm_only_execution",
-  "tests/test_synth_07_reprocess.py::test_consolidate_to_datatree_rebuilds_when_log_incomplete",
-  "tests/test_synth_07_reprocess.py::test_dry_run_submit_workflow_leaves_no_orchestrator_sentinel",
-  "tests/test_synth_07_reprocess.py::test_reprocess_dry_run_no_destructive_mutation",
-  "tests/test_synth_07_reprocess.py::test_reprocess_never_calls_input_even_with_stale_lock",
-  "tests/test_synth_07_reprocess.py::test_reprocess_proceeds_with_submitted_workers_no_orchestrator",
-  "tests/test_synth_07_reprocess.py::test_reprocess_refusal_does_not_destroy_the_report",
-  "tests/test_synth_07_reprocess.py::test_reprocess_refuses_fast_with_live_orchestrator",
-  "tests/test_synth_07_reprocess.py::test_reprocess_render_only",
-  "tests/test_synth_07_reprocess_migration.py::test_reprocess_idempotent_when_current",
-  "tests/test_synth_07_reprocess_migration.py::test_reprocess_refuses_when_layout_outdated",
-  "tests/test_synth_07_validation_report.py::test_errors_and_warnings_renders_html_multi_sim_real",
-  "tests/test_synth_07_validation_report.py::test_errors_and_warnings_renders_html_sensitivity_real",
-  "tests/test_synth_07_validation_report.py::test_validation_report_multi_sim_failing_disk_mutations",
-  "tests/test_synth_07_validation_report.py::test_validation_report_sensitivity_failing_disk_mutations",
   "tests/test_synth_08_bundle_round_trip.py::test_bundle_baseline_wrapper_section_matches[rendered_synth_multi_sim]",
   "tests/test_synth_08_bundle_round_trip.py::test_bundle_baseline_wrapper_section_matches[rendered_synth_sensitivity]",
   "tests/test_synth_08_bundle_round_trip.py::test_bundle_round_trip[rendered_synth_multi_sim]",
   "tests/test_synth_08_bundle_round_trip.py::test_bundle_round_trip[rendered_synth_sensitivity]",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_failed_scoped_delete_raises_instead_of_consolidating_stale",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_dry_run_no_destructive_mutation",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_refuses_fast_with_live_orchestrator",
   "tests/test_synth_09_from_doi_run_proof.py::test_from_doi_reconstituted_bundle_runs_locally",
   "tests/test_synth_09_reprex_roundtrip.py::test_analysis_reprex_bundle_degenerate_dispatch",
   "tests/test_synth_09_reprex_roundtrip.py::test_reprex_roundtrip_carries_and_resolves_every_sweep_sheet_path_cell",
   "tests/test_synth_09_reprex_roundtrip.py::test_reprex_roundtrip_native_problem_pairs_and_amendments",
   "tests/test_synth_09_reprex_roundtrip.py::test_reprex_sif_digest_match_and_mismatch",
   "tests/test_synth_analysis_test_end_to_end.py::test_synth_analysis_test_sensitivity",
-  "tests/test_synth_config_diff_verification.py::test_synth_master_compliant_equals_positional",
   "tests/test_synth_coupling_diagnostics.py::test_a_different_swmm_report_step_leaves_the_rasters_and_the_side_file_byte_identical",
   "tests/test_synth_coupling_diagnostics.py::test_diag_is_nonzero_with_a_capture_on_zero_with_none_and_the_swmm_timers_nest",
   "tests/test_synth_coupling_diagnostics.py::test_every_requested_capture_is_written_ingested_and_non_empty",
@@ -9928,21 +9543,8 @@ nodes = [
   "tests/test_synth_coupling_flux.py::test_with_consolidation_off_the_hydrology_capture_is_kept_and_no_hydrology_group_is_written",
   "tests/test_synth_du_sentinel_integrity.py::test_all_du_sentinels_walk_errors_zero",
   "tests/test_synth_du_sentinel_integrity.py::test_delete_dry_run_no_fallback_walk_warning",
-  "tests/test_synth_eda_plotting.py::test_render_cross_sim_identity_emits_master_rooted_with_source",
-  "tests/test_synth_eda_plotting.py::test_unknown_eda_plot_kind_raises",
-  "tests/test_synth_eda_promotion.py::test_default_output_path_is_cwd_relative_not_analysis_dir",
-  "tests/test_synth_eda_promotion.py::test_emit_populates_only_neutral_fields",
-  "tests/test_synth_eda_promotion.py::test_static_config_roundtrips_with_eda_plot_id",
-  "tests/test_synth_flag_writes.py::test_override_force_rerun_clears_processing_log_outputs",
-  "tests/test_synth_flag_writes.py::test_override_force_rerun_does_not_clear_other_member_processing_log",
-  "tests/test_synth_flag_writes.py::test_override_force_rerun_event_iloc_invalidates_only_named_events",
-  "tests/test_synth_flag_writes.py::test_run_emits_flag_and_sidecar",
   "tests/test_synth_flood_velocity_from_raw.py::test_stored_flood_velocity_equals_discharge_over_depth_from_the_raw_rasters[triton]",
   "tests/test_synth_flood_velocity_from_raw.py::test_stored_flood_velocity_equals_discharge_over_depth_from_the_raw_rasters[tritonswmm]",
-  "tests/test_synth_folded_inputs_review.py::test_the_docs_page_names_only_identifiers_the_merged_code_defines",
-  "tests/test_synth_folded_inputs_review.py::test_the_folded_points_sit_on_interior_floodplain_cells_of_the_synthetic_dem",
-  "tests/test_synth_folded_inputs_review.py::test_the_overlay_reaches_one_fixture_and_two_consumer_files",
-  "tests/test_synth_folded_inputs_review.py::test_the_overlay_writes_only_triton_input_fields",
   "tests/test_synth_folded_inputs_review.py::test_the_run_stage_assertion_holds_when_the_file_is_entered_again_on_the_cached_tree",
   "tests/test_synth_footprint_apply.py::test_a_triton_run_reads_the_adapter_owned_treated_dem",
   "tests/test_synth_fungibility_same_named_figures.py::test_same_named_figures_are_fungible",
@@ -9964,28 +9566,15 @@ nodes = [
   "tests/test_synth_open_water_outfall_review.py::test_crown_rim_under_the_dem_rim_route_exempts_the_listed_node_only",
   "tests/test_synth_open_water_outfall_review.py::test_the_node_store_series_integrate_to_the_capture_they_were_read_from",
   "tests/test_synth_open_water_outfall_review.py::test_with_no_list_the_work_branch_solver_writes_what_the_pinned_solver_wrote",
-  "tests/test_synth_per_sim_model_arms.py::test_composite_page_renders_end_to_end",
   "tests/test_synth_prebuilt_model_entry.py::test_a_prebuilt_copy_of_a_prepared_runs_triton_inputs_reproduces_that_run",
   "tests/test_synth_prepare_hydrology_disabled.py::test_prepare_scenario_with_hydrology_disabled_does_not_raise",
   "tests/test_synth_reclaim_capture_and_arms.py::test_per_node_capture_is_bit_identical_to_the_written_hydrograph",
   "tests/test_synth_sensitivity_csv_row_rerun.py::test_orphan_cleanup_deletes_only_the_orphan",
   "tests/test_synth_sensitivity_csv_row_rerun.py::test_row_removal_preserves_surviving_fingerprints",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_conduit_flow_figure",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_publication_figure",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_sensitivity_benchmarking_figure",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_system_overview_figure",
   "tests/test_synth_swmm_output_inventory.py::test_both_families_carry_the_binary_output_series_on_the_axis_of_depth",
   "tests/test_synth_swmm_output_inventory.py::test_the_coupled_inflow_series_come_from_the_binary_output_not_the_report",
   "tests/test_triton_rain_on_grid_rivanna.py::test_solver_reads_the_zone_map_completes_with_non_zero_depth[triton]",
   "tests/test_triton_rain_on_grid_rivanna.py::test_solver_reads_the_zone_map_completes_with_non_zero_depth[tritonswmm]",
-  "tests/test_unread_settings_rulings.py::test_benchmarking_plotly_render_reads_the_aggregation_at_the_scaling_series",
-  "tests/test_unread_settings_rulings.py::test_benchmarking_static_render_reaches_the_label_and_both_encoding_reads",
-  "tests/test_unread_settings_rulings.py::test_conduit_render_reaches_its_label_and_quantile_reads",
-  "tests/test_unread_settings_rulings.py::test_depth_plotly_render_reaches_the_lower_clip",
-  "tests/test_unread_settings_rulings.py::test_depth_render_independent_policy_drops_both_cross_event_ranges",
-  "tests/test_unread_settings_rulings.py::test_depth_render_quantile_strategy_takes_the_quantile_across_events_when_shared",
-  "tests/test_unread_settings_rulings.py::test_depth_render_reaches_its_clip_label_and_shared_range_reads",
-  "tests/test_unread_settings_rulings.py::test_system_overview_render_reaches_its_label",
   "tests/test_workflow_rerun_triggers_empirical.py::test_rerun_triggers_multi_sim_add_remove",
 ]
 
@@ -10011,24 +9600,11 @@ nodes = [
   "tests/test_cleanup_orphan_members.py::test_member_prefix_with_invalid_charset_not_orphaned",
   "tests/test_cleanup_orphan_members.py::test_missing_members_dir_is_noop",
   "tests/test_cleanup_orphan_members.py::test_non_member_prefix_dirs_ignored",
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_dry_run",
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_force_deletes",
-  "tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_force_required",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_datatree_groups",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_input_fingerprints",
-  "tests/test_cleanup_orphans_on_run.py::test_find_orphan_status_flags",
-  "tests/test_cleanup_orphans_on_run.py::test_run_aborts_when_orphans_and_flag_false",
-  "tests/test_cleanup_orphans_on_run.py::test_run_cleans_when_flag_true",
-  "tests/test_cleanup_orphans_on_run.py::test_run_dry_run_preserves_all_orphans",
   "tests/test_cleanup_orphans_on_run.py::test_run_no_orphans_proceeds_silently",
   "tests/test_combine_bundle.py::test_sensitivity_attribute_is_bound_to_the_experiment_filename",
   "tests/test_conduit_flow_model_predicate.py::test_conduit_flow_emission_and_enumeration_agree[coupled-emits-conduit]",
   "tests/test_conduit_flow_model_predicate.py::test_conduit_flow_emission_and_enumeration_agree[triton-only-omits-conduit]",
   "tests/test_debug_flag_keep_previous_snapshots.py::test_sensitivity_builder_emits_debug_on_every_run_shell_exactly_when_debug",
-  "tests/test_eda_cross_sim_identity.py::test_identity_group_partition_persisted",
-  "tests/test_eda_cross_sim_identity.py::test_sensitivity_master_across_family_characterizes",
-  "tests/test_eda_cross_sim_identity.py::test_sensitivity_master_identical_passes",
-  "tests/test_eda_cross_sim_identity.py::test_verdict_surfaces_in_validate_analysis",
   "tests/test_force_rerun_stage_axis.py::test_legacy_string_form_still_coerces",
   "tests/test_force_rerun_stage_axis.py::test_malformed_subject_raises_configuration_error_not_validation_error",
   "tests/test_force_rerun_stage_axis.py::test_raw_two_axis_dict_from_the_cli_is_coerced",
@@ -10119,33 +9695,20 @@ nodes = [
   "tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_system_overlay_validator_re_fire_invalid_value",
   "tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_unknown_column_rejected_with_nearest_match_hint",
   "tests/test_synth_06_submission_guard.py::test_sensitivity_pending_recovery_per_sub_dir",
-  "tests/test_synth_07_validation_report.py::test_errors_and_warnings_renders_html_sensitivity_real",
-  "tests/test_synth_07_validation_report.py::test_validation_report_sensitivity_failing_disk_mutations",
   "tests/test_synth_08_bundle_round_trip.py::test_bundle_baseline_wrapper_section_matches[rendered_synth_multi_sim]",
   "tests/test_synth_08_bundle_round_trip.py::test_bundle_baseline_wrapper_section_matches[rendered_synth_sensitivity]",
   "tests/test_synth_08_bundle_round_trip.py::test_bundle_round_trip[rendered_synth_multi_sim]",
   "tests/test_synth_08_bundle_round_trip.py::test_bundle_round_trip[rendered_synth_sensitivity]",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_failed_scoped_delete_raises_instead_of_consolidating_stale",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_dry_run_no_destructive_mutation",
-  "tests/test_synth_08_sensitivity_reprocess.py::test_sensitivity_reprocess_refuses_fast_with_live_orchestrator",
   "tests/test_synth_09_reprex_roundtrip.py::test_reprex_roundtrip_carries_and_resolves_every_sweep_sheet_path_cell",
   "tests/test_synth_09_reprex_roundtrip.py::test_reprex_roundtrip_native_problem_pairs_and_amendments",
   "tests/test_synth_09_reprex_roundtrip.py::test_reprex_sif_digest_match_and_mismatch",
   "tests/test_synth_analysis_test_end_to_end.py::test_synth_analysis_test_sensitivity",
   "tests/test_synth_clean_restart_wipe.py::test_clean_restart_wipe_preserves_sub_config",
-  "tests/test_synth_config_diff_verification.py::test_synth_master_compliant_equals_positional",
   "tests/test_synth_du_sentinel_integrity.py::test_all_du_sentinels_walk_errors_zero",
   "tests/test_synth_du_sentinel_integrity.py::test_delete_dry_run_no_fallback_walk_warning",
-  "tests/test_synth_eda_plotting.py::test_render_cross_sim_identity_emits_master_rooted_with_source",
-  "tests/test_synth_eda_plotting.py::test_unknown_eda_plot_kind_raises",
-  "tests/test_synth_eda_promotion.py::test_default_output_path_is_cwd_relative_not_analysis_dir",
-  "tests/test_synth_eda_promotion.py::test_emit_populates_only_neutral_fields",
-  "tests/test_synth_eda_promotion.py::test_static_config_roundtrips_with_eda_plot_id",
   "tests/test_synth_flag_writes.py::test_delete_flags_for_force_rerun_all_clears_status_dir",
   "tests/test_synth_flag_writes.py::test_delete_flags_for_force_rerun_member_prefix_no_false_match",
   "tests/test_synth_flag_writes.py::test_delete_flags_for_force_rerun_none_scope_noop",
-  "tests/test_synth_flag_writes.py::test_override_force_rerun_clears_processing_log_outputs",
-  "tests/test_synth_flag_writes.py::test_override_force_rerun_does_not_clear_other_member_processing_log",
   "tests/test_synth_flag_writes.py::test_override_force_rerun_event_iloc_on_sensitivity_fails",
   "tests/test_synth_flag_writes.py::test_override_force_rerun_unknown_member_id_raises",
   "tests/test_synth_fungibility_same_named_figures.py::test_same_named_figures_are_fungible",
@@ -10155,12 +9718,9 @@ nodes = [
   "tests/test_synth_reporting_sets_byte_identity.py::test_sensitivity_master_byte_identical",
   "tests/test_synth_select_test_representatives.py::test_selection_covers_every_compute_config",
   "tests/test_synth_select_test_representatives.py::test_selection_picks_a_real_candidate_per_group",
-  "tests/test_synth_static_plots.py::test_static_plots_generates_sensitivity_benchmarking_figure",
   "tests/test_synth_workflow_performance_generator_parity.py::test_sensitivity_master_generator_emits_and_enumerates",
   "tests/test_synth_workflow_performance_generator_parity.py::test_sensitivity_reprocess_master_generator_emits_and_enumerates[consolidate]",
   "tests/test_synth_workflow_performance_generator_parity.py::test_sensitivity_reprocess_master_generator_emits_and_enumerates[render]",
-  "tests/test_unread_settings_rulings.py::test_benchmarking_plotly_render_reads_the_aggregation_at_the_scaling_series",
-  "tests/test_unread_settings_rulings.py::test_benchmarking_static_render_reaches_the_label_and_both_encoding_reads",
   "tests/test_workflow_incremental_add_remove.py::test_add_new_member_id_adds_only_its_rules",
   "tests/test_workflow_incremental_add_remove.py::test_remove_middle_member_id_does_not_shift_other_rules",
   "tests/test_workflow_model_arm_label.py::test_arm_iv_a_real_sensitivity_master_builder_resolves_a_nonempty_arm",
@@ -10460,30 +10020,6 @@ nodes = [
   "tests/test_golden_tier_equality.py::test_the_comparison_detects_one_perturbed_array",
   "tests/test_golden_tier_equality.py::test_the_comparison_detects_one_perturbed_store_array",
   "tests/test_review_1a_5_two_pass_fallback.py::test_the_variable_set_record_names_the_same_variable_count_at_the_base_and_the_head",
-]
-
-[[unproven]]
-kind = "site"
-key = "tests/test_hecras_measurement_record.py::test_the_7_0_2_plan_hdf_fixture_is_the_committed_file_and_holds_the_solver_results::pytest.importorskip#1"
-reason = "h5py = pytest.importorskip(\"h5py\")"
-nodes = [
-  "tests/test_hecras_measurement_record.py::test_the_7_0_2_plan_hdf_fixture_is_the_committed_file_and_holds_the_solver_results",
-]
-
-[[unproven]]
-kind = "site"
-key = "tests/test_hecras_project_writer.py::test_numpy_numbers_are_finite_numbers_and_a_two_vertex_line_has_its_midpoint::pytest.importorskip#1"
-reason = "np = pytest.importorskip(\"numpy\")"
-nodes = [
-  "tests/test_hecras_project_writer.py::test_numpy_numbers_are_finite_numbers_and_a_two_vertex_line_has_its_midpoint",
-]
-
-[[unproven]]
-kind = "site"
-key = "tests/test_hecras_project_writer.py::test_read_breaklines_reads_every_line_part_in_the_system_crs::pytest.importorskip#1"
-reason = "gpd = pytest.importorskip(\"geopandas\")"
-nodes = [
-  "tests/test_hecras_project_writer.py::test_read_breaklines_reads_every_line_part_in_the_system_crs",
 ]
 
 [[unproven]]

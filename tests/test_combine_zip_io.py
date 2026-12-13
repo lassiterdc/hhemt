@@ -35,6 +35,8 @@ from hhemt.bundle import _combine as C
 from hhemt.exceptions import ProcessingError
 from hhemt.version_migration.constants import BUNDLE_SCHEMA_VERSION, COMBINED_BUNDLE_SCHEMA_VERSION
 
+pytestmark = pytest.mark.usefixtures("scheduler_binaries_absent")
+
 _CPU = {
     "run_mode": "clean",
     "n_mpi_procs": 1,

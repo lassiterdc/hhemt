@@ -92,7 +92,10 @@ def _reprex_bundle_zip(rendered_synth_multi_sim, tmp_path) -> Path:
 
 def test_from_doi_reconstituted_bundle_runs_locally(_reprex_bundle_zip, _prebuilt_software_dir, monkeypatch, tmp_path):
     """emit -> from_doi (fetch mocked) -> analysis.test() proves a RECONSTITUTED
-    bundle RUNS end to end, network-free and without a recompile."""
+    bundle RUNS end to end, network-free and without a recompile.
+
+    Simulation-bearing because: it runs analysis.test() on a reconstituted bundle with real prebuilt solver software.
+    """
     # Mock the network fetch: return the pre-built zip; from_doi still runs the
     # real extract + reconstitute + fail-closed gates against it.
     monkeypatch.setattr(

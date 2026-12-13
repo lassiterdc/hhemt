@@ -116,6 +116,8 @@ def test_the_default_renders_the_legacy_c_flags_at_each_coupled_site_and_the_emp
     not satisfied by every script. Killed by: any edit that changes the default argument text. A second correct
     implementation that builds the argument from a list and joins it still passes, because the assertion is on the
     rendered text.
+
+    Simulation-bearing because: it renders the default -fopenmp flag from _compile_backend_locked at each site.
     """
     unset = _render(monkeypatch, tmp_path / "unset", site, None)
     empty = _render(monkeypatch, tmp_path / "empty", site, "")
@@ -137,6 +139,8 @@ def test_a_value_reaches_the_c_flags_after_fopenmp_inside_the_quotes_and_changes
     read off. Plausible wrong implementation: appending to ``CMAKE_CXX_FLAGS`` instead, or placing the flags before
     ``-fopenmp``, or outside the quotes. Reachability: three parametrised branches. Killed by: a site that renders
     the default literal while the field is set (the count below) and by any extra edit (the differential).
+
+    Simulation-bearing because: the flagged -fopenmp text is rendered by _compile_backend_locked per site.
     """
     flagged = _render(monkeypatch, tmp_path / "flagged", site, FLAGS)
     plain = _render(monkeypatch, tmp_path / "plain", site, "")
@@ -155,6 +159,8 @@ def test_the_c_flags_never_reach_the_cxx_flags_or_the_linker_flags(tmp_path, mon
     feeds ``CMAKE_CXX_FLAGS``, where ``-O3`` is already present and a second copy would pass a looser check).
     Control: the flags contain a token (``-march=native``) that no other part of the script renders, so a count of
     one is not satisfied by the pre-existing ``-O3``.
+
+    Simulation-bearing because: it renders the compile script through the real compile sink, not a copy of it.
     """
     script = _render(monkeypatch, tmp_path, "cpu", FLAGS)
     assert script.count("-march=native") == 1
@@ -170,6 +176,8 @@ def test_the_triton_only_compile_is_not_edited(tmp_path, monkeypatch):
     Class: SCOPE guard. The shape records that this site is dead (``CMakeLists.txt:16`` declares ``project(triton
     CXX)``), so editing it would be a change with no effect that implies one. Control: the same system's coupled
     script, rendered in the sibling test, does carry the flags, so an absence here is not an absence of the field.
+
+    Simulation-bearing because: it drives the real TRITON-only compile sink to read the script it writes.
     """
     _no_run(monkeypatch)
     system = _system(tmp_path, FLAGS)

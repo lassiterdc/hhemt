@@ -545,9 +545,14 @@ def test_the_toolkits_aside_name_never_collides_with_the_watchdogs(tmp_path):
 # --------------------------------------------------------------------------------------
 
 
-def _runner_main_tree() -> ast.FunctionDef:
+def _runner_function(name: str) -> ast.FunctionDef:
     tree = ast.parse((Path(hhemt.__file__).parent / "run_simulation_runner.py").read_text())
-    return next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "main")
+    return next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == name)
+
+
+def _runner_main_tree() -> ast.FunctionDef:
+    """The function that holds the not-completed accounting: ``_account_for_incomplete_run``, which ``main`` returns."""
+    return _runner_function("_account_for_incomplete_run")
 
 
 def _call_lines(node: ast.AST, name: str) -> list[int]:
@@ -559,19 +564,27 @@ def _call_lines(node: ast.AST, name: str) -> list[int]:
     ]
 
 
-def _not_completed_branch(main: ast.FunctionDef) -> ast.If:
-    branches = [
+def _not_completed_branch(helper: ast.FunctionDef) -> ast.FunctionDef:
+    """The not-completed branch: ``helper``, provided ``main`` has one ``if not model_run_completed`` returning it."""
+    entries = [
         n
-        for n in ast.walk(main)
+        for n in ast.walk(_runner_function("main"))
         if isinstance(n, ast.If)
+        and isinstance(n.test, ast.UnaryOp)
+        and isinstance(n.test.op, ast.Not)
         and _call_lines(n.test, "model_run_completed")
-        and _call_lines(n, "_bump_terminal_failures")
+        and any(
+            isinstance(r, ast.Return) and r.value is not None and _call_lines(r.value, helper.name)
+            for stmt in n.body
+            for r in ast.walk(stmt)
+        )
     ]
-    assert len(branches) == 1
-    return branches[0]
+    assert len(entries) == 1
+    assert _call_lines(helper, "_bump_terminal_failures")
+    return helper
 
 
-def _statement_positions(branch: ast.If, name: str) -> list[int]:
+def _statement_positions(branch: ast.FunctionDef, name: str) -> list[int]:
     """Indices of the branch's top-level statements that contain a call to ``name``, in body order."""
     return [i for i, stmt in enumerate(branch.body) if _call_lines(stmt, name)]
 

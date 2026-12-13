@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import urllib.error
 
+import pytest
 import yaml
 
 from hhemt import invalidating_fixes_skew as skew
@@ -20,8 +21,8 @@ from hhemt.invalidating_fixes_skew import (
     _REGISTRY_REMOTE_OWNER,
     _REGISTRY_REMOTE_REPO,
     SkewResult,
+    _read_registry,
     discover_version_skew,
-    fetch_remote_registry,
     parse_remote_registry,
 )
 
@@ -64,26 +65,26 @@ class _FakeResp:
 # --------------------------------------------------------------------------- #
 # fetch_remote_registry — best-effort degrade, never raises.
 # --------------------------------------------------------------------------- #
-def test_fetch_offline_returns_none_and_logs(monkeypatch, caplog):
+@pytest.mark.contract("version-skew-discovery")
+def test_fetch_offline_returns_none_and_logs(caplog):
     def _boom(*_a, **_k):
         raise urllib.error.URLError("offline")
 
-    monkeypatch.setattr("urllib.request.urlopen", _boom)
     with caplog.at_level("INFO"):
-        assert fetch_remote_registry(timeout=0.1) is None  # degrades, no raise
+        assert _read_registry(_boom, timeout=0.1) is None  # degrades, no raise
     # Non-silent: the INFO names the GitHub URL so the user can check manually.
     assert any(_REGISTRY_RAW_URL in rec.message for rec in caplog.records)
 
 
-def test_fetch_non_200_returns_none(monkeypatch):
-    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: _FakeResp(404))
-    assert fetch_remote_registry(timeout=0.1) is None
+@pytest.mark.contract("version-skew-discovery")
+def test_fetch_non_200_returns_none():
+    assert _read_registry(lambda *a, **k: _FakeResp(404), timeout=0.1) is None
 
 
-def test_fetch_200_returns_text(monkeypatch):
+@pytest.mark.contract("version-skew-discovery")
+def test_fetch_200_returns_text():
     body = _remote_yaml(_entry(_SHA_A)).encode("utf-8")
-    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: _FakeResp(200, body))
-    text = fetch_remote_registry(timeout=0.1)
+    text = _read_registry(lambda *a, **k: _FakeResp(200, body), timeout=0.1)
     assert text is not None and "fixes:" in text
 
 
@@ -105,45 +106,45 @@ def test_parse_malformed_remote_returns_none():
 # --------------------------------------------------------------------------- #
 # discover_version_skew — the actionable skew.
 # --------------------------------------------------------------------------- #
+@pytest.mark.contract("version-skew-discovery")
 def test_skew_reachable_new_fix(monkeypatch):
     # Remote has a fix affecting 0.8.5; local registry is EMPTY -> it is new skew.
-    monkeypatch.setattr(skew, "fetch_remote_registry", lambda timeout=5.0: _remote_yaml(_entry(_SHA_A)))
     monkeypatch.setattr(skew, "_local_fix_commit_ids", lambda: set())
-    result = discover_version_skew(local_version="0.8.5")
+    result = discover_version_skew(local_version="0.8.5", fetch=lambda timeout=5.0: _remote_yaml(_entry(_SHA_A)))
     assert isinstance(result, SkewResult)
     assert result.reachable is True
     assert [f.commit_id for f in result.affecting] == [_SHA_A]
     assert [f.commit_id for f in result.new_fixes] == [_SHA_A]
 
 
+@pytest.mark.contract("version-skew-discovery")
 def test_skew_fix_already_in_local_registry_is_not_new(monkeypatch):
-    monkeypatch.setattr(skew, "fetch_remote_registry", lambda timeout=5.0: _remote_yaml(_entry(_SHA_A)))
     monkeypatch.setattr(skew, "_local_fix_commit_ids", lambda: {_SHA_A})  # already known locally
-    result = discover_version_skew(local_version="0.8.5")
+    result = discover_version_skew(local_version="0.8.5", fetch=lambda timeout=5.0: _remote_yaml(_entry(_SHA_A)))
     assert [f.commit_id for f in result.affecting] == [_SHA_A]
     assert result.new_fixes == []  # affecting but not NEW -> no skew
 
 
+@pytest.mark.contract("version-skew-discovery")
 def test_skew_fix_not_affecting_installed_version(monkeypatch):
     # Remote fix affects <0.9.3; installed version 1.2.0 is out of range -> not affecting.
-    monkeypatch.setattr(skew, "fetch_remote_registry", lambda timeout=5.0: _remote_yaml(_entry(_SHA_B)))
     monkeypatch.setattr(skew, "_local_fix_commit_ids", lambda: set())
-    result = discover_version_skew(local_version="1.2.0")
+    result = discover_version_skew(local_version="1.2.0", fetch=lambda timeout=5.0: _remote_yaml(_entry(_SHA_B)))
     assert result.reachable is True
     assert result.affecting == []
     assert result.new_fixes == []
 
 
-def test_skew_offline_is_unreachable_and_never_raises(monkeypatch):
-    monkeypatch.setattr(skew, "fetch_remote_registry", lambda timeout=5.0: None)
-    result = discover_version_skew(local_version="0.8.5")
+@pytest.mark.contract("version-skew-discovery")
+def test_skew_offline_is_unreachable_and_never_raises():
+    result = discover_version_skew(local_version="0.8.5", fetch=lambda timeout=5.0: None)
     assert result.reachable is False
     assert result.affecting == [] and result.new_fixes == []
 
 
-def test_skew_malformed_remote_is_unreachable(monkeypatch):
-    monkeypatch.setattr(skew, "fetch_remote_registry", lambda timeout=5.0: "not a registry")
-    result = discover_version_skew(local_version="0.8.5")
+@pytest.mark.contract("version-skew-discovery")
+def test_skew_malformed_remote_is_unreachable():
+    result = discover_version_skew(local_version="0.8.5", fetch=lambda timeout=5.0: "not a registry")
     assert result.reachable is False
 
 

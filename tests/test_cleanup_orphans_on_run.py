@@ -35,19 +35,18 @@ import pytest
 
 from hhemt.exceptions import ConfigurationError
 
-# Every node here either reaches the compile tier through its fixtures (and is marked
-# compile_tier for that at collection) or builds a synthetic case into the shared
-# cache (the two *_cached nodes). The fast tier (Gate A) deselects both marks, so
+# The nodes here read the sensitivity golden (no solver compile) or build a synthetic case into the shared
+# cache (the two *_cached nodes). The fast tier (Gate A) deselects this mark, so
 # this module-wide mark is what keeps the two cache-bearing nodes out of it.
 # Not established: whether any node here actually spawns a Snakemake subprocess.
 pytestmark = pytest.mark.requires_snakemake_subprocess
 
 
 @pytest.fixture
-def sensitivity_analysis_with_orphans(synthetic_sensitivity_completed_isolated):
+def sensitivity_analysis_with_orphans(golden_sensitivity_analysis):
     """Yield a TRITONSWMM_analysis whose on-disk state contains orphan member artifacts.
 
-    Builds on an isolated clone of the completed sensitivity fixture, then
+    Builds on the sensitivity golden, which is extracted into this test's own tmp_path, then
     synthesizes artifacts for a member 999 that the sensitivity CSV does not have:
     - A members/member_999/ directory (orphan dir)
     - six _status flags for member-999: b_prepare, c_run for each of the three
@@ -59,7 +58,7 @@ def sensitivity_analysis_with_orphans(synthetic_sensitivity_completed_isolated):
       (``analysis_paths.experiment_datatree_zarr``, which resolves to
       ``experiment_datatree.zarr``), if that store exists
     """
-    analysis = synthetic_sensitivity_completed_isolated.experiment
+    analysis = golden_sensitivity_analysis
     analysis_dir = analysis.analysis_paths.analysis_dir
 
     orphan_member_dir = analysis_dir / "members" / "member_999"
@@ -90,6 +89,7 @@ def sensitivity_analysis_with_orphans(synthetic_sensitivity_completed_isolated):
     yield analysis
 
 
+@pytest.mark.contract("orphan-cleanup-on-run")
 def test_find_orphan_status_flags(sensitivity_analysis_with_orphans):
     member = sensitivity_analysis_with_orphans.sensitivity
     orphans = member.find_orphan_status_flags()
@@ -99,6 +99,7 @@ def test_find_orphan_status_flags(sensitivity_analysis_with_orphans):
     assert "e_consolidate_member-999_complete.flag" in names
 
 
+@pytest.mark.contract("orphan-cleanup-on-run")
 def test_find_orphan_datatree_groups(sensitivity_analysis_with_orphans):
     member = sensitivity_analysis_with_orphans.sensitivity
     zarr_path = sensitivity_analysis_with_orphans.analysis_paths.experiment_datatree_zarr
@@ -108,6 +109,7 @@ def test_find_orphan_datatree_groups(sensitivity_analysis_with_orphans):
     assert "999" in orphans
 
 
+@pytest.mark.contract("orphan-cleanup-on-run")
 def test_find_orphan_input_fingerprints(sensitivity_analysis_with_orphans):
     """find_orphan_input_fingerprints() returns member-{member_id}_inputs.json files whose
     member_id is absent from df_setup.index, and NOT those for present member_ids."""
@@ -123,6 +125,7 @@ def test_find_orphan_input_fingerprints(sensitivity_analysis_with_orphans):
     assert f"member-{present_member_id}_inputs.json" not in names
 
 
+@pytest.mark.contract("orphan-cleanup-on-run")
 def test_cleanup_all_orphans_dry_run(sensitivity_analysis_with_orphans):
     member = sensitivity_analysis_with_orphans.sensitivity
     result = member.cleanup_all_orphans(dry_run=True, force=False, verbose=False)
@@ -132,6 +135,7 @@ def test_cleanup_all_orphans_dry_run(sensitivity_analysis_with_orphans):
     assert (sensitivity_analysis_with_orphans.analysis_paths.analysis_dir / "members" / "member_999").exists()
 
 
+@pytest.mark.contract("orphan-cleanup-on-run")
 def test_cleanup_all_orphans_force_deletes(sensitivity_analysis_with_orphans):
     member = sensitivity_analysis_with_orphans.sensitivity
     zarr_path = sensitivity_analysis_with_orphans.analysis_paths.experiment_datatree_zarr
@@ -154,12 +158,14 @@ def test_cleanup_all_orphans_force_deletes(sensitivity_analysis_with_orphans):
     assert "master_flag_removed" in result
 
 
+@pytest.mark.contract("orphan-cleanup-on-run")
 def test_cleanup_all_orphans_force_required(sensitivity_analysis_with_orphans):
     member = sensitivity_analysis_with_orphans.sensitivity
     with pytest.raises(ValueError, match="force=True"):
         member.cleanup_all_orphans(dry_run=False, force=False, verbose=False)
 
 
+@pytest.mark.contract("orphan-cleanup-on-run")
 def test_run_aborts_when_orphans_and_flag_false(sensitivity_analysis_with_orphans):
     """The orphan gate fires after report_config validation in analysis.run().
     The fixture's inline report block names the ``benchmarking`` reporting set, and
@@ -173,6 +179,7 @@ def test_run_aborts_when_orphans_and_flag_false(sensitivity_analysis_with_orphan
             analysis.run(cleanup_orphans=False, dry_run=True, verbose=False)
 
 
+@pytest.mark.contract("orphan-cleanup-on-run")
 def test_run_dry_run_preserves_all_orphans(sensitivity_analysis_with_orphans):
     """analysis.run(cleanup_orphans=True, dry_run=True) must NOT delete any
     orphan artifact. run() passes its own dry_run into cleanup_all_orphans at the
@@ -201,6 +208,7 @@ def test_run_dry_run_preserves_all_orphans(sensitivity_analysis_with_orphans):
         assert zarr_group.exists()
 
 
+@pytest.mark.contract("orphan-cleanup-on-run")
 def test_run_cleans_when_flag_true(sensitivity_analysis_with_orphans):
     # run(dry_run=True) forwards dry_run into cleanup_all_orphans, so a dry run
     # deletes nothing (see test_run_dry_run_preserves_all_orphans). "Cleans when

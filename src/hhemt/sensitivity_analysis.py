@@ -1875,6 +1875,33 @@ class TRITONSWMM_sensitivity_analysis:
             expected.add(delete_dir / f"member_member-{member_id}.flag")
         return expected
 
+    def _render_preflight(self, *, reprocess: bool, declare_stale_plots: bool, report_rule_stems=None) -> "Path":
+        """The checks ``render_report`` runs before it starts Snakemake; returns the Snakefile it renders against.
+
+        The figure stamps under the primary's ``plots/`` are compared with the running build (a mismatch raises
+        ``StalePlotsError`` unless ``declare_stale_plots``), then the Snakefile's package version is checked. The
+        check covers the reprocess Snakefile as well as the production one. ``render_report`` passes
+        ``report_rule_stems`` itself (stating ``for_reprocess`` at the call); a caller that passes none gets them
+        computed here.
+        """
+        from hhemt.provenance import assert_plots_match_running_build
+        from hhemt.utils import report_rule_figure_stems
+
+        from .workflow import _assert_snakefile_package_current
+
+        primary_dir = self.experiment.analysis_paths.analysis_dir
+        if report_rule_stems is None:
+            report_rule_stems = report_rule_figure_stems(self, for_reprocess=reprocess)
+        assert_plots_match_running_build(
+            primary_dir,
+            declare_stale_plots=declare_stale_plots,
+            report_rule_stems=report_rule_stems,
+        )
+        snakefile_name = "Snakefile.reprocess" if reprocess else "Snakefile"
+        snakefile = primary_dir / snakefile_name
+        _assert_snakefile_package_current(snakefile)
+        return snakefile
+
     def render_report(
         self,
         format: Literal["html", "zip"] | None = None,
@@ -1922,22 +1949,19 @@ class TRITONSWMM_sensitivity_analysis:
         import subprocess
         import sys
 
-        from hhemt.provenance import assert_plots_match_running_build, stamp_report_stage
+        from hhemt.provenance import stamp_report_stage
 
         from .exceptions import WorkflowError
-        from .workflow import _assert_snakefile_package_current
 
         primary_dir = self.experiment.analysis_paths.analysis_dir
         from hhemt.utils import report_rule_figure_stems
 
-        assert_plots_match_running_build(
-            primary_dir,
+        snakefile = TRITONSWMM_sensitivity_analysis._render_preflight(
+            self,
+            reprocess=reprocess,
             declare_stale_plots=declare_stale_plots,
             report_rule_stems=report_rule_figure_stems(self, for_reprocess=reprocess),
         )
-        snakefile_name = "Snakefile.reprocess" if reprocess else "Snakefile"
-        snakefile = primary_dir / snakefile_name
-        _assert_snakefile_package_current(snakefile)
         _chose_format_here = format is None
         if format is None:
             from .config.report import report_figure_bytes, resolve_report_format

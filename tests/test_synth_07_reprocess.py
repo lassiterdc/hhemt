@@ -16,15 +16,14 @@ never collide with a live orchestration driver. These rows pin that contract:
 from __future__ import annotations
 
 import json
-import os
 import subprocess
-import sys
-from pathlib import Path
 
 import pytest
 
 from hhemt import orchestrator_sentinels as osent
 from hhemt.workflow import _NON_INTERACTIVE_LOCK_CLEAR_ENV, WorkflowError
+
+pytestmark = pytest.mark.contract("analysis-reprocess-downstream-only")
 
 
 def _fake_ps_run(ps_alive):
@@ -48,84 +47,6 @@ def _zarr_mtime_target(zarr):
     sentinel (sensitive to overwrite); fall back to the zarr root."""
     zgroup_sentinel = zarr / ".zgroup"
     return zgroup_sentinel if zgroup_sentinel.exists() else zarr
-
-
-# The two rows that use ``golden_multisim`` run on the committed multi-sim golden, extracted
-# into ``tmp_path``, and reprocess it for real without a solver build. A golden needs three things a completed-session
-# tree has: the Snakefile (written by a dry run), the interpreter on ``PATH`` (the Snakefile calls a bare ``python``),
-# and a toolkit identity the child interpreters accept on a tree with uncommitted changes. The last is a
-# ``sitecustomize`` placed first on the children's ``PYTHONPATH`` that clears ``dirty`` once ``hhemt.validation`` is
-# imported; it touches no sha, and on a clean tree it changes nothing. ``dirty`` is set when
-# ``git status --porcelain --untracked-files=no`` is non-empty, so tracked-file changes only (``running_identity``
-# in ``hhemt.validation``).
-_IDENTITY_SHIM = """
-import dataclasses
-import importlib.abc
-import importlib.machinery
-import sys
-
-
-class _ClearDirty(importlib.abc.MetaPathFinder):
-    def find_spec(self, name, path, target=None):
-        if name != "hhemt.validation":
-            return None
-        spec = importlib.machinery.PathFinder.find_spec(name, path)
-        if spec is None or spec.loader is None:
-            return spec
-        loader = spec.loader
-        exec_module = loader.exec_module
-
-        def patched(module):
-            exec_module(module)
-            real = module.running_identity
-            module.running_identity = lambda: dataclasses.replace(real(), dirty=False)
-
-        loader.exec_module = patched
-        return spec
-
-
-sys.meta_path.insert(0, _ClearDirty())
-"""
-
-
-def _ready_golden_multisim(analysis, monkeypatch, tmp_path):
-    """Prepare a constructed multi-sim golden for a real reprocess: Snakefile written, interpreter on ``PATH``,
-    identity shim on the children's ``PYTHONPATH``, and the consolidation build declared stale-but-acceptable
-    (``HHEMT_DECLARE_STALE_BUILD=1``, the operator escape of ``provenance.store_build_mismatch``). A golden's log
-    carries no consolidation build stamp and an absent stamp is always a mismatch, so without the declaration the
-    build gate rebuilds the consolidated store unconditionally, which would fail the row that asserts PRESERVATION
-    and pass the row that asserts an mtime ADVANCE vacuously."""
-    from tests.fixtures.golden_trees import dry_run_plan
-
-    shim_dir = tmp_path / "identity_shim"
-    shim_dir.mkdir()
-    (shim_dir / "sitecustomize.py").write_text(_IDENTITY_SHIM)
-    monkeypatch.setenv("PYTHONPATH", os.pathsep.join(filter(None, [str(shim_dir), os.environ.get("PYTHONPATH", "")])))
-    monkeypatch.setenv("PATH", os.pathsep.join([str(Path(sys.executable).parent), os.environ.get("PATH", "")]))
-    monkeypatch.setenv("HHEMT_DECLARE_STALE_BUILD", "1")
-    dry_run_plan(analysis)
-    return analysis
-
-
-@pytest.fixture
-def golden_multisim(golden_multisim_analysis, monkeypatch, tmp_path):
-    """The multi-sim golden, ready to reprocess (see ``_ready_golden_multisim``)."""
-    return _ready_golden_multisim(golden_multisim_analysis, monkeypatch, tmp_path)
-
-
-@pytest.fixture
-def golden_multisim_two_pass(golden_extractor, monkeypatch, tmp_path):
-    """``golden_multisim`` with ``toggle_timeseries_two_pass_fallback: true`` stated in the analysis config.
-
-    The golden's consolidated store was built by the two-pass method and holds no allocation record, so a reprocess
-    that rebuilds it must consolidate by the two passes; the write-through refuses it unless the transient setting
-    is on. The setting is stated in the config text before construction."""
-    from tests.fixtures.golden_trees import construct_golden_analysis
-
-    system_dir = golden_extractor("multisim")
-    cfg = system_dir / "analysis_config.yaml"
-    cfg.write_text(cfg.read_text() + "\ntoggle_timeseries_two_pass_fallback: true\n")
-    return _ready_golden_multisim(construct_golden_analysis(system_dir), monkeypatch, tmp_path)
 
 
 @pytest.mark.requires_snakemake_subprocess
@@ -201,12 +122,11 @@ def test_reprocess_consolidate_regenerate_existing_rebuilds_zarr(golden_multisim
     )
 
 
-@pytest.mark.usefixtures("tritonswmm_cpu_compiled")
-def test_consolidate_to_datatree_rebuilds_when_log_incomplete(synthetic_multisim_completed_isolated):
+def test_consolidate_to_datatree_rebuilds_when_log_incomplete(golden_multisim_two_pass):
     """consolidate_to_datatree treats a present-but-log-incomplete zarr
     as corrupt and rebuilds it — it must NOT early-return on ``.exists()`` alone,
     because a zarr left by a write that crashed mid-stream still satisfies ``.exists()``."""
-    a = synthetic_multisim_completed_isolated
+    a = golden_multisim_two_pass
     zarr = a.analysis_paths.analysis_datatree_zarr
     assert zarr is not None and zarr.exists(), "fixture precondition: consolidated zarr present"
 
@@ -233,15 +153,14 @@ def test_consolidate_to_datatree_rebuilds_when_log_incomplete(synthetic_multisim
     )
 
 
-@pytest.mark.usefixtures("tritonswmm_cpu_compiled")
-def test_reprocess_render_only(synthetic_multisim_completed_isolated):
+def test_reprocess_render_only(golden_multisim):
     """Reprocess(start_with='render') re-renders the report against existing
     plots without re-firing consolidate or sim rules.
 
     Not established: the body asserts only that reprocess succeeds and a report artifact exists
     afterwards; it does not check that consolidate or the sim rules were skipped.
     """
-    a = synthetic_multisim_completed_isolated
+    a = golden_multisim
     analysis_dir = a.analysis_paths.analysis_dir
 
     result = a.reprocess(start_with="render", execution_mode="local", verbose=False)
@@ -257,8 +176,7 @@ def test_reprocess_render_only(synthetic_multisim_completed_isolated):
     )
 
 
-@pytest.mark.usefixtures("tritonswmm_cpu_compiled")
-def test_reprocess_proceeds_with_submitted_workers_no_orchestrator(synthetic_multisim_completed_isolated):
+def test_reprocess_proceeds_with_submitted_workers_no_orchestrator(golden_multisim):
     """Reprocess PROCEEDS when ``_submitted/`` sim-WORKER sentinels are
     present but no live ``_orchestrator/`` DRIVER sentinel exists.
 
@@ -266,7 +184,7 @@ def test_reprocess_proceeds_with_submitted_workers_no_orchestrator(synthetic_mul
     reprocess legitimately coexists with) from a live-or-indeterminate orchestration
     driver (which it must refuse). A ``_submitted/`` sentinel alone must not gate.
     """
-    a = synthetic_multisim_completed_isolated
+    a = golden_multisim
     analysis_dir = a.analysis_paths.analysis_dir
     submitted = analysis_dir / "_status" / "_submitted"
     submitted.mkdir(parents=True, exist_ok=True)
@@ -283,8 +201,7 @@ def test_reprocess_proceeds_with_submitted_workers_no_orchestrator(synthetic_mul
         worker.unlink(missing_ok=True)
 
 
-@pytest.mark.usefixtures("tritonswmm_cpu_compiled")
-def test_reprocess_refuses_fast_with_live_orchestrator(synthetic_multisim_completed_isolated, monkeypatch):
+def test_reprocess_refuses_fast_with_live_orchestrator(golden_multisim, monkeypatch):
     """A live ``_orchestrator/`` DRIVER sentinel makes reprocess refuse
     fast with a ``WorkflowError`` — never ``input()``, never a snakemake subprocess.
 
@@ -295,7 +212,7 @@ def test_reprocess_refuses_fast_with_live_orchestrator(synthetic_multisim_comple
     Not established: the body asserts only the ``WorkflowError`` and its ``liveness=ALIVE`` tag;
     it does not check that ``input()`` was never reached or that no snakemake subprocess ran.
     """
-    a = synthetic_multisim_completed_isolated
+    a = golden_multisim
     builder = a._workflow_builder
     analysis_dir = a.analysis_paths.analysis_dir
     osent.write_orchestrator_sentinel(analysis_dir, driver_id="live-driver", workflow_submission_mode="local", pid=4242)
@@ -313,8 +230,7 @@ def test_reprocess_refuses_fast_with_live_orchestrator(synthetic_multisim_comple
         osent.remove_orchestrator_sentinel(analysis_dir, "live-driver")
 
 
-@pytest.mark.usefixtures("tritonswmm_cpu_compiled")
-def test_reprocess_refusal_does_not_destroy_the_report(synthetic_multisim_completed_isolated, monkeypatch):
+def test_reprocess_refusal_does_not_destroy_the_report(golden_multisim, monkeypatch):
     """A REFUSED reprocess must not have destroyed the report it refused to rebuild.
 
     The FACADE-level complement of test_reprocess_refuses_fast_with_live_orchestrator,
@@ -332,7 +248,7 @@ def test_reprocess_refusal_does_not_destroy_the_report(synthetic_multisim_comple
     against the pre-hoist code (the refusal arrives, the report does not survive) and passes once
     the claim precedes the destruction.
     """
-    a = synthetic_multisim_completed_isolated
+    a = golden_multisim
     analysis_dir = a.analysis_paths.analysis_dir
 
     report_html = analysis_dir / "analysis_report.html"
@@ -369,8 +285,7 @@ def test_reprocess_refusal_does_not_destroy_the_report(synthetic_multisim_comple
         report_html.unlink(missing_ok=True)
 
 
-@pytest.mark.usefixtures("tritonswmm_cpu_compiled")
-def test_reprocess_never_calls_input_even_with_stale_lock(synthetic_multisim_completed_isolated, monkeypatch):
+def test_reprocess_never_calls_input_even_with_stale_lock(golden_multisim, monkeypatch):
     """Non-TTY no-hang: even with the non-interactive lock-clear env var
     UNSET and a stale ``.snakemake/locks/*.lock`` planted (the exact condition
     that drives the run path to ``input()``), the reprocess path's
@@ -380,7 +295,7 @@ def test_reprocess_never_calls_input_even_with_stale_lock(synthetic_multisim_com
     reached the toolkit-side lock prompt, this test would fail loudly rather
     than hang.
     """
-    a = synthetic_multisim_completed_isolated
+    a = golden_multisim
     analysis_dir = a.analysis_paths.analysis_dir
     # Force the interactive branch reachable on the run path: unset the test
     # env var so _check_and_clear_snakemake_lock does NOT silently rmtree, and
@@ -406,8 +321,7 @@ def test_reprocess_never_calls_input_even_with_stale_lock(synthetic_multisim_com
         stale_lock.unlink(missing_ok=True)
 
 
-@pytest.mark.usefixtures("tritonswmm_cpu_compiled")
-def test_dry_run_submit_workflow_leaves_no_orchestrator_sentinel(synthetic_multisim_completed_isolated, monkeypatch):
+def test_dry_run_submit_workflow_leaves_no_orchestrator_sentinel(golden_multisim, monkeypatch):
     """TWO-ARM DIFFERENTIAL: dry_run leaves NO orchestrator sentinel; a real
     detached run leaves exactly one.
 
@@ -435,7 +349,7 @@ def test_dry_run_submit_workflow_leaves_no_orchestrator_sentinel(synthetic_multi
     # the acknowledgement exists for -- the sentinel lifecycle under test has nothing
     # to do with cross-node path visibility.
     monkeypatch.setenv("HHEMT_ALLOW_NODE_LOCAL_CONFIGS", "1")
-    a = synthetic_multisim_completed_isolated
+    a = golden_multisim
     analysis_dir = a.analysis_paths.analysis_dir
     orch_dir = osent.orchestrator_dir(analysis_dir)
 
@@ -477,7 +391,7 @@ def test_dry_run_submit_workflow_leaves_no_orchestrator_sentinel(synthetic_multi
             (orch_dir / name).unlink(missing_ok=True)
 
 
-def test_reprocess_dry_run_no_destructive_mutation(synthetic_multisim_completed_isolated):
+def test_reprocess_dry_run_no_destructive_mutation(golden_multisim):
     """analysis.reprocess(dry_run=True, start_with='consolidate') must NOT
     delete analysis_datatree.zarr nor re-stamp the analysis-scope _du.json. The
     report shell (``analysis_report.html`` / ``.zip``) IS deleted on a dry run: the comment above the
@@ -486,7 +400,7 @@ def test_reprocess_dry_run_no_destructive_mutation(synthetic_multisim_completed_
     (``_invalidate_downstream_flags`` docstring, ``regenerate_existing=False``)."""
     from hhemt.du_sentinels import compute_and_write_scope_sentinel
 
-    a = synthetic_multisim_completed_isolated
+    a = golden_multisim
     zarr = a.analysis_paths.analysis_datatree_zarr
     assert zarr is not None and zarr.exists(), "fixture precondition: consolidated zarr present"
     # Establish a known analysis-scope _du.json so the no-restamp assertion is

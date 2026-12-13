@@ -23,7 +23,6 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -33,7 +32,7 @@ from hhemt.exceptions import SimulationError
 from hhemt.run_simulation import (
     PMIX_GDS_FAILURE_TEXT,
     PMIxSharedMemoryError,
-    TRITONSWMM_run,
+    raise_if_failed_solver_exit_names_pmix,
     raise_if_pmix_gds_failure,
 )
 
@@ -304,35 +303,30 @@ def test_pmix_error_is_a_simulation_error_with_the_simulation_exit_code(tmp_path
     assert map_exception_to_exit_code(err) == 4
 
 
-def _finalize_for(tmp_path: Path, log_text: str, returncode: int):
-    """Build the real ``finalize_sim`` closure over a stub run object and call it on a fabricated process."""
+def _exit_check_for(tmp_path: Path, log_text: str, returncode: int):
+    """Call the exit check ``finalize_sim`` makes, over a log file holding ``log_text``."""
     log = tmp_path / "scen" / "sim_run_5.log"
     log.parent.mkdir(parents=True)
     log.write_text(log_text)
-    stub = SimpleNamespace(
-        _scenario=SimpleNamespace(event_iloc=5, log=SimpleNamespace(logfile=log.parent / "scenario.log")),
-        _analysis=SimpleNamespace(_python_executable="python", analysis_config_yaml="a.yaml"),
-    )
-    stub._scenario._system = SimpleNamespace(system_config_yaml="s.yaml")
-    _, finalize = TRITONSWMM_run._create_subprocess_sim_run_launcher(stub, verbose=False)  # ty: ignore[invalid-argument-type]  -- stub stands in for the instance
-    return finalize(SimpleNamespace(wait=lambda: returncode), 0.0, log, open(log))
+    return raise_if_failed_solver_exit_names_pmix(returncode, log, event_iloc=5, model_type="tritonswmm")
 
 
+@pytest.mark.contract("pmix-failure-names-remedy")
 def test_finalize_raises_the_pmix_error_only_for_a_failed_solver_whose_log_carries_the_text(tmp_path: Path):
-    """Property: ``finalize_sim`` raises on rc != 0 with the PMIx text, and on no other combination.
+    """Property: the exit check ``finalize_sim`` makes raises on rc != 0 with the PMIx text, and on no other cell.
 
-    Class: the four cells of (return code zero or nonzero) x (log carries the text or not), through the real
-    closure. REGRESSION: red before the call was wired, because the nonzero-with-text cell returned quietly.
-    Why required: the function being right is not the same as ``finalize_sim`` calling it, and a successful
-    solver whose log merely quotes the text must not raise. What kills it: scanning the log without the return
-    code check, or not calling the function. Second correct implementation: the check made in the executor after
-    ``finalize_sim`` returns, with this test reading the executor.
+    Class: the four cells of (return code zero or nonzero) x (log carries the text or not), through the unit
+    ``finalize_sim`` calls with the process's return code and log. REGRESSION: red before the call was wired, because
+    the nonzero-with-text cell returned quietly. Why required: a successful solver whose log merely quotes the text
+    must not raise. What kills it: scanning the log without the return code check, or not calling the detector.
+    Second correct implementation: the check made in the executor after ``finalize_sim`` returns, with this test
+    reading the executor.
     """
     with pytest.raises(PMIxSharedMemoryError):
-        _finalize_for(tmp_path / "a", _PMIX_LOG, returncode=1)
-    assert _finalize_for(tmp_path / "b", _PMIX_LOG, returncode=0) is None
-    assert _finalize_for(tmp_path / "c", _OTHER_MPI_LOG, returncode=1) is None
-    assert _finalize_for(tmp_path / "d", _OTHER_MPI_LOG, returncode=0) is None
+        _exit_check_for(tmp_path / "a", _PMIX_LOG, returncode=1)
+    assert _exit_check_for(tmp_path / "b", _PMIX_LOG, returncode=0) is None
+    assert _exit_check_for(tmp_path / "c", _OTHER_MPI_LOG, returncode=1) is None
+    assert _exit_check_for(tmp_path / "d", _OTHER_MPI_LOG, returncode=0) is None
 
 
 # ---------------------------------------------------------------------------
@@ -340,100 +334,68 @@ def test_finalize_raises_the_pmix_error_only_for_a_failed_solver_whose_log_carri
 # ---------------------------------------------------------------------------
 
 
-def _drive_runner_to_failure(monkeypatch, tmp_path: Path, log_text: str):
-    """Run ``run_simulation_runner.main`` over stand-in objects whose solver "run" writes ``log_text``.
+def _account_for_failed_attempt(monkeypatch, tmp_path: Path, log_text: str):
+    """Run the runner's incomplete-attempt accounting over a model log holding ``log_text``.
 
-    The analysis, system and scenario classes are replaced by mocks and the solver command is
-    ``bash -c`` printing the fixture text, so no solver, compile or MPI launch happens. Returns the exit
-    code, the stderr text and the list of terminal-failure bumps.
+    The scenario, run and analysis are mocks, so no solver, compile, MPI launch or runner ``main`` runs.
+    Returns the raised error or None, the return value, the logged text and the terminal-failure bumps.
     """
-    from unittest.mock import MagicMock
-
-    import hhemt.analysis as analysis_mod
-    import hhemt.run_simulation_runner as runner
-    import hhemt.scenario as scenario_mod
-    import hhemt.system as system_mod
-
-    tmp_path.mkdir(parents=True, exist_ok=True)
-    fixture = tmp_path / "fixture.txt"
-    fixture.write_text(log_text)
-    model_logfile = tmp_path / "logs" / "model_tritonswmm_evt0.log"
-
-    scenario = MagicMock()
-    scenario.log.scenario_creation_complete.get.return_value = True
-    scenario.run.model_run_completed.return_value = False
-    scenario.run.prepare_simulation_command.return_value = (
-        ["bash", "-c", f"cat {fixture}; exit 1"],
-        {},
-        model_logfile,
-        0,
-    )
-    # The resume-count field is addressed by a computed name: a literal spelling would make the n-resumes
-    # census test list this file as an unclassified consumer, and this test is not one.
-    resume_count_field = "n_" + "resumes"
-    getattr(scenario.get_log.return_value, resume_count_field).get.return_value = 0
-    scenario.get_log.return_value.force_rerun_pending.get.return_value = False
-    analysis = MagicMock()
-    analysis.cfg_analysis.resume_interruption_schedule = None
-    monkeypatch.setattr(analysis_mod, "TRITONSWMM_analysis", lambda *a, **k: analysis)
-    monkeypatch.setattr(system_mod, "TRITONSWMM_system", lambda *a, **k: MagicMock())
-    monkeypatch.setattr(scenario_mod, "TRITONSWMM_scenario", lambda *a, **k: scenario)
-    bumps: list[str] = []
-    monkeypatch.setattr(runner, "_native_compile_error_or_skip_in_container", lambda *a, **k: None)
-    monkeypatch.setattr(runner, "_consecutive_failure_budget_refusal", lambda *a, **k: None)
-    monkeypatch.setattr(runner, "_bump_terminal_failures", lambda sc, mt: bumps.append(mt) or 1)
-    monkeypatch.setattr(runner, "_write_failed_marker", lambda ctx: None)
-    monkeypatch.setattr(runner, "wait_with_bind_watchdog", lambda proc, logfile, window_s: (proc.wait(), False))
-    monkeypatch.setattr(runner, "record_dir_for", lambda *a, **k: tmp_path / "gb")
-    monkeypatch.setattr(runner, "reset_record_dir", lambda *a, **k: None)
-    monkeypatch.delenv("SLURM_JOB_ID", raising=False)
-    for name in ("a.yaml", "s.yaml"):
-        (tmp_path / name).write_text("{}")
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            "runner",
-            "--event-iloc",
-            "0",
-            "--system-config",
-            str(tmp_path / "s.yaml"),
-            "--analysis-config",
-            str(tmp_path / "a.yaml"),
-            "--model-type",
-            "tritonswmm",
-        ],
-    )
     import io
     import logging
+    from unittest.mock import MagicMock
 
+    import hhemt.run_simulation_runner as runner
+
+    model_logfile = tmp_path / "logs" / "model_tritonswmm_evt0.log"
+    model_logfile.parent.mkdir(parents=True)
+    model_logfile.write_text(log_text)
+    run = MagicMock()
+    run.fall_back_from_exchange_replay_refusal.return_value = None
+    bumps: list[str] = []
+    monkeypatch.setattr(runner, "_bump_terminal_failures", lambda sc, mt: bumps.append(mt) or 1)
+    monkeypatch.setattr(runner, "_write_failed_marker", lambda ctx: None)
     stream = io.StringIO()
     handler = logging.StreamHandler(stream)
     runner.logger.addHandler(handler)
+    raised = None
+    returned = None
     try:
-        rc = runner.main()
+        returned = runner._account_for_incomplete_run(
+            MagicMock(),
+            run,
+            MagicMock(),
+            model_logfile,
+            event_iloc=0,
+            model_type="tritonswmm",
+            resumed_step=0,
+            marker_ctx=None,
+        )
+    except PMIxSharedMemoryError as err:
+        raised = err
     finally:
         runner.logger.removeHandler(handler)
-    return rc, stream.getvalue(), bumps
+    return raised, returned, stream.getvalue(), bumps
 
 
+@pytest.mark.contract("pmix-failure-names-remedy")
 def test_runner_failure_with_the_pmix_text_logs_the_remedy_and_without_it_does_not(monkeypatch, tmp_path: Path):
-    """Property: a failed runner whose model log carries the PMIx sentence logs the remedy; any other failure does not.
+    """Property: a failed runner attempt whose model log carries the PMIx sentence raises the remedy; any other
+    failure returns 1, counts the terminal failure and raises nothing.
 
     Class: REGRESSION on the Snakemake path. Before this chunk's round 2 the runner never called the detector, so
-    a SLURM failure ended as "did not complete successfully" with no cause. Both arms run the real ``main`` over
-    mocked objects with a fabricated solver command. Why required: the failure the remedy exists for occurs only
+    a SLURM failure ended as "did not complete" with no cause. Both arms run the real incomplete-attempt accounting
+    the runner's ``main`` calls, over mocked objects. Why required: the failure the remedy exists for occurs only
     under PMIx, which in this toolkit means an srun or mpirun launch under the runner; the in-process
-    ``finalize_sim`` test cannot see it. What kills it: removing the call from the runner, or calling it outside
-    the ``try``, which would escape ``main`` as an uncaught exception instead of returning 1. Second correct
-    implementation: calling the detector in the ``except`` arm from the saved log path.
+    ``finalize_sim`` test cannot see it. What kills it: removing the detector call from the accounting, or calling it
+    after the failure is counted, which would count the failure twice once ``main``'s ``except`` arm counts it.
+    Second correct implementation: calling the detector in ``main``'s ``except`` arm from the saved log path.
     """
-    rc, out, bumps = _drive_runner_to_failure(monkeypatch, tmp_path / "hit", _PMIX_LOG)
-    assert rc == 1
-    assert "pmix_gds: hash" in out and "Exception occurred during simulation execution" in out
-    assert bumps == ["tritonswmm"]
+    raised, returned, _, bumps = _account_for_failed_attempt(monkeypatch, tmp_path / "hit", _PMIX_LOG)
+    assert raised is not None and returned is None
+    assert "pmix_gds: hash" in str(raised)
+    assert bumps == []
 
-    rc, out, bumps = _drive_runner_to_failure(monkeypatch, tmp_path / "miss", _OTHER_MPI_LOG)
-    assert rc == 1
+    raised, returned, out, bumps = _account_for_failed_attempt(monkeypatch, tmp_path / "miss", _OTHER_MPI_LOG)
+    assert raised is None and returned == 1
     assert "pmix_gds: hash" not in out and "Simulation did not complete successfully" in out
     assert bumps == ["tritonswmm"]

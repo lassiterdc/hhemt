@@ -83,6 +83,7 @@ def _write_tiny_zip(path: Path) -> None:
 
 
 def test_a_staged_zip_round_trips_through_the_hydroshare_fetch_in_under_two_minutes(tmp_path, monkeypatch) -> None:
+    """Simulation-bearing because: a live HydroShare resource and wall limit cannot be reproduced by a fake."""
     resource_id = _require_hydroshare()
     monkeypatch.setenv("HHEMT_HYDROSHARE_BAG_TIMEOUT_S", _BAG_DEADLINE_S)
 

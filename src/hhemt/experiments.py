@@ -1381,31 +1381,43 @@ class TRITON_SWMM_experiment:
                 hs = cls._connect_to_hydroshare(key)
             hs_resource = hs.resource(key)
             zip_path = cls._download_hydroshare_bag(hs_resource, key, dest.parent)
-            # Threaded extract (same files and bytes as extractall) because a Bag holds many
-            # small files and creating them serially is the cost on a shared file system.
-            extract_zip(zip_path, dest.parent)
-            with ZipFile(zip_path, "r") as z:
-                top_level_dirs = {Path(f).parts[0] for f in z.namelist() if Path(f).parts}
-            if len(top_level_dirs) == 1:
-                bag_root = dest.parent / next(iter(top_level_dirs))
-            else:
-                raise ProcessingError(
-                    operation="hydroshare_bag_extract",
-                    filepath=str(zip_path),
-                    reason=("ZIP has multiple top-level folders; cannot determine Bag root."),
-                )
-            if validate:
-                cls._validate_hydroshare_bag(bag_root, pinned=bool(expected_manifest))
-            cls._verify_manifest(bag_root, expected_manifest)
-            bag_root.rename(dest)
-            zip_path.unlink()  # EXEMPT-DU: test-example-fixture
-            return dest
+            return cls._land_hydroshare_bag(zip_path, dest, expected_manifest=expected_manifest, validate=validate)
 
         raise ProcessingError(
             operation="deposit_fetch",
             filepath=None,
             reason=f"unknown deposit host {host!r} (expected 'zenodo' or 'hydroshare')",
         )
+
+    @classmethod
+    def _land_hydroshare_bag(
+        cls, zip_path: Path, dest: Path, *, expected_manifest: dict[str, str] | None, validate: bool
+    ) -> Path:
+        """Extract the downloaded bag zip beside ``dest``, check the bag, and rename its root to ``dest``.
+
+        The landing half of the HydroShare arm of ``_fetch_deposit_files``, split out so the extraction and the checks
+        are run over a staged zip without a download. The zip sits in ``dest.parent``, where the download saves it;
+        it is removed once the bag is at ``dest``. Returns ``dest``.
+        """
+        # Threaded extract (same files and bytes as extractall) because a Bag holds many
+        # small files and creating them serially is the cost on a shared file system.
+        extract_zip(zip_path, dest.parent)
+        with ZipFile(zip_path, "r") as z:
+            top_level_dirs = {Path(f).parts[0] for f in z.namelist() if Path(f).parts}
+        if len(top_level_dirs) == 1:
+            bag_root = dest.parent / next(iter(top_level_dirs))
+        else:
+            raise ProcessingError(
+                operation="hydroshare_bag_extract",
+                filepath=str(zip_path),
+                reason=("ZIP has multiple top-level folders; cannot determine Bag root."),
+            )
+        if validate:
+            cls._validate_hydroshare_bag(bag_root, pinned=bool(expected_manifest))
+        cls._verify_manifest(bag_root, expected_manifest)
+        bag_root.rename(dest)
+        zip_path.unlink()  # EXEMPT-DU: test-example-fixture
+        return dest
 
     #: The environment variable that sets how many seconds a HydroShare fetch waits for the server to
     #: build the BagIt archive of a resource.
@@ -1462,6 +1474,15 @@ class TRITON_SWMM_experiment:
         """
         timeout_s = cls._hydroshare_bag_timeout_s()
         session, path = cls._hydroshare_session_and_bag_path(hs_resource)
+        return cls._poll_for_bag(session, path, res_identifier, save_dir, timeout_s)
+
+    @classmethod
+    def _poll_for_bag(cls, session, path: str, res_identifier: str, save_dir: Path, timeout_s: float) -> Path:
+        """Poll ``path`` through ``session`` until the bag zip is served or ``timeout_s`` has passed.
+
+        The waiting half of ``_download_hydroshare_bag``, split out so the deadline and the message it raises are
+        checked over a stand-in session without a network connection. Returns the path of the saved zip.
+        """
         started = time.monotonic()
         while True:
             response = session.get(path, status_code=200, allow_redirects=True, timeout=60)
@@ -1708,8 +1729,6 @@ class TRITON_SWMM_experiment:
         3. **Interactive sign-in** — the last resort, for a human at a terminal with no env
            credentials configured.
         """
-        import os
-
         if HydroShare is None:
             raise ProcessingError(
                 operation="hydroshare_connect",
@@ -1720,7 +1739,18 @@ class TRITON_SWMM_experiment:
                     f"https://www.hydroshare.org/resource/{res_identifier}/"
                 ),
             )
-        hs = HydroShare()  # no args -> unauthenticated requests.Session, no userInfo call
+        return cls._connect_with(HydroShare, res_identifier)
+
+    @classmethod
+    def _connect_with(cls, hydroshare, res_identifier: str):
+        """The three-tier connection of ``_connect_to_hydroshare`` over ``hydroshare``, the client class to construct.
+
+        Split out so the tiers (anonymous read, env credentials, interactive sign-in) are checked over a stand-in
+        client without a network connection.
+        """
+        import os
+
+        hs = hydroshare()  # no args -> unauthenticated requests.Session, no userInfo call
         try:
             hs.resource(res_identifier, validate=True)  # public read -> 200, no auth
             return hs
@@ -1738,7 +1768,7 @@ class TRITON_SWMM_experiment:
                     flush=True,
                 )
                 try:
-                    hs_auth = HydroShare(username=username, password=password)
+                    hs_auth = hydroshare(username=username, password=password)
                     hs_auth.resource(res_identifier, validate=True)
                 except Exception as auth_exc:  # noqa: BLE001
                     raise RuntimeError(

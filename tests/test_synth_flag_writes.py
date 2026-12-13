@@ -18,9 +18,10 @@ from hhemt.workflow import ResolvedForceRerunSpec
 _ALL_MODELS = ("triton", "tritonswmm", "swmm")
 
 
-def test_run_emits_flag_and_sidecar(synthetic_multisim_completed):
+@pytest.mark.contract("status-flag-writes-and-force-rerun")
+def test_run_emits_flag_and_sidecar(golden_multisim_analysis):
     """After a completed run, every `_status/*.flag` carries a `.flag.json` sidecar."""
-    analysis = synthetic_multisim_completed
+    analysis = golden_multisim_analysis
     status_dir = analysis.analysis_paths.analysis_dir / "_status"
     flags = list(status_dir.glob("*.flag"))
     assert flags, "expected at least one flag file after completed run"
@@ -157,7 +158,8 @@ def test_delete_flags_for_force_rerun_all_clears_status_dir(synth_sensitivity_an
     assert (status_dir / (upstream + ".json")).exists()
 
 
-def test_override_force_rerun_clears_processing_log_outputs(synthetic_sensitivity_completed_isolated):
+@pytest.mark.contract("status-flag-writes-and-force-rerun")
+def test_override_force_rerun_clears_processing_log_outputs(golden_sensitivity_analysis):
     """After override_force_rerun, the per-scenario per-model log
     processing_log.outputs MUST be cleared so _already_written returns False.
 
@@ -167,7 +169,7 @@ def test_override_force_rerun_clears_processing_log_outputs(synthetic_sensitivit
     """
     from hhemt.scenario import TRITONSWMM_scenario
 
-    sensitivity = synthetic_sensitivity_completed_isolated
+    sensitivity = golden_sensitivity_analysis.sensitivity
     analysis = sensitivity.experiment
 
     # Identify the first member_id and capture pre-invalidation log state.
@@ -189,11 +191,12 @@ def test_override_force_rerun_clears_processing_log_outputs(synthetic_sensitivit
     )
 
 
-def test_override_force_rerun_does_not_clear_other_member_processing_log(synthetic_sensitivity_completed_isolated):
+@pytest.mark.contract("status-flag-writes-and-force-rerun")
+def test_override_force_rerun_does_not_clear_other_member_processing_log(golden_sensitivity_analysis):
     """force_rerun={"sa_id":[<first>]} MUST NOT touch other member's processing log."""
     from hhemt.scenario import TRITONSWMM_scenario
 
-    sensitivity = synthetic_sensitivity_completed_isolated
+    sensitivity = golden_sensitivity_analysis.sensitivity
     analysis = sensitivity.experiment
     member_ids = list(sensitivity.members.keys())
     if len(member_ids) < 2:
@@ -217,12 +220,13 @@ def test_override_force_rerun_does_not_clear_other_member_processing_log(synthet
     )
 
 
-def test_override_force_rerun_event_iloc_invalidates_only_named_events(synthetic_multisim_completed_isolated):
+@pytest.mark.contract("status-flag-writes-and-force-rerun")
+def test_override_force_rerun_event_iloc_invalidates_only_named_events(golden_multisim_analysis):
     """Non-sensitivity force-rerun: event_iloc=[1] invalidates the named event's
     log but leaves the other event_iloc untouched."""
     from hhemt.scenario import TRITONSWMM_scenario
 
-    analysis = synthetic_multisim_completed_isolated
+    analysis = golden_multisim_analysis
     n_sims = len(analysis.df_sims)
     if n_sims < 2:
         import pytest as _pytest

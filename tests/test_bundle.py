@@ -269,7 +269,10 @@ def test_reprex_bundle_carries_runnable_set(rendered_synth_multi_sim, tmp_path: 
     """R10/R11: an emitted reprex bundle carries the minimal runnable set at its root
     (reprex_config.yaml + a scrubbed hpc_system_config template + the Snakefile source
     + the Workflow-Run-Crate ro-crate-metadata.json), and the crate is typed as a WRC
-    with the generated Snakefile as its mainEntity ComputationalWorkflow."""
+    with the generated Snakefile as its mainEntity ComputationalWorkflow.
+
+    Simulation-bearing because: the bundle is emitted from a real run, so its HPC template must actually load.
+    """
     import json
     import re
     import zipfile

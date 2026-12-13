@@ -79,6 +79,8 @@ def test_the_node_store_series_integrate_to_the_capture_they_were_read_from(outf
     cannot hide in a zero.
     Killed by: that negation. A second correct implementation averages over the interval with another quadrature of
     the same step-wise series; the integrals agree, so it still passes.
+
+    Simulation-bearing because: the series and capture are real outputs, so the integral is a real check.
     """
     import pandas as pd
 
@@ -350,6 +352,8 @@ def test_with_no_list_the_work_branch_solver_writes_what_the_pinned_solver_wrote
     list, and must see the same comparison differ.
     Killed by: any difference above. A second correct implementation writes the unchanged cfg in another order; it
     fails the cfg comparison, so the comparison is on the arms' own bytes, not on a regenerated reference.
+
+    Simulation-bearing because: it compares output of the real work-branch solver with the pinned solver.
     """
     _require_chunk()
     pin, new = outfall_arm("none_pin"), outfall_arm("none")
@@ -383,6 +387,8 @@ def test_a_driven_outfall_writes_its_stage_capture_and_the_ingested_series(outfa
     dry rule); `test_a_wet_cell_sets_the_stage_to_the_cells_level...` varies that property, the cell's wetness,
     and must see the stage leave the invert.
     Killed by: those. A second correct implementation lists the sidecar's names in another case; names are folded.
+
+    Simulation-bearing because: the stage capture is written by the real solver, then ingested.
     """
     _require_chunk()
     from hhemt.scenario import driven_outfalls_file_for
@@ -436,6 +442,8 @@ def test_a_driven_outfall_closes_the_domain_balance_with_the_two_new_terms(outfa
     deficit is booked (inside or outside the sum) is not discriminated, and `deficit >= 0` passes for an all-zero
     column. The nonzero-deficit case belongs to the solver's own suite.
     Killed by: a balance omitting the backflow term, and a wrong-signed backflow column.
+
+    Simulation-bearing because: the balance closes only on terms a real coupled solver run wrote.
     """
     _require_chunk()
     arm = outfall_arm("driven_surge")
@@ -468,6 +476,8 @@ def test_a_wet_cell_sets_the_stage_to_the_cells_level_and_the_sewer_takes_backfl
     varied (the datum offset `_SURGE_OFFSET_M` raises the whole record).
     Killed by: the invert-always and ignored-stage implementations. A second correct implementation sets the stage
     in another unit and converts back; the node store is in meters either way.
+
+    Simulation-bearing because: stage and backflow are outputs of a real coupled run on a wet cell.
     """
     _require_chunk()
     arm = outfall_arm("driven_surge")
@@ -490,6 +500,8 @@ def test_a_driven_outfall_changes_the_rasters(outfall_arm) -> None:
     `none_pin` is the equality `test_with_no_list...` asserts, so the comparison discriminates.
     Killed by: a solver that ignores the key. A second correct implementation moves different cells; the
     assertion is only that some raster differs.
+
+    Simulation-bearing because: only a real solver run shows a driven outfall changes the rasters.
     """
     _require_chunk()
     none, driven = outfall_arm("none"), outfall_arm("driven")
@@ -512,6 +524,8 @@ def test_clear_raw_all_leaves_the_stage_capture_and_the_ingestion_read_it(outfal
     their rasters, so the property under suspicion, the clearing, is the one varied.
     Killed by: those. A second correct implementation moves the capture under `swmm/`; the assertion finds it at any
     depth, as the toolkit does.
+
+    Simulation-bearing because: the capture and its ingestion after clear_raw exist only in a real run.
     """
     _require_chunk()
     arm = outfall_arm("driven_clear")
@@ -563,6 +577,8 @@ def test_crown_rim_runs_with_the_outlet_conduits_area_equivalent_diameter(outfal
     one-barrel circular 1.0 m outlet all three give 1.0 m. The rule choice is carried by the Norfolk rectangles in
     `tests/test_open_water_outfalls.py`.
     Killed by: the constant diameter at the node, a row on the wrong node, and a diameter in the loss column.
+
+    Simulation-bearing because: only a real run shows the solver takes the equivalent diameter at the outlet.
     """
     _require_chunk()
     from hhemt.process_simulation import read_written_manhole_table
@@ -604,6 +620,8 @@ def test_crown_rim_under_the_dem_rim_route_exempts_the_listed_node_only(outfall_
     same scenario, so a build that ignores the exemption counts every node and fails.
     Killed by: those. A second correct implementation exempts through a differently named list; the assertion is
     on the solver's count, which does not depend on the file's name.
+
+    Simulation-bearing because: the exemption shows only in how a real run treats the listed node.
     """
     _require_chunk()
     from hhemt.scenario import dem_rim_exempt_nodes_file_for

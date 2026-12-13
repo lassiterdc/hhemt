@@ -7,6 +7,8 @@ Maps to atomic plan "setup-target-mem-and-a100-compile-fix" — Parts A and B.
 import re
 from types import SimpleNamespace
 
+import pytest
+
 from hhemt.system import TRITONSWMM_system
 
 # ----------------------------------------------------------------------------
@@ -109,25 +111,13 @@ def _fake_swmm_self(tmp_path, modules):
 
 
 def _generate_swmm_script(tmp_path, modules, monkeypatch):
-    import hhemt.system as _sys_mod
-
-    def _fake_run(cmd, stdout=None, stderr=None, **kwargs):
-        # The emitter polls its logfile for this marker before returning.
-        if stdout is not None:
-            stdout.write("script finished\n")
-        return SimpleNamespace(returncode=0)
-
-    monkeypatch.setattr(_sys_mod.subprocess, "run", _fake_run)
-    TRITONSWMM_system._compile_SWMM_locked(
-        _fake_swmm_self(tmp_path, modules),
-        recompile_if_already_done_successfully=True,
-        redownload_swmm_if_exists=False,
-        verbose=False,
-        build_dir=tmp_path,
-    )
-    return (tmp_path / "compile_swmm.sh").read_text()
+    """The text of the script ``_compile_SWMM_locked`` writes, from the step that writes it; nothing is run."""
+    return TRITONSWMM_system._write_swmm_compile_script(
+        _fake_swmm_self(tmp_path, modules), tmp_path, redownload_swmm_if_exists=False
+    ).read_text()
 
 
+@pytest.mark.contract("swmm-compile-script-module-block")
 def test_swmm_compile_script_pins_the_module_compiler(tmp_path, monkeypatch):
     text = _generate_swmm_script(tmp_path, "gompi/14.2.0_5.0.7 miniforge/24.3.0-py3.11", monkeypatch)
     assert "module purge" in text
@@ -137,6 +127,7 @@ def test_swmm_compile_script_pins_the_module_compiler(tmp_path, monkeypatch):
     assert text.index('export CC="$(command -v gcc)"') < text.index("cmake ")
 
 
+@pytest.mark.contract("swmm-compile-script-module-block")
 def test_swmm_compile_script_produces_conda_lib_before_consuming_it(tmp_path, monkeypatch):
     """W4/W5: the script consumed ${CONDA_LIB} while never calling its only
     producer. Assert producer-before-consumer, not merely that both appear."""
@@ -147,6 +138,7 @@ def test_swmm_compile_script_produces_conda_lib_before_consuming_it(tmp_path, mo
     assert text.index(producer) < text.index(consumer)
 
 
+@pytest.mark.contract("swmm-compile-script-module-block")
 def test_swmm_compile_script_unchanged_without_modules(tmp_path, monkeypatch):
     """Local dev / synth tier: no additional_modules -> no module block at all, so
     the pre-change script is reproduced byte-for-byte."""

@@ -20,13 +20,10 @@ Four groups of tests:
    the validator detects them. Some failure modes (compilation flag,
    per-scenario log fields) are re-overwritten by the analysis __init__'s
    resume-detection and aren't reliably triggerable via this path; those
-   are covered by the synthetic tests above. These need a compiled and run
-   synth cache: their fixtures request ``tritonswmm_cpu_compiled`` (the
-   compile-tier gate) and a ``synthetic_*_completed`` fixture that runs the
-   cached tree. The fast tier deselects all four on either of two marks, each
-   sufficient alone: their own ``requires_snakemake_subprocess`` mark, and the
-   ``compile_tier`` mark the suite's conftest adds at collection to every test
-   whose fixtures reach ``tritonswmm_cpu_compiled``.
+   are covered by the synthetic tests above. These need a finished analysis
+   tree: their fixtures clone a golden tree (``golden_multisim_analysis`` and
+   ``golden_sensitivity_analysis``), so no solver is compiled or run. The fast
+   tier deselects all four by their own ``requires_snakemake_subprocess`` mark.
 
 3. **EDA-calc check tests** (``test_eda_*``): drive ``check_eda_calc_ran``
    with a namespace stub carrying the four enumeration-gate terms, and pin
@@ -47,6 +44,7 @@ import pytest
 from hhemt.analysis_validation import (
     CheckResult,
     ValidationReport,
+    persist_validation_report,
     validate_analysis,
 )
 from hhemt.config.report import DEFAULT_REPORT_CONFIG
@@ -302,34 +300,26 @@ def test_renders_full_html_doc(tmp_path):
 
 
 @pytest.fixture
-def failing_synth_multi_sim_analysis(
-    tritonswmm_cpu_compiled, synthetic_multisim_completed, synth_multi_sim_analysis_cached, tmp_path
-):
-    """Clone synth_multi_sim cached fixture, inject failures BEFORE construction.
+def failing_synth_multi_sim_analysis(golden_multisim_analysis, tmp_path):
+    """Clone the multisim golden tree, inject failures BEFORE construction.
 
-    The cached analysis must have been RUN (compiled binaries + real summaries on
-    disk) for the injected-failure clone to be meaningful. ``synthetic_multisim_completed``
-    supplies that: it runs the multisim workflow on this same cached tree unless its
-    completion marker is current AND that marker's payload is present on disk.
-    ``tritonswmm_cpu_compiled`` is the compile-tier gate:
-    it skips without cmake+mpic++ and HARD-FAILS under HHEMT_REQUIRE_COMPILE_TIER=1."""
-    paths = prepare_clone_dir(synth_multi_sim_analysis_cached, tmp_path)
+    The cloned analysis must hold a finished tree (real summaries on disk) for the injected-failure clone to be
+    meaningful; the golden is one, and cloning it compiles and runs nothing."""
+    paths = prepare_clone_dir(golden_multisim_analysis, tmp_path)
     inject_multi_sim_failures_at_paths(paths)
     return construct_analysis_from_paths(paths)
 
 
 @pytest.fixture
-def failing_synth_sensitivity_analysis(
-    tritonswmm_cpu_compiled, synthetic_sensitivity_completed, synth_sensitivity_analysis_cached, tmp_path
-):
-    """Clone synth_sensitivity cached fixture, inject failures BEFORE construction.
-    Same arrangement as ``failing_synth_multi_sim_analysis``: ``synthetic_sensitivity_completed``
-    runs this same cached sensitivity tree, and ``tritonswmm_cpu_compiled`` is the gate."""
-    paths = prepare_clone_dir(synth_sensitivity_analysis_cached, tmp_path)
+def failing_synth_sensitivity_analysis(golden_sensitivity_analysis, tmp_path):
+    """Clone the sensitivity golden tree, inject failures BEFORE construction.
+    Same arrangement as ``failing_synth_multi_sim_analysis``, over ``golden_sensitivity_analysis``."""
+    paths = prepare_clone_dir(golden_sensitivity_analysis, tmp_path)
     inject_sensitivity_failures_at_paths(paths)
     return construct_analysis_from_paths(paths)
 
 
+@pytest.mark.contract("validation-report-on-finished-tree")
 @pytest.mark.requires_snakemake_subprocess
 def test_validation_report_multi_sim_failing_disk_mutations(failing_synth_multi_sim_analysis):
     """Disk mutations the analysis init can't undo: file deletions for analysis-summary checks."""
@@ -340,6 +330,7 @@ def test_validation_report_multi_sim_failing_disk_mutations(failing_synth_multi_
     assert "Analysis summaries created" in failed_check_names
 
 
+@pytest.mark.contract("validation-report-on-finished-tree")
 @pytest.mark.slow
 @pytest.mark.requires_snakemake_subprocess
 def test_validation_report_sensitivity_failing_disk_mutations(failing_synth_sensitivity_analysis):
@@ -350,10 +341,13 @@ def test_validation_report_sensitivity_failing_disk_mutations(failing_synth_sens
     assert "Analysis summaries created" in failed_check_names
 
 
+@pytest.mark.contract("validation-report-on-finished-tree")
 @pytest.mark.requires_snakemake_subprocess
 def test_errors_and_warnings_renders_html_multi_sim_real(failing_synth_multi_sim_analysis, tmp_path):
     """End-to-end render against a real (cloned + mutated) analysis."""
     out_path = tmp_path / "ew_multi_sim.html"
+    # A golden carries no validation_report.json (the scenario-status export writes it), so persist the mutated tree's.
+    persist_validation_report(failing_synth_multi_sim_analysis)
     render(failing_synth_multi_sim_analysis, DEFAULT_REPORT_CONFIG, out_path)
     assert out_path.exists() and out_path.stat().st_size > 0
     html = out_path.read_text()
@@ -366,11 +360,13 @@ def test_errors_and_warnings_renders_html_multi_sim_real(failing_synth_multi_sim
     assert "Every consolidated DataTree the analysis owes is present on disk" in html
 
 
+@pytest.mark.contract("validation-report-on-finished-tree")
 @pytest.mark.slow
 @pytest.mark.requires_snakemake_subprocess
 def test_errors_and_warnings_renders_html_sensitivity_real(failing_synth_sensitivity_analysis, tmp_path):
     """End-to-end render against a real (cloned + mutated) sensitivity analysis."""
     out_path = tmp_path / "ew_sensitivity.html"
+    persist_validation_report(failing_synth_sensitivity_analysis)
     render(failing_synth_sensitivity_analysis, DEFAULT_REPORT_CONFIG, out_path)
     assert out_path.exists() and out_path.stat().st_size > 0
     html = out_path.read_text()

@@ -437,10 +437,15 @@ def test_a_log_with_undecodable_bytes_is_still_read(tmp_path):
 # --------------------------------------------------------------------------------------
 
 
-def _runner_main() -> ast.FunctionDef:
+def _runner_function(name: str) -> ast.FunctionDef:
     src = (Path(hhemt.__file__).parent / "run_simulation_runner.py").read_text()
     tree = ast.parse(src)
-    return next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "main")
+    return next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == name)
+
+
+def _runner_main() -> ast.FunctionDef:
+    """The function that holds the not-completed accounting, ``_account_for_incomplete_run``, which ``main`` returns."""
+    return _runner_function("_account_for_incomplete_run")
 
 
 def _calls_in(node: ast.AST) -> list[tuple[int, str]]:
@@ -464,18 +469,23 @@ def test_the_runner_repairs_before_it_records_the_failure_and_still_fails_the_at
     the behaviour of the method is pinned above. Second correct implementation: the call sited inside a
     helper that the branch calls, which this test would need adjusting for.
     """
-    main = _runner_main()
-    branches = [
+    helper = _runner_main()
+    entries = [
         n
-        for n in ast.walk(main)
+        for n in ast.walk(_runner_function("main"))
         if isinstance(n, ast.If)
         and isinstance(n.test, ast.UnaryOp)
         and isinstance(n.test.op, ast.Not)
         and any(name == "model_run_completed" for _, name in _calls_in(n.test))
-        and any(name == "_bump_terminal_failures" for _, name in _calls_in(n))
+        and any(
+            isinstance(r, ast.Return) and r.value is not None and any(nm == helper.name for _, nm in _calls_in(r.value))
+            for stmt in n.body
+            for r in ast.walk(stmt)
+        )
     ]
-    assert len(branches) == 1, "expected exactly one not-completed branch that counts a terminal failure"
-    branch = branches[0]
+    assert len(entries) == 1, "expected exactly one not-completed branch in main that returns the accounting"
+    assert any(name == "_bump_terminal_failures" for _, name in _calls_in(helper)), "the accounting counts a failure"
+    branch = helper
     calls = _calls_in(branch)
     fallback_lines = [ln for ln, name in calls if name == "fall_back_from_exchange_replay_refusal"]
     bump_lines = [ln for ln, name in calls if name == "_bump_terminal_failures"]

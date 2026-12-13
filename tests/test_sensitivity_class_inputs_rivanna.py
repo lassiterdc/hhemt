@@ -87,6 +87,7 @@ def test_class_rule_matches_prepared_inputs(
     triton_only_cpu_compiled,
     tmp_path,
 ):
+    """Simulation-bearing because: it prepares real scenarios on compiled builds and compares their input files."""
     analysis = clone_analysis_to_tmp(synth_all_models_analysis_cached, tmp_path)
     analysis.cfg_analysis.adapter_keys = list(registry.keys())
     analysis.cfg_analysis.run_mode = "serial"

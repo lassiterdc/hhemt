@@ -19,6 +19,8 @@ from hhemt.version_migration.constants import (
     COMBINED_BUNDLE_SCHEMA_VERSION,
 )
 
+pytestmark = pytest.mark.usefixtures("scheduler_binaries_absent")
+
 
 def test_requires_two_bundles(tmp_path):
     with pytest.raises(ConfigurationError):

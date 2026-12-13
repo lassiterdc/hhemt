@@ -1,7 +1,8 @@
 """Reviewer probes of the complement runner's refusals and the role derivation (design DR-8, AC-1.3).
 
-None of these reaches pytest-in-a-subprocess or a solver: each calls the runner's own functions over a hand-written
-run directory and stops at the refusal, so none is simulation-bearing.
+None of these reaches pytest-in-a-subprocess or a solver: each calls the refusing step of the runner
+(``_append_complement_chunk`` or ``_require_run_dir``, the steps ``main`` runs before it starts a chunk) over a
+hand-written run directory and stops at the refusal, so none is simulation-bearing.
 """
 
 from __future__ import annotations
@@ -12,6 +13,8 @@ from pathlib import Path
 import pytest
 
 import hhemt.suite._runner as R
+
+pytestmark = pytest.mark.contract("complement-runner-refusals")
 
 
 def _run_dir(root: Path, *, declared: list[str], chunks: list[dict] | None = None) -> Path:
@@ -42,7 +45,7 @@ def test_an_empty_declared_complement_is_refused_and_appends_nothing(tmp_path):
     run_dir = _run_dir(tmp_path, declared=[])
     before = (run_dir / "manifest.json").read_bytes()
     with pytest.raises(SystemExit) as raised:
-        R.main(_args(run_dir))
+        R._append_complement_chunk(R.build_parser().parse_args(_args(run_dir)))
     assert raised.value.code not in (0, None)
     assert (run_dir / "manifest.json").read_bytes() == before
     assert not (run_dir / "chunks").exists()
@@ -54,7 +57,9 @@ def test_a_directory_without_a_manifest_is_refused(tmp_path):
     empty = tmp_path / "unplanned"
     empty.mkdir()
     with pytest.raises(SystemExit) as raised:
-        R.main(["--complement", "--run-dir", str(empty), "--toolkit", str(tmp_path)])
+        R._append_complement_chunk(
+            R.build_parser().parse_args(["--complement", "--run-dir", str(empty), "--toolkit", str(tmp_path)])
+        )
     assert raised.value.code not in (0, None)
     assert list(empty.iterdir()) == []
 
@@ -62,7 +67,7 @@ def test_a_directory_without_a_manifest_is_refused(tmp_path):
 def test_the_mode_without_a_run_dir_is_refused(tmp_path):
     """Input class: ``--complement`` alone, as ``--chunk`` alone is refused."""
     with pytest.raises(SystemExit) as raised:
-        R.main(["--complement", "--toolkit", str(tmp_path)])
+        R._require_run_dir(R.build_parser().parse_args(["--complement", "--toolkit", str(tmp_path)]))
     assert raised.value.code not in (0, None)
 
 
@@ -79,7 +84,7 @@ def test_a_run_holding_a_complement_chunk_is_refused_whatever_its_position(tmp_p
     run_dir = _run_dir(tmp_path, declared=["t.py::a"], chunks=chunks)
     before = (run_dir / "manifest.json").read_bytes()
     with pytest.raises(SystemExit) as raised:
-        R.main(_args(run_dir))
+        R._append_complement_chunk(R.build_parser().parse_args(_args(run_dir)))
     message = str(raised.value.code)
     assert "already has its complement chunk 0" in message
     assert "--chunk 0" in message

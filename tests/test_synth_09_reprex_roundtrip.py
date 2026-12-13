@@ -91,7 +91,10 @@ def test_reprex_roundtrip_native_problem_pairs_and_amendments(rendered_synth_sen
     The native fixture has no SIF in its crate (sif_reference_present is False, verify is
     a vacuous pass). Re-aiming preflight at a low-cap target profile with a seeded
     resource-exceeding row emits the (member_id, column) problem pair and marks the run not
-    runnable; amendments are labelled validated-vs-advisory."""
+    runnable; amendments are labelled validated-vs-advisory.
+
+    Simulation-bearing because: the bundle comes from a real rendered sensitivity master, not a hand-built one.
+    """
     sensitivity = rendered_synth_sensitivity.sensitivity
     bundle_dir = sensitivity.reprex_bundle(output_path=tmp_path / "reprex_native.zip")
     assert bundle_dir.is_dir()
@@ -124,7 +127,10 @@ def test_reprex_sif_digest_match_and_mismatch(rendered_synth_sensitivity, tmp_pa
     """R14: when the crate references a SIF (container bundle), reprex does a mandatory
     fail-closed sha256 digest match. The toolkit runs no signature check, so
     sif_signature_ok is always None. A digest mismatch raises ProcessingError before
-    any validation."""
+    any validation.
+
+    Simulation-bearing because: the bundle it injects a SIF into comes from a real rendered sensitivity master.
+    """
     sensitivity = rendered_synth_sensitivity.sensitivity
     bundle_dir = sensitivity.reprex_bundle(output_path=tmp_path / "reprex_container.zip")
     sif_path = _inject_sif(bundle_dir, sif_bytes=b"REFERENCE-SIF-BYTES")
@@ -146,7 +152,10 @@ def test_reprex_sif_digest_match_and_mismatch(rendered_synth_sensitivity, tmp_pa
 
 def test_analysis_reprex_bundle_degenerate_dispatch(rendered_synth_multi_sim, tmp_path: Path) -> None:
     """R18: the flat single-analysis facade dispatches; the zero-sensitivity degenerate
-    case has no rows to cap-scan, so it is runnable with no problem pairs."""
+    case has no rows to cap-scan, so it is runnable with no problem pairs.
+
+    Simulation-bearing because: the bundle comes from a real rendered multi-sim analysis, not a hand-built one.
+    """
     bundle_dir = rendered_synth_multi_sim.reprex_bundle(output_path=tmp_path / "reprex_single.zip")
     assert bundle_dir.is_dir()
 
@@ -168,6 +177,8 @@ def test_reprex_roundtrip_carries_and_resolves_every_sweep_sheet_path_cell(
     does not resolve to an existing file inside the bundle root after it. Control that must be flagged: deleting one
     carried file is refused naming its member and column. SIMULATION-BEARING (the rendered fixture): run on Rivanna
     scratch only.
+
+    Simulation-bearing because: the sweep sheet paths are those of a real rendered sensitivity master.
     """
     import shutil
     import zipfile

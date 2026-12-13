@@ -312,11 +312,13 @@ def _assert_coupled_swmm_ran_on_one_thread(analysis) -> None:
 
 
 def test_load_system_and_analysis(synth_all_models_analysis):
+    """Simulation-bearing because: its fixture builds the all-models analysis on disk; a stub cannot."""
     analysis = synth_all_models_analysis
     tst_ut.assert_file_exists(analysis.analysis_paths.simulation_directory, "simulation directory")
 
 
 def test_prepare_all_scenarios(synth_all_models_analysis_cached):
+    """Simulation-bearing because: it prepares real scenarios and checks folded inputs and the outfall row."""
     analysis = synth_all_models_analysis_cached
     analysis.run_prepare_scenarios_serially(
         overwrite_scenario_if_already_set_up=True,
@@ -328,6 +330,7 @@ def test_prepare_all_scenarios(synth_all_models_analysis_cached):
 
 
 def test_run_sim(synth_all_models_analysis_cached):
+    """Simulation-bearing because: it runs the real solvers in sequence and checks every scenario completed."""
     analysis = synth_all_models_analysis_cached
     analysis.run_sims_in_sequence(pickup_where_leftoff=False)
     tst_ut.assert_scenarios_run(analysis)
@@ -352,6 +355,7 @@ def test_run_sim(synth_all_models_analysis_cached):
 
 
 def test_process_sim(synth_all_models_analysis_cached):
+    """Simulation-bearing because: it processes the raw outputs the real solvers wrote into timeseries and summaries."""
     analysis = synth_all_models_analysis_cached
     enabled_models = tst_ut.get_enabled_model_types(analysis)
 
@@ -420,6 +424,8 @@ def test_observation_series_consolidate_into_the_one_analysis_store(synth_all_mo
 
     The analysis directory is shared, so the test removes the top-level entries it added; the consolidated tree it
     leaves carries no layout record, and the version-state tests refuse such a tree.
+
+    Simulation-bearing because: the observation series exist only in real run outputs, consolidated into zarr.
     """
     analysis = synth_all_models_analysis_cached
     ids = [pid for pid, __, __ in suite_conftest.FOLDED_OBSERVATION_POINTS]
@@ -458,6 +464,7 @@ def _assert_consolidation_lands_observations_in_the_one_store(analysis, ids, arm
 
 
 def test_swmm_cross_model_consistency(synth_all_models_analysis_cached):
+    """Simulation-bearing because: it compares SWMM-only and TRITON-SWMM outputs that only real runs write."""
     analysis = synth_all_models_analysis_cached
 
     if "swmm" not in tst_ut.get_enabled_model_types(analysis):
@@ -622,6 +629,8 @@ def test_hydrology_variant_local_runoff_invariant(synth_all_models_analysis_cach
     Mirrors ``swmm_runoff_modeling.write_hydrograph_files``'s two filters: the
     outfall-skip and the ``d_inflow.sum() > 0`` positive-inflow filter that
     selects the nodes actually delivering a hydrograph to TRITON.
+
+    Simulation-bearing because: it reads the .out and .rpt a real SWMM hydrology run wrote.
     """
     import pandas as pd
     from pyswmm import Output

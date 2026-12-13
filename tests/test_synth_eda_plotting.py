@@ -5,14 +5,17 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from hhemt.config.eda import eda_config
 from hhemt.eda import check_cross_sim_identity
 from hhemt.eda._plotting import render_eda_plots
 from hhemt.utils import resolve_experiment_tree
 
 
+@pytest.mark.contract("eda-plot-rendering")
 def test_render_cross_sim_identity_emits_master_rooted_with_source(
-    synthetic_sensitivity_completed,
+    golden_sensitivity_analysis,
 ):
     """The config-diff EDA plot emits under MASTER-ROOTED plots/eda/ and declares a
     BUNDLE-CARRIED data source (R3/D1 carriage guard). The redesigned plot reads the
@@ -22,7 +25,7 @@ def test_render_cross_sim_identity_emits_master_rooted_with_source(
     max_flow + per-sub compute-config attrs -- no smaller per-plot summary zarr
     suffices), so it declares that tree (the primary consolidated output carried into
     every render bundle) rather than an eda/<plot_id>.zarr artifact."""
-    analysis = synthetic_sensitivity_completed.experiment  # NOT the wrapper (D4)
+    analysis = golden_sensitivity_analysis  # NOT the wrapper
     # Run the calc first, mirroring analysis.eda()'s calc->plots order. The config-diff
     # plot itself reads the consolidated tree (not the calc's eda zarr), but the real
     # facade always runs calc before plots, so exercise that order here.
@@ -55,11 +58,12 @@ def test_render_cross_sim_identity_emits_master_rooted_with_source(
     assert payload["output_format"] == "html"
 
 
-def test_unknown_eda_plot_kind_raises(synthetic_sensitivity_completed):
+@pytest.mark.contract("eda-plot-rendering")
+def test_unknown_eda_plot_kind_raises(golden_sensitivity_analysis):
     """An unknown renderer-kind key fails fast at render_eda_plots."""
     import pytest
 
-    analysis = synthetic_sensitivity_completed.experiment
+    analysis = golden_sensitivity_analysis
     root = Path(analysis.analysis_paths.analysis_dir)
     with pytest.raises(ValueError, match="unknown EDA plot kind"):
         render_eda_plots(root, cfg_analysis=analysis.cfg_analysis, eda_cfg=eda_config(enabled_plots=["nope"]))

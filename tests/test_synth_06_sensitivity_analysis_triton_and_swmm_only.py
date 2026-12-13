@@ -26,6 +26,7 @@ _SYNTH_SENSITIVITY_REPORT_CONFIG = (
 
 @pytest.mark.slow
 def test_sensitivity_analysis_swmm_only_execution(synth_sensitivity_swmm_only):
+    """Simulation-bearing because: it runs a real SWMM-only sensitivity workflow and checks the measured threads."""
     analysis = synth_sensitivity_swmm_only
 
     analysis.run(report_config=_SYNTH_SENSITIVITY_REPORT_CONFIG)

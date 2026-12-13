@@ -282,6 +282,8 @@ def test_a_table_of_the_constants_changes_no_raster_and_no_exchange_byte(arm_non
     property under suspicion, the table's values, and must see the same comparison differ.
     Killed by: any change to a raster or to the exchange side-file at the constants. A second correct
     implementation writes the constants in another text form that parses to the same doubles; it passes.
+
+    Simulation-bearing because: byte identity of rasters and side file needs two real solver runs.
     """
     _require_chunk()
     assert arm_none.rasters, (
@@ -311,6 +313,8 @@ def test_a_table_with_one_node_changed_runs_carries_both_values_and_changes_the_
     shows the variables come from the table.
     Killed by: those. A second correct implementation chooses another node; the assertions are read off the
     chosen node's name.
+
+    Simulation-bearing because: only a real solver run shows the changed row moves water and the rasters.
     """
     _require_chunk()
     arm, target, (diameter, loss) = arm_one_node
@@ -349,6 +353,8 @@ def test_a_coupling_node_without_a_row_refuses_at_run_entry_naming_the_toggle(re
     differently; it passes as long as the field, the toggle's name and the omitted node are in the error.
     `dry_run=True` reaches the same refusal and ends at planning, so this test starts no solver and, if the refusal
     is ever lost, fails fast instead of launching a workflow.
+
+    Simulation-bearing because: the omitted node is a real coupling node read from a real no-table run.
     """
     _require_chunk()
     from hhemt.exceptions import ConfigurationError
@@ -374,6 +380,8 @@ def test_a_node_without_a_row_takes_the_constants_when_the_toggle_is_on(arm_none
     Reachability and control: each row's two values differ from each other and from the constants (see
     `_omitting_table`), and the omitted node is the last of the list, so a shift is visible on every earlier row.
     Killed by: those. A second correct implementation omits another node; the assertions read the name.
+
+    Simulation-bearing because: the filled values are read from the node store of a real coupled run.
     """
     _require_chunk()
     arm, omitted, rows = arm_fill

@@ -81,7 +81,8 @@ def test_populate_case_yaml_roundtrips(tmp_path: Path):
     assert reloaded.manifest == updated.manifest
 
 
-def test_connect_anonymous_first(monkeypatch):
+@pytest.mark.contract("hydroshare-connect-tiers")
+def test_connect_anonymous_first():
     # R3: anonymous read succeeds -> sign_in NOT called.
     calls = {"resource": 0, "sign_in": 0}
 
@@ -93,12 +94,12 @@ def test_connect_anonymous_first(monkeypatch):
         def sign_in(self):
             calls["sign_in"] += 1
 
-    monkeypatch.setattr(ex, "HydroShare", lambda: FakeHS())
-    ex.TRITON_SWMM_experiment._connect_to_hydroshare("res123")
+    ex.TRITON_SWMM_experiment._connect_with(lambda: FakeHS(), "res123")
     assert calls["resource"] == 1
     assert calls["sign_in"] == 0
 
 
+@pytest.mark.contract("hydroshare-connect-tiers")
 def test_connect_falls_back_to_sign_in(monkeypatch):
     # R3 tier 3: anonymous read raises AND no env credentials -> interactive sign_in.
     # delenv makes this deterministic regardless of the ambient shell (a developer who
@@ -114,11 +115,11 @@ def test_connect_falls_back_to_sign_in(monkeypatch):
         def sign_in(self):
             calls["sign_in"] += 1
 
-    monkeypatch.setattr(ex, "HydroShare", lambda: FakeHS())
-    ex.TRITON_SWMM_experiment._connect_to_hydroshare("res123")
+    ex.TRITON_SWMM_experiment._connect_with(lambda: FakeHS(), "res123")
     assert calls["sign_in"] == 1
 
 
+@pytest.mark.contract("hydroshare-connect-tiers")
 def test_connect_uses_env_credentials_for_private_resource(monkeypatch):
     """Tier 2: anonymous read fails on a PRIVATE resource, but HHEMT_HYDROSHARE_* are set
     -> authenticate non-interactively and DO NOT prompt. This is what makes private-resource
@@ -145,8 +146,7 @@ def test_connect_uses_env_credentials_for_private_resource(monkeypatch):
         seen["anon_ctor"] += 1
         return AnonHS()
 
-    monkeypatch.setattr(ex, "HydroShare", fake_hydroshare)
-    ex.TRITON_SWMM_experiment._connect_to_hydroshare("res123")
+    ex.TRITON_SWMM_experiment._connect_with(fake_hydroshare, "res123")
 
     assert seen["auth_ctor_creds"] == ("someuser", "somepass")  # env creds were used
     assert seen["sign_in"] == 0  # interactive prompt was NOT reached

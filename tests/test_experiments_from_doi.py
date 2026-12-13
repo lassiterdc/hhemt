@@ -100,6 +100,7 @@ def _first_carried_input_in_bundle(bundle_root: Path) -> tuple[str, Path]:
 
 
 def test_from_doi_happy_path_is_runnable_and_self_contained(self_contained_bundle, monkeypatch, tmp_path):
+    """Simulation-bearing because: the bundle comes from a real run; a hand-made one lacks its real carried inputs."""
     zip_path, _ = self_contained_bundle
     _patch_fetch(monkeypatch, zip_path)
 
@@ -137,6 +138,7 @@ def test_from_doi_happy_path_is_runnable_and_self_contained(self_contained_bundl
 
 
 def test_from_doi_no_main_entity_fails_closed(self_contained_bundle, monkeypatch, tmp_path):
+    """Simulation-bearing because: it tampers a crate emitted by a real run, which a hand-built crate cannot match."""
     _, bundle_root = self_contained_bundle
     tampered = tmp_path / "no_main_entity"
     shutil.copytree(bundle_root, tampered)
@@ -154,6 +156,7 @@ def test_from_doi_no_main_entity_fails_closed(self_contained_bundle, monkeypatch
 
 
 def test_from_doi_missing_input_fails_closed(self_contained_bundle, monkeypatch, tmp_path):
+    """Simulation-bearing because: the carried inputs it deletes are those a real run emitted into the bundle."""
     _, bundle_root = self_contained_bundle
     field_name, victim = _first_carried_input_in_bundle(bundle_root)
     tampered = tmp_path / "missing_input"

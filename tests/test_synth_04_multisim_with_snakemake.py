@@ -253,6 +253,8 @@ def test_snakemake_workflow_end_to_end(synth_multi_sim_analysis):
     - Analysis-level consolidated summaries
     - Scenario status CSV and resource usage validation
     - SWMM-only vs TRITON-SWMM output consistency (when both enabled)
+
+    Simulation-bearing because: it runs the whole snakemake workflow over real solver runs and checks every output.
     """
     import subprocess
     import sys
@@ -506,6 +508,8 @@ def test_snakemake_workflow_concurrency_and_process_monitoring(
 
     This test provides both regression testing (catch bugs) and deterministic
     verification (confirm expected behavior).
+
+    Simulation-bearing because: process counts under a real snakemake run cannot be faked.
     """
     from tests.utils.process_monitor import ProcessMonitor, RunnerConcurrencyMonitor
 
@@ -583,7 +587,10 @@ _SYNTH_MULTISIM_REPORT_CONFIG = (
 
 @pytest.mark.usefixtures("tritonswmm_cpu_compiled")
 def test_run_and_render_report(synth_multi_sim_analysis_cached):
-    """Full pipeline: run -> render. Exercises the plot rules + report rendering."""
+    """Full pipeline: run -> render. Exercises the plot rules + report rendering.
+
+    Simulation-bearing because: the plots and report are rendered from the outputs of a real run.
+    """
     from pathlib import Path
 
     analysis = synth_multi_sim_analysis_cached
@@ -636,7 +643,10 @@ def test_run_and_render_report(synth_multi_sim_analysis_cached):
 
 @pytest.mark.usefixtures("tritonswmm_cpu_compiled")
 def test_render_report_idempotent(synth_multi_sim_analysis_cached):
-    """render_report() must not re-execute the workflow (R11)."""
+    """render_report() must not re-execute the workflow (R11).
+
+    Simulation-bearing because: whether a second render re-executes the workflow shows only on a real run.
+    """
     import time
     from pathlib import Path
 
@@ -689,6 +699,7 @@ def test_render_report_idempotent(synth_multi_sim_analysis_cached):
 
 @pytest.mark.usefixtures("tritonswmm_cpu_compiled")
 def test_synth_render_report_interactive_html(synth_multi_sim_analysis_cached):
+    """Simulation-bearing because: figure counts and bundle size are measured on a report rendered from a real run."""
     # Snakemake's report engine embeds figures as
     # `data:{mime};charset=utf8;filename={name};base64,{payload}` URIs in the
     # rendered analysis_report.html. With static_backend="plotly" (synth
@@ -739,7 +750,10 @@ def test_synth_render_report_interactive_html(synth_multi_sim_analysis_cached):
 
 @pytest.mark.usefixtures("tritonswmm_cpu_compiled")
 def test_plot_sources_attribution(synth_multi_sim_analysis_cached):
-    """R15: 'Sources:' bullet block appears in rendered HTML report text."""
+    """R15: 'Sources:' bullet block appears in rendered HTML report text.
+
+    Simulation-bearing because: the Sources block is read from a report rendered from a real run.
+    """
     from pathlib import Path
 
     analysis = synth_multi_sim_analysis_cached
@@ -754,6 +768,7 @@ def test_plot_sources_attribution(synth_multi_sim_analysis_cached):
 
 @pytest.mark.usefixtures("tritonswmm_cpu_compiled")
 def test_no_html_content_in_svg_file_references(synth_multi_sim_analysis_cached, tmp_path):
+    """Simulation-bearing because: the .svg files it parses are figures rendered from a real run."""
     # Rendered report.html must not reference any .svg file whose content is
     # not valid SVG XML. Snakemake's report engine dispatches by mime_type
     # derived from the file extension — a .svg path containing HTML triggers
@@ -845,6 +860,7 @@ def test_emit_plot_with_sources_html_branch(tmp_path):
 def test_cleanup_stale_metadata_auto_applies_after_rule_rename(
     synth_multi_sim_analysis_cached,
 ):
+    """Simulation-bearing because: the gate acts on workflow metadata that a real run recorded."""
     # Phase 8.5: when cleanup_stale_metadata=True (default) and orphan
     # metadata records are enumerated, analysis.run() subprocess-invokes
     # snakemake --cleanup-metadata. The enumeration is deterministic
@@ -898,6 +914,7 @@ def test_cleanup_stale_metadata_auto_applies_after_rule_rename(
 def test_cleanup_stale_metadata_disabled_skips_invocation(
     synth_multi_sim_analysis_cached,
 ):
+    """Simulation-bearing because: the gate is reached through analysis.run() on a real run analysis."""
     # Phase 8.5: when cleanup_stale_metadata=False, the cleanup gate does
     # not fire — _invoke_snakemake_cleanup_metadata is not called.
     from unittest.mock import patch
@@ -921,7 +938,10 @@ def test_cleanup_stale_metadata_disabled_skips_invocation(
 @pytest.mark.usefixtures("tritonswmm_cpu_compiled")
 def test_scenario_status_csv_disk_utilization_column(synth_multi_sim_analysis_cached):
     """V-P2.2 — `scenario_status.csv` carries `disk_utilization_bytes`
-    column with non-empty integer values for completed scenarios."""
+    column with non-empty integer values for completed scenarios.
+
+    Simulation-bearing because: disk bytes are measured on scenarios a real run completed.
+    """
     import csv
     from pathlib import Path
 
@@ -951,7 +971,10 @@ def test_scenario_status_csv_disk_utilization_column(synth_multi_sim_analysis_ca
 @pytest.mark.usefixtures("tritonswmm_cpu_compiled")
 def test_render_report_includes_disk_utilization_card(synth_multi_sim_analysis_cached):
     """V-P2.3 — analysis_report.html carries the Disk Utilization sidebar
-    card after run + render."""
+    card after run + render.
+
+    Simulation-bearing because: the card is rendered from the _du.json sentinels of a real run.
+    """
     from pathlib import Path
 
     analysis = synth_multi_sim_analysis_cached
@@ -1056,6 +1079,8 @@ def test_renderer_provenance_audit_passes_for_all_multisim_renderers(synth_multi
     on-disk cache key is the swmm-topology SHA, not the renderer source, so a
     renderer-source regression would otherwise reuse stale (pre-regression) plots
     and the audit (opt-in, enabled for this test) would never re-fire.
+
+    Simulation-bearing because: the audit fires in renderer subprocesses over the outputs of a real run.
     """
     import shutil
     from pathlib import Path
@@ -1104,6 +1129,8 @@ def test_render_survives_missing_backing_file(
     resume ``run()`` does NOT regenerate). We snapshot the file's bytes, delete,
     assert the graceful render, then restore in a ``finally`` so the cache is left
     byte-identical regardless of assertion outcome.
+
+    Simulation-bearing because: each renderer reads backing files a real run wrote, then loses one.
     """
     import importlib
     import json
@@ -1147,6 +1174,8 @@ def test_errors_and_warnings_declares_exactly_validation_report(synth_multi_sim_
     ``{validation_report.json}``. Locks the renderer against reverting to an
     in-render ``validate_analysis()`` call, which would balloon the declared set
     (spanning analysis_dir + system_dir) and break render-bundle fidelity.
+
+    Simulation-bearing because: the declared source set comes from the renderer run over a real run.
     """
     import importlib
     import json
@@ -1218,6 +1247,8 @@ def test_completed_default_run_leaves_no_scenario_directory_and_replans_nothing(
     synthetic factory's pinned old values and leaves the clearing switch unset (it resolves to the consolidation
     toggle). Must-fire control, owed to the same Rivanna run: the pinned fixture (``synth_multi_sim_analysis``) with
     ``clear_raw: none`` leaves one directory per event.
+
+    Simulation-bearing because: only a real completed default run shows sims/ left empty and a zero-job replan.
     """
     analysis = synth_multi_sim_new_defaults_analysis
     sims = analysis.analysis_paths.simulation_directory
@@ -1244,6 +1275,8 @@ def test_export_scenario_status_is_read_only_against_a_removed_analysis(synth_mu
     whose scenarios were removed by a completed run with the package defaults returns one row per event and model with
     ``run_completed`` as captured, and creates no path under ``sims/`` (a before/after walk). Class: NEW CAPABILITY.
     The analysis is run first, so its scenario directories are removed before the walk.
+
+    Simulation-bearing because: it reads the status of a real run whose scenarios the run itself removed.
     """
     from unittest import mock
 

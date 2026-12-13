@@ -26,6 +26,7 @@ def test_model_selection_procedure_end_to_end(
     tmp_path,
     capsys,
 ):
+    """Simulation-bearing because: it runs model selection over compiled TRITON, TRITON-SWMM and SWMM builds."""
     source = synth_all_models_analysis_cached._system.cfg_system.SWMM_model
     original = tmp_path / "network_original.inp"
     original.write_bytes(source.read_bytes())

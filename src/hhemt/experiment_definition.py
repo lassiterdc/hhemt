@@ -19,7 +19,7 @@ import os
 import re
 import sys
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -524,7 +524,9 @@ def _fetch_sdist_chunks(version: str, chunk_size: int = _SDIST_HASH_CHUNK_BYTES)
             yield chunk
 
 
-def _verify_toolkit_pin_sdist(toolkit_pin, *, definition_dir: Path | None = None) -> None:
+def _verify_toolkit_pin_sdist(
+    toolkit_pin, *, definition_dir: Path | None = None, fetch_chunks: Callable[[str], Iterable[bytes]] | None = None
+) -> None:
     """Refuse an experiment whose ``toolkit_pin.sdist_sha256`` is not the index's digest for ``version``.
 
     No-op when ``sdist_sha256`` is None. Otherwise fetches the source archive of
@@ -534,6 +536,10 @@ def _verify_toolkit_pin_sdist(toolkit_pin, *, definition_dir: Path | None = None
     warn-and-skip would hide a misconfigured experiment (``sif/plan.py`` refuses the
     same way). The check attests that the declared digest names the index's file for
     ``version``. It does not compare the running toolkit with that file.
+
+    ``fetch_chunks`` is the network seam: ``None`` reads the index through ``_fetch_sdist_chunks``; a test hands a
+    function returning the archive's chunks (or raising what the index would), so the comparison runs with no
+    network and a caller of this check starts none.
     """
     import hashlib
     import http.client
@@ -544,7 +550,7 @@ def _verify_toolkit_pin_sdist(toolkit_pin, *, definition_dir: Path | None = None
     where = f"toolkit_pin (version {toolkit_pin.version!r}, sdist_sha256 {declared!r})"
     try:
         digest = hashlib.sha256()
-        for chunk in _fetch_sdist_chunks(toolkit_pin.version):
+        for chunk in (fetch_chunks or _fetch_sdist_chunks)(toolkit_pin.version):
             digest.update(chunk)
     except (OSError, http.client.HTTPException, ValueError) as exc:
         # URLError and HTTPError are OSError; a dropped connection raises HTTPException

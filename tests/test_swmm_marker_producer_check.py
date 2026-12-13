@@ -18,8 +18,8 @@ Item 3 of the criterion needs no test here by design: ``system_config``'s ``SWMM
 which this chunk leaves untouched.
 
 VENUE: laptop-safe. Every fixture is a text file, no solver is compiled or run, and
-``subprocess.run`` is stubbed for the script-generation arms -- the idiom
-``tests/test_setup_target_resources.py`` established for this same generator.
+the script-generation arms call ``_write_swmm_compile_script``, the step of ``_compile_SWMM_locked`` that writes the
+script and starts nothing.
 """
 
 import logging
@@ -282,29 +282,18 @@ def _fake_swmm_self(tmp_path: Path, *, tag: str | None) -> SimpleNamespace:
 
 
 def _generate_swmm_script(tmp_path: Path, monkeypatch, *, redownload: bool = False, tag: str | None = "v5.2.4"):
-    import hhemt.system as system_mod
-
-    def _fake_run(cmd, stdout=None, stderr=None, **kwargs):
-        # The emitter polls its logfile for this marker before returning.
-        if stdout is not None:
-            stdout.write("script finished\n")
-        return SimpleNamespace(returncode=0)
-
-    monkeypatch.setattr(system_mod.subprocess, "run", _fake_run)
-    TRITONSWMM_system._compile_SWMM_locked(
-        _fake_swmm_self(tmp_path, tag=tag),
-        recompile_if_already_done_successfully=True,
-        redownload_swmm_if_exists=redownload,
-        verbose=False,
-        build_dir=tmp_path,
+    """The text of the script ``_compile_SWMM_locked`` writes, from the step that writes it; nothing is run."""
+    script = TRITONSWMM_system._write_swmm_compile_script(
+        _fake_swmm_self(tmp_path, tag=tag), tmp_path, redownload_swmm_if_exists=redownload
     )
-    return (tmp_path / "compile_swmm.sh").read_text()
+    return script.read_text()
 
 
 def _grep_line(marker: str) -> str:
     return f"if ! grep -qF -- '{marker}' \"$_swmm_main_c\"; then"
 
 
+@pytest.mark.contract("swmm-compile-script-checks-producer")
 def test_checks_are_emitted_when_the_clone_branch_does_not_fire(tmp_path, monkeypatch):
     """THE arm that catches the obvious wrong implementation.
 
@@ -318,6 +307,7 @@ def test_checks_are_emitted_when_the_clone_branch_does_not_fire(tmp_path, monkey
         assert _grep_line(marker) in text
 
 
+@pytest.mark.contract("swmm-compile-script-checks-producer")
 def test_checks_follow_the_clone_block_when_it_does_fire(tmp_path, monkeypatch):
     text = _generate_swmm_script(tmp_path, monkeypatch, redownload=True)
     clone_at = text.index("git clone")
@@ -325,6 +315,7 @@ def test_checks_follow_the_clone_block_when_it_does_fire(tmp_path, monkeypatch):
         assert text.index(f"grep -qF -- '{marker}'") > clone_at
 
 
+@pytest.mark.contract("swmm-compile-script-checks-producer")
 def test_the_check_cannot_abort_a_set_e_script(tmp_path, monkeypatch):
     """Non-failing is a shape assertion, not an intention: a bare ``grep`` aborts under ``set -e``."""
     text = _generate_swmm_script(tmp_path, monkeypatch)
@@ -338,6 +329,7 @@ def test_the_check_cannot_abort_a_set_e_script(tmp_path, monkeypatch):
         assert named, f"no WARNING line names {marker!r}"
 
 
+@pytest.mark.contract("swmm-compile-script-checks-producer")
 def test_the_script_interpolates_the_literals_rather_than_retyping_them(tmp_path, monkeypatch):
     """One source: changing the module's tuple must reach the generated bash."""
     import hhemt.system as system_mod

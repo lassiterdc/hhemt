@@ -562,6 +562,12 @@ def _classify_storage_error(body: str, size_bytes: int, limit_bytes: int) -> str
     )
 
 
+def _zenodo_credentials() -> tuple[str, str]:
+    """The Zenodo API base URL (``HHEMT_ZENODO_BASE_URL``, else the default) and the access token."""
+    base = os.environ.get("HHEMT_ZENODO_BASE_URL", _ZENODO_DEFAULT_BASE).rstrip("/")
+    return base, _require_env("HHEMT_ZENODO_TOKEN", "zenodo")
+
+
 class _ZenodoTarget:
     """Two-phase flow against the Zenodo/InvenioRDM REST API; Zenodo mints the DOI on publish."""
 
@@ -570,10 +576,25 @@ class _ZenodoTarget:
         #   related_identifiers} -> upload files -> publish (Zenodo MINTS the DataCite DOI
         #   here; NO reserve, NO self-supplied pids) -> read minted DOI from the publish
         #   response -> Phase-2 backfill reciprocal edge on the software record.
-        base = os.environ.get("HHEMT_ZENODO_BASE_URL", _ZENODO_DEFAULT_BASE).rstrip("/")
-        token = _require_env("HHEMT_ZENODO_TOKEN", "zenodo")
+        base, token = _zenodo_credentials()
         session = requests.Session()
         session.headers.update({"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+        return self._publish_via(
+            session,
+            base=base,
+            deposit=deposit,
+            license_spdx=license_spdx,
+            software_doi=software_doi,
+            analysis_dir=analysis_dir,
+            creators=creators,
+        )
+
+    def _publish_via(self, session, *, base, deposit, license_spdx, software_doi, analysis_dir, creators=None) -> dict:
+        """The two-phase deposit over an authenticated ``session`` against ``base``.
+
+        Split out of ``publish`` so the call order, the embedded metadata and the refusals are checked over a
+        stand-in session without a network connection.
+        """
 
         # Phase 1a — create the draft record.
         create_body = {
@@ -714,6 +735,30 @@ class _ZenodoTarget:
             return
 
 
+def _warn_hydroshare_creators_unapplied(creators) -> None:
+    """Tell the caller of ``_HydroShareTarget.publish`` that ``creators`` is not applied.
+
+    ``creators`` is accepted for call-site parity; an hsclient creator-metadata mapping is a future enhancement
+    (the HydroShare leg does not require it). Not applied, and the caller is told so rather than left to find the
+    deposit uncredited.
+    """
+    if creators:
+        warnings.warn(
+            "The HydroShare target does not apply `creators`: the resource is created "
+            "with the account's own author metadata. Set the authors on the resource "
+            "after the deposit, or use target='zenodo', which credits them.",
+            UserWarning,
+            stacklevel=3,  # the caller of ``publish``, one frame above this function's caller
+        )
+
+
+def _hydroshare_credentials() -> tuple[str, str]:
+    """The HydroShare username and password from the environment (or the prompt ``_require_env`` offers)."""
+    return _require_env("HHEMT_HYDROSHARE_USERNAME", "hydroshare"), _require_env(
+        "HHEMT_HYDROSHARE_PASSWORD", "hydroshare"
+    )
+
+
 class _HydroShareTarget:
     """Two-step flow: one hsclient publish call (create, upload, publish-to-public), then a manual web-UI DOI mint.
 
@@ -723,26 +768,22 @@ class _HydroShareTarget:
     """
 
     def publish(self, *, deposit, license_spdx, software_doi, analysis_dir, creators=None) -> dict:
-        # creators: accepted for call-site parity; an hsclient creator-metadata mapping is a
-        # future enhancement (the HydroShare leg does not require it). Not applied, and the
-        # caller is told so rather than left to find the deposit uncredited.
-        if creators:
-            warnings.warn(
-                "The HydroShare target does not apply `creators`: the resource is created "
-                "with the account's own author metadata. Set the authors on the resource "
-                "after the deposit, or use target='zenodo', which credits them.",
-                UserWarning,
-                stacklevel=2,
-            )
+        _warn_hydroshare_creators_unapplied(creators)
         # Invocation 1: hs.create -> upload -> set metadata -> set_sharing_status(public=True),
         #   then STOP and surface the manual web-UI DOI-mint instruction (hsclient v1.1.6 has
         #   no programmatic .publish()/DOI mint).
         from hsclient import HydroShare
 
-        username = _require_env("HHEMT_HYDROSHARE_USERNAME", "hydroshare")
-        password = _require_env("HHEMT_HYDROSHARE_PASSWORD", "hydroshare")
+        username, password = _hydroshare_credentials()
         hs = HydroShare(username=username, password=password)
+        return self._publish_via(hs, deposit=deposit, license_spdx=license_spdx, software_doi=software_doi)
 
+    def _publish_via(self, hs, *, deposit, license_spdx, software_doi) -> dict:
+        """The deposit over a connected client ``hs``: create, upload, set rights and relation, make public.
+
+        Split out of ``publish`` so the steps and the manual DOI-mint instruction are checked over a stand-in
+        client without a network connection.
+        """
         resource = hs.create()
         resource_id = resource.resource_id
         try:

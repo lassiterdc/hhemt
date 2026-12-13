@@ -10,7 +10,8 @@ Snakefiles, so the check covers both of its renders; this module holds the sensi
 method to the same, because a check placed behind `if not reprocess:` would pass every
 test that only calls the method with its default arguments.
 
-No test constructs a `TRITONSWMM_analysis` and none runs Snakemake. The method is
+No test constructs a `TRITONSWMM_analysis` and none runs Snakemake. The checks run in
+`TRITONSWMM_sensitivity_analysis._render_preflight`, the step `render_report` runs before it starts Snakemake; it is
 called with a stand-in `self` carrying only `experiment.analysis_paths.analysis_dir` and an
 active reporting set,
 and the Snakefile check that follows the build check is replaced by one that raises
@@ -39,6 +40,9 @@ _OTHER_SHA = "e" * 40
 # master's analysis directory. The dotted plot id is kept so the figure name is built
 # by string concatenation below, not by `Path.with_suffix`, which would cut it.
 _MEMBER_FIGURE = "plots/sensitivity/per_sim/member-0/evt.1/peak_flood_depth__sa.0__evt.1"
+
+
+pytestmark = pytest.mark.contract("stale-plots-refused-before-render")
 
 
 class _ReachedSnakefileCheck(Exception):
@@ -74,7 +78,7 @@ def _master(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, figure_sha: str) ->
 def test_reprocess_render_refuses_a_stale_master(tmp_path, monkeypatch) -> None:
     """A reprocess render of a master holding another build's figure is refused.
 
-    Property: `render_report(reprocess=True)` raises `StalePlotsError` before it reaches
+    Property: `render_report(reprocess=True)`'s preflight raises `StalePlotsError` before it reaches
     the Snakefile check, exactly as the default render does.
     Class: sensitivity masters rendered on the reprocess path whose figure sidecars are
     not all stamped with the running build; this input places the other build on a
@@ -91,14 +95,14 @@ def test_reprocess_render_refuses_a_stale_master(tmp_path, monkeypatch) -> None:
     stand_in = _master(tmp_path, monkeypatch, _OTHER_SHA)
 
     with pytest.raises(StalePlotsError):
-        TRITONSWMM_sensitivity_analysis.render_report(stand_in, reprocess=True)
+        TRITONSWMM_sensitivity_analysis._render_preflight(stand_in, reprocess=True, declare_stale_plots=False)
 
 
 def test_reprocess_render_of_a_same_build_master_reaches_the_snakefile_check(tmp_path, monkeypatch) -> None:
     """Control: a reprocess render of a master whose figure is the running build passes the check.
 
     Property: with the per-member figure stamped with the running build,
-    `render_report(reprocess=True)` reaches the Snakefile check.
+    `render_report(reprocess=True)`'s preflight reaches the Snakefile check.
     Class: the satisfying input for the test above, built by the same helper, so a
     refusal there comes from the stamp and not from the fixture.
     Why: a check that refused every reprocess render would stop the reprocess
@@ -112,4 +116,4 @@ def test_reprocess_render_of_a_same_build_master_reaches_the_snakefile_check(tmp
     stand_in = _master(tmp_path, monkeypatch, _RUNNING_SHA)
 
     with pytest.raises(_ReachedSnakefileCheck):
-        TRITONSWMM_sensitivity_analysis.render_report(stand_in, reprocess=True)
+        TRITONSWMM_sensitivity_analysis._render_preflight(stand_in, reprocess=True, declare_stale_plots=False)

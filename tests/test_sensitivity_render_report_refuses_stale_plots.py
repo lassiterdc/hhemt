@@ -17,7 +17,8 @@ The master's `plots/` tree holds its own figures and, under
 report also transcribes. The fixtures put figures in both places, so a check that read
 only the top level would let a stale per-member figure through.
 
-No test constructs a `TRITONSWMM_analysis` and none runs Snakemake. The method is
+No test constructs a `TRITONSWMM_analysis` and none runs Snakemake. The checks run in
+`TRITONSWMM_sensitivity_analysis._render_preflight`, the step `render_report` runs before it starts Snakemake; it is
 called with a stand-in `self` that carries only `experiment.analysis_paths.analysis_dir` and
 an active reporting set,
 and the Snakefile check that follows the build check is replaced by one that raises
@@ -46,6 +47,9 @@ _OTHER_SHA = "f" * 40
 # Snakefile writes them to, relative to the master's analysis directory.
 _MASTER_FIGURE = "plots/sensitivity/benchmarking__var.n_mpi_procs"
 _MEMBER_FIGURE = "plots/sensitivity/per_sim/member-0/evt.1/peak_flood_depth__sa.0__evt.1"
+
+
+pytestmark = pytest.mark.contract("stale-plots-refused-before-render")
 
 
 class _ReachedSnakefileCheck(Exception):
@@ -107,7 +111,7 @@ _STALE_MASTERS = {
 def test_stale_master_is_refused_before_the_snakefile_check(tmp_path, monkeypatch, case) -> None:
     """A master whose figures came from another build is refused.
 
-    Property: `TRITONSWMM_sensitivity_analysis.render_report` raises `StalePlotsError`,
+    Property: `TRITONSWMM_sensitivity_analysis.render_report`'s preflight raises `StalePlotsError`,
     and raises it before it reaches the Snakefile check.
     Class: sensitivity masters whose figure sidecars, top-level or per-member, are not
     all stamped with the running build; one case puts the other build on every figure,
@@ -124,7 +128,7 @@ def test_stale_master_is_refused_before_the_snakefile_check(tmp_path, monkeypatc
     stand_in = _master(tmp_path, monkeypatch, _STALE_MASTERS[case])
 
     with pytest.raises(StalePlotsError):
-        TRITONSWMM_sensitivity_analysis.render_report(stand_in)
+        TRITONSWMM_sensitivity_analysis._render_preflight(stand_in, reprocess=False, declare_stale_plots=False)
 
 
 def test_declared_stale_plots_lets_the_render_continue(tmp_path, monkeypatch) -> None:
@@ -146,7 +150,7 @@ def test_declared_stale_plots_lets_the_render_continue(tmp_path, monkeypatch) ->
     stand_in = _master(tmp_path, monkeypatch, _STALE_MASTERS["only_a_per_member_figure_from_another_build"])
 
     with pytest.raises(_ReachedSnakefileCheck):
-        TRITONSWMM_sensitivity_analysis.render_report(stand_in, declare_stale_plots=True)
+        TRITONSWMM_sensitivity_analysis._render_preflight(stand_in, reprocess=False, declare_stale_plots=True)
 
 
 def test_same_build_master_reaches_the_snakefile_check(tmp_path, monkeypatch) -> None:
@@ -167,4 +171,4 @@ def test_same_build_master_reaches_the_snakefile_check(tmp_path, monkeypatch) ->
     stand_in = _master(tmp_path, monkeypatch, {_MASTER_FIGURE: _RUNNING_SHA, _MEMBER_FIGURE: _RUNNING_SHA})
 
     with pytest.raises(_ReachedSnakefileCheck):
-        TRITONSWMM_sensitivity_analysis.render_report(stand_in)
+        TRITONSWMM_sensitivity_analysis._render_preflight(stand_in, reprocess=False, declare_stale_plots=False)

@@ -231,7 +231,6 @@ from types import SimpleNamespace  # noqa: E402
 
 import hhemt.bundle as bundle_module  # noqa: E402
 import hhemt.bundle._combine as combine_module  # noqa: E402
-import hhemt.bundle.snakefile_generator as snakefile_generator  # noqa: E402
 import hhemt.provenance as provenance  # noqa: E402
 import hhemt.report_plot_ids as report_plot_ids  # noqa: E402
 import hhemt.report_renderers._react_surgery as react_surgery  # noqa: E402
@@ -272,47 +271,22 @@ SETTING_CASES = [
 ]
 
 
-def _stub_bundle_render(monkeypatch):
-    monkeypatch.setattr(provenance, "assert_plots_match_running_build", lambda *_a, **_kw: None)
-    monkeypatch.setattr(report_plot_ids, "member_labels_from_status", lambda _d: {})
-    monkeypatch.setattr(report_plot_ids, "event_sidebar_labels_from_status", lambda _d: {})
-    monkeypatch.setattr(workflow_module, "_emit_report_artifacts", lambda *_a, **_kw: None)
-    monkeypatch.setattr(workflow_module, "_brand_theme_css_map", lambda _t: {})
-    monkeypatch.setattr(snakefile_generator, "write_regeneration_snakefile", lambda *_a, **_kw: None)
-    monkeypatch.setattr(bundle_module, "run_subprocess_with_tee", lambda *_a, **_kw: SimpleNamespace(returncode=0))
-    monkeypatch.setattr(react_surgery, "apply_post_process_surgery", lambda text, **kw: text)
-    monkeypatch.setattr(react_surgery, "apply_post_process_surgery_to_zip", lambda _p, **kw: None)
-
-
+@pytest.mark.contract("report-format-decision")
 @pytest.mark.parametrize(("mode", "total", "want"), SETTING_CASES)
-def test_bundle_regenerate_report_reads_the_setting(monkeypatch, tmp_path, mode, total, want):
-    _stub_bundle_render(monkeypatch)
+def test_bundle_regenerate_report_reads_the_setting(tmp_path, mode, total, want):
     _sparse_figures(tmp_path, total)
-    for fmt in ("html", "zip"):
-        (tmp_path / f"analysis_report.{fmt}").write_text("rendered")
-    stand_in = SimpleNamespace(
-        _root=tmp_path,
-        _cfg_analysis=_cfg_analysis(mode),
-        _read_static_backend=lambda: "plotly",
-        _assert_render_inputs_present=lambda: None,
-    )
-    assert bundle_module.Bundle.regenerate_report(stand_in).suffix == f".{want}"
+    stand_in = SimpleNamespace(_root=tmp_path, _cfg_analysis=_cfg_analysis(mode))
+    assert bundle_module.Bundle._report_format(stand_in, None) == want
 
 
-def test_control_an_explicit_format_beats_the_bundle_setting(monkeypatch, tmp_path):
-    _stub_bundle_render(monkeypatch)
+@pytest.mark.contract("report-format-decision")
+def test_control_an_explicit_format_beats_the_bundle_setting(tmp_path):
     _sparse_figures(tmp_path, 0)
-    for fmt in ("html", "zip"):
-        (tmp_path / f"analysis_report.{fmt}").write_text("rendered")
-    stand_in = SimpleNamespace(
-        _root=tmp_path,
-        _cfg_analysis=_cfg_analysis("html"),
-        _read_static_backend=lambda: "plotly",
-        _assert_render_inputs_present=lambda: None,
-    )
-    assert bundle_module.Bundle.regenerate_report(stand_in, format="zip").suffix == ".zip"
+    stand_in = SimpleNamespace(_root=tmp_path, _cfg_analysis=_cfg_analysis("html"))
+    assert bundle_module.Bundle._report_format(stand_in, "zip") == "zip"
 
 
+@pytest.mark.contract("report-format-decision")
 @pytest.mark.parametrize(
     ("root_total", "child_total", "want"),
     [
@@ -322,20 +296,10 @@ def test_control_an_explicit_format_beats_the_bundle_setting(monkeypatch, tmp_pa
         (0, 0, "html"),
     ],
 )
-def test_combined_bundle_regenerate_report_sums_root_and_children(monkeypatch, tmp_path, root_total, child_total, want):
-    monkeypatch.setattr(provenance, "assert_plots_match_running_build", lambda *_a, **_kw: None)
+def test_combined_bundle_regenerate_report_sums_root_and_children(tmp_path, root_total, child_total, want):
     _sparse_figures(tmp_path, root_total)
     _sparse_figures(tmp_path / "child_crates" / "c1", child_total)
-    seen = {}
-
-    def _render(_a, _b, root, formats):
-        seen["formats"] = formats
-        for fmt in formats:
-            (root / f"analysis_report.{fmt}").write_text("rendered")
-
-    monkeypatch.setattr(combine_module, "_render_combined_report", _render)
-    out = combine_module.CombinedBundle.regenerate_report(SimpleNamespace(_root=tmp_path, _is_archive=False))
-    assert seen["formats"] == (want,) and out.suffix == f".{want}"
+    assert combine_module.CombinedBundle._report_format(SimpleNamespace(_root=tmp_path), None) == want
 
 
 class _SnakemakeReached(Exception):
@@ -385,18 +349,13 @@ def test_sensitivity_render_report_reads_the_setting(monkeypatch, tmp_path, mode
     assert target == tmp_path / f"analysis_report.{want}"
 
 
-def test_control_an_explicit_format_beats_the_analysis_setting(monkeypatch, tmp_path):
-    import hhemt.analysis as analysis_module
-
-    monkeypatch.setattr(analysis_module, "_emit_report_artifacts", lambda *_a, **_kw: None)
+@pytest.mark.contract("report-format-decision")
+def test_control_an_explicit_format_beats_the_analysis_setting(tmp_path):
     _sparse_figures(tmp_path, 0)
     stand_in = SimpleNamespace(
         analysis_paths=SimpleNamespace(analysis_dir=tmp_path), cfg_analysis=_cfg_analysis("html")
     )
-    _stop_at_snakemake(monkeypatch)
-    with pytest.raises(_SnakemakeReached) as reached:
-        TRITONSWMM_analysis.render_report(stand_in, format="zip")
-    assert reached.value.args[0] == tmp_path / "analysis_report.zip"
+    assert TRITONSWMM_analysis._report_format(stand_in, "zip") == "zip"
 
 
 def _stub_whole_render(monkeypatch, kind, tmp_path, mode):
@@ -674,10 +633,12 @@ class _WriterReached(Exception):
     pass
 
 
+@pytest.mark.contract("reprocess-override-reaches-writer")
 @pytest.mark.parametrize("override", [None, ["html"], ["zip"]])
 def test_submit_reprocess_workflow_forwards_the_override_to_the_writer(monkeypatch, override):
-    """The builder hands `override_report_formats` to `write_reprocess_snakefile`: the writer is a
-    recorder and the assertion is on the keyword it receives, not on how the call is spelled."""
+    """The reprocess submit path's staging step hands `override_report_formats` to `write_reprocess_snakefile`:
+    the writer is a recorder and the assertion is on the keyword it receives, not on how the call is spelled.
+    The staging step is the unit `submit_reprocess_workflow` calls before it starts any Snakemake process."""
     import hhemt.reprocess_snakefile_generator as generator
 
     seen = {}
@@ -689,10 +650,11 @@ def test_submit_reprocess_workflow_forwards_the_override_to_the_writer(monkeypat
     monkeypatch.setattr(generator, "write_reprocess_snakefile", _writer)
     stand_in = SimpleNamespace(cfg_analysis=SimpleNamespace(multi_sim_run_method="1_job_many_srun_tasks"))
     with pytest.raises(_WriterReached):
-        workflow_module.SnakemakeWorkflowBuilder.submit_reprocess_workflow(
+        workflow_module.SnakemakeWorkflowBuilder._stage_reprocess_snakefile(
             stand_in,
             start_with="render",
             execution_mode="local",
+            multi_sim_run_method_override=None,
             override_report_formats=override,
             verbose=False,
         )

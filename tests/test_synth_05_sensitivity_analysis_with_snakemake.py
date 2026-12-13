@@ -404,6 +404,8 @@ def test_snakemake_sensitivity_workflow_execution(synth_sensitivity_analysis):
     2. ``tst_ut.assert_analysis_workflow_completed_successfully`` passes: it runs ``validate_analysis`` over the
        analysis ("Runs all 7 checks", per that helper's docstring)
     3. The benchmarking HTML figure for ``n_devices`` exists under ``plots/sensitivity/benchmarking``
+
+    Simulation-bearing because: it runs a real sensitivity workflow and validates the analysis it leaves.
     """
     analysis = synth_sensitivity_analysis
 
@@ -725,6 +727,8 @@ def test_run_and_render_report(synth_sensitivity_analysis_cached):
     Asserts the master report exists, the benchmarking figures exist under ``plots/sensitivity/benchmarking``, no
     per-member report exists, and every member whose ``analysis_datatree.zarr`` exists on disk is a node of the
     master ``sensitivity_datatree.zarr`` (silent-drop guard).
+
+    Simulation-bearing because: the master report is rendered from the outputs of a real sensitivity run.
     """
     from pathlib import Path
 
@@ -776,7 +780,10 @@ def test_run_and_render_report(synth_sensitivity_analysis_cached):
 @pytest.mark.slow
 @pytest.mark.usefixtures("tritonswmm_cpu_compiled")
 def test_render_report_idempotent(synth_sensitivity_analysis_cached):
-    """Sensitivity render_report() is idempotent."""
+    """Sensitivity render_report() is idempotent.
+
+    Simulation-bearing because: whether a second render re-executes shows only on a real sensitivity run.
+    """
     import time
     from pathlib import Path
 
@@ -812,6 +819,7 @@ def test_render_report_idempotent(synth_sensitivity_analysis_cached):
 @pytest.mark.slow
 @pytest.mark.usefixtures("tritonswmm_cpu_compiled")
 def test_synth_render_report_interactive_zip(synth_sensitivity_analysis_cached, tmp_path):
+    """Simulation-bearing because: the zip entries counted are figures rendered from a real sensitivity run."""
     # ZIP-fallback path: render_report(format="zip") writes
     # `analysis_report.zip` containing `report.html` + per-figure
     # `data/*.html` entries. Asserts the bundle carries >= 6 data/*.html
@@ -838,7 +846,10 @@ def test_synth_render_report_interactive_zip(synth_sensitivity_analysis_cached, 
 @pytest.mark.slow
 @pytest.mark.usefixtures("tritonswmm_cpu_compiled")
 def test_plot_sources_attribution(synth_sensitivity_analysis_cached):
-    """The string 'Sources:' appears in the master HTML report."""
+    """The string 'Sources:' appears in the master HTML report.
+
+    Simulation-bearing because: the Sources block is read from a master report of a real sensitivity run.
+    """
     from pathlib import Path
 
     analysis = synth_sensitivity_analysis_cached
@@ -856,6 +867,7 @@ def test_plot_sources_attribution(synth_sensitivity_analysis_cached):
 @pytest.mark.slow
 @pytest.mark.usefixtures("tritonswmm_cpu_compiled")
 def test_no_html_content_in_svg_file_references(synth_sensitivity_analysis_cached, tmp_path):
+    """Simulation-bearing because: the .svg files it parses are figures rendered from a real sensitivity run."""
     # Rendered report.html must not reference any .svg file whose content is
     # not valid SVG XML. See test_synth_04 mirror for the failure-mode rationale.
     import re
@@ -1161,6 +1173,8 @@ def test_renderer_provenance_audit_passes_for_all_sensitivity_renderers(synth_se
     SHA, not the renderer source). render_report() requires every report()-flagged
     figure to exist, so its success is the audit-passed-for-every-renderer
     signal: a single renderer's audit ProcessingError leaves its figure missing.
+
+    Simulation-bearing because: the audit fires in renderer subprocesses over the outputs of a real sensitivity run.
     """
     import shutil
     from pathlib import Path

@@ -32,6 +32,7 @@ import functools
 import hashlib
 import inspect
 import shutil
+import sys
 import textwrap
 from pathlib import Path
 
@@ -759,13 +760,10 @@ def _group_of_item(trees: set[str], group_of: dict[str, str]) -> str:
 # repository root, and the collection hook below gives each item in one of them the `rivanna_only` marker.
 _SOLVER_REACHING_RIVANNA_ONLY_FILES = frozenset(
     {
-        "tests/test_synth_08_sensitivity_reprocess.py",
         "tests/test_workflow_rerun_triggers_empirical.py",
         "tests/test_synth_sensitivity_csv_row_rerun.py",
-        "tests/test_synth_07_reprocess.py",
         "tests/test_report_config_run_entry.py",
         "tests/test_version_migration_state.py",
-        "tests/test_snakemake_launch_env_guard.py",
         "tests/test_planning_cruft_code.py",
         "tests/test_license_gate.py",
     }
@@ -2353,3 +2351,101 @@ def _two_pass_fallback_on_for_listed_files(request):
         yield
     finally:
         del analysis_config.model_validate
+
+
+# The ``golden_multisim`` fixtures below run a test on the committed multi-sim golden, extracted into ``tmp_path`` and
+# reprocessed for real without a solver build. A golden needs three things a completed-session
+# tree has: the Snakefile (written by a dry run), the interpreter on ``PATH`` (the Snakefile calls a bare ``python``),
+# and a toolkit identity the child interpreters accept on a tree with uncommitted changes. The last is a
+# ``sitecustomize`` placed first on the children's ``PYTHONPATH`` that clears ``dirty`` once ``hhemt.validation`` is
+# imported; it touches no sha, and on a clean tree it changes nothing. ``dirty`` is set when
+# ``git status --porcelain --untracked-files=no`` is non-empty, so tracked-file changes only (``running_identity``
+# in ``hhemt.validation``).
+_IDENTITY_SHIM = """
+import dataclasses
+import importlib.abc
+import importlib.machinery
+import sys
+
+
+class _ClearDirty(importlib.abc.MetaPathFinder):
+    def find_spec(self, name, path, target=None):
+        if name != "hhemt.validation":
+            return None
+        spec = importlib.machinery.PathFinder.find_spec(name, path)
+        if spec is None or spec.loader is None:
+            return spec
+        loader = spec.loader
+        exec_module = loader.exec_module
+
+        def patched(module):
+            exec_module(module)
+            real = module.running_identity
+            module.running_identity = lambda: dataclasses.replace(real(), dirty=False)
+
+        loader.exec_module = patched
+        return spec
+
+
+sys.meta_path.insert(0, _ClearDirty())
+"""
+
+
+def _ready_golden_multisim(analysis, monkeypatch, tmp_path):
+    """Prepare a constructed multi-sim golden for a real reprocess: Snakefile written, interpreter on ``PATH``,
+    identity shim on the children's ``PYTHONPATH``, and the consolidation build declared stale-but-acceptable
+    (``HHEMT_DECLARE_STALE_BUILD=1``, the operator escape of ``provenance.store_build_mismatch``). A golden's log
+    carries no consolidation build stamp and an absent stamp is always a mismatch, so without the declaration the
+    build gate rebuilds the consolidated store unconditionally, which would fail the row that asserts PRESERVATION
+    and pass the row that asserts an mtime ADVANCE vacuously."""
+    from tests.fixtures.golden_trees import dry_run_plan
+
+    shim_dir = tmp_path / "identity_shim"
+    shim_dir.mkdir()
+    (shim_dir / "sitecustomize.py").write_text(_IDENTITY_SHIM)
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join(filter(None, [str(shim_dir), os.environ.get("PYTHONPATH", "")])))
+    monkeypatch.setenv("PATH", os.pathsep.join([str(Path(sys.executable).parent), os.environ.get("PATH", "")]))
+    monkeypatch.setenv("HHEMT_DECLARE_STALE_BUILD", "1")
+    dry_run_plan(analysis)
+    return analysis
+
+
+@pytest.fixture
+def golden_multisim(golden_multisim_analysis, monkeypatch, tmp_path):
+    """The multi-sim golden, ready to reprocess (see ``_ready_golden_multisim``)."""
+    return _ready_golden_multisim(golden_multisim_analysis, monkeypatch, tmp_path)
+
+
+@pytest.fixture
+def golden_multisim_two_pass(golden_extractor, monkeypatch, tmp_path):
+    """``golden_multisim`` with ``toggle_timeseries_two_pass_fallback: true`` stated in the analysis config.
+
+    The golden's consolidated store was built by the two-pass method and holds no allocation record, so a reprocess
+    that rebuilds it must consolidate by the two passes; the write-through refuses it unless the transient setting
+    is on. The setting is stated in the config text before construction."""
+    from tests.fixtures.golden_trees import construct_golden_analysis
+
+    system_dir = golden_extractor("multisim")
+    cfg = system_dir / "analysis_config.yaml"
+    cfg.write_text(cfg.read_text() + "\ntoggle_timeseries_two_pass_fallback: true\n")
+    return _ready_golden_multisim(construct_golden_analysis(system_dir), monkeypatch, tmp_path)
+
+
+@pytest.fixture
+def scheduler_binaries_absent(monkeypatch):
+    """Make the scheduler's query binaries absent for one test, so no liveness probe can reach a real queue.
+
+    A test that exercises a launch path with its guard stubbed on a stand-in object still walks, statically, into the
+    liveness probes; this fixture replaces ``subprocess.run`` for ``squeue`` and ``sacct`` with a refusal of the
+    kind a host without a scheduler gives, and runs every other command as before.
+    """
+    import subprocess
+
+    real_run = subprocess.run
+
+    def _scheduler_binaries_absent(argv, *args, **kwargs):
+        if argv and argv[0] in ("squeue", "sacct"):
+            raise FileNotFoundError(argv[0])
+        return real_run(argv, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", _scheduler_binaries_absent)

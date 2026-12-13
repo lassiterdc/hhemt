@@ -100,6 +100,8 @@ def test_both_families_carry_the_binary_output_series_on_the_axis_of_depth(synth
     series from it. What kills it: a family still reading the report's four series. Second correct implementation:
     reading the series through ``swmm.toolkit.output`` instead of pyswmm. Control: the capacity series is named
     ``capacity_setting`` for the coupled family and ``capacity`` for the standalone one, never both.
+
+    Simulation-bearing because: the binary output series exist only in the output of a real SWMM run.
     """
     analysis = synthetic_multisim_completed
     proc = _processed(analysis)
@@ -131,6 +133,8 @@ def test_the_coupled_inflow_series_come_from_the_binary_output_not_the_report(sy
     still reading the report (the second assertion), or reading another variable (the first). Second correct
     implementation: comparing against the report through a pandas merge. Not established: a model whose every
     inflow is a multiple of 0.001 would make the difference zero everywhere; the synthetic model's inflows are not.
+
+    Simulation-bearing because: it compares a real run binary output with the report that run printed.
     """
     proc = _processed(synthetic_multisim_completed)
     paths = proc.scen_paths

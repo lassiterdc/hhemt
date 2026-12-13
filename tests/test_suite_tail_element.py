@@ -571,30 +571,23 @@ def test_a_real_chunks_status_records_started_at_and_ended_at(tmp_path):
     assert len(status["started_at"].rsplit(".", 1)[1].split("+")[0]) == 3
 
 
+@pytest.mark.contract("tail-chunk-runs-serially")
 @pytest.mark.parametrize(("own", "expected_n"), [(1, False), (None, True)])
-def test_the_tail_chunks_command_carries_no_n_and_no_dist_at_manifest_workers_8(tmp_path, monkeypatch, own, expected_n):
+def test_the_tail_chunks_command_carries_no_n_and_no_dist_at_manifest_workers_8(tmp_path, own, expected_n):
     """The command ``run_chunk`` builds for a chunk with ``workers: 1`` has no ``-n`` and no ``--dist`` at K=8.
 
-    Killed by today's runner (``-n 8 --dist loadgroup`` for every chunk). Control: a chunk carrying no ``workers``
-    still gets ``-n 8 --dist loadgroup``.
+    The command is built by ``_chunk_pytest_cmd`` over ``_chunk_worker_count``, the two steps ``run_chunk`` takes it
+    from; no pytest child starts. Killed by today's runner (``-n 8 --dist loadgroup`` for every chunk). Control: a
+    chunk carrying no ``workers`` still gets ``-n 8 --dist loadgroup``.
     """
-    import argparse
-
-    repo, ids = _stand_in_repo(tmp_path, ("a",))
-    run_dir = tmp_path / "run"
-    (run_dir / "chunks").mkdir(parents=True)
-    (run_dir / "chunks" / "00.txt").write_text(ids[0] + "\n")
+    ids = ["tests/test_a.py::test_a"]
     chunk = {"chunk_id": 0, "kind": "heavy", "files": ["test_a.py"], "node_ids": ids}
     if own is not None:
         chunk["workers"] = own
-    (run_dir / "manifest.json").write_text(
-        json.dumps({"run_id": "tl", "chunk_count": 1, "chunk_workers": 8, "chunks": [chunk]})
+    manifest = {"run_id": "tl", "chunk_count": 1, "chunk_workers": 8, "chunks": [chunk]}
+    cmd = R._chunk_pytest_cmd(
+        sys.executable, tmp_path / "chunk.xml", tmp_path / "basetemp", ids, R._chunk_worker_count(manifest, chunk)
     )
-    seen: list[list[str]] = []
-    monkeypatch.setattr(R, "_run_pytest_child", lambda cmd, cwd, env, **kw: seen.append(cmd) or 0)
-    ns = argparse.Namespace(run_dir=str(run_dir), chunk=0, n_chunks=None, toolkit=str(repo), python=sys.executable)
-    R.run_chunk(ns)
-    cmd = seen[0]
     assert ("-n" in cmd and "--dist" in cmd) is expected_n
     if expected_n:
         assert cmd[cmd.index("-n") + 1] == "8"
