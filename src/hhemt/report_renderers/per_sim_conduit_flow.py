@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import html
 import os
+import warnings
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -149,15 +150,11 @@ def render(
     if link_group not in tree.groups:
         raise AssertionError(f"consolidated tree missing expected group {link_group}; available: {sorted(tree.groups)}")
     ds_links = tree[link_group].to_dataset()
-    max_over_full_da = ds_links["max_over_full_flow"].sel(event_iloc=event_iloc)
-    peak_flow_da = ds_links["max_flow"].sel(event_iloc=event_iloc)
-    max_over_full = max_over_full_da.values
-    peak_flow = peak_flow_da.values
+    max_over_full, max_over_full_name, max_over_full_attrs = link_variable_values(
+        ds_links, "max_over_full_flow", event_iloc
+    )
+    peak_flow, peak_flow_name, peak_flow_attrs = link_variable_values(ds_links, "max_flow", event_iloc)
     link_ids = ds_links["link_id"].values
-    max_over_full_attrs = dict(max_over_full_da.attrs)
-    max_over_full_name = max_over_full_da.name
-    peak_flow_attrs = dict(peak_flow_da.attrs)
-    peak_flow_name = peak_flow_da.name
 
     # Conduit geometry from swmmio. Use the HYDRAULICS .inp (which carries
     # [CONDUITS] + [COORDINATES] sections); the prior version of this code read
@@ -289,7 +286,9 @@ def render(
     # design — utilization is intrinsically a fraction).
     UTILIZATION_CMAP = static_cfg.utilization_cmap if static_cfg is not None else map_cfg.utilization_cmap
     PEAK_FLOW_CMAP = static_cfg.peak_flow_cmap if static_cfg is not None else map_cfg.peak_flow_cmap
-    if static_cfg is not None:
+    if peak_flow is None:
+        peak_flow_vmax = 1.0  # unused: the peak-flow panel renders as not available
+    elif static_cfg is not None:
         if static_cfg.peak_flow_vmax is not None:
             peak_flow_vmax = float(static_cfg.peak_flow_vmax)
         elif static_cfg.vmin_vmax_strategy == VminVmaxStrategy.quantile and static_cfg.vmax_quantile is not None:
@@ -328,6 +327,9 @@ def render(
         ),
     ]
     for ax, cax, values, var_name, var_attrs, label, vmin, vmax, cmap_name, axes_id in panels:
+        if values is None:
+            _draw_not_available(ax, cax, label)
+            continue
         cmap = plt.get_cmap(cmap_name)
         norm = plt.Normalize(vmin=vmin, vmax=vmax)
         # Draw EVERY conduit, regardless of whether it has a value in the
@@ -485,6 +487,32 @@ def render(
     )
 
 
+def link_variable(ds_links, name):
+    """The link-summary variable ``name``, or None when the summary does not carry it.
+
+    A solver that does not report a quantity leaves its variable absent; both the per-sim
+    conduit-flow renderer and the model-selection comparison read through this one helper so
+    that absence is reported as not available and never raised as a KeyError.
+    """
+    return ds_links[name] if name in ds_links else None
+
+
+def link_variable_values(ds_links, name, event_iloc):
+    """``(values, name, attrs)`` of ``name`` at ``event_iloc``; ``(None, None, {})`` when absent."""
+    da = link_variable(ds_links, name)
+    if da is None:
+        return None, None, {}
+    da = da.sel(event_iloc=event_iloc)
+    return da.values, da.name, dict(da.attrs)
+
+
+def _draw_not_available(ax, cax, label: str) -> None:
+    """Labelled placeholder for a panel whose variable the link summary does not carry."""
+    ax.set_title(label)
+    ax.text(0.5, 0.5, "not available", ha="center", va="center", transform=ax.transAxes, color="#555555")
+    cax.axis("off")
+
+
 def _shared_peak_flow_vmax(analysis, cfg, model_types=None) -> float | None:
     """Cross-ARM and cross-EVENT vmax for the peak-flow colourbar.
 
@@ -515,7 +543,7 @@ def _shared_peak_flow_vmax(analysis, cfg, model_types=None) -> float | None:
     collected: list[np.ndarray] = []
     for _group in groups:
         ds_links = tree[_group].to_dataset()
-        if "max_flow" not in ds_links:
+        if link_variable(ds_links, "max_flow") is None:
             continue
         for _ev in analysis.df_sims.index:
             try:
@@ -681,15 +709,11 @@ def _build_conduit_flow_figure(
     if link_group not in tree.groups:
         raise AssertionError(f"consolidated tree missing expected group {link_group}; available: {sorted(tree.groups)}")
     ds_links = tree[link_group].to_dataset()
-    max_over_full_da = ds_links["max_over_full_flow"].sel(event_iloc=event_iloc)
-    peak_flow_da = ds_links["max_flow"].sel(event_iloc=event_iloc)
-    max_over_full = max_over_full_da.values
-    peak_flow = peak_flow_da.values
+    max_over_full, max_over_full_name, max_over_full_attrs = link_variable_values(
+        ds_links, "max_over_full_flow", event_iloc
+    )
+    peak_flow, peak_flow_name, peak_flow_attrs = link_variable_values(ds_links, "max_flow", event_iloc)
     link_ids = ds_links["link_id"].values
-    max_over_full_attrs = dict(max_over_full_da.attrs)
-    max_over_full_name = max_over_full_da.name
-    peak_flow_attrs = dict(peak_flow_da.attrs)
-    peak_flow_name = peak_flow_da.name
 
     inp_path = event_hydraulics_inp(analysis, event_iloc)
     model = swmmio.Model(str(inp_path))
@@ -851,13 +875,31 @@ def _build_conduit_flow_figure(
             "var_attrs": peak_flow_attrs,
             "label": units.flow_axis_label(),
             "vmin": float(cfg.vmin) if cfg.vmin is not None else 0.0,
-            "vmax": _shared_peak_flow_vmax(analysis, cfg) or _resolve_peak_flow_vmax(peak_flow, cfg),
+            "vmax": (
+                1.0
+                if peak_flow is None
+                else (_shared_peak_flow_vmax(analysis, cfg) or _resolve_peak_flow_vmax(peak_flow, cfg))
+            ),
             "cmap_name": PEAK_FLOW_CMAP,
             "colorbar_x": _cb_x[2],
         },
     ]
-    values_by_id_per_panel = {p["axes_id"]: dict(zip(link_ids, p["values"], strict=True)) for p in panels}
+    values_by_id_per_panel = {
+        p["axes_id"]: dict(zip(link_ids, p["values"], strict=True)) for p in panels if p["values"] is not None
+    }
     for p in panels:
+        if p["values"] is None:
+            fig.add_annotation(
+                text=f"{p['label']}<br>not available",
+                xref="x domain",
+                yref="y domain",
+                x=0.5,
+                y=0.5,
+                showarrow=False,
+                row=1,
+                col=p["col"],
+            )
+            continue
         cmap = plt.get_cmap(p["cmap_name"])
         norm = _MplNormalize(vmin=p["vmin"], vmax=p["vmax"])
         # Bin conduits into N_BINS equal-value bins so we emit ~20 traces
@@ -1204,6 +1246,12 @@ def _render_plotly_branch(
         N_BINS,
     ) = _built
 
+    # An absent variable has no values: its maximum in the manifest is NaN.
+    if max_over_full is None:
+        max_over_full = np.full(1, np.nan)
+    if peak_flow is None:
+        peak_flow = np.full(1, np.nan)
+
     html_text = pio.to_html(
         fig,
         include_plotlyjs=report_cfg.interactive.plotly_js_mode,
@@ -1251,22 +1299,24 @@ def _render_plotly_branch(
             exc,
         )
 
-    return emit_plot_with_sources(
-        html_text,
-        output_path,
-        source_paths,
-        analysis_dir=analysis.analysis_paths.analysis_dir,
-        output_format="html",
-        manifest_data={
-            "event_iloc": int(event_iloc),
-            "max_over_full_max": float(np.nanmax(max_over_full)),
-            "peak_flow_max": float(np.nanmax(peak_flow)),
-            "peak_flow_max_units": "m3 s-1",
-            "conduit_count": int(len(coords_by_id)),
-            "binned_traces_per_panel": int(N_BINS),
-        },
-        provenance=prov,
-    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)  # nanmax of an absent (all-NaN) variable
+        return emit_plot_with_sources(
+            html_text,
+            output_path,
+            source_paths,
+            analysis_dir=analysis.analysis_paths.analysis_dir,
+            output_format="html",
+            manifest_data={
+                "event_iloc": int(event_iloc),
+                "max_over_full_max": float(np.nanmax(max_over_full)),
+                "peak_flow_max": float(np.nanmax(peak_flow)),
+                "peak_flow_max_units": "m3 s-1",
+                "conduit_count": int(len(coords_by_id)),
+                "binned_traces_per_panel": int(N_BINS),
+            },
+            provenance=prov,
+        )
 
 
 def _mpl_cmap_to_plotly_colorscale(cmap_name: str, n_samples: int = 32) -> list:

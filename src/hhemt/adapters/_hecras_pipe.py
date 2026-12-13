@@ -1,0 +1,1624 @@
+"""The SWMM-to-HEC-RAS pipe-network translator (ADR-24, DR-3, DR-5, DR-6, DR-10, DR-12).
+
+``hecras2dpipe`` takes the drainage network from the SWMM description (``SWMM_model``) and the values SWMM cannot
+supply from supplementary CSVs, and this module turns both into the pipe-network groups of a HEC-RAS 7.0.2 geometry HDF.
+HEC-RAS keeps a pipe network only in the geometry HDF (the Davis example's geometry text holds no pipe line) and has no
+headless writer for it, so the groups are written through h5py (DR-12). Nothing here starts a process or reads a raster.
+
+Four public steps, in the order the adapter runs them:
+
+:func:`translate_pipe_network`
+    Reads the SWMM file and the CSVs, and returns a :class:`PipeTranslation`: the :class:`PipeNetwork` when nothing is
+    refused, and otherwise ``network=None`` and one finding per refusal, naming the object. Every refusal of ADR-24's
+    preflight is here (a name over 64 characters, a node with no coordinates, an object of a section the adapter does
+    not translate, a value left unsupplied, a conduit shape with no HEC equivalent, a storage node whose area is not
+    constant, an offset below the node invert) and so are DR-5's inlet-row refusals. Findings are
+    :class:`~hhemt.supplementary_inputs.SupplementaryFinding` records, the shape preflight already prints.
+:func:`write_pipe_network_hdf`
+    Writes ``Geometry/Pipe Networks``, ``Geometry/Pipe Nodes`` and ``Geometry/Pipe Conduits`` into a geometry HDF.
+:func:`node_hydrographs`
+    One event's flow hydrograph at each runoff-receiving node.
+:attr:`PipeNetwork.outfalls`
+    Each outfall's boundary, with :meth:`OutfallBoundary.stage_series_m` for a stage series (ADR-24).
+
+Units (DR-10). The SWMM file's lengths, elevations and areas are converted to SI by ``[OPTIONS] FLOW_UNITS``; the
+supplementary CSVs' lengths, elevations and areas (every column that is not a coefficient, a slope or a flag) are in the
+units of the SWMM file, as SWMM's own columns are, and are converted the same way. Coefficients (weir, orifice,
+backflow, friction slope) are written as given. Coordinates are the SWMM file's, written unconverted: they are in the
+system's CRS, as the 2D geometry's are.
+
+HDF layout (DR-12). Group paths, field names, dtypes, the chunked gzip storage and the group and dataset attributes are
+those of HEC's Davis example geometry HDF (``tests/fixtures/hecras/pipe_example_forms.json``, ``hdf_writer_probe``
+``fact_c_layout``, and the shipped file's attributes, archive sha256 in that file). HEC-RAS 7.0.2 re-derives no
+field of either table (probe fact b), so every attribute is written, ``Node Type`` included. ``Node Type`` is chosen
+here by the rule of ADR-24 as amended: an outfall is ``External`` (it carries the boundary), a storage node is
+``Junction``, a junction no conduit flows into is ``Start`` and every other junction is ``Junction``. The text of
+``Node Status`` is the shipped file's for the forms it holds (``Junction``, ``US Junction`` and either with
+`` -with top inlet ``); the forms for an outfall and for a side inlet are [INFERENCE: not in the Davis example].
+"""
+
+from __future__ import annotations
+
+import csv
+import math
+from collections import Counter, defaultdict
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import astuple, dataclass, field
+from datetime import UTC, datetime
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+
+import h5py
+import numpy as np
+
+from hhemt.adapters.base import SupplementaryElementKind, SupplementaryInput
+from hhemt.exceptions import ConfigurationError
+from hhemt.supplementary_inputs import SupplementaryFinding
+
+# ----------------------------------------------------------------------------------------------------------------
+# The supplementary input (table T-ATTR, DR-5)
+# ----------------------------------------------------------------------------------------------------------------
+
+#: Name of the supplementary input hecras2dpipe declares; its element kinds are the CSV keys of
+#: :func:`translate_pipe_network`'s ``csv_paths``.
+SUPPLEMENTARY_INPUT_NAME = "pipe_network"
+
+JUNCTION_NODE_KIND = SupplementaryElementKind(
+    name="junction_node", value_kinds=("base_area",), swmm_section="JUNCTIONS"
+)
+OUTFALL_NODE_KIND = SupplementaryElementKind(name="outfall_node", value_kinds=("base_area",), swmm_section="OUTFALLS")
+TOP_INLET_KIND = SupplementaryElementKind(
+    name="top_inlet",
+    value_kinds=(
+        "node",
+        "name",
+        "top_inlet_elevation",
+        "weir_length",
+        "weir_coefficient",
+        "orifice_area",
+        "orifice_coefficient",
+        "surcharge_only",
+    ),
+    may_be_empty=True,
+)
+SIDE_INLET_KIND = SupplementaryElementKind(
+    name="side_inlet",
+    value_kinds=(
+        "node",
+        "name",
+        "side_inlet_elevation",
+        "shape",
+        "rise",
+        "span",
+        "weir_coefficient",
+        "orifice_coefficient",
+        "surcharge_only",
+    ),
+    may_be_empty=True,
+)
+CONDUIT_KIND = SupplementaryElementKind(
+    name="conduit",
+    value_kinds=("system_name", "modeling_approach", "mesh_cell_length", "us_backflow_loss", "ds_backflow_loss"),
+    swmm_section="CONDUITS",
+)
+
+
+def _is_normal_depth_outfall(row: tuple[str, ...]) -> bool:
+    return len(row) > 2 and row[2].upper() in ("FREE", "NORMAL")
+
+
+NORMAL_DEPTH_OUTFALL_KIND = SupplementaryElementKind(
+    name="normal_depth_outfall",
+    value_kinds=("friction_slope",),
+    swmm_section="OUTFALLS",
+    row_selector=_is_normal_depth_outfall,
+)
+
+#: Every element kind of the supplementary input, in T-ATTR's order.
+ELEMENT_KINDS: tuple[SupplementaryElementKind, ...] = (
+    JUNCTION_NODE_KIND,
+    OUTFALL_NODE_KIND,
+    TOP_INLET_KIND,
+    SIDE_INLET_KIND,
+    CONDUIT_KIND,
+    NORMAL_DEPTH_OUTFALL_KIND,
+)
+PIPE_SUPPLEMENTARY_INPUT = SupplementaryInput(name=SUPPLEMENTARY_INPUT_NAME, element_kinds=ELEMENT_KINDS)
+
+#: SWMM sections whose objects hecras2dpipe cannot translate (table T-SECTIONS); each object is refused by name.
+UNTRANSLATED_SECTIONS: tuple[str, ...] = (
+    "DIVIDERS",
+    "PUMPS",
+    "ORIFICES",
+    "WEIRS",
+    "OUTLETS",
+    "TRANSECTS",
+    "STREETS",
+    "INLETS",
+    "INLET_USAGE",
+)
+
+#: HEC-RAS 7.0.2's longest node or link name.
+MAX_NAME_LENGTH = 64
+
+#: SWMM ``[XSECTIONS]`` shape to (HEC shape, Geom for rise, Geom for span), table T-SHAPES. Every other shape is
+#: refused. The elliptical, arch and semicircular rows are [INFERENCE] until A2 compares their full areas (OI-4).
+CONDUIT_SHAPES: dict[str, tuple[str, int, int]] = {
+    "CIRCULAR": ("Circular", 1, 1),
+    "RECT_CLOSED": ("Box", 1, 2),
+    "HORIZ_ELLIPSE": ("Ellipse", 1, 2),
+    "VERT_ELLIPSE": ("Ellipse", 1, 2),
+    "ARCH": ("Arc", 1, 2),
+    "SEMICIRCULAR": ("Semi-Circle", 1, 2),
+}
+
+MODELING_APPROACHES: frozenset[str] = frozenset({"Hydraulic", "Instantaneous"})
+SIDE_INLET_SHAPES: frozenset[str] = frozenset({"Box", "Circular"})
+
+_US_FLOW_UNITS = frozenset({"CFS", "GPM", "MGD"})
+_SI_FLOW_UNITS = frozenset({"CMS", "LPS", "MLD"})
+_FOOT_M = 0.3048
+
+_SWMM_FIELD = "SWMM_model"
+_CURVE_TYPES = frozenset({"STORAGE", "SHAPE", "DIVERSION", "TIDAL", "PUMP1", "PUMP2", "PUMP3", "PUMP4", "RATING"})
+
+#: Version attributes the shipped Davis geometry HDF carries on the pipe groups.
+_NODES_VERSION = np.bytes_(b"1.0.1")
+_CONDUITS_VERSION = np.bytes_(b"1.0.1")
+_NETWORK_VERSION = np.bytes_(b"1.0.17")
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# The network
+# ----------------------------------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class TopInlet:
+    """A top inlet attached to ``node``; lengths and areas in SI."""
+
+    node: str
+    name: str
+    elevation_m: float
+    weir_length_m: float
+    weir_coefficient: float
+    orifice_area_m2: float
+    orifice_coefficient: float
+    surcharge_only: bool
+
+
+@dataclass(frozen=True, slots=True)
+class SideInlet:
+    """A side inlet attached to ``node``; lengths in SI. ``shape`` is ``Box`` or ``Circular``."""
+
+    node: str
+    name: str
+    elevation_m: float
+    shape: str
+    rise_m: float
+    span_m: float
+    weir_coefficient: float
+    orifice_coefficient: float
+    surcharge_only: bool
+
+
+@dataclass(frozen=True, slots=True)
+class PipeNode:
+    """One node of the network, in SI.
+
+    ``swmm_kind`` is the SWMM section the node came from: ``junction``, ``outfall`` or ``storage``. ``conduits_in`` and
+    ``conduits_out`` count the conduits whose downstream and upstream end it is.
+    """
+
+    name: str
+    system_name: str
+    swmm_kind: str
+    node_type: str
+    node_status: str
+    conduits_in: int
+    conduits_out: int
+    invert_m: float
+    base_area_m2: float
+    x: float
+    y: float
+    top_inlet: TopInlet | None = None
+    side_inlet: SideInlet | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class PipeConduit:
+    """One conduit, in SI. The end elevations are the node invert plus the offset (DR-10)."""
+
+    name: str
+    system_name: str
+    us_node: str
+    ds_node: str
+    modeling_approach: str
+    length_m: float
+    max_cell_length_m: float
+    shape: str
+    rise_m: float
+    span_m: float
+    mannings_n: float
+    us_offset_m: float
+    ds_offset_m: float
+    us_elevation_m: float
+    ds_elevation_m: float
+    us_entrance_loss: float
+    ds_exit_loss: float
+    us_backflow_loss: float
+    ds_backflow_loss: float
+    flap_gate: bool
+    vertices: tuple[tuple[float, float], ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class OutfallBoundary:
+    """The boundary an outfall carries (ADR-24).
+
+    ``kind`` is ``normal_depth`` (SWMM ``FREE`` or ``NORMAL``, with ``friction_slope``), ``fixed`` (``stage_m``),
+    ``tidal`` (``points``: hour of day and stage in metres) or ``timeseries`` (``points``: time and stage in metres, the
+    time in hours from the simulation start when ``dates`` is empty and otherwise ``dates[i]`` plus that many hours).
+    """
+
+    node: str
+    kind: str
+    friction_slope: float | None = None
+    stage_m: float | None = None
+    points: tuple[tuple[float, float], ...] = ()
+    dates: tuple[datetime | None, ...] = ()
+
+    def stage_series_m(self, start: datetime, steps: int, interval_s: int) -> list[float]:
+        """The stage in metres at ``steps`` times ``interval_s`` apart from ``start``; normal depth has no stage."""
+        if self.kind == "normal_depth":
+            raise ValueError(f"outfall {self.node!r} is a normal-depth boundary and has no stage series")
+        seconds = np.arange(steps, dtype="float64") * interval_s
+        if self.kind == "fixed":
+            assert self.stage_m is not None
+            return [self.stage_m] * steps
+        xs = np.array([p[0] for p in self.points], dtype="float64")
+        ys = np.array([p[1] for p in self.points], dtype="float64")
+        if self.kind == "tidal":
+            clock = start.hour + start.minute / 60.0 + start.second / 3600.0
+            return np.interp((clock + seconds / 3600.0) % 24.0, xs, ys, period=24.0).tolist()
+        if self.dates:
+            stamps = np.array(
+                [
+                    ((d if d is not None else start) - start).total_seconds() + h * 3600.0
+                    for d, (h, _) in zip(self.dates, self.points, strict=True)
+                ]
+            )
+        else:
+            stamps = xs * 3600.0
+        order = np.argsort(stamps, kind="stable")
+        return np.interp(seconds, stamps[order], ys[order]).tolist()
+
+
+@dataclass(frozen=True, slots=True)
+class PipeNetwork:
+    """The translated network: nodes, conduits, outfall boundaries and the runoff-receiving nodes (all SI)."""
+
+    nodes: tuple[PipeNode, ...]
+    conduits: tuple[PipeConduit, ...]
+    outfalls: tuple[OutfallBoundary, ...] = ()
+    runoff_nodes: tuple[str, ...] = ()
+
+    @property
+    def system_names(self) -> tuple[str, ...]:
+        """The distinct system names, in order of first appearance among the nodes."""
+        return tuple(dict.fromkeys(n.system_name for n in self.nodes))
+
+    def node(self, name: str) -> PipeNode:
+        for candidate in self.nodes:
+            if candidate.name == name:
+                return candidate
+        raise KeyError(name)
+
+
+@dataclass(frozen=True, slots=True)
+class PipeTranslation:
+    """The result of :func:`translate_pipe_network`: the network, or ``None`` and the findings that refused it."""
+
+    network: PipeNetwork | None
+    findings: tuple[SupplementaryFinding, ...] = field(default=())
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# Reading the SWMM file and the CSVs
+# ----------------------------------------------------------------------------------------------------------------
+
+
+def _read_sections(path: Path) -> dict[str, list[tuple[str, ...]]]:
+    """Section name (upper case) to its rows, comments and blank lines dropped; a repeated section adds its rows."""
+    sections: dict[str, list[tuple[str, ...]]] = defaultdict(list)
+    current: str | None = None
+    for line in Path(path).read_text(errors="replace").splitlines():
+        tokens = line.split(";", 1)[0].split()
+        if not tokens:
+            continue
+        if tokens[0].startswith("["):
+            current = tokens[0].strip("[]").upper()
+            sections.setdefault(current, [])
+            continue
+        if current is not None:
+            sections[current].append(tuple(tokens))
+    return dict(sections)
+
+
+def _read_csv(path: Path) -> tuple[list[str], list[dict[str, str]]]:
+    with Path(path).open(newline="") as handle:
+        reader = csv.reader(handle)
+        header = [cell.strip() for cell in next(reader, [])]
+        rows = [
+            {header[i]: (row[i].strip() if i < len(row) else "") for i in range(len(header))}
+            for row in reader
+            if any(cell.strip() for cell in row)
+        ]
+    return header, rows
+
+
+class _Findings:
+    def __init__(self) -> None:
+        self.items: list[SupplementaryFinding] = []
+
+    def add(self, field_: str, message: str, fix_hint: str) -> None:
+        self.items.append(SupplementaryFinding(field=field_, message=message, fix_hint=fix_hint))
+
+
+def _decimal(token: str) -> Decimal | None:
+    try:
+        value = Decimal(token)
+    except InvalidOperation:
+        return None
+    return value if value.is_finite() else None
+
+
+def _float(token: str) -> float | None:
+    value = _decimal(token)
+    return None if value is None else float(value)
+
+
+class _CsvKind:
+    """One element kind's rows; every cell is read through :meth:`number` or :meth:`text` so a refusal names its row."""
+
+    def __init__(self, kind: SupplementaryElementKind, path: Path | None, findings: _Findings) -> None:
+        self.kind = kind
+        self.path = path
+        self.findings = findings
+        self.field = f"supplementary_inputs.{SUPPLEMENTARY_INPUT_NAME}.{kind.name}"
+        self.rows: list[dict[str, str]] = []
+        self.keyed = kind.swmm_section is not None
+        #: True once the file was read with every column the kind requires, so a missing row is a real omission.
+        self.loaded = False
+        if path is None:
+            if not kind.may_be_empty:
+                findings.add(
+                    self.field,
+                    f"no CSV is supplied for element kind {kind.name!r}",
+                    f"Supply a CSV with columns {list(kind.value_kinds)}",
+                )
+            return
+        if not Path(path).is_file():
+            findings.add(self.field, f"the supplementary-input file does not exist: {path}", "Point the entry at a CSV")
+            return
+        header, rows = _read_csv(Path(path))
+        if kind.may_be_empty and not rows:
+            return
+        columns = header[1:] if self.keyed else header
+        missing = [v for v in kind.value_kinds if v not in columns]
+        for value_kind in missing:
+            findings.add(
+                self.field,
+                f"{path} has no column {value_kind!r}, which element kind {kind.name!r} requires",
+                f"Add a {value_kind!r} column",
+            )
+        if missing:
+            return
+        self.rows = rows
+        self.key = header[0] if self.keyed else ""
+        self.loaded = True
+
+    def label(self, index: int, row: dict[str, str]) -> str:
+        return repr(row[self.key]) if self.keyed else f"{index + 1}"
+
+    def text(self, index: int, row: dict[str, str], column: str) -> str | None:
+        value = row.get(column, "")
+        if not value:
+            self.findings.add(
+                self.field,
+                f"{self.path} row {self.label(index, row)} has a blank {column!r} cell",
+                f"Fill the {column!r} value of row {self.label(index, row)}",
+            )
+            return None
+        return value
+
+    def number(
+        self, index: int, row: dict[str, str], column: str, *, bound: str = "any", scale: float = 1.0
+    ) -> float | None:
+        """A cell as a finite number times ``scale``; ``bound`` is ``any``, ``nonneg`` or ``positive``."""
+        value = self.text(index, row, column)
+        if value is None:
+            return None
+        number = _float(value)
+        if number is None or (bound == "positive" and number <= 0) or (bound == "nonneg" and number < 0):
+            wanted = {"any": "a finite number", "nonneg": "zero or above", "positive": "above zero"}[bound]
+            self.findings.add(
+                self.field,
+                f"{self.path} row {self.label(index, row)} holds {value!r} in {column!r}, not {wanted}",
+                f"Correct the {column!r} value of row {self.label(index, row)}",
+            )
+            return None
+        return number * scale
+
+    def flag(self, index: int, row: dict[str, str], column: str) -> bool | None:
+        value = self.text(index, row, column)
+        if value is None:
+            return None
+        if value.lower() not in ("true", "false", "1", "0", "yes", "no"):
+            self.findings.add(
+                self.field,
+                f"{self.path} row {self.label(index, row)} holds {value!r} in {column!r}, not True or False",
+                f"Write True or False in the {column!r} column",
+            )
+            return None
+        return value.lower() in ("true", "1", "yes")
+
+    def keyed_values(self) -> dict[str, tuple[int, dict[str, str]]]:
+        """Row by element name for a keyed kind; a name appearing twice is refused."""
+        found: dict[str, tuple[int, dict[str, str]]] = {}
+        for index, row in enumerate(self.rows):
+            name = row[self.key]
+            if name in found:
+                self.findings.add(
+                    self.field,
+                    f"{self.path} names {name!r} in more than one row",
+                    f"Keep one row for {name!r}",
+                )
+                continue
+            found[name] = (index, row)
+        return found
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# Storage nodes (DR-6)
+# ----------------------------------------------------------------------------------------------------------------
+
+
+def _curves(sections: Mapping[str, list[tuple[str, ...]]]) -> dict[str, list[tuple[Decimal, Decimal]]]:
+    """Name to the (x, y) points of each ``[CURVES]`` curve of the file, in file order."""
+    curves: dict[str, list[tuple[Decimal, Decimal]]] = {}
+    for row in sections.get("CURVES", []):
+        values = list(row[1:])
+        if values and values[0].upper() in _CURVE_TYPES:
+            values = values[1:]
+        points = curves.setdefault(row[0], [])
+        for x, y in zip(values[0::2], values[1::2], strict=False):
+            dx, dy = _decimal(x), _decimal(y)
+            if dx is not None and dy is not None:
+                points.append((dx, dy))
+    return curves
+
+
+def storage_base_area(
+    row: tuple[str, ...], curves: Mapping[str, Sequence[tuple[Decimal, Decimal]]]
+) -> tuple[float | None, str]:
+    """The constant plan area ``A`` of one ``[STORAGE]`` row in the file's area units, or ``None`` and the failed rule.
+
+    DR-6: the node is accepted only when SWMM's volume function is ``V(d) = A*d`` for one ``A > 0`` over ``[0, D]``,
+    ``D`` the full depth. Comparisons are exact on the parsed decimal values. SWMM 5.2's area function per shape:
+    FUNCTIONAL ``A0 + A1*d**A2`` (accepted when ``A1 = 0`` or ``A2 = 0``); TABULAR (accepted when the curve has at
+    least two points, starts at depth 0 and holds one area up to full depth, with a non-zero last segment when every
+    point lies below ``D``); CYLINDRICAL (constant); CONICAL and PYRAMIDAL (accepted when the side slope ``Z`` is 0,
+    with the base area, ``pi/4*L*W`` for the elliptical shapes and ``L*W`` for the pyramid [INFERENCE: from the 5.2
+    manual's table of the shapes]); PARABOLOID (refused, its area grows with depth).
+    """
+    name = row[0]
+    if len(row) < 5:
+        return None, f"storage node {name!r} has no shape in its [STORAGE] row"
+    depth = _decimal(row[2])
+    shape = row[4].upper()
+    if depth is None or depth <= 0:
+        return None, f"storage node {name!r} has a full depth of {row[2]!r}, not above zero"
+    params = [_decimal(token) for token in row[5:8]]
+
+    def accept(area: Decimal | float) -> tuple[float | None, str]:
+        return (float(area), "") if area > 0 else (None, f"storage node {name!r} has a constant area of {float(area)}")
+
+    if shape == "FUNCTIONAL":
+        if len(params) < 3 or any(p is None for p in params):
+            return None, f"storage node {name!r} has a FUNCTIONAL row without its three coefficients"
+        a1, a2, a0 = params
+        assert a1 is not None and a2 is not None and a0 is not None
+        if a1 == 0:
+            return accept(a0)
+        if a2 == 0:
+            return accept(a0 + a1)
+        return (
+            None,
+            f"storage node {name!r} has a FUNCTIONAL area with A1 and A2 both non-zero, so its area changes with depth",
+        )
+    if shape == "TABULAR":
+        points = curves.get(row[5]) if len(row) > 5 else None
+        if not points:
+            return (
+                None,
+                f"storage node {name!r} names the storage curve {row[5] if len(row) > 5 else None!r}, "
+                "which has no points",
+            )
+        if len(points) < 2:
+            return None, f"storage node {name!r} has a one-point curve, whose SWMM volume is 0"
+        if points[0][0] != 0:
+            return None, f"storage node {name!r} has a curve that does not start at depth 0"
+        considered: list[tuple[Decimal, Decimal]] = []
+        reached = False
+        for point in points:
+            considered.append(point)
+            if point[0] >= depth:
+                reached = True
+                break
+        areas = {area for _, area in considered}
+        if len(areas) != 1:
+            return None, f"storage node {name!r} has a curve whose area changes with depth below its full depth"
+        if not reached and points[-1][0] - points[-2][0] <= Decimal("1e-6"):
+            return (
+                None,
+                f"storage node {name!r} has a curve ending below full depth, too short at its end to extrapolate",
+            )
+        return accept(areas.pop())
+    if shape in ("CYLINDRICAL", "CONICAL", "PYRAMIDAL", "PARABOLOID"):
+        if len(params) < 3 or any(p is None for p in params):
+            return None, f"storage node {name!r} has a {shape} row without L, W and Z"
+        length, width, slope = params
+        assert length is not None and width is not None and slope is not None
+        if shape == "PARABOLOID":
+            return None, f"storage node {name!r} is PARABOLOID, whose area grows with depth"
+        if shape in ("CONICAL", "PYRAMIDAL") and slope != 0:
+            return None, f"storage node {name!r} is {shape} with side slope Z {slope}, so its area grows with depth"
+        if shape == "PYRAMIDAL":
+            return accept(length * width)
+        return accept(math.pi / 4.0 * float(length) * float(width))
+    return None, f"storage node {name!r} has the unknown shape {row[4]!r}"
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# Translation
+# ----------------------------------------------------------------------------------------------------------------
+
+
+def translate_pipe_network(swmm_model: Path, csv_paths: Mapping[str, Path | None]) -> PipeTranslation:
+    """Translate ``swmm_model`` and the supplementary CSVs into a :class:`PipeNetwork`, or return every refusal.
+
+    ``csv_paths`` maps each element kind name of :data:`ELEMENT_KINDS` to its CSV path. A may-be-empty kind
+    (``top_inlet``, ``side_inlet``) may be absent or ``None``; every other kind needs a CSV.
+    """
+    findings = _Findings()
+    sections = _read_sections(Path(swmm_model))
+    kinds = {kind.name: _CsvKind(kind, csv_paths.get(kind.name), findings) for kind in ELEMENT_KINDS}
+
+    options = {row[0].upper(): row[1] for row in sections.get("OPTIONS", []) if len(row) > 1}
+    flow_units = options.get("FLOW_UNITS", "CFS").upper()
+    offsets_mode = options.get("LINK_OFFSETS", "DEPTH").upper()
+    if flow_units in _US_FLOW_UNITS:
+        length_factor = _FOOT_M
+    elif flow_units in _SI_FLOW_UNITS:
+        length_factor = 1.0
+    else:
+        findings.add(
+            _SWMM_FIELD,
+            f"[OPTIONS] FLOW_UNITS {flow_units!r} is not a SWMM flow unit",
+            "Use CFS, GPM, MGD, CMS, LPS or MLD",
+        )
+        return PipeTranslation(None, tuple(findings.items))
+    if offsets_mode not in ("DEPTH", "ELEVATION"):
+        findings.add(
+            _SWMM_FIELD,
+            f"[OPTIONS] LINK_OFFSETS {offsets_mode!r} is neither DEPTH nor ELEVATION",
+            "Use DEPTH or ELEVATION",
+        )
+        return PipeTranslation(None, tuple(findings.items))
+    area_factor = length_factor**2
+
+    for section in UNTRANSLATED_SECTIONS:
+        for row in sections.get(section, []):
+            findings.add(
+                _SWMM_FIELD,
+                f"[{section}] object {row[0]!r} cannot be translated to a HEC-RAS pipe network",
+                f"Remove {row[0]!r} from [{section}]",
+            )
+
+    # Nodes.
+    coordinates: dict[str, tuple[float, float]] = {}
+    for row in sections.get("COORDINATES", []):
+        x, y = (_float(t) for t in row[1:3]) if len(row) >= 3 else (None, None)
+        if x is not None and y is not None:
+            coordinates[row[0]] = (x, y)
+
+    swmm_nodes: list[tuple[str, str, float, tuple[str, ...]]] = []  # name, kind, invert (file units), row
+    seen_nodes: set[str] = set()
+    for section, kind in (("JUNCTIONS", "junction"), ("OUTFALLS", "outfall"), ("STORAGE", "storage")):
+        for row in sections.get(section, []):
+            invert = _float(row[1]) if len(row) > 1 else None
+            if invert is None:
+                findings.add(
+                    _SWMM_FIELD,
+                    f"[{section}] node {row[0]!r} has no numeric elevation",
+                    f"Give {row[0]!r} an elevation",
+                )
+                continue
+            if row[0] in seen_nodes:
+                findings.add(
+                    _SWMM_FIELD, f"node {row[0]!r} appears in more than one node row", f"Keep one row for {row[0]!r}"
+                )
+                continue
+            seen_nodes.add(row[0])
+            swmm_nodes.append((row[0], kind, invert, row))
+    inverts = {name: invert for name, _, invert, _ in swmm_nodes}
+    kind_of = {name: kind for name, kind, _, _ in swmm_nodes}
+    for name, _, _, _ in swmm_nodes:
+        if len(name) > MAX_NAME_LENGTH:
+            findings.add(
+                _SWMM_FIELD,
+                f"node name {name!r} is {len(name)} characters; HEC-RAS 7.0.2 allows {MAX_NAME_LENGTH}",
+                f"Rename {name!r}",
+            )
+        if name not in coordinates:
+            findings.add(_SWMM_FIELD, f"node {name!r} has no [COORDINATES] row", f"Add coordinates for {name!r}")
+
+    # Conduits.
+    xsections = {row[0]: row for row in sections.get("XSECTIONS", [])}
+    losses = {row[0]: row for row in sections.get("LOSSES", [])}
+    vertices: dict[str, list[tuple[float, float]]] = defaultdict(list)
+    for row in sections.get("VERTICES", []):
+        x, y = (_float(t) for t in row[1:3]) if len(row) >= 3 else (None, None)
+        if x is not None and y is not None:
+            vertices[row[0]].append((x, y))
+    conduit_rows = [row for row in sections.get("CONDUITS", []) if len(row) >= 5]
+    for row in sections.get("CONDUITS", []):
+        if len(row) < 5:
+            findings.add(
+                _SWMM_FIELD, f"[CONDUITS] row {row[0]!r} has fewer than five fields", f"Complete the row of {row[0]!r}"
+            )
+    conduit_csv = kinds["conduit"]
+    conduit_values = conduit_csv.keyed_values()
+    conduits_in: Counter[str] = Counter()
+    conduits_out: Counter[str] = Counter()
+    for row in conduit_rows:
+        conduits_out[row[1]] += 1
+        conduits_in[row[2]] += 1
+
+    built_conduits: list[PipeConduit] = []
+    conduit_system: dict[str, str] = {}
+    for row in conduit_rows:
+        name, us, ds = row[0], row[1], row[2]
+        if len(name) > MAX_NAME_LENGTH:
+            findings.add(
+                _SWMM_FIELD,
+                f"conduit name {name!r} is {len(name)} characters; HEC-RAS 7.0.2 allows {MAX_NAME_LENGTH}",
+                f"Rename {name!r}",
+            )
+        ok = True
+        for end, node in (("upstream", us), ("downstream", ds)):
+            if node not in inverts:
+                findings.add(
+                    _SWMM_FIELD,
+                    f"conduit {name!r} has the {end} node {node!r}, which is no junction, outfall or storage node",
+                    f"Correct the {end} node of {name!r}",
+                )
+                ok = False
+        length, roughness = _float(row[3]), _float(row[4])
+        if length is None or length <= 0 or roughness is None or roughness <= 0:
+            findings.add(
+                _SWMM_FIELD,
+                f"conduit {name!r} needs a length and a roughness above zero",
+                f"Correct the length and roughness of {name!r}",
+            )
+            ok = False
+        offsets: list[float | None] = []
+        for end, token, node in (
+            ("upstream", row[5] if len(row) > 5 else "0", us),
+            ("downstream", row[6] if len(row) > 6 else "0", ds),
+        ):
+            offsets.append(_offset_m(name, end, token, node, inverts.get(node), offsets_mode, length_factor, findings))
+        for label, token in (
+            ("initial flow", row[7] if len(row) > 7 else "0"),
+            ("maximum flow", row[8] if len(row) > 8 else "0"),
+        ):
+            if _float(token) not in (0.0,):
+                findings.add(
+                    _SWMM_FIELD,
+                    f"conduit {name!r} has a non-zero {label} ({token}), which HEC-RAS conduits cannot take",
+                    f"Set the {label} of {name!r} to 0",
+                )
+        shape = _conduit_shape(name, xsections.get(name), length_factor, findings)
+        loss = losses.get(name)
+        entry = _float(loss[1]) if loss is not None and len(loss) > 1 else 0.0
+        exit_ = _float(loss[2]) if loss is not None and len(loss) > 2 else 0.0
+        average = _float(loss[3]) if loss is not None and len(loss) > 3 else 0.0
+        seepage = _float(loss[5]) if loss is not None and len(loss) > 5 else 0.0
+        flap = loss is not None and len(loss) > 4 and loss[4].upper() in ("YES", "TRUE")
+        if entry is None or exit_ is None or entry < 0 or exit_ < 0:
+            findings.add(
+                _SWMM_FIELD,
+                f"conduit {name!r} has a [LOSSES] row with a non-numeric or negative coefficient",
+                f"Correct the losses of {name!r}",
+            )
+            ok = False
+        if average not in (0.0, None) or seepage not in (0.0, None):
+            findings.add(
+                _SWMM_FIELD,
+                f"conduit {name!r} has an average loss or a seepage rate, which HEC-RAS has no field for",
+                f"Set the average loss and seepage of {name!r} to 0",
+            )
+
+        supplied = conduit_values.get(name)
+        if supplied is None:
+            if conduit_csv.loaded:
+                findings.add(
+                    conduit_csv.field,
+                    f"{conduit_csv.path} has no row for CONDUITS element {name!r}",
+                    f"Add a row for {name!r}",
+                )
+            ok = False
+            continue
+        index, csv_row = supplied
+        system_name = conduit_csv.text(index, csv_row, "system_name")
+        approach = conduit_csv.text(index, csv_row, "modeling_approach")
+        cell = conduit_csv.number(index, csv_row, "mesh_cell_length", bound="positive", scale=length_factor)
+        us_back = conduit_csv.number(index, csv_row, "us_backflow_loss", bound="nonneg")
+        ds_back = conduit_csv.number(index, csv_row, "ds_backflow_loss", bound="nonneg")
+        if approach is not None and approach not in MODELING_APPROACHES:
+            findings.add(
+                conduit_csv.field,
+                f"{conduit_csv.path} row {name!r} has modeling_approach {approach!r}, "
+                f"not one of {sorted(MODELING_APPROACHES)}",
+                f"Use Hydraulic or Instantaneous for {name!r}",
+            )
+            approach = None
+        if (
+            not ok
+            or shape is None
+            or offsets[0] is None
+            or offsets[1] is None
+            or None in (system_name, approach, cell, us_back, ds_back)
+            or entry is None
+            or exit_ is None
+        ):
+            continue
+        assert length is not None and roughness is not None and system_name is not None and approach is not None
+        assert cell is not None and us_back is not None and ds_back is not None
+        us_offset, ds_offset = offsets
+        conduit_system[name] = system_name
+        built_conduits.append(
+            PipeConduit(
+                name=name,
+                system_name=system_name,
+                us_node=us,
+                ds_node=ds,
+                modeling_approach=approach,
+                length_m=length * length_factor,
+                max_cell_length_m=cell,
+                shape=shape[0],
+                rise_m=shape[1],
+                span_m=shape[2],
+                mannings_n=roughness,
+                us_offset_m=us_offset,
+                ds_offset_m=ds_offset,
+                us_elevation_m=inverts[us] * length_factor + us_offset,
+                ds_elevation_m=inverts[ds] * length_factor + ds_offset,
+                us_entrance_loss=entry,
+                ds_exit_loss=exit_,
+                us_backflow_loss=us_back,
+                ds_backflow_loss=ds_back,
+                flap_gate=flap,
+                vertices=tuple(vertices.get(name, ())),
+            )
+        )
+    for name in conduit_values:
+        if name not in {row[0] for row in conduit_rows}:
+            findings.add(
+                conduit_csv.field,
+                f"{conduit_csv.path} has a row for {name!r}, which names no conduit of [CONDUITS]",
+                f"Remove the row for {name!r}",
+            )
+
+    # Supplied node values.
+    junction_csv, outfall_csv, normal_csv = kinds["junction_node"], kinds["outfall_node"], kinds["normal_depth_outfall"]
+    junction_values, outfall_values, normal_values = (
+        junction_csv.keyed_values(),
+        outfall_csv.keyed_values(),
+        normal_csv.keyed_values(),
+    )
+    for csv_kind, values, section_kind in (
+        (junction_csv, junction_values, "junction"),
+        (outfall_csv, outfall_values, "outfall"),
+    ):
+        for name in values:
+            if kind_of.get(name) != section_kind:
+                findings.add(
+                    csv_kind.field,
+                    f"{csv_kind.path} has a row for {name!r}, which names no {section_kind} node of the SWMM file",
+                    f"Remove the row for {name!r}",
+                )
+    top_inlets, side_inlets = _inlets(kinds, kind_of, length_factor, area_factor, findings)
+
+    curves = _curves(sections)
+    runoff_nodes: list[str] = []
+    for row in sections.get("SUBCATCHMENTS", []):
+        outlet = row[2] if len(row) > 2 else None
+        if outlet in kind_of and outlet not in runoff_nodes:
+            runoff_nodes.append(outlet)
+
+    nodes: list[PipeNode] = []
+    outfalls: list[OutfallBoundary] = []
+    node_systems = _node_systems(built_conduits)
+    systems = set(node_systems.values())
+    sole_system = next(iter(systems)) if len(systems) == 1 else None
+    if not conduit_rows:
+        findings.add(
+            _SWMM_FIELD, "the SWMM file has no [CONDUITS] row, so there is no pipe network", "Add the conduits"
+        )
+    for name, kind, invert, row in swmm_nodes:
+        if name not in coordinates:
+            continue
+        base_area: float | None
+        if kind == "storage":
+            area, reason = storage_base_area(row, curves)
+            if area is None:
+                findings.add(_SWMM_FIELD, reason, f"Give {name!r} a constant plan area or replace it with a junction")
+                continue
+            base_area = area * area_factor
+        elif kind == "junction":
+            supplied = junction_values.get(name)
+            if supplied is None:
+                if junction_csv.loaded:
+                    findings.add(
+                        junction_csv.field,
+                        f"{junction_csv.path} has no row for JUNCTIONS element {name!r}",
+                        f"Add a row for {name!r}",
+                    )
+                continue
+            base_area = junction_csv.number(supplied[0], supplied[1], "base_area", bound="nonneg", scale=area_factor)
+        else:
+            supplied = outfall_values.get(name)
+            if supplied is None:
+                if outfall_csv.loaded:
+                    findings.add(
+                        outfall_csv.field,
+                        f"{outfall_csv.path} has no row for OUTFALLS element {name!r}",
+                        f"Add a row for {name!r}",
+                    )
+                continue
+            base_area = outfall_csv.number(supplied[0], supplied[1], "base_area", bound="nonneg", scale=area_factor)
+            boundary = _outfall_boundary(row, sections, normal_csv, normal_values, length_factor, findings)
+            if boundary is not None:
+                outfalls.append(boundary)
+        if base_area is None:
+            continue
+        n_in, n_out = conduits_in[name], conduits_out[name]
+        top, side = top_inlets.get(name), side_inlets.get(name)
+        if kind == "outfall":
+            node_type = "External"
+        elif kind == "storage" or n_in > 0:
+            node_type = "Junction"
+        else:
+            node_type = "Start"
+        if kind == "outfall" and name in runoff_nodes:
+            findings.add(
+                _SWMM_FIELD,
+                f"runoff-receiving node {name!r} is an outfall, which takes no flow hydrograph",
+                f"Route the subcatchment to a junction instead of {name!r}",
+            )
+        system = node_systems.get(name, sole_system)
+        if system is None:
+            if len(systems) > 1:
+                findings.add(
+                    _SWMM_FIELD,
+                    f"node {name!r} joins no conduit and the model has several pipe systems, so its system is unknown",
+                    f"Connect {name!r} to a conduit or remove it",
+                )
+            continue
+        x, y = coordinates[name]
+        nodes.append(
+            PipeNode(
+                name=name,
+                system_name=system,
+                swmm_kind=kind,
+                node_type=node_type,
+                node_status=_node_status(node_type, top is not None, side is not None),
+                conduits_in=n_in,
+                conduits_out=n_out,
+                invert_m=invert * length_factor,
+                base_area_m2=base_area,
+                x=x,
+                y=y,
+                top_inlet=top,
+                side_inlet=side,
+            )
+        )
+
+    for name, systems in _conflicting_systems(built_conduits).items():
+        findings.add(
+            conduit_csv.field,
+            f"node {name!r} joins conduits of the systems {sorted(systems)}",
+            f"Give the conduits at {name!r} one system_name",
+        )
+    if findings.items:
+        return PipeTranslation(None, tuple(findings.items))
+    return PipeTranslation(
+        PipeNetwork(
+            nodes=tuple(nodes),
+            conduits=tuple(built_conduits),
+            outfalls=tuple(outfalls),
+            runoff_nodes=tuple(runoff_nodes),
+        )
+    )
+
+
+def _node_systems(conduits: Iterable[PipeConduit]) -> dict[str, str]:
+    systems: dict[str, str] = {}
+    for conduit in conduits:
+        systems.setdefault(conduit.us_node, conduit.system_name)
+        systems.setdefault(conduit.ds_node, conduit.system_name)
+    return systems
+
+
+def _conflicting_systems(conduits: Iterable[PipeConduit]) -> dict[str, set[str]]:
+    seen: dict[str, set[str]] = defaultdict(set)
+    for conduit in conduits:
+        seen[conduit.us_node].add(conduit.system_name)
+        seen[conduit.ds_node].add(conduit.system_name)
+    return {name: systems for name, systems in seen.items() if len(systems) > 1}
+
+
+def _node_status(node_type: str, top: bool, side: bool) -> str:
+    base = {"Start": "US Junction", "Junction": "Junction", "External": "External"}[node_type]
+    if top and side:
+        return f"{base} -with top and side inlet "
+    if top:
+        return f"{base} -with top inlet "
+    if side:
+        return f"{base} -with side inlet "
+    return base
+
+
+def _offset_m(
+    conduit: str,
+    end: str,
+    token: str,
+    node: str,
+    invert: float | None,
+    mode: str,
+    length_factor: float,
+    findings: _Findings,
+) -> float | None:
+    """A conduit end's height above its node's invert in metres (DR-10); ``None`` after a refusal."""
+    if token == "*":
+        return 0.0
+    value = _float(token)
+    if value is None:
+        findings.add(
+            _SWMM_FIELD,
+            f"conduit {conduit!r} has the {end} offset {token!r}, which is not a number",
+            f"Correct the {end} offset of {conduit!r}",
+        )
+        return None
+    height = value if mode == "DEPTH" else (value - invert if invert is not None else None)
+    if height is None:
+        return None
+    if height < 0:
+        findings.add(
+            _SWMM_FIELD,
+            f"conduit {conduit!r} has its {end} end {-height:g} below the invert of node {node!r}",
+            f"Raise the {end} offset of {conduit!r} to at least the invert of {node!r}",
+        )
+        return None
+    return height * length_factor
+
+
+def _conduit_shape(
+    name: str, row: tuple[str, ...] | None, length_factor: float, findings: _Findings
+) -> tuple[str, float, float] | None:
+    if row is None or len(row) < 3:
+        findings.add(_SWMM_FIELD, f"conduit {name!r} has no [XSECTIONS] row", f"Add a cross section for {name!r}")
+        return None
+    swmm_shape = row[1].upper()
+    mapped = CONDUIT_SHAPES.get(swmm_shape)
+    if mapped is None:
+        findings.add(
+            _SWMM_FIELD,
+            f"conduit {name!r} has the shape {row[1]!r}, which has no equivalent among HEC-RAS's conduit shapes",
+            f"Use one of {sorted(CONDUIT_SHAPES)} for {name!r}",
+        )
+        return None
+    hec_shape, rise_geom, span_geom = mapped
+    geoms = [_float(token) for token in row[2:6]]
+    rise = geoms[rise_geom - 1] if rise_geom <= len(geoms) else None
+    span = geoms[span_geom - 1] if span_geom <= len(geoms) else None
+    if rise is None or span is None or rise <= 0 or span <= 0:
+        findings.add(
+            _SWMM_FIELD,
+            f"conduit {name!r} needs a rise and a span above zero in its [XSECTIONS] row",
+            f"Correct the cross section of {name!r}",
+        )
+        return None
+    barrels = _float(row[6]) if len(row) > 6 else 1.0
+    if barrels not in (1.0, None):
+        findings.add(
+            _SWMM_FIELD,
+            f"conduit {name!r} has {row[6]} barrels; a HEC-RAS conduit is one barrel",
+            f"Set the barrels of {name!r} to 1",
+        )
+        return None
+    return hec_shape, rise * length_factor, span * length_factor
+
+
+def _inlets(
+    kinds: Mapping[str, _CsvKind],
+    kind_of: Mapping[str, str],
+    length_factor: float,
+    area_factor: float,
+    findings: _Findings,
+) -> tuple[dict[str, TopInlet], dict[str, SideInlet]]:
+    """The top and side inlet of each node (DR-5): a row's node is a SWMM junction or storage node, once per kind."""
+    top: dict[str, TopInlet] = {}
+    side: dict[str, SideInlet] = {}
+    for csv_kind, store in ((kinds["top_inlet"], top), (kinds["side_inlet"], side)):
+        for index, row in enumerate(csv_kind.rows):
+            node = csv_kind.text(index, row, "node")
+            if node is None:
+                continue
+            if kind_of.get(node) not in ("junction", "storage"):
+                findings.add(
+                    csv_kind.field,
+                    f"{csv_kind.path} row {index + 1} names {node!r}, which is not a SWMM junction or storage node",
+                    f"Attach the inlet to a junction or storage node, not {node!r}",
+                )
+                continue
+            if node in store:
+                findings.add(
+                    csv_kind.field,
+                    f"{csv_kind.path} names node {node!r} in more than one row",
+                    f"Keep one {csv_kind.kind.name} row for {node!r}",
+                )
+                continue
+            name = csv_kind.text(index, row, "name")
+            surcharge = csv_kind.flag(index, row, "surcharge_only")
+            weir_c = csv_kind.number(index, row, "weir_coefficient", bound="positive")
+            orifice_c = csv_kind.number(index, row, "orifice_coefficient", bound="positive")
+            if csv_kind.kind is TOP_INLET_KIND:
+                elevation = csv_kind.number(index, row, "top_inlet_elevation", scale=length_factor)
+                weir_length = csv_kind.number(index, row, "weir_length", bound="positive", scale=length_factor)
+                orifice_area = csv_kind.number(index, row, "orifice_area", bound="positive", scale=area_factor)
+                if None in (name, surcharge, weir_c, orifice_c, elevation, weir_length, orifice_area):
+                    continue
+                assert name is not None and surcharge is not None and weir_c is not None and orifice_c is not None
+                assert elevation is not None and weir_length is not None and orifice_area is not None
+                top[node] = TopInlet(node, name, elevation, weir_length, weir_c, orifice_area, orifice_c, surcharge)
+            else:
+                elevation = csv_kind.number(index, row, "side_inlet_elevation", scale=length_factor)
+                shape = csv_kind.text(index, row, "shape")
+                rise = csv_kind.number(index, row, "rise", bound="positive", scale=length_factor)
+                span = csv_kind.number(index, row, "span", bound="positive", scale=length_factor)
+                if shape is not None and shape not in SIDE_INLET_SHAPES:
+                    findings.add(
+                        csv_kind.field,
+                        f"{csv_kind.path} row {index + 1} has shape {shape!r}, not Box or Circular",
+                        f"Use Box or Circular for the inlet at {node!r}",
+                    )
+                    shape = None
+                if None in (name, surcharge, weir_c, orifice_c, elevation, shape, rise, span):
+                    continue
+                assert name is not None and surcharge is not None and weir_c is not None and orifice_c is not None
+                assert elevation is not None and shape is not None and rise is not None and span is not None
+                side[node] = SideInlet(node, name, elevation, shape, rise, span, weir_c, orifice_c, surcharge)
+    for csv_kind, inlets in ((kinds["top_inlet"], top), (kinds["side_inlet"], side)):
+        first: dict[str, object] = {}
+        for node, inlet in inlets.items():
+            values = astuple(inlet)[3:]  # past node, name and the per-node elevation
+            if first.setdefault(inlet.name, values) != values:
+                findings.add(
+                    csv_kind.field,
+                    f"{csv_kind.path} gives the inlet name {inlet.name!r} two different sets of values (at {node!r})",
+                    "Give one inlet name one set of values, or rename one of the inlets",
+                )
+    return top, side
+
+
+def _outfall_boundary(
+    row: tuple[str, ...],
+    sections: Mapping[str, list[tuple[str, ...]]],
+    normal_csv: _CsvKind,
+    normal_values: Mapping[str, tuple[int, dict[str, str]]],
+    length_factor: float,
+    findings: _Findings,
+) -> OutfallBoundary | None:
+    name = row[0]
+    kind = row[2].upper() if len(row) > 2 else ""
+    data = row[3] if len(row) > 3 else ""
+    if kind in ("FREE", "NORMAL"):
+        supplied = normal_values.get(name)
+        if supplied is None:
+            if normal_csv.loaded:
+                findings.add(
+                    normal_csv.field,
+                    f"{normal_csv.path} has no row for OUTFALLS element {name!r}",
+                    f"Add the friction slope of {name!r}",
+                )
+            return None
+        slope = normal_csv.number(supplied[0], supplied[1], "friction_slope", bound="positive")
+        return None if slope is None else OutfallBoundary(name, "normal_depth", friction_slope=slope)
+    if kind == "FIXED":
+        stage = _float(data)
+        if stage is None:
+            findings.add(
+                _SWMM_FIELD, f"FIXED outfall {name!r} has the stage {data!r}, not a number", f"Give {name!r} a stage"
+            )
+            return None
+        return OutfallBoundary(name, "fixed", stage_m=stage * length_factor)
+    if kind == "TIDAL":
+        points = _curves(sections).get(data)
+        if not points:
+            findings.add(
+                _SWMM_FIELD,
+                f"TIDAL outfall {name!r} names the curve {data!r}, which has no points",
+                f"Add the tidal curve {data!r}",
+            )
+            return None
+        return OutfallBoundary(name, "tidal", points=tuple((float(x), float(y) * length_factor) for x, y in points))
+    if kind == "TIMESERIES":
+        parsed = _time_series(data, sections)
+        if parsed is None:
+            findings.add(
+                _SWMM_FIELD,
+                f"TIMESERIES outfall {name!r} names the series {data!r}, which is missing, empty, or read from a file",
+                f"Give {name!r} an in-file series",
+            )
+            return None
+        points, dates = parsed
+        return OutfallBoundary(name, "timeseries", points=tuple((h, v * length_factor) for h, v in points), dates=dates)
+    findings.add(
+        _SWMM_FIELD,
+        f"outfall {name!r} has the type {row[2] if len(row) > 2 else None!r}, which has no HEC-RAS boundary",
+        f"Use FREE, NORMAL, FIXED, TIDAL or TIMESERIES for {name!r}",
+    )
+    return None
+
+
+def _clock_hours(token: str) -> float | None:
+    if ":" in token:
+        parts = token.split(":")
+        try:
+            numbers = [float(p) for p in parts]
+        except ValueError:
+            return None
+        return (
+            numbers[0]
+            + (numbers[1] / 60.0 if len(numbers) > 1 else 0.0)
+            + (numbers[2] / 3600.0 if len(numbers) > 2 else 0.0)
+        )
+    return _float(token)
+
+
+def _time_series(
+    name: str, sections: Mapping[str, list[tuple[str, ...]]]
+) -> tuple[list[tuple[float, float]], tuple[datetime | None, ...]] | None:
+    """A ``[TIMESERIES]`` series as (hours, value) points and one date per point (``None`` when the series has none)."""
+    points: list[tuple[float, float]] = []
+    dates: list[datetime | None] = []
+    date: datetime | None = None
+    for row in sections.get("TIMESERIES", []):
+        if row[0] != name:
+            continue
+        tokens = list(row[1:])
+        if tokens and tokens[0].upper() == "FILE":
+            return None
+        i = 0
+        while i < len(tokens):
+            if "/" in tokens[i]:
+                try:
+                    date = datetime.strptime(tokens[i], "%m/%d/%Y")
+                except ValueError:
+                    return None
+                i += 1
+                continue
+            if i + 1 >= len(tokens):
+                return None
+            hours, value = _clock_hours(tokens[i]), _float(tokens[i + 1])
+            if hours is None or value is None:
+                return None
+            points.append((hours, value))
+            dates.append(date)
+            i += 2
+    if not points:
+        return None
+    return points, tuple(dates) if any(d is not None for d in dates) else ()
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# Per-event hydrographs
+# ----------------------------------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class NodeHydrographs:
+    """One event's flow in m3/s at each runoff-receiving node on one uniform ``interval_s``; zero where dry."""
+
+    interval_s: int
+    series: Mapping[str, list[float]]
+
+
+def node_hydrographs(
+    network: PipeNetwork,
+    hyg_timeseries: Path,
+    hyg_locs: Path,
+    *,
+    cell_centre_of: Callable[[float, float], tuple[float, float]],
+) -> NodeHydrographs:
+    """Read an event's ``tseries.hyg`` / ``loc.txt`` pair into one series per runoff-receiving node.
+
+    The time column is in hours; each further column is the discharge (m3/s) of one DEM cell, summed over the cell's
+    nodes and keyed at the cell's centre (``return_df_of_nodes_grouped_by_DEM_gridcell``). ``cell_centre_of(x, y)``
+    gives the centre of the DEM cell holding a point, so each runoff-receiving node is placed in the cell the runoff
+    stage placed it in, and the cell's column enters at that node. Two runoff-receiving nodes in one cell are refused,
+    because the summed column cannot be split between them; so is a column in a cell holding no runoff-receiving node.
+    A dry event (a header-only locations file) gives zeros at every node.
+    """
+    import pandas as pd
+
+    frame = pd.read_csv(hyg_timeseries, comment="%", header=None)
+    locs = pd.read_csv(hyg_locs, comment="%", header=None, names=["x", "y"])
+    steps = np.unique(np.round(np.diff(frame.iloc[:, 0].to_numpy(dtype=float)) * 3600.0, 3))
+    if steps.size != 1 or steps[0] < 1:
+        raise ConfigurationError(
+            field="hyg_timeseries",
+            message=f"HEC-RAS reads one hydrograph interval; {hyg_timeseries} has {steps.tolist()} s",
+        )
+    by_cell: dict[tuple[float, float], list[str]] = defaultdict(list)
+    for name in network.runoff_nodes:
+        node = network.node(name)
+        by_cell[cell_centre_of(node.x, node.y)].append(name)
+    for cell, names in by_cell.items():
+        if len(names) > 1:
+            raise ConfigurationError(
+                field="SWMM_model",
+                message=f"runoff-receiving nodes {names} lie in one DEM cell {cell}, whose summed hydrograph "
+                "cannot be split between them",
+                fix_hint="move one node into another cell or route both subcatchments to one node",
+            )
+    series = {name: np.zeros(len(frame)) for name in network.runoff_nodes}
+    for column, (x, y) in enumerate(locs.itertuples(index=False, name=None), start=1):
+        target = next(
+            (
+                names[0]
+                for (cx, cy), names in by_cell.items()
+                if math.isclose(cx, float(x), abs_tol=1e-3) and math.isclose(cy, float(y), abs_tol=1e-3)
+            ),
+            None,
+        )
+        if target is None:
+            raise ConfigurationError(
+                field="hyg_locs",
+                message=f"the hydrograph at ({x}, {y}) lies in a DEM cell holding no runoff-receiving node",
+            )
+        series[target] += frame.iloc[:, column].to_numpy(dtype=float)
+    return NodeHydrographs(int(round(float(steps[0]))), {name: values.tolist() for name, values in series.items()})
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# The geometry HDF writer (DR-12)
+# ----------------------------------------------------------------------------------------------------------------
+
+_POINT_COLUMNS = np.array([b"X", b"Y"], dtype="S1")
+_START_COUNT_COLUMNS = np.array([b"Point Starting Index", b"Point Count"], dtype="S20")
+_POLYLINE_COLUMNS = np.array(
+    [b"Point Starting Index", b"Point Count", b"Part Starting Index", b"Part Count"], dtype="S20"
+)
+
+_PIPE_GROUPS = ("Geometry/Pipe Networks", "Geometry/Pipe Nodes", "Geometry/Pipe Conduits")
+
+
+def _structured(fields: Sequence[tuple[str, str]], rows: Sequence[Sequence[object]]) -> np.ndarray:
+    """A structured array; a ``"S"`` field takes the width of its longest value (at least 1), as HEC-RAS's tables do."""
+    dtype = []
+    for index, (name, code) in enumerate(fields):
+        if code == "S":
+            width = max([1, *(len(str(r[index]).encode()) for r in rows)])
+            dtype.append((name, f"S{width}"))
+        else:
+            dtype.append((name, code))
+    data = np.zeros(len(rows), dtype=dtype)
+    for index, (name, code) in enumerate(fields):
+        values = [r[index] for r in rows]
+        data[name] = [v.encode() if code == "S" else v for v in values] if rows else []
+    return data
+
+
+def _put(
+    group: h5py.Group,
+    name: str,
+    data: np.ndarray,
+    chunks: tuple[int, ...] | None = None,
+    attrs: Mapping[str, object] | None = None,
+) -> None:
+    """A chunked, gzip-compressed, extendible dataset: every dataset HEC-RAS compiles a geometry HDF from is chunked."""
+    shape = data.shape
+    chunk = chunks or tuple(max(1, s) for s in shape)
+    dataset = group.create_dataset(
+        name,
+        data=data,
+        chunks=chunk,
+        maxshape=(None,) * data.ndim,
+        compression="gzip",
+        compression_opts=1,
+    )
+    for key, value in (attrs or {}).items():
+        dataset.attrs[key] = np.bytes_(value) if isinstance(value, bytes) else value
+
+
+def _points(group: h5py.Group, name: str, rows: Sequence[tuple[float, float]], *, chunk_rows: int = 4096) -> None:
+    data = np.array(rows, dtype="float64").reshape(len(rows), 2)
+    _put(group, name, data, (chunk_rows, 2), {"Column": _POINT_COLUMNS, "Row": b"Points"})
+
+
+def write_pipe_network_hdf(
+    network: PipeNetwork,
+    geometry_hdf: Path,
+    *,
+    terrain_elevation_m: Mapping[str, float],
+    written_at: datetime | None = None,
+) -> None:
+    """Write ``network`` into ``geometry_hdf``, replacing any pipe group it already holds (DR-3, DR-12).
+
+    ``terrain_elevation_m`` gives the ground elevation in metres at every node (the adapter samples the prepared
+    terrain at the node's position); HEC-RAS does not derive it, so a node without one is refused. ``Depth`` is the
+    terrain minus the invert. ``written_at`` stamps the network group's ``Data Date`` and ``Property Tables Last
+    Computed`` attributes and is the current time when omitted.
+    """
+    missing = [n.name for n in network.nodes if n.name not in terrain_elevation_m]
+    if missing:
+        raise ConfigurationError(
+            field="terrain_elevation_m",
+            message=f"no terrain elevation for pipe node(s) {missing[:5]}{' ...' if len(missing) > 5 else ''}",
+            fix_hint="sample the prepared terrain at every pipe node",
+        )
+    stamp = np.bytes_((written_at or datetime.now(UTC)).strftime("%d%b%Y %H:%M:%S").upper().encode())
+    conduits_by_system: dict[str, list[PipeConduit]] = defaultdict(list)
+    for conduit in network.conduits:
+        conduits_by_system[conduit.system_name].append(conduit)
+
+    with h5py.File(geometry_hdf, "a") as hdf:
+        for path in _PIPE_GROUPS:
+            if path in hdf:
+                del hdf[path]
+        networks = hdf.create_group("Geometry/Pipe Networks")
+        nodes = hdf.create_group("Geometry/Pipe Nodes")
+        conduits = hdf.create_group("Geometry/Pipe Conduits")
+        nodes.attrs["Version"] = _NODES_VERSION
+        conduits.attrs["Version"] = _CONDUITS_VERSION
+
+        # Pipe Networks: one empty group per system with its attributes (probe fact c), and the Attributes table.
+        _put(networks, "Attributes", _structured([("Name", "S")], [(s,) for s in network.system_names]))
+        for system in network.system_names:
+            member = networks.create_group(system)
+            xs = [n.x for n in network.nodes if n.system_name == system]
+            ys = [n.y for n in network.nodes if n.system_name == system]
+            for conduit in conduits_by_system[system]:
+                xs += [v[0] for v in conduit.vertices]
+                ys += [v[1] for v in conduit.vertices]
+            member.attrs["Data Date"] = stamp
+            member.attrs["Extents"] = np.array([min(xs), max(xs), min(ys), max(ys)], dtype="float64")
+            member.attrs["Property Tables Last Computed"] = stamp
+            member.attrs["Version"] = _NETWORK_VERSION
+
+        # Pipe Nodes.
+        node_rows = []
+        for n in network.nodes:
+            terrain = float(terrain_elevation_m[n.name])
+            node_rows.append(
+                (
+                    n.name,
+                    n.system_name,
+                    n.node_type,
+                    n.node_status,
+                    f"{n.conduits_in}:{n.conduits_out}",
+                    n.invert_m,
+                    n.base_area_m2,
+                    terrain,
+                    float("nan"),
+                    terrain - n.invert_m,
+                    n.top_inlet.name if n.top_inlet else "",
+                    n.top_inlet.elevation_m if n.top_inlet else float("nan"),
+                    n.side_inlet.name if n.side_inlet else "",
+                    n.side_inlet.elevation_m if n.side_inlet else float("nan"),
+                    n.conduits_in + n.conduits_out,
+                )
+            )
+        _put(
+            nodes,
+            "Attributes",
+            _structured(
+                [
+                    ("Name", "S"),
+                    ("System Name", "S"),
+                    ("Node Type", "S"),
+                    ("Node Status", "S"),
+                    ("Condtui Connections (US:DS)", "S"),
+                    ("Invert Elevation", "float32"),
+                    ("Base Area", "float32"),
+                    ("Terrain Elevation", "float32"),
+                    ("Terrain Elevation Override", "float32"),
+                    ("Depth", "float32"),
+                    ("Top Inlet Type", "S"),
+                    ("Top Inlet Elevation", "float32"),
+                    ("Side Inlet Type", "S"),
+                    ("Side Inlet Elevation", "float32"),
+                    ("Total Connection Count", "int32"),
+                ],
+                node_rows,
+            ),
+        )
+        _put(
+            nodes,
+            "Points",
+            np.array([(n.x, n.y) for n in network.nodes], dtype="float64").reshape(len(network.nodes), 2),
+            (max(1, len(network.nodes)), 2),
+            {"Column": _POINT_COLUMNS, "Feature Type": b"Point", "Row": b"Points"},
+        )
+
+        # Top and side inlets: one library row per distinct inlet type, and the positions of the nodes that carry it.
+        _write_inlets(nodes, "Top Inlets", network)
+        _write_inlets(nodes, "Side Inlets", network)
+
+        # Pipe Conduits.
+        conduit_rows = [
+            (
+                c.name,
+                c.system_name,
+                c.us_node,
+                c.ds_node,
+                c.modeling_approach,
+                c.length_m,
+                c.max_cell_length_m,
+                c.shape,
+                c.rise_m,
+                c.span_m,
+                c.mannings_n,
+                c.us_offset_m,
+                c.ds_offset_m,
+                c.us_elevation_m,
+                c.ds_elevation_m,
+                (c.us_elevation_m - c.ds_elevation_m) / c.length_m,
+                c.us_entrance_loss,
+                c.ds_exit_loss,
+                c.us_backflow_loss,
+                c.ds_backflow_loss,
+                "Flap" if c.flap_gate else "None",
+                "",
+                "",
+                1 if c.flap_gate else 0,
+            )
+            for c in network.conduits
+        ]
+        _put(
+            conduits,
+            "Attributes",
+            _structured(
+                [
+                    ("Name", "S"),
+                    ("System Name", "S"),
+                    ("US Node", "S"),
+                    ("DS Node", "S"),
+                    ("Modeling Approach", "S"),
+                    ("Conduit Length", "float64"),
+                    ("Max Cell Length", "float32"),
+                    ("Shape", "S"),
+                    ("Rise", "float32"),
+                    ("Span", "float32"),
+                    ("Manning's n", "float32"),
+                    ("US Offset", "float32"),
+                    ("DS Offset", "float32"),
+                    ("US Elevation", "float32"),
+                    ("DS Elevation", "float32"),
+                    ("Slope", "float32"),
+                    ("US Entrance Loss Coefficient", "float32"),
+                    ("DS Exit Loss Coefficient", "float32"),
+                    ("US Backflow Loss Coefficient", "float32"),
+                    ("DS Backflow Loss Coefficient", "float32"),
+                    ("DS Gate Type", "S"),
+                    ("Major Group", "S"),
+                    ("Minor Group", "S"),
+                    ("DS Flap Gate", "uint8"),
+                ],
+                conduit_rows,
+            ),
+        )
+        info, parts, polyline_points = [], [], []
+        for c in network.conduits:
+            line = [
+                (network.node(c.us_node).x, network.node(c.us_node).y),
+                *c.vertices,
+                (network.node(c.ds_node).x, network.node(c.ds_node).y),
+            ]
+            info.append((len(polyline_points), len(line), len(parts), 1))
+            parts.append((0, len(line)))
+            polyline_points.extend(line)
+        _put(
+            conduits,
+            "Polyline Info",
+            np.array(info, dtype="int32").reshape(len(info), 4),
+            attrs={"Column": _POLYLINE_COLUMNS, "Feature Type": b"Polyline", "Row": b"Feature"},
+        )
+        _put(
+            conduits,
+            "Polyline Parts",
+            np.array(parts, dtype="int32").reshape(len(parts), 2),
+            (8192, 2),
+            {"Column": _START_COUNT_COLUMNS, "Row": b"Part"},
+        )
+        _points(conduits, "Polyline Points", polyline_points)
+
+
+def _write_inlets(nodes: h5py.Group, label: str, network: PipeNetwork) -> None:
+    top = label == "Top Inlets"
+    library: dict[str, tuple[object, ...]] = {}
+    carriers: dict[str, list[PipeNode]] = defaultdict(list)
+    for node in network.nodes:
+        inlet = node.top_inlet if top else node.side_inlet
+        if inlet is None:
+            continue
+        if top:
+            assert isinstance(inlet, TopInlet)
+            row: tuple[object, ...] = (
+                inlet.name,
+                inlet.orifice_area_m2,
+                inlet.orifice_coefficient,
+                inlet.weir_length_m,
+                inlet.weir_coefficient,
+                "True" if inlet.surcharge_only else "False",
+            )
+        else:
+            assert isinstance(inlet, SideInlet)
+            row = (
+                inlet.name,
+                inlet.shape,
+                inlet.rise_m,
+                inlet.span_m,
+                inlet.orifice_coefficient,
+                inlet.weir_coefficient,
+                "True" if inlet.surcharge_only else "False",
+            )
+        library.setdefault(inlet.name, row)
+        carriers[inlet.name].append(node)
+    group = nodes.create_group(label)
+    fields = (
+        [
+            ("Name", "S"),
+            ("Orifice Area", "float32"),
+            ("Orifice Coef", "float32"),
+            ("Weir Length", "float32"),
+            ("Weir Coef", "float32"),
+            ("Surcharge Only", "S"),
+        ]
+        if top
+        else [
+            ("Name", "S"),
+            ("Inlet Shape", "S"),
+            ("Rise", "float32"),
+            ("Span", "float32"),
+            ("Orifice Coef", "float32"),
+            ("Weir Coef", "float32"),
+            ("Surcharge Only", "S"),
+        ]
+    )
+    _put(group, "Attributes", _structured(fields, list(library.values())))
+    info, points = [], []
+    for name in library:
+        info.append((len(points), len(carriers[name])))
+        points.extend((n.x, n.y) for n in carriers[name])
+    _put(
+        group,
+        "Points Info",
+        np.array(info, dtype="int32").reshape(len(info), 2),
+        attrs={"Column": _START_COUNT_COLUMNS, "Feature Type": b"MultiPoint", "Row": b"Feature"},
+    )
+    _points(group, "Points Points", points)

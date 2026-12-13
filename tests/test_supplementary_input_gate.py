@@ -6,6 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from hhemt.adapters.base import SupplementaryElementKind, SupplementaryInput
+from hhemt.supplementary_inputs import supplementary_input_findings
 from hhemt.validation import ValidationResult, _validate_supplementary_inputs
 from tests.adapter_double import double_adapter
 
@@ -101,3 +103,68 @@ def test_every_refusal_is_reported_together(files):
     files.node.write_text("name,rim_elevation\nN1,\nZZ,1\n")
     files.boundary.unlink()
     assert len(_refusals(files)) == 5  # missing column, N1 blank rim, N2 no row, ZZ unknown, boundary file
+
+
+# AC-C1-1: a kind that sets may_be_empty (DR-5) is optional; every other refusal stands.
+def _optional_findings(tmp_path, entry, *, may_be_empty=True, keyed=False) -> list[str]:
+    kind = SupplementaryElementKind(
+        name="top_inlet",
+        value_kinds=("area", "coefficient"),
+        swmm_section="JUNCTIONS" if keyed else None,
+        may_be_empty=may_be_empty,
+    )
+    descriptor = SimpleNamespace(supplementary_inputs=(SupplementaryInput(name="inlets", element_kinds=(kind,)),))
+    inp = tmp_path / "m.inp"
+    inp.write_text(INP)
+    cfg_system = SimpleNamespace(
+        SWMM_model=inp,
+        supplementary_inputs={"k": {"inlets": entry}} if entry is not None else {},
+    )
+    return [finding.message for finding in supplementary_input_findings([("k", descriptor)], cfg_system)]
+
+
+def test_an_optional_kind_accepts_an_absent_entry(tmp_path):
+    assert _optional_findings(tmp_path, None) == []
+
+
+def test_a_kind_without_the_flag_still_refuses_an_absent_entry(tmp_path):
+    assert len(_optional_findings(tmp_path, None, may_be_empty=False)) == 1
+
+
+def test_an_optional_kind_accepts_a_header_only_csv(tmp_path):
+    csv_path = tmp_path / "inlets.csv"
+    csv_path.write_text("area,coefficient\n")
+    assert _optional_findings(tmp_path, {"top_inlet": csv_path}) == []
+
+
+def test_a_kind_without_the_flag_still_refuses_a_header_only_csv(tmp_path):
+    csv_path = tmp_path / "inlets.csv"
+    csv_path.write_text("area,coefficient\n")
+    (refusal,) = _optional_findings(tmp_path, {"top_inlet": csv_path}, may_be_empty=False)
+    assert "no data row" in refusal
+
+
+def test_an_optional_kind_still_refuses_a_blank_cell_in_a_supplied_row(tmp_path):
+    csv_path = tmp_path / "inlets.csv"
+    csv_path.write_text("area,coefficient\n2,\n")
+    (refusal,) = _optional_findings(tmp_path, {"top_inlet": csv_path})
+    assert "'coefficient'" in refusal and "blank" in refusal
+
+
+def test_an_optional_kind_still_refuses_a_missing_column_when_rows_exist(tmp_path):
+    csv_path = tmp_path / "inlets.csv"
+    csv_path.write_text("area\n2\n")
+    (refusal,) = _optional_findings(tmp_path, {"top_inlet": csv_path})
+    assert "'coefficient'" in refusal
+
+
+def test_an_optional_kind_still_refuses_a_missing_file(tmp_path):
+    (refusal,) = _optional_findings(tmp_path, {"top_inlet": tmp_path / "absent.csv"})
+    assert "does not exist" in refusal
+
+
+def test_an_optional_keyed_kind_still_refuses_a_row_naming_no_element(tmp_path):
+    csv_path = tmp_path / "inlets.csv"
+    csv_path.write_text("name,area,coefficient\nZZ,1,2\n")
+    findings = _optional_findings(tmp_path, {"top_inlet": csv_path}, keyed=True)
+    assert any("'ZZ'" in message for message in findings)

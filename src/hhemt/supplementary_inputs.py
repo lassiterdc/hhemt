@@ -11,6 +11,7 @@ A CSV's layout follows the element kind:
   of ``SWMM_model``, narrowed by the kind's ``row_selector`` when it has one.
 * A kind with no SWMM counterpart carries no element names: every column is a value kind, and the CSV needs at least one
   row.
+* A kind that sets ``may_be_empty`` is optional: its entry may be absent and its CSV may have no data row.
 
 Every requirement is unconditional, so a value that HEC lists as conditional on an attached element sits on that
 element's own kind. :func:`supplementary_input_findings` names each refusal and stops at none, so one preflight reports
@@ -87,6 +88,8 @@ def _kind_findings(
             )
         ]
     header, rows = _read_csv(Path(path))
+    if kind.may_be_empty and not rows:
+        return []
     keyed = kind.swmm_section is not None
     value_columns = header[1:] if keyed else header
     findings: list[SupplementaryFinding] = []
@@ -169,7 +172,8 @@ def supplementary_input_findings(
     """Every refusal of the supplementary inputs the listed adapters declare, in declaration order (DR-11).
 
     For each declared input and each of its element kinds: a missing ``supplementary_inputs`` entry, a missing file,
-    a missing column, a keyed element with no row, a row naming no element of its section, and any blank cell.
+    a missing column, a keyed element with no row, a row naming no element of its section, and any blank cell. A kind
+    with ``may_be_empty`` set accepts an absent entry and a CSV with no data row, and keeps every other refusal.
     """
     configured = getattr(cfg_system, "supplementary_inputs", None) or {}
     swmm_model = getattr(cfg_system, "SWMM_model", None)
@@ -179,6 +183,8 @@ def supplementary_input_findings(
             for kind in supplementary.element_kinds:
                 field = f"system.supplementary_inputs[{key}][{supplementary.name}][{kind.name}]"
                 path = ((configured.get(key) or {}).get(supplementary.name) or {}).get(kind.name)
+                if path is None and kind.may_be_empty:
+                    continue
                 if path is None:
                     findings.append(
                         SupplementaryFinding(

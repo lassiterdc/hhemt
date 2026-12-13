@@ -325,6 +325,14 @@ class TRITONSWMM_analysis_post_processing:
             "output_swmm_only_node_summary",
             None,
         ),
+        "hecras2dpipe_swmm_node": (
+            "output_hecras2dpipe_node_summary",
+            "node_id",
+        ),
+        "hecras2dpipe_swmm_link": (
+            "output_hecras2dpipe_link_summary",
+            "link_id",
+        ),
     }
 
     # Mode -> (how the mode picks variables from its per-scenario stem, the variable names). A stem that feeds two
@@ -348,6 +356,8 @@ class TRITONSWMM_analysis_post_processing:
         "swmm_only_node": "swmm_only/swmm_node/summary",
         "swmm_only_link": "swmm_only/swmm_link/summary",
         "swmm_only_system": "swmm_only/system/summary",
+        "hecras2dpipe_swmm_node": "hecras2dpipe/swmm_node/summary",
+        "hecras2dpipe_swmm_link": "hecras2dpipe/swmm_link/summary",
     }
 
     # Mode -> the per-scenario summary stem the mode reads. Two modes can read one stem (the standalone SWMM node
@@ -362,6 +372,8 @@ class TRITONSWMM_analysis_post_processing:
         "swmm_only_node": "SWMM_only_node_summary",
         "swmm_only_system": "SWMM_only_node_summary",
         "swmm_only_link": "SWMM_only_link_summary",
+        "hecras2dpipe_swmm_node": "HECRAS2DPIPE_SWMM_node_summary",
+        "hecras2dpipe_swmm_link": "HECRAS2DPIPE_SWMM_link_summary",
     }
 
     # The coupled node summary mode keeps the coupling-node flag in its `timeseries` group alone once its summary
@@ -1373,6 +1385,11 @@ class TRITONSWMM_analysis_post_processing:
         # ``mode``: ``triton_only*`` is ``triton`` and ``triton_loose*`` is ``tritonloose`` (DR-9).
         for key, family in _triton_family.families().items():
             if mode.startswith(family.mode):
+                return key
+        # Any other adapter names its modes ``{key}_...`` (DR-7), so the owner is the registered key that prefixes the
+        # mode with an underscore, the longest key first so ``hecras2dpipe_swmm_link`` is never read as a shorter key's.
+        for key in sorted(registry.keys(), key=len, reverse=True):
+            if mode.startswith(f"{key}_"):
                 return key
         return "swmm"
 

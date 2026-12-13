@@ -22,7 +22,9 @@ def test_the_selector_narrows_a_section_and_comments_and_repeated_sections_are_r
 
 def test_an_adapter_declaring_no_input_is_never_refused(tmp_path) -> None:
     cfg_system = SimpleNamespace(SWMM_model=tmp_path / "absent.inp", supplementary_inputs={})
-    cfg_analysis = SimpleNamespace(adapter_keys=list(registry.ADAPTER_MODULES))
+    declaring_none = [key for key in registry.ADAPTER_MODULES if not registry.descriptor(key).supplementary_inputs]
+    assert "hecras2dpipe" not in declaring_none and declaring_none
+    cfg_analysis = SimpleNamespace(adapter_keys=declaring_none)
     result = ValidationResult(context="test")
     _validate_supplementary_inputs(cfg_system, cfg_analysis, result)
     assert result.is_valid

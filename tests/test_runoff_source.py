@@ -205,6 +205,7 @@ def test_the_loose_adapters_name_the_flooding_source_and_no_other_adapter_names_
         "tritonloose": "flooding",
         "hecras2d": "hydrology",
         "hecras2dloose": "flooding",
+        "hecras2dpipe": "hydrology",
     }
 
 

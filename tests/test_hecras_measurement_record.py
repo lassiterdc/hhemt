@@ -71,9 +71,16 @@ def test_the_record_names_the_script_it_measured(record):
     """The measurement is evidence about one script (DR-2); a changed script makes the record stale.
 
     The 6.6 baseline keeps the hash of the script revision it was measured with; the current script's results are
-    the HEC-RAS 7.0.2 ones.
+    the HEC-RAS 7.0.2 ones. A later revision that only adds a stage is named by the pipe record, which states the
+    stage it added, and the script must carry that stage.
     """
-    assert record["hecras_7_0_2"]["script_sha256"] == hashlib.sha256(_SCRIPT.read_bytes()).hexdigest()
+    current = _SCRIPT.read_bytes()
+    digest = hashlib.sha256(current).hexdigest()
+    if digest == record["hecras_7_0_2"]["script_sha256"]:
+        return
+    successor = json.loads((_FIXTURES / "pipe_measurement_record.json").read_text())["preparation_script"]
+    assert digest == successor["sha256"]
+    assert f'"{successor["added_stage"]}": _' in current.decode()
 
 
 def test_the_7_0_2_measurement_covers_every_step_and_its_outcomes_carry_evidence(record):

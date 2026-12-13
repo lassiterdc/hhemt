@@ -47,11 +47,12 @@ COMPILE_FLAGS = {
     "tritonloose": "--compile-triton-only",
     "hecras2d": "--build-hecras2d",
     "hecras2dloose": "--build-hecras2dloose",
+    "hecras2dpipe": "--build-hecras2dpipe",
 }
 
 #: The keys whose provision is a compile the stand-in system below can record. The HEC-RAS keys build a terrain and a
 #: preprocessed geometry in an image from a real DEM, so their provision gate is read in tests/test_hecras2d_adapter.py.
-HECRAS_KEYS = ("hecras2d", "hecras2dloose")
+HECRAS_KEYS = ("hecras2d", "hecras2dloose", "hecras2dpipe")
 STANDIN_COMPILE_KEYS = tuple(key for key in ADAPTER_KEYS if key not in HECRAS_KEYS)
 
 
@@ -100,6 +101,7 @@ def _switched_scenario(**switches) -> TRITONSWMM_scenario:
                 ("tritonloose", "tritonloose"),
                 ("hecras2d", "hecras2d"),
                 ("hecras2dloose", "hecras2dloose"),
+                ("hecras2dpipe", "hecras2dpipe"),
             )
             if switches.get(name, True)
         ),
@@ -167,6 +169,7 @@ def _args(**flags) -> SimpleNamespace:
         compile_swmm=False,
         build_hecras2d=False,
         build_hecras2dloose=False,
+        build_hecras2dpipe=False,
         recompile_if_already_done=False,
         hpc_system_config=None,
     )
@@ -274,7 +277,7 @@ def test_every_enabled_adapter_runs_its_act_once_in_registration_order(monkeypat
     # standalone SWMM act, whose unit refusal the base ran before the hydrology model. Phase 2
     # is the surface readers, in registration order. Together: each enabled act exactly once.
     assert before == ["swmm"], f"the pre-runoff phase ran {before}"
-    assert called == before + ["triton", "tritonswmm", "tritonloose", "hecras2d", "hecras2dloose"], (
+    assert called == before + ["triton", "tritonswmm", "tritonloose", "hecras2d", "hecras2dloose", "hecras2dpipe"], (
         f"both phases ran {called}"
     )
     assert sorted(called) == sorted(ADAPTER_KEYS), "an enabled adapter's act ran zero or twice"
@@ -285,10 +288,12 @@ def test_a_switched_off_adapter_is_not_called(monkeypatch):
     _spy_build_inputs(monkeypatch, called)
 
     _switched_scenario(
-        triton=False, swmm=False, tritonloose=False, hecras2d=False, hecras2dloose=False
+        triton=False, swmm=False, tritonloose=False, hecras2d=False, hecras2dloose=False, hecras2dpipe=False
     )._write_adapter_inputs()
 
-    assert called == ["tritonswmm"], "a switched-off adapter's act must not run"
+    # The core runs a coupled adapter's act whenever a surface adapter runs (the TRITON-SWMM cfg rule); hecras2dpipe is
+    # coupled and gates itself inside the act, which tests/test_adapter_conformance.py pins.
+    assert called == ["tritonswmm", "hecras2dpipe"], "a switched-off adapter's act must not run"
 
 
 def test_the_coupled_act_runs_for_any_surface_model_and_only_then(monkeypatch):
@@ -298,11 +303,19 @@ def test_the_coupled_act_runs_for_any_surface_model_and_only_then(monkeypatch):
     coupled adapter runs whenever a surface model runs". A standalone-SWMM-only system has no
     surface model, and the base wrote no coupled cfg there.
     """
-    scenario = _switched_scenario(triton=True, tritonswmm=False, swmm=False, hecras2d=False, hecras2dloose=False)
+    scenario = _switched_scenario(
+        triton=True, tritonswmm=False, swmm=False, hecras2d=False, hecras2dloose=False, hecras2dpipe=False
+    )
     assert scenario._adapter_runs("tritonswmm"), "a TRITON-only system must still write the coupled cfg"
 
     scenario = _switched_scenario(
-        triton=False, tritonswmm=False, swmm=True, tritonloose=False, hecras2d=False, hecras2dloose=False
+        triton=False,
+        tritonswmm=False,
+        swmm=True,
+        tritonloose=False,
+        hecras2d=False,
+        hecras2dloose=False,
+        hecras2dpipe=False,
     )
     assert not scenario._adapter_runs("tritonswmm"), "a SWMM-only system has no coupled cfg in the base"
     assert scenario._adapter_runs("swmm")
@@ -326,11 +339,15 @@ def test_the_coupling_rewrite_runs_only_under_the_coupled_switch(monkeypatch):
         raising=False,
     )
 
-    triton_only = _switched_scenario(triton=True, tritonswmm=False, swmm=False, hecras2d=False, hecras2dloose=False)
+    triton_only = _switched_scenario(
+        triton=True, tritonswmm=False, swmm=False, hecras2d=False, hecras2dloose=False, hecras2dpipe=False
+    )
     registry.get("tritonswmm").build_inputs(triton_only)
     assert rewrites == [], "a TRITON-only system must not rewrite its hydraulics model"
 
-    coupled = _switched_scenario(triton=False, tritonswmm=True, swmm=False, hecras2d=False, hecras2dloose=False)
+    coupled = _switched_scenario(
+        triton=False, tritonswmm=True, swmm=False, hecras2d=False, hecras2dloose=False, hecras2dpipe=False
+    )
     registry.get("tritonswmm").build_inputs(coupled)
     assert rewrites == ["rewrite"], "the coupled model's own switch must still select its inflow nodes"
 

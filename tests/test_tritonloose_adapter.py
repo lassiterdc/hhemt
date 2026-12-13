@@ -40,6 +40,7 @@ def test_tritonloose_registers_last_and_registry_get_raises_no_license_error():
         "tritonloose",
         "hecras2d",
         "hecras2dloose",
+        "hecras2dpipe",
     ]
     assert registry.get("tritonloose").declare().key == "tritonloose"
 

@@ -553,3 +553,305 @@ def test_hecras2d_consolidate_refuses_a_run_with_no_solved_plan(tmp_path):
     (scenario.scen_paths.sim_folder / "out_hecras2d" / "proj.p01.tmp.hdf").unlink()
     with pytest.raises(ProcessingError, match="no results"):
         registry.get("hecras2d").consolidate(scenario)
+
+
+# ---------------------------------------------------------------------------------------
+# hecras2dpipe: the route of the measurement record, the post-preparation type checks, the solve-replaced contract
+# ---------------------------------------------------------------------------------------
+
+PIPE_KEY = "hecras2dpipe"
+PIPE_RECORD = Path(__file__).parent / "fixtures" / "hecras" / "pipe_measurement_record.json"
+PIPE_PLAN_HDF = Path(__file__).parent / "fixtures" / "hecras" / "hecras_7_0_2_davis_pipe.p01.hdf"
+
+
+def _pipe_run(tmp_path: Path, images: dict | None = None):
+    from types import SimpleNamespace
+
+    def entry(sha):
+        return SimpleNamespace(sha256=sha, engine_dir=None)
+
+    images = {PIPE_KEY: {"prepare": entry("a" * 64), "solve": entry("b" * 64)}} if images is None else images
+    sim = tmp_path / "sim"
+    log = tmp_path / "log_hecras2dpipe.log"
+    return SimpleNamespace(
+        _scenario=SimpleNamespace(scen_paths=SimpleNamespace(sim_folder=sim)),
+        _analysis=SimpleNamespace(
+            _system=SimpleNamespace(cfg_system=SimpleNamespace(solver_images=images)),
+            cfg_analysis=SimpleNamespace(n_omp_threads=2),
+        ),
+        _analysis_level_model_logfile=lambda key: log,
+    )
+
+
+def test_hecras2dpipe_ships_the_route_the_measurement_record_names():
+    """The package reads no test file, so the module's route is a copy of the record's, and this pins the two."""
+    import json
+
+    from hhemt.adapters import hecras2dpipe
+
+    record = json.loads(PIPE_RECORD.read_text())
+    assert hecras2dpipe.SOLVE_ROUTE == record["route"]
+    assert PIPE_PLAN_HDF.is_file() == (record["route"] != "none")
+
+
+def test_hecras2dpipe_is_a_coupled_opt_in_key_that_resolves_on_the_recorded_route():
+    declared = registry.get(PIPE_KEY).declare()
+    assert PIPE_KEY not in registry.DEFAULT_ADAPTER_KEYS
+    assert registry.ADAPTER_SINKS[PIPE_KEY] == ("hhemt.run_simulation:run_image_stage",)
+    assert declared.is_coupled
+    assert declared.consolidated_groups == {"conduit_flow": "/hecras2dpipe/swmm_link/summary"}
+    assert [item.name for item in declared.supplementary_inputs] == ["pipe_network"]
+    assert declared.output_dir == "out_hecras2dpipe" != registry.descriptor("hecras2d").output_dir
+
+
+def test_a_route_none_refuses_resolution_and_every_act_naming_the_solve_stage(tmp_path):
+    from hhemt.adapters.hecras2dpipe import Hecras2dPipeAdapter
+    from hhemt.adapters.license import license_refusals
+    from hhemt.exceptions import ConfigurationError
+
+    adapter = Hecras2dPipeAdapter("none")
+    assert any("solve stage" in text for text in license_refusals(adapter.declare()))
+    assert not license_refusals(Hecras2dPipeAdapter("native").declare())
+    assert not license_refusals(Hecras2dPipeAdapter("wine").declare())
+    with pytest.raises(ConfigurationError, match="solve stage"):
+        adapter.provision(object())
+    with pytest.raises(ConfigurationError, match="solve stage"):
+        adapter.build_inputs(object())
+    with pytest.raises(ConfigurationError, match="solve stage"):
+        adapter.compose_launch(_pipe_run(tmp_path), pickup_where_leftoff=False)
+
+
+def test_the_wine_route_solves_with_rasexe_in_the_wine_image_and_reads_the_plan_results_file(tmp_path):
+    from hhemt.adapters.hecras2dpipe import Hecras2dPipeAdapter
+
+    run = _pipe_run(tmp_path)
+    native = Hecras2dPipeAdapter("native").compose_launch(run, pickup_where_leftoff=False)
+    wine = Hecras2dPipeAdapter("wine").compose_launch(run, pickup_where_leftoff=False)
+    assert [stage.name for stage in wine] == ["prepare", "solve"] and wine[0] == native[0]
+    assert "RasUnsteady" in native[1].arguments[1]
+    assert "hecras_compute.json" in wine[1].arguments[1] and "RasUnsteady" not in wine[1].arguments[1]
+    assert wine[1].image == "b" * 64
+    folder = tmp_path / "sim" / "out_hecras2dpipe"
+    assert Hecras2dPipeAdapter("native").results_hdf(folder).name == "proj.p01.tmp.hdf"
+    assert Hecras2dPipeAdapter("wine").results_hdf(folder).name == "proj.p01.hdf"
+
+
+@pytest.mark.skipif(not PIPE_PLAN_HDF.is_file(), reason="route none keeps no plan HDF fixture")
+def test_hecras2dpipe_judges_its_solve_stage_by_the_solved_plan_and_the_finish_line(tmp_path):
+    """The solve stage replaced by the recorded plan HDF: the judge reads the file and the log, never an exit code."""
+    import shutil
+
+    from hhemt.adapters import _hecras_family as family
+
+    run = _pipe_run(tmp_path)
+    folder = tmp_path / "sim" / "out_hecras2dpipe"
+    folder.mkdir(parents=True)
+    adapter = registry.get(PIPE_KEY)
+    log = run._analysis_level_model_logfile(PIPE_KEY)
+    log.write_text(family.SOLVE_FINISHED_MARKER)
+    assert adapter.judge_completion(run, 1) is base.CompletionVerdict.INCOMPLETE
+    shutil.copy(PIPE_PLAN_HDF, folder / "proj.p01.tmp.hdf")
+    assert adapter.judge_completion(run, 1) is base.CompletionVerdict.COMPLETE
+    log.write_text("")
+    assert adapter.judge_completion(run, 1) is base.CompletionVerdict.INCOMPLETE
+
+
+def test_the_shared_build_stamp_gains_the_network_inputs_and_no_other_key_moves():
+    import hashlib
+    import json
+    from types import SimpleNamespace
+
+    from hhemt.adapters import _hecras_family as family
+    from hhemt.adapters import _hecras_project as hp
+
+    system = SimpleNamespace(cfg_system=SimpleNamespace(system_directory="/s"))
+    mesh, grid = hp.MeshSettings("grid_matched"), hp.PreparedGrid(2, 2, 10.0, 0.0, 20.0)
+    unextended = hashlib.sha256(
+        json.dumps([mesh.mode, grid.__dict__, family.HECRAS_VERSION, "hydrology"], sort_keys=True).encode()
+    ).hexdigest()
+    assert family.shared_build_dir(system, mesh, grid, "hydrology").name == unextended[:16]
+    first = family.shared_build_dir(system, mesh, grid, "hydrology", ["SWMM_model:aa"])
+    assert first != family.shared_build_dir(system, mesh, grid, "hydrology")
+    assert first != family.shared_build_dir(system, mesh, grid, "hydrology", ["SWMM_model:bb"])
+
+
+def test_the_post_preparation_node_type_rules_each_refuse_naming_the_node_and_its_type():
+    from hhemt.adapters import _hecras_family as family
+
+    def refusals(types, **given):
+        rules = {"outfall_kinds": {}, "inlet_nodes": [], "storage_nodes": [], "runoff_nodes": []}
+        return family.pipe_node_type_refusals(types, **{**rules, **given})
+
+    # An outfall typed Culvert Opening drops a stage series; it accepts a normal depth.
+    fixed = refusals({"out": "Culvert Opening"}, outfall_kinds={"out": "fixed"})
+    assert len(fixed) == 1 and "'out'" in fixed[0] and "Culvert Opening" in fixed[0]
+    assert not refusals({"out": "Culvert Opening"}, outfall_kinds={"out": "normal_depth"})
+    assert not refusals({"out": "External"}, outfall_kinds={"out": "fixed"})
+    wrong = refusals({"out": "Junction"}, outfall_kinds={"out": "normal_depth"})
+    assert len(wrong) == 1 and "'Junction'" in wrong[0]
+    # An inlet is valid only at Junction, Start or Closed.
+    on_external = refusals({"n1": "External", "n2": "Start"}, inlet_nodes=["n1", "n2"])
+    assert len(on_external) == 1 and "'n1'" in on_external[0] and "External" in on_external[0]
+    # A translated pond must be a plain Junction.
+    pond = refusals({"p": "Closed"}, storage_nodes=["p"])
+    assert len(pond) == 1 and "'p'" in pond[0] and "Closed" in pond[0]
+    # A flow hydrograph enters only at Start, Closed or Junction.
+    runoff = refusals({"a": "External", "b": "Junction", "c": "Closed", "d": "Start"}, runoff_nodes=list("abcd"))
+    assert len(runoff) == 1 and "'a'" in runoff[0]
+
+
+@pytest.mark.skipif(not PIPE_PLAN_HDF.is_file(), reason="route none keeps no plan HDF fixture")
+def test_the_node_types_are_read_from_the_pipe_node_table_of_a_geometry_or_plan_hdf():
+    import h5py
+
+    from hhemt.adapters import _hecras_family as family
+
+    types = family.read_pipe_node_types(PIPE_PLAN_HDF)
+    with h5py.File(PIPE_PLAN_HDF, "r") as hdf:
+        names = {bytes(name).decode().strip() for name in hdf["Geometry/Pipe Nodes/Attributes"][:]["Name"]}
+    assert types and set(types) == names
+    assert all(kind for kind in types.values())
+
+
+def test_hecras2dpipe_writes_nothing_when_the_analysis_does_not_list_it():
+    """The core hands a coupled adapter every scenario a surface adapter runs for, so the act keeps its own gate."""
+    from types import SimpleNamespace
+
+    scenario = SimpleNamespace(
+        _system=SimpleNamespace(enabled_adapter_keys=("tritonswmm",)), _analysis=SimpleNamespace()
+    )
+    assert registry.get(PIPE_KEY).build_inputs(scenario) is None
+
+
+# ---------------------------------------------------------------------------------------
+# hecras2dpipe consolidation (DR-7), with the solve replaced by the recorded Davis plan HDF
+# ---------------------------------------------------------------------------------------
+
+
+def _pipe_consolidation_scenario(tmp_path: Path, *, enabled: bool = True):
+    """A scenario stand-in whose run directory holds the recorded plan HDF as the solved plan and whose log is real."""
+    import shutil
+    from types import SimpleNamespace
+
+    from hhemt.adapters import hecras2dpipe
+    from hhemt.log import TRITONSWMM_model_log
+    from hhemt.paths import ScenarioPaths
+
+    sim = tmp_path / "sim"
+    folder = sim / "out_hecras2dpipe"
+    folder.mkdir(parents=True)
+    shutil.copy(PIPE_PLAN_HDF, folder / "proj.p01.tmp.hdf")
+    declared = hecras2dpipe.scenario_paths(
+        sim_folder=sim, processed_output_folder=sim / "processed", out_type="zarr", system=None, enabled=enabled
+    )
+    assert set(declared.fields) <= set(ScenarioPaths.__dataclass_fields__)
+    log = TRITONSWMM_model_log(event_iloc=3, event_idx={}, simulation_folder=sim, logfile=sim / "log_hecras2dpipe.json")
+    analysis = SimpleNamespace(
+        cfg_analysis=SimpleNamespace(target_processed_output_type="zarr", model_dump=dict),
+        _dict_of_all_sim_files=lambda event_iloc: {},
+    )
+    scenario = SimpleNamespace(
+        event_iloc=3,
+        scen_paths=SimpleNamespace(sim_folder=sim, **declared.fields),
+        get_log=lambda key: log,
+        latest_sim_date=lambda model_type, astype="dt": "",
+        _analysis=analysis,
+        _system=SimpleNamespace(cfg_system=SimpleNamespace(model_dump=dict)),
+    )
+    scenario.run = SimpleNamespace(_scenario=scenario)
+    return scenario, log
+
+
+def test_the_pipe_summary_modes_are_rows_of_the_consolidation_tables_with_the_adapters_names():
+    from hhemt.adapters import hecras2dpipe
+    from hhemt.paths import ScenarioPaths
+    from hhemt.processing_analysis import TRITONSWMM_analysis_post_processing as post
+
+    for mode, stem, attr, dim, group in (
+        (
+            hecras2dpipe.NODE_MODE,
+            hecras2dpipe.NODE_SUMMARY_STEM,
+            "output_hecras2dpipe_node_summary",
+            "node_id",
+            "swmm_node",
+        ),
+        (
+            hecras2dpipe.LINK_MODE,
+            hecras2dpipe.LINK_SUMMARY_STEM,
+            "output_hecras2dpipe_link_summary",
+            "link_id",
+            "swmm_link",
+        ),
+    ):
+        assert post._MODE_CONFIG[mode] == (attr, dim)
+        assert post._MODE_STEM[mode] == stem
+        assert post._MODE_TO_TREE_PATH[mode] == f"hecras2dpipe/{group}/summary"
+        assert attr in ScenarioPaths.__dataclass_fields__
+        assert post._mode_model(mode) == "hecras2dpipe"
+    declared_group = registry.descriptor(PIPE_KEY).consolidated_groups["conduit_flow"]
+    assert declared_group == "/" + post._MODE_TO_TREE_PATH[hecras2dpipe.LINK_MODE]
+
+
+def test_the_mode_owner_rule_keeps_every_existing_modes_owner():
+    from hhemt.processing_analysis import TRITONSWMM_analysis_post_processing as post
+
+    owners = {mode: post._mode_model(mode) for mode in post._MODE_CONFIG}
+    assert owners["swmm_only_link"] == owners["swmm_only_node"] == owners["swmm_only_system"] == "swmm"
+    assert owners["tritonswmm_swmm_link"] == owners["tritonswmm_triton"] == "tritonswmm"
+    assert owners["triton_only"] == "triton" and owners["triton_loose"] == "tritonloose"
+
+
+def test_hecras2dpipe_declares_its_summary_paths_and_none_when_it_is_not_listed(tmp_path):
+    from hhemt.adapters import hecras2dpipe
+
+    sim = tmp_path / "sim"
+    on = hecras2dpipe.scenario_paths(
+        sim_folder=sim, processed_output_folder=sim / "processed", out_type="zarr", system=None, enabled=True
+    )
+    assert on.fields["output_hecras2dpipe_node_summary"] == sim / "processed" / "HECRAS2DPIPE_SWMM_node_summary.zarr"
+    assert on.fields["output_hecras2dpipe_link_summary"] == sim / "processed" / "HECRAS2DPIPE_SWMM_link_summary.zarr"
+    off = hecras2dpipe.scenario_paths(
+        sim_folder=sim, processed_output_folder=sim / "processed", out_type="zarr", system=None, enabled=False
+    )
+    assert off.fields == {"output_hecras2dpipe_node_summary": None, "output_hecras2dpipe_link_summary": None}
+
+
+@pytest.mark.skipif(not PIPE_PLAN_HDF.is_file(), reason="route none keeps no plan HDF fixture")
+def test_hecras2dpipe_consolidates_the_recorded_plan_into_swmm_named_summaries_and_records_each_write(tmp_path):
+    """The solve-replaced contract: the act reads the recorded plan, writes both stores keyed by the geometry's names,
+    records each in the key's own log and writes no clearing record."""
+    import h5py
+
+    from hhemt.summary_paths import SUMMARY_CLEARING_FIELD
+
+    scenario, log = _pipe_consolidation_scenario(tmp_path)
+    registry.get(PIPE_KEY).consolidate(scenario)
+    node_path = scenario.scen_paths.output_hecras2dpipe_node_summary
+    link_path = scenario.scen_paths.output_hecras2dpipe_link_summary
+    nodes = xr.open_zarr(node_path).load()
+    links = xr.open_zarr(link_path).load()
+    with h5py.File(PIPE_PLAN_HDF, "r") as hdf:
+        node_names = {bytes(n).decode().strip() for n in hdf["Geometry/Pipe Nodes/Attributes"][:]["Name"]}
+        link_names = {bytes(n).decode().strip() for n in hdf["Geometry/Pipe Conduits/Attributes"][:]["Name"]}
+    assert set(nodes["node_id"].values) == node_names and set(links["link_id"].values) == link_names
+    assert nodes["event_iloc"].values.tolist() == [3] and links["event_iloc"].values.tolist() == [3]
+    assert {"max_depth", "max_hgl"} <= set(nodes.data_vars) and "max_flow" in links.data_vars
+    assert "max_over_full_flow" not in links.data_vars
+    for path in (node_path, link_path):
+        assert log.processing_log.outputs[path.name].success
+    assert getattr(log, SUMMARY_CLEARING_FIELD).get() is None
+
+
+@pytest.mark.skipif(not PIPE_PLAN_HDF.is_file(), reason="route none keeps no plan HDF fixture")
+def test_hecras2dpipe_consolidate_refuses_a_run_with_no_solved_plan_and_does_nothing_when_not_listed(tmp_path):
+    from hhemt.exceptions import ProcessingError
+
+    scenario, log = _pipe_consolidation_scenario(tmp_path / "a")
+    (tmp_path / "a" / "sim" / "out_hecras2dpipe" / "proj.p01.tmp.hdf").unlink()
+    with pytest.raises(ProcessingError, match="no results"):
+        registry.get(PIPE_KEY).consolidate(scenario)
+    assert not log.processing_log.outputs
+
+    scenario, log = _pipe_consolidation_scenario(tmp_path / "b", enabled=False)
+    registry.get(PIPE_KEY).consolidate(scenario)
+    assert not log.processing_log.outputs

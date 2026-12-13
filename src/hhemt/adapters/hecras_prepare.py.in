@@ -13,7 +13,7 @@ beside it and records the script's SHA-256 with the run. It serves two stages wi
 
 Parameters (JSON object):
 
-    stage                   "shared_build" or "event_prepare"
+    stage                   "shared_build", "event_prepare" or "full_compute"
     project_dir             the HEC-RAS project folder (Windows path as the image sees it)
     ras_version             HEC-RAS version string ras-commander selects, e.g. "6.6"
     plan                    plan number, e.g. "01"
@@ -58,6 +58,12 @@ SHARED_STEPS = (
     "complete_geometry",
 )
 EVENT_STEPS = ("preprocess_plan",)
+FULL_COMPUTE_STEPS = ("full_compute",)
+
+#: The Wine full compute needs the OpenMP runtime's affinity handling off, or the solver stops with OMP Error 179
+#: (measured on the Davis pipe example, record ``pipe_measurement_record.json``); set for this one step only, because
+#: exported for preprocessing too the preprocessing step runs the solver itself.
+FULL_COMPUTE_ENV = {"KMP_AFFINITY": "disabled", "OMP_PROC_BIND": "false"}
 
 
 def _timed(record, name, call):
@@ -148,7 +154,7 @@ def _associate_terrain(params):
     return {"rasmap": str(rasmap), "geometry": str(geom_file)}
 
 
-def _run_ras(params):
+def _run_ras(params, *, flags=None, env=None):
     """Run ``Ras.exe -c project plan`` as one raw quoted command line, the way HEC-RAS's own parser requires.
 
     ras-commander's GeomPreprocessor and RasPreprocess launch the same command but monitor the process tree with
@@ -164,9 +170,10 @@ def _run_ras(params):
     prj = next(project.glob("*.prj"))
     plan = next(project.glob(f"*.p{params['plan']}"))
     before = {path.name: path.stat().st_mtime_ns for path in project.iterdir() if path.is_file()}
-    flags = params.get("ras_flags", "-c")  # "-c -Linux" (7.x) also writes the files the native Linux solver reads
+    # "-c -Linux" (7.x) also writes the files the native Linux solver reads
+    flags = flags or params.get("ras_flags", "-c")
     command = f'"{ras.ras_exe_path}" {flags} "{prj}" "{plan}"'
-    done = subprocess.run(command, timeout=params.get("ras_timeout_s", 600), capture_output=True, text=True)
+    done = subprocess.run(command, timeout=params.get("ras_timeout_s", 600), capture_output=True, text=True, env=env)
     written = sorted(
         path.name
         for path in project.iterdir()
@@ -229,6 +236,20 @@ def _preprocess_plan(params):
     return _run_ras(params)
 
 
+def _full_compute(params):
+    """Ras.exe's own full compute under Wine: preprocessing and the unsteady solve in one run (the wine route).
+
+    Results land in the plan's ``.p##.hdf``, not the ``tmp.hdf`` the native solver fills.
+    """
+    import os
+
+    detail = _run_ras(params, flags="-c", env={**os.environ, **FULL_COMPUTE_ENV})
+    plan_hdf = f"{next(Path(params['project_dir']).glob('*.prj')).stem}.p{params['plan']}.hdf"
+    if plan_hdf not in detail["written"]:
+        raise RuntimeError(f"HEC-RAS did not write the plan results {plan_hdf}: {detail}")
+    return detail
+
+
 _CALLS = {
     "terrain": _terrain,
     "mesh": _mesh,
@@ -237,6 +258,7 @@ _CALLS = {
     "associate_terrain_attrs": _associate_terrain_attrs,
     "complete_geometry": _complete_geometry,
     "preprocess_plan": _preprocess_plan,
+    "full_compute": _full_compute,
 }
 
 
@@ -244,7 +266,7 @@ def main(argv):
     params_path = Path(argv[1])
     params = json.loads(params_path.read_text())
     stage = params["stage"]
-    defaults = {"shared_build": SHARED_STEPS, "event_prepare": EVENT_STEPS}
+    defaults = {"shared_build": SHARED_STEPS, "event_prepare": EVENT_STEPS, "full_compute": FULL_COMPUTE_STEPS}
     if stage not in defaults:
         print(f"[hecras_prepare] unknown stage {stage!r}", file=sys.stderr, flush=True)
         return 2

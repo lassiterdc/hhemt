@@ -1,0 +1,1201 @@
+{
+ "source": "HEC-RAS 7.0.2 Example_Projects_7_0_2.zip, hec-downloads release 1.0.48",
+ "archive_sha256": "5f6da1e2b718cb86cca35a18bc7ddd9f77be775ad6f706d4456fdf9db22411d0",
+ "url": "https://github.com/HydrologicEngineeringCenter/hec-downloads/releases/download/1.0.48/Example_Projects_7_0_2.zip",
+ "project": "7.0.2 Examples/Pipes/Davis/DavisStormSystem (plan p02, geometry g02, unsteady u01)",
+ "geometry_text_file": {
+  "member": "7.0.2 Examples/Pipes/Davis/DavisStormSystem.g02",
+  "sha256": "a52ab0bb946bd4f298bc3de9b7bcce39f2da3f92d524e3adfdc5c78d482182bb",
+  "line_count": 1500,
+  "program_version_line": [
+   2,
+   "Program Version=6.70"
+  ],
+  "program_version_of_plan_file_line": "DavisStormSystem.p02 line 2: Program Version=6.60",
+  "pipe_inlet_conduit_text_lines": [],
+  "pipe_network_text_block_count": 0,
+  "pump_station_text_lines": [
+   [
+    1477,
+    "Pump Station=Pump Station #1 ,6635027.0267558,1966080.0704013,,,,"
+   ],
+   [
+    1478,
+    "Pump Station From=                ,                ,        ,                ,,Davis [O13-SDS03]               "
+   ],
+   [
+    1479,
+    "Pump Station To=                ,                ,        ,DS Channel      ,,                                "
+   ],
+   [
+    1480,
+    "Pump Station Reference=                ,                ,        ,                ,,                                ,                                "
+   ],
+   [
+    1481,
+    "Pump Station Group=Pump Station #1 ,False,5,,5"
+   ],
+   [
+    1482,
+    "Pump Station Group Pump=Pump Station 1 -,26.6,25"
+   ],
+   [
+    1483,
+    "Pump Station Group Pump Centerline= 2 "
+   ],
+   [
+    1485,
+    "Pump Station Group HQ= 6 "
+   ]
+  ],
+  "storage_area_2d_text_lines": [
+   [
+    5,
+    "Storage Area=area2           ,,"
+   ],
+   [
+    1435,
+    "Storage Area=DS Channel      ,,"
+   ]
+  ]
+ },
+ "pipe_network_form": "HDF only: the geometry text file carries no pipe node, conduit or inlet line; the network is stored in the geometry HDF",
+ "geometry_hdf": {
+  "member": "7.0.2 Examples/Pipes/Davis/DavisStormSystem.g02.hdf",
+  "sha256": "1a8a2524d74c67f0cdfe7496188a15de53ef0526303a612ebce4e9abcc25ef10",
+  "file_attrs": {
+   "File Type": "HEC-RAS Geometry",
+   "File Version": "HEC-RAS 6.7 Beta 5 Development",
+   "Units System": "US Customary"
+  },
+  "pipe_network_groups": [
+   "Attributes",
+   "Davis"
+  ],
+  "node_count": 133,
+  "conduit_count": 132,
+  "datasets": {
+   "nodes": {
+    "path": "Geometry/Pipe Nodes/Attributes",
+    "shape": [
+     133
+    ],
+    "fields": [
+     [
+      "Name",
+      "|S12"
+     ],
+     [
+      "System Name",
+      "|S5"
+     ],
+     [
+      "Node Type",
+      "|S8"
+     ],
+     [
+      "Node Status",
+      "|S28"
+     ],
+     [
+      "Condtui Connections (US:DS)",
+      "|S3"
+     ],
+     [
+      "Invert Elevation",
+      "float32"
+     ],
+     [
+      "Base Area",
+      "float32"
+     ],
+     [
+      "Terrain Elevation",
+      "float32"
+     ],
+     [
+      "Terrain Elevation Override",
+      "float32"
+     ],
+     [
+      "Depth",
+      "float32"
+     ],
+     [
+      "Top Inlet Type",
+      "|S11"
+     ],
+     [
+      "Top Inlet Elevation",
+      "float32"
+     ],
+     [
+      "Side Inlet Type",
+      "|S1"
+     ],
+     [
+      "Side Inlet Elevation",
+      "float32"
+     ],
+     [
+      "Total Connection Count",
+      "int32"
+     ]
+    ],
+    "first_rows": [
+     {
+      "Name": "O14-di027",
+      "System Name": "Davis",
+      "Node Type": "Junction",
+      "Node Status": "Junction -with top inlet ",
+      "Condtui Connections (US:DS)": "1:1",
+      "Invert Elevation": 36.060001373291016,
+      "Base Area": 36.0,
+      "Terrain Elevation": 39.86000061035156,
+      "Terrain Elevation Override": NaN,
+      "Depth": 3.799999237060547,
+      "Top Inlet Type": "Top Inlet 1",
+      "Top Inlet Elevation": 39.86336898803711,
+      "Side Inlet Type": "",
+      "Side Inlet Elevation": NaN,
+      "Total Connection Count": 2
+     },
+     {
+      "Name": "P11-DMH004",
+      "System Name": "Davis",
+      "Node Type": "Junction",
+      "Node Status": "Junction -with top inlet ",
+      "Condtui Connections (US:DS)": "1:1",
+      "Invert Elevation": 38.16999816894531,
+      "Base Area": 36.0,
+      "Terrain Elevation": 48.720001220703125,
+      "Terrain Elevation Override": NaN,
+      "Depth": 10.550003051757812,
+      "Top Inlet Type": "Top Inlet 1",
+      "Top Inlet Elevation": 48.71881103515625,
+      "Side Inlet Type": "",
+      "Side Inlet Elevation": NaN,
+      "Total Connection Count": 2
+     },
+     {
+      "Name": "O14-DMH005",
+      "System Name": "Davis",
+      "Node Type": "Junction",
+      "Node Status": "Junction -with top inlet ",
+      "Condtui Connections (US:DS)": "1:1",
+      "Invert Elevation": 31.559999465942383,
+      "Base Area": 36.0,
+      "Terrain Elevation": 40.84000015258789,
+      "Terrain Elevation Override": NaN,
+      "Depth": 9.280000686645508,
+      "Top Inlet Type": "Top Inlet 1",
+      "Top Inlet Elevation": 40.84373092651367,
+      "Side Inlet Type": "",
+      "Side Inlet Elevation": NaN,
+      "Total Connection Count": 2
+     },
+     {
+      "Name": "P11-DMH011",
+      "System Name": "Davis",
+      "Node Type": "Junction",
+      "Node Status": "Junction -with top inlet ",
+      "Condtui Connections (US:DS)": "1:1",
+      "Invert Elevation": 37.400001525878906,
+      "Base Area": 36.0,
+      "Terrain Elevation": 45.33000183105469,
+      "Terrain Elevation Override": NaN,
+      "Depth": 7.930000305175781,
+      "Top Inlet Type": "Top Inlet 1",
+      "Top Inlet Elevation": 45.33229064941406,
+      "Side Inlet Type": "",
+      "Side Inlet Elevation": NaN,
+      "Total Connection Count": 2
+     }
+    ]
+   },
+   "node_points": {
+    "path": "Geometry/Pipe Nodes/Points",
+    "shape": [
+     133,
+     2
+    ]
+   },
+   "conduits": {
+    "path": "Geometry/Pipe Conduits/Attributes",
+    "shape": [
+     132
+    ],
+    "fields": [
+     [
+      "Name",
+      "|S3"
+     ],
+     [
+      "System Name",
+      "|S5"
+     ],
+     [
+      "US Node",
+      "|S12"
+     ],
+     [
+      "DS Node",
+      "|S10"
+     ],
+     [
+      "Modeling Approach",
+      "|S13"
+     ],
+     [
+      "Conduit Length",
+      "float64"
+     ],
+     [
+      "Max Cell Length",
+      "float32"
+     ],
+     [
+      "Shape",
+      "|S8"
+     ],
+     [
+      "Rise",
+      "float32"
+     ],
+     [
+      "Span",
+      "float32"
+     ],
+     [
+      "Manning's n",
+      "float32"
+     ],
+     [
+      "US Offset",
+      "float32"
+     ],
+     [
+      "DS Offset",
+      "float32"
+     ],
+     [
+      "US Elevation",
+      "float32"
+     ],
+     [
+      "DS Elevation",
+      "float32"
+     ],
+     [
+      "Slope",
+      "float32"
+     ],
+     [
+      "US Entrance Loss Coefficient",
+      "float32"
+     ],
+     [
+      "DS Exit Loss Coefficient",
+      "float32"
+     ],
+     [
+      "US Backflow Loss Coefficient",
+      "float32"
+     ],
+     [
+      "DS Backflow Loss Coefficient",
+      "float32"
+     ],
+     [
+      "DS Gate Type",
+      "|S4"
+     ],
+     [
+      "Major Group",
+      "|S13"
+     ],
+     [
+      "Minor Group",
+      "|S1"
+     ],
+     [
+      "DS Flap Gate",
+      "uint8"
+     ]
+    ],
+    "first_rows": [
+     {
+      "Name": "134",
+      "System Name": "Davis",
+      "US Node": "O13-DMH007",
+      "DS Node": "O13-DMH006",
+      "Modeling Approach": "Hydraulic",
+      "Conduit Length": 443.74001968049413,
+      "Max Cell Length": 40.0,
+      "Shape": "Circular",
+      "Rise": 6.0,
+      "Span": 6.0,
+      "Manning's n": 0.019999999552965164,
+      "US Offset": 0.0,
+      "DS Offset": 0.0,
+      "US Elevation": 26.979999542236328,
+      "DS Elevation": 25.790000915527344,
+      "Slope": 0.002723297569900751,
+      "US Entrance Loss Coefficient": 0.20000000298023224,
+      "DS Exit Loss Coefficient": 0.4000000059604645,
+      "US Backflow Loss Coefficient": 0.20000000298023224,
+      "DS Backflow Loss Coefficient": 0.4000000059604645,
+      "DS Gate Type": "None",
+      "Major Group": "Major Group 2",
+      "Minor Group": "",
+      "DS Flap Gate": 0
+     },
+     {
+      "Name": "133",
+      "System Name": "Davis",
+      "US Node": "O13-DMH024",
+      "DS Node": "O13-DMH009",
+      "Modeling Approach": "Hydraulic",
+      "Conduit Length": 800.0000237654399,
+      "Max Cell Length": 40.0,
+      "Shape": "Circular",
+      "Rise": 6.0,
+      "Span": 6.0,
+      "Manning's n": 0.019999999552965164,
+      "US Offset": 0.0,
+      "DS Offset": 0.0,
+      "US Elevation": 28.8700008392334,
+      "DS Elevation": 27.360000610351562,
+      "Slope": 0.0019036101875826716,
+      "US Entrance Loss Coefficient": 0.20000000298023224,
+      "DS Exit Loss Coefficient": 0.4000000059604645,
+      "US Backflow Loss Coefficient": 0.20000000298023224,
+      "DS Backflow Loss Coefficient": 0.4000000059604645,
+      "DS Gate Type": "None",
+      "Major Group": "Major Group 2",
+      "Minor Group": "",
+      "DS Flap Gate": 0
+     },
+     {
+      "Name": "132",
+      "System Name": "Davis",
+      "US Node": "O13-DMH006",
+      "DS Node": "O13-SDS03",
+      "Modeling Approach": "Hydraulic",
+      "Conduit Length": 443.7400701389249,
+      "Max Cell Length": 40.0,
+      "Shape": "Circular",
+      "Rise": 6.0,
+      "Span": 6.0,
+      "Manning's n": 0.019999999552965164,
+      "US Offset": 0.0,
+      "DS Offset": 0.0,
+      "US Elevation": 25.790000915527344,
+      "DS Elevation": 24.600000381469727,
+      "Slope": 0.0028164780233055353,
+      "US Entrance Loss Coefficient": 0.20000000298023224,
+      "DS Exit Loss Coefficient": 0.4000000059604645,
+      "US Backflow Loss Coefficient": 0.20000000298023224,
+      "DS Backflow Loss Coefficient": 0.4000000059604645,
+      "DS Gate Type": "None",
+      "Major Group": "Major Group 2",
+      "Minor Group": "",
+      "DS Flap Gate": 0
+     }
+    ]
+   },
+   "conduit_polylines": {
+    "path": "Geometry/Pipe Conduits/Polyline Points",
+    "shape": [
+     396,
+     2
+    ]
+   },
+   "top_inlets": {
+    "path": "Geometry/Pipe Nodes/Top Inlets/Attributes",
+    "shape": [
+     4
+    ],
+    "fields": [
+     [
+      "Name",
+      "|S34"
+     ],
+     [
+      "Orifice Area",
+      "float32"
+     ],
+     [
+      "Orifice Coef",
+      "float32"
+     ],
+     [
+      "Weir Length",
+      "float32"
+     ],
+     [
+      "Weir Coef",
+      "float32"
+     ],
+     [
+      "Surcharge Only",
+      "|S5"
+     ]
+    ],
+    "rows": [
+     {
+      "Name": "Manhole-Standard (default)",
+      "Orifice Area": 12.5600004196167,
+      "Orifice Coef": 0.6700000166893005,
+      "Weir Length": 12.5600004196167,
+      "Weir Coef": 3.0,
+      "Surcharge Only": "True"
+     },
+     {
+      "Name": "Grate-Curb-Inlet-2x3ft (default)",
+      "Orifice Area": 4.800000190734863,
+      "Orifice Coef": 0.6700000166893005,
+      "Weir Length": 7.0,
+      "Weir Coef": 3.0,
+      "Surcharge Only": "False"
+     },
+     {
+      "Name": "Grate-Curb-Inlet-1.5x3ft (default)",
+      "Orifice Area": 3.5999999046325684,
+      "Orifice Coef": 0.6700000166893005,
+      "Weir Length": 6.0,
+      "Weir Coef": 3.0,
+      "Surcharge Only": "False"
+     },
+     {
+      "Name": "Top Inlet 1",
+      "Orifice Area": 1.0,
+      "Orifice Coef": 0.6700000166893005,
+      "Weir Length": 3.0,
+      "Weir Coef": 3.299999952316284,
+      "Surcharge Only": "False"
+     }
+    ],
+    "points_info": [
+     [
+      0,
+      0
+     ],
+     [
+      0,
+      0
+     ],
+     [
+      0,
+      0
+     ],
+     [
+      0,
+      131
+     ]
+    ]
+   },
+   "side_inlets": {
+    "path": "Geometry/Pipe Nodes/Side Inlets/Attributes",
+    "shape": [
+     1
+    ],
+    "fields": [
+     [
+      "Name",
+      "|S36"
+     ],
+     [
+      "Inlet Shape",
+      "|S3"
+     ],
+     [
+      "Rise",
+      "float32"
+     ],
+     [
+      "Span",
+      "float32"
+     ],
+     [
+      "Orifice Coef",
+      "float32"
+     ],
+     [
+      "Weir Coef",
+      "float32"
+     ],
+     [
+      "Surcharge Only",
+      "|S5"
+     ]
+    ],
+    "rows": [
+     {
+      "Name": "Curb-Opening-Inlet-0.5x3ft (default)",
+      "Inlet Shape": "Box",
+      "Rise": 0.5,
+      "Span": 3.0,
+      "Orifice Coef": 0.6700000166893005,
+      "Weir Coef": 3.0,
+      "Surcharge Only": "False"
+     }
+    ]
+   },
+   "networks": {
+    "path": "Geometry/Pipe Networks/Attributes",
+    "rows": [
+     {
+      "Name": "Davis"
+     }
+    ]
+   }
+  },
+  "node_type_dataset": {
+   "open_item": "OI-5",
+   "path": "Geometry/Pipe Nodes/Attributes",
+   "field": "Node Type",
+   "note": "authoring-time attribute of the shipped geometry HDF; the type HEC-RAS assigns after preparation is read from a preprocessed geometry HDF and is not measured here",
+   "values_for_davis_nodes": {
+    "Junction": 86,
+    "Start": 47
+   },
+   "node_status_values": {
+    "Junction -with top inlet ": 85,
+    "US Junction -with top inlet ": 46,
+    "US Junction": 1,
+    "Junction": 1
+   }
+  },
+  "conduit_value_sets": {
+   "shape": {
+    "Circular": 132
+   },
+   "modeling_approach": {
+    "Hydraulic": 131,
+    "Instantaneous": 1
+   },
+   "system_name": {
+    "Davis": 132
+   },
+   "ds_gate_type": {
+    "None": 132
+   }
+  }
+ },
+ "plan_hdf_result_dataset_paths": "not measured: the archive ships no plan HDF (DavisStormSystem.p02.hdf is absent) and no solve has run without HEC terms assent",
+ "hdf_writer_probe": {
+  "driver_modes": "HHEMT_MEASURE_MODE=probe: PA writes every pipe value as read from the shipped geometry HDF with no Geometry/Pipe Networks/Davis group; PB blanks the fields HEC-RAS may derive; PC is PA plus an empty Geometry/Pipe Networks/Davis group carrying the shipped group attributes (Data Date, Property Tables Last Computed, Version); PD is the shipped file unchanged. Each ran Ras.exe -c -Linux under Wine, then RasUnsteady native on PA, PC, PD.",
+  "jobs": {
+   "first_probe_job_contiguous_datasets": "a first probe wrote the groups as contiguous datasets: Ras.exe printed \"Conduit Mesh 'Davis' has errors\" and an HDF5 error \"not a chunked storage layout\" (H5Pget_chunk), Geometry Writer Failed; the datasets must keep the shipped chunked, gzip layout",
+   "second_probe_job": 24405027,
+   "final_probe_job": 24405333
+  },
+  "fact_a_groups_kept": "yes: in PA, PB, PC after geometry compilation the Pipe Nodes and Pipe Conduits groups hold the written values, and HEC-RAS builds Geometry/Pipe Networks/Davis tables (Cell Polygons, Cell/Face Property Tables, Node Connectivity, etc.) itself from them; writing the network grid tables is not needed",
+  "fact_b_rederived_fields": "none: with Node Status, Condtui Connections, Terrain Elevation, Depth, Total Connection Count and the conduit Conduit Length, US Elevation, DS Elevation and Slope written blank, compilation left them blank; Node Type written Junction for all nodes stayed Junction. HEC-RAS reads every node and conduit attribute as written, so the translator must write all of them (Node Type included, so DR-4 reads the type hhemt wrote)",
+  "fact_b_evidence": {
+   "blanked_probe_fields_after_compile": {
+    "node_fields_still_as_written_blank": [
+     "Node Status",
+     "Condtui Connections (US:DS)",
+     "Terrain Elevation",
+     "Depth",
+     "Total Connection Count"
+    ],
+    "node_type_all_as_written_Junction": true,
+    "conduit_fields_still_as_written_zero": [
+     "Conduit Length",
+     "US Elevation",
+     "DS Elevation",
+     "Slope"
+    ]
+   },
+   "per_case": {
+    "PA": {
+     "pipe_groups_present_after_compile": [
+      "Geometry/Pipe Nodes",
+      "Geometry/Pipe Conduits",
+      "Geometry/Pipe Networks/Davis"
+     ],
+     "node_fields_differing_from_shipped": [],
+     "conduit_fields_differing_from_shipped": []
+    },
+    "PB": {
+     "pipe_groups_present_after_compile": [
+      "Geometry/Pipe Nodes",
+      "Geometry/Pipe Conduits",
+      "Geometry/Pipe Networks/Davis"
+     ],
+     "node_fields_differing_from_shipped": [
+      "Node Type",
+      "Node Status",
+      "Condtui Connections (US:DS)",
+      "Terrain Elevation",
+      "Depth",
+      "Total Connection Count"
+     ],
+     "conduit_fields_differing_from_shipped": [
+      "Conduit Length",
+      "US Elevation",
+      "DS Elevation",
+      "Slope"
+     ]
+    },
+    "PC": {
+     "pipe_groups_present_after_compile": [
+      "Geometry/Pipe Nodes",
+      "Geometry/Pipe Conduits",
+      "Geometry/Pipe Networks/Davis"
+     ],
+     "node_fields_differing_from_shipped": [],
+     "conduit_fields_differing_from_shipped": []
+    },
+    "PD": {
+     "pipe_groups_present_after_compile": [
+      "Geometry/Pipe Nodes",
+      "Geometry/Pipe Conduits",
+      "Geometry/Pipe Networks/Davis"
+     ],
+     "node_fields_differing_from_shipped": [],
+     "conduit_fields_differing_from_shipped": []
+    }
+   }
+  },
+  "fact_b_extra_requirement": "the plan's pipe-system settings (the PS Names, PS Equation Set, PS Theta ... attributes of Plan Data/Plan Parameters in *.p02.tmp.hdf) are written only when Geometry/Pipe Networks/Davis exists before preparation: PA and PB lack all of them and the native solve of PA stops with \"can't locate attribute 'PS Iterate With 2D'\" (READ_UN_QPN); PC (empty Davis group carrying the three shipped group attributes) and PD carry them",
+  "fact_b_ps_attrs": {
+   "PA": [],
+   "PB": [],
+   "PC": [
+    "PS Adaptive Time Step",
+    "PS Cores",
+    "PS Equation Set",
+    "PS Iterate With 2D",
+    "PS Maximum Iterations",
+    "PS Names",
+    "PS Number of Time Slices",
+    "PS Project Initial WSE from DS",
+    "PS Ramp Up Initial WSE from US",
+    "PS Run Systems In Parallel",
+    "PS Target Courant",
+    "PS Theta",
+    "PS Use Momentum Exiting",
+    "PS Volume Tolerance",
+    "PS Water Surface Tolerance"
+   ],
+   "PD": [
+    "PS Adaptive Time Step",
+    "PS Cores",
+    "PS Equation Set",
+    "PS Iterate With 2D",
+    "PS Maximum Iterations",
+    "PS Names",
+    "PS Number of Time Slices",
+    "PS Project Initial WSE from DS",
+    "PS Ramp Up Initial WSE from US",
+    "PS Run Systems In Parallel",
+    "PS Target Courant",
+    "PS Theta",
+    "PS Use Momentum Exiting",
+    "PS Volume Tolerance",
+    "PS Water Surface Tolerance"
+   ]
+  },
+  "fact_c_layout_note": "compiled geometry HDF of PD; datasets under Geometry/Pipe Conduits, Pipe Networks (Attributes), Pipe Nodes. Terrain Profiles Info/Values under Pipe Conduits are written by HEC-RAS at compilation (absent from the shipped file). Every dataset is chunked with gzip",
+  "fact_c_layout": [
+   {
+    "path": "Geometry/Pipe Conduits/Attributes",
+    "shape": [
+     132
+    ],
+    "dtype": [
+     [
+      "Name",
+      "|S3"
+     ],
+     [
+      "System Name",
+      "|S5"
+     ],
+     [
+      "US Node",
+      "|S12"
+     ],
+     [
+      "DS Node",
+      "|S10"
+     ],
+     [
+      "Modeling Approach",
+      "|S13"
+     ],
+     [
+      "Conduit Length",
+      "float64"
+     ],
+     [
+      "Max Cell Length",
+      "float32"
+     ],
+     [
+      "Shape",
+      "|S8"
+     ],
+     [
+      "Rise",
+      "float32"
+     ],
+     [
+      "Span",
+      "float32"
+     ],
+     [
+      "Manning's n",
+      "float32"
+     ],
+     [
+      "US Offset",
+      "float32"
+     ],
+     [
+      "DS Offset",
+      "float32"
+     ],
+     [
+      "US Elevation",
+      "float32"
+     ],
+     [
+      "DS Elevation",
+      "float32"
+     ],
+     [
+      "Slope",
+      "float32"
+     ],
+     [
+      "US Entrance Loss Coefficient",
+      "float32"
+     ],
+     [
+      "DS Exit Loss Coefficient",
+      "float32"
+     ],
+     [
+      "US Backflow Loss Coefficient",
+      "float32"
+     ],
+     [
+      "DS Backflow Loss Coefficient",
+      "float32"
+     ],
+     [
+      "DS Gate Type",
+      "|S4"
+     ],
+     [
+      "Major Group",
+      "|S13"
+     ],
+     [
+      "Minor Group",
+      "|S1"
+     ],
+     [
+      "DS Flap Gate",
+      "uint8"
+     ]
+    ],
+    "chunks": [
+     132
+    ],
+    "compression": "gzip"
+   },
+   {
+    "path": "Geometry/Pipe Conduits/Polyline Info",
+    "shape": [
+     132,
+     4
+    ],
+    "dtype": "int32",
+    "chunks": [
+     132,
+     4
+    ],
+    "compression": "gzip"
+   },
+   {
+    "path": "Geometry/Pipe Conduits/Polyline Parts",
+    "shape": [
+     132,
+     2
+    ],
+    "dtype": "int32",
+    "chunks": [
+     8192,
+     2
+    ],
+    "compression": "gzip"
+   },
+   {
+    "path": "Geometry/Pipe Conduits/Polyline Points",
+    "shape": [
+     396,
+     2
+    ],
+    "dtype": "float64",
+    "chunks": [
+     4096,
+     2
+    ],
+    "compression": "gzip"
+   },
+   {
+    "path": "Geometry/Pipe Conduits/Terrain Profiles Info",
+    "shape": [
+     132,
+     2
+    ],
+    "dtype": "int32",
+    "chunks": [
+     132,
+     2
+    ],
+    "compression": "gzip"
+   },
+   {
+    "path": "Geometry/Pipe Conduits/Terrain Profiles Values",
+    "shape": [
+     3736,
+     2
+    ],
+    "dtype": "float32",
+    "chunks": [
+     8192,
+     2
+    ],
+    "compression": "gzip"
+   },
+   {
+    "path": "Geometry/Pipe Networks/Attributes",
+    "shape": [
+     1
+    ],
+    "dtype": [
+     [
+      "Name",
+      "|S5"
+     ]
+    ],
+    "chunks": [
+     1
+    ],
+    "compression": "gzip"
+   },
+   {
+    "path": "Geometry/Pipe Nodes/Attributes",
+    "shape": [
+     133
+    ],
+    "dtype": [
+     [
+      "Name",
+      "|S12"
+     ],
+     [
+      "System Name",
+      "|S5"
+     ],
+     [
+      "Node Type",
+      "|S8"
+     ],
+     [
+      "Node Status",
+      "|S28"
+     ],
+     [
+      "Condtui Connections (US:DS)",
+      "|S3"
+     ],
+     [
+      "Invert Elevation",
+      "float32"
+     ],
+     [
+      "Base Area",
+      "float32"
+     ],
+     [
+      "Terrain Elevation",
+      "float32"
+     ],
+     [
+      "Terrain Elevation Override",
+      "float32"
+     ],
+     [
+      "Depth",
+      "float32"
+     ],
+     [
+      "Top Inlet Type",
+      "|S11"
+     ],
+     [
+      "Top Inlet Elevation",
+      "float32"
+     ],
+     [
+      "Side Inlet Type",
+      "|S1"
+     ],
+     [
+      "Side Inlet Elevation",
+      "float32"
+     ],
+     [
+      "Total Connection Count",
+      "int32"
+     ]
+    ],
+    "chunks": [
+     133
+    ],
+    "compression": "gzip"
+   },
+   {
+    "path": "Geometry/Pipe Nodes/Points",
+    "shape": [
+     133,
+     2
+    ],
+    "dtype": "float64",
+    "chunks": [
+     133,
+     2
+    ],
+    "compression": "gzip"
+   },
+   {
+    "path": "Geometry/Pipe Nodes/Side Inlets/Attributes",
+    "shape": [
+     1
+    ],
+    "dtype": [
+     [
+      "Name",
+      "|S36"
+     ],
+     [
+      "Inlet Shape",
+      "|S3"
+     ],
+     [
+      "Rise",
+      "float32"
+     ],
+     [
+      "Span",
+      "float32"
+     ],
+     [
+      "Orifice Coef",
+      "float32"
+     ],
+     [
+      "Weir Coef",
+      "float32"
+     ],
+     [
+      "Surcharge Only",
+      "|S5"
+     ]
+    ],
+    "chunks": [
+     1
+    ],
+    "compression": "gzip"
+   },
+   {
+    "path": "Geometry/Pipe Nodes/Side Inlets/Points Info",
+    "shape": [
+     1,
+     2
+    ],
+    "dtype": "int32",
+    "chunks": [
+     1,
+     2
+    ],
+    "compression": "gzip"
+   },
+   {
+    "path": "Geometry/Pipe Nodes/Side Inlets/Points Points",
+    "shape": [
+     0,
+     0
+    ],
+    "dtype": "float64",
+    "chunks": [
+     4096,
+     2
+    ],
+    "compression": "gzip"
+   },
+   {
+    "path": "Geometry/Pipe Nodes/Top Inlets/Attributes",
+    "shape": [
+     4
+    ],
+    "dtype": [
+     [
+      "Name",
+      "|S34"
+     ],
+     [
+      "Orifice Area",
+      "float32"
+     ],
+     [
+      "Orifice Coef",
+      "float32"
+     ],
+     [
+      "Weir Length",
+      "float32"
+     ],
+     [
+      "Weir Coef",
+      "float32"
+     ],
+     [
+      "Surcharge Only",
+      "|S5"
+     ]
+    ],
+    "chunks": [
+     4
+    ],
+    "compression": "gzip"
+   },
+   {
+    "path": "Geometry/Pipe Nodes/Top Inlets/Points Info",
+    "shape": [
+     4,
+     2
+    ],
+    "dtype": "int32",
+    "chunks": [
+     4,
+     2
+    ],
+    "compression": "gzip"
+   },
+   {
+    "path": "Geometry/Pipe Nodes/Top Inlets/Points Points",
+    "shape": [
+     131,
+     2
+    ],
+    "dtype": "float64",
+    "chunks": [
+     4096,
+     2
+    ],
+    "compression": "gzip"
+   }
+  ],
+  "fact_c_network_group_tables_built_by_hecras": [
+   "Geometry/Pipe Networks/Davis/Cell Polygons Info",
+   "Geometry/Pipe Networks/Davis/Cell Polygons Parts",
+   "Geometry/Pipe Networks/Davis/Cell Polygons Points",
+   "Geometry/Pipe Networks/Davis/Cell Property Table",
+   "Geometry/Pipe Networks/Davis/Cell Property Table Info",
+   "Geometry/Pipe Networks/Davis/Cell Property Table Values",
+   "Geometry/Pipe Networks/Davis/Cells DS Face Indices Info",
+   "Geometry/Pipe Networks/Davis/Cells DS Face Indices Values",
+   "Geometry/Pipe Networks/Davis/Cells Face Indices Info",
+   "Geometry/Pipe Networks/Davis/Cells Face Indices Values",
+   "Geometry/Pipe Networks/Davis/Cells Minimum Elevations",
+   "Geometry/Pipe Networks/Davis/Cells Node and Conduit IDs",
+   "Geometry/Pipe Networks/Davis/Cells US Face Indices Info",
+   "Geometry/Pipe Networks/Davis/Cells US Face Indices Values",
+   "Geometry/Pipe Networks/Davis/Conduit Indices",
+   "Geometry/Pipe Networks/Davis/Face Polylines Info",
+   "Geometry/Pipe Networks/Davis/Face Polylines Parts",
+   "Geometry/Pipe Networks/Davis/Face Polylines Points",
+   "Geometry/Pipe Networks/Davis/Face Property Table",
+   "Geometry/Pipe Networks/Davis/Face Property Table Info",
+   "Geometry/Pipe Networks/Davis/Face Property Table Values",
+   "Geometry/Pipe Networks/Davis/Face Shape Points",
+   "Geometry/Pipe Networks/Davis/Face Shape Points Info",
+   "Geometry/Pipe Networks/Davis/Face Shape Points Values",
+   "Geometry/Pipe Networks/Davis/Faces Conduit ID and Stations",
+   "Geometry/Pipe Networks/Davis/Node Connectivity Info",
+   "Geometry/Pipe Networks/Davis/Node Connectivity Values",
+   "Geometry/Pipe Networks/Davis/Node Indices",
+   "Geometry/Pipe Networks/Davis/Node Surface Connectivity"
+  ],
+  "fact_d_equality": {
+   "native_probe_PC_vs_native_control_PD": {
+    "node_max_depth_ft": {
+     "elements_compared": 132,
+     "max_abs_difference": 0.0,
+     "all_within_tolerance": true,
+     "non_finite_in_both": 1,
+     "non_finite_in_only_one": 0
+    },
+    "conduit_max_flow_cfs": {
+     "elements_compared": 131,
+     "max_abs_difference": 0.0,
+     "all_within_tolerance": true,
+     "non_finite_in_both": 1,
+     "non_finite_in_only_one": 0
+    }
+   },
+   "probe_case": "NC (PC geometry) against ND (unchanged geometry) on the native route; PA cannot solve (fact b extra requirement)",
+   "equal_within_tolerance": true
+  },
+  "oi_5_node_type": "Node Type is not rewritten by preparation: PD (shipped) keeps Junction 86 and Start 47 after compilation, and PB keeps the written Junction for all nodes"
+ },
+ "plan_hdf_result_datasets": {
+  "base": "Results/Unsteady/Output/Output Blocks/Base Output/Unsteady Time Series/Pipe Networks/Davis",
+  "node_depth": {
+   "path": "Nodes/Depth",
+   "shape": "(217 times, 133 nodes)",
+   "dtype": "float32",
+   "units": "ft"
+  },
+  "node_water_surface": {
+   "path": "Nodes/Water Surface",
+   "shape": "(217, 133)",
+   "dtype": "float32"
+  },
+  "node_top_side_inlet_flow": {
+   "path": "Nodes/Top + Side Inlet Flow",
+   "shape": "(217, 133)",
+   "dtype": "float32"
+  },
+  "conduit_flow_us": {
+   "path": "Pipes/Pipe Flow US",
+   "shape": "(217 times, 132 conduits)",
+   "dtype": "float32",
+   "units": "cfs"
+  },
+  "conduit_flow_ds": {
+   "path": "Pipes/Pipe Flow DS",
+   "shape": "(217, 132)",
+   "dtype": "float32"
+  },
+  "conduit_velocity_us_ds": [
+   "Pipes/Vel US",
+   "Pipes/Vel DS"
+  ],
+  "summary_group": "Results/Unsteady/Output/Output Blocks/Base Output/Summary Output/Pipe Networks/Davis (Maximum Link US/DS Flow (2,132) rows value and time; Maximum Water Surface (2,1992) is per grid cell, not per node)",
+  "element_names": "column i of every node dataset is row i of Geometry/Pipe Nodes/Attributes (field Name) in the same plan HDF, and column i of every conduit dataset is row i of Geometry/Pipe Conduits/Attributes; the solver copies the geometry attributes into the plan HDF",
+  "time": "Results/Unsteady/Output/Output Blocks/Base Output/Unsteady Time Series/Time Date Stamp (217 stamps, 10 minute output interval from 10JAN2000 12:00:00)",
+  "native_result_file": "RasUnsteady writes its results into DavisStormSystem.p02.tmp.hdf; Ras.exe under Wine writes DavisStormSystem.p02.hdf",
+  "not_written": "no full-flow capacity dataset: max_over_full_flow has no source in the plan HDF"
+ },
+ "plan_hdf_fixture_note": "tests/fixtures/hecras/hecras_7_0_2_davis_pipe.p01.hdf (route native); the trimmed fixture keeps the geometry attribute tables so column i maps to its name"
+}

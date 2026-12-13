@@ -5864,3 +5864,11 @@ non_breaking_allowlist:
     layout_signature: 3a237224cc58ed96a47799857127886fa0f17e5f33d3b86d4da15c4cee89e671
     justification: |-
       Landing L2 of the corpus-reset run: behaviour-preserving extraction of helpers; no persisted layout changed.
+  - path: src/hhemt/paths.py
+    layout_signature: 9be0006bb9a29187cd02f15378352ef74d79c85b9600284e6dd446ab515e5f77
+    justification: |-
+      hecras2dpipe adds two scenario path fields and two consolidation modes; the layout of existing analyses is unchanged (new fields and modes are additive)
+  - path: src/hhemt/processing_analysis.py
+    layout_signature: 285660a9c62de0ad9991ffaaefe1328f0c44a6646fcf5abba2c3a2e8a6d3402a
+    justification: |-
+      hecras2dpipe adds two scenario path fields and two consolidation modes; the layout of existing analyses is unchanged (new fields and modes are additive)

@@ -114,6 +114,8 @@ A cleared event stays as stored. An event that still has per-scenario stores is 
 | `triton_only/performance` | TRITON-only model, performance summary |
 | `triton_loose/surface` | Loose TRITON model, 2D surface results |
 | `triton_loose/performance` | Loose TRITON model, performance summary |
+| `hecras2dpipe/swmm_node` | HEC-RAS 2D with pipe network, node results |
+| `hecras2dpipe/swmm_link` | HEC-RAS 2D with pipe network, conduit results |
 | `swmm_only/swmm_node` | SWMM-only model, node results |
 | `swmm_only/swmm_link` | SWMM-only model, link results |
 | `swmm_only/system` | SWMM-only model, whole-system results |

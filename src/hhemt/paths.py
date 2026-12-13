@@ -164,6 +164,11 @@ class ScenarioPaths(MainDataClass):
     hyg_loose_timeseries: Path | None = None
     hyg_loose_locs: Path | None = None
 
+    # HEC-RAS 2D with a pipe network (adapter key ``hecras2dpipe``). Each field has ONE owner, that adapter, and is None
+    # when it is not enabled (DR-7): the per-scenario node and link summaries it consolidates under the SWMM names.
+    output_hecras2dpipe_node_summary: Path | None = None
+    output_hecras2dpipe_link_summary: Path | None = None
+
     def extbc_tseries(self, record_index: int) -> Path:
         """The TRITON level-versus-time file of one ``water_level`` record, ``extbc/tseries_{k}.txt``."""
         return self.extbc_dir / f"tseries_{record_index:03d}.txt"

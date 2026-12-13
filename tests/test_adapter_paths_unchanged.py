@@ -94,9 +94,19 @@ LOOSE_FIELDS: frozenset[str] = frozenset(
     }
 )
 
+#: The two fields of the ``hecras2dpipe`` adapter (DR-7): its node and link summary stores, ``None`` unless that key is
+#: listed, and none of the three keys this file builds is.
+HECRAS2DPIPE_FIELDS: frozenset[str] = frozenset(
+    {"output_hecras2dpipe_node_summary", "output_hecras2dpipe_link_summary"}
+)
+
 #: Every ``ScenarioPaths`` field as the builder spells it for the three base models: the base's spellings, and
-#: ``None`` for each ``tritonloose`` field.
-EXPECTED_PATHS: dict[str, Path | None] = {**BASE_PATHS, **dict.fromkeys(LOOSE_FIELDS)}
+#: ``None`` for each ``tritonloose`` and ``hecras2dpipe`` field.
+EXPECTED_PATHS: dict[str, Path | None] = {
+    **BASE_PATHS,
+    **dict.fromkeys(LOOSE_FIELDS),
+    **dict.fromkeys(HECRAS2DPIPE_FIELDS),
+}
 
 #: The fields ``scenario.py`` still spells itself: every path that is not a model's own.
 NEUTRAL_FIELDS: frozenset[str] = frozenset(

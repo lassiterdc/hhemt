@@ -18,6 +18,7 @@ from hhemt.exceptions import ProcessingError
 from hhemt.report_renderers._figure_emission import emit_plot_with_sources
 from hhemt.report_renderers._hydrology_panel import runoff_source_comparison_label
 from hhemt.report_renderers._provenance import ProvenanceLog, ProvenanceRef
+from hhemt.report_renderers.per_sim_conduit_flow import link_variable
 from hhemt.report_renderers.sensitivity_benchmarking import _collect_rows
 from hhemt.runoff import selected_runoff_source
 from hhemt.scenario_records import all_members_for_reading_of
@@ -90,6 +91,8 @@ def _field(tree, member_id, key, kind, variable, *, grid_id_for):
         # An unstamped group requires re-consolidation even if the comparison cannot resolve its grid.
         expected = grid_id_for(member_id) if "common_grid_id" in ds.attrs else ""
         check_common_grid_id(ds.attrs, expected, path, operation="model_selection")
+    if kind == "conduit_flow":
+        return link_variable(ds, variable)
     if variable not in ds:
         raise ProcessingError(operation="model_selection", reason=f"Missing quantity {path}/{variable}")
     return ds[variable]

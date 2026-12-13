@@ -175,7 +175,11 @@ def test_surviving_consolidation_surface_is_present():
     assert set(_DELETED_ANALYSIS_PATH_FIELDS) <= scenario_fields
     proc_cls = TRITONSWMM_analysis_post_processing
     assert set(proc_cls._MODE_TO_TREE_PATH) == set(proc_cls._MODE_CONFIG)
-    assert len(proc_cls._MODE_CONFIG) == 11
+    # The eleven modes of the TRITON, SWMM and loose families; an adapter's own modes (``hecras2dpipe_*``) are counted
+    # apart, so a mode dropped from either group still fails here.
+    adapter_modes = [m for m in proc_cls._MODE_CONFIG if m.startswith("hecras2dpipe_")]
+    assert len(adapter_modes) == 2
+    assert len(proc_cls._MODE_CONFIG) - len(adapter_modes) == 11
     assert "swmm_only_system" in proc_cls._MODE_CONFIG, (
         "the standalone family's system summary is one of the eleven modes"
     )

@@ -140,12 +140,16 @@ class SupplementaryElementKind:
     section whose rows the CSV's element names key to, or ``None`` for a kind with no SWMM counterpart (an unkeyed
     kind). ``row_selector`` narrows that section to the rows that carry an element of this kind, and is called with one
     parsed section row (its whitespace-split tokens); it is ``None`` when every row of the section is an element.
+
+    ``may_be_empty`` marks a kind whose elements are optional (DR-5): the configuration entry may be absent and the
+    CSV may be header-only, while a row that is supplied still needs every value.
     """
 
     name: str
     value_kinds: tuple[str, ...]
     swmm_section: str | None = None
     row_selector: Callable[[tuple[str, ...]], bool] | None = None
+    may_be_empty: bool = False
 
     def __post_init__(self) -> None:
         _require_non_empty("SupplementaryElementKind.name", self.name)
@@ -157,6 +161,10 @@ class SupplementaryElementKind:
         if len(set(self.value_kinds)) != len(self.value_kinds):
             raise ValueError(
                 f"SupplementaryElementKind {self.name!r} value kinds must be unique; got {self.value_kinds}"
+            )
+        if not isinstance(self.may_be_empty, bool):
+            raise ValueError(
+                f"SupplementaryElementKind {self.name!r} may_be_empty must be a bool; got {self.may_be_empty!r}"
             )
         if self.swmm_section is not None and self.swmm_section not in SECTION_ROLE_TABLE:
             raise ValueError(f"SupplementaryElementKind {self.name!r} names unknown SWMM section {self.swmm_section!r}")

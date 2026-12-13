@@ -332,16 +332,20 @@ def tmp_hdf(folder: Path) -> Path:
     return project_file(folder, f"p{PLAN_NUMBER}.tmp.hdf")
 
 
-def shared_build_dir(system, mesh: hp.MeshSettings, grid: hp.PreparedGrid, source: str = "hydrology") -> Path:
+def shared_build_dir(
+    system, mesh: hp.MeshSettings, grid: hp.PreparedGrid, source: str = "hydrology", extra: Sequence[str] = ()
+) -> Path:
     """The once-per-system, once-per-mesh-setting build directory (DR-5), per inflow-line ``source`` (DR-7).
 
     The geometry holds one inflow line for every cell the runoff source can send water to, so two sources that
     name different cells (the hydrology outlets and the flooding nodes) are two builds, and a key never reads a
-    geometry built for the other's lines.
+    geometry built for the other's lines. ``extra`` is a key's further build inputs (DR-3: the SHA-256 of the SWMM
+    file and of each supplementary CSV for ``hecras2dpipe``); a key with none keeps the stamp it always had.
     """
-    stamp = hashlib.sha256(
-        json.dumps([mesh.mode, grid.__dict__, HECRAS_VERSION, source], sort_keys=True).encode()
-    ).hexdigest()
+    stamped = [mesh.mode, grid.__dict__, HECRAS_VERSION, source]
+    if extra:
+        stamped.append(list(extra))
+    stamp = hashlib.sha256(json.dumps(stamped, sort_keys=True).encode()).hexdigest()
     return Path(system.cfg_system.system_directory) / "hecras" / stamp[:16]
 
 
@@ -420,7 +424,7 @@ class HecrasAdapter:
         mesh = _mesh_settings(system.cfg_system)
         grid = prepared_grid(system)
         source = self.inflow_source()
-        folder = shared_build_dir(system, mesh, grid, source)
+        folder = shared_build_dir(system, mesh, grid, source, self.shared_stamp_extra(system))
         if key in getattr(system, "requested_builds", frozenset()):
             from hhemt.run_simulation import run_image_stage
 
@@ -432,12 +436,25 @@ class HecrasAdapter:
                 folder,
                 run_stage=run_image_stage,
                 recompile=getattr(system, "recompile_if_already_done", False),
+                **self.shared_build_options(system),
             )
         if not shared_build_complete(folder):
             raise ValueError(
                 f"the HEC-RAS shared build for {key!r} does not exist at {folder}; "
                 f"run setup with {self.COMPILE_FLAG} to build the terrain and the preprocessed geometry"
             )
+
+    def shared_stamp_extra(self, system) -> Sequence[str]:
+        """A key's further inputs to its shared build's directory stamp; none for a key they do not change."""
+        return ()
+
+    def shared_build_options(self, system) -> dict:
+        """A key's keyword arguments to :func:`build_shared`: its geometry writer, its post-preparation check."""
+        return {}
+
+    def results_hdf(self, folder: Path) -> Path:
+        """The plan HDF the solve stage fills: the native solver's ``tmp.hdf`` (a key on another route overrides)."""
+        return tmp_hdf(folder)
 
     def inflow_source(self) -> str:
         """The runoff source whose cells the shared geometry gets inflow lines for (DR-7): the descriptor's own."""
@@ -503,7 +520,7 @@ class HecrasAdapter:
         finished = log.exists() and SOLVE_FINISHED_MARKER in log.read_text(errors="replace")
         return (
             base.CompletionVerdict.COMPLETE
-            if finished and has_results(tmp_hdf(folder))
+            if finished and has_results(self.results_hdf(folder))
             else base.CompletionVerdict.INCOMPLETE
         )
 
@@ -518,7 +535,7 @@ class HecrasAdapter:
         from hhemt.utils import write_zarr
 
         folder = run_dir(scenario, self.declare().output_dir)
-        plan = tmp_hdf(folder)
+        plan = self.results_hdf(folder)
         if not has_results(plan):
             raise ProcessingError("consolidate a HEC-RAS run", plan, "the plan HDF holds no results to read")
         system, analysis = scenario._system, scenario._analysis
@@ -671,12 +688,30 @@ def shared_build_complete(folder: Path) -> bool:
     )
 
 
-def build_shared(system, key, mesh, grid, folder: Path, *, run_stage, recompile: bool) -> None:
+def build_shared(
+    system,
+    key,
+    mesh,
+    grid,
+    folder: Path,
+    *,
+    run_stage,
+    recompile: bool,
+    inflow_lines: bool = True,
+    after_text=None,
+    after_prepare=None,
+) -> None:
     """Write the shared project text and terrain input, then run the preparation script's shared stage in its image.
 
     ``run_stage`` is :func:`hhemt.run_simulation.run_image_stage`, the core helper that wraps an image stage outside a
     run. The terrain DEM is padded by two cells on every side (measured: a terrain of exactly the grid's extent is
-    refused by CompleteGeometry). The inflow lines follow the key's own runoff source (DR-7).
+    refused by CompleteGeometry). The inflow lines follow the key's own runoff source (DR-7); a key whose runoff
+    enters elsewhere (``hecras2dpipe``, at pipe nodes) passes ``inflow_lines=False`` and the geometry carries none.
+
+    ``after_text(folder)`` runs once the geometry text is written and before the preparation stage compiles it (DR-3:
+    the pipe-network groups are written into the geometry HDF there). ``after_prepare(folder)`` runs on a build whose
+    preparation succeeded (DR-4: the node-type checks); when it raises, the build is left incomplete, so no event
+    prepares, and the refusal is kept beside it in ``shared_build_refusal.txt``.
     """
     import numpy as np
     import rasterio
@@ -712,7 +747,10 @@ def build_shared(system, key, mesh, grid, folder: Path, *, run_stage, recompile:
         dst.write(padded, 1)
     (folder / "Terrain" / "Projection.prj").write_text(CRS.from_epsg(epsg).to_wkt(version="WKT1_ESRI") + "\n")
     manning = _constant_mannings(cfg)
-    inflow, boundaries = shared_geometry_inputs(system, registry.descriptor(key).runoff_sources["swmm_hydrographs"])
+    if inflow_lines:
+        inflow, boundaries = shared_geometry_inputs(system, registry.descriptor(key).runoff_sources["swmm_hydrographs"])
+    else:
+        inflow, boundaries = shared_geometry_inputs(system, None)
     hp.write_text_file(folder / f"{PROJECT_STEM}.prj", hp.write_project_text(PROJECT_STEM))
     hp.write_text_file(
         project_file(folder, f"g{GEOMETRY_NUMBER}"),
@@ -730,6 +768,8 @@ def build_shared(system, key, mesh, grid, folder: Path, *, run_stage, recompile:
         project_file(folder, "p01"), hp.write_plan_text(start, start + timedelta(hours=1), settings, title=PROJECT_STEM)
     )
     (folder / "inflow_points.json").write_text(json.dumps([[p.name, p.x, p.y] for p in inflow]))
+    if after_text is not None:
+        after_text(folder)
     entries = stage_entries(cfg, key)
     cspec_dir = str(folder)
     params = {
@@ -760,6 +800,16 @@ def build_shared(system, key, mesh, grid, folder: Path, *, run_stage, recompile:
     )
     if code != 0 or not shared_build_complete(folder):
         raise ValueError(f"the HEC-RAS shared build failed (exit {code}); see {folder / 'shared_build.log'}")
+    if after_prepare is not None:
+        try:
+            after_prepare(folder)
+        except Exception as refusal:
+            (folder / "shared_build_refusal.txt").write_text(f"{refusal}\n")
+            # The record's own steps are what completeness reads, so a failed step leaves the build incomplete.
+            (folder / "shared_result.json").write_text(
+                json.dumps({"steps": [{"step": "pipe_node_types", "ok": False, "detail": str(refusal)}]})
+            )
+            raise
 
 
 def _flat_stage(boundaries: Sequence) -> dict[int, list[float]]:
@@ -828,21 +878,119 @@ def flooding_inflow_nodes(swmm_model: Path, grid: hp.PreparedGrid) -> list[tuple
     return [cells[cell] for cell in sorted(cells)]
 
 
-def shared_geometry_inputs(system, source: str = "hydrology"):
+def shared_geometry_inputs(system, source: str | None = "hydrology"):
     """Every inflow point the shared geometry gets a line for, and the external-boundary records (DR-7, DR-8).
 
     ``source`` is the runoff source of the key being built: ``hydrology`` takes the nodes the subcatchments drain to,
-    ``flooding`` every non-outfall node's cell.
+    ``flooding`` every non-outfall node's cell, and ``None`` no inflow line at all.
     """
     from hhemt import water_level_boundary as wlb
 
     analysis = system._analysis
     records, _problems = wlb.boundary_records_for(analysis.cfg_analysis, system.cfg_system)
     swmm_model = system.cfg_system.SWMM_model
-    if source == "hydrology":
+    if source is None:
+        points = []
+    elif source == "hydrology":
         points = hydrology_inflow_nodes(swmm_model)
     elif source == "flooding":
         points = flooding_inflow_nodes(swmm_model, prepared_grid(system))
     else:
         raise ValueError(f"no inflow-line rule for the runoff source {source!r}")
     return [hp.InflowPoint(f"n{i}", x, y) for i, (x, y) in enumerate(points, start=1)], list(records)
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# The pipe network's node types after preparation (DR-4)
+# ----------------------------------------------------------------------------------------------------------------
+
+#: The node types HEC documents for a top or side inlet ("only valid at the following Node Types").
+INLET_NODE_TYPES = frozenset({"Junction", "Start", "Closed"})
+#: The node types HEC documents for a runoff flow hydrograph.
+RUNOFF_NODE_TYPES = frozenset({"Start", "Closed", "Junction"})
+#: An outfall typed External carries its boundary; one typed Culvert Opening discharges to the 2D surface.
+EXTERNAL_NODE_TYPE = "External"
+CULVERT_OPENING_NODE_TYPE = "Culvert Opening"
+JUNCTION_NODE_TYPE = "Junction"
+
+
+def read_pipe_node_types(geometry_hdf: Path) -> dict[str, str]:
+    """The node type of every pipe node in a preprocessed geometry HDF, by node name (DR-4)."""
+    import h5py
+
+    with h5py.File(geometry_hdf, "r") as hdf:
+        table = hdf["Geometry/Pipe Nodes/Attributes"][:]
+    return {
+        bytes(name).decode().strip(): bytes(kind).decode().strip()
+        for name, kind in zip(table["Name"], table["Node Type"], strict=True)
+    }
+
+
+def pipe_node_type_refusals(
+    types: Mapping[str, str],
+    *,
+    outfall_kinds: Mapping[str, str],
+    inlet_nodes: Sequence[str],
+    storage_nodes: Sequence[str],
+    runoff_nodes: Sequence[str],
+) -> list[str]:
+    """Every refusal of ADR-24's post-preparation node-type rules, each naming the node and its assigned type (DR-4).
+
+    ``outfall_kinds`` maps each outfall to its boundary kind (``normal_depth``, ``fixed``, ``tidal`` or
+    ``timeseries``). An outfall typed External carries its boundary; one typed Culvert Opening accepts only a normal
+    depth, because a stage series would be dropped; any other type refuses it. A node carrying an inlet must be
+    typed Junction, Start or Closed, a translated storage node Junction, and a runoff-receiving node Start, Closed
+    or Junction.
+    """
+    refusals = []
+
+    def assigned(node: str) -> str:
+        return types.get(node, "<not in the compiled geometry>")
+
+    for node, kind in outfall_kinds.items():
+        node_type = assigned(node)
+        if node_type == EXTERNAL_NODE_TYPE:
+            continue
+        if node_type == CULVERT_OPENING_NODE_TYPE:
+            if kind != "normal_depth":
+                refusals.append(
+                    f"outfall {node!r} is typed {node_type!r} and carries a {kind} boundary, whose stage series "
+                    "HEC-RAS would drop; a Culvert Opening accepts no boundary condition"
+                )
+            continue
+        refusals.append(
+            f"outfall {node!r} is typed {node_type!r}; an outfall must be typed {EXTERNAL_NODE_TYPE!r} "
+            f"or {CULVERT_OPENING_NODE_TYPE!r}"
+        )
+    for node in inlet_nodes:
+        if assigned(node) not in INLET_NODE_TYPES:
+            refusals.append(
+                f"node {node!r} carries an inlet and is typed {assigned(node)!r}; HEC-RAS accepts an inlet only at "
+                f"{sorted(INLET_NODE_TYPES)}"
+            )
+    for node in storage_nodes:
+        if assigned(node) != JUNCTION_NODE_TYPE:
+            refusals.append(
+                f"storage node {node!r} is typed {assigned(node)!r}; a translated pond must be a plain "
+                f"{JUNCTION_NODE_TYPE!r}"
+            )
+    for node in runoff_nodes:
+        if assigned(node) not in RUNOFF_NODE_TYPES:
+            refusals.append(
+                f"runoff-receiving node {node!r} is typed {assigned(node)!r}; a flow hydrograph enters only at "
+                f"{sorted(RUNOFF_NODE_TYPES)}"
+            )
+    return refusals
+
+
+def refuse_pipe_node_types(geometry_hdf: Path, **rules) -> dict[str, str]:
+    """Read the compiled geometry's node types, refuse any rule violation naming each node, and return the types."""
+    types = read_pipe_node_types(geometry_hdf)
+    refusals = pipe_node_type_refusals(types, **rules)
+    if refusals:
+        raise ConfigurationError(
+            field="SWMM_model",
+            message="the pipe network failed HEC-RAS's node-type rules after preparation: " + "; ".join(refusals),
+            fix_hint="supply a Terrain Elevation Override for the node, or change its role in the SWMM description",
+        )
+    return types

@@ -4,7 +4,7 @@ The page states the requested comparison member and adapter and the resolved cla
 
 Runs with different runoff sources differ in their hydrology. The page labels such a comparison a hydrology difference.
 
-Link comparisons use the maximum flow-to-full-flow ratio and the maximum depth-to-full-depth ratio.
+Link comparisons use the maximum flow-to-full-flow ratio and the maximum depth-to-full-depth ratio. A link quantity the solver omits is marked absent.
 
 **Sources:**
 
