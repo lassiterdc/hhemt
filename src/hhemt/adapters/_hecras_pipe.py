@@ -11,8 +11,9 @@ Four public steps, in the order the adapter runs them:
     Reads the SWMM file and the CSVs, and returns a :class:`PipeTranslation`: the :class:`PipeNetwork` when nothing is
     refused, and otherwise ``network=None`` and one finding per refusal, naming the object. Every refusal of ADR-24's
     preflight is here (a name over 64 characters, a node with no coordinates, an object of a section the adapter does
-    not translate, a value left unsupplied, a conduit shape with no HEC equivalent, a storage node whose area is not
-    constant, an offset below the node invert) and so are DR-5's inlet-row refusals. Findings are
+    not translate, a value left unsupplied, a conduit shape with no HEC equivalent, a storage area function the
+    translator cannot integrate, an orifice with no equivalent conduit, an offset below the node invert) and so are
+    DR-5's inlet-row refusals. Findings are
     :class:`~hhemt.supplementary_inputs.SupplementaryFinding` records, the shape preflight already prints.
 :func:`write_pipe_network_hdf`
     Writes ``Geometry/Pipe Networks``, ``Geometry/Pipe Nodes`` and ``Geometry/Pipe Conduits`` into a geometry HDF.
@@ -35,12 +36,47 @@ here by the rule of ADR-24 as amended: an outfall is ``External`` (it carries th
 ``Junction``, a junction no conduit flows into is ``Start`` and every other junction is ``Junction``. The text of
 ``Node Status`` is the shipped file's for the forms it holds (``Junction``, ``US Junction`` and either with
 `` -with top inlet ``); the forms for an outfall and for a side inlet are [INFERENCE: not in the Davis example].
+
+Constructs HEC-RAS 7.0.2's pipe network does not hold natively (chunk 1e.1). Each SWMM construct below is mapped to the
+nearest faithful HEC-RAS construct, and every place the HEC-RAS construct is only an approximation is stated here:
+
+Multi-barrel conduit (``[XSECTIONS]`` barrels ``N`` above 1)
+    FAITHFUL. HEC-RAS's pipe conduit table has no barrel count, so ``N`` identical conduits are written between the same
+    two nodes: the first under the SWMM name and the others as ``{name}__barrel_{k}`` (:func:`barrel_name`). ``N`` equal
+    parallel pipes carry ``N`` times one pipe's flow at one head, which is what SWMM's barrels do. Each barrel counts in
+    the node's connection counts. :func:`~hhemt.adapters._hecras_pipe_results.read_pipe_results` sums the barrels' flows
+    back onto the SWMM name. A SWMM link name that contains ``__barrel_`` is refused, so the suffix is unambiguous.
+Orifice (``[ORIFICES]``)
+    APPROXIMATE. HEC-RAS pipe networks have no orifice link, so each orifice becomes one short horizontal conduit under
+    the orifice's SWMM name, with the orifice's own opening (``CIRCULAR`` or ``RECT_CLOSED``), its crest at the upstream
+    node invert plus the offset at both ends, its flap gate, and ``ORIFICE_SURROGATE_LENGTH_M`` long with Manning's n
+    ``ORIFICE_SURROGATE_MANNINGS_N``. The loss coefficients make the full-pipe head loss that of SWMM's orifice
+    equation ``Q = Cd*A*sqrt(2*g*h)``: ``h = v**2/(2*g*Cd**2)``, so the exit loss is 1 (the velocity head is lost
+    into the downstream node), and the entrance loss is ``1/Cd**2 - 1 - F``, ``F`` the conduit's friction term, floored
+    at 0. What
+    HEC-RAS cannot reproduce: (1) an opening only partly under water, where SWMM's orifice behaves as a weir and the
+    conduit behaves as open-channel flow; (2) ``BOTTOM`` (horizontal) orifices, which are treated as ``SIDE`` ones;
+    (3) gate operation: a rule of ``[CONTROLS]`` naming the orifice is refused and the gate time is ignored; (4) reverse
+    flow, where the backflow loss coefficients are set to the mirror of the forward ones (US backflow = 1, DS backflow
+    = the entrance loss) [INFERENCE: the Davis example has no reverse-flow record]. The orifice takes no row of the
+    conduit CSV: its system is that of the nodes it joins, its approach is ``Hydraulic`` and its mesh cell length is
+    its whole length.
+Storage node with a depth-varying area (``[STORAGE]`` ``TABULAR`` curve, or ``FUNCTIONAL`` with ``A1`` and ``A2`` both
+non-zero)
+    APPROXIMATE. A HEC-RAS pipe node carries one ``Base Area`` and no stage-storage curve, so the node is written with
+    the volume-equivalent constant area ``V(D)/D``, ``V(D)`` SWMM's stored volume at the full depth ``D`` (the area
+    curve integrated, extrapolated past its last point with the last segment's slope, as SWMM does). The volume at the
+    full depth is kept and the fill and drain timing at partial depth is not. HEC-RAS's separate 1D storage area (a
+    geometry object with an elevation-volume curve, ``Storage Area=`` in the geometry text) is the construct that would
+    reproduce the curve, but how a pipe node connects to one is not recorded in the Davis example, so it is not written
+    [INFERENCE: unmeasured]. ``CONICAL``/``PYRAMIDAL`` with a side slope and ``PARABOLOID`` remain refused.
 """
 
 from __future__ import annotations
 
 import csv
 import math
+import re
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import astuple, dataclass, field
@@ -129,7 +165,6 @@ PIPE_SUPPLEMENTARY_INPUT = SupplementaryInput(name=SUPPLEMENTARY_INPUT_NAME, ele
 UNTRANSLATED_SECTIONS: tuple[str, ...] = (
     "DIVIDERS",
     "PUMPS",
-    "ORIFICES",
     "WEIRS",
     "OUTLETS",
     "TRANSECTS",
@@ -161,6 +196,31 @@ _FOOT_M = 0.3048
 
 _SWMM_FIELD = "SWMM_model"
 _CURVE_TYPES = frozenset({"STORAGE", "SHAPE", "DIVERSION", "TIDAL", "PUMP1", "PUMP2", "PUMP3", "PUMP4", "RATING"})
+
+#: Multi-barrel conduits are written as parallel conduits; barrel ``k`` above 1 is named ``{name}__barrel_{k}``.
+BARREL_SEPARATOR = "__barrel_"
+
+#: The conduit an orifice becomes (module docstring): length, Manning's n, and the opening shapes it may have.
+ORIFICE_SURROGATE_LENGTH_M = 1.0
+ORIFICE_SURROGATE_MANNINGS_N = 0.01
+ORIFICE_SHAPES = frozenset({"Circular", "Box"})
+_GRAVITY = 9.80665
+
+_BARREL_NAME = re.compile(rf"^(?P<parent>.+){re.escape(BARREL_SEPARATOR)}(?P<k>[0-9]+)$")
+
+
+def barrel_name(name: str, barrel: int) -> str:
+    """The HEC-RAS conduit name of barrel ``barrel`` (1-based) of the SWMM conduit ``name``."""
+    return name if barrel == 1 else f"{name}{BARREL_SEPARATOR}{barrel}"
+
+
+def swmm_link_name(hec_name: str, known: Iterable[str] = ()) -> str:
+    """The SWMM link a HEC-RAS conduit stands for: ``name`` for ``name__barrel_k`` when ``name`` is in ``known``."""
+    match = _BARREL_NAME.match(hec_name)
+    if match is not None and match.group("parent") in set(known):
+        return match.group("parent")
+    return hec_name
+
 
 #: Version attributes the shipped Davis geometry HDF carries on the pipe groups.
 _NODES_VERSION = np.bytes_(b"1.0.1")
@@ -250,6 +310,11 @@ class PipeConduit:
     ds_backflow_loss: float
     flap_gate: bool
     vertices: tuple[tuple[float, float], ...] = ()
+    #: The SWMM link the conduit stands for (the conduit's name, or the orifice's), the SWMM section it came from
+    #: (``conduit`` or ``orifice``) and the barrel number (1 unless the SWMM conduit has several barrels).
+    swmm_link: str = ""
+    swmm_kind: str = "conduit"
+    barrel: int = 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -502,15 +567,17 @@ def _curves(sections: Mapping[str, list[tuple[str, ...]]]) -> dict[str, list[tup
 def storage_base_area(
     row: tuple[str, ...], curves: Mapping[str, Sequence[tuple[Decimal, Decimal]]]
 ) -> tuple[float | None, str]:
-    """The constant plan area ``A`` of one ``[STORAGE]`` row in the file's area units, or ``None`` and the failed rule.
+    """The plan area ``A`` of one ``[STORAGE]`` row in the file's area units, or ``None`` and the failed rule.
 
-    DR-6: the node is accepted only when SWMM's volume function is ``V(d) = A*d`` for one ``A > 0`` over ``[0, D]``,
-    ``D`` the full depth. Comparisons are exact on the parsed decimal values. SWMM 5.2's area function per shape:
-    FUNCTIONAL ``A0 + A1*d**A2`` (accepted when ``A1 = 0`` or ``A2 = 0``); TABULAR (accepted when the curve has at
-    least two points, starts at depth 0 and holds one area up to full depth, with a non-zero last segment when every
-    point lies below ``D``); CYLINDRICAL (constant); CONICAL and PYRAMIDAL (accepted when the side slope ``Z`` is 0,
-    with the base area, ``pi/4*L*W`` for the elliptical shapes and ``L*W`` for the pyramid [INFERENCE: from the 5.2
-    manual's table of the shapes]); PARABOLOID (refused, its area grows with depth).
+    The area is the constant area of SWMM's volume function ``V(d) = A*d`` when the row has one. A row whose area grows
+    or shrinks with depth is accepted too, with the volume-equivalent constant area ``V(D)/D`` over the full depth
+    ``D``, because a HEC-RAS pipe node carries one base area (module docstring). SWMM 5.2's area function per shape:
+    FUNCTIONAL ``A0 + A1*d**A2`` (volume ``A0*D + A1*D**(A2+1)/(A2+1)``); TABULAR (a curve of at least two points
+    starting at depth 0 with increasing depths and no negative area, linearly interpolated, extrapolated past its last
+    point with the last segment's slope); CYLINDRICAL (constant); CONICAL and PYRAMIDAL (accepted when the side slope
+    ``Z`` is 0, with the base area, ``pi/4*L*W`` for the elliptical shapes and ``L*W`` for the pyramid [INFERENCE: from
+    the 5.2 manual's table of the shapes]); PARABOLOID and a sloped CONICAL or PYRAMIDAL (refused: their area formulas
+    are not verified here).
     """
     name = row[0]
     if len(row) < 5:
@@ -533,10 +600,12 @@ def storage_base_area(
             return accept(a0)
         if a2 == 0:
             return accept(a0 + a1)
-        return (
-            None,
-            f"storage node {name!r} has a FUNCTIONAL area with A1 and A2 both non-zero, so its area changes with depth",
-        )
+        if a2 <= -1:
+            return None, f"storage node {name!r} has a FUNCTIONAL exponent A2 of {a2}, at or below -1"
+        full = float(depth)
+        if a0 < 0 or float(a0) + float(a1) * full ** float(a2) < 0:
+            return None, f"storage node {name!r} has a FUNCTIONAL area that is negative within its full depth"
+        return accept(float(a0) + float(a1) * full ** float(a2) / (float(a2) + 1.0))
     if shape == "TABULAR":
         points = curves.get(row[5]) if len(row) > 5 else None
         if not points:
@@ -557,14 +626,14 @@ def storage_base_area(
                 reached = True
                 break
         areas = {area for _, area in considered}
-        if len(areas) != 1:
-            return None, f"storage node {name!r} has a curve whose area changes with depth below its full depth"
         if not reached and points[-1][0] - points[-2][0] <= Decimal("1e-6"):
             return (
                 None,
                 f"storage node {name!r} has a curve ending below full depth, too short at its end to extrapolate",
             )
-        return accept(areas.pop())
+        if len(areas) == 1:
+            return accept(areas.pop())
+        return _tabular_equivalent_area(name, points, depth)
     if shape in ("CYLINDRICAL", "CONICAL", "PYRAMIDAL", "PARABOLOID"):
         if len(params) < 3 or any(p is None for p in params):
             return None, f"storage node {name!r} has a {shape} row without L, W and Z"
@@ -578,6 +647,36 @@ def storage_base_area(
             return accept(length * width)
         return accept(math.pi / 4.0 * float(length) * float(width))
     return None, f"storage node {name!r} has the unknown shape {row[4]!r}"
+
+
+def _tabular_equivalent_area(
+    name: str, points: Sequence[tuple[Decimal, Decimal]], depth: Decimal
+) -> tuple[float | None, str]:
+    """``V(D)/D`` of a depth-varying TABULAR curve: the area interpolated linearly and integrated to the depth ``D``."""
+    xs = [float(x) for x, _ in points]
+    ys = [float(y) for _, y in points]
+    if any(b <= a for a, b in zip(xs, xs[1:], strict=False)):
+        return None, f"storage node {name!r} has a curve whose depths do not increase"
+    if any(y < 0 for y in ys):
+        return None, f"storage node {name!r} has a curve with a negative area"
+    full = float(depth)
+    volume = 0.0
+    for (x0, y0), (x1, y1) in zip(zip(xs, ys, strict=True), zip(xs[1:], ys[1:], strict=True), strict=False):
+        if x0 >= full:
+            break
+        top = min(x1, full)
+        y_top = y0 + (y1 - y0) * (top - x0) / (x1 - x0)
+        volume += 0.5 * (y0 + y_top) * (top - x0)
+    if xs[-1] < full:
+        slope = (ys[-1] - ys[-2]) / (xs[-1] - xs[-2])
+        reach = full - xs[-1]
+        end_area = ys[-1] + slope * reach
+        if end_area < 0:
+            return None, f"storage node {name!r} has a curve whose extrapolated area is negative at full depth"
+        volume += 0.5 * (ys[-1] + end_area) * reach
+    if volume <= 0:
+        return None, f"storage node {name!r} stores no volume within its full depth"
+    return volume / full, ""
 
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -683,6 +782,11 @@ def translate_pipe_network(swmm_model: Path, csv_paths: Mapping[str, Path | None
     conduits_in: Counter[str] = Counter()
     conduits_out: Counter[str] = Counter()
     for row in conduit_rows:
+        barrels = _barrel_count(xsections.get(row[0])) or 1
+        conduits_out[row[1]] += barrels
+        conduits_in[row[2]] += barrels
+    orifice_rows = [row for row in sections.get("ORIFICES", []) if len(row) >= 6]
+    for row in orifice_rows:
         conduits_out[row[1]] += 1
         conduits_in[row[2]] += 1
 
@@ -694,6 +798,12 @@ def translate_pipe_network(swmm_model: Path, csv_paths: Mapping[str, Path | None
             findings.add(
                 _SWMM_FIELD,
                 f"conduit name {name!r} is {len(name)} characters; HEC-RAS 7.0.2 allows {MAX_NAME_LENGTH}",
+                f"Rename {name!r}",
+            )
+        if BARREL_SEPARATOR in name:
+            findings.add(
+                _SWMM_FIELD,
+                f"conduit name {name!r} contains {BARREL_SEPARATOR!r}, which names the barrels of a conduit",
                 f"Rename {name!r}",
             )
         ok = True
@@ -730,6 +840,23 @@ def translate_pipe_network(swmm_model: Path, csv_paths: Mapping[str, Path | None
                     f"Set the {label} of {name!r} to 0",
                 )
         shape = _conduit_shape(name, xsections.get(name), length_factor, findings)
+        barrels = _barrel_count(xsections.get(name)) if xsections.get(name) is not None else None
+        if xsections.get(name) is not None and barrels is None:
+            findings.add(
+                _SWMM_FIELD,
+                f"conduit {name!r} has the barrel count {xsections[name][6] if len(xsections[name]) > 6 else None!r}, "
+                "not a whole number of at least 1",
+                f"Set the barrels of {name!r} to a whole number of at least 1",
+            )
+            ok = False
+        elif barrels is not None and barrels > 1 and len(barrel_name(name, barrels)) > MAX_NAME_LENGTH:
+            findings.add(
+                _SWMM_FIELD,
+                f"the barrels of conduit {name!r} would be named {barrel_name(name, barrels)!r}, over "
+                f"{MAX_NAME_LENGTH} characters; HEC-RAS 7.0.2 allows {MAX_NAME_LENGTH}",
+                f"Rename {name!r}",
+            )
+            ok = False
         loss = losses.get(name)
         entry = _float(loss[1]) if loss is not None and len(loss) > 1 else 0.0
         exit_ = _float(loss[2]) if loss is not None and len(loss) > 2 else 0.0
@@ -785,34 +912,38 @@ def translate_pipe_network(swmm_model: Path, csv_paths: Mapping[str, Path | None
         ):
             continue
         assert length is not None and roughness is not None and system_name is not None and approach is not None
-        assert cell is not None and us_back is not None and ds_back is not None
+        assert cell is not None and us_back is not None and ds_back is not None and barrels is not None
         us_offset, ds_offset = offsets
         conduit_system[name] = system_name
-        built_conduits.append(
-            PipeConduit(
-                name=name,
-                system_name=system_name,
-                us_node=us,
-                ds_node=ds,
-                modeling_approach=approach,
-                length_m=length * length_factor,
-                max_cell_length_m=cell,
-                shape=shape[0],
-                rise_m=shape[1],
-                span_m=shape[2],
-                mannings_n=roughness,
-                us_offset_m=us_offset,
-                ds_offset_m=ds_offset,
-                us_elevation_m=inverts[us] * length_factor + us_offset,
-                ds_elevation_m=inverts[ds] * length_factor + ds_offset,
-                us_entrance_loss=entry,
-                ds_exit_loss=exit_,
-                us_backflow_loss=us_back,
-                ds_backflow_loss=ds_back,
-                flap_gate=flap,
-                vertices=tuple(vertices.get(name, ())),
+        for barrel in range(1, barrels + 1):
+            built_conduits.append(
+                PipeConduit(
+                    name=barrel_name(name, barrel),
+                    system_name=system_name,
+                    us_node=us,
+                    ds_node=ds,
+                    modeling_approach=approach,
+                    length_m=length * length_factor,
+                    max_cell_length_m=cell,
+                    shape=shape[0],
+                    rise_m=shape[1],
+                    span_m=shape[2],
+                    mannings_n=roughness,
+                    us_offset_m=us_offset,
+                    ds_offset_m=ds_offset,
+                    us_elevation_m=inverts[us] * length_factor + us_offset,
+                    ds_elevation_m=inverts[ds] * length_factor + ds_offset,
+                    us_entrance_loss=entry,
+                    ds_exit_loss=exit_,
+                    us_backflow_loss=us_back,
+                    ds_backflow_loss=ds_back,
+                    flap_gate=flap,
+                    vertices=tuple(vertices.get(name, ())),
+                    swmm_link=name,
+                    swmm_kind="conduit",
+                    barrel=barrel,
+                )
             )
-        )
     for name in conduit_values:
         if name not in {row[0] for row in conduit_rows}:
             findings.add(
@@ -820,6 +951,9 @@ def translate_pipe_network(swmm_model: Path, csv_paths: Mapping[str, Path | None
                 f"{conduit_csv.path} has a row for {name!r}, which names no conduit of [CONDUITS]",
                 f"Remove the row for {name!r}",
             )
+    built_conduits.extend(
+        _orifice_conduits(sections, inverts, xsections, offsets_mode, length_factor, built_conduits, findings)
+    )
 
     # Supplied node values.
     junction_csv, outfall_csv, normal_csv = kinds["junction_node"], kinds["outfall_node"], kinds["normal_depth_outfall"]
@@ -990,6 +1124,7 @@ def _offset_m(
     mode: str,
     length_factor: float,
     findings: _Findings,
+    label: str = "conduit",
 ) -> float | None:
     """A conduit end's height above its node's invert in metres (DR-10); ``None`` after a refusal."""
     if token == "*":
@@ -998,7 +1133,7 @@ def _offset_m(
     if value is None:
         findings.add(
             _SWMM_FIELD,
-            f"conduit {conduit!r} has the {end} offset {token!r}, which is not a number",
+            f"{label} {conduit!r} has the {end} offset {token!r}, which is not a number",
             f"Correct the {end} offset of {conduit!r}",
         )
         return None
@@ -1008,25 +1143,36 @@ def _offset_m(
     if height < 0:
         findings.add(
             _SWMM_FIELD,
-            f"conduit {conduit!r} has its {end} end {-height:g} below the invert of node {node!r}",
+            f"{label} {conduit!r} has its {end} end {-height:g} below the invert of node {node!r}",
             f"Raise the {end} offset of {conduit!r} to at least the invert of {node!r}",
         )
         return None
     return height * length_factor
 
 
+def _barrel_count(row: tuple[str, ...] | None) -> int | None:
+    """The barrel count of an ``[XSECTIONS]`` row (1 when the row names none), or ``None`` when it is not a whole number
+    of at least 1."""
+    if row is None or len(row) <= 6:
+        return 1
+    barrels = _float(row[6])
+    if barrels is None or barrels < 1 or barrels != int(barrels):
+        return None
+    return int(barrels)
+
+
 def _conduit_shape(
-    name: str, row: tuple[str, ...] | None, length_factor: float, findings: _Findings
+    name: str, row: tuple[str, ...] | None, length_factor: float, findings: _Findings, label: str = "conduit"
 ) -> tuple[str, float, float] | None:
     if row is None or len(row) < 3:
-        findings.add(_SWMM_FIELD, f"conduit {name!r} has no [XSECTIONS] row", f"Add a cross section for {name!r}")
+        findings.add(_SWMM_FIELD, f"{label} {name!r} has no [XSECTIONS] row", f"Add a cross section for {name!r}")
         return None
     swmm_shape = row[1].upper()
     mapped = CONDUIT_SHAPES.get(swmm_shape)
     if mapped is None:
         findings.add(
             _SWMM_FIELD,
-            f"conduit {name!r} has the shape {row[1]!r}, which has no equivalent among HEC-RAS's conduit shapes",
+            f"{label} {name!r} has the shape {row[1]!r}, which has no equivalent among HEC-RAS's conduit shapes",
             f"Use one of {sorted(CONDUIT_SHAPES)} for {name!r}",
         )
         return None
@@ -1037,19 +1183,182 @@ def _conduit_shape(
     if rise is None or span is None or rise <= 0 or span <= 0:
         findings.add(
             _SWMM_FIELD,
-            f"conduit {name!r} needs a rise and a span above zero in its [XSECTIONS] row",
+            f"{label} {name!r} needs a rise and a span above zero in its [XSECTIONS] row",
             f"Correct the cross section of {name!r}",
         )
         return None
-    barrels = _float(row[6]) if len(row) > 6 else 1.0
-    if barrels not in (1.0, None):
+    return hec_shape, rise * length_factor, span * length_factor
+
+
+def _controlled_orifices(sections: Mapping[str, list[tuple[str, ...]]]) -> set[str]:
+    """The orifices a ``[CONTROLS]`` rule sets (``... ORIFICE name SETTING = ...``)."""
+    named: set[str] = set()
+    for row in sections.get("CONTROLS", []):
+        for index, token in enumerate(row[:-1]):
+            if token.upper() == "ORIFICE":
+                named.add(row[index + 1])
+    return named
+
+
+def _orifice_conduits(
+    sections: Mapping[str, list[tuple[str, ...]]],
+    inverts: Mapping[str, float],
+    xsections: Mapping[str, tuple[str, ...]],
+    offsets_mode: str,
+    length_factor: float,
+    built_conduits: Sequence[PipeConduit],
+    findings: _Findings,
+) -> list[PipeConduit]:
+    """One short equivalent conduit per ``[ORIFICES]`` row (module docstring), or a finding naming the orifice."""
+    controlled = _controlled_orifices(sections)
+    label = "[ORIFICES] object"
+    pending: list[tuple[str, str, str, dict[str, object]]] = []
+    for row in sections.get("ORIFICES", []):
+        name = row[0]
+        if len(row) < 6:
+            findings.add(
+                _SWMM_FIELD, f"{label} {name!r} has fewer than six fields", f"Complete the [ORIFICES] row of {name!r}"
+            )
+            continue
+        us, ds = row[1], row[2]
+        ok = True
+        if len(name) > MAX_NAME_LENGTH or BARREL_SEPARATOR in name:
+            findings.add(
+                _SWMM_FIELD,
+                f"{label} {name!r} is over {MAX_NAME_LENGTH} characters or contains {BARREL_SEPARATOR!r}",
+                f"Rename {name!r}",
+            )
+            ok = False
+        for end, node in (("upstream", us), ("downstream", ds)):
+            if node not in inverts:
+                findings.add(
+                    _SWMM_FIELD,
+                    f"{label} {name!r} has the {end} node {node!r}, which is no junction, outfall or storage node",
+                    f"Correct the {end} node of {name!r}",
+                )
+                ok = False
+        if row[3].upper() not in ("SIDE", "BOTTOM"):
+            findings.add(
+                _SWMM_FIELD,
+                f"{label} {name!r} has the type {row[3]!r}, neither SIDE nor BOTTOM",
+                f"Use SIDE or BOTTOM for {name!r}",
+            )
+            ok = False
+        discharge = _float(row[5])
+        if discharge is None or not 0 < discharge <= 1:
+            findings.add(
+                _SWMM_FIELD,
+                f"{label} {name!r} has the discharge coefficient {row[5]!r}, not in (0, 1]",
+                f"Correct the discharge coefficient of {name!r}",
+            )
+            ok = False
+        if name in controlled:
+            findings.add(
+                _SWMM_FIELD,
+                f"{label} {name!r} is set by a [CONTROLS] rule, which HEC-RAS cannot apply to a pipe",
+                f"Remove the [CONTROLS] rule that sets {name!r}",
+            )
+            ok = False
+        shape = _conduit_shape(name, xsections.get(name), length_factor, findings, label)
+        if shape is not None and shape[0] not in ORIFICE_SHAPES:
+            findings.add(
+                _SWMM_FIELD,
+                f"{label} {name!r} has the shape {xsections[name][1]!r}; an orifice opening is CIRCULAR or RECT_CLOSED",
+                f"Use CIRCULAR or RECT_CLOSED for {name!r}",
+            )
+            shape = None
+        offset = _offset_m(name, "upstream", row[4], us, inverts.get(us), offsets_mode, length_factor, findings, label)
+        if not ok or shape is None or offset is None or discharge is None:
+            continue
+        crest = inverts[us] * length_factor + offset
+        ds_offset = crest - inverts[ds] * length_factor
+        if ds_offset < 0:
+            findings.add(
+                _SWMM_FIELD,
+                f"{label} {name!r} has its crest {-ds_offset:g} m below the invert of the downstream node {ds!r}",
+                f"Raise the offset of {name!r} to at least the invert of {ds!r}",
+            )
+            continue
+        if shape[0] == "Circular":
+            area, perimeter = math.pi / 4.0 * shape[1] ** 2, math.pi * shape[1]
+        else:
+            area, perimeter = shape[1] * shape[2], 2.0 * (shape[1] + shape[2])
+        friction = (
+            2.0
+            * _GRAVITY
+            * ORIFICE_SURROGATE_MANNINGS_N**2
+            * ORIFICE_SURROGATE_LENGTH_M
+            / (area / perimeter) ** (4.0 / 3.0)
+        )
+        entrance = max(0.0, 1.0 / discharge**2 - 1.0 - friction)
+        flap = len(row) > 6 and row[6].upper() in ("YES", "TRUE")
+        pending.append(
+            (
+                name,
+                us,
+                ds,
+                {
+                    "modeling_approach": "Hydraulic",
+                    "length_m": ORIFICE_SURROGATE_LENGTH_M,
+                    "max_cell_length_m": ORIFICE_SURROGATE_LENGTH_M,
+                    "shape": shape[0],
+                    "rise_m": shape[1],
+                    "span_m": shape[2],
+                    "mannings_n": ORIFICE_SURROGATE_MANNINGS_N,
+                    "us_offset_m": offset,
+                    "ds_offset_m": ds_offset,
+                    "us_elevation_m": crest,
+                    "ds_elevation_m": crest,
+                    "us_entrance_loss": entrance,
+                    "ds_exit_loss": 1.0,
+                    "us_backflow_loss": 1.0,
+                    "ds_backflow_loss": entrance,
+                    "flap_gate": flap,
+                },
+            )
+        )
+
+    # An orifice has no CSV row: its system is the one its end nodes already belong to.
+    systems = _node_systems(built_conduits)
+    built: list[PipeConduit] = []
+    progress = True
+    while pending and progress:
+        progress = False
+        for item in list(pending):
+            name, us, ds, values = item
+            ends = {systems[node] for node in (us, ds) if node in systems}
+            if len(ends) > 1:
+                findings.add(
+                    _SWMM_FIELD,
+                    f"{label} {name!r} joins nodes of the systems {sorted(ends)}",
+                    f"Give the conduits at {name!r}'s nodes one system_name",
+                )
+                pending.remove(item)
+                progress = True
+            elif ends:
+                (system,) = ends
+                systems.setdefault(us, system)
+                systems.setdefault(ds, system)
+                built.append(
+                    PipeConduit(
+                        name=name,
+                        system_name=system,
+                        us_node=us,
+                        ds_node=ds,
+                        swmm_link=name,
+                        swmm_kind="orifice",
+                        **values,  # type: ignore[arg-type]
+                    )
+                )
+                pending.remove(item)
+                progress = True
+    for name, _us, _ds, _values in pending:
         findings.add(
             _SWMM_FIELD,
-            f"conduit {name!r} has {row[6]} barrels; a HEC-RAS conduit is one barrel",
-            f"Set the barrels of {name!r} to 1",
+            f"{label} {name!r} joins no node of a pipe system, so its system is unknown",
+            f"Connect {name!r} to a conduit",
         )
-        return None
-    return hec_shape, rise * length_factor, span * length_factor
+    return built
 
 
 def _inlets(

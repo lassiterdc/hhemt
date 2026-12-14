@@ -30,6 +30,10 @@ Variables written (table T-RESULTS), all in SI whatever the plan's unit system:
 
 HEC-RAS writes no full-flow capacity dataset, so ``max_over_full_flow`` is never written. A dataset a plan does not hold
 leaves the variables derived from it absent, never zero.
+
+A multi-barrel SWMM conduit is several HEC-RAS conduits (``name``, ``name__barrel_2`` ...; ``_hecras_pipe`` docstring):
+the link summary is keyed by the SWMM name and its ``max_flow`` is the largest magnitude of the barrels' summed flow. An
+orifice is one conduit under its SWMM name.
 """
 
 from __future__ import annotations
@@ -41,6 +45,7 @@ import h5py
 import numpy as np
 import xarray as xr
 
+from hhemt.adapters._hecras_pipe import swmm_link_name
 from hhemt.exceptions import ProcessingError
 
 _OPERATION = "read a HEC-RAS pipe network plan HDF"
@@ -138,6 +143,28 @@ def _series(group: h5py.Group, name: str, path: Path, width: int) -> np.ndarray 
     return data
 
 
+def _barrel_groups(link_names: list[str]) -> dict[str, list[int]]:
+    """SWMM link name to the columns of its HEC-RAS conduits, in order of first appearance.
+
+    A multi-barrel SWMM conduit is written as parallel conduits (``name``, ``name__barrel_2`` ...), and an orifice as
+    one conduit under its own name, so every other link is a group of one column.
+    """
+    known = set(link_names)
+    groups: dict[str, list[int]] = {}
+    for column, name in enumerate(link_names):
+        groups.setdefault(swmm_link_name(name, known), []).append(column)
+    return groups
+
+
+def _sum_barrels(flow: np.ndarray, groups: dict[str, list[int]]) -> np.ndarray:
+    """``flow`` (times, conduits) as (times, SWMM links): the barrels of one link carry its flow together."""
+    combined = flow[:, [columns[0] for columns in groups.values()]]
+    for index, columns in enumerate(groups.values()):
+        if len(columns) > 1:
+            combined[:, index] = flow[:, columns].sum(axis=1)
+    return combined
+
+
 def read_pipe_results(path: str | Path, *, network: str | None = None) -> tuple[xr.Dataset, xr.Dataset]:
     """The solved plan at ``path`` as its (node summary, link summary) datasets, keyed by SWMM names, in SI.
 
@@ -176,8 +203,9 @@ def read_pipe_results(path: str | Path, *, network: str | None = None) -> tuple[
         node_summary["max_hgl"] = ((NODE_DIM,), head)
         node_summary["max_depth"] = ((NODE_DIM,), head - invert * length)
 
-    link_summary = xr.Dataset(coords={LINK_DIM: np.asarray(link_names, dtype=object)})
-    ends = [_column_max(f, magnitude=True) for f in (flow_us, flow_ds) if f is not None]
+    groups = _barrel_groups(link_names)
+    link_summary = xr.Dataset(coords={LINK_DIM: np.asarray(list(groups), dtype=object)})
+    ends = [_column_max(_sum_barrels(f, groups), magnitude=True) for f in (flow_us, flow_ds) if f is not None]
     if ends:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", RuntimeWarning)
