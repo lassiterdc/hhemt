@@ -102,7 +102,8 @@ def test_a_constant_wins_whatever_hecras_mannings_says(tmp_path):
 def test_hecras_mannings_defaults_to_refuse_and_documents_the_confound():
     field = system_config.model_fields["hecras_mannings"]
     assert field.default == "refuse"
-    assert "CONFOUND" in field.description and "raster_mean" in field.description
+    description = field.description.lower()
+    assert "confound" in description and "raster_mean" in description
 
 
 def test_preflight_refuses_a_manning_raster_without_the_option_not_at_solve(monkeypatch):
