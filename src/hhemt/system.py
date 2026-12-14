@@ -1,4 +1,6 @@
 # %%
+import hashlib
+import json
 import subprocess
 import sys
 import tempfile
@@ -77,6 +79,22 @@ def build_needed(system: object, compilation_success_attr: str) -> bool:
         for key in registry.keys()
         if model_enabled(system, key)
     )
+
+
+#: The receipt the compile step writes beside the coupled executable: the fork commit the clone was at and the
+#: sha256 of the executable it just built. The compile step is the only producer.
+BUILD_RECEIPT_NAME = "build_receipt.json"
+#: The coupled executable's file name inside a build directory.
+TRITONSWMM_EXECUTABLE_NAME = "triton.exe"
+
+
+def file_sha256(path: Path) -> str:
+    """The sha256 hex digest of the bytes of ``path``, read in blocks."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
 
 
 def mannings_unneeded_reason(system: object) -> str | None:
@@ -1538,7 +1556,33 @@ class TRITONSWMM_system:
                 logfile=compilation_logfile,
                 return_code=1,  # Subprocess didn't fail, but build markers missing
             )
+        self._write_build_receipt(build_dir)
         return True  # this invocation actually built; see the skip path's note
+
+    def _write_build_receipt(self, build_dir: Path) -> None:
+        """Write ``build_receipt.json`` beside the executable this compile just built.
+
+        The receipt records the fork commit the clone is at (``git rev-parse HEAD``, which ``_verify_tritonswmm_pin``
+        has just confirmed equals the pin when a pin is set) and the sha256 of the executable's bytes, so the launch
+        gate of ``require_launch_provenance`` can bind a launch to the build. A clone with no git checkout has no
+        commit to record, and no receipt is written: a gated launch then refuses on the absent receipt. The compile
+        step is the only producer of this file.
+        """
+        executable = build_dir / TRITONSWMM_EXECUTABLE_NAME
+        clone = self.cfg_system.TRITONSWMM_software_directory
+        if not executable.is_file() or clone is None or not (clone / ".git").exists():
+            return
+        head = subprocess.run(
+            ["git", "-C", str(clone), "rev-parse", "--verify", "HEAD^{commit}"], capture_output=True, text=True
+        )
+        if head.returncode != 0:
+            return
+        receipt = {
+            "commit": head.stdout.strip(),
+            "executable": TRITONSWMM_EXECUTABLE_NAME,
+            "executable_sha256": file_sha256(executable),
+        }
+        (build_dir / BUILD_RECEIPT_NAME).write_text(json.dumps(receipt, indent=2) + "\n")
 
     def retrieve_compilation_log(self, backend: str) -> str:
         """

@@ -256,13 +256,15 @@ class CouplingCapture:
     ``sidecar`` names the node or link list written beside a binary whose width it fixes; ``reader`` is the
     ``coupling_diagnostics`` function that decodes it; ``trigger`` is ``"captures"`` (the four lines
     ``toggle_coupling_diagnostics`` writes), ``"links"`` (``swmm_diagnostic_links``), ``"path3_step"``
-    (``swmm_diagnostic_node_path3_per_step``) or ``"node_volume"`` (``swmm_diagnostic_node_volume``), the last two
-    raw-only captures that are checked and never ingested; ``field`` is, for a raw-only capture, the name of the
-    analysis field that alone selects it (None for an ingested capture); ``record_dim`` is the
+    (``swmm_diagnostic_node_path3_per_step``), ``"node_volume"`` (``swmm_diagnostic_node_volume``) or
+    ``"exchange_hold"`` (``swmm_diagnostic_exchange_hold``), the last three raw-only captures that are checked and
+    never ingested; ``field`` is, for a raw-only capture, the name of the analysis field that alone selects it (None
+    for an ingested capture); ``scenario_nodes`` is True for a reader that takes the scenario's
+    ``coupling_nodes.txt`` before the sidecar; ``record_dim`` is the
     dimension of the decoded store that counts records, so an empty capture is recognisable without reading values.
     """
 
-    __slots__ = ("field", "name", "raw_file", "reader", "record_dim", "sidecar", "trigger")
+    __slots__ = ("field", "name", "raw_file", "reader", "record_dim", "scenario_nodes", "sidecar", "trigger")
 
     def __init__(
         self,
@@ -273,6 +275,7 @@ class CouplingCapture:
         record_dim: str,
         sidecar: str | None = None,
         field: str | None = None,
+        scenario_nodes: bool = False,
     ):
         self.name = name
         self.raw_file = raw_file
@@ -281,6 +284,7 @@ class CouplingCapture:
         self.record_dim = record_dim
         self.sidecar = sidecar
         self.field = field
+        self.scenario_nodes = scenario_nodes
 
 
 COUPLING_CAPTURES: tuple[CouplingCapture, ...] = (
@@ -330,6 +334,16 @@ COUPLING_RAW_ONLY_CAPTURES: tuple[CouplingCapture, ...] = (
         "timestep",
         sidecar="swmm_node_volume.nodes",
         field="swmm_diagnostic_node_volume",
+    ),
+    CouplingCapture(
+        "exchange_hold",
+        "exchange_hold.bin",
+        "read_exchange_hold",
+        "exchange_hold",
+        "step",
+        sidecar=OUTFALL_STAGE_NODES_FILE,
+        field="swmm_diagnostic_exchange_hold",
+        scenario_nodes=True,
     ),
 )
 
@@ -2640,7 +2654,13 @@ class TRITONSWMM_sim_post_processing:
             # cut-short write leaves a partial record. The lazy reader validates the header (magic, version, value
             # width, node count against the name list) and the whole-record length through a read-only memory map, so
             # opening it copies nothing; the Dataset is dropped at once because the file is never ingested.
-            ds = getattr(decoders, raw_only.reader)(raw, sidecar)
+            read_raw_only = getattr(decoders, raw_only.reader)
+            if raw_only.scenario_nodes:
+                from hhemt.scenario import coupling_nodes_file_for
+
+                ds = read_raw_only(raw, coupling_nodes_file_for(self.scen_paths.swmm_hydraulics_inp), sidecar)
+            else:
+                ds = read_raw_only(raw, sidecar)
             ds.close()
             del ds
 

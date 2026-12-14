@@ -178,6 +178,7 @@ SWMM_DIAG_LINKS_KEY = "swmm_diag_links"
 SWMM_DIAG_NODE_PATH3_KEY = "swmm_diag_node_path3_per_step"
 SWMM_DIAG_NODE_VOLUME_KEY = "swmm_diag_node_volume"
 SWMM_STOCK_PONDING_KEY = "swmm_stock_ponding"
+SWMM_DIAG_EXCHANGE_HOLD_KEY = "swmm_diag_exchange_hold"
 SWMM_COUPLING_INTERVAL_KEY = "swmm_coupling_interval"
 SWMM_COUPLING_LAG_KEY = "swmm_coupling_lag"
 SWMM_SUBSTEP_KEY = "swmm_substep"
@@ -259,6 +260,8 @@ def render_triton_cfg(mapping: dict, *, coupled: bool) -> str:
             extra.append(f"{SWMM_DIAG_NODE_VOLUME_KEY}=1")
         if values.get("STOCK_PONDING"):
             extra.append(f"{SWMM_STOCK_PONDING_KEY}=1")
+        if values.get("DIAG_EXCHANGE_HOLD"):
+            extra.append(f"{SWMM_DIAG_EXCHANGE_HOLD_KEY}=1")
         links = values.get("DIAG_LINKS")
         if links is not None:
             written = links if links == DIAG_LINKS_ALL else f'"{links}"'
@@ -318,6 +321,8 @@ def _coupling_diagnostic_settings(cfg_analysis) -> dict:
         settings["DIAG_NODE_VOLUME"] = 1
     if getattr(cfg_analysis, "swmm_stock_ponding", False):
         settings["STOCK_PONDING"] = 1
+    if getattr(cfg_analysis, "swmm_diagnostic_exchange_hold", False):
+        settings["DIAG_EXCHANGE_HOLD"] = 1
     interval = getattr(cfg_analysis, "swmm_coupling_interval", 1)
     if interval != 1:
         settings["COUPLING_INTERVAL"] = interval

@@ -50,6 +50,7 @@ _PRODUCT_FIELDS = {
         analysis.swmm_diagnostic_node_path3_per_step analysis.swmm_coupling_interval analysis.swmm_coupling_lag
         analysis.swmm_substep analysis.swmm_book_surface_flood
         analysis.swmm_diagnostic_node_volume analysis.swmm_stock_ponding
+        analysis.swmm_diagnostic_exchange_hold analysis.require_launch_provenance
         analysis.manhole_diameter analysis.manhole_loss_coefficient analysis.manhole_table
         analysis.manhole_table_fill_with_constants analysis.swmm_node_rim_from_dem
         analysis.swmm_node_rim_swmm_fallback analysis.one_coupled_inflow_node_per_dem_cell
