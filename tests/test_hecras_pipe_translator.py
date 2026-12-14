@@ -19,7 +19,6 @@ import numpy as np
 import pytest
 
 from hhemt.adapters import _hecras_pipe as hp
-from hhemt.exceptions import ConfigurationError
 
 FIXTURES = Path(__file__).parent / "fixtures" / "hecras"
 DAVIS = FIXTURES / "davis"
@@ -596,12 +595,12 @@ def test_a_hydrograph_column_at_a_dem_cell_centre_is_the_flow_of_the_runoff_node
     assert dict(got.series) == {"J1": [1.0, 2.0, 1.0], "S1": [0.5, 0.5, 0.5]}
 
 
-def test_two_runoff_nodes_in_one_dem_cell_are_refused_naming_both(tmp_path: Path) -> None:
-    """Input class: runoff-receiving nodes whose DEM cell is the same.
+def test_two_runoff_nodes_in_one_dem_cell_split_the_cell_column_equally(tmp_path: Path) -> None:
+    """Input class: runoff-receiving nodes whose DEM cell is the same (real Norfolk events have them).
 
-    Why: the hydrograph pair holds one summed column per cell, so the flow of each node cannot be recovered; placing
-    the whole sum at one node would move runoff volume between nodes silently. Premise as above. Kills it: assigning
-    the cell's column to the first node that matches. Shape row: B1's does-clause.
+    Why: the hydrograph pair holds one summed column per cell. PROVISIONAL rule: the cell's column is split equally
+    between its nodes, so the cell's volume is conserved. Premise as above. Kills it: assigning the whole column to
+    one node, or to every node (volume doubled). Shape row: B1's does-clause.
     """
     network = _accepted(Mini(tmp_path, storage="CYLINDRICAL 4 4 0").translate())
     network = dataclasses.replace(network, runoff_nodes=("J1", "S1"))
@@ -610,6 +609,6 @@ def test_two_runoff_nodes_in_one_dem_cell_are_refused_naming_both(tmp_path: Path
     def one_cell(x: float, y: float) -> tuple[float, float]:
         return 25.0, 25.0
 
-    with pytest.raises(ConfigurationError) as error:
-        hp.node_hydrographs(network, series, locs, cell_centre_of=one_cell)
-    assert "J1" in str(error.value) and "S1" in str(error.value)
+    got = hp.node_hydrographs(network, series, locs, cell_centre_of=one_cell)
+    assert dict(got.series) == {"J1": [0.5, 1.0, 0.5], "S1": [0.5, 1.0, 0.5]}
+    assert [a + b for a, b in zip(got.series["J1"], got.series["S1"], strict=True)] == [1.0, 2.0, 1.0]
