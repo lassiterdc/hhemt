@@ -150,6 +150,7 @@ def read_plan_hdf(
     area: str | None = None,
     terrain_m: np.ndarray | Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None,
     terrain_source: str | None = None,
+    terrain_bounds_m: Callable[[np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]] | None = None,
     flood_velocity_min_depth_m: float = FLOOD_VELOCITY_MIN_DEPTH_M,
 ) -> xr.Dataset:
     """The solved plan at ``path`` as a native-mesh store (no ghost cell), with every output a comparison needs.
@@ -168,7 +169,12 @@ def read_plan_hdf(
       height; ``max_flood_depth``: maximum water surface minus ground height.
     * ``terrain_elevation`` and ``max_abs_water_surface_residual`` (a scalar): the largest absolute difference over
       cells and prints between the stored water surface and the stored terrain plus the stored depth. A nonzero value
-      is the plan's ground height differing from the terrain given; it is recorded, never corrected.
+      is the plan's ground height differing from the terrain given; it is recorded, never corrected. HEC-RAS's cell
+      ground height is the minimum of the terrain surface over the whole cell, which a single point sample at the cell
+      centre does not reproduce where the terrain jumps within a cell (building pixels, the masked border of the
+      DEM). ``terrain_bounds_m(x, y)`` therefore may return the lowest and highest terrain value a cell can see
+      (arrays, cell order); the residual is then the distance of the plan's ground height outside that range, zero for a
+      ground height inside it, and ``terrain_elevation`` stays the centre sample.
     * ``x_flood_velocity`` and ``y_flood_velocity`` (``timestep``): the solver's cell velocity components (needs the
       plan's ``HDF Additional Output Variable=Cell Velocity``); ``max_flood_velocity`` and
       ``time_of_max_flood_velocity`` (minutes), ``x_`` and ``y_flood_velocity_at_time_of_max_flood_velocity``: the
@@ -276,21 +282,34 @@ def read_plan_hdf(
     )
     ds["terrain_elevation"] = ((MESH_FACE_DIM,), terrain.astype("float32"), {"terrain_source": source})
 
-    residual = np.abs(
-        ds["water_surface_elevation"].values.astype("float64")
-        - (ds["terrain_elevation"].values.astype("float64")[None, :] + ds["flood_depth"].values.astype("float64"))
-    )
+    if terrain_bounds_m is None:
+        residual = np.abs(
+            ds["water_surface_elevation"].values.astype("float64")
+            - (ds["terrain_elevation"].values.astype("float64")[None, :] + ds["flood_depth"].values.astype("float64"))
+        )
+        residual_max = float(np.nanmax(residual)) if residual.size else float("nan")
+        residual_comment = (
+            "max |water_surface_elevation - (terrain_elevation + flood_depth)| over real cells and prints; "
+            "equals the largest |ground_elevation - terrain_elevation| because depth is derived from the "
+            "plan's ground height"
+        )
+    else:
+        low, high = (np.asarray(v, dtype="float64") for v in terrain_bounds_m(centres[:, 0], centres[:, 1]))
+        if low.shape != (count,) or high.shape != (count,):
+            raise _refuse(path, f"terrain bounds of shape {low.shape} and {high.shape} were given for {count} cells")
+        stored_ground = ds["ground_elevation"].values.astype("float64")
+        outside = np.maximum(np.maximum(low - stored_ground, stored_ground - high), 0.0)
+        residual_max = float(np.nanmax(outside)) if outside.size else float("nan")
+        residual_comment = (
+            "largest distance of ground_elevation (the plan's minimum terrain height over the cell) outside the "
+            "lowest-to-highest terrain value the cell can see (the 3 x 3 block of terrain pixels about its centre); "
+            "0 means every cell's ground height lies inside the terrain it was built from. Cell ground height is "
+            "a minimum over the cell, so it is not compared with the single centre sample."
+        )
     ds["max_abs_water_surface_residual"] = (
         (),
-        float(np.nanmax(residual)) if residual.size else float("nan"),
-        {
-            "terrain_source": source,
-            "comment": (
-                "max |water_surface_elevation - (terrain_elevation + flood_depth)| over real cells and prints; "
-                "equals the largest |ground_elevation - terrain_elevation| because depth is derived from the "
-                "plan's ground height"
-            ),
-        },
+        residual_max,
+        {"terrain_source": source, "comment": residual_comment},
     )
 
     ds["x_flood_velocity"] = (series_dims, vx.astype("float32"), {"source": "Cell Velocity - Velocity X"})

@@ -581,6 +581,7 @@ class HecrasAdapter:
             plan,
             terrain_m=lambda x, y: sample_dem(dem, x, y),
             terrain_source=f"prepared DEM {dem.name} at the cell centre",
+            terrain_bounds_m=lambda x, y: sample_dem_bounds(dem, x, y),
             flood_velocity_min_depth_m=analysis.cfg_analysis.flood_velocity_min_depth_m,
         )
         out = mesh_summary_path(scenario.scen_paths.sim_folder, self.declare().key)
@@ -640,6 +641,32 @@ def sample_dem(dem: Path, x, y):
             zip(np.asarray(x, dtype="float64"), np.asarray(y, dtype="float64"), strict=True), masked=True
         )
         return np.array([np.ma.filled(v.astype("float64"), np.nan)[0] for v in values], dtype="float64")
+
+
+def sample_dem_bounds(dem: Path, x, y):
+    """Lowest and highest prepared-DEM value in the 3 x 3 pixel block about each ``(x, y)`` (nodata ignored).
+
+    HEC-RAS stores each cell's ground height as the minimum of the terrain surface over the whole cell, which can lie
+    on a neighbouring pixel or between pixels, so the plan's ground height is checked against this range and not
+    against the centre pixel alone. A point outside the grid reads the nearest edge pixel.
+    """
+    import numpy as np
+    import rasterio
+
+    with rasterio.open(dem) as src:
+        band = np.ma.filled(src.read(1, masked=True).astype("float64"), np.nan)
+        rows, cols = rasterio.transform.rowcol(
+            src.transform, np.asarray(x, dtype="float64"), np.asarray(y, dtype="float64")
+        )
+    rows, cols = np.asarray(rows), np.asarray(cols)
+    low = np.full(rows.shape, np.inf)
+    high = np.full(rows.shape, -np.inf)
+    for d_row in (-1, 0, 1):
+        for d_col in (-1, 0, 1):
+            value = band[np.clip(rows + d_row, 0, band.shape[0] - 1), np.clip(cols + d_col, 0, band.shape[1] - 1)]
+            low = np.fmin(low, np.where(np.isnan(value), np.inf, value))
+            high = np.fmax(high, np.where(np.isnan(value), -np.inf, value))
+    return np.where(np.isinf(low), np.nan, low), np.where(np.isinf(high), np.nan, high)
 
 
 def resource_evidence(analysis, scen, event_iloc: int, key: str) -> dict:
