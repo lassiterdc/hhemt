@@ -204,7 +204,22 @@ def _complete_geometry(params):
 
 
 def _preprocess_plan(params):
-    return _run_ras(params)
+    """Preprocess the event's plan; fail with HEC-RAS's own ``data_errors.txt`` when it wrote no ``tmp.hdf``.
+
+    Ras.exe exits 0 when it refuses a plan's inputs (for example an inflow series that ends before the plan does):
+    it then writes no ``proj.pNN.tmp.hdf``, only ``proj.pNN.data_errors.txt``. The native solver would start on a stale
+    ``tmp.hdf``, so a preprocess that wrote none is a failed step, and the file's text is the failure.
+    """
+    detail = _run_ras(params)
+    if "-Linux" not in detail["command"]:
+        return detail
+    stem = next(Path(params["project_dir"]).glob("*.prj")).stem
+    tmp_hdf = f"{stem}.p{params['plan']}.tmp.hdf"
+    if tmp_hdf not in detail["written"]:
+        errors = Path(params["project_dir"]) / f"{stem}.p{params['plan']}.data_errors.txt"
+        text = errors.read_text(errors="replace").strip() if errors.is_file() else "(no data_errors.txt was written)"
+        raise RuntimeError(f"HEC-RAS did not write {tmp_hdf}; {errors.name}: {text}")
+    return detail
 
 
 def _full_compute(params):

@@ -44,7 +44,7 @@ from hhemt.adapters import _hecras_pipe as pipe
 from hhemt.adapters import _hecras_project as hp
 from hhemt.adapters import _swmm_family as swmm_family
 from hhemt.adapters import base, registry
-from hhemt.adapters.hecras2d import Hecras2dAdapter, _computation_interval_s, _simulation_window
+from hhemt.adapters.hecras2d import Hecras2dAdapter, _clip_to_series, _computation_interval_s, _simulation_window
 from hhemt.adapters.license import LicenseDeclaration, ProgramLicense
 from hhemt.exceptions import ConfigurationError
 from hhemt.swmm_runnable import SECTION_ROLE_TABLE
@@ -282,6 +282,8 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
             if hydrographs.series
             else math.ceil((end - start).total_seconds() / settings.hydrograph_interval_s) + 1
         )
+        if hydrographs.series:
+            end = _clip_to_series(start, end, hydrograph_rows=steps, interval_s=settings.hydrograph_interval_s)
         text = hp.write_unsteady_text(settings, {}, [], boundaries, series)
         text += "\n".join(_pipe_blocks(network, types, hydrographs, settings, start, steps)) + "\n"
         hp.write_text_file(family.project_file(folder, f"u{family.PLAN_NUMBER}"), text)

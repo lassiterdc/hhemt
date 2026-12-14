@@ -105,6 +105,12 @@ class Hecras2dAdapter(family.HecrasAdapter):
             output_interval_s=int(cfg_analysis.TRITON_reporting_timestep_s),
         )
         start, end = _simulation_window(scenario)
+        end = _clip_to_series(
+            start,
+            end,
+            hydrograph_rows=len(pd.read_csv(hyg_timeseries, comment="%", header=None)),
+            interval_s=settings.hydrograph_interval_s,
+        )
         hp.write_text_file(
             family.project_file(folder, f"u{family.PLAN_NUMBER}"),
             hp.write_unsteady_text(
@@ -195,6 +201,16 @@ def _computation_interval_s(cfg_analysis) -> int:
     TRITON step has no HEC-RAS meaning, so no value derived from it is physically justified.
     """
     return max(1, round(cfg_analysis.hydraulic_timestep_s))
+
+
+def _clip_to_series(start, end, *, hydrograph_rows: int, interval_s: int):
+    """The plan end, no later than the last time the event's hydrograph covers.
+
+    HEC-RAS refuses a plan whose inflow series ends before the plan does: preprocessing exits 0, writes no plan HDF
+    and logs the refusal only in ``proj.pNN.data_errors.txt``. PROVISIONAL: the plan is shortened to the hydrograph's
+    coverage, ``start + (rows - 1) * interval``; the alternative is to pad the series with zero flow to the SWMM end.
+    """
+    return min(end, start + timedelta(seconds=(hydrograph_rows - 1) * interval_s))
 
 
 def _simulation_window(scenario):

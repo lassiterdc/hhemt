@@ -1634,8 +1634,14 @@ def node_hydrographs(
     The time column is in hours; each further column is the discharge (m3/s) of one DEM cell, summed over the cell's
     nodes and keyed at the cell's centre (``return_df_of_nodes_grouped_by_DEM_gridcell``). ``cell_centre_of(x, y)``
     gives the centre of the DEM cell holding a point, so each runoff-receiving node is placed in the cell the runoff
-    stage placed it in, and the cell's column enters at that node. Two runoff-receiving nodes in one cell are refused,
-    because the summed column cannot be split between them; so is a column in a cell holding no runoff-receiving node.
+    stage placed it in, and the cell's column enters at that node. A column in a cell holding no runoff-receiving node
+    is refused.
+
+    PROVISIONAL: runoff-receiving nodes that share one DEM cell split the cell's summed column equally between them,
+    so the cell's volume is conserved but each node's share is not its own subcatchment's runoff (real Norfolk events
+    put two nodes in one cell). The alternative is to split by each node's own SWMM runoff, which needs the per-node
+    runoff carried in the hydrograph pair; the pair holds only the per-cell sum today.
+
     A dry event (a header-only locations file) gives zeros at every node.
     """
     import pandas as pd
@@ -1652,19 +1658,11 @@ def node_hydrographs(
     for name in network.runoff_nodes:
         node = network.node(name)
         by_cell[cell_centre_of(node.x, node.y)].append(name)
-    for cell, names in by_cell.items():
-        if len(names) > 1:
-            raise ConfigurationError(
-                field="SWMM_model",
-                message=f"runoff-receiving nodes {names} lie in one DEM cell {cell}, whose summed hydrograph "
-                "cannot be split between them",
-                fix_hint="move one node into another cell or route both subcatchments to one node",
-            )
     series = {name: np.zeros(len(frame)) for name in network.runoff_nodes}
     for column, (x, y) in enumerate(locs.itertuples(index=False, name=None), start=1):
         target = next(
             (
-                names[0]
+                names
                 for (cx, cy), names in by_cell.items()
                 if math.isclose(cx, float(x), abs_tol=1e-3) and math.isclose(cy, float(y), abs_tol=1e-3)
             ),
@@ -1675,7 +1673,9 @@ def node_hydrographs(
                 field="hyg_locs",
                 message=f"the hydrograph at ({x}, {y}) lies in a DEM cell holding no runoff-receiving node",
             )
-        series[target] += frame.iloc[:, column].to_numpy(dtype=float)
+        share = frame.iloc[:, column].to_numpy(dtype=float) / len(target)
+        for name in target:
+            series[name] += share
     return NodeHydrographs(int(round(float(steps[0]))), {name: values.tolist() for name, values in series.items()})
 
 
