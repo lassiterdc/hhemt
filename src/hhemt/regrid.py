@@ -21,6 +21,7 @@ and ``mesh_node_id`` coordinates are required and unique, so that the mesh can b
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -28,6 +29,8 @@ import numpy as np
 from hhemt.exceptions import ProcessingError
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     import xarray as xr
     from affine import Affine
     from rasterio.crs import CRS
@@ -257,3 +260,156 @@ def rasterize_mesh(
     result[..., found] = values[..., face_at_cell[found]]
     _guard_valid_fraction(result, min_valid_fraction)
     return result
+
+
+def mesh_face_fields(mesh: xr.Dataset) -> list[str]:
+    """The numeric data variables of ``mesh`` whose last dimension is ``mesh_face``, excluding the mesh itself."""
+    return [
+        name
+        for name, var in mesh.data_vars.items()
+        if name not in _MESH_VARIABLES and var.dims and var.dims[-1] == MESH_FACE_DIM and var.dtype.kind in "fiub"
+    ]
+
+
+def _band_labels(field: xr.DataArray) -> list[str]:
+    """One label per band of ``field``'s leading dimensions, in C order (``event_iloc=3``, ``a=0, b=1``)."""
+    labels = [""]
+    for dim in field.dims[:-1]:
+        values = field[dim].values if dim in field.coords else np.arange(field.sizes[dim])
+        labels = [f"{label}, {dim}={value}" if label else f"{dim}={value}" for label in labels for value in values]
+    return labels
+
+
+def write_mesh_rasters(
+    mesh: xr.Dataset,
+    out_dir: Path | str,
+    *,
+    dst_crs: CRS,
+    dst_transform: Affine,
+    dst_shape: tuple[int, int],
+    fields: Sequence[str] | None = None,
+    stem: str = "mesh",
+    min_valid_fraction: float = DEFAULT_MIN_VALID_FRACTION,
+) -> list[Path]:
+    """Write each face-valued field of the native-mesh store ``mesh`` as ``{out_dir}/{stem}_{field}.tif``.
+
+    Every field goes through :func:`rasterize_mesh`, so a cell holds exactly the value that function returns, and the
+    kernel's refusals (CRS mismatch, a grid that is not north-up, no overlap, too few valid cells) apply. A field with
+    leading dimensions (for example ``event_iloc``) becomes one band per combination, labelled in the band description.
+    ``fields`` defaults to every face-valued field; a name that is not one is refused. The GeoTIFFs are float64 with
+    NaN as no-data.
+    """
+    import rasterio
+
+    check_mesh_store(mesh, stem)
+    available = mesh_face_fields(mesh)
+    chosen = available if fields is None else list(fields)
+    unknown = [name for name in chosen if name not in available]
+    if unknown:
+        raise _refuse(f"{unknown} are not face-valued fields of the mesh store; it holds {available}")
+    if not chosen:
+        raise _refuse("the mesh store holds no face-valued field to write")
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    written = []
+    for name in chosen:
+        field = mesh[name].transpose(..., MESH_FACE_DIM)
+        raster = rasterize_mesh(
+            mesh,
+            field,
+            dst_crs=dst_crs,
+            dst_transform=dst_transform,
+            dst_shape=dst_shape,
+            min_valid_fraction=min_valid_fraction,
+        )
+        bands = raster.reshape(-1, *dst_shape)
+        labels = _band_labels(field)
+        path = out_dir / f"{stem}_{name}.tif"
+        with rasterio.open(
+            path,
+            "w",
+            driver="GTiff",
+            height=dst_shape[0],
+            width=dst_shape[1],
+            count=bands.shape[0],
+            dtype="float64",
+            crs=dst_crs,
+            transform=dst_transform,
+            nodata=np.nan,
+            compress="deflate",
+        ) as target:
+            target.write(bands)
+            target.update_tags(
+                field=name, **{k: str(v) for k, v in field.attrs.items() if isinstance(v, str | int | float)}
+            )
+            for band, label in enumerate(labels, start=1):
+                if label:
+                    target.set_band_description(band, label)
+        written.append(path)
+    return written
+
+
+def export_mesh_rasters(
+    analysis,
+    key: str,
+    out_dir: Path | str,
+    *,
+    store: Path | str | None = None,
+    grid: tuple[CRS, Affine, tuple[int, int]] | None = None,
+    fields: Sequence[str] | None = None,
+    min_valid_fraction: float = DEFAULT_MIN_VALID_FRACTION,
+) -> list[Path]:
+    """Write the native-mesh results of adapter ``key`` as GeoTIFFs, on the prepared grid or on ``grid``.
+
+    With ``store`` unset the mesh is the analysis tree's ``{key}/mesh/summary`` group (every event, one band per
+    event). ``store`` names one event's ``{key}_mesh_summary.zarr`` instead; its output-print series are dropped, as
+    the analysis consolidation drops them. ``grid`` is ``(crs, transform, (rows, cols))``; unset, it is the prepared
+    grid. When ``max_flood_depth`` is written, the adapter's terrain record is checked against the terrain file
+    exactly as :func:`hhemt.comparison.surface_fields` checks it, and the write is refused when that check fails.
+    """
+    import xarray as xr
+
+    from hhemt.adapters._hecras_family import peak_mesh_fields
+    from hhemt.adapters._hecras_results import TIME_DIM
+    from hhemt.comparison import FLOOD_DEPTH, _group_of, _terrain
+    from hhemt.surface.locator import SurfaceProducts, check_common_grid_id, grid_digest
+    from hhemt.utils import zarr_store_has_index
+
+    operation = "write the native-mesh results of an adapter as rasters"
+    prepared_crs, prepared_transform, prepared_shape = SurfaceProducts.for_system(
+        analysis._system.cfg_system
+    ).prepared_grid()
+    if store is None:
+        group = _group_of(key)
+        if not is_mesh_group(group):
+            raise ProcessingError(operation, None, f"adapter {key!r} keeps no native-mesh group; its group is {group}")
+        tree = Path(analysis.analysis_paths.analysis_datatree_zarr)
+        mesh = xr.open_zarr(tree, group=group.lstrip("/"), consolidated=zarr_store_has_index(tree), chunks=None)
+        stem = key
+    else:
+        store, group = Path(store), str(store)
+        mesh = xr.open_zarr(store, consolidated=zarr_store_has_index(store), chunks=None)
+        if TIME_DIM in mesh.dims:
+            mesh = peak_mesh_fields(mesh)
+        stem = f"{key}_{store.name.removesuffix('.zarr').removeprefix(f'{key}_')}"
+    check_common_grid_id(
+        mesh.attrs,
+        grid_digest(prepared_crs, prepared_transform, prepared_shape),
+        group,
+        operation=operation,
+        allow_unstamped=True,
+    )
+    chosen = mesh_face_fields(mesh) if fields is None else list(fields)
+    if FLOOD_DEPTH in chosen:
+        _terrain(Path(analysis.analysis_paths.analysis_dir), key, prepared_transform, prepared_shape)
+    dst_crs, dst_transform, dst_shape = grid if grid is not None else (prepared_crs, prepared_transform, prepared_shape)
+    return write_mesh_rasters(
+        mesh.load(),
+        out_dir,
+        dst_crs=dst_crs,
+        dst_transform=dst_transform,
+        dst_shape=dst_shape,
+        fields=chosen,
+        stem=stem,
+        min_valid_fraction=min_valid_fraction,
+    )
