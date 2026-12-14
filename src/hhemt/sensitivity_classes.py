@@ -59,7 +59,8 @@ _PRODUCT_FIELDS = {
     """,
     "role-text": "system.SWMM_model analysis.swmm_threads analysis.swmm_standalone_threads",
     "launch": """
-        analysis.run_mode analysis.n_mpi_procs analysis.n_omp_threads analysis.n_gpus analysis.n_nodes
+        analysis.run_mode analysis.n_mpi_procs analysis.n_omp_threads analysis.hecras_threads analysis.n_gpus
+        analysis.n_nodes
         analysis.multi_sim_run_method analysis.hpc_total_nodes analysis.hpc_total_job_duration_min
         analysis.hpc_mem_allocation_for_sim_output_processing_mb
         analysis.hpc_mem_allocation_for_analysis_output_consolidation_mb analysis.hpc_mem_allocation_for_setup_mb
