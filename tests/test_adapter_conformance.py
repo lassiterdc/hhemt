@@ -541,9 +541,20 @@ def test_hecras2d_consolidates_the_plan_into_a_native_mesh_store_with_its_terrai
     ds = xr.open_zarr(scenario.scen_paths.sim_folder / "processed" / "hecras2d_mesh_summary.zarr").load()
     regrid.check_mesh_store(ds, "hecras2d/mesh/summary")
     assert ds.sizes["mesh_face"] == 400 and ds.sizes["mesh_node"] == 441
-    assert float(ds["max_abs_water_surface_residual"]) == pytest.approx(0.25, abs=1e-5)
+    # a centre sample 0.25 m off is within the 3 x 3 pixel block the plan's cell minimum can come from: no residual
+    assert float(ds["max_abs_water_surface_residual"]) == pytest.approx(0.0, abs=1e-5)
     assert float(np.abs(ds["terrain_elevation"] - ds["ground_elevation"]).argmax("mesh_face")) == 137
     assert "prepared DEM" in ds["terrain_elevation"].attrs["terrain_source"]
+
+
+def test_hecras2d_records_a_residual_where_the_plan_ground_lies_outside_the_prepared_dem_block(tmp_path):
+    scenario = _hecras_scenario(tmp_path, dem_offset=np.full(400, 100.0))
+    registry.get("hecras2d").consolidate(scenario)
+    ds = xr.open_zarr(scenario.scen_paths.sim_folder / "processed" / "hecras2d_mesh_summary.zarr").load()
+    # every block's lowest pixel is at least the plan's lowest ground in it plus 100; the plan ground sits below it
+    assert float(ds["max_abs_water_surface_residual"]) >= 100.0 - float(
+        ds["ground_elevation"].max() - ds["ground_elevation"].min()
+    )
 
 
 def test_hecras2d_consolidate_refuses_a_run_with_no_solved_plan(tmp_path):
