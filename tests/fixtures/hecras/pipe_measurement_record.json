@@ -143,7 +143,7 @@
   },
   "preparation_script": {
     "path": "src/hhemt/adapters/hecras_prepare.py.in",
-    "sha256": "0b0c1608c1ca7148b20d468615837d0e3174787ba3c4c3a3cd5115b3f5c9393b",
+    "sha256": "17376d8784eea5c0d6735c0ba368769a7362a48a4607c97db4272695289eee22",
     "added_stage": "full_compute",
     "relation": "The shipped revision adds the full_compute stage (Ras.exe -c with the OpenMP affinity variables off, the wine route) to the stages that measurement_record.json measured. The earlier stages are unchanged, and measurement_record.json keeps the hash of the revision it measured."
   },
