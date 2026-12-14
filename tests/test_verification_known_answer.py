@@ -128,7 +128,7 @@ def test_k2_caps_the_drainage_at_the_cells_water_where_it_would_go_below_eps12()
     assert str(tiny_branch[0]) == "capped" and tiny[0] == pytest.approx(-5e-7)
 
 
-def test_k2_side_file_value_of_plus_35_315_cfs_is_a_drainage_of_one_cubic_metre_per_second():
+def test_k2_side_file_value_of_plus_35_315_cfs_is_a_drainage_of_one_cubic_meter_per_second():
     assert observed_exchange_flow_m3s(np.array([35.315]))[0] == pytest.approx(-1.0, rel=1e-4)
     assert observed_exchange_flow_m3s(np.array([-35.315]))[0] == pytest.approx(1.0, rel=1e-4)
 

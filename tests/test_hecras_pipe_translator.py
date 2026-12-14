@@ -67,7 +67,7 @@ def test_davis_hdf_matches_the_tables_hec_ras_wrote_in_si(davis_hdf: Path) -> No
     shipped = h5py.File(FIXTURES / "hecras_7_0_2_davis_pipe.p01.hdf")
     ours = h5py.File(davis_hdf)
 
-    # Nodes: every field equals HEC's value (feet to metres where it is a length or an area).
+    # Nodes: every field equals HEC's value (feet to meters where it is a length or an area).
     want_n = shipped["Geometry/Pipe Nodes/Attributes"][()]
     got_n = ours["Geometry/Pipe Nodes/Attributes"][()]
     assert got_n.dtype.names == want_n.dtype.names
@@ -462,7 +462,7 @@ def test_cylindrical_conical_pyramidal_paraboloid(tmp_path: Path) -> None:
     _refused(_storage(tmp_path, "PARABOLOID 2 3 0"), "S1", "PARABOLOID")
 
 
-def test_storage_area_is_converted_to_square_metres(tmp_path: Path) -> None:
+def test_storage_area_is_converted_to_square_meters(tmp_path: Path) -> None:
     m = Mini(tmp_path, options="FLOW_UNITS CFS\nLINK_OFFSETS DEPTH", storage="PYRAMIDAL 10 10 0")
     assert _accepted(m.translate()).node("S1").base_area_m2 == pytest.approx(100 * FOOT**2)
 

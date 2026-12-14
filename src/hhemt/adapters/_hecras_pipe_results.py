@@ -60,7 +60,7 @@ _SERIES = "Results/Unsteady/Output/Output Blocks/Base Output/Unsteady Time Serie
 _FOOT_M = 0.3048
 _CFS_M3S = _FOOT_M**3
 
-#: Metres per length unit and cubic metres per second per flow unit, by the plan HDF's ``Units System`` attribute.
+#: Meters per length unit and cubic meters per second per flow unit, by the plan HDF's ``Units System`` attribute.
 _UNIT_FACTORS: dict[str, tuple[float, float]] = {
     "US Customary": (_FOOT_M, _CFS_M3S),
     "SI Units": (1.0, 1.0),
