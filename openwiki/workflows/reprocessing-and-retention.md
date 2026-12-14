@@ -5,10 +5,12 @@ description: Choose a rebuild floor, understand mtime and log invalidation, and 
 tags: [reprocessing, retention, recovery]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:22:13.427Z
+    at: 2026-12-14T05:15:23.570Z
 sources:
   - id: openwiki-source-4cbe2a3b27f6672d80e091b7
     resource: repo://docs/how-to/forcing-reruns.md
+  - id: openwiki-source-27aa71ade9d5e148a1f5cfc6
+    resource: repo://src/hhemt/adapters/hecras2dpipe.py
   - id: openwiki-source-8eb86505dd5d79a25ac5bae9
     resource: repo://src/hhemt/adapters/tritonloose.py
   - id: openwiki-source-21b9d8cf4c93042742d6c138
@@ -25,6 +27,8 @@ sources:
     resource: repo://src/hhemt/reprocess_snakefile_generator.py
   - id: openwiki-source-0b4adb1ce413cf639f14defe
     resource: repo://src/hhemt/scenario_records.py
+  - id: openwiki-source-92b126da4e4928a37957abfc
+    resource: repo://src/hhemt/scenario.py
   - id: openwiki-source-8c4a3f3fad8149d3c4c10fd2
     resource: repo://src/hhemt/summary_paths.py
   - id: openwiki-source-ac6a13e3578aa4f8c67a15aa
@@ -33,7 +37,7 @@ sources:
     resource: repo://src/hhemt/wipe_guard.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
+generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
 ---
 
 # Reprocessing, invalidation, and data retention
@@ -86,9 +90,15 @@ Once raw output has gone, a scenario-processing correction cannot be recovered b
 
 ### Loose-coupled TRITON artifacts
 
+The adapter owns its raw `out_tritonloose` directory and processed store paths. Scenario setup owns the shared loose SWMM and hydrograph paths because more than one adapter can consume that flooding source.
+
 - `tritonloose` writes `TRITON_loose_tseries` and `TRITON_loose_perf_tseries` in the scenario's processed output directory. Their consolidated copies live at `triton_loose/surface/timeseries` and `triton_loose/performance/timeseries` in `analysis_datatree.zarr`; configured observation points use `triton_loose/triton_observation/timeseries`. With consolidation and clearing enabled, the per-scenario stores are deleted only after read-back verification. Write-through also persists a done record tied to the group layout before deleting the source. Without consolidation, explicitly electing the `timeseries` class in `remove_after_processing` with `clear_raw` covering all enabled models can discard the stores without a consolidated copy; the processing runner declines that discard if observation points still need the source.
 - `timeseries_keep_triton_gridded` filters the loose gridded series after summary generation, not the performance series or observation-point variables. Rebuilding summaries from a pruned store is refused; keep the raw output if later variable recovery or a summary rebuild may be necessary.
 - `clear_raw` for `tritonloose` targets selected solver-output subdirectories under `out_tritonloose`, not its sibling `swmm_loose/` files or `strmflow_loose/` hydrographs. The scenario-level `hydro_out` and `hydrographs` reclaim classes target the separate hydrology output and ordinary inflow hydrograph paths. This does not preserve loose inputs if the entire scenario directory is removed. A consolidated TRITON copy is not a backup of raw SWMM output or solver checkpoints.
+
+### HEC-RAS pipe summaries
+
+`hecras2dpipe` reads the solved plan HDF and writes per-event node and link summary stores. Its processing log records successful writes, not permission to delete them. Analysis consolidation puts them in `hecras2dpipe/swmm_node/summary` and `hecras2dpipe/swmm_link/summary`; when clearing is enabled, the analysis verifies both consolidated slices before recording and performing deletion. This path publishes summaries, not per-scenario pipe time-series stores. Keep the plan HDF if those summaries may need rebuilding from solver results.
 
 ## Resume is not a fresh wipe
 

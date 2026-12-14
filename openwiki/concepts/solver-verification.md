@@ -5,8 +5,14 @@ description: Maps decoded TRITON-SWMM captures to scoped verification measures, 
 tags: [verification, triton, swmm, diagnostics, numerics]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:22:13.427Z
+    at: 2026-12-14T05:15:23.570Z
 sources:
+  - id: openwiki-source-89268c2c76dccde01e70ed85
+    resource: repo://docs/how-to/compiling-the-solver.md
+  - id: openwiki-source-f425baa24a8f3742358b8875
+    resource: repo://src/hhemt/adapters/hecras2d.py
+  - id: openwiki-source-27aa71ade9d5e148a1f5cfc6
+    resource: repo://src/hhemt/adapters/hecras2dpipe.py
   - id: openwiki-source-61d64405d5956ae8ea9a2d7c
     resource: repo://src/hhemt/coupling_diagnostics.py
   - id: openwiki-source-24c628094e8ac37c9ddce72a
@@ -25,7 +31,7 @@ sources:
     resource: repo://src/hhemt/verification/numerics.py
   - id: openwiki-source-edb1b9c44d8f37b7a83f98b1
     resource: repo://src/hhemt/verification/rows.py
-generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
+generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
 ---
 
 # Solver verification measures
@@ -56,3 +62,7 @@ For example, `read_exchange_hold()` decodes the depths the exchange kernel read,
 A `ResultRow` names the measure and quantity, the expectation and tolerance to state before measuring, and the evidence path relative to the campaign data root. `VERIFIED` and `NOT VERIFIED` apply to that check and input, not to the solver generally. `UNRESOLVED` is a measured result without a decisive verdict. Those three outcomes require a measured value; numerical values must be finite. `NOT CHECKED` carries a reason instead of claiming the check passed. For example, K3 records the examined outfalls when none is an eligible water-level boundary cell; an eligible cell cannot be reported as missing by that helper. Malformed input is distinct from either case and can raise `VerificationInputError`.
 
 These are evidence contracts, not campaign results. A figure or a configured tolerance does not establish a verdict without the corresponding measured row and source evidence.
+
+## A measured route is not a numerical verdict
+
+The HEC-RAS 7.0.2 Rivanna measurement informs the plain 2D adapter's input restrictions: it refuses variable meshes, supplied initial-water rasters and rain-on-grid. The Davis pipe example establishes the pipe adapter's native `RasUnsteady` route outside Wine for that example; it does not establish that the toolkit's inferred pipe-node boundary text works for a newly generated event. Neither measurement supplies an M1–M10 verdict or validates HEC-RAS across inputs. See [HEC-RAS adapters](../integrations/hec-ras-adapters.md) for the adapter contracts.

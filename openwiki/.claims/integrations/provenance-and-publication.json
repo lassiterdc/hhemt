@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:34c5a1d9ee2755f7111171063d885012c2d79ed757cae3f560167f253b2c036f",
+  "pageVersion": "sha256:92410ac0277df687c9b9d22233236565540331275e4e3d6055baa9fec331256c",
   "claims": [
     {
       "id": "claim_b62f25e8b0cd45a69b020f9fec04cf83",
       "statement": "Analysis consolidation derives crate descriptors from emitted variables and attributes, embeds the core in the DataTree, and writes the full sidecar after the summary store.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/processing_analysis.py#L825-L862",
+          "resource": "repo://src/hhemt/processing_analysis.py#L839-L876",
           "version": "repo-lines-v1:sha256:5530d54cb85b474c2f1990f1418bef2f60e68facd3452645942f10960cc19db0:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA1MWVjNzUzZjMxN2VmZGZjMDlkY2QxNGRmNzdiMDk0Zjc2MTU0ZTk3ZWI0NWMyZjAxYzgyOGE3M2FjNmNiNmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4YzFiYjQxYWUzZGJkNGVhYjk0NTQ3OWQwMjMzMzVkYWY0ZWMxZGM4ZjhiYTgzNmYwM2FmMDU4OTkyM2EwNTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU4NGRkMTk3OGQ5OWY5OWFiNGQ4OTdkMmU4YWRhM2UzMzMyNTQxNjY5NDE4NDRkODQ4M2Y1ZjAyYWRiZmRiNTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZkMTcxYTYxYzFlNDE4MTcwNmE5ZmFiOWUwYTE0M2YwNDAzYzdlOTY2N2RmOGMxNTVhYTA4NTQ3NGVkYzkzNmEifQ"
         }
       ]
@@ -45,7 +45,7 @@
       "statement": "Publication requires an archived license matching normalized configuration; overrides assert rather than rewrite it, and intentional changes require regenerated consolidation.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/publishing.py#L841-L948",
+          "resource": "repo://src/hhemt/publishing.py#L882-L989",
           "version": "repo-lines-v1:sha256:70053adf8aac581742b98ee9391e7ff9b6a161781128ce22764abb9a82521c45:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJlODk3ZTI2MWZlMzU1MGQ1NWUzNGFjNWI3NGI0MjcyN2IxOWI2ZmY2N2UyZTAwNDlkOTkxYjVhMWM4Njc0ZDgxIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI1OTA5YTUzYTYxOGQwMjhlMWQzMDAwYzBhN2FiY2VlY2JlNWZiMzdmNGU1MTFlZmU0NjY0M2ZhZDZlNjY4NzJmIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIzZjNmYTBhY2E5YzgxZjkzMDE3M2RlZjQ5NmI1M2VkYzg0NGM3ZjBjZmEzZGJkNGZhYmIxZjFkNDFkNTdhNjJmIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIwMzVkMzJkOTY2MDZkM2EwMmI0ZmE5NWQ2ZmM4OThmMjY2NGQ3MTI5NWYwYWI2MzU1ODkzZDgyNWM0MDNiZGQ1In0"
         }
       ]
@@ -55,32 +55,44 @@
       "statement": "Publication supports analysis-directory, reprex ZIP, and explicit Path deposits, stages under TMPDIR or the analysis directory, and warns rather than blocks on documented size limits.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/publishing.py#L819-L839",
+          "resource": "repo://src/hhemt/publishing.py#L860-L880",
           "version": "repo-lines-v1:sha256:19c0f564a04e33017a8742f1d3010383169a8e9a35dd478b8d7f3a9d67e233a8:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhkODBlMjQ5NGI5OGFlY2UyNjlkYjE5M2NlYjRjYTdjNzhkZTA3NTM5ZjM3MWZiNTY5MzMxY2MwMTk1MWQ3ODQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMzMTc3ZDk0NmQxOTY5NDcxYzk5ZGYyZmMxM2I5MGE5ZmZkZWJiMGZhYzg0ZjViMGQyNTdhMDIzZTcyYjU2NjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVlZGJkNjJhYWYyNjMzZjAzMTA5Y2M0YjYxMzhiMWY4YjVlZjVkMjI0MGJiMmJlMTkxMWQ0NjJhMjgwZmNkOGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQxNGM4ZGQ1NTY4YzZkNGE5OTI4MTUzZjg5MjBkOTkxYWMwY2M4ZGIzN2MwZDMyYWMyYzM2NGI3ZjI0NmZlZDQifQ"
         },
         {
-          "resource": "repo://src/hhemt/publishing.py#L950-L981",
+          "resource": "repo://src/hhemt/publishing.py#L991-L1022",
           "version": "repo-lines-v1:sha256:fdb93211b7985ce8bf6058a881ba3f80925732bc4497a1915a2883ddc9e9aa5f:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5NjZhMTc5YWY4MzJlNmJiNmUxMDYwNjRmN2Q2ODRlOGVhZThkNTJlY2MzZjhiNGExOTJkNDNlMzk1MTM2M2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MDMyZTk2NGQwOTMyMzUxZTVkMTg1MjY5MjgxYjE3MWEzYTA5YjA4YjI4NmU2NjFlYTQ3MDMyM2M4MmViNGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRlYWI2YzQ5ZjMwNTBlZWNmMzBmODRlNTQzYTEwZmY2NzhiM2I2YTNjMmI1YzBjNGI3MjUwZDBlMDVhZTU2NTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZhZDQzZTI2ZGQ4OTYwMjRiNWMzYmZlODY2NjRjYzBlZjFhNzQ5YTM1MDNlYmVlYzM2NmU4NzFkZWI4YzM5YTkifQ"
         }
       ]
     },
     {
       "id": "claim_4718148aafde437686c7b1feb6f98f5f",
-      "statement": "Zenodo creates, populates, uploads and publishes a draft before reading its minted DOI, and attempts an advisory software-record reciprocal relation.",
+      "statement": "Zenodo creates, populates, uploads and publishes a draft, reads the minted DOI from the publish response or published record, and attempts a best-effort reciprocal IsSourceOf update for a Zenodo software DOI supplied on the deposit.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/publishing.py#L565-L714",
-          "version": "repo-lines-v1:sha256:a594c5b16e1d3386af5368e2e02671c3916a51ffc302a93a0042deb24005920b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIxZDFhOTlmNjg4OGViYjQzMzIwN2VjZjZmMWM4NDg4N2JiMjY1MjIyMGIxYjRmNjdkYmY4NDJhYzE1ZjQ5MDVhIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI1ZTdiY2QzNmVmNTNiNDQ1MjNlNjVlOThkMTk0NDk5M2UwZmYxNzQ2ZjU1MzZjMWE1MTE3NDZmM2UwMWU3NTZmIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI4Y2M0YTdkMWNjNzk2YWJhM2U0NjcyMzMyN2Y1MTdlOWY4MTE5ODJkMjUwZjA3MDI5ODZlNGI1NzY0YWQ5NTg5IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI3MzAwMDUxZmQwMWJjMDI0MjczNmY1YTYyNGMzMmZiNTgwMWY0YzlhZWZhYzY3MjNhMGI3NmFlNmU1OWZlZjY5In0"
+          "resource": "repo://src/hhemt/publishing.py#L574-L639",
+          "version": "repo-lines-v1:sha256:c17a7461c68cbe067342aff0b4b706b7603bc8d4973dc42209a30161b4f560b3:eyJzZWxlY3RlZExpbmVDb3VudCI6NjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3MzA2NTlkNjViMzRiOGE5ZWY0NGMyNzgyZTU2Y2ZhZWMxMmMyZWQ4NTI3MTJhMDhmMzBjNmRiMzhmY2ViYmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU2MTdiMWQ1OWI3MzM4MTRkMWZiMDljZTZiZDMzOWY2ZGFkMWQzYzhkYmE4NjM5NjgxYWYyZmE2Mjc3Nzg3ZGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUyZTNhNGU3NDBkYzlmZTllNzg0ODU3MzVjMmJkZTAxN2JjZjA3MWMwOGFlNWFhOWQ2ZjUzYjM0MDFlNTIxYzAifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/publishing.py#L641-L679",
+          "version": "repo-lines-v1:sha256:35679f05467089efa4fbeb3ac749cc3a50a2369d729172bc5027e93adf148751:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2YWE0ZjQ4MTM1NTAyMTE3NzgzMDk0Y2RhZGY4NTIwYzAyNjU4MTAxNzJjMDgzMDJmOWI5Nzc4YWU1ZjYzNzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUxMDM0ODFjNTdkMGYwZGMwZjc2Y2QyY2M4YjM2MDRjNGU4Mjk2ZGE0MTIyYWRkMTllODE3NDVkYzdlMzMxYTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE5ODUyNzkzMmJhM2Q0MzI3OWFhZTdkYmMxZDEzYTMyYmUxY2M1ZDE5ZjU5NTVjODNjYTdjMTRjYmMyYTVjOWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFmMGQ3YzZmMDM2ZmIzM2RjMzRhYjllNDY5MGNkNmM0ZmNiZjcyNGVkYjE0NDFiNmFiMjhiN2U1Mzk2MDE2OGMifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/publishing.py#L681-L735",
+          "version": "repo-lines-v1:sha256:ebe8823fde7a2aaccfc9e5562ef4765e2c41ba327e2261dabf88921cc2ad9084:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA1NzM5NDE0MTY1ZDg5ZTAxMzBmODYxOTE2Y2IyODBiNGZmZjVjZWQzZjkwYTAwZjdjNDQ0YTI4OTEwYWRkZmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVlN2JjZDM2ZWY1M2I0NDUyM2U2NWU5OGQxOTQ0OTkzZTBmZjE3NDZmNTUzNmMxYTUxMTc0NmYzZTAxZTc1NmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM1YzJiNmIwNjc3MTNjMDlhNWViMGFiYjI0YjdjNzM1Yjg0NzJiODczNzhlN2E1NmI4MjI5YmUyZWNlNjgxM2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc0NDUxOTA4MGFmMzM2MTRiOGNjOTg0MzQ0MDBmZDJjMzI1NjI0MGMwYWI2MzJiMTRjNDhlYjE4NzQ1NTY5NDYifQ"
         }
       ]
     },
     {
       "id": "claim_9f43b75b852346548e793c5d20e8232f",
-      "statement": "HydroShare creates a fresh public resource per call, does not apply supplied creators, and returns no minted DOI but a manual web-UI publication instruction.",
+      "statement": "HydroShare creates a fresh public resource per call, sets the data-to-software relation only on the creating call if supplied, warns that supplied creators are not applied, and returns no minted DOI but a manual web-UI publication instruction.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/publishing.py#L717-L773",
-          "version": "repo-lines-v1:sha256:6a3d220181b51da329ae9fb5072c132986d8fc2ad9a4af7ad84c4381224d4cf6:eyJzZWxlY3RlZExpbmVDb3VudCI6NTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM1YmYwNDZmYTJjY2NjYjU3ZTRiODhjYTM2MWU0OGE0ZjZhZjY3MDNkOTA4ODdkOGI3M2FhNTRlMzU3M2FlODIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YjA0NDkxNDY5NzIyZTgzNjNhOTRlNDA0NDUzOGUwMTNhMmEyMTdlMzZiMWU1NjhiYTYwYWNiN2I0YzhmMmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYzNzMyYWExOGE2OGViODBiZWQzODU1MzA0NmJiMzgxZTg1MTQzMWUzZmEwODdmNDMzYjNiMjYxNmRjM2RjOGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM4YmVjMWI3MDg0NGM4YmJkN2NjZWJjNTQyNGI2ZDc2MWYyNzMxYmJhYThmYjliZjg4M2YzMjQ4ZWExMzc3OTEifQ"
+          "resource": "repo://src/hhemt/publishing.py#L738-L752",
+          "version": "repo-lines-v1:sha256:8d242dc47012523fdd1ae582d72d79eaab79671f14f5c8488d7d35ff36ba8bee:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2ZTY0ZTBlMzY1ODc3ODRhZTRmYTljNTM3OGUyNDFmNGY3NmM3YTJiM2E3ZDM0MzFjNjQ2ZjA3ZWZiMzU1MDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYzNzMyYWExOGE2OGViODBiZWQzODU1MzA0NmJiMzgxZTg1MTQzMWUzZmEwODdmNDMzYjNiMjYxNmRjM2RjOGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZkODViYjMzODRjOTJmNjhhYWRjMTIwZDJiYzc3YjA4YTI3NjQyOWY5YjU1NjE3ZWQ1M2IyYTYxMTk3YTNkYjYifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/publishing.py#L762-L814",
+          "version": "repo-lines-v1:sha256:b02fa24bdfa54c74385a6fdfa4ff340ed8bc1a900e0b1f89cae1d0c7afbd9458:eyJzZWxlY3RlZExpbmVDb3VudCI6NTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM1YmYwNDZmYTJjY2NjYjU3ZTRiODhjYTM2MWU0OGE0ZjZhZjY3MDNkOTA4ODdkOGI3M2FhNTRlMzU3M2FlODIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YjA0NDkxNDY5NzIyZTgzNjNhOTRlNDA0NDUzOGUwMTNhMmEyMTdlMzZiMWU1NjhiYTYwYWNiN2I0YzhmMmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM4YmVjMWI3MDg0NGM4YmJkN2NjZWJjNTQyNGI2ZDc2MWYyNzMxYmJhYThmYjliZjg4M2YzMjQ4ZWExMzc3OTEifQ"
         }
       ]
     },
@@ -173,7 +185,7 @@
           "version": "repo-lines-v1:sha256:b05a3f635e8940942408511d5349210c2cf0864c4410666343291a238d4d9003:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYyMzg1Yzk0Y2IwOTNlOTRjMzk3NTFhYTU2NDJhMmIwODBmOGYwOGFhYWRhNGZjN2NlYzRhMmVjYzI4OTk2YjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQzNTYyZTA3MTIyMzM5ZjdjNzdkNTQxMzUxZjY1OWYwM2I4OGQ0Yjg4YmIwMjZhMzlhMGJhYjlmODlmNTNiYjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
-          "resource": "repo://src/hhemt/validation.py#L3688-L3732",
+          "resource": "repo://src/hhemt/validation.py#L3775-L3819",
           "version": "repo-lines-v1:sha256:dbe0587d5f2f9b2b5d0ecc60044c5a40d5f0a39f8ce107064a043bbd1475ec29:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjViM2RkMDUzYWM0OTQxYjYxNGMxNzE1YjU5ZWVhYWQ4Njc3OWM4MDBkYWFmM2E4YjdhZWQwM2JjYzAyZDAxN2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2YzgyNjliMWM5ZjZjYjI2MGY5OWE3NDM0OTY1NzdhMzFkMTA5MmIwNzRhMGNmM2ZhZGEzMzIzOWMxZGVlYzUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNlNDFmY2UwZGI0ZDU3MjY5MWVkOWQ5OWI4ODYyOGY5NTUzYzQwYmJiMWQ0YzMwYzU0M2ViZTY1ZjI4ZDYwZDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI5Mzg0MzRmMWM4N2EyNWQzOTI4Y2RjZmEzZWVhOTk1NmRkMDNlMTVhNzYyYmFhMWZmYWVmMWFiYTQ5ZTMzZjQifQ"
         }
       ]
@@ -183,7 +195,7 @@
       "statement": "Provenance records solver declarations and configuration-derived per-run routes in stage order; it does not harvest each stage digest from routing, and only the separate explicit emitter binary argument emits an executable SHA-256 rather than its path or bytes.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/processing_analysis.py#L831-L837",
+          "resource": "repo://src/hhemt/processing_analysis.py#L845-L851",
           "version": "repo-lines-v1:sha256:90e4a6e17bb36df8b8b137176a62d170212ce50817763466c5530ee57c40c50d:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjc2YzFjYmQ0MmY1YjRjMGY1MGIzYzE0ZDk5OGQwZTQ5Mzc3NWQxOWY4MjBlNzY2ZTExODA4NjM4OWU4N2QzMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDBhNDk5MTQ3MTNjYTVjOGM5ZDczYmU0NmIzNjVmYzAwYjVhMTY5YWY4MzhhYWY2NmM5Yzg1YTQzODc0ZGZiYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzEyMDMzMWY1MTY5YTUwMjBmODMwMzU3NWI5NzUxMGFiNzliODFjYWEyNTVmMWM4NmNlMTIzZTlhZjRhY2EwMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjY0NzMzNDhkNjBhYzM0YmVkNmUyOTk4YWE1OGRmYzhmYWE2NDEzM2NmOWQ5YWExZmFkMTRhNWVlZTE5ODhiNyJ9"
         },
         {
@@ -209,11 +221,11 @@
           "version": "repo-lines-v1:sha256:d48d4eb157cab278f281fffde3bdeea5565094fa9574ab1e5bcf6aacec4da70f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyZDFjNzc4MjRlOWMwYWIyY2E0ZGNlOWQzMTM3MTczZjE2ZTgyNTY0ZGY0ZDU4NDA0NGIyMGYyZjliMWM5ZjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MDMyZTk2NGQwOTMyMzUxZTVkMTg1MjY5MjgxYjE3MWEzYTA5YjA4YjI4NmU2NjFlYTQ3MDMyM2M4MmViNGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNiOGQ4N2FiNTk1Zjc5MmI2YzgzOWE1YmRmNDg3ZWIwNjlmNzg1ZDM2OWE2NGZiNWM1MjAyZWExN2MzYzEwYzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM5MTZlYzhmODllMDA3YjI0N2VjMGJkZTNmYWU5N2Q4N2RmZDM5YzkzNGRlNDliMTU5MGNkNzc0Y2MxYzBkY2YifQ"
         },
         {
-          "resource": "repo://src/hhemt/publishing.py#L1014-L1026",
+          "resource": "repo://src/hhemt/publishing.py#L1055-L1067",
           "version": "repo-lines-v1:sha256:0b863b9f5da2f846839270a809d3730cf8c4dc4631f4edce605e9ce90a570792:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjYjJlYWVhZGNmMDkyZjEzNDEzNDYxMmEwMjBjOTQ0ZGYxODA3MTYxNWQ5NzYwMmU3N2I5Nzg1YmFmYTkxMTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkZDI0NDU4MmI2ZmIwM2QyM2I4NDE1YWJlY2QzNDZiMGM5ZjQ2NmI2Zjc1MmIwNjgxODljZTdlOWEyZGMzNTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI4ODU3NGE4MGQ0ZGMyZGE2YzBmYWRmMzYzMzY2YjZhOTA0ZmFhNjM3ZGFmNjk0OGZmZTExNTg5OTEyZDU2NzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
-          "resource": "repo://src/hhemt/publishing.py#L991-L998",
+          "resource": "repo://src/hhemt/publishing.py#L1032-L1039",
           "version": "repo-lines-v1:sha256:c0d83dd76d446bb96cb3a56ae8734121ccf3daf21b473df64e6b9c72df93dab6:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDU0YmU2YTllOWNiNjRjOTU3YTEyNDI4ZTE1OTk4Yjk1ZDQxZDJkZjA0NGJkMmJhN2I2MzcxM2MyZDIxNDhmZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjNiYTk5ZDQ4NzVkMDU0MTQxYTY2NjFiMTkyYzhhMGJlNjFiMTAyM2QxZTU4MTUwMTIwODJjZDAxNGNjOTViYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjNkODBiOWU4YWFiMTBmM2VmMjYzYjEzM2Q4OWE3MmFlNmU3ODJmMmIwOWI5ZDgxMjY4Y2U5MWU0ZTVhZWM3NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmRiNGFiY2IxZDNjNGU4MjhjMThhZGQ3NzM0ODhjNGQ5NDBhZGQ3ODlhYzUwOWZjZmIwYzliMjg5NTViNTY1YiJ9"
         }
       ]
@@ -265,7 +277,7 @@
           "version": "repo-lines-v1:sha256:2d6ba0870dd62a7b71d30b3f06acc9eceaba4a415a5a87bb495c1aaaabd4819f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZhNjg0MzgwODBkYTI4ZjdlZmVmNmY5YjMzNjNjMmMyYzY0MTQ4M2Q2ZTgwMzgwMTdjOWRjZWVkNjhiNmI5OGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkZDI0NDU4MmI2ZmIwM2QyM2I4NDE1YWJlY2QzNDZiMGM5ZjQ2NmI2Zjc1MmIwNjgxODljZTdlOWEyZGMzNTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzZGYyYWNmMDZlOGMzZjAzYzcxMzVjNmU4YWM1YTljYTU0MzJhYmUwNmE3NGFjYTBmZGQ5YTUzYTAwOGY5ODciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBjMWQ4NjYyMTNkNTM1OGYxY2Q0YWIyNDI4NmI4ZDg0NDAzNDkxMjJkMDVlMDFiYTIwMDJjNWM2NmIzYjJkNzEifQ"
         },
         {
-          "resource": "repo://src/hhemt/publishing.py#L983-L998",
+          "resource": "repo://src/hhemt/publishing.py#L1024-L1039",
           "version": "repo-lines-v1:sha256:304358b117b65f4d5a4ed9fd4c8493dfb21cfc812748619ddfdaa972eaa75a60:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI1NjljYjA5MjgwZWUwNzgxOTQ1ZTQ4ZDQwNDFiZDJkZmFhZTY5MWFkMmVhYmY1ZDNjYmEwODQ2YzcyMTZjYWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYzYmE5OWQ0ODc1ZDA1NDE0MWE2NjYxYjE5MmM4YTBiZTYxYjEwMjNkMWU1ODE1MDEyMDgyY2QwMTRjYzk1YmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMwNTcxZTdhNTViNTgxNDBmOTc3ZmQ0NDFmZGI4YTQwNzRkYWU5ZDc3YzkyM2JiNzM3NjBlYzMxOTEyODJlYjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZkYjRhYmNiMWQzYzRlODI4YzE4YWRkNzczNDg4YzRkOTQwYWRkNzg5YWM1MDlmY2ZiMGM5YjI4OTU1YjU2NWIifQ"
         }
       ]
@@ -273,6 +285,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-12T05:22:13.427Z"
+    "at": "2026-12-14T05:15:23.570Z"
   }
 }

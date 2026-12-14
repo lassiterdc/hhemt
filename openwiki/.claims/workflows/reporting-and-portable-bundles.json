@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:f27244249353d871adfea37db502fdfe166821fa41e135ccad70ff251053a858",
+  "pageVersion": "sha256:fcfa507343319708adb139b87b1e8121ac4dfecdc53f854eedcaabb7896a0275",
   "claims": [
     {
       "id": "claim_33953fef79904057916105b83aa5359e",
@@ -53,7 +53,7 @@
       "statement": "Bundle paths follow per-field portability policies and are rebased against the bundle root before metadata-intent schema validation; render input existence is checked separately.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/bundle/__init__.py#L523-L533",
+          "resource": "repo://src/hhemt/bundle/__init__.py#L537-L547",
           "version": "repo-lines-v1:sha256:3ffbc210f7a84bb4f0323a686e52920d6d8a7c56c9402a829c23cdbb81b1d990:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAwYTM1NmUwMzMxZDJiMmVhZTExNTBmNDJlZjhjNTRkMDJlOThjMGJhOTRmNGY5NmQ2MTJlNmUwNTg0YTMxNDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1ZmVmYWUwZDU2MWEzOGY1NmI5NzVmMGVlMzE3MjY0NGI3N2JkNzI2ZTU3N2EwNDI1Mzk1YTVjZWZiYmFhNGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI1YmNiY2NkYTE0NGE2ZWJjMmE5MzU4YzJkYzg1NTViM2Y0MGYyOWM4YjZjOGEzZTdhOTVjZTg0MzRjZDBiMWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE5OTc2YTVhNGRiN2ZhZjM5OWYwYWVmZGIzZTA3OTQ2NTY5YmJkMTE0MDYzM2U5NGExZWRjZTgwZWY1NTdlYmUifQ"
         },
         {
@@ -61,16 +61,16 @@
           "version": "repo-lines-v1:sha256:6a0f4e3db340daf99c6ed8277b69fe6224dc944f36e85650e36b90c4c4f43c66:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNlMjZkNzZiMzY3NjIzNTdkOGZkZjNmMjdlZTg4NDU4ZDRlMmEyMzY1ZDIxZGNiZWE0OWZkYzBiM2VmNGI3MmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyMjAyNTgwM2Q1MDBhODdhZDgxZjI3OTNhMWFhMzk4NDU3YWYzNDdhMzRlOTJhYTkwNGYzZDY4YzU0NDFkYzciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBiNDY4YWQwYWJkNWRmODYyMGJiOTRiZGZmZTg1ZjQyMTEwZWNkYThhZjc2NGE0ZDVjM2JhMDZiYWE1Zjc3M2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZjMTcxMzBlZWY5ZTQ1Mzg4ODhmMzM0ZmIzMTcwZDU1ODQ1MDU1MjY5MDA0MDFhMWI4OTU1NmY2MmZmYWNiY2QifQ"
         },
         {
-          "resource": "repo://src/hhemt/bundle/_path_policy.py#L459-L487",
+          "resource": "repo://src/hhemt/bundle/_path_policy.py#L476-L504",
           "version": "repo-lines-v1:sha256:07fc3190054274632a9744a02ba2794c7c3c6e8f78e5aae7e02ec26f3408f3a3:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIyYWRkZTA4NTY1MjUxOTU1NDIxZjI5M2Y4NDFjZTE0ZjFiNDdkNGIyNWQxMGIyMDVlMmRmZWE3MTViNGZiNzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0NTI2YWZkNzhlMmJiZGM0N2QwODZmNjliOTdhZjYwZTQ5MjAzZDNjNDlhMTAwMDNmNTQxNzEyODlmOTYxZTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImExMjBmNjlmZWQ3YWI0N2U0ZWE3MTAwYjhlZjNiYmVkZWVlODM0N2NjMmRmNmUyMWQyNGI2NjViY2M4ZGNiMzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI5OWYzMjhkYjM1MDMwZTJiNmRkMTc3OWMzNDhkMGU0ZjQ0ODQ3MzQ5MmU0MmQ3MjE1NTJhOGM0NGQyMDJhMzIifQ"
         },
         {
-          "resource": "repo://src/hhemt/bundle/_path_policy.py#L490-L525",
+          "resource": "repo://src/hhemt/bundle/_path_policy.py#L507-L542",
           "version": "repo-lines-v1:sha256:d91530a26efa1824c3b298b0dca852c3adc6b7cc6c24ac7a6324a1a9de9ba3b0:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkYmQ3MDA2NmExZjEzMzExYjJhYmU1YThlNzk2ZGE1NGY0YWYxNTQ2ZGVjOTY2NjcyNDQ1ZmI1NzBhOTIwOGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBiNDY4YWQwYWJkNWRmODYyMGJiOTRiZGZmZTg1ZjQyMTEwZWNkYThhZjc2NGE0ZDVjM2JhMDZiYWE1Zjc3M2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc3MWQyZTBlOTM1MmM4MDc5YWUzODA1OGYzMDI2Mzc2OWI0N2VkYjQ0MTdhZWZlMjE4MDA2NWNiZGEzMDNjMWIifQ"
         },
         {
-          "resource": "repo://src/hhemt/bundle/_path_policy.py#L68-L112",
-          "version": "repo-lines-v1:sha256:b592e65e1b943b4de1572bf87c4342a34cb3e4c9a09a8de17e0a98bbff2eca7a:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxMWQzYzZmNzM4YTg2N2E2OTQ5ODcwYmJmOTBjODQ4ZWIwY2FmZTIxNDFiMzZhNDY0YmZiOGNjNmViMDRkZmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAyYjI1NzhkODVmMDU0N2ZhOTE3ZGE3YjE4ZDIwNzg5OTE4MjlhNTM4MmM3OTEyOGJlMTZmNmYxMDg4ZjdhYjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhlMzYyYzk3MmEwYzNhZDFhYzJlZWIyMDczYmY3NGM0MDQyYTJkZTI0ZGE0ODE2MDM1MGI5NzAzYThlYzgyNWIifQ"
+          "resource": "repo://src/hhemt/bundle/_path_policy.py#L68-L115",
+          "version": "repo-lines-v1:sha256:36e668b0bc19c7ca02faa7fc2b9a56ce6c88d5c7a3be598087cd867d0ae0a7aa:eyJzZWxlY3RlZExpbmVDb3VudCI6NDgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxMWQzYzZmNzM4YTg2N2E2OTQ5ODcwYmJmOTBjODQ4ZWIwY2FmZTIxNDFiMzZhNDY0YmZiOGNjNmViMDRkZmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAyYjI1NzhkODVmMDU0N2ZhOTE3ZGE3YjE4ZDIwNzg5OTE4MjlhNTM4MmM3OTEyOGJlMTZmNmYxMDg4ZjdhYjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhlMzYyYzk3MmEwYzNhZDFhYzJlZWIyMDczYmY3NGM0MDQyYTJkZTI0ZGE0ODE2MDM1MGI5NzAzYThlYzgyNWIifQ"
         }
       ]
     },
@@ -79,7 +79,7 @@
       "statement": "Bundle regeneration checks stale plots and locks and uses a report-only Snakefile with touch/report subprocesses; auto format uses a 15 MB figure threshold.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/bundle/__init__.py#L441-L542",
+          "resource": "repo://src/hhemt/bundle/__init__.py#L455-L556",
           "version": "repo-lines-v1:sha256:2c7bb294544f30061017234f508b182dd7afc66e4a9dcd991db9fffedecfc936:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI4NzBkOWMyN2ZlNTIwZWNhYTQ1NmI0OTE4YzFjMzhhMzI5MjZlMDQ4M2Q4ZDRiYTM3NzcxNTNkYmRmZmVjOTIwIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI1NWRkOGJmYThiY2M1YjBhZTQyYjFjMTdhZGEwYWM1NjI0ODEyOTg2MTI5Y2FjNWNmZTM0OWFmMzU1YWMxNzM4IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJiOTY5ZjUzMTFiOTYzOGM2MGFlMzZkMzhjYTBkYzYzZTAzMjQ1ZDQwY2Q2YzI1YjM4MDIwMzk5ZWUwOWM0MmM1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlNGYyMTYyNjc0Y2NmM2MxZDYzZjcxYTU2MjQ3MTE4MWM2M2JhMzcwYmM4MWZhMTQ3MDY0ZDk2YjkyNTcwZjYyIn0"
         }
       ]
@@ -141,11 +141,11 @@
       "statement": "Model-selection report pages show the requested reference pair and its head, and separate run disposition, device-hour benchmarking, hydraulic agreement with the modeled base, and cost versus agreement.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/report_renderers/model_selection.py#L216-L262",
+          "resource": "repo://src/hhemt/report_renderers/model_selection.py#L219-L265",
           "version": "repo-lines-v1:sha256:d1cafe87334cc3953b6c7aea21a1084646c82581d09c629e3087bcb1bd4a802d:eyJzZWxlY3RlZExpbmVDb3VudCI6NDcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMzY2E1N2RjZmM2ZDgxZDJiZWNiNGIzYTM2ZmQ0YzkzYmMzNjM3YzRkZGE4OWQ2MTUyNmE4YjUxNTg0MGVlNjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMmM4NmJmMmVmYzFmMjE3NDY5NTdlMTRlYWRlZWQ4MThjNDI2ODU3YWY4MDY0YThmODlhYzQ1ODA5ZDQxMTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNjZTU2YjA0NWM4NGI0Mzc1NTBkMjU1MWU2ZGYxNGI2OTJhZjQ4ODVjMTNjNjFiNDZhZjQwYzFhN2RiMWNiZjcifQ"
         },
         {
-          "resource": "repo://src/hhemt/report_renderers/model_selection.py#L270-L308",
+          "resource": "repo://src/hhemt/report_renderers/model_selection.py#L273-L311",
           "version": "repo-lines-v1:sha256:9a74a5e99faed4c0cb43edae337dd0d402256a1c62a486836e012f774e273a48:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI2MzFiODUxZDhmMTYzZWFjYzAzZmJmY2NjYTUyN2E2ZjczZDQxYjRiOWJlNjhhNTBhMzE1NmZlOGIwOTJhMzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVkZjA3YmY0NWNkYjUwOGE0ZTdlMjU4YTFjZWU0Y2YyYmY1YTc1ZmFlNGEwZTRhZTI3YmMyYzA1ZjQ3ODVmNTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMxZjQyNjRjMWM0OWJmYTI4NjA4N2EyYWViNzIwY2EzYTNkOWU2MDliOTAzNzQ1NGM2MzQ1YWJlNzA1MjlkMDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJjZTljNzViMzU1YzNkODMyNTEyZDljMWYxODMyODAxNDMwZmFhZTViMzEwYzNlYTRjMGRkNzQ2Mzc2OWM0ZGIifQ"
         }
       ]
@@ -166,41 +166,49 @@
     },
     {
       "id": "claim_9b13c855381747d88e7e9c42e7dcd62c",
-      "statement": "Model selection reads quantities using descriptor-declared consolidated groups, shows undeclared quantities as absent rather than zero, and fails on missing declared groups or variables; cost-only configurations are not accuracy-ranked.",
+      "statement": "Model selection uses descriptor-declared consolidated groups. Undeclared groups or absent conduit variables within existing link summaries give blank hydraulic RMSE, not zero error. Missing declared groups and missing non-conduit variables are errors; cost-only configurations are not accuracy-ranked.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/report_renderers/model_selection.py#L123-L175",
-          "version": "repo-lines-v1:sha256:3f51b3f47124f2c4999d393e51112005342ed9181b1a7688cdb017d656c72ac5:eyJzZWxlY3RlZExpbmVDb3VudCI6NTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUzZjk5NTdlYTViYWFlZmQzZjY3MjdlZjliNWVjNDdhYmU2ZTA4Y2ViZTU5NDcyYzYxOTUxZDU3ZTc4MDI0NzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk5YzFlYjU1NzljZGE2NmQzMWFiYjkwNjMyMDIwZjA2ZTg5MGIwZjlhMjEwN2M5ZWNmOWZlMzQzYzhjODhlNDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ5MDIzZWExZmI2NWViODMxODI2ZmYxNzk0NzUwZWI1NmVjODI0NzRhNDNlZjZiYjA3MTQwMzNjNTY2Mzg5YmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM0Y2UxYTM2ZjcxN2I1YWIzY2QwOTlmOGNmMzA2YzI3NzlhYzkzMjY1ODIwZTRiMGQwMDY3OWRhMGM4ZmI5NzAifQ"
+          "resource": "repo://src/hhemt/report_renderers/model_selection.py#L136-L178",
+          "version": "repo-lines-v1:sha256:899c186c992df2ff65b11c136923e4c8806c23e2d8d7f53faa6f13364a880f65:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM5YzNlNTg0NzY0NmY1ODZjN2VlOWNkNmJiMmQ4NzA5YTJhY2VhZWFkY2Y1YmY2ODllYTE4YWZlMTlmZmFmMTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk5YzFlYjU1NzljZGE2NmQzMWFiYjkwNjMyMDIwZjA2ZTg5MGIwZjlhMjEwN2M5ZWNmOWZlMzQzYzhjODhlNDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhlYjQwMmY3YzM0NTA0YTU2NGI4YmI5YjAyNjJiY2JiNjE4NTg4YmI5NmI4MjNlZjNiNjNmNTQ0MWIxYmUwYzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM0Y2UxYTM2ZjcxN2I1YWIzY2QwOTlmOGNmMzA2YzI3NzlhYzkzMjY1ODIwZTRiMGQwMDY3OWRhMGM4ZmI5NzAifQ"
         },
         {
-          "resource": "repo://src/hhemt/report_renderers/model_selection.py#L195-L201",
-          "version": "repo-lines-v1:sha256:1fdb1f9926819b5296002f4d1a558177b822971c6045503d0da300fe9792c3f9:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTZlMzg2OGZkZmY3N2MxM2FiZTY3YmExNzdhY2NkMmE0N2NlM2ViN2Q3MWYxZTQwZDRjYmEyN2VmMjdjMzk4OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjVjODZlOTM3MmNkYjQzZDRlYWJhOTcwYWY0MDI0MWE5OGFhYmI1ZGJkODBhYmZjMzZlNmRhNTU5ODM5ZTFiOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmNhZTM4ZjA4YjBmMjg4ZmVhYjJiNjhhN2E2ZDgyYjYzNGUxYTRmZTljMmM3N2IyYmM2ZmZkNzljZWNmMTE5NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODQwYTZhNDM3OTI1ZmZjYmNiYzc2YmU2ZmYxNGQwZmVlYmVkM2NmZDNkOGZkYzlmMDlhNDI4OGI2OTE5ZTFhNyJ9"
+          "resource": "repo://src/hhemt/report_renderers/model_selection.py#L198-L202",
+          "version": "repo-lines-v1:sha256:e37da03b3026b6e21c59dc364855e910a7a1be02651060f9125739a199f6e530:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTZlMzg2OGZkZmY3N2MxM2FiZTY3YmExNzdhY2NkMmE0N2NlM2ViN2Q3MWYxZTQwZDRjYmEyN2VmMjdjMzk4OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDkzNjMwMzYxOGFmZWE2NzQ5MGE3NzFhNDc4Mjc4ZWNmNmYwYzZlZjYxMDFlNzMzODA0MDQzNDZkOTNkMDZjOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmNhZTM4ZjA4YjBmMjg4ZmVhYjJiNjhhN2E2ZDgyYjYzNGUxYTRmZTljMmM3N2IyYmM2ZmZkNzljZWNmMTE5NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjJkNmM1ZDczNGY2NDRlMTcwMWQxNDYxZmQzYzgxOWUxZDAxMjBmNWFlN2Y5MDA0Y2YyYmIwZWExOTM0ZTMxYSJ9"
         },
         {
-          "resource": "repo://src/hhemt/report_renderers/model_selection.py#L80-L95",
-          "version": "repo-lines-v1:sha256:e13b34e27333d7baac41debb73ff8b51c25342582be7b6dba9f1411359991aa3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2Zjk2NjRmMjE4MGVhZDI2YjFmNmFiNDhmNzU1OWFiMzkzYzkwYjFmODk1N2I3MDVkNDE5YjcxOGUxNjc3OTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxZjFjZGZkMzM1ODFkZjMyYjA5ZWRiNTZiZmVkNTNlZTIyNmE5ZDIyMTJiYzU5ZjUyOTdmOTM5YWRjZjNmYjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRmYmQwMDkzMTRiYzI3MDg0MTY3MzRhMDJhZTVmZjM5YTFlNDhhMDUwYmU5MWY0M2IyZmFhOTIwMDJjNjJiZmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU3YjM1NWU1YjI5MDMyODYwZTE0ZWU3ZDAzOWE0MTMyODlmZDRmNjFlOWU3YzcyM2IxMGY3YmRiMzIwYzAyMTMifQ"
+          "resource": "repo://src/hhemt/report_renderers/model_selection.py#L288-L295",
+          "version": "repo-lines-v1:sha256:6a607653a830993bdc3eef6af3fa85bef57289c97c742c0590e67232a7443dd5:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmU2NjQ0Yjc0OTMzZTA3YmMzYmZmNWNiN2ZhZWFmMWVlYTAzODViYzI1ZTA5NDVhY2ViY2I3MGIyYzM2NWQzNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTEwMzQ4MWM1N2QwZjBkYzBmNzZjZDJjYzhiMzYwNGM0ZTgyOTZkYTQxMjJhZGQxOWU4MTc0NWRjN2UzMzFhNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTE2ZWI2ZjE4NTg3ZjljOTFhNTdiMjc0NmNhOWViY2NiZGM5M2MwOGI4NzlmNDBiMmRiNWFlZjIzZWM4MjU0YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODdlMGFhM2FlZDg4Mzc3YzY3YmY4MWY1MmE4NjZjZGUwOGIyZDhmNjMxMzIxOTlmMGFlN2U1MTE2ODM1YTU3NyJ9"
+        },
+        {
+          "resource": "repo://src/hhemt/report_renderers/model_selection.py#L81-L98",
+          "version": "repo-lines-v1:sha256:7f7afc41979723027c88b7ff031ffc6baadb289daa62b7b18edc2b237d3090e8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2Zjk2NjRmMjE4MGVhZDI2YjFmNmFiNDhmNzU1OWFiMzkzYzkwYjFmODk1N2I3MDVkNDE5YjcxOGUxNjc3OTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxZjFjZGZkMzM1ODFkZjMyYjA5ZWRiNTZiZmVkNTNlZTIyNmE5ZDIyMTJiYzU5ZjUyOTdmOTM5YWRjZjNmYjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRmYmQwMDkzMTRiYzI3MDg0MTY3MzRhMDJhZTVmZjM5YTFlNDhhMDUwYmU5MWY0M2IyZmFhOTIwMDJjNjJiZmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU3YjM1NWU1YjI5MDMyODYwZTE0ZWU3ZDAzOWE0MTMyODlmZDRmNjFlOWU3YzcyM2IxMGY3YmRiMzIwYzAyMTMifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/report_renderers/per_sim_conduit_flow.py#L490-L497",
+          "version": "repo-lines-v1:sha256:1a67056dc983216de44821a9f13343e39ee352dd8d0ad470bf7dae91bffab014:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDZkNDNjMjk5ODMyMzU4MWU3MWM4Yzc1MWU5YjE3ZWExMTMwYjk2MjU3NzM5NzkwYzg0ODkxZjEzNDA2NGEwNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTRkYzNjMTc0ZDA5MTc1YTRhNzhkYWU4YzMyM2VhYmIyOWNkYTVjMjVmYjFlM2JkYzcyMWZhNjI1NmE1OWI5MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGNjNGE3ZDFjYzc5NmFiYTNlNDY3MjMzMjdmNTE3ZTlmODExOTgyZDI1MGYwNzAyOTg2ZTRiNTc2NGFkOTU4OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWI3YzA5MmIyODFjOWY2MDVkYzZjNDQ0OTAwMDExNzJlMjY4ZjJlYzc5ZDgxZGFkNmRiYmY4MmY1NGNiMTllZSJ9"
         }
       ]
     },
     {
       "id": "claim_1ba6ffc376304283b04ccead568d8d3b",
-      "statement": "Self-contained bundle emission shares config path enumeration and target rewriting with the copy plan for local terrain, footprints, prebuilt model directories, and initial-condition raster or polygon files. Descriptor-only entries contribute no local file, carried shapefiles include available sidecars, and excluded files need digest-pinned references while excluded directories are refused.",
+      "statement": "Self-contained bundle emission shares config path enumeration and target rewriting with the copy plan for local terrain, footprints, HEC-RAS mesh breaklines and refinement regions, prebuilt model directories, and initial-condition raster or polygon files. Descriptor-only entries contribute no local file, carried shapefiles include available sidecars, and excluded files need digest-pinned references while excluded directories are refused.",
       "evidence": [
         {
           "resource": "repo://src/hhemt/bundle/_emit.py#L1449-L1494",
           "version": "repo-lines-v1:sha256:6a0f4e3db340daf99c6ed8277b69fe6224dc944f36e85650e36b90c4c4f43c66:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNlMjZkNzZiMzY3NjIzNTdkOGZkZjNmMjdlZTg4NDU4ZDRlMmEyMzY1ZDIxZGNiZWE0OWZkYzBiM2VmNGI3MmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyMjAyNTgwM2Q1MDBhODdhZDgxZjI3OTNhMWFhMzk4NDU3YWYzNDdhMzRlOTJhYTkwNGYzZDY4YzU0NDFkYzciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBiNDY4YWQwYWJkNWRmODYyMGJiOTRiZGZmZTg1ZjQyMTEwZWNkYThhZjc2NGE0ZDVjM2JhMDZiYWE1Zjc3M2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZjMTcxMzBlZWY5ZTQ1Mzg4ODhmMzM0ZmIzMTcwZDU1ODQ1MDU1MjY5MDA0MDFhMWI4OTU1NmY2MmZmYWNiY2QifQ"
         },
         {
-          "resource": "repo://src/hhemt/bundle/_emit.py#L1910-L2013",
-          "version": "repo-lines-v1:sha256:524c13044eeb59bbfbddb7e2288b658e97141e7045ff480b0e1bb9910f9b00b0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJhZWQ0YmE0YjBhNWZiM2M1ZWJkNWI5NzFmOTJlOGI4NWM0ZjJiYmMxZTYyMGI4Y2Y0ZDk4ZmI4OTgzODdlODcxIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJjNTNlMTQ2OGIxZDhmODM0ZWUyMTU1NDNjNmFmZWIwOGY0NWUyODlmOTU1N2Q0YjE3MDBjNzk1YWJjYTU5MmRmIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJiNGNhOWM0MDk3Y2JmY2JkOWI3MDY5N2Q5NTY5NzFkYTIyZjVmOWY1MzliZjQ5MzM2M2MwM2M1ZGFlNTEwYjc2IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlNzMxNGQyMTI4MWNlY2RkOGQyZGM3YzAwOTFkNDkxMzU5NDVhOGZkMzhjZTIwN2QwYjgyZGMyOGY5MTllYmVhIn0"
+          "resource": "repo://src/hhemt/bundle/_emit.py#L1936-L2013",
+          "version": "repo-lines-v1:sha256:43b90dfdcb6614af59f71c96a2cbf09bc4838cb710178e662c5cd7fc7bc50a78:eyJzZWxlY3RlZExpbmVDb3VudCI6NzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlNDU5NmE5YTE5MDM5YzU5OTgwNDZhODg5ZWQwYzFlNWQxNWYxN2E5NGM3OTUzNjhkZGRlNTA5Mzg2NjBiMDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM1M2UxNDY4YjFkOGY4MzRlZTIxNTU0M2M2YWZlYjA4ZjQ1ZTI4OWY5NTU3ZDRiMTcwMGM3OTVhYmNhNTkyZGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM2ZDg2MTk4MzE5OTA4ZDI4YjQ3YjIzMmQyOGY2NWQ5NWM3ZTQ3MTNmOTFmODZjMGIyY2RiZWQ4NjJlZjU0ODEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU3MzE0ZDIxMjgxY2VjZGQ4ZDJkYzdjMDA5MWQ0OTEzNTk0NWE4ZmQzOGNlMjA3ZDBiODJkYzI4ZjkxOWViZWEifQ"
         },
         {
-          "resource": "repo://src/hhemt/bundle/_path_policy.py#L366-L383",
-          "version": "repo-lines-v1:sha256:a4ede33f96ba49142b2493b22808d74a36c015699f817135faf15079a04b10f0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdlMDU1N2Q1YTU4ODQ4YTgwOTY2MjA2MzU2ODVkMWM0MGY1NzUyNWJkNzhmMTBmZTZiN2M4ZDJhMzIwNmZkNmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM5Yjg3NTY2ODEwZmU3YTA1ODA4YmRkNDc1Y2RhNDNkNzcyZWMxYzU3YjE2MWEyNmRhYmY1Zjk5YmI5ZWVlNWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllNzcyNWVkOGVkNzFkY2M4YTE3MTdkZDU5MmE1MmNmY2E2MzE2Nzc2N2Y5OTI4NGQ1ZjhkNjkyZjQzNDZiZGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMwMWE0N2FmMTYzMDRmNTMwMTQxYTZkNjUyOWVkNjA3ODA2NzMxYzlhNjhhOTg4NWQ5ODFlOThiYWVkOTFjOGIifQ"
+          "resource": "repo://src/hhemt/bundle/_path_policy.py#L384-L411",
+          "version": "repo-lines-v1:sha256:3c08c1a902b9e42c75a84a187640743b6ee3a5e61168842be00c0d74f802ae4c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdlMDU1N2Q1YTU4ODQ4YTgwOTY2MjA2MzU2ODVkMWM0MGY1NzUyNWJkNzhmMTBmZTZiN2M4ZDJhMzIwNmZkNmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE4ZTM1YzM4OGViNTIyNzFhYjFjM2I4MjNjMzVjMzVlYThlMjQyMWMzZTRhZGE3NGIwZjhlNTYwNDM5N2VhMTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllNzcyNWVkOGVkNzFkY2M4YTE3MTdkZDU5MmE1MmNmY2E2MzE2Nzc2N2Y5OTI4NGQ1ZjhkNjkyZjQzNDZiZGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNjNzkwNmE3NDkzY2I5MjZhNTE4MGZiNTkwZTJhMjhlYTkxNjRlNTNlZmJiZTA4MDRmYTc1NTY3MGEyNDU3M2EifQ"
         },
         {
-          "resource": "repo://src/hhemt/bundle/_path_policy.py#L68-L112",
-          "version": "repo-lines-v1:sha256:b592e65e1b943b4de1572bf87c4342a34cb3e4c9a09a8de17e0a98bbff2eca7a:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxMWQzYzZmNzM4YTg2N2E2OTQ5ODcwYmJmOTBjODQ4ZWIwY2FmZTIxNDFiMzZhNDY0YmZiOGNjNmViMDRkZmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAyYjI1NzhkODVmMDU0N2ZhOTE3ZGE3YjE4ZDIwNzg5OTE4MjlhNTM4MmM3OTEyOGJlMTZmNmYxMDg4ZjdhYjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhlMzYyYzk3MmEwYzNhZDFhYzJlZWIyMDczYmY3NGM0MDQyYTJkZTI0ZGE0ODE2MDM1MGI5NzAzYThlYzgyNWIifQ"
+          "resource": "repo://src/hhemt/bundle/_path_policy.py#L68-L114",
+          "version": "repo-lines-v1:sha256:20971258496f701c64544a8d009913e62c74ec56253e8baf3f00afd547124170:eyJzZWxlY3RlZExpbmVDb3VudCI6NDcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxMWQzYzZmNzM4YTg2N2E2OTQ5ODcwYmJmOTBjODQ4ZWIwY2FmZTIxNDFiMzZhNDY0YmZiOGNjNmViMDRkZmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY5ZDRmYWFjMDdjYjZiMzE0OWU3MDUxNjE1YTZkMjQ4Mjk0Y2ViZmZlZDUwYmI4ZjM0OTUxNDEyMDAwZjQyMDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAyYjI1NzhkODVmMDU0N2ZhOTE3ZGE3YjE4ZDIwNzg5OTE4MjlhNTM4MmM3OTEyOGJlMTZmNmYxMDg4ZjdhYjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA5ZjkzMDgzYzE5NzEyMWI5ODI3MDBiYThhZmFiZDE3MjJjZjFkM2U3NDA0NTA5ZTgwZWZhMjcyNDdmNjJmMDcifQ"
         }
       ]
     },
@@ -245,11 +253,11 @@
       "statement": "Model-selection pages disclose when the base and planned comparison heads use different runoff sources.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/report_renderers/model_selection.py#L204-L213",
+          "resource": "repo://src/hhemt/report_renderers/model_selection.py#L207-L216",
           "version": "repo-lines-v1:sha256:0db51d148ed5bdccef3638df67acbf78d96fb87a804289ca67212e7888837b77:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYwZWI3OGM2MTA1NWExOTg3N2NhNTE3ODQ5NmEyMjZiMjBjMGJiNjc3NmE5Yzg1NTUxY2FlZjM5ZTQ0YTE4YjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVjYWE3OTZhZTQzN2FiYjBjNDYwNjIwZDlmMjk0MjViMzIxOTY0NWY4ZGJiOTc4ZmNiZmU1MTdlNmU0YjhiMWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkzYzk0Y2E3MzU4OTVkOGYwMzczNzMwNGVkYTMzOGVhZTdlMzdkOTQyMjE5ZjhmOGJmZmY2OWI5YzE3OGY2MzUifQ"
         },
         {
-          "resource": "repo://src/hhemt/report_renderers/model_selection.py#L297-L308",
+          "resource": "repo://src/hhemt/report_renderers/model_selection.py#L300-L311",
           "version": "repo-lines-v1:sha256:acd57269b9ee96943096cc9b77a6848f22778d69aad68512b7067aba37bf59c7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEwZTAzZjEyMTRhZjI2Y2U1ZmI0OWE0ZTJhMDljNGY3Mjc0MzBhY2Y5NTEyMmMxYzEwMWEyODdhZDEzNjY5YzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVkZjA3YmY0NWNkYjUwOGE0ZTdlMjU4YTFjZWU0Y2YyYmY1YTc1ZmFlNGEwZTRhZTI3YmMyYzA1ZjQ3ODVmNTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRmZDFkYTlmNTJmODQyNTdiNTZjMTYyOTMxYzE5Zjk1YWE4MTU4ZjBlMTRiNzM5M2RjYzgxMGNlM2I0ZGRlNjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJjZTljNzViMzU1YzNkODMyNTEyZDljMWYxODMyODAxNDMwZmFhZTViMzEwYzNlYTRjMGRkNzQ2Mzc2OWM0ZGIifQ"
         }
       ]
@@ -259,7 +267,7 @@
       "statement": "Bundle emission carries the full analysis tree and existing per-scenario time-series stores independently of figure declarations by default. With output Zarr omitted, plot reruns with a full-store declaration refuse rather than plotting fill values; report-only regeneration can reuse existing figures.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/bundle/__init__.py#L504-L511",
+          "resource": "repo://src/hhemt/bundle/__init__.py#L518-L525",
           "version": "repo-lines-v1:sha256:0e23c2ffabc304d970b89122f8ae39b5f228971d277d2702cefa904f2aad1bbf:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmJkN2Y5MzQxMWJjZmZkOTZiYWJmMTM3OTE3YzhhNjMyYTE4MjNkMTgzNDA5NjlhZjhhZWZkYTYxZjA0MWRkOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGFlN2E0ZTNlZWRiMzVmNGI2ZTgwMGNiNWUzN2M3NzI2YTA4Y2Q3NjFlNGQ3MmRjODJiNjA3OTIzZTc2NDAzNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTNkNmM0YmYxNWU4OTgyNzYxOWMxMmRlYzNjYjQ0ZjcxYmY4NzQyZjI1ZDU5MTljODhlYmE2YTE4NzFiNzliYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjQwMTlkYjQzNmMwZGMyYzI5YjEyMTE4YTU2ZDhiMjNiNGEyNjViYWU3MTgzOWVlYzhjNWMyOTQ5OWIzZDc4ZiJ9"
         },
         {
@@ -271,10 +279,40 @@
           "version": "repo-lines-v1:sha256:1c3e3ab3021551ff052b43bbb8a1a15b586149a9c4a06ebd73bd49db6d4bd53c:eyJzZWxlY3RlZExpbmVDb3VudCI6NTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc0ODhiOTY3YzBlZTY3N2MxNmNhZmNjM2E3YTExOTI2M2U5ZTY0ZGE0ZGY3Njc1YzJjMWQ0NWYzZGNlNWEzNzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY5N2RiYWEzMjIyMzY5ZTI0NmQwMGEyMzNmNzY0MWJhNzU1MTZhNDdlYWNjYTc0MzQ0NTZiZGM1NjMzMjQ1NTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjljZmUwZTM4NDQ0MmNhZWE5MzRjMDM1MzVhZGJlMjljM2U1MzI2ODBjNGU1YmI1ODU1NjQ2NjQwMjQzZGIwMDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJiNWUxNjExMDYyODEyM2M0NmZhZmYzN2UyYzgwYzBkZmI3MzIxNzUyYzdmMmYyMmJhY2JlYjIyMTJiYjIzYzcifQ"
         }
       ]
+    },
+    {
+      "id": "claim_bd7770ff000c44e2b5a17a55133af952",
+      "statement": "The per-simulation conduit renderer labels a missing link-summary variable not available, including HEC-RAS pipe utilization because the solver does not supply full-flow capacity. An expected link group missing from a readable tree is an error instead.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/adapters/_hecras_pipe_results.py#L22-L33",
+          "version": "repo-lines-v1:sha256:6f30d741b1795bbafeabdb0c79ccdca70425f7ebf645f43333c120b51fcf5302:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRlZWMxNTlkYTFhNWZjNDA1M2I3ZjM5NjYyZWQ1MzA2NDJiZWUxZmQ2MDRkZjdlMGRmZjIxMDkxMWVlNTFmODAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMDNlY2RkNGE0ZDEwZjE5YzczZmQ0MmZkMTI0MzdmZDMzNTRhODI2ODE2MDVkYTUyNTVhOTdhMzkwNjhkYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY2NDU4NzAwNzA3ZDA3ZDA0M2Y3MzM2N2ExNmRiYzk1M2MxZTdjMTYyYTgxZTcyZGU2NzkwZjEzYzllYmZiZTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1YjZlODcwNmI0MzA0N2YyYTZkYjY3ZjEzMjYzODU5NTYwNGU2N2YzNjk2Njg3NmNlMDE1OGYwMDUzZTZiZDEifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/report_renderers/per_sim_conduit_flow.py#L136-L157",
+          "version": "repo-lines-v1:sha256:8067921d930d284c2ec512fffe74dd37c269ba2b09c12bb0a552f8640caf3464:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlNmRjMWViNjBjMDlkYmU5NTY5ZTdiOGVhYTNjNzkwZTFiOTczMjIzNGIwNzlmYjE1MWI5M2VkOGI4ZjA2OWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjMDE1NjIyZWE2ZTk0OTgzMWE1OTMwYjg4NjJiNDJlYjk0ZDgyN2M3OTU3YjAxNjU0ZjliYTczOTY3Yzg5ZGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk0ZjQ5YmQ0OWY1NDE0ZmRmZWFhNzg2OTg4MGJkNzcxZmEwMzBiZTY3ZGM4OTEwN2E4YmVmZWM3YWI4MGI4NTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg0NzlkZGNiZmQ4YmJiMWM0YzQ4MGMzYzRmNzY3OTZhMDhhYTI4OGU2MzNmODM2NjA4MjQxMWFlNmM3ZmU0MzcifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/report_renderers/per_sim_conduit_flow.py#L329-L335",
+          "version": "repo-lines-v1:sha256:48a436c3c6725cafd5965dcf21b8b3ca0317ef618d14eddaf12815347605a375:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmQyNDMxYWE5NjkzOTUyZDNkZDg4ZjNlNmY0MjAxYTY4N2E4NjRhMWU5YmQ1M2YzYjQzZjUwMTI4Nzk1YWMxOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmFkODUwNjA1YTYxMzkwZmY1YmVlYzc0MWM4MmY1YjYzYTEyZTIzOWVlODgxYWM1NDZmYzk2NjYyMzhmODE1ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTY3NGNkNWYzZDY0ZWNkMTYxODA4MTZlNDlhNzgxYzFlYjZhYjJlMDUyM2FjYzIwZjIyYmMxMWIxOGMzNzMwYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDljNjFkN2Y5OTNiNzFlNzY4MTUyMjliN2RmM2FlMDFmZDIyNTkxZmIzMGQ1OWZjNzZhNzQ5YjNjZjAyOTBkNiJ9"
+        },
+        {
+          "resource": "repo://src/hhemt/report_renderers/per_sim_conduit_flow.py#L490-L513",
+          "version": "repo-lines-v1:sha256:35e9f80fab963b0bf4d2be346705f2e04c7d47096192880668e5ac39de9acab1:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2ZDQzYzI5OTgzMjM1ODFlNzFjOGM3NTFlOWIxN2VhMTEzMGI5NjI1NzczOTc5MGM4NDg5MWYxMzQwNjRhMDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNkZGI1YTAwMDYzYzI4YzhjNmI3MTBmY2YzZDc0NWE3YTQ4ZjgxMGJkNDQ2NTM0NGFkMDlhY2I1ZjM2YzJmNmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg0ODFmZmU3ZmVlMmE0ZjYyMzQ2MjM0ODljZmRhNDM1ZDUzNjZjNWQ2NDcwZGM0N2Q1NTc2Njk0NGVjOWU1ZGIifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/report_renderers/per_sim_conduit_flow.py#L704-L719",
+          "version": "repo-lines-v1:sha256:5347f0b1091b26114c81c0e22f2b3927b2f9700a3c5fefce3337b39dd5cb2d9c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJjMDM2MTk0Y2JhZTRhZmQ5OTkyZDUzMjk1NmNiYzMzNThjNTU5MDU4ZjczM2RiYjIxOTI3ZDgzMDU0ZGQ1ZTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMxMjhmZTAxZGZhZTIxNThmMjgzYWUxOTEwNGJmOTYxY2ZkZjYzMTJjOGU5ZWUxOTE5ZjFiZjkxMmE5MTI4N2UiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUxNDgxYzA4MzhkZGRmY2RhNzRmNmE4MWZlMDIwMWUwZmM2Y2FjZGMyYTNkY2QwNTg4NjA5MjMwMjAyNmI1YmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkxNWYyOTE5NDdlNmU5YTEyOWE3NGRkNjYzZjY4YzY0MzVmMTE5ZjY4OGVkZDQyNzQ4ODc1NjNlMTdmMWE4MDcifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/report_renderers/per_sim_conduit_flow.py#L887-L901",
+          "version": "repo-lines-v1:sha256:a1326f3d90a37d44ef85d3b97b79ceb60f7a61789ec50d3028514d9dab505a35:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3OGQwN2NiODQ1NWY1ZjdiYThiZGVjNzc2ZGE4ZjQyZDczMWJmOGNhNWY5NTRkZGY4NTBlOWViZTQ5ZjAzOTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MDMyZTk2NGQwOTMyMzUxZTVkMTg1MjY5MjgxYjE3MWEzYTA5YjA4YjI4NmU2NjFlYTQ3MDMyM2M4MmViNGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5Zjc5ZjgyMDIzMzQ4OGQ4N2I3OWE4ZmY2YjY0OGMwMDJlMDdlMDhmMjhlNmNmMjVjMWQzNWZkNWRlYmNhYzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUzZTAwZTExZDE3M2ZjNTQ1NzZlZjg5NDA4Yzg0MDIxZWQ4ZWJkMWU0MjA1NDUxNjA5ODU3OGQ4ZTQxZDJhOGIifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-12T05:22:13.427Z"
+    "at": "2026-12-14T05:15:23.570Z"
   }
 }

@@ -5,7 +5,7 @@ description: Install the supported environment, enter through CLI or Toolkit, pr
 tags: [quickstart, navigation, installation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:22:13.427Z
+    at: 2026-12-14T05:15:23.570Z
 sources:
   - id: openwiki-source-701ea48ca27e88217baaad35
     resource: repo://docs/_snippets/install-commands.md
@@ -23,6 +23,12 @@ sources:
     resource: repo://pyproject.toml
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
+  - id: openwiki-source-f425baa24a8f3742358b8875
+    resource: repo://src/hhemt/adapters/hecras2d.py
+  - id: openwiki-source-9476ec8f72911d35c1c996fe
+    resource: repo://src/hhemt/adapters/hecras2dloose.py
+  - id: openwiki-source-27aa71ade9d5e148a1f5cfc6
+    resource: repo://src/hhemt/adapters/hecras2dpipe.py
   - id: openwiki-source-6d908241e06edc8c89a26aeb
     resource: repo://src/hhemt/adapters/registry.py
   - id: openwiki-source-8eb86505dd5d79a25ac5bae9
@@ -39,11 +45,13 @@ sources:
     resource: repo://src/hhemt/run_plan.py
   - id: openwiki-source-42f09cf054486a12425dd94b
     resource: repo://src/hhemt/runoff.py
+  - id: openwiki-source-244df0efdde1c09a688f9ce6
+    resource: repo://src/hhemt/setup_workflow.py
   - id: openwiki-source-b51a8bc30a6bc6410c75a4e0
     resource: repo://src/hhemt/surface/config.py
   - id: openwiki-source-b0507628fb9723a5ed011ffa
     resource: repo://src/hhemt/toolkit.py
-generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
+generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
 ---
 
 # Quickstart and task routing
@@ -63,7 +71,7 @@ pip install -e . --no-deps
 
 Do not omit `--no-deps` within this route: pip dependency resolution can displace the conda numerical stack. `PYTHONNOUSERSITE=1` prevents user-site packages from shadowing the environment when that is a concern. The lightweight pip route is reduced-support; `[hpc]` supplies the SLURM executor/jobstep/storage plugins. Snakemake itself is a core dependency. See `docs/how-to/installation.md` for environment constraints and alternatives.
 
-The Python installation does not build the solver. Native runs need a separate solver build with `git` and `make` on `PATH` and the compiler, CMake, and MPI from the conda environment. Container runs use the solver in the image. See [Solver builds and containers](integrations/solver-builds-and-containers.md).
+The Python installation does not provide a solver build. Native TRITON and SWMM runs need a separate build; container runs use the solver in the image. HEC-RAS uses a separate terrain and geometry provisioning step with a supplied solver. See [Solver builds and containers](integrations/solver-builds-and-containers.md).
 
 ## Start with two configurations
 
@@ -78,6 +86,8 @@ adapter_keys: [tritonswmm]
 ```
 
 Use `triton` for surface-only flow, `swmm` for standalone drainage, or explicitly list `tritonloose` for one-way forcing of TRITON by flooding from a separate SWMM run. The internal fallback for callers without a selection still contains only `triton`, `tritonswmm`, and `swmm`; it does not make `adapter_keys` optional in analysis YAML. A regular ensemble plans one run per event for each listed adapter. The system YAML supplies inputs and solver source paths; it does not select which adapters run.
+
+The HEC-RAS keys are also opt-in: `hecras2d` uses SWMM hydrology hydrographs, `hecras2dloose` uses flooding from a separate SWMM run, and `hecras2dpipe` translates the SWMM network for a coupled HEC-RAS solve. Check the [HEC-RAS integration guide](integrations/hec-ras-adapters.md) for mesh, solver-image, and result limits before choosing one.
 
 ```bash
 hhemt --help
@@ -100,7 +110,9 @@ status = tk.get_status()
 
 Compile the solver matching your enabled model and hardware; the coupled compile call is not the build recipe for every model. `tk.run` is a supported high-level facade. For controls it does not expose, use `tk.analysis.run(...)`, whose fresh/resume control is `from_scratch`, not `mode`. The facade maps `mode="fresh"` to a full-tree fresh start and defaults to resume. Existing work makes a fresh wipe refuse without explicit authorization. Use scoped force-rerun rather than a wipe to redo selected work.
 
-For native builds of other selections, use `python -m hhemt.setup_workflow` with the same `--system-config` and `--analysis-config`, plus `--compile-triton-only` for `triton` or `tritonloose` (they share the same build), or `--compile-swmm` for `swmm`. For GPU builds, also pass `--hpc-system-config` and `--target-partition`.
+For native builds, use `python -m hhemt.setup_workflow` with the same `--system-config` and `--analysis-config` and the matching flag: `--compile-triton-swmm` for `tritonswmm`, `--compile-triton-only` for `triton` or `tritonloose` (one shared build), or `--compile-swmm` for `swmm`. For a GPU target, pass `--hpc-system-config` and `--target-partition`.
+
+For HEC-RAS, use the same setup entrypoint with `--build-hecras2d`, `--build-hecras2dloose`, or `--build-hecras2dpipe` for the selected adapter. These flags prepare the shared terrain and geometry; they do not compile the HEC-RAS solver. Configure the corresponding `solver_images` entries for preparation and solve.
 
 ## Development checks
 
@@ -126,6 +138,7 @@ The repository's `docs/quickstart.md` also provides a Norfolk example through `N
 | Prepare weather, GIS, SWMM inputs and coupling boundaries | [Scenario inputs and SWMM](integrations/scenario-inputs-and-swmm.md) |
 | Configure terrain sources, retrieval, missing cells, or building footprints | [Surface preparation and source retrieval](integrations/surface-preparation-and-retrieval.md) |
 | Compile native solvers or build/resolve SIFs | [Solver builds and containers](integrations/solver-builds-and-containers.md) |
+| Choose a HEC-RAS adapter or provision terrain, geometry, and solver images | [HEC-RAS preparation, coupling, and results](integrations/hec-ras-adapters.md) |
 | Run or resume a normal ensemble | [Ensemble lifecycle](workflows/ensemble-lifecycle.md) |
 | Diagnose time-series allocation, per-event writes, or two-pass recovery | [Time-series consolidation and recovery](workflows/time-series-consolidation.md) |
 | Reproduce a published or descriptor-based experiment | [Experiment reproduction](workflows/experiment-reproduction.md) |

@@ -5,12 +5,14 @@ description: Select report renderer sets, consume portable bundles without rerun
 tags: [reporting, bundles, portability]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:22:13.427Z
+    at: 2026-12-14T05:15:23.570Z
 sources:
   - id: openwiki-source-5875ee0e4ad357ecdc2127d4
     resource: repo://docs/how-to/model-selection-procedure.md
   - id: openwiki-source-c26c3d0fa341d015d80eb178
     resource: repo://docs/reference/reporting-sets.md
+  - id: openwiki-source-14e1ccc50bd521c20bff45f2
+    resource: repo://src/hhemt/adapters/_hecras_pipe_results.py
   - id: openwiki-source-1e6bf8fb0554c9f030b787ad
     resource: repo://src/hhemt/bundle/__init__.py
   - id: openwiki-source-faeebb5f7c329d37d48cc997
@@ -31,7 +33,9 @@ sources:
     resource: repo://src/hhemt/report_renderers/_reporting_sets.py
   - id: openwiki-source-8a6a2682e3af41ba344a0e7a
     resource: repo://src/hhemt/report_renderers/model_selection.py
-generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
+  - id: openwiki-source-f763c09ac8ac0fa3c2a7be9e
+    resource: repo://src/hhemt/report_renderers/per_sim_conduit_flow.py
+generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
 ---
 
 # Reporting, render bundles, and experiment combination
@@ -52,7 +56,9 @@ The four pages cover the run matrix, device-hour benchmarking, hydraulic RMSE ag
 
 If the base and planned heads use different runoff sources, the pages disclose the hydrology difference rather than presenting the comparison as like-for-like.
 
-The renderer resolves each quantity through the adapter descriptor's consolidated-group map. Not declaring a quantity means absent physics for that comparison, not a zero-valued result. A declared group or variable missing from the consolidated tree is a processing error. The selection page separates quantities into panels and keeps configurations with no common declared quantity in an unranked cost-only panel.
+The renderer resolves each quantity through the adapter descriptor's consolidated-group map. An undeclared group gives a blank RMSE with an absence reason, not zero error. A missing declared group or missing non-conduit variable is a processing error. Conduit variables in an existing link summary are the exception: if either summary omits the variable, the hydraulic comparison leaves RMSE blank. A configuration with no comparable quantity stays in the cost-only panel and is not accuracy-ranked.
+
+The per-simulation conduit figure uses the same optional link-variable reader. For example, HEC-RAS pipe results can supply peak flow but do not supply a full-flow capacity denominator. The utilization panel therefore says **not available** rather than displaying a zero or an empty map. An expected link group missing from an otherwise readable consolidated tree is still an error; that is different from an absent variable in the group.
 
 ## Consume results, not an executable analysis
 
@@ -70,7 +76,7 @@ The loader also requires a layout stamp of at least 35, when `adapter_keys` move
 
 Portable archived configuration uses explicit per-field path policies. Carried inputs become bundle-relative paths, roots become `.` where required, and host-specific binary paths can become `None`. Consumers rebase relative `Path` fields against the bundle root before model validation. This validation checks archive shape, not universal file existence: each consuming operation owns its actual input requirements. In particular, regeneration checks a declared branding file before opening it.
 
-For self-contained emission, the same enumeration drives both the config rewrite and the input copy plan. It visits local terrain source paths individually (`surface_preparation.sources[*].path`), the optional footprint path, per-adapter prebuilt-model paths, and any configured initial-condition raster or polygon file. Descriptor-only entries carry no local path to copy. The plan stages existing inputs at the rewritten locations, including adjacent shapefile sidecars for carried files. Excluded files instead need citation coordinates and get digest-pinned `input_deposit` records; excluded directories are refused because this mechanism hashes files, not directory trees.
+For self-contained emission, the same enumeration drives both the config rewrite and the input copy plan. It visits local terrain source paths individually (`surface_preparation.sources[*].path`), the optional footprint path, per-adapter prebuilt-model paths, configured initial-condition raster or polygon files, and the HEC-RAS mesh breakline and refinement-region paths. Descriptor-only entries carry no local path to copy. The plan stages existing inputs at the rewritten locations, including adjacent shapefile sidecars for carried files. Excluded files instead need citation coordinates and get digest-pinned `input_deposit` records; excluded directories are refused because this mechanism hashes files, not directory trees.
 
 An enabled sweep extends this plan to nonempty carried-Path cells in `system.*` and `analysis.*` columns. Cell files are named under `sheet_inputs/{field}/{digest}/{basename}`, with a truncated SHA-256 directory to distinguish content. The carried sheet and `sensitivity_analysis_definition.csv` use these bundle-relative names; ordinary cell text is preserved. Missing files, directory cells, per-member `system_config_yaml` cells and ambiguous same-name excluded files are refused. Ingest resolves the rewritten cells from the bundle root.
 
@@ -100,6 +106,7 @@ The default output is a ZIP, with child bundle archives and refreshed child figu
 ## Boundaries and further reading
 
 - [Output data model](../concepts/output-data-model.md): consolidated trees consumed by reports.
+- [HEC-RAS adapters](../integrations/hec-ras-adapters.md): mesh inputs and native pipe result limits.
 - [Provenance and publication](../integrations/provenance-and-publication.md): identity and publication contracts.
 - [Experiment reproduction](experiment-reproduction.md): executing an experiment rather than merely rendering its outputs.
 - [Surface preparation and retrieval](../integrations/surface-preparation-and-retrieval.md): local and descriptor-backed inputs.

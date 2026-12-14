@@ -5,7 +5,7 @@ description: Distinguish template-based case acquisition from runnable-bundle in
 tags: [reproducibility, doi, case-study, bundle, container]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:22:13.427Z
+    at: 2026-12-14T05:15:23.570Z
 sources:
   - id: openwiki-source-7a81d87b7263dea117027463
     resource: repo://docs/how-to/doi-roundtrip-e2e.md
@@ -25,7 +25,7 @@ sources:
     resource: repo://src/hhemt/bundle/_sheet.py
   - id: openwiki-source-4acf236050b6b0f83a798bc5
     resource: repo://src/hhemt/experiments.py
-generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
+generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
 ---
 
 # Case studies and DOI reproduction
@@ -42,7 +42,9 @@ The API requires a DOI or PID and explicitly accepts only `zenodo` or `hydroshar
 
 For HydroShare, when a resource ID is available and the listing exposes exactly one ZIP with a checksum, ingest downloads that file directly rather than waiting for a BagIt archive. It verifies a listed plain MD5. If the listing instead has a multipart checksum, the direct fetch requires `--sha256`; the ZIP is verified against that pin before extraction.
 
-HydroShare's BagIt fallback polls archive readiness for 600 seconds by default. `HHEMT_HYDROSHARE_BAG_TIMEOUT_S` accepts a positive finite number of seconds; a readiness timeout reports the resource and the last bag status and task ID. The fallback still validates the BagIt payload before selecting the ZIP; a bare ZIP pin does not bypass that validation. By contrast, case acquisition can use a per-file SHA-256 manifest: it checks BagIt completeness, then verifies the declared payload digests.
+HydroShare's BagIt fallback polls archive readiness for 600 seconds by default. `HHEMT_HYDROSHARE_BAG_TIMEOUT_S` accepts a positive finite number of seconds; a readiness timeout reports the resource and the last bag status and task ID. This bounds readiness polling, not the duration of an individual request or the whole ingest.
+
+On the fallback route, ingest validates the BagIt payload before selecting the ZIP. A bare ZIP pin does not bypass full BagIt validation or make multipart MD5 entries acceptable. By contrast, case acquisition with a non-empty per-file SHA-256 manifest checks BagIt completeness, then verifies the declared payload digests.
 
 The post-extraction gate runs in this order:
 
@@ -58,7 +60,7 @@ These are ingest guards, not a claim that every low-level archive or bundle read
 
 ### Nested surface inputs
 
-The same path policy drives bundle emission, rebasing, and the ingest existence check. Alongside top-level inputs, it visits local terrain sources (`surface_preparation.sources[*].path`), the optional local footprint file (`surface_preparation.footprints.path`), adapter-keyed directories (`prebuilt_model_directories.{*}.path`), and the configured initial-condition raster (`initial_condition.path`) or polygons (`initial_condition.polygons`). Relative values become absolute under the extracted root. A descriptor-backed source has no local `.path` to materialize at ingest; its retrieval belongs to the ensemble's submission prefetch, not this gate.
+The same path policy drives bundle emission, rebasing, and the ingest existence check. Alongside top-level inputs, it visits local terrain sources (`surface_preparation.sources[*].path`), the optional local footprint file (`surface_preparation.footprints.path`), adapter-keyed directories (`prebuilt_model_directories.{*}.path`), the configured initial-condition raster (`initial_condition.path`) or polygons (`initial_condition.polygons`), and HEC-RAS mesh vector inputs (`hecras_mesh.breaklines[*].path` and `hecras_mesh.refinement_regions[*].path`). Relative values become absolute under the extracted root. A descriptor-backed source has no local `.path` to materialize at ingest; its retrieval belongs to the ensemble's submission prefetch, not this gate.
 
 A missing nested path follows the same `input_deposit` lookup as a top-level path: the rebased absolute target must match the deposit's bundle-relative location. A directly fetchable input is downloaded to that location with the manifest's digest pin when present. Otherwise ingest reports the missing path and available citation before constructing the config models. An existing shapefile without its required `.shx` or `.dbf` sidecar is rejected as unreadable.
 

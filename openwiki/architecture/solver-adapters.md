@@ -5,14 +5,26 @@ description: Traces adapter selection through preflight, scenario preparation, e
 tags: [architecture, solver-adapters, orchestration, sensitivity]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:22:13.427Z
+    at: 2026-12-14T05:15:23.570Z
 sources:
+  - id: openwiki-source-8047fbcee71830876d19eaad
+    resource: repo://src/hhemt/adapters/_hecras_family.py
   - id: openwiki-source-a342decbf98cd6d81c16811d
     resource: repo://src/hhemt/adapters/base.py
+  - id: openwiki-source-f425baa24a8f3742358b8875
+    resource: repo://src/hhemt/adapters/hecras2d.py
+  - id: openwiki-source-9476ec8f72911d35c1c996fe
+    resource: repo://src/hhemt/adapters/hecras2dloose.py
+  - id: openwiki-source-27aa71ade9d5e148a1f5cfc6
+    resource: repo://src/hhemt/adapters/hecras2dpipe.py
   - id: openwiki-source-a1a58a4305a84c6533b8a485
     resource: repo://src/hhemt/adapters/license.py
   - id: openwiki-source-6d908241e06edc8c89a26aeb
     resource: repo://src/hhemt/adapters/registry.py
+  - id: openwiki-source-9760498c3e46b9bbad0459f1
+    resource: repo://src/hhemt/adapters/swmm.py
+  - id: openwiki-source-a88bc56cd570e4f0b6a0fd60
+    resource: repo://src/hhemt/adapters/triton.py
   - id: openwiki-source-8eb86505dd5d79a25ac5bae9
     resource: repo://src/hhemt/adapters/tritonloose.py
   - id: openwiki-source-5431e03c2c45d821378132c1
@@ -45,16 +57,18 @@ sources:
     resource: repo://src/hhemt/validation.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
+generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
 ---
 
 # Solver adapters and the ensemble run plan
 
 ## Identity, capabilities, and storage
 
-The adapter key identifies a run. The built-in registration order is `triton` (surface-only), `tritonswmm` (coupled), `swmm` (standalone drainage), then `tritonloose` (one-way SWMM flooding into TRITON). The fallback used by selection helpers when no list is supplied remains the first three; `tritonloose` is opt-in through an explicit `adapter_keys` list. The registry loads modules on demand. Registration checks the six callable acts, the descriptor, the key grammar, and compatibility with pinned tree families; two different instances cannot register the same key.
+The adapter key identifies a run. Built-in registration order is `triton` (surface-only), `tritonswmm` (coupled), `swmm` (standalone drainage), `tritonloose` (one-way SWMM flooding into TRITON), `hecras2d` (HEC-RAS surface), `hecras2dloose` (one-way SWMM flooding into HEC-RAS), and `hecras2dpipe` (HEC-RAS surface and pipe network). The selection helper's internal fallback remains `triton`, `tritonswmm`, and `swmm`; it does not supply a default for analysis YAML, which requires an explicit `adapter_keys` list. The registry loads modules on demand. Registration checks the six callable acts, the descriptor, the key grammar, and compatibility with pinned tree families; two different instances cannot register the same key.
 
 A descriptor declares the inputs and parallel forms an adapter accepts, plus output, checkpoint, and reader metadata. Preflight rejects unknown keys separately from input compatibility. The capability check tests `SWMM_model` for the network and the local paths from `surface_preparation` plus `watershed_gis_polygon` for surface products; descriptor-keyed sources add no local path to that check. A path alone is not a selection: common scenario paths come from the scenario, while model paths come from optional adapter-module declarations, and historical compatibility fields can remain populated when a model is not selected.
+
+The five loose SWMM flooding files are shared scenario paths, not adapter declarations. The scenario core adds them when an enabled adapter declares the `flooding` source; duplicate or unknown path fields are declaration errors.
 
 The **tree family** is the top-level output branch, not the adapter key. The three original branches stay pinned to `/triton_only`, `/tritonswmm`, and `/swmm_only`; an unpinned key defaults to its own family unless it declares another. `tritonloose` declares `/triton_loose`. Descriptors can also name the groups that report renderers read. **Persisted run names** instead use the key: for example `run_{key}_evt-{event_id}` and `_status/c_run_{key}_evt-{event_id}_complete.flag`. The registry's name templates validate event/member fragments and preserve existing spellings.
 
@@ -69,6 +83,8 @@ For a regular launch, the adapter-list check reports a change before submission 
 ## One-way runoff and shared provisioning
 
 `tritonloose` runs standalone EPA SWMM during preparation, groups non-outfall flooding by DEM cell, and passes the resulting hydrographs to the TRITON-only binary. There is no flow back into SWMM during the surface run. In contrast, `tritonswmm` gives the coupled solver both the network and the surface products. The loose adapter reads only surface products at the solver boundary; its flooding source is independent of `toggle_use_swmm_for_hydrology`.
+
+When `tritonloose` and `hecras2dloose` are both selected, preparation runs the shared SWMM flooding source once and both solvers consume its hydrographs.
 
 For each enabled surface adapter, the selector looks up the analysis's `runoff_source` in the descriptor's map, then runs each distinct implementation once in registry order. Network-only adapters do not contribute a source. A missing mapping or an unknown implementation raises `ProcessingError`. `swmm_hydrographs` is the default; `rain_on_grid` supplies gross rainfall by zone only where the adapter declares support.
 
@@ -89,7 +105,7 @@ Registration and `is_registered()` establish identity, not license clearance. Re
 | `judge_completion` | Reads solver files for one stage; an exit code alone is not a verdict. `model_run_completed()` requires `COMPLETE` for every stage without composing the chain. |
 | `consolidate` | The built-in implementations expose per-scenario summary writing through the protocol. The production time-series runner still calls `write_summary_outputs()` directly with a model key and scope. Analysis-level assembly is a separate step: it filters its supported output modes by planned tree family before populating the DataTree. |
 
-The shared loop starts at the first incomplete stage on a normal restart (stage zero on a forced run), waits for each launched stage, and does not start later stages after a non-`COMPLETE` verdict. All four registered adapters currently return one `solve` stage; the multi-stage interface does not add a registered HEC-RAS adapter.
+The shared loop starts at the first incomplete stage on a normal restart (stage zero on a forced run), waits for each launched stage, and does not start later stages after a non-`COMPLETE` verdict. The TRITON and standalone SWMM adapters use one `solve` stage; all three HEC-RAS adapters use an ordered `prepare` → `solve` chain. See [HEC-RAS adapters](../integrations/hec-ras-adapters.md) for route and stage details.
 
 This is a dispatch seam, not a guarantee that an arbitrary external solver has end-to-end support. Scenario preparation enumerates built-ins, path declarations use the existing `ScenarioPaths` schema, and the production tree assembler still has a mode map. The tracked conformance test exercises all six acts with a solver-free double, including explicit process launch after composition and checking that the written summary matches the run output. The declaration-residue test checks selected core files for model-name branches and tables and verifies that planted examples are detected. These tests were inspected in Git, not executed.
 

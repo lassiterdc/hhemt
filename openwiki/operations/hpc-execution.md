@@ -5,14 +5,22 @@ description: Configuration-selected execution locus, per-rule versus single-allo
 tags: [hpc, slurm, resources, mpi, gpu]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:22:13.427Z
+    at: 2026-12-14T05:15:23.570Z
 sources:
   - id: openwiki-source-285b1969e3dfb9f60551e7ab
     resource: repo://docs/how-to/hpc-profile-setup.md
   - id: openwiki-source-e4e3b234839bf932f2ec7085
     resource: repo://src/hhemt/_compile_venue.py
+  - id: openwiki-source-8047fbcee71830876d19eaad
+    resource: repo://src/hhemt/adapters/_hecras_family.py
   - id: openwiki-source-a342decbf98cd6d81c16811d
     resource: repo://src/hhemt/adapters/base.py
+  - id: openwiki-source-f425baa24a8f3742358b8875
+    resource: repo://src/hhemt/adapters/hecras2d.py
+  - id: openwiki-source-9476ec8f72911d35c1c996fe
+    resource: repo://src/hhemt/adapters/hecras2dloose.py
+  - id: openwiki-source-27aa71ade9d5e148a1f5cfc6
+    resource: repo://src/hhemt/adapters/hecras2dpipe.py
   - id: openwiki-source-a1a58a4305a84c6533b8a485
     resource: repo://src/hhemt/adapters/license.py
   - id: openwiki-source-21b9d8cf4c93042742d6c138
@@ -33,7 +41,7 @@ sources:
     resource: repo://src/hhemt/validation.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
+generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
 ---
 
 # SLURM execution and resource contracts
@@ -79,6 +87,10 @@ GRES multi-GPU jobs deliberately use `tasks=N`, `mpi=True`, and `tasks_per_gpu=0
 When `max_concurrent_cpus` is set, each resource block carries `hhemt_cpus`. CPU rules use tasks × CPUs/task; GPU rules use GPUs × CPUs/task, except full-node exclusive GPU jobs, whose weight is nodes × physical CPUs/node. Missing topology in that exclusive case raises instead of undercounting charged CPUs.
 
 The adapter declares its supported parallel forms and composes an ordered chain of `LaunchStage` values. Each supplies a name, executable, arguments, solver-specific environment, resume step, and optional image and GPU guard record key. The runner owns scheduler/MPI wrapping, the container host environment, module loads, and process startup. A serial-only adapter such as standalone SWMM runs without an MPI wrapper even at a SLURM locus. Other adapters use `srun` for either HPC family or a resolved SLURM locus; without `srun`, MPI/hybrid uses `mpirun` and the other forms use no MPI launcher.
+
+The HEC-RAS family declares only the serial launch form. Both `prepare` and `solve` therefore run without an inner `srun`, `mpirun`, or GPU-binding guard, even inside a SLURM-scheduled job. Serial here describes launch shape, not thread count: native `RasUnsteady` sets both OpenMP and MKL threads from the analysis (default one).
+
+The serial `prepare` stage still runs under Apptainer in its own Wine image. In the current native solve route, `solve` runs the Linux engine in a separate image or, for a `solve` engine entry, directly from the installed engine directory. The shared geometry build uses the same digest-based image resolution through a setup helper rather than an event launch. Neither an image nor a host engine entry changes the workflow's scheduler locus. See [HEC-RAS adapters](../integrations/hec-ras-adapters.md) for the stage and route details.
 
 The batch-job GRES multi-GPU inner launch uses explicit `--ntasks=N --gpus-per-task=1`, drops `--overlap`, and inserts the GPU guard when the adapter supplies a record key. The same multi-GPU branch at a SLURM locus outside `batch_job` keeps `--overlap` and has no wrapper. Single-GPU and shared-allocation GRES retain `--ntasks-per-gpu=1`; the `gpus` flavor uses explicit tasks with per-task GPUs and keeps `--overlap`.
 

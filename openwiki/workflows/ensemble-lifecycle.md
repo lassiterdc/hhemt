@@ -5,8 +5,10 @@ description: Follow a configured ensemble from CLI or Toolkit through generated 
 tags: [workflow, ensemble, snakemake, execution]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:22:13.427Z
+    at: 2026-12-14T05:15:23.570Z
 sources:
+  - id: openwiki-source-8047fbcee71830876d19eaad
+    resource: repo://src/hhemt/adapters/_hecras_family.py
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
   - id: openwiki-source-15bc8d0cbe6b4bd1d7c8f314
@@ -41,7 +43,7 @@ sources:
     resource: repo://src/hhemt/toolkit.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
+generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
 ---
 
 # Ensemble workflow lifecycle
@@ -100,6 +102,8 @@ The model runner asks the selected adapter to check its native build; container 
 
 The shared launch loop starts at the first unfinished stage when resuming, asks the adapter to judge each stage after it exits, and starts no later stage after a `FAILED` or `INCOMPLETE` verdict.
 
+The two HEC-RAS event stages are inside one model/event run rule, not separate DAG rules. `prepare` uses its configured Wine image and is complete only with a successful preparation record and solver input files. In the native solve route, `solve` requires the solver finish line and a plan HDF with results. A solve retry can reuse completed preparation. The launcher builds the command for each stage separately; serial-only launch removes the inner MPI/SLURM launcher, not image wrapping or the scheduler job that hosts the rule. See [HEC-RAS adapters](../integrations/hec-ras-adapters.md).
+
 In a sensitivity master Snakefile, each head adapter has its own run and process rules. For analysis-wide `which="both"`, the process rule receives the descriptor's own scope: `both` for coupled adapters, `TRITON` for surface-input adapters, and `SWMM` otherwise. A narrower explicitly requested scope is passed through unchanged. The rule depends on its own run flag and member inputs, so a standalone SWMM process step does not implicitly wait for a surface solver. Serial-only simulation rules have priority 20 versus 0 for other simulation rules; this is scheduling preference, not an additional dependency.
 
 The process-rule template supports a separate processing stage; the generator also supports a configured combined simulation/processing shell. Do not treat Snakemake grouping as synonymous with that combined shell: their retry semantics differ.
@@ -129,6 +133,8 @@ Auto locus comes from configuration, not ambient `SLURM_JOB_ID`: local/unspecifi
 `WorkflowResult.success` on an unwaited detached launch certifies launch only. `phases_completed` is derived from requested phase flags, and `events_processed` is the in-scope integer-index list; neither is an observed per-stage/per-event completion ledger. Read durable status and produced outputs for actual progress.
 
 Partial failures and retried-to-success disclosures are collected on local blocking and waited single-allocation paths, not tmux batch runs. Empty `partial_failures` on a detached or tmux receipt is not proof that all rules succeeded. The CLI routes the result through a shared reporter that checks `success` even for dry-run and returns workflow-failure exit 3; exceptions use the class-based exit mapping.
+
+A failed blocking local Snakemake run returns its exit code in the message, the log path, and up to ten `Error in rule` blocks, with never-finished jobs first and retried successes in the remaining slots. A missing or unreadable log cannot identify a rule; the message says so. The blocking failure sweep preserves this diagnostic when the run already failed, but replaces a misleading success message if it discovers permanent failures. A retry that later finished is disclosed separately and does not change `success`.
 
 ## Adjacent concerns
 

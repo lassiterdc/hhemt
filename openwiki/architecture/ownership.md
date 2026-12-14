@@ -5,7 +5,7 @@ description: Maps the public Toolkit facade to shared system resources, analysis
 tags: [architecture, ownership, orchestration]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:22:13.427Z
+    at: 2026-12-14T05:15:23.570Z
 sources:
   - id: openwiki-source-a6e64a9e870fd90853fbe3e5
     resource: repo://src/hhemt/adapters/_triton_family.py
@@ -19,6 +19,8 @@ sources:
     resource: repo://src/hhemt/execution.py
   - id: openwiki-source-cbb6b02e668804cc97a4e3d1
     resource: repo://src/hhemt/run_simulation_runner.py
+  - id: openwiki-source-42f09cf054486a12425dd94b
+    resource: repo://src/hhemt/runoff.py
   - id: openwiki-source-92b126da4e4928a37957abfc
     resource: repo://src/hhemt/scenario.py
   - id: openwiki-source-6f5ee698913e6f2bb99939d1
@@ -29,7 +31,7 @@ sources:
     resource: repo://src/hhemt/system.py
   - id: openwiki-source-b0507628fb9723a5ed011ffa
     resource: repo://src/hhemt/toolkit.py
-generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
+generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
 ---
 
 # System, analysis, and scenario ownership
@@ -68,6 +70,8 @@ Analysis construction checks that the configured toolkit SHA equals the running 
 ## Scenario-local responsibility
 
 A scenario derives its stable event identity from the analysis's weather event indexers and roots its paths under `sims/{event_id}`. `build_scenario_paths()` supplies the shared paths and asks registered adapters for model-specific fields and directories using the analysis selection. An adapter may retain a compatibility path even when not selected, so path presence does not establish run membership. The scenario owns preparation inputs and helpers, a `TRITONSWMM_run`, and independent per-adapter JSON logs so concurrent models do not share one model-log document.
+
+Path merging rejects duplicate or unknown fields. The scenario core, not either loose adapter, declares the SWMM input, report, binary output, and hydrograph pair when an enabled adapter declares the `flooding` source. `tritonloose` and `hecras2dloose` can therefore share those files without sharing solver paths or model logs; runoff dispatch runs each distinct source only once.
 
 Event preparation writes weather and boundary inputs and dispatches the runoff sources named by enabled adapters. Adapter input builders that need surface products run after event hydrographs are written. For example, `tritonloose` writes an event-local TRITON configuration referencing the loose SWMM flooding hydrographs; it does not prepare a new system surface.
 
