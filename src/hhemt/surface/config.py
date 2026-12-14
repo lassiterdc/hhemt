@@ -33,9 +33,9 @@ class InputReference(SurfaceModel):
         default=None,
         min_length=1,
         description=(
-            "License of a user-supplied file: an SPDX identifier, or `unknown`. Unset is reported as `unknown` "
-            "and listed as a finding when the analysis is bundled or published. Refused beside `descriptor`, "
-            "whose own record states the license."
+            "An SPDX license identifier for a supplied file, or `unknown`. An unset value is reported as "
+            "`unknown` and listed as a finding when the analysis is bundled or published. The field is refused "
+            "beside `descriptor`, whose record states the license."
         ),
     )
 
@@ -175,10 +175,10 @@ class SurfacePreparation(SurfaceModel):
     acknowledged_data_year_intervals: list[str] = Field(
         default_factory=list,
         description=(
-            "The exact set of distinct calendar-year intervals (`YYYY/YYYY`) spanned by the year-tracked inputs "
-            "whose data year is known, when that set has more than one member. Surface preparation and "
-            "preflight refuse a mixed set unless this list names it exactly, and refuse a list naming a "
-            "different set."
+            "The list must equal the set of distinct calendar-year intervals, written `YYYY/YYYY`, spanned by "
+            "the year-tracked inputs whose data year is known, when that set has more than one member. Surface "
+            "preparation and preflight refuse a mixed set unless this list equals the set, and refuse a list "
+            "that equals a different set."
         ),
     )
 
