@@ -48,7 +48,9 @@ def _dem(path: Path) -> Path:
 def _system(tmp_path, mode="grid_matched", images=None, requested=frozenset()):
     return SimpleNamespace(
         cfg_system=SimpleNamespace(
-            hecras_mesh=SimpleNamespace(mode=mode), system_directory=tmp_path / "sys", solver_images=images or {}
+            hecras_mesh=SimpleNamespace(mode=mode, nominal_cell_size_m=20.0, breaklines=[], refinement_regions=[]),
+            system_directory=tmp_path / "sys",
+            solver_images=images or {},
         ),
         sys_paths=SimpleNamespace(dem_processed=_dem(tmp_path / "dem.asc")),
         requested_builds=requested,
@@ -91,7 +93,7 @@ def test_hecras2d_resolves_from_the_registry_with_its_licensed_programs():
 def test_the_descriptor_declares_exactly_what_the_measurement_found_working():
     declared = registry.descriptor("hecras2d")
     assert RECORD["steps"]["variable_mesh"]["status"] == "failed"
-    assert declared.mesh_modes == frozenset({"grid_matched"})
+    assert declared.mesh_modes == frozenset({"grid_matched", "variable"})
     assert RECORD["steps"]["initial_condition_results_file"]["status"] == "failed"
     assert declared.initial_water_sources == frozenset({"seed_from_open_water"})
     assert declared.reads_initial_discharge is False
@@ -156,9 +158,23 @@ def test_a_failed_shared_build_record_is_not_a_complete_build(tmp_path):
     assert family.shared_build_complete(folder) is False
 
 
-def test_the_variable_mesh_is_refused_by_provision_with_the_measured_failure(tmp_path):
-    with pytest.raises(ConfigurationError, match="pythonnet"):
-        registry.get("hecras2d").provision(_system(tmp_path, mode="variable"))
+def test_a_variable_mesh_reaches_the_shared_build_as_hhemt_placed_points_not_a_mesher_refusal(tmp_path, monkeypatch):
+    system = _system(tmp_path, mode="variable", requested=frozenset({"hecras2d"}), images=_images())
+    calls = []
+
+    def fake_build(system, key, mesh, grid, folder, *, run_stage, recompile):
+        calls.append((mesh.mode, mesh.nominal_cell_size_m, folder))
+        folder.mkdir(parents=True)
+        (folder / "shared_result.json").write_text(json.dumps({"steps": [{"ok": True}]}))
+        (folder / f"proj.g{family.GEOMETRY_NUMBER}.hdf").write_bytes(b"")
+
+    monkeypatch.setattr(family, "build_shared", fake_build)
+    registry.get("hecras2d").provision(system)
+    (mode, nominal, folder), grid = calls[0], family.prepared_grid(system)
+    assert (mode, nominal) == ("variable", 20.0)
+    assert folder != family.shared_build_dir(system, family.hp.MeshSettings("grid_matched"), grid)
+    system.cfg_system.hecras_mesh.nominal_cell_size_m = 10.0
+    assert family.shared_build_dir(system, family._mesh_settings(system.cfg_system), grid) != folder
 
 
 def test_an_unset_mesh_stanza_is_refused_by_provision(tmp_path):
@@ -317,7 +333,7 @@ def test_preflight_refuses_mask_while_hecras2d_is_listed():
     validate_mask_support(SimpleNamespace(inside_source=keep, between_sources=keep, outside_sources=keep), descriptors)
 
 
-def test_preflight_refuses_the_variable_mesh_an_unset_mesh_a_free_outflow_edge_and_an_open_edge(monkeypatch):
+def test_preflight_refuses_an_unset_mesh_a_free_outflow_edge_and_an_open_edge(monkeypatch):
     _listed(monkeypatch)
     records = [
         water_level_boundary.BoundaryRecord(0, "water_level", None, ("O1",), ((0.0, 0.0), (1.0, 0.0))),
@@ -332,7 +348,7 @@ def test_preflight_refuses_the_variable_mesh_an_unset_mesh_a_free_outflow_edge_a
         return {error.field for error in result.errors}
 
     both = {"analysis.external_boundary_type_attribute", "analysis.open_boundaries"}
-    assert run(SimpleNamespace(mode="variable")) == both | {"system.hecras_mesh.mode"}
+    assert run(SimpleNamespace(mode="variable")) == both
     assert run(None) == both | {"system.hecras_mesh"}
     assert run(SimpleNamespace(mode="grid_matched")) == both
 

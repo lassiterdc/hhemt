@@ -6,7 +6,7 @@ hhemt copies this file byte for byte into each run directory as ``hecras_prepare
 beside it and records the script's SHA-256 with the run. It serves two stages with two parameter files (DR-5):
 
 ``shared_build``   once per system and mesh setting, in provision: the terrain HDF from the prepared DEM, the mesh
-                   (grid-matched points are already written by hhemt; ``variable`` mode asks HEC-RAS's mesher for them)
+                   (the computation points are already written by hhemt, for every mesh mode)
                    and the geometry preprocessing.
 ``event_prepare``  once per event: preprocessing of the event's plan (boundary data, initial water, rain), against
                    the copied shared geometry.
@@ -29,10 +29,8 @@ Parameters (JSON object):
     projection_prj          the CRS file HEC-RAS reads
     units                   "Meters" or "Feet", the terrain's elevation units
     terrain_hdf             the terrain HDF to create
-    mesh_mode               "grid_matched" or "variable"
-    nominal_cell_size_m     variable mode: the mesher's nominal cell size
-    horizontal_epsg         variable mode: the system CRS's EPSG code; refinement regions are reprojected to it
-    refinement_regions      variable mode: [{"path": ..., "cell_size_m": ...}]
+    mesh_mode               always "grid_matched", the value that means the computation points are already written by
+                            hhemt (it writes them for every mesh mode, DR-7); the mesh step generates nothing
 
 The script never raises out of a step: each step's outcome (``ok``, seconds, a detail or the failure text) is one entry
 of the result record, because the Rivanna measurement of DR-13 records exactly those outcomes. It exits non-zero when any
@@ -105,35 +103,8 @@ def _terrain(params):
 
 
 def _mesh(params):
-    mode = params["mesh_mode"]
-    if mode == "grid_matched":
-        return "points already written by hhemt; nothing to generate"
-    from ras_commander.geom import GeomMesh
-
-    # Breaklines are already in the geometry text: hhemt's writer authors the BreakLine blocks from the system's
-    # breakline layers (DR-1), and GeomMesh.generate reads them from the .g## text with their near and far spacing.
-    cell = params["nominal_cell_size_m"]
-    # hhemt writes no geometry HDF (ADR-22) and both add_refinement_region and generate refuse a geometry without a
-    # compiled one, so the first generate compiles it through Ras.exe; the regions, reprojected into the system
-    # CRS as the writer reprojects the breaklines, are added to it before the second generate places the points.
-    # generate needs a points block to compile, and the writer wrote none for this mode, so HEC's own regular-interval
-    # point generator seeds one from the perimeter and the nominal cell size; the mesher then places the real points.
-    seed = GeomMesh.generate_computation_points(params["geometry"], cell_size=cell)
-    if not seed.ok:
-        raise RuntimeError(f"HEC-RAS point generator reported failure: {seed}")
-    result = GeomMesh.generate(params["geometry"], cell_size=cell, recompile_via_rasexe=True)
-    regions = params.get("refinement_regions", [])
-    if regions and result.ok:
-        import geopandas as gpd
-
-        for spec in regions:
-            layer = gpd.read_file(spec["path"]).to_crs(epsg=params["horizontal_epsg"])
-            for polygon in layer.explode(index_parts=False).geometry:
-                GeomMesh.add_refinement_region(params["geometry"], polygon, spec["cell_size_m"])
-        result = GeomMesh.generate(params["geometry"], cell_size=cell)
-    if not result.ok:
-        raise RuntimeError(f"HEC-RAS mesher reported failure: {result}")
-    return {"mesher": "GeomMesh.generate", "nominal_cell_size_m": cell}
+    # hhemt writes the computation points of every mesh mode into the geometry text (DR-7), so nothing is generated.
+    return "points already written by hhemt; nothing to generate"
 
 
 def _associate_terrain(params):

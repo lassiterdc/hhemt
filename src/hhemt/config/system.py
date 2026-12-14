@@ -98,23 +98,35 @@ class HecrasMeshFile(BaseModel):
 
 
 class HecrasMesh(BaseModel):
-    """The HEC-RAS mesh stanza (DR-3): a mode, and for the variable mode the inputs of HEC-RAS's own mesher."""
+    """The HEC-RAS mesh stanza (DR-3): a mode, and for ``variable`` the inputs of hhemt's cell placement (DR-7)."""
 
     model_config = ConfigDict(extra="forbid")
 
     mode: Literal["grid_matched", "variable"] = Field(
-        description="`grid_matched` puts one cell on each DEM cell; `variable` lets HEC-RAS's mesher place the cells."
+        description=(
+            "`grid_matched` puts one cell on each DEM cell; `variable` has hhemt place the cell centres "
+            "(a lattice at `nominal_cell_size_m`, refined per `refinement_regions`, with rows of points along "
+            "`breaklines`) and hands HEC-RAS those points."
+        )
     )
     nominal_cell_size_m: float | None = Field(
         default=None,
         gt=0,
-        description="Nominal cell size in meters of the variable mesh. Required when `mode` is `variable`.",
+        description=(
+            "Spacing in meters of the lattice of cell centres outside every refinement region. Required when "
+            "`mode` is `variable`."
+        ),
     )
     breaklines: list[HecrasMeshFile] = Field(
-        default_factory=list, description="Breakline files of the variable mesh, each with its own cell size."
+        default_factory=list,
+        description="Breakline files of the variable mesh; points are placed along each line at its `cell_size_m`.",
     )
     refinement_regions: list[HecrasMeshFile] = Field(
-        default_factory=list, description="Refinement-region files of the variable mesh, each with its own cell size."
+        default_factory=list,
+        description=(
+            "Refinement-region polygon files of the variable mesh; the lattice inside each polygon has its "
+            "`cell_size_m` spacing, and the finest region wins where polygons overlap."
+        ),
     )
 
     @model_validator(mode="after")
@@ -390,9 +402,11 @@ class system_config(cfgBaseModel):
             "How the HEC-RAS 2D mesh is made. Unset for a system that lists no HEC-RAS adapter; preflight "
             "refuses an analysis that lists a HEC-RAS adapter while this is unset, because the mesh decides the "
             "results and has no default. `mode: grid_matched` puts one HEC-RAS cell on each DEM cell, the grid "
-            "TRITON solves on, so a comparison maps cell to cell. `mode: variable` takes the inputs HEC-RAS's own "
-            "mesher takes: `nominal_cell_size_m`, and optional `breaklines` and `refinement_regions`, each a list of "
-            "`{path, cell_size_m}` GIS files with their own cell size, and HEC-RAS places the cells."
+            "TRITON solves on, so a comparison maps cell to cell. `mode: variable` has hhemt place the cell "
+            "centres itself: a square lattice at `nominal_cell_size_m`, refined to each `refinement_regions` file's "
+            "`cell_size_m` inside its polygons, plus an evenly spaced row of points along each `breaklines` "
+            "feature at its `cell_size_m`; HEC-RAS receives these points. `breaklines` and `refinement_regions` "
+            "are each a list of `{path, cell_size_m}` GIS files."
         ),
         json_schema_extra=field_meta(),
     )
