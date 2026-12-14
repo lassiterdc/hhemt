@@ -2545,7 +2545,12 @@ class TRITONSWMM_scenario:
 
         # An analysis that lists only HEC-RAS adapters runs no TRITON or SWMM model, so no native build of
         # one is required; each HEC-RAS adapter gates its own shared build at its compile refusal.
-        if not any(model_enabled(self._system, key) for key in ("triton", "tritonswmm", "swmm", "tritonloose")):
+        if not (
+            model_enabled(self._system, "triton")
+            or model_enabled(self._system, "tritonswmm")
+            or model_enabled(self._system, "swmm")
+            or model_enabled(self._system, "tritonloose")
+        ):
             return
 
         # Validate backend is available. The compilation marker depends on

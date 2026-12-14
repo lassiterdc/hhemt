@@ -367,7 +367,7 @@ class OutfallBoundary:
     """The boundary an outfall carries (ADR-24).
 
     ``kind`` is ``normal_depth`` (SWMM ``FREE`` or ``NORMAL``, with ``friction_slope``), ``fixed`` (``stage_m``),
-    ``tidal`` (``points``: hour of day and stage in metres) or ``timeseries`` (``points``: time and stage in metres, the
+    ``tidal`` (``points``: hour of day and stage in meters) or ``timeseries`` (``points``: time and stage in meters, the
     time in hours from the simulation start when ``dates`` is empty and otherwise ``dates[i]`` plus that many hours).
     """
 
@@ -379,7 +379,7 @@ class OutfallBoundary:
     dates: tuple[datetime | None, ...] = ()
 
     def stage_series_m(self, start: datetime, steps: int, interval_s: int) -> list[float]:
-        """The stage in metres at ``steps`` times ``interval_s`` apart from ``start``; normal depth has no stage."""
+        """The stage in meters at ``steps`` times ``interval_s`` apart from ``start``; normal depth has no stage."""
         if self.kind == "normal_depth":
             raise ValueError(f"outfall {self.node!r} is a normal-depth boundary and has no stage series")
         seconds = np.arange(steps, dtype="float64") * interval_s
@@ -1252,7 +1252,7 @@ def _offset_m(
     findings: _Findings,
     label: str = "conduit",
 ) -> float | None:
-    """A conduit end's height above its node's invert in metres (DR-10); ``None`` after a refusal."""
+    """A conduit end's height above its node's invert in meters (DR-10); ``None`` after a refusal."""
     if token == "*":
         return 0.0
     value = _float(token)
@@ -1834,7 +1834,7 @@ def write_pipe_network_hdf(
 ) -> None:
     """Write ``network`` into ``geometry_hdf``, replacing any pipe group it already holds (DR-3, DR-12).
 
-    ``terrain_elevation_m`` gives the ground elevation in metres at every node (the adapter samples the prepared
+    ``terrain_elevation_m`` gives the ground elevation in meters at every node (the adapter samples the prepared
     terrain at the node's position); HEC-RAS does not derive it, so a node without one is refused. ``Depth`` is the
     terrain minus the invert. ``written_at`` stamps the network group's ``Data Date`` and ``Property Tables Last
     Computed`` attributes and is the current time when omitted.

@@ -102,7 +102,7 @@ class _BoundaryRecordLike(Protocol):
 class PreparedGrid:
     """The prepared DEM's grid: north-up, ``ncols`` by ``nrows`` square cells of ``cell_size_m``.
 
-    ``x_min`` and ``y_max`` are the outer west and north edges, in the system CRS's metre units.
+    ``x_min`` and ``y_max`` are the outer west and north edges, in the system CRS's meter units.
     """
 
     ncols: int

@@ -184,7 +184,7 @@
     },
     {
       "id": "claim_0271f085bce540a2b16bfec30d3b698a",
-      "statement": "Loose network dryness is recorded after the written hydrographs pass volume closure; a reported Flooding Loss at or below 1 cubic metre requires hydrograph volume at or below that same floor, and a failure raises before the log update.",
+      "statement": "Loose network dryness is recorded after the written hydrographs pass volume closure; a reported Flooding Loss at or below 1 cubic meter requires hydrograph volume at or below that same floor, and a failure raises before the log update.",
       "evidence": [
         {
           "resource": "repo://src/hhemt/runoff.py#L141-L160",

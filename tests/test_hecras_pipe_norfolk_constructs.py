@@ -383,7 +383,7 @@ def test_a_functional_area_with_a_power_is_integrated(tmp_path: Path) -> None:
     assert _area(tmp_path, "FUNCTIONAL 2 0.5 4") == pytest.approx(4 + 2 * math.sqrt(2) / 1.5)
 
 
-def test_storage_area_stays_in_square_metres_for_a_us_file(tmp_path: Path) -> None:
+def test_storage_area_stays_in_square_meters_for_a_us_file(tmp_path: Path) -> None:
     network = _accepted(
         _storage_model(tmp_path, "TABULAR SC", [(0, 10), (2, 30)], 2, options="FLOW_UNITS CFS\nLINK_OFFSETS DEPTH")
     )

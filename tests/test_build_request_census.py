@@ -206,6 +206,15 @@ _EXCUSES: tuple[_Excuse, ...] = (
     ),
     _Excuse(
         _STUBBED,
+        "tests/test_hecras_launch_patches5.py",
+        'monkeypatch.setattr(hhemt.scenario, "TRITONSWMM_scenario", MagicMock(return_value=scenario))',
+        (
+            "tests/test_hecras_launch_patches5.py::test_a_hecras_adapter_consolidates_without_entering_triton_swmm_processing",
+            "tests/test_hecras_launch_patches5.py::test_a_non_hecras_model_still_takes_the_triton_swmm_processing_path",
+        ),
+    ),
+    _Excuse(
+        _STUBBED,
         "tests/test_cli_05_run_experiment.py",
         "tk = Toolkit(SimpleNamespace(analysis=SimpleNamespace(run=_spy)))",
         ("tests/test_cli_05_run_experiment.py::test_toolkit_run_refuses_unknown_mode",),
