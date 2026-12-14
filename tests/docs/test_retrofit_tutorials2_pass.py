@@ -181,7 +181,10 @@ def _call_retrieve_df_setup(tmp_path: Path, columns: list[str]):
     sheet = tmp_path / "sheet.csv"
     pd.DataFrame({"member_id": ["a", "b"], **{c: ["1", "2"] for c in columns}}).to_csv(sheet, index=False)
     stand_in = types.SimpleNamespace(
-        experiment=types.SimpleNamespace(cfg_analysis=types.SimpleNamespace(sensitivity_analysis=sheet))
+        experiment=types.SimpleNamespace(
+            cfg_analysis=types.SimpleNamespace(sensitivity_analysis=sheet),
+            analysis_paths=types.SimpleNamespace(analysis_dir=tmp_path),
+        )
     )
     return TRITONSWMM_sensitivity_analysis._retrieve_df_setup(stand_in)
 

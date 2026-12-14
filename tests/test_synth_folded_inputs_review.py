@@ -41,14 +41,14 @@ _SHAPE_ALLOWED_OVERLAY_KEYS = frozenset(
     }
 )
 
-# The files that name the overlaid fixture: its definition and the four consumers that census lists, the two
-# single-sim consumers and the two class-matrix consumers.
+# The files that name the overlaid fixture: its definition and the five consumers that census lists.
 _SHAPE_CONSUMER_FILES = frozenset(
     {
         "tests/conftest.py",
         "tests/test_model_selection_end_to_end_rivanna.py",
         "tests/test_sensitivity_class_inputs_rivanna.py",
         "tests/test_synth_01_singlesim.py",
+        "tests/test_triton_rain_on_grid_rivanna.py",
         "tests/test_version_migration_state.py",
     }
 )
