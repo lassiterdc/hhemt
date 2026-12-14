@@ -886,6 +886,16 @@ class analysis_config(cfgBaseModel):
             "swmm_threads (coupled SWMM) and swmm_standalone_threads (standalone SWMM)."
         ),
     )
+    hecras_threads: int | None = Field(
+        None,
+        ge=1,
+        description=(
+            "Threads every HEC-RAS solve uses, separate from TRITON's n_omp_threads. It sets the solver's "
+            "OMP_NUM_THREADS and MKL_NUM_THREADS and the CPU count the workflow requests for each HEC-RAS solve "
+            "job (one task, this many CPUs, no GPU). Left unset, HEC-RAS uses n_omp_threads, else 1, and the "
+            "job's request is the run mode's own."
+        ),
+    )
     swmm_threads: int = Field(
         1,
         ge=1,
