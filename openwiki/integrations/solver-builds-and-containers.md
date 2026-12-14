@@ -1,11 +1,11 @@
 ---
 type: integration
 title: Solver builds and container identity
-description: Native compilation boundaries, partition-resolved GPU targets, identity-derived Apptainer images, and transactional SIF verification.
+description: Native TRITON and SWMM builds, HEC-RAS geometry preparation and stage identity, and transactional verification of partition SIFs.
 tags: [solver, compilation, containers, apptainer, identity]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:22:13.427Z
+    at: 2026-12-14T05:15:23.570Z
 sources:
   - id: openwiki-source-9b00d480292dea607c832ef8
     resource: repo://containers/README.md
@@ -15,8 +15,12 @@ sources:
     resource: repo://justfile
   - id: openwiki-source-e4e3b234839bf932f2ec7085
     resource: repo://src/hhemt/_compile_venue.py
+  - id: openwiki-source-8047fbcee71830876d19eaad
+    resource: repo://src/hhemt/adapters/_hecras_family.py
   - id: openwiki-source-a342decbf98cd6d81c16811d
     resource: repo://src/hhemt/adapters/base.py
+  - id: openwiki-source-27aa71ade9d5e148a1f5cfc6
+    resource: repo://src/hhemt/adapters/hecras2dpipe.py
   - id: openwiki-source-a1a58a4305a84c6533b8a485
     resource: repo://src/hhemt/adapters/license.py
   - id: openwiki-source-5431e03c2c45d821378132c1
@@ -45,18 +49,20 @@ sources:
     resource: repo://src/hhemt/sif/recipes/openmpi-cpu.def
   - id: openwiki-source-f4fd1c3741f3025517289950
     resource: repo://src/hhemt/sif/recipes/openmpi-cuda.def
+  - id: openwiki-source-7cd78a9884b01094e2e04a2e
+    resource: repo://src/hhemt/sif/solver_recipes/hecras-prepare.def
   - id: openwiki-source-8bbca6700397a3d803641bab
     resource: repo://src/hhemt/sif/transaction.py
   - id: openwiki-source-e026674a4e4c40d1fa882dd1
     resource: repo://src/hhemt/system.py
   - id: openwiki-source-5fee4361564019699ffd6a76
     resource: repo://src/hhemt/validation.py
-generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
+generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
 ---
 
 # Solver builds and container identity
 
-## Native builds are a prerequisite
+## Native TRITON and SWMM builds
 
 Native setup dispatches `provision` once per enabled adapter. A workflow setup asserts the compiled tier without building it. Direct `python -m hhemt.setup_workflow` invocations can request `--compile-triton-swmm`, `--compile-triton-only`, or `--compile-swmm`: an enabled, requested adapter builds and verifies its tier; an enabled adapter without a request verifies the existing tier. Requests for disabled adapters are skipped. Container mode skips native provisioning, but `--process-system-inputs` still works independently: the image supplies binaries, not the DEM or Manning's raster.
 
@@ -67,6 +73,14 @@ The test venue is separate from requiring a test tier. `just test-gated` sets `H
 GPU hardware and compilation backend belong to the selected HPC partition. `resolve_gpu_target` returns that pair or `(None, None)` when no configured GPU target resolves. Setup explicitly refuses requested GPUs without a resolved backend. A workstation invocation without an HPC profile takes the CPU path. See the [compilation guide](../../docs/how-to/compiling-the-solver.md) for commands and [HPC execution](../operations/hpc-execution.md) for scheduler placement.
 
 The TRITON-only compiler downloads missing source, verifies the source pin, captures solver provenance, and builds the requested CPU/GPU backends. Per-build-directory locking surrounds the backend build/reuse boundary. Existing successful-build markers are not a general content-addressed invalidation system: the operator guide requires deliberate recompilation after relevant source/module changes and warns that remote-URL changes are not independently checked. Native build reuse is therefore weaker than the SIF identity contract below.
+
+For the native coupled build, `TRITONSWMM_extra_c_flags` appends to `-fopenmp` in CMake's C flags for CPU, CUDA, and the other GPU backend. It is empty by default and does not change the TRITON-only compiler. The native coupled link selects the Conda `libstdc++.so.6` by exact soname via `CMAKE_CXX_STANDARD_LIBRARIES`, rather than relying on the executable linker flags that the CUDA link can drop. The compile helper omits this library override in container mode.
+
+## HEC-RAS shared geometry is not a solver build
+
+In native setup, `--build-hecras2d`, `--build-hecras2dloose`, and `--build-hecras2dpipe` request terrain and preprocessed geometry for their respective adapters, not compilation of HEC-RAS. Without a request, provisioning checks for a successful shared preparation record and the geometry HDF, and names the flag if those are missing. Events reuse the shared artifacts and preprocess their own plans. The shared directory is keyed by mesh mode, prepared grid, HEC-RAS release, and inflow source; the pipe adapter also keys it on the SWMM model and supplied supplementary CSV contents.
+
+The shared build runs in the user-provisioned Wine `prepare` image. Each event uses that stage to preprocess its plan, then uses a separate `solve` stage with the native HEC-RAS engine, either in its own image or in a user-installed engine directory. These are per-adapter `solver_images` entries, separate from the partition-derived TRITON SIF and from the shared geometry stamp. The [HEC-RAS adapters](hec-ras-adapters.md) page covers the supported routes and event artifacts.
 
 ## Images are resolved from identity
 

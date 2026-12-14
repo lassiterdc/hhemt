@@ -5,7 +5,7 @@ description: How consolidated analyses acquire RO-Crate provenance, how publicat
 tags: [provenance, ro-crate, publication, licensing, globus]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:22:13.427Z
+    at: 2026-12-14T05:15:23.570Z
 sources:
   - id: openwiki-source-d6a9eb56960e984a3cd0cce3
     resource: repo://CITATION.cff
@@ -37,7 +37,7 @@ sources:
     resource: repo://src/hhemt/surface/runner.py
   - id: openwiki-source-5fee4361564019699ffd6a76
     resource: repo://src/hhemt/validation.py
-generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
+generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
 ---
 
 # Provenance, licenses, publication, and transfers
@@ -85,7 +85,9 @@ For the default data deposit, `_deposit_set` emits the config pair in temporary 
 | Zenodo | Create draft → set native InvenioRDM metadata → initialize/upload/commit each file → publish → read minted DOI | Uses `HHEMT_ZENODO_TOKEN`; `HHEMT_ZENODO_BASE_URL` selects another host such as the sandbox. Directories are zipped for upload. |
 | HydroShare | Create resource → upload → set rights and optional software relation → save → make public | Uses `HHEMT_HYDROSHARE_USERNAME` and `HHEMT_HYDROSHARE_PASSWORD`; returns `data_doi: null` and instructions to mint a DOI in the web UI. |
 
-Zenodo can record the data-to-software relation and attempts a reciprocal software-record update after publication. That update is advisory, not a condition for the already-published data record. HydroShare creates a new resource on every call: do not rerun publication to finish DOI minting or add a relation. Supplied creators are applied by Zenodo; HydroShare warns that it does not map that argument and uses account author metadata instead.
+Zenodo records the data-to-software relation when given a software DOI. It reads the minted data DOI from the publish response, falling back to the published record if the response omits it. For a Zenodo software DOI it then attempts the reciprocal `IsSourceOf` update. That update is best-effort, not a condition for the already-published data record.
+
+HydroShare records the data-to-software relation only if the creating call supplies `software_doi`. Use **Publish** on the returned resource page to mint the DOI; calling toolkit publication again would create a different resource. Zenodo applies supplied creators, whereas HydroShare warns that it uses the account's author metadata and leaves author edits to the operator.
 
 Fetching a runnable deposit and verifying it are separate from running the experiment. `hhemt ingest --sha256` rejects a byte mismatch against an independently obtained ZIP digest; it neither authenticates the record nor makes fetched configuration safe to execute. The lightweight Zenodo sandbox round trip tests deposit and fetch by comparing ZIP bytes without a simulation.
 

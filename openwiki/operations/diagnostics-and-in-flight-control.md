@@ -5,7 +5,7 @@ description: Artifact-first triage, structured validation, scheduler and resume 
 tags: [diagnostics, operations, status, recovery, liveness]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:22:13.427Z
+    at: 2026-12-14T05:15:23.570Z
 sources:
   - id: openwiki-source-fcae922be8b4da21a5427bac
     resource: repo://docs/how-to/diagnosing-a-failed-run.md
@@ -17,10 +17,16 @@ sources:
     resource: repo://src/hhemt/adapters/tritonswmm.py
   - id: openwiki-source-b9d0ed732962cf4f4ec1584c
     resource: repo://src/hhemt/analysis_validation.py
+  - id: openwiki-source-21b9d8cf4c93042742d6c138
+    resource: repo://src/hhemt/analysis.py
+  - id: openwiki-source-84f2133a4654ea7ea78b4b50
+    resource: repo://src/hhemt/config/analysis.py
   - id: openwiki-source-60f171403b0ab391199f1a82
     resource: repo://src/hhemt/consolidate_workflow.py
   - id: openwiki-source-fe9082870bdbfebfb0dfa808
     resource: repo://src/hhemt/du_sentinels.py
+  - id: openwiki-source-e70681fc40af77dfeddc854e
+    resource: repo://src/hhemt/execution.py
   - id: openwiki-source-57c3fde4c7bb08963390ff60
     resource: repo://src/hhemt/export_scenario_status.py
   - id: openwiki-source-daa78a58553c8c43972cd6c7
@@ -35,7 +41,7 @@ sources:
     resource: repo://src/hhemt/slurm_job_recovery.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
+generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
 ---
 
 # Diagnosing and controlling analyses
@@ -45,6 +51,8 @@ generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
 Use `hhemt run --system-config my_system.yaml --analysis-config my_analysis.yaml --status`, then inspect the first incomplete phase's artifacts. A green solver exit, SLURM `COMPLETED`, or an exited batch-job tmux session does not establish solver completion. The adapter judges completion from its own evidence. TRITON-only requires `Simulation ends` and `performance.txt`; standalone SWMM uses `EPA SWMM completed` without a same-line error as its log fallback and requires a finalized, error-free report. Coupled TRITON-SWMM requires a finalized, error-free `hydraulics.rpt`; missing `performance.txt` there can warn without invalidating execution completion. Use `.snakemake/slurm_logs/` for attempt history: stage zero truncates the model log, while later stages append.
 
 For a model with a launch chain, a stage verdict is not a whole-run verdict. The runner stops at the first stage judged failed or incomplete and names it and the stages not started. Whole-run status requires every stage to read complete. A retry starts at the first stage not already complete; a pending force-rerun starts at stage zero.
+
+The verbose local concurrent executor prints `[Local] Simulation N/M completed` when a future finishes, before checking its result. A raised launch or finalization exception then prints `[Local] Simulation failed with error: …` and records `failed`; quiet mode suppresses those messages, not the failed result. The progress line alone is not success evidence.
 
 The `_status/` ladder is setup (`a_setup_*`) → separate preparation when enabled (`b_prepare_*`) → per-model/event execution (`c_run_*`) → per-model/event processing (`d_process_*`) → regular-analysis per-scenario fan-in (`f_consolidate_scenario_evt-*`) → analysis/member consolidation (`e_consolidate_*`) → experiment consolidation (`f_consolidate_experiment_*`). Follow the affected event and model rather than looking for the last filename in a sorted listing. Flag JSON sidecars identify rule/model/member/event. Native setup failures may require a separate solver compile; container setup uses the image's solver instead.
 
@@ -65,6 +73,8 @@ These are routing rules from the [failed-run guide](../../docs/how-to/diagnosing
 ## Status and validation are different products
 
 `export_scenario_status_to_csv` serializes the supplied status snapshot, or `analysis.df_status`, to `scenario_status.csv`. `validate_analysis` reuses one status snapshot across applicable checks and combines setup/run/processing, resource, provenance, known-defect, resume, retained-data, EDA, coupling, and consolidated-metadata checks with persisted EDA verdicts.
+
+For resume triage, workflow status reports failed and pending **scenarios**, not attempt counts. A scenario is pending when every unfinished planned model has no log evidence, and failed when at least one has it. The split spans sensitivity members and skips removed scenarios. A run killed before it logs can look pending; the status label does not prove it was never launched.
 
 `persist_validation_report` writes `validation_report.json` via a temporary file replacement, including the producing toolkit stamp. The report renderer consumes this read-model rather than re-inspecting the whole run tree. A rendered finding describes the persisted inspection generation, not continuous monitoring of live jobs. [Durable state](../architecture/durable-state.md) explains artifact ownership; [exploratory analysis](../workflows/exploratory-analysis.md) explains EDA verdicts.
 
@@ -87,6 +97,8 @@ For a coupled hotstart using the standard `out_tritonswmm` directory, a missing 
 `sims/{event_id}/attempt_lock_{model_type}.json` identifies the SLURM job holding a model's output directory. Models that share the same scenario directory have separate records. Before pruning or launching, the runner tries to cancel a different, still-active holder of the same record and waits up to its deadline. `NODE_FAIL` and `COMPLETING` are not proof that the old writer is gone. If it remains active, the retry refuses without claiming the lock or marking the solver complete or failed.
 
 Use the refusal's job ID and node to inspect `squeue` and `scontrol`. Do not clear the record to bypass a writer that can still touch the output. A successful holder releases only its own model record, and only if the record still names its job. This is a solver-attempt guard, separate from the analysis-wide driver check below.
+
+The SLURM runner's consecutive terminal-failure budget is separate from Snakemake's per-invocation restart limit and from the workflow-status scenario counts. It persists per member, event, and model: a failure the runner concludes and marks counts even if another attempt is scheduled; a walltime kill does not. Completion or a forced rerun resets the count. When the budget is spent, the runner writes a failed marker without launching the solver.
 
 ## In-flight control protects the driver boundary
 

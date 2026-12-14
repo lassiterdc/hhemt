@@ -5,12 +5,18 @@ description: Explains configuration ownership, strict input-path loading, condit
 tags: [configuration, validation, preflight]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:22:13.427Z
+    at: 2026-12-14T05:15:23.570Z
 sources:
   - id: openwiki-source-7c7ce9fe78fdbc933b114210
     resource: repo://hooks/config_reference.py
+  - id: openwiki-source-8047fbcee71830876d19eaad
+    resource: repo://src/hhemt/adapters/_hecras_family.py
+  - id: openwiki-source-b1ae0087c7e56f2b038e52f9
+    resource: repo://src/hhemt/adapters/_hecras_pipe.py
   - id: openwiki-source-a6e64a9e870fd90853fbe3e5
     resource: repo://src/hhemt/adapters/_triton_family.py
+  - id: openwiki-source-f425baa24a8f3742358b8875
+    resource: repo://src/hhemt/adapters/hecras2d.py
   - id: openwiki-source-6d908241e06edc8c89a26aeb
     resource: repo://src/hhemt/adapters/registry.py
   - id: openwiki-source-b9d0ed732962cf4f4ec1584c
@@ -41,7 +47,7 @@ sources:
     resource: repo://src/hhemt/validation.py
   - id: openwiki-source-b0702e80b7bd8c48e4c854da
     resource: repo://src/hhemt/version_migration/versions/V0035__analysis_adapter_list.py
-generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
+generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
 ---
 
 # Configuration loading and preflight validation
@@ -61,7 +67,7 @@ The common loader reads YAML with `safe_load`, rejects an empty/top-level-null d
 
 For models inheriting `cfgBaseModel`, extra fields are forbidden. Conditional `required_when` declarations are enforced before field conversion; omitted trigger fields use their declared defaults, so omission cannot evade a conditional requirement.
 
-`adapter_keys` must be nonempty and contain distinct keys matching `^[a-z][a-z0-9]*$`. The built-ins are `triton`, `tritonswmm`, `swmm`, and the opt-in `tritonloose`. The loader checks list shape and key syntax; registry membership is checked at preflight. The old system `toggle_*_model` fields are gone; layout migration V0035 transfers their selection into each analysis. YAML list order does not control run order. See [solver adapters](../architecture/solver-adapters.md).
+`adapter_keys` must be nonempty and contain distinct keys matching `^[a-z][a-z0-9]*$`. The loader checks list shape and key syntax; preflight checks registry membership. The old system `toggle_*_model` fields are gone; layout migration V0035 transfers their selection into each analysis. YAML list order does not control run order. The four keys beyond the original three (`tritonloose` and the three HEC-RAS keys) are opt-in; the internal three-key fallback does not make the YAML field optional. See [solver adapters](../architecture/solver-adapters.md).
 
 Existence modes describe the current read, not a promise of later validation:
 
@@ -85,8 +91,8 @@ Preflight rejects unregistered adapters and reports the system fields needed whe
 
 ### Runoff and supplementary inputs
 
-- `runoff_source` defaults to `swmm_hydrographs`. `rain_on_grid` needs support from every enabled adapter, a subcatchment-to-gauge mapping, and an explicit outside-subcatchment rain rate. Preflight also refuses coupled roles that still load `SUBCATCHMENTS`, which would add runoff on top of the direct rainfall, and requires a confirmed TRITON commit for TRITON-family adapters. The confirmed-commit set is currently empty.
-- For supplementary inputs an enabled adapter declares, provide a CSV at `system.supplementary_inputs[adapter_key][input_name][element_kind]`. A SWMM-keyed CSV starts with element names from the declared section; an unkeyed CSV needs at least one data row. Preflight reports missing entries, files, required columns or keyed rows, unknown element names, and blank required cells with field-specific fix hints.
+- `runoff_source` defaults to `swmm_hydrographs`. `rain_on_grid` needs support from every enabled adapter, a subcatchment-to-gauge mapping, and an explicit outside-subcatchment rain rate. Preflight also refuses coupled roles that still load `SUBCATCHMENTS`, which would add runoff on top of the direct rainfall, and requires a confirmed full commit SHA for supporting TRITON-family adapters. The allowlist contains `deefa6e6fcb26184a60eb8242dc82dcc3cab9618`.
+- Supplementary CSVs are configured under `system.supplementary_inputs[adapter_key][input_name][element_kind]`. A SWMM-keyed CSV starts with element names from the declared section; an unkeyed CSV normally needs a data row. A kind marked `may_be_empty` can omit its entry or supply an existing CSV with no data rows. A supplied path must still exist, and a populated CSV still undergoes the usual column, row, and required-value checks. For `hecras2dpipe`, this exception covers `top_inlet` and `side_inlet`, not the keyed `junction_node`, `outfall_node`, or `conduit` CSVs.
 
 ### Surface and prebuilt input checks
 
@@ -94,6 +100,13 @@ Preflight rejects unregistered adapters and reports the system fields needed whe
 - Preflight only opens source rasters for the finest-source resampling check and missing-cell audit when every source is a local file. The finest source must omit `resampling`; the others must specify it. At run entry, hhemt checks solver licenses, fetches descriptor inputs, then fetches the PROJ grids needed for their resolved vertical references before writing the workflow.
 - `footprint_treatment` is required exactly when the system names a footprint source. A surface adapter must support the chosen treatment or have a prebuilt entry covering surface products. Preflight checks each `prebuilt_model_directories` entry for a registered adapter that declares prebuilt contents, an existing path, and a nonempty dataset-license list.
 - `initial_condition` is optional and solver-neutral: `seed_from_open_water` takes the event's initial boundary water level; `supplied_raster` supplies depth or elevation converted to depth against the solver DEM. An unset stanza starts dry; a resume checkpoint overrides it. If set, preflight names each adapter that cannot read it and rejects seeding polygons that overlap or do not name a configured water-level outfall.
+- Initial discharge rasters are checked separately against each adapter's discharge capability. HEC-RAS declares only `seed_from_open_water`, not a supplied raster, but its event writer also refuses seeding: the Initial Conditions Point representation is not implemented there. Passing the descriptor check does not make that branch runnable.
+
+### Mesh and boundary capabilities
+
+- The `system.hecras_mesh` schema accepts `grid_matched` or `variable`. Variable mode requires `nominal_cell_size_m`; grid-matched mode rejects variable-mesh inputs. HEC-RAS adapters currently declare only `grid_matched`, so preflight rejects `variable` even though the schema accepts it.
+- With external boundaries enabled, `external_boundary_type_attribute` names the GIS column holding each record's explicit kind: `water_level`, `free_outflow`, `normal_slope`, or `froude_number`. Preflight checks the records against each selected adapter; HEC-RAS translates only `water_level` and `normal_slope`.
+- `open_boundaries_by_adapter` overrides `open_boundaries` for the named registered adapter only. Preflight rejects an effective value of `1` for adapters that cannot give an open edge; for a mixed ensemble, override those adapters to `0` without closing the edge for the others. See [HEC-RAS adapters](../integrations/hec-ras-adapters.md).
 
 Surface checks concern terrain and solver inputs, not report suitability. Preflight checks renderer dependencies when given a report config; the analysis run separately validates each selected reporting set against the analysis shape and required sensitivity axes before composing the sets.
 

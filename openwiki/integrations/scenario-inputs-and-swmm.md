@@ -5,10 +5,12 @@ description: Event forcing, runnable SWMM role derivation, runoff generation, an
 tags: [scenario, swmm, forcing, coupling, preparation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:22:13.427Z
+    at: 2026-12-14T05:15:23.570Z
 sources:
   - id: openwiki-source-a6e64a9e870fd90853fbe3e5
     resource: repo://src/hhemt/adapters/_triton_family.py
+  - id: openwiki-source-9476ec8f72911d35c1c996fe
+    resource: repo://src/hhemt/adapters/hecras2dloose.py
   - id: openwiki-source-9760498c3e46b9bbad0459f1
     resource: repo://src/hhemt/adapters/swmm.py
   - id: openwiki-source-a88bc56cd570e4f0b6a0fd60
@@ -39,7 +41,7 @@ sources:
     resource: repo://src/hhemt/triton_cfg.py
   - id: openwiki-source-5fee4361564019699ffd6a76
     resource: repo://src/hhemt/validation.py
-generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
+generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
 ---
 
 # Scenario inputs and SWMM model preparation
@@ -52,15 +54,17 @@ The preparation entrypoint is `python -m hhemt.prepare_scenario_runner`. Its sub
 
 Shared preparation writes weather, rainfall and water-level files, and the hydraulics model once. Network-only adapters build their inputs before runoff: the standalone SWMM adapter writes and checks the full model at this point. The shared stage then prepares runoff, writes the external-boundary files, and publishes any hydrographs before surface adapters build their inputs. TRITON and `tritonloose` write their own configurations. The coupled adapter writes `TRITONSWMM.cfg` for any enabled surface model, but writes the coupling selection only when the coupled model itself is enabled.
 
-`RunoffSource` separates model writing, execution, and forcing publication. The analysis chooses `runoff_source` (default `swmm_hydrographs`); enabled surface adapters map that selection to a concrete source in their descriptors. Each distinct source runs once in registration order. Under `swmm_hydrographs`, SWMM hydrology produces the `hyg_locs` and `hyg_timeseries` pair. Turning off `toggle_use_swmm_for_hydrology` omits that source without substituting another; it does not disable the flooding source selected by `tritonloose`.
+`RunoffSource` separates model writing, execution, and forcing publication. The analysis chooses `runoff_source` (default `swmm_hydrographs`); enabled surface adapters map that selection to a concrete source in their descriptors. The dispatcher selects each distinct source once, in registration order. Under `swmm_hydrographs`, SWMM hydrology produces the `hyg_locs` and `hyg_timeseries` pair. Turning off `toggle_use_swmm_for_hydrology` omits that source without substituting another; it does not disable the flooding source shared by `tritonloose` and `hecras2dloose`.
 
-`rain_on_grid` instead rasterizes the SWMM subcatchment polygons against the prepared DEM, assigning one zone per mapped rain gauge and one extra zone for cells outside all polygons. It runs no runoff model and writes gross rainfall in mm/h by zone, including the configured outside rate. The TRITON CFG writes `num_runoffs`, `runoff_filename`, and `runoff_map` together; under `swmm_hydrographs` it writes a zero count and no file keys. The selection is recorded on the run's provenance action.
+The scenario uses `_swmm_hydrology_runs()` for both the ordinary TRITON inlet count and the simulation window. If SWMM hydrology is not selected or is disabled, the inlet count is zero without reading `strmflow/loc.txt`; the window comes from `hydraulics.inp` instead of `hydro.inp`. Both inputs get the same event start and end. The loose TRITON inlet count still comes from the separate loose locations file.
 
-Preflight refuses rain-on-grid when an enabled adapter lacks support (including `tritonloose`), a coupled adapter reads SWMM subcatchment loading, or the gauge mapping or outside-zone rate is absent. TRITON-family use also requires a confirmed full solver SHA. The allowlist is currently empty: having the source writer and CFG keys is not evidence that a TRITON build has passed this gate.
+`rain_on_grid` instead rasterizes the SWMM subcatchment polygons against the prepared DEM into a headerless integer grid, assigning one zone per mapped rain gauge and one extra zone for cells outside all polygons. It runs no runoff model and writes gross rainfall in mm/h by zone, including the configured outside rate. The TRITON CFG writes `num_runoffs`, `runoff_filename`, and `runoff_map` together; under `swmm_hydrographs` it writes a zero count and no file keys. The selection is recorded on the run's provenance action.
+
+Preflight refuses rain-on-grid when an enabled adapter lacks support (including both loose keys), a coupled adapter reads SWMM subcatchment loading, or the gauge mapping or outside-zone rate is absent. TRITON-family use also requires a full SHA on `CONFIRMED_RAIN_ON_GRID_COMMITS`. The current entry is `deefa6e6fcb26184a60eb8242dc82dcc3cab9618`, confirmed on Rivanna; a branch name or abbreviated SHA does not satisfy the gate.
 
 ## Supplementary inputs are descriptor-driven
 
-Preflight checks `system_config.supplementary_inputs[adapter_key][input_name][element_kind]` for each declared kind. A keyed CSV uses its first column for element names from the declared SWMM section (filtered by the kind's selector, if any) and named columns for required values. An unkeyed CSV has no name column and must contain at least one data row. The gate reports missing paths, files, required columns or keyed rows, unknown element names, and blank required values. This is an input-completeness check, not a solver translation.
+Preflight checks `system_config.supplementary_inputs[adapter_key][input_name][element_kind]` for each declared kind. A keyed CSV uses its first column for element names from the declared SWMM section (filtered by the kind's selector, if any) and named columns for required values. An unkeyed CSV has no name column and normally needs at least one data row. A kind declared `may_be_empty` accepts an absent entry or a CSV without data rows; a supplied path must still exist, and a nonempty file is checked normally. The gate reports missing required paths, files, required columns or keyed rows, unknown element names, and blank required values. This is an input-completeness check, not a solver translation; see [HEC-RAS adapters](hec-ras-adapters.md) for the pipe network's supplementary inputs.
 
 ## Weather event identity and extent
 
@@ -84,7 +88,7 @@ Thread requests are role-specific: `swmm_threads` for hydraulics, `swmm_standalo
 
 ## Loose flooding driver and prebuilt surface
 
-`tritonloose` runs a separate full-role SWMM driver with `ALLOW_PONDING NO`, CMS units, and reporting starting at the simulation start. It groups non-outfall node flooding from `loose.out` by DEM cell and feeds the separate `strmflow_loose` hydrographs to `TRITON_loose.cfg`. This is one-way forcing: TRITON does not feed water back into the SWMM network.
+Both loose adapters use one full-role stock SWMM flooding run per event, with `ALLOW_PONDING NO`, CMS units, and reporting starting at the simulation start. The core owns all five paths (`loose.inp`, `loose.rpt`, `loose.out` and the `strmflow_loose` hydrograph pair) when any enabled adapter declares the flooding source. It groups non-outfall node flooding from `loose.out` by DEM cell and supplies the same pair to `TRITON_loose.cfg` and the loose HEC-RAS event writer when both are enabled. Neither surface solve feeds water back into SWMM.
 
 Preparation compares the integrated loose hydrographs with `loose.rpt` Flooding Loss and fails on a mismatch beyond the greater of 5% and 1 m³. At or below 1 m³ reported loss it requires the hydrograph volume to stay at or below 1 m³ and records `loose_network_dry`. If no cells receive flooding, the files still carry the time axis and location header; the TRITON source count is zero.
 

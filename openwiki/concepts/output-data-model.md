@@ -5,10 +5,14 @@ description: Traces solver outputs through scenario datasets into analysis and e
 tags: [outputs, datatree, zarr, netcdf, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:22:13.427Z
+    at: 2026-12-14T05:15:23.570Z
 sources:
   - id: openwiki-source-50e34414937b57290a25c934
     resource: repo://docs/reference/output-data-model.md
+  - id: openwiki-source-14e1ccc50bd521c20bff45f2
+    resource: repo://src/hhemt/adapters/_hecras_pipe_results.py
+  - id: openwiki-source-27aa71ade9d5e148a1f5cfc6
+    resource: repo://src/hhemt/adapters/hecras2dpipe.py
   - id: openwiki-source-6d908241e06edc8c89a26aeb
     resource: repo://src/hhemt/adapters/registry.py
   - id: openwiki-source-8eb86505dd5d79a25ac5bae9
@@ -29,7 +33,7 @@ sources:
     resource: repo://src/hhemt/utils.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
+generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
 ---
 
 # Processed stores and consolidated DataTree
@@ -57,7 +61,7 @@ In a sensitivity master Snakefile, the analysis-wide processing scope `both` res
 
 ## Navigating an analysis tree
 
-Summary groups follow `{family}/{kind}/summary`. An adapter key selects the model; its tree family names the persisted branch. The original three families are pinned; `tritonloose` explicitly declares its own family.
+Summary groups follow `{family}/{kind}/summary`. An adapter key selects the model; its tree family names the persisted branch. The table lists materialized summary kinds, not every registered adapter or every artifact an adapter can produce.
 
 | Adapter key | Persisted family | Kinds |
 | --- | --- | --- |
@@ -65,12 +69,17 @@ Summary groups follow `{family}/{kind}/summary`. An adapter key selects the mode
 | `triton` | `triton_only` | `surface`, `performance` |
 | `swmm` | `swmm_only` | `swmm_node`, `swmm_link`, `system` |
 | `tritonloose` | `triton_loose` | `surface`, `performance` |
+| `hecras2dpipe` | `hecras2dpipe` | `swmm_node`, `swmm_link` |
 
 Summaries combine scenarios along `event_iloc`; spatial results retain `x/y`, `node_id`, or `link_id` as appropriate. Standalone system reductions share a scenario source store with node reductions but are selected into a separate group, avoiding duplicate variable placement.
 
+`hecras2dpipe/swmm_node/summary` carries `max_hgl` and `max_depth` on `(event_iloc, node_id)`; `hecras2dpipe/swmm_link/summary` carries `max_flow` on `(event_iloc, link_id)`. The adapter reduces the solved HEC-RAS plan HDF to SI values using the original SWMM identifiers. Node depth is peak hydraulic grade minus invert elevation; conduit peak flow is the largest available absolute flow at either end. A missing source series leaves its reduction absent. These are HEC-RAS results under SWMM-shaped names, not SWMM output files.
+
+The pipe adapter has no analysis time-series mode. Its two summary modes do not materialize a `hecras2dpipe/surface` group; the surface-only and loose HEC-RAS adapters likewise have no surface groups in the analysis consolidation tables. See [HEC-RAS adapters](../integrations/hec-ras-adapters.md).
+
 The loose adapter writes distinct `TRITON_loose_*` scenario artifacts. Consolidation gives them the same gridded and performance group layout as TRITON-only, including the observation-series group when configured. The loose performance CF modes reuse TRITON-only variable metadata.
 
-With time-series consolidation enabled, corresponding `timeseries` branches include per-rank performance series. Time series use `elapsed_s` relative to event start, with axes established from configured event windows rather than whichever source files happen to remain. SWMM can use a different report interval; observations have their own axis. Unavailable values after reindexing are not additional measurements.
+With time-series consolidation enabled, supported `timeseries` branches include TRITON per-rank performance series. A summary group does not imply a corresponding time-series group. Time series use `elapsed_s` relative to event start, with axes established from configured event windows rather than whichever source files happen to remain. SWMM can use a different report interval; observations have their own axis. Unavailable values after reindexing are not additional measurements.
 
 TRITON-bearing families also have `performance/summary_by_rank` beside `performance/summary`. It retains per-event, per-rank totals independently of the timeseries toggle. If a scenario has neither the per-rank summary nor the source series, consolidation keeps the existing group if available; otherwise it warns and omits the group instead of publishing a partial result.
 
@@ -108,7 +117,7 @@ Across scenario joins, variable-set comparison runs for every summary mode, not 
 
 ## Metadata and provenance ownership
 
-`apply_cf_attributes()` resolves mode overrides, base entries, water-quality entries, and scoped EDA entries. Unknown variables get a humanized fallback label, not fabricated units or a standard name. Mixed pollutant units require the per-pollutant unit coordinate and an explanatory comment rather than one false scalar unit.
+`apply_cf_attributes()` uses `variable_entry()` to resolve mode overrides, base entries, water-quality entries, water-surface entries, and, for `eda_` modes only, static and dynamic EDA entries. Unknown variables get a humanized fallback label, not fabricated units or a standard name. Mixed pollutant units require the per-pollutant unit coordinate and an explanatory comment rather than one false scalar unit.
 
 Annotation and publication are separate checks: consolidation rejects data variables outside the toolkit CF vocabulary plus the extension of the group's owning adapter. An extension does not admit that variable into another adapter's group, and the label fallback does not make an undeclared variable publishable.
 

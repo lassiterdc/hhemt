@@ -5,7 +5,7 @@ description: Distinguishes persisted logs, dependency flags, worker markers, orc
 tags: [state, recovery, orchestration, slurm]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:22:13.427Z
+    at: 2026-12-14T05:15:23.570Z
 sources:
   - id: openwiki-source-a88bc56cd570e4f0b6a0fd60
     resource: repo://src/hhemt/adapters/triton.py
@@ -31,7 +31,7 @@ sources:
     resource: repo://src/hhemt/summary_paths.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
+generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
 ---
 
 # Durable status, liveness, and recovery
@@ -62,11 +62,13 @@ With `SLURM_JOB_ID` present, the simulation runner writes `_submitted/{rule_toke
 
 The runner records `simulation_completed` from `model_run_completed(model_type)` and checks that predicate again before returning success. Ordinary failure paths write `_failed`; absent either terminal marker, `finally` writes `_completed` before removing `_submitted`. An attempt-lock refusal publishes neither terminal marker. `--defer-terminal-markers` leaves completion publication and submitted cleanup to the enclosing owner; explicit simulation failures still write `_failed`. Hard termination can bypass `finally`, leaving evidence for the next reconciliation rather than proving a live worker indefinitely.
 
+The terminal log update reloads the model log and batches `simulation_completed` with elapsed minutes, preserving intervening writes such as the resume count. An incomplete return counts against `consecutive_terminal_failures`; completion resets the counter. That budget is separate from `force_rerun_pending`: a failing GPU-binding verdict can set the latter to request a fresh next attempt.
+
 `model_run_completed(model_type)` is a scenario-level read: every launch stage must receive `COMPLETE` from the adapter's `judge_completion(run, stage)`. It uses the optional `stage_count(run)` (one stage by default), not `compose_launch()`, which can prune checkpoints and write launch settings. This verdict does not establish analysis-level output readiness: for example, sensitivity consolidation separately checks that every event in a member has all required scenario summaries.
 
 ## Loose SWMM runoff has its own state
 
-For `tritonloose`, the scenario log separates three upstream facts:
+The scenario log tracks loose SWMM runoff once per scenario. When both `tritonloose` and `hecras2dloose` are listed, they share the same `swmm_flooding` run and hydrograph files:
 
 | Field | What it records |
 | --- | --- |

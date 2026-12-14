@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:f145f6de24f60175bb76dc7a53542f7b29a5be429b2782fb3ef01b02e274bd10",
+  "pageVersion": "sha256:f6e2409d4c6db222c0981970223b1b5b922a6857dbaf4d3acd38df5f5bd7d4e2",
   "claims": [
     {
       "id": "claim_ebe442f56e894bc6bf36b4f5ec4d2b39",
@@ -21,11 +21,11 @@
       "statement": "The exchange-hold decoder labels per-step kernel-read depths by coupling nodes and driven outfalls, preserves node cell identity, and refuses incompatible or truncated captures.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/coupling_diagnostics.py#L615-L633",
+          "resource": "repo://src/hhemt/coupling_diagnostics.py#L654-L672",
           "version": "repo-lines-v1:sha256:f1df02050dddc3034da63e946591d688f55ba9a9169e085e22ac116a9674f801:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU4NjE4MjU4ZjA5MTlmZGU1YmI5MmU4Zjc2MjM0YzY3ZDZjMmMxYWIwMjk4MDQ2MzdjNTQ2NTMzYTAwYWJiM2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZhYzJlMDgwNjBjZjNhNTM4YjUwNTJiMWY4NGZiOTQ2NWUyNDk4MTU3ODY3MWY3OGY2YjhhZjMyZGJlMjI5OTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjliZmRkZmYxYTYyNzI2Zjg4ZGY3NzlhZDQzYTRmYzNkODFlYTk0MDAxNzdhMmY4ZjhhYzY5YzQyNTJiODAyM2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEyNWQwYzMzNDg4YjVlZGM2MGMyMTBhMTE2YzYwMGE2ODExZGY1ZTRjMjFmODFmYzRhZmNkOGZmMzIyYzY4ZjcifQ"
         },
         {
-          "resource": "repo://src/hhemt/coupling_diagnostics.py#L635-L719",
+          "resource": "repo://src/hhemt/coupling_diagnostics.py#L674-L758",
           "version": "repo-lines-v1:sha256:79cf91e97255104dded9a228bb88958481e11b65851903976be2af0e9ba5c825:eyJzZWxlY3RlZExpbmVDb3VudCI6ODUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBmNzcyMjc4MTQwMjlmY2I1ZTdiOWUxMDRlOTUwNGZhMmFjMmQwMTRkY2Q1NjhjMWE2ZjViNjdiZTcxZjgyOGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY1ZmQ0YjM4ZjIwOTM2NDA3OWNlYWE5ZTRhN2FhMjg2MzdkZjZjNWY4ODliMWIzNDU3ODk2YjRlZGM3MjRjNDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM2OGQ5MjliOGZkYzkxMmIwZWEzM2NlZDY2YWY3MzI5Mjg2NDVkYTU1ZWQxYjgwNzdiYTExYmEwOTYwZGM3NDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM5YWY5MWU2N2RhNzgwZWE2ZmM5ZGFiMzkwN2Q3M2JiNWE4MzJjNGQzYTQ3ZmI5ZGNkMDFkY2U5NDMwNDc2MmQifQ"
         }
       ]
@@ -179,10 +179,28 @@
           "version": "repo-lines-v1:sha256:1d9c4f841bef3d57787e4c021b65ad80d20f8343a82024500a217e0a4f55c392:eyJzZWxlY3RlZExpbmVDb3VudCI6NzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2OWExMzk3NWMyNTZlYzgzMjBlMjAxNjA4M2M5NmRmNjM3Y2EzZDM1YmViZGUyMzE0YmVlM2E0NzExYjU2Y2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4NGJmYzUyZWVlYjA2NDE4YzBlM2NiZjBmOWI2YzQ4MDUxZTUzM2VlODE1YTQ5OWU0MWNiZmZjZGVlYmNjOTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAyYjI1NzhkODVmMDU0N2ZhOTE3ZGE3YjE4ZDIwNzg5OTE4MjlhNTM4MmM3OTEyOGJlMTZmNmYxMDg4ZjdhYjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJmYjkwMTM2MDMzYmVmZDU4YmM3ZmVjMDk2NmY2NDU1ZWRiYjMzNDIxOTEzYmMzMzZkNWQ4ODM4ZDk3ZmZmNTYifQ"
         }
       ]
+    },
+    {
+      "id": "claim_42d00cccad734b849e5a86dd82decd34",
+      "statement": "HEC-RAS 7.0.2 Rivanna capability observations constrain accepted inputs for the plain 2D adapter; the Davis pipe example establishes the native route for that example, not the toolkit's inferred pipe-node boundary text for generated events. These are not M1–M10 numerical verification verdicts.",
+      "evidence": [
+        {
+          "resource": "repo://docs/how-to/compiling-the-solver.md#L86-L96",
+          "version": "repo-lines-v1:sha256:fe3dd1d75afc2dde2c2463d115b816fe5759d475f9b4acfaf7406c94e6f25d61:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIzYjgzZDNlY2QwZGVmNGZkZjJlOGY3OGEzYTdkMzBjNWIyYWQ0NTJlZDllOWZlYzllNmQ4MWIxN2I4YTc2NGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlMmVlODIzMTI4Yjg2MTEzZWNmZjkxM2ZlOTExYjMxNTYyMzEwZjE3Y2QwMzM1ZWUzYmY1OWE5ODAyY2QxYWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM4OThjZDQwNGUzMmEyOTg3NGYyNzYzZmJlZmEwYTdkZDM0YzQwNjM3NDEzM2U1YTJiMmIxZjZkMTc0NjllZjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY3MGIxYmQ1ZDhhNzQwNTRiOTBiYzMzNGU0YWI2NDZiNjNhYzgyN2NmNDc5OTk5Mzg4ZjE0MDI4OWY4NmE5ZGEifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/adapters/hecras2d.py#L1-L15",
+          "version": "repo-lines-v1:sha256:b8ff5a92232947d98caaf018979feb9debb8d84a9276890497bb725776e96357:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4ZmFiYmEyMzIzMmYyYmFjNGJhNTAwNGU1MGU1Y2FkNGUyNWM4MTJlY2ViMmE3N2NhMGQzZTEyYTc2MjQyMTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRlYjM3OWZkODkxMjdjOGFlNTM4NGQzMmZhMWQ2YTQ2NjVhZTQzZGZiYzY2YWIzOGNlZTVjZjdkYjIwOGNhYTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhYWY3NjM3Y2I2ZTdlNWRiODVkNjM0Mjc0NjAxNGRmMDQxY2NkNTU4YTkyMGIyOWViNmFjNzE5ZDdiYWY1YzIifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/adapters/hecras2dpipe.py#L19-L26",
+          "version": "repo-lines-v1:sha256:2bde1a1e5982091d99a658d01b665a07cc89168329875f238a06311017a79ec4:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzQ4MTU4NjRkNGIwZTBkYTA2NjQ3ZTUzNTViOWMzZjRlOGNkZmEyNTExOThhYmQ3OTYzZjA4ZmU5Nzg3M2MxNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzNiNGFlNTkyZTFkYTY2NWFlYzIyNzM0MGNhZDFmYmUyYjJkMGI4MmMyMmI5Njg1MWY2NTVlNzIyYTQ1ZWZhMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmU5Zjg1MmMzMWM5NDk1OWU2YmRiMWJlMzkwMzI1NTQ4OTEwNjk2N2YwYzI3MjljMjI0YTJjODQ2YmYxZjhjNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWFhZjc2MzdjYjZlN2U1ZGI4NWQ2MzQyNzQ2MDE0ZGYwNDFjY2Q1NThhOTIwYjI5ZWI2YWM3MTlkN2JhZjVjMiJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-12T05:22:13.427Z"
+    "at": "2026-12-14T05:15:23.570Z"
   }
 }

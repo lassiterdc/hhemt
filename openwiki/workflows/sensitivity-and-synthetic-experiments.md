@@ -5,18 +5,24 @@ description: Trace sensitivity member identities and reusable system targets, pr
 tags: [sensitivity, synthetic-models, experiments]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:22:13.427Z
+    at: 2026-12-14T05:15:23.570Z
 sources:
   - id: openwiki-source-dd57620d9cc3d063f1be32a1
     resource: repo://docs/how-to/running-an-experiment-definition.md
   - id: openwiki-source-ceb95076c798426aadbb39e4
     resource: repo://scripts/experiments/synth_compute_config.py
+  - id: openwiki-source-f425baa24a8f3742358b8875
+    resource: repo://src/hhemt/adapters/hecras2d.py
+  - id: openwiki-source-9476ec8f72911d35c1c996fe
+    resource: repo://src/hhemt/adapters/hecras2dloose.py
   - id: openwiki-source-8eb86505dd5d79a25ac5bae9
     resource: repo://src/hhemt/adapters/tritonloose.py
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
   - id: openwiki-source-503a9ab885e58522492ef290
     resource: repo://src/hhemt/bundle/_sheet.py
+  - id: openwiki-source-84f2133a4654ea7ea78b4b50
+    resource: repo://src/hhemt/config/analysis.py
   - id: openwiki-source-0939f8f536ea2d1f3219be0f
     resource: repo://src/hhemt/config/report.py
   - id: openwiki-source-88825e64a5247cf5e2aa69d7
@@ -31,6 +37,8 @@ sources:
     resource: repo://src/hhemt/report_renderers/_reporting_sets.py
   - id: openwiki-source-7fd07cc22d36c0fc9ee2b50c
     resource: repo://src/hhemt/run_plan.py
+  - id: openwiki-source-42f09cf054486a12425dd94b
+    resource: repo://src/hhemt/runoff.py
   - id: openwiki-source-6f5ee698913e6f2bb99939d1
     resource: repo://src/hhemt/sensitivity_analysis.py
   - id: openwiki-source-bae0507f05524397f6961f98
@@ -39,13 +47,17 @@ sources:
     resource: repo://src/hhemt/synthetic_experiment.py
   - id: openwiki-source-edd6ec14540e8b482b2323f8
     resource: repo://src/hhemt/synthetic_model/_build.py
+  - id: openwiki-source-e026674a4e4c40d1fa882dd1
+    resource: repo://src/hhemt/system.py
   - id: openwiki-source-b0507628fb9723a5ed011ffa
     resource: repo://src/hhemt/toolkit.py
+  - id: openwiki-source-26a764e36745544ab264a8b2
+    resource: repo://src/hhemt/triton_cfg.py
   - id: openwiki-source-5fee4361564019699ffd6a76
     resource: repo://src/hhemt/validation.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
+generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
 ---
 
 # Sensitivity members and synthetic experiments
@@ -64,6 +76,8 @@ CSV and first-sheet XLSX inputs share a Path-cell reader. Relative carried Path 
 
 A row can supply a separate `system_config_yaml`, use `system.*` overlays, or inherit the primary system. A row cannot combine the first two mechanisms. Reusable compile targets are keyed by DEM resolution, extra coupled compiler flags, solver checkout (URL, branch key and software directory), and the GPU hardware/backend derived from the row's partition. Distinct partitions can share a target if these inputs match. Sharing a compile target does not replace the member's own system configuration with the first row's.
 
+`system.TRITONSWMM_extra_c_flags` is also compared conservatively in run equivalence: rows that differ in it do not share a class head for the same adapter. That is not a claim that every adapter uses those flags. Native coupled builds append them to `CMAKE_C_FLAGS` after `-fopenmp`; the TRITON-only build does not use them. Preflight rejects a nonempty value in container mode or when `tritonswmm` is not selected.
+
 `surface_preparation` is a required system stanza. Setup reads it once per compile target, so preflight rejects rows sharing a target that disagree on it. Changing the stanza alone does not create a separate target. See [Surface preparation and retrieval](../integrations/surface-preparation-and-retrieval.md) for its inputs and policies.
 
 `hpc.partition` and `hpc.setup_partition` alias analysis resource selectors. Each row's ensemble partition determines its GPU target. The main orchestrator owns generated target YAML refresh; runner reconstruction avoids purging that shared directory. Member YAML materialization similarly avoids repeated writes by reader subprocesses.
@@ -73,6 +87,10 @@ A row can supply a separate `system_config_yaml`, use `system.*` overlays, or in
 The primary evaluates active members against every selected adapter. Unsupported parallel forms are skipped, with a reason. For each adapter, the first active member in table order with a given effective-input signature is its class head. The signature uses validated configuration filtered by the adapter's input capabilities and digests of the SWMM role texts it reads. For example, `system.surface_preparation` and `analysis.footprint_treatment` contribute to the signature for surface adapters. Later members with the same signature share the head instead of rerunning its events. Class identity is separate from the compile-target grouping above.
 
 Serial-only adapters are exempt from the parallel-form skip test: they are planned even for a row requesting MPI or hybrid execution. Role digests include effective SWMM threads for hydraulic and full roles. The adapter's selected runoff source determines any additional role: loose coupling uses the full SWMM role for flooding even when hydrology is disabled, the hydrology source adds its role only when that switch is on, and rain-on-grid adds no SWMM role.
+
+Adapter selection and runoff selection are separate. Listing `tritonloose` and `hecras2dloose` with `runoff_source: swmm_hydrographs` selects two solver adapters but one shared SWMM flooding run per event when both are scheduled. This shares runoff inputs, not solver results or equivalence classes. `hecras2dloose` inherits HEC-RAS's serial-only launch capability; `tritonloose` declares parallel launch forms.
+
+`analysis.swmm_substep` and `analysis.swmm_book_surface_flood` are coupling-class inputs: changing either can split a coupled adapter's class but does not split a surface-only adapter's class on its own. The coupled TRITON-SWMM config writes each option only when enabled.
 
 The main orchestrator writes `sensitivity_classes.json` and prints head, shared, and skipped pairs before launch. Member run plans, including those built by runner subprocesses, read that table and plan events only for the member's head adapters. Inspect it before launching a sweep if a requested member/adapter pair must run independently.
 
