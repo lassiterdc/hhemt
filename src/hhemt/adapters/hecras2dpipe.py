@@ -8,9 +8,9 @@ What differs from plain 2D:
 
 * The shared build (DR-3) writes the pipe network into the geometry HDF with h5py
   (:func:`hhemt.adapters._hecras_pipe.write_pipe_network_hdf`), after the geometry text is written and before the
-  preparation stage compiles it, and its directory stamp carries the SHA-256 of the SWMM file and of every
-  supplementary CSV, so a changed network is a new build. The shared geometry carries no 2D inflow line: runoff enters
-  at pipe nodes (ADR-24).
+  preparation stage compiles it, and its directory stamp carries the SHA-256 of the SWMM file, of every supplementary
+  CSV and of the translator's source, so a changed network or translator is a new build. The shared geometry carries
+  no 2D inflow line: runoff enters at pipe nodes (ADR-24).
 * After preparation (DR-4), the node type HEC-RAS holds for every node is read from the compiled geometry HDF and the
   post-preparation rules of ADR-24 are applied; a refusal names the node and its type and leaves the shared build
   incomplete, so no event prepares.
@@ -190,10 +190,19 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
         paths = {kind.name: (Path(csvs[kind.name]) if kind.name in csvs else None) for kind in pipe.ELEMENT_KINDS}
         return Path(cfg.SWMM_model), paths
 
+    @staticmethod
+    def _translator_digest() -> str:
+        """The SHA-256 of the translator's source, so a translator change is a new build."""
+        return hashlib.sha256(Path(pipe.__file__).read_bytes()).hexdigest()
+
     def shared_stamp_extra(self, system) -> list[str]:
-        """The SHA-256 of the SWMM file and of every supplementary CSV the analysis supplies (DR-3)."""
+        """The SHA-256 of the SWMM file, of every supplementary CSV the analysis supplies and of the translator's
+        source (DR-3)."""
         swmm_model, csvs = self._pipe_inputs(system)
-        digests = [f"SWMM_model:{hashlib.sha256(swmm_model.read_bytes()).hexdigest()}"]
+        digests = [
+            f"SWMM_model:{hashlib.sha256(swmm_model.read_bytes()).hexdigest()}",
+            f"translator:{self._translator_digest()}",
+        ]
         digests += [
             f"{name}:{hashlib.sha256(path.read_bytes()).hexdigest()}" for name, path in csvs.items() if path is not None
         ]
