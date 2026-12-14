@@ -103,21 +103,23 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
         self.route = route
 
     def declare(self) -> base.Descriptor:
-        """DR-9's values: ``hecras2d``'s descriptor, replaced field by field."""
+        """DR-9's values: ``hecras2d``'s descriptor, replaced field by field; its native-mesh group stays beside the
+        pipe network's conduit-flow group (DR-3)."""
+        parent = super().declare()
         license_declaration = family.hecras_license_declaration()
         if self.route == "none":
             license_declaration = LicenseDeclaration((*license_declaration.programs, _UNRESOLVED_SOLVE))
         return dataclasses.replace(
-            super().declare(),
+            parent,
             key=KEY,
             label=LABEL,
             license_declaration=license_declaration,
             accepted_scenario_inputs=frozenset({base.ScenarioInput.SWMM_NETWORK, base.ScenarioInput.SURFACE_PRODUCTS}),
             translated_swmm_sections={"hydraulics": _HYDRAULICS_SECTIONS},
-            consolidated_groups={"conduit_flow": f"/{KEY}/swmm_link/summary"},
+            consolidated_groups={**parent.consolidated_groups, "conduit_flow": f"/{KEY}/swmm_link/summary"},
             output_dir="out_hecras2dpipe",
             supplementary_inputs=(pipe.PIPE_SUPPLEMENTARY_INPUT,),
-            vocabulary_extension={**super().declare().vocabulary_extension, **swmm_family.REPORT_VOCABULARY},
+            vocabulary_extension={**parent.vocabulary_extension, **swmm_family.REPORT_VOCABULARY},
         )
 
     # --- the solve route (DR-1) ----------------------------------------------------------------------------------
@@ -345,6 +347,9 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
             summary = summary.assign_coords(event_iloc=scenario.event_iloc).expand_dims("event_iloc")
             writer._write_output(summary, Path(target), 5, False, mode=mode)
             log.add_sim_processing_entry(Path(target), get_file_size_MiB(Path(target)), time.time() - started, True)
+        # The coupled plan also solved the 2D area, so its peaks on the native mesh are consolidated as plain 2D's are
+        # (DR-3): the same store, which the analysis consolidation reads into the key's mesh group.
+        super().consolidate(scenario)
 
 
 def _pipe_node_location(system_name: str, node: str) -> str:

@@ -821,6 +821,14 @@ class TRITONSWMM_analysis_post_processing:
             apply_cf_attributes(ds, mode)
             tree_dict[tree_path] = ds
 
+        # The native-mesh peak groups of the HEC-RAS keys (DR-3): `{key}/mesh/summary`, read back by
+        # `hhemt.comparison.surface_fields`. Not `_MODE_CONFIG` modes: a scenario's mesh store is never cleared and the
+        # group is never append-only, so no summary clearing record names it.
+        for mesh_key, mesh_group in self._native_mesh_groups().items():
+            mesh_ds = self._retrieve_mesh_output(mesh_key, mesh_group, fname_out)
+            if mesh_ds is not None:
+                tree_dict[mesh_group] = mesh_ds
+
         # Per-scenario time series (opt-in, default OFF) are NOT built into this in-memory tree: they are appended
         # one scenario at a time to the `timeseries` branches of the same store, inside the write block of
         # `_write_summary_branches` below. Rebuilding the summaries therefore never touches a series, which with
@@ -1301,6 +1309,83 @@ class TRITONSWMM_analysis_post_processing:
                 )
             written.append(group)
         return written
+
+    # ------------------------------------------------------------------------------------------------
+    # The native-mesh peak groups
+    # ------------------------------------------------------------------------------------------------
+
+    def _native_mesh_groups(self) -> dict[str, str]:
+        """Each planned adapter key that declares a native-mesh summary group, with the group's tree path (DR-3)."""
+        from hhemt.adapters._hecras_family import MESH_SUMMARY_RENDERER
+        from hhemt.run_plan import run_plan
+
+        groups: dict[str, str] = {}
+        for key in run_plan(self._analysis).adapter_keys:
+            declared = registry.descriptor(key).consolidated_groups.get(MESH_SUMMARY_RENDERER)
+            if declared is not None:
+                groups[key] = declared.lstrip("/")
+        return groups
+
+    def _retrieve_mesh_output(self, key: str, group: str, store: Path) -> xr.Dataset | None:
+        """Every scenario's peak results on adapter ``key``'s native mesh, joined on ``event_iloc``, or ``None``.
+
+        Each scenario's own store (``consolidate`` of the adapter) holds the output-print series beside the peaks; the
+        series are dropped, because their length differs between events, and what is left is face-valued. One group
+        holds one mesh: the mesh variables are stored once, and a scenario whose mesh differs from the first's refuses
+        the consolidation by name. A scenario whose directory was removed has no source; when ``group`` already exists
+        in ``store`` it is kept as written (``None``), and when it does not, the consolidation refuses by name.
+        A scenario with no store raises ``FileNotFoundError``, as a missing per-scenario summary does.
+        """
+        from hhemt.adapters._hecras_family import mesh_summary_path, peak_mesh_fields
+        from hhemt.cf_conventions import apply_cf_attributes
+        from hhemt.regrid import MESH_FACE_ID, MESH_FACE_NODES, MESH_NODE_ID, MESH_NODE_X, MESH_NODE_Y
+        from hhemt.scenario import compute_event_id_slug
+        from hhemt.scenario_records import event_is_removed
+
+        events = [int(i) for i in self._analysis.df_sims.index]
+        analysis_dir = self._analysis.analysis_paths.analysis_dir
+        gone = [self._event_slug(ei) for ei in events if event_is_removed(analysis_dir, self._event_slug(ei))]
+        if gone:
+            if Path(store).is_dir() and self._timeseries_group_state(Path(store), group) is not None:
+                return None
+            raise ProcessingError(
+                "consolidate a native-mesh summary group",
+                store,
+                f"scenario(s) {', '.join(gone)} have their directory removed, so {group} has no source for them and "
+                "the group does not exist yet to keep",
+            )
+        pieces = []
+        for ei in events:
+            path = mesh_summary_path(self._event_sim_folder(ei), key)
+            if not path.exists():
+                raise FileNotFoundError(
+                    f"Native-mesh summary store not found: {path}. Run {key} processing for scenario "
+                    f"{self._event_slug(ei)} before consolidating."
+                )
+            opened = xr.open_dataset(
+                path, engine="zarr", consolidated=zarr_store_has_index(path), chunks="auto", decode_timedelta=False
+            )
+            pieces.append(peak_mesh_fields(opened).expand_dims(event_iloc=[ei]))
+        reference = pieces[0]
+        for ei, piece in zip(events[1:], pieces[1:], strict=True):
+            for name in (MESH_FACE_ID, MESH_NODE_ID, MESH_NODE_X, MESH_NODE_Y, MESH_FACE_NODES):
+                if not np.array_equal(piece[name].values, reference[name].values):
+                    raise ProcessingError(
+                        "consolidate a native-mesh summary group",
+                        store,
+                        f"scenario {self._event_slug(ei)} holds a different mesh from scenario "
+                        f"{self._event_slug(events[0])} ({name} differs); {group} holds one mesh",
+                    )
+        ds = xr.concat(pieces, dim="event_iloc", coords="minimal", compat="override", combine_attrs="drop_conflicts")
+        event_ids = [
+            compute_event_id_slug(self._analysis._retrieve_weather_indexer_using_integer_index(ei)) for ei in events
+        ]
+        ds = ds.assign_coords(event_id=("event_iloc", event_ids))
+        apply_cf_attributes(ds, f"{key}_mesh")
+        for name, entry in registry.descriptor(key).vocabulary_extension.items():
+            if name in ds.data_vars:
+                ds[name].attrs.update({attr: value for attr, value in entry.items() if value is not None})
+        return ds
 
     # ------------------------------------------------------------------------------------------------
     # The `summary` branches: group writes, the per-scenario clearing record, and the branch read

@@ -80,6 +80,32 @@ INITIAL_POINTS_REFUSAL = (
 
 SOLVE_FINISHED_MARKER = "Finished Unsteady Flow Simulation"
 
+#: The renderer kind under which every HEC-RAS descriptor declares its native-mesh peak group in
+#: ``Descriptor.consolidated_groups`` (DR-3). The group is ``/{key}/mesh/summary``, the form
+#: :func:`hhemt.regrid.is_mesh_group` admits, so :func:`hhemt.comparison.surface_fields` reads it.
+MESH_SUMMARY_RENDERER = "native_mesh_summary"
+
+
+def mesh_summary_group(key: str) -> str:
+    """The analysis-tree group that holds adapter ``key``'s per-event peak results on its native mesh."""
+    return f"/{key}/mesh/summary"
+
+
+def mesh_summary_path(sim_folder, key: str) -> Path:
+    """The per-scenario native-mesh store ``consolidate`` writes for ``key``; the analysis consolidation reads it."""
+    return Path(sim_folder) / "processed" / f"{key}_mesh_summary.zarr"
+
+
+def peak_mesh_fields(ds):
+    """``ds`` without every variable and coordinate on the time axis: what an analysis-level mesh group keeps.
+
+    The per-scenario store carries the output-print series beside the peaks; a series has a different length in every
+    event, so only the face-valued peaks, the terrain record and the mesh itself reach the analysis tree.
+    """
+    from hhemt.adapters._hecras_results import TIME_DIM
+
+    return ds.drop_dims(TIME_DIM)
+
 
 # ----------------------------------------------------------------------------------------------------------------
 # License records: exactly the programs hecras-prepare.def installs, in its order (DR-9, OD-29)
@@ -546,7 +572,7 @@ class HecrasAdapter:
             terrain_source=f"prepared DEM {dem.name} at the cell centre",
             flood_velocity_min_depth_m=analysis.cfg_analysis.flood_velocity_min_depth_m,
         )
-        out = Path(scenario.scen_paths.sim_folder) / "processed" / f"{self.declare().key}_mesh_summary.zarr"
+        out = mesh_summary_path(scenario.scen_paths.sim_folder, self.declare().key)
         out.parent.mkdir(parents=True, exist_ok=True)
         write_zarr(ds, out)
 

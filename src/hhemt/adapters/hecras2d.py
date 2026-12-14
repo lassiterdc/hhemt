@@ -63,6 +63,7 @@ class Hecras2dAdapter(family.HecrasAdapter):
             applies_rainfall_losses=False,
             launch_capabilities=base.LaunchCapabilities(frozenset({base.ParallelForm.SERIAL})),
             accepted_scenario_inputs=frozenset({base.ScenarioInput.SURFACE_PRODUCTS}),
+            consolidated_groups={family.MESH_SUMMARY_RENDERER: family.mesh_summary_group(self.KEY)},
             translated_swmm_sections={},
             output_dir="out_hecras2d",
             compile_refusal="the HEC-RAS shared build does not exist",
