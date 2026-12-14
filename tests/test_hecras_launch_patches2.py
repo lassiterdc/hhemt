@@ -92,3 +92,39 @@ def test_the_prepare_runtime_defaults_to_the_former_literal(synth_multi_sim_anal
 def test_the_prepare_runtime_field_refuses_less_than_one_minute():
     field = analysis_config.model_fields["prepare_runtime_min"]
     assert any(getattr(meta, "ge", None) == 1 for meta in field.metadata)
+
+
+def _preflight_prepare_errors(prepare_runtime_min: int, cap: int, tmp_path):
+    import sys
+    from pathlib import Path
+
+    from hhemt.config.hpc_system import hpc_system_config
+    from hhemt.validation import ValidationResult, _validate_hpc_configuration
+
+    sys.path.insert(0, str(Path(__file__).parent))
+    from test_config_validation import _minimal_analysis_config_dict
+
+    d = analysis_config.model_validate(_minimal_analysis_config_dict(tmp_path)).model_dump(mode="json")
+    d.update(
+        multi_sim_run_method="batch_job",
+        hpc_total_job_duration_min=4320,
+        hpc_ensemble_partition="standard",
+        hpc_setup_and_analysis_processing_partition="standard",
+        prepare_runtime_min=prepare_runtime_min,
+    )
+    cfg_hpc = hpc_system_config.model_validate(
+        {
+            "hpc_name": "probe",
+            "default_account": "acct",
+            "login_node": "login",
+            "partitions": {"standard": {"max_runtime": cap}},
+        }
+    )
+    result = ValidationResult()
+    _validate_hpc_configuration(analysis_config.model_validate(d), result, cfg_hpc_system=cfg_hpc)
+    return [e for e in result.errors if "scenario preparation" in str(e.message)]
+
+
+def test_preflight_checks_the_configured_prepare_runtime_against_the_partition_cap(tmp_path):
+    assert len(_preflight_prepare_errors(120, 60, tmp_path)) == 1
+    assert _preflight_prepare_errors(45, 60, tmp_path) == []
