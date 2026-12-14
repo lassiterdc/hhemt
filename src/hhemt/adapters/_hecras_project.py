@@ -81,6 +81,13 @@ _PERIMETER_NAME = "Perimeter 1"
 #: How far inside a cell an inflow line is kept from the cell's edges, as a fraction of the cell size.
 _EDGE_MARGIN = 1e-3
 
+#: How far outside the perimeter an external boundary line is written, as a fraction of the cell size. HEC-RAS 7.0.2
+#: refuses an external BC line that touches or enters the perimeter ("it must be entirely outside the 2D Area
+#: Perimeter") and snaps a line within about 6% of a cell of the perimeter to its faces (measured: an offset of
+#: 0.218 m was accepted at 3.5 m cells and refused at 1.10 m, where it is 20% of a cell), so the line is written a
+#: small fraction of a cell outside, well inside that snapping distance at every cell size.
+_BC_LINE_OUTSET = 0.01
+
 
 class _BoundaryRecordLike(Protocol):
     """What the writer reads of an external-boundary record: ``water_level_boundary.BoundaryRecord`` has all four."""
@@ -450,6 +457,35 @@ def inflow_line(
     return (cx - half, cy), (cx + half, cy)
 
 
+def external_boundary_line(
+    grid: PreparedGrid, vertices: Sequence[tuple[float, float]], *, cell_size_m: float
+) -> tuple[tuple[float, float], ...]:
+    """An external boundary line as HEC-RAS accepts it: along the perimeter edge it was drawn along, just outside it.
+
+    A layer line is drawn by hand along the DEM's edge, so it is slightly skewed and its vertices sit on or inside the
+    perimeter by a distance that does not depend on the cell size. HEC-RAS refuses an external line that touches or
+    enters the perimeter and snaps only one within a fraction of a cell of it, so a line copied as drawn built at a
+    coarse cell size and was refused at a fine one. Each vertex is moved to the nearest perimeter edge, to
+    ``_BC_LINE_OUTSET`` of a cell beyond it, which keeps the line's run along the edge (a vertex past a corner is held
+    at the corner).
+    """
+    west, east, south, north = grid.x_min, grid.x_max, grid.y_min, grid.y_max
+    outset = cell_size_m * _BC_LINE_OUTSET
+    snapped = []
+    for x, y in vertices:
+        cx, cy = min(max(x, west), east), min(max(y, south), north)
+        # the nearest point of each perimeter edge, with that edge's outward direction
+        edges = (
+            ((cx, south), (0.0, -1.0)),
+            ((cx, north), (0.0, 1.0)),
+            ((west, cy), (-1.0, 0.0)),
+            ((east, cy), (1.0, 0.0)),
+        )
+        (px, py), (nx, ny) = min(edges, key=lambda edge: math.hypot(x - edge[0][0], y - edge[0][1]))
+        snapped.append((px + nx * outset, py + ny * outset))
+    return tuple(snapped)
+
+
 # ----------------------------------------------------------------------------------------------------------------
 # Geometry
 # ----------------------------------------------------------------------------------------------------------------
@@ -566,7 +602,7 @@ def write_geometry_text(
     ``variable`` only (DR-7). ``variable`` also writes the breaklines as ``BreakLine`` blocks. Every inflow point of
     ``inflow_points`` gets its line (DR-7), built once for every cell that can receive inflow so the geometry is the
     same for every event, and sized by the mesh cell at the point; every record of ``boundaries`` gets its own line
-    along the layer's vertices (DR-8).
+    along the perimeter edge the layer's vertices run along, just outside it (DR-8, :func:`external_boundary_line`).
     """
     refuse_untranslated_boundaries(boundaries)
     _refuse_duplicate_indexes(boundaries)
@@ -628,7 +664,9 @@ def write_geometry_text(
             inflow_line_name(point.name), area_name, inflow_line(grid, point.x, point.y, line_cell_size_m=line_cell)
         )
     for record in boundaries:
-        lines += _bc_line_block(boundary_line_name(record), area_name, record.vertices)
+        lines += _bc_line_block(
+            boundary_line_name(record), area_name, external_boundary_line(grid, record.vertices, cell_size_m=cell)
+        )
     return "\n".join(lines) + "\n"
 
 
@@ -974,6 +1012,7 @@ __all__ = [
     "StagedScript",
     "UnsteadySettings",
     "boundary_line_name",
+    "external_boundary_line",
     "grid_matched_points",
     "inflow_line",
     "inflow_line_name",
