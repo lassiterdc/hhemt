@@ -5896,3 +5896,15 @@ non_breaking_allowlist:
     layout_signature: bb910ed1fa8f00a52abc1bdcd6c9bb16824cf538d97811c46fa94587b786b959
     justification: |-
       Non-breaking (Landing L1): additive fields with defaults that keep the earlier behaviour (HEC-RAS threads, Manning option, prepare runtime) and HEC-RAS adapter wiring; existing analysis and system trees read unchanged.
+  - path: src/hhemt/config/analysis.py
+    layout_signature: 0a646380dc5e670d58b987c4160057b8aad4144c96ced2b39489b1e3de7be314
+    justification: |-
+      Non-breaking (Landing L1): description text and solver-selection refactors only; no stored layout changes.
+  - path: src/hhemt/config/system.py
+    layout_signature: 8cc28b4ed549c0feef81ce9905613121b754cec865f387d2b49471b6b3d796b9
+    justification: |-
+      Non-breaking (Landing L1): description text and solver-selection refactors only; no stored layout changes.
+  - path: src/hhemt/scenario.py
+    layout_signature: 68e8641e9ccb1e004f6fa0d7b58e21fff6f0fc32c31e8beaf0f52eebf5b77f8e
+    justification: |-
+      Non-breaking (Landing L1): description text and solver-selection refactors only; no stored layout changes.
