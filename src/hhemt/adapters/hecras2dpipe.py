@@ -24,9 +24,12 @@ example: ``native`` (``RasUnsteady`` outside Wine). ``wine`` runs Ras.exe's own 
 refuses the adapter, naming the solve stage, at resolution and in preflight. ``SOLVE_ROUTE`` is that record's
 ``route``; a test pins the two together, because the record lives with the tests and the package reads no test file.
 
-The pipe-node boundary location line of the unsteady text (:func:`_pipe_node_location`) is [INFERENCE]: HEC's Davis
-example unsteady text was not recorded in ``pipe_example_forms.json``, so the form is the field layout of the 2D
-boundary location extended by the pipe network and node names; the first measured event settles it.
+The pipe-node boundary location line of the unsteady text (:func:`_pipe_node_location`) is MEASURED: Ras.exe 7.0.2
+under Wine accepted the form of seven blank leading fields, a blank 32-character BC Line field and the node as
+``<system> [<node>]`` in a 32-character field, and preprocessed a member whose 829 runoff and 2 outfall blocks all
+carry it; the earlier 16- and 32-wide trailing-field variants were refused with "needs a downstream boundary
+condition". HEC's Davis example has no pipe-node boundary, so the ground truth is that measurement and Davis's
+``Pump Station From`` naming ``Davis [O13-SDS03]``. A solver run on a pipe member is not yet measured.
 """
 
 from __future__ import annotations
@@ -358,8 +361,11 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
 
 
 def _pipe_node_location(system_name: str, node: str) -> str:
-    """[INFERENCE] The boundary location of a pipe node: the 2D record's eight fields, then network and node names."""
-    return f"Boundary Location={'':16},{'':16},{'':8},{'':8},{'':16},{'':16},{'':16},{'':16},{system_name:16},{node}"
+    """The boundary location of a pipe node: seven blank leading fields, a blank BC Line field, then the node's name."""
+    return (
+        f"Boundary Location={'':16},{'':16},{'':8},{'':8},{'':16},{'':16},{'':16},{'':32},"
+        f"{f'{system_name} [{node}]':32}"
+    )
 
 
 def _pipe_blocks(network, types, hydrographs, settings, start, steps) -> list[str]:

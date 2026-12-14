@@ -903,6 +903,11 @@ def _is_drainage_only(key: str) -> bool:
     return not registry.descriptor(key).accepts_input(ScenarioInput.SURFACE_PRODUCTS)
 
 
+#: Memory floor (MB) of a HEC-RAS simulation job: Wine preprocessing of a mesh needs 11-16 GB, and 1-thread members
+#: were OOM-killed at 8000 MB.
+HECRAS_MIN_SIM_MEM_MB = 32000
+
+
 def _hecras_solve_threads(cfg_analysis, key: str) -> int | None:
     """The explicit ``hecras_threads`` when ``key`` is a HEC-RAS adapter, else ``None``.
 
@@ -4530,7 +4535,11 @@ rule prepare_scenario:
                 model_resources = self._build_resource_block(
                     partition=self._cpu_sim_partition(),
                     runtime_min=hpc_time_min + _in_rule_extra_runtime_min,
-                    mem_mb=max(self.cfg_analysis.mem_gb_per_cpu * _hecras_threads * 1000, _in_rule_mem_floor_mb),
+                    mem_mb=max(
+                        self.cfg_analysis.mem_gb_per_cpu * _hecras_threads * 1000,
+                        _in_rule_mem_floor_mb,
+                        HECRAS_MIN_SIM_MEM_MB,
+                    ),
                     nodes=1,
                     tasks=1,
                     cpus_per_task=_hecras_threads,
@@ -10598,7 +10607,7 @@ onerror:
                             _sim_resources = self._base_builder._build_resource_block(
                                 partition=self._base_builder._cpu_sim_partition(analysis.cfg_analysis),
                                 runtime_min=hpc_time,
-                                mem_mb=int(mem_per_cpu * _hecras_threads * 1000),
+                                mem_mb=max(int(mem_per_cpu * _hecras_threads * 1000), HECRAS_MIN_SIM_MEM_MB),
                                 nodes=1,
                                 tasks=1,
                                 cpus_per_task=_hecras_threads,
