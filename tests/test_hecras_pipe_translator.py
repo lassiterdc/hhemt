@@ -350,7 +350,9 @@ def test_two_barrels_become_two_conduits_between_the_same_nodes(tmp_path: Path) 
     assert {(c.us_node, c.ds_node, c.rise_m, c.length_m) for c in barrels} == {
         (barrels[0].us_node, barrels[0].ds_node, barrels[0].rise_m, barrels[0].length_m)
     }
-    assert (network.node("J1").conduits_out, network.node("O1").conduits_in) == (2, 2)
+    # Both barrels end at the outfall's confluence junction, which one stub conduit joins to the outfall.
+    assert (network.node("J1").conduits_out, network.node("O1_confl").conduits_in) == (2, 2)
+    assert network.node("O1").conduits_in == 1
 
 
 # --- DR-5 inlet rows -------------------------------------------------------------------------------------------

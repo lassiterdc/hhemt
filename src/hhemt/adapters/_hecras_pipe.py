@@ -99,6 +99,15 @@ non-zero)
     an elevation-volume curve, ``Storage Area=`` in the geometry text) is the construct that would reproduce the
     curve, but how a pipe node connects to one is not recorded in the Davis example, so it is not written
     [INFERENCE: unmeasured]. ``CONICAL``/``PYRAMIDAL`` with a side slope and ``PARABOLOID`` remain refused.
+Outfall that receives more than one conduit
+    APPROXIMATE (topology). Measured on Norfolk (Rivanna, HEC-RAS 7.0.2 ``RasUnsteady``): an External outfall with two
+    incident conduits crashes the solver with SIGSEGV at ``GridJunctionData1D.f90:81`` while it initialises the pipe
+    network; bisect variants that give every outfall one conduit solve, and the variants that keep two crash. The
+    translation therefore keeps one conduit per outfall (:func:`_split_outfall_confluences`): a junction
+    ``<outfall>_confl`` takes every inflowing conduit, and a stub conduit ``<outfall>_stub`` of
+    ``OUTFALL_STUB_LENGTH_M`` (1 m) with the largest inflowing section runs from it to the outfall at the outfall's
+    invert, with no offsets or losses. Every original conduit is kept (its downstream node becomes the junction), so
+    the whole flow still reaches the outfall; the stub's head loss is neglected.
 """
 
 from __future__ import annotations
@@ -108,7 +117,7 @@ import math
 import re
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import astuple, dataclass, field
+from dataclasses import astuple, dataclass, field, replace
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -1115,13 +1124,87 @@ def translate_pipe_network(swmm_model: Path, csv_paths: Mapping[str, Path | None
     if findings.items:
         return PipeTranslation(None, tuple(findings.items))
     return PipeTranslation(
-        PipeNetwork(
-            nodes=tuple(nodes),
-            conduits=tuple(built_conduits),
-            outfalls=tuple(outfalls),
-            runoff_nodes=tuple(runoff_nodes),
+        _split_outfall_confluences(
+            PipeNetwork(
+                nodes=tuple(nodes),
+                conduits=tuple(built_conduits),
+                outfalls=tuple(outfalls),
+                runoff_nodes=tuple(runoff_nodes),
+            )
         )
     )
+
+
+#: Length of the stub conduit that joins the junction replacing a many-conduit outfall confluence to the outfall.
+OUTFALL_STUB_LENGTH_M = 1.0
+
+
+def _split_outfall_confluences(network: PipeNetwork) -> PipeNetwork:
+    """Give every outfall that receives more than one conduit a single stub conduit.
+
+    Measured on Norfolk (Rivanna, HEC-RAS 7.0.2 ``RasUnsteady``): a pipe network whose External outfall has two
+    inflowing conduits segfaults while the solver initialises the pipe network (``GridJunctionData1D.f90:81``), and the
+    same network with one conduit into each outfall solves. HEC-RAS's own example has one conduit into its outfall. The
+    outfall therefore keeps one conduit: a junction ``<outfall>_confl`` takes the inflowing conduits, and a short stub
+    conduit of the largest inflowing conduit's section runs from it to the outfall at the outfall's invert, so the whole
+    flow still reaches the outfall.
+    """
+    by_name = {n.name: n for n in network.nodes}
+    nodes, conduits = list(network.nodes), list(network.conduits)
+    for outfall in [n for n in network.nodes if n.swmm_kind == "outfall"]:
+        incoming = [c for c in conduits if c.ds_node == outfall.name]
+        if len(incoming) < 2:
+            continue
+        first = incoming[0]
+        px, py = (
+            first.vertices[-2] if len(first.vertices) >= 2 else (by_name[first.us_node].x, by_name[first.us_node].y)
+        )
+        norm = math.hypot(px - outfall.x, py - outfall.y) or 1.0
+        jx = outfall.x + OUTFALL_STUB_LENGTH_M * (px - outfall.x) / norm
+        jy = outfall.y + OUTFALL_STUB_LENGTH_M * (py - outfall.y) / norm
+        junction_name = f"{outfall.name}_confl"
+        for conduit in incoming:
+            vertices = (*conduit.vertices[:-1], (jx, jy)) if conduit.vertices else ()
+            conduits[conduits.index(conduit)] = replace(conduit, ds_node=junction_name, vertices=vertices)
+        largest = max(incoming, key=lambda c: c.rise_m * c.span_m)
+        conduits.append(
+            replace(
+                largest,
+                name=f"{outfall.name}_stub",
+                us_node=junction_name,
+                ds_node=outfall.name,
+                length_m=OUTFALL_STUB_LENGTH_M,
+                us_offset_m=0.0,
+                ds_offset_m=0.0,
+                us_elevation_m=outfall.invert_m,
+                ds_elevation_m=outfall.invert_m,
+                us_entrance_loss=0.0,
+                ds_exit_loss=0.0,
+                us_backflow_loss=0.0,
+                ds_backflow_loss=0.0,
+                flap_gate=False,
+                swmm_link="",
+                swmm_kind="conduit",
+                barrel=1,
+                vertices=((jx, jy), (outfall.x, outfall.y)),
+            )
+        )
+        nodes[nodes.index(outfall)] = replace(outfall, conduits_in=1)
+        nodes.append(
+            replace(
+                outfall,
+                name=junction_name,
+                swmm_kind="junction",
+                node_type="Junction",
+                node_status=_node_status("Junction", False, False),
+                conduits_in=len(incoming),
+                conduits_out=1,
+                base_area_m2=min((n.base_area_m2 for n in network.nodes if n.base_area_m2 > 0), default=1.0),
+                x=jx,
+                y=jy,
+            )
+        )
+    return replace(network, nodes=tuple(nodes), conduits=tuple(conduits))
 
 
 def _node_systems(conduits: Iterable[PipeConduit]) -> dict[str, str]:
