@@ -1,10 +1,13 @@
-"""The result row every verification measure writes, and its validation (design decision DR-9).
+"""The result row every verification measure writes, and its validation (design decisions DR-4, DR-9).
 
-A row carries one verdict among ``VERIFIED``, ``NOT VERIFIED``, ``UNRESOLVED`` and ``NOT CHECKED``, the
-expectation and the tolerance (both written before the value is read), the measured value and a relative
-evidence path. A ``NOT CHECKED`` row carries its reason. A measure that cannot produce a row does not
-get one filled in with a verdict: it raises :class:`VerificationInputError` or returns an explicit
-``NOT CHECKED`` row with the reason.
+A row carries one verdict among ``VERIFIED``, ``NOT VERIFIED``, ``UNRESOLVED``, ``NOT CHECKED``,
+``NOT APPLICABLE`` and ``DIAGNOSTIC``, the expectation and the tolerance (both written before the value
+is read), the measured value and a relative evidence path. A ``NOT CHECKED`` row carries the reason the
+measure could not be taken and a ``NOT APPLICABLE`` row carries the purpose that makes the measure
+inapplicable; both are reasons, and no other verdict carries one. ``DIAGNOSTIC`` is a reported quantity
+with no verdict at all. Neither ``NOT APPLICABLE`` nor ``DIAGNOSTIC`` counts toward the failing or the
+missing tally (DR-4). A measure that cannot produce a row does not get one filled in with a verdict: it
+raises :class:`VerificationInputError` or returns an explicit ``NOT CHECKED`` row with the reason.
 """
 
 from __future__ import annotations
@@ -21,6 +24,8 @@ import pandas as pd
 from ..exceptions import TRITONSWMMError
 
 __all__ = [
+    "DIAGNOSTIC",
+    "NOT_APPLICABLE",
     "NOT_CHECKED",
     "NOT_VERIFIED",
     "UNRESOLVED",
@@ -28,18 +33,24 @@ __all__ = [
     "VERIFIED",
     "CONTEXT_COLUMNS",
     "ResultRow",
+    "VerdictTally",
     "VerificationInputError",
+    "diagnostic_row",
     "event_table",
+    "not_applicable_row",
     "not_checked_row",
     "pass_fail",
     "rows_to_frame",
+    "tally_verdicts",
 ]
 
 VERIFIED = "VERIFIED"
 NOT_VERIFIED = "NOT VERIFIED"
 UNRESOLVED = "UNRESOLVED"
 NOT_CHECKED = "NOT CHECKED"
-VERDICTS = (VERIFIED, NOT_VERIFIED, UNRESOLVED, NOT_CHECKED)
+NOT_APPLICABLE = "NOT APPLICABLE"
+DIAGNOSTIC = "DIAGNOSTIC"
+VERDICTS = (VERIFIED, NOT_VERIFIED, UNRESOLVED, NOT_CHECKED, NOT_APPLICABLE, DIAGNOSTIC)
 
 _MEASURE_PATTERN = re.compile(r"^M(10|[1-9])$")
 
@@ -63,17 +74,20 @@ class ResultRow:
     quantity : str
         What was measured, in words a table column can carry.
     verdict : str
-        One of :data:`VERDICTS`.
+        One of :data:`VERDICTS`. ``NOT APPLICABLE`` marks a measure that cannot apply to a run by the run's own
+        purpose, and ``DIAGNOSTIC`` a quantity reported with no verdict.
     expectation : str
         The expectation, written before the value was read.
     tolerance : str
         The tolerance, written before the value was read.
     measured : float or int or str or None
-        The measured value. Required unless the verdict is ``NOT CHECKED``.
+        The measured value, naming the deciding quantity where the measure has one (the node and interval
+        whose closure decided an M2 node-term grade). Required unless the verdict is ``NOT CHECKED``.
     evidence_path : str
         Path of the evidence, relative to the campaign data root (POSIX separators, no ``..``).
     reason : str or None
-        Why the row is ``NOT CHECKED``; required there and refused on every other verdict.
+        Why the row is ``NOT CHECKED``, or the purpose that makes it ``NOT APPLICABLE``; required there and
+        refused on every other verdict.
     """
 
     measure: str
@@ -102,12 +116,14 @@ class ResultRow:
             raise VerificationInputError(
                 f"result row evidence path {path!r} must be relative and stay inside the data root"
             )
-        if self.verdict == NOT_CHECKED:
+        if self.verdict in (NOT_CHECKED, NOT_APPLICABLE):
             if not (self.reason and self.reason.strip()):
-                raise VerificationInputError("a NOT CHECKED row must carry its reason")
+                raise VerificationInputError(f"a {self.verdict} row must carry its reason")
             return
         if self.reason is not None:
-            raise VerificationInputError(f"a {self.verdict} row carries no reason; only NOT CHECKED rows do")
+            raise VerificationInputError(
+                f"a {self.verdict} row carries no reason; only NOT CHECKED and NOT APPLICABLE rows do"
+            )
         if self.measured is None:
             raise VerificationInputError(f"a {self.verdict} row needs a measured value; none was given")
         if not isinstance(self.measured, str) and not math.isfinite(float(self.measured)):
@@ -125,9 +141,66 @@ def not_checked_row(
     return ResultRow(measure, quantity, NOT_CHECKED, expectation, tolerance, None, evidence_path, reason)
 
 
+def not_applicable_row(
+    measure: str, quantity: str, expectation: str, tolerance: str, purpose: str, evidence_path: str
+) -> ResultRow:
+    """Build a ``NOT APPLICABLE`` row; ``purpose`` names why the run makes the measure inapplicable."""
+    return ResultRow(measure, quantity, NOT_APPLICABLE, expectation, tolerance, None, evidence_path, purpose)
+
+
+def diagnostic_row(
+    measure: str, quantity: str, expectation: str, measured: float | int, evidence_path: str
+) -> ResultRow:
+    """Build a ``DIAGNOSTIC`` row: a reported quantity with no verdict and therefore no tolerance to meet."""
+    return ResultRow(
+        measure,
+        quantity,
+        DIAGNOSTIC,
+        expectation,
+        "none: a diagnostic is reported without a verdict",
+        measured,
+        evidence_path,
+    )
+
+
 def pass_fail(passed: bool) -> str:
     """Return ``VERIFIED`` for a passed check and ``NOT VERIFIED`` for a failed one."""
     return VERIFIED if passed else NOT_VERIFIED
+
+
+@dataclass(frozen=True)
+class VerdictTally:
+    """How many rows carry each verdict, with the two tallies a report quotes.
+
+    Attributes
+    ----------
+    counts : dict of str to int
+        One count per :data:`VERDICTS` entry, zero included.
+    failing : int
+        Rows that ``NOT VERIFIED`` or ``UNRESOLVED``.
+    missing : int
+        Rows that ``NOT CHECKED``.
+    total : int
+        Every row counted, which is the sum of ``counts``.
+    """
+
+    counts: dict[str, int]
+    failing: int
+    missing: int
+    total: int
+
+
+def tally_verdicts(rows: Sequence[ResultRow]) -> VerdictTally:
+    """Count ``rows`` by verdict; ``NOT APPLICABLE`` and ``DIAGNOSTIC`` enter neither tally (DR-4)."""
+    counts = dict.fromkeys(VERDICTS, 0)
+    for row in rows:
+        counts[row.verdict] += 1
+    return VerdictTally(
+        counts=counts,
+        failing=counts[NOT_VERIFIED] + counts[UNRESOLVED],
+        missing=counts[NOT_CHECKED],
+        total=len(rows),
+    )
 
 
 def rows_to_frame(rows: list[ResultRow]) -> pd.DataFrame:

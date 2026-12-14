@@ -14,21 +14,22 @@ Binary file layout, as the solver writes it (little-endian, no padding)::
     body   : records, laid out per file (see each reader)
 
 ``version`` is 1 and ``value_width`` is 8 in every file, and each file kind has its own magic
-(``MAGIC_*`` below); a reader refuses a header that differs in any of the three. ``n_items`` is the
-node count of ``swmm_node_path3.bin`` and ``swmm_node_path3_step.bin``, the link count of
-``swmm_link_flow_diag.bin`` (both checked against the sidecar name list written beside the file),
-4 for ``edge_flux.bin`` and 0 for ``swmm_step_diag.bin`` and ``dt_limiter.bin``. These values are
-fixed by the solver's capture-file format.
+(``MAGIC_*`` below); a reader refuses a header that differs in any of the three. ``n_items`` is
+the node count of ``swmm_node_path3.bin``, ``swmm_node_path3_step.bin`` and
+``swmm_node_volume.bin``, the link count of ``swmm_link_flow_diag.bin`` (checked against the
+sidecar name list written beside the file), 4 for ``edge_flux.bin`` and 0 for
+``swmm_step_diag.bin`` and ``dt_limiter.bin``. These values are fixed by the solver's
+capture-file format.
 
 Text files carry a header row that starts with ``%`` (the ``performance.txt`` style), names
 separated by commas. The readers require the exact column names the solver writes and have no headerless form.
 
-Units. The SWMM capture files (path-3 and link volumes, link flows) are stored unconverted in
-the engine's ft3 and cfs and are converted on read with ``FT3_TO_M3_FACTOR``, except the lazy
-``swmm_node_path3_step.bin`` view, which keeps ft3 and states the factor as an attribute. The
-TRITON-side files are SI on disk and are not converted: ``edge_flux.bin`` in m3/s,
-``domain_balance.csv`` terms in m3, ``dt_limiter.bin`` depth in m, celerity in m/s and dt in s, and
-``outfall_stage.bin`` stage in m and flows in m3/s.
+Units. The SWMM capture files (path-3 and link volumes, link flows, the node-volume terms) are
+stored unconverted in the engine's ft3 and cfs and are converted on read with
+``FT3_TO_M3_FACTOR``, except the lazy ``swmm_node_path3_step.bin`` view, which keeps ft3 and states
+the factor as an attribute. The TRITON-side files are SI on disk and are not converted:
+``edge_flux.bin`` in m3/s, ``domain_balance.csv`` terms in m3, ``dt_limiter.bin`` depth in m,
+celerity in m/s and dt in s, and ``outfall_stage.bin`` stage in m and flows in m3/s.
 
 ``outfall_stage.bin`` is written only when the analysis lists a driven-stage open-water outfall (the solver key
 ``swmm_driven_outfalls``). Its ``n_items`` is the number of driven outfalls, checked against the sidecar
@@ -62,6 +63,7 @@ __all__ = [
     "MAGIC_SWMM_LINK_FLOW_DIAG",
     "MAGIC_SWMM_NODE_PATH3",
     "MAGIC_SWMM_NODE_PATH3_STEP",
+    "MAGIC_SWMM_NODE_VOLUME",
     "MAGIC_SWMM_STEP_DIAG",
     "MAGIC_SWMM_STEP_DIAG_V2",
     "read_diag_header",
@@ -73,6 +75,7 @@ __all__ = [
     "read_swmm_link_flow_diag",
     "read_swmm_node_path3",
     "read_swmm_node_path3_step",
+    "read_swmm_node_volume",
     "read_swmm_step_diag",
     "read_wet_cells",
     "nonconverged_steps_per_node",
@@ -86,6 +89,7 @@ _DIAG_VALUE_WIDTH = 8
 MAGIC_SWMM_STEP_DIAG = 0x44535031
 MAGIC_SWMM_NODE_PATH3 = 0x44504E33
 MAGIC_SWMM_NODE_PATH3_STEP = 0x44505333
+MAGIC_SWMM_NODE_VOLUME = 0x444E5631  # "DNV1": the per-node volume account of DR-1
 MAGIC_SWMM_LINK_FLOW_DIAG = 0x444C4631
 MAGIC_EDGE_FLUX = 0x44454631
 MAGIC_DT_LIMITER = 0x44444C31
@@ -474,6 +478,78 @@ def read_swmm_node_path3_step(path: str | Path, nodes_file: str | Path) -> xr.Da
         long_name="Signed path-3 flooding volume of the node in the step, in the SWMM engine's internal unit",
         to_m3_factor=FT3_TO_M3_FACTOR,
     )
+    return ds
+
+
+def read_swmm_node_volume(path: str | Path, nodes_file: str | Path) -> xr.Dataset:
+    """Decode ``swmm_node_volume.bin``, the per-node volume account of one print interval (DR-1).
+
+    Each record is ``{f64 t_end, f64[n] d_v, f64[n] d_node_volume, f64[n] link_storage,
+    f64[n] inflow_volume, f64[n] outflow_volume, i32[n] steps_normal, i32[n] steps_surcharged,
+    i32[n] steps_flooded}`` for the ``n`` non-outfall nodes in the order ``nodes_file`` lists them:
+    the net volume the interval summed into the node, the change of the volume its depth implies, the
+    storage the solver attributes to its attached links, the gross inflow and outflow volumes (a node
+    that takes water in and passes the same water on reports both while its net is zero), and the
+    steps the node spent on the normal, surcharged and flooded branches. Returns a Dataset on dims
+    ``(timestep, node_id)`` whose ``time_s`` coordinate is the interval end; volumes are m3.
+
+    Raises
+    ------
+    ProcessingError
+        If the header n_items differs from the name count, or the file ends inside a record.
+    """
+    path = Path(path)
+    header = read_diag_header(path, MAGIC_SWMM_NODE_VOLUME)
+    names = read_node_names(nodes_file)
+    _check_sidecar_width(path, header, names)
+    n = len(names)
+    dtype = np.dtype(
+        [
+            ("t_end", "<f8"),
+            ("d_v", "<f8", (n,)),
+            ("d_node_volume", "<f8", (n,)),
+            ("link_storage", "<f8", (n,)),
+            ("inflow_volume", "<f8", (n,)),
+            ("outflow_volume", "<f8", (n,)),
+            ("steps_normal", "<i4", (n,)),
+            ("steps_surcharged", "<i4", (n,)),
+            ("steps_flooded", "<i4", (n,)),
+        ]
+    )
+    n_records = _check_regular_body(path, DIAG_HEADER_BYTES, dtype.itemsize)
+    records = np.memmap(path, dtype=dtype, mode="r", offset=DIAG_HEADER_BYTES, shape=(n_records,))
+    ds = xr.Dataset(
+        {
+            "node_dv_m3": (("timestep", "node_id"), np.asarray(records["d_v"]) * FT3_TO_M3_FACTOR),
+            "node_volume_change_m3": (
+                ("timestep", "node_id"),
+                np.asarray(records["d_node_volume"]) * FT3_TO_M3_FACTOR,
+            ),
+            "link_storage_m3": (("timestep", "node_id"), np.asarray(records["link_storage"]) * FT3_TO_M3_FACTOR),
+            "inflow_volume_m3": (("timestep", "node_id"), np.asarray(records["inflow_volume"]) * FT3_TO_M3_FACTOR),
+            "outflow_volume_m3": (
+                ("timestep", "node_id"),
+                np.asarray(records["outflow_volume"]) * FT3_TO_M3_FACTOR,
+            ),
+            "steps_normal": (("timestep", "node_id"), np.asarray(records["steps_normal"])),
+            "steps_surcharged": (("timestep", "node_id"), np.asarray(records["steps_surcharged"])),
+            "steps_flooded": (("timestep", "node_id"), np.asarray(records["steps_flooded"])),
+        },
+        coords={
+            "timestep": np.arange(n_records),
+            "node_id": np.asarray(names, dtype=object),
+            "time_s": ("timestep", np.asarray(records["t_end"])),
+        },
+    )
+    ds["node_dv_m3"].attrs.update(units="m3", long_name="Net volume the interval summed into the node")
+    ds["node_volume_change_m3"].attrs.update(units="m3", long_name="Change of the volume the node depth implies")
+    ds["link_storage_m3"].attrs.update(units="m3", long_name="Storage the solver attributes to the node links")
+    ds["inflow_volume_m3"].attrs.update(units="m3", long_name="Gross volume that flowed into the node")
+    ds["outflow_volume_m3"].attrs.update(units="m3", long_name="Gross volume that flowed out of the node")
+    ds["steps_normal"].attrs.update(units="1", long_name="Steps the node executed on the normal branch")
+    ds["steps_surcharged"].attrs.update(units="1", long_name="Steps the node executed on the surcharged branch")
+    ds["steps_flooded"].attrs.update(units="1", long_name="Steps the node executed on the flooded branch")
+    ds["time_s"].attrs.update(units="s", long_name="End of the print interval, seconds since the run start")
     return ds
 
 

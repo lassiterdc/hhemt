@@ -645,6 +645,8 @@ class TRITONSWMM_analysis_post_processing:
             out["swmm_coupling_lag"] = int(cfg.swmm_coupling_lag)
         if getattr(cfg, "swmm_substep", False):
             out["swmm_substep"] = True
+        if getattr(cfg, "swmm_stock_ponding", False):
+            out["swmm_stock_ponding"] = True
         return out
 
     def _coupling_captures(self) -> tuple:

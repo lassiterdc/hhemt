@@ -2909,6 +2909,8 @@ def _validate_coupling_diagnostics(cfg_system: system_config, cfg_analysis: anal
         "swmm_diagnostic_node_path3_per_step": bool(
             getattr(cfg_analysis, "swmm_diagnostic_node_path3_per_step", False)
         ),
+        "swmm_diagnostic_node_volume": bool(getattr(cfg_analysis, "swmm_diagnostic_node_volume", False)),
+        "swmm_stock_ponding": bool(getattr(cfg_analysis, "swmm_stock_ponding", False)),
         "swmm_coupling_interval": getattr(cfg_analysis, "swmm_coupling_interval", 1) != 1,
         "swmm_coupling_lag": getattr(cfg_analysis, "swmm_coupling_lag", 0) != 0,
         "swmm_substep": bool(getattr(cfg_analysis, "swmm_substep", False)),

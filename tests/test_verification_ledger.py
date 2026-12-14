@@ -12,13 +12,16 @@ import pytest
 import xarray as xr
 
 from hhemt.verification.ledger import (
+    continuity_row,
     domain_ledger,
     exchange_conservation,
     ledger_row,
+    m2_rows,
+    node_closure,
     path3_volume,
     swmm_continuity,
 )
-from hhemt.verification.rows import NOT_VERIFIED, VERIFIED, VerificationInputError
+from hhemt.verification.rows import NOT_CHECKED, NOT_VERIFIED, VERIFIED, VerificationInputError
 
 TERMS = {
     "runoff_m3": [10.0, 20.0],
@@ -128,8 +131,10 @@ def test_continuity_passes_within_tolerance_and_names_the_worst_scalar_and_node(
     assert result.verdict == VERIFIED
     assert (result.worst_scalar, result.worst_scalar_percent) == ("runoff", -0.3)
     assert (result.worst_node, result.n_nodes_checked, result.n_nodes_over) == ("J2", 2, 0)
-    over = swmm_continuity({"flow_routing": 0.1}, nodes, tolerance_percent=0.3)
-    assert over.verdict == NOT_VERIFIED and over.n_nodes_over == 1
+    over = swmm_continuity({"flow_routing": 0.1}, nodes, tolerance_percent=0.05)
+    assert over.verdict == NOT_VERIFIED
+    node_only = swmm_continuity({"flow_routing": 0.1}, nodes, tolerance_percent=0.3)
+    assert node_only.verdict == VERIFIED and node_only.n_nodes_over == 1
 
 
 def test_continuity_fails_on_a_scalar_alone_and_refuses_an_empty_table():
@@ -146,6 +151,82 @@ def test_exchange_conservation_is_the_side_file_volume_against_the_negated_ledge
     assert ok.verdict == VERIFIED
     flipped = exchange_conservation(flows, 60.0, np.array([45.0, 60.0]), abs_tol_m3=1e-9, rel_tol=0.0)
     assert flipped.verdict == NOT_VERIFIED and flipped.max_abs_imbalance_m3 == pytest.approx(120.0)
+
+
+def _node_volume(dv, dvol, link, inflow, outflow, nodes=("J1", "J2")):
+    terms = {
+        "node_dv_m3": dv,
+        "node_volume_change_m3": dvol,
+        "link_storage_m3": link,
+        "inflow_volume_m3": inflow,
+        "outflow_volume_m3": outflow,
+    }
+    return xr.Dataset(
+        {name: (("timestep", "node_id"), np.asarray(values, dtype="float64")) for name, values in terms.items()},
+        coords={"timestep": np.arange(np.shape(dv)[0]), "node_id": np.asarray(nodes, dtype=object)},
+    )
+
+
+def test_the_m2_system_row_names_the_scalar_that_decided_it():
+    row = continuity_row(swmm_continuity({"flow_routing": 0.1, "runoff": -0.3}, None, tolerance_percent=0.5), "A/rpt")
+    assert (row.verdict, row.measured) == (VERIFIED, -0.3)
+    assert "'runoff'" in row.quantity
+
+
+def test_the_node_term_passes_on_a_closure_inside_the_floor_and_fails_outside_it():
+    ds = _node_volume(
+        dv=[[1.0, 1.0], [2.0, 2.02]],
+        dvol=[[0.5, 0.5], [1.0, 1.0]],
+        link=[[0.5, 0.5], [1.0, 1.0]],
+        inflow=[[1.0, 1.0], [1.0, 1.0]],
+        outflow=[[0.0, 0.0], [0.0, 0.0]],
+    )
+    grade = node_closure(ds, abs_floor_m3=1e-3, k=1e-3)
+    assert (grade.worst_node, grade.worst_interval) == ("J2", 1)
+    assert grade.worst_closure_m3 == pytest.approx(0.02)
+    assert (grade.n_over, grade.verdict) == (1, NOT_VERIFIED)
+    excused = node_closure(ds, abs_floor_m3=0.05, k=0.0)
+    assert (excused.verdict, excused.worst_ratio) == (VERIFIED, pytest.approx(0.4))
+
+
+def test_a_node_below_the_floor_is_graded_on_the_floor_alone():
+    ds = _node_volume(
+        dv=[[0.0, 0.04]],
+        dvol=[[0.0, 0.0]],
+        link=[[0.0, 0.0]],
+        inflow=[[0.0, 2e-6]],
+        outflow=[[0.0, 0.0]],
+    )
+    grade = node_closure(ds, abs_floor_m3=0.05, k=1e6)
+    # J1 carries no inflow, so its floor stands; J2 carries 2e-6 m3, so k * inflow decides (2.0 m3).
+    assert grade.tolerance_m3[0].tolist() == [0.05, pytest.approx(2.0)]
+    assert grade.verdict == VERIFIED
+
+
+def test_m2_rows_leave_the_node_term_not_checked_when_the_run_captured_no_record():
+    continuity = swmm_continuity({"flow_routing": 0.1}, None, tolerance_percent=0.5)
+    system, node = m2_rows(continuity, None, "A/rpt")
+    assert (system.verdict, node.verdict) == (VERIFIED, NOT_CHECKED)
+    assert "swmm_node_volume.bin" in node.reason
+    graded = node_closure(
+        _node_volume(dv=[[1.0, 1.0]], dvol=[[0.5, 0.5]], link=[[0.5, 0.5]], inflow=[[1.0, 1.0]], outflow=[[0.0, 0.0]]),
+        abs_floor_m3=1e-6,
+        k=0.0,
+    )
+    _, node_row = m2_rows(continuity, graded, "A/rpt")
+    assert node_row.verdict == VERIFIED
+    assert node_row.measured == "0 m3 local closure at node 'J1' at interval 0, tolerance 1e-06 m3"
+
+
+def test_the_node_term_refuses_a_missing_term_and_a_negative_gross_volume():
+    ds = _node_volume(dv=[[0.0, 0.0]], dvol=[[0.0, 0.0]], link=[[0.0, 0.0]], inflow=[[0.0, 0.0]], outflow=[[0.0, 0.0]])
+    with pytest.raises(VerificationInputError, match="inflow_volume_m3"):
+        node_closure(ds.drop_vars("inflow_volume_m3"), abs_floor_m3=0.0, k=0.0)
+    negative = _node_volume(
+        dv=[[0.0, 0.0]], dvol=[[0.0, 0.0]], link=[[0.0, 0.0]], inflow=[[-1.0, 0.0]], outflow=[[0.0, 0.0]]
+    )
+    with pytest.raises(VerificationInputError, match="negative"):
+        node_closure(negative, abs_floor_m3=0.0, k=0.0)
 
 
 def test_exchange_conservation_refuses_mismatched_interval_counts():

@@ -176,6 +176,8 @@ DIAG_SURFACE_CAPTURE_KEYS = ("diag_domain_balance", "diag_wet_cells", "diag_dt_l
 DIAG_COUPLED_CAPTURE_KEY = "swmm_diag_steps"
 SWMM_DIAG_LINKS_KEY = "swmm_diag_links"
 SWMM_DIAG_NODE_PATH3_KEY = "swmm_diag_node_path3_per_step"
+SWMM_DIAG_NODE_VOLUME_KEY = "swmm_diag_node_volume"
+SWMM_STOCK_PONDING_KEY = "swmm_stock_ponding"
 SWMM_COUPLING_INTERVAL_KEY = "swmm_coupling_interval"
 SWMM_COUPLING_LAG_KEY = "swmm_coupling_lag"
 SWMM_SUBSTEP_KEY = "swmm_substep"
@@ -195,7 +197,8 @@ def render_triton_cfg(mapping: dict, *, coupled: bool) -> str:
     input line is commented out, and ``mapping["SWMM"]`` must be ``#DISABLED_FOR_TRITON_ONLY``.
 
     Beyond the placeholders, the mapping may carry the optional keys ``DIAG_CAPTURES``, ``DIAG_LINKS``,
-    ``DIAG_NODE_PATH3``, ``COUPLING_INTERVAL`` and ``COUPLING_LAG`` (see ``triton_cfg_settings``). Each adds a
+    ``DIAG_NODE_PATH3``, ``DIAG_NODE_VOLUME``, ``STOCK_PONDING``, ``COUPLING_INTERVAL`` and ``COUPLING_LAG``
+    (see ``triton_cfg_settings``). Each adds a
     line to a COUPLED cfg only when it departs from the solver's default, except ``DIAG_CAPTURES``, whose three
     surface keys (``DIAG_SURFACE_CAPTURE_KEYS``) go into the TRITON-only cfg too. A mapping without them renders
     the cfg it always rendered.
@@ -252,6 +255,10 @@ def render_triton_cfg(mapping: dict, *, coupled: bool) -> str:
     if coupled:
         if values.get("DIAG_NODE_PATH3"):
             extra.append(f"{SWMM_DIAG_NODE_PATH3_KEY}=1")
+        if values.get("DIAG_NODE_VOLUME"):
+            extra.append(f"{SWMM_DIAG_NODE_VOLUME_KEY}=1")
+        if values.get("STOCK_PONDING"):
+            extra.append(f"{SWMM_STOCK_PONDING_KEY}=1")
         links = values.get("DIAG_LINKS")
         if links is not None:
             written = links if links == DIAG_LINKS_ALL else f'"{links}"'
@@ -307,6 +314,10 @@ def _coupling_diagnostic_settings(cfg_analysis) -> dict:
         settings["DIAG_LINKS"] = links
     if getattr(cfg_analysis, "swmm_diagnostic_node_path3_per_step", False):
         settings["DIAG_NODE_PATH3"] = 1
+    if getattr(cfg_analysis, "swmm_diagnostic_node_volume", False):
+        settings["DIAG_NODE_VOLUME"] = 1
+    if getattr(cfg_analysis, "swmm_stock_ponding", False):
+        settings["STOCK_PONDING"] = 1
     interval = getattr(cfg_analysis, "swmm_coupling_interval", 1)
     if interval != 1:
         settings["COUPLING_INTERVAL"] = interval

@@ -32,6 +32,8 @@ NEW_ANALYSIS_FIELDS = (
     "swmm_report_step_s",
     "swmm_substep",
     "swmm_book_surface_flood",
+    "swmm_diagnostic_node_volume",
+    "swmm_stock_ponding",
 )
 NEW_SYSTEM_FIELDS = ("TRITONSWMM_extra_c_flags",)
 
@@ -117,6 +119,8 @@ def test_the_fields_exist_and_default_to_the_values_that_leave_a_run_unchanged()
         "swmm_report_step_s": None,
         "swmm_substep": False,
         "swmm_book_surface_flood": False,
+        "swmm_diagnostic_node_volume": False,
+        "swmm_stock_ponding": False,
     }
     for name, default in expected.items():
         assert name in analysis_config.model_fields, f"{name} is not an analysis field"
@@ -249,7 +253,15 @@ def test_an_analysis_at_the_defaults_renders_the_cfg_an_analysis_without_the_fie
     pre_change = _render(coupled, _stand_in())
     at_defaults = _render(coupled, _stand_in(**_real_defaults()))
     assert at_defaults == pre_change
-    for token in ("diag_", "swmm_diag", "swmm_coupling_interval", "swmm_coupling_lag", "swmm_substep", "swmm_book"):
+    for token in (
+        "diag_",
+        "swmm_diag",
+        "swmm_coupling_interval",
+        "swmm_coupling_lag",
+        "swmm_substep",
+        "swmm_book",
+        "swmm_stock",
+    ):
         assert token not in at_defaults, token
 
 
@@ -312,6 +324,8 @@ def test_the_toggle_writes_the_four_capture_keys_once_each_at_column_zero_with_v
         ({"swmm_substep": True}, ["swmm_substep=1"]),
         ({"swmm_book_surface_flood": True}, ["swmm_book_surface_flood=1"]),
         ({"swmm_substep": True, "swmm_book_surface_flood": True}, ["swmm_substep=1", "swmm_book_surface_flood=1"]),
+        ({"swmm_diagnostic_node_volume": True}, ["swmm_diag_node_volume=1"]),
+        ({"swmm_stock_ponding": True}, ["swmm_stock_ponding=1"]),
     ],
 )
 def test_a_setting_that_departs_from_its_default_writes_exactly_its_own_line_and_only_in_the_coupled_cfg(
@@ -345,6 +359,8 @@ def test_a_setting_that_departs_from_its_default_writes_exactly_its_own_line_and
         {"swmm_diagnostic_node_path3_per_step": False},
         {"swmm_substep": False},
         {"swmm_book_surface_flood": False},
+        {"swmm_diagnostic_node_volume": False},
+        {"swmm_stock_ponding": False},
     ],
 )
 def test_a_value_set_explicitly_to_its_default_writes_nothing(over) -> None:
@@ -392,6 +408,10 @@ def _errors(result, *names) -> list:
         (True, {"swmm_substep": True}, False),
         (False, {"swmm_book_surface_flood": True}, True),
         (True, {"swmm_book_surface_flood": True}, False),
+        (False, {"swmm_diagnostic_node_volume": True}, True),
+        (True, {"swmm_diagnostic_node_volume": True}, False),
+        (False, {"swmm_stock_ponding": True}, True),
+        (True, {"swmm_stock_ponding": True}, False),
         (False, {}, False),
         (True, {}, False),
     ],
@@ -418,7 +438,14 @@ def test_preflight_refuses_a_coupling_setting_only_when_the_coupled_model_is_off
         SimpleNamespace(**{**_real_defaults(), "adapter_keys": ["tritonswmm"] if coupled else [], **over}),
         result,
     )
-    names = ("toggle_coupling_diagnostics", "swmm_diagnostic_", "swmm_coupling_", "swmm_substep", "swmm_book_surface_flood")
+    names = (
+        "toggle_coupling_diagnostics",
+        "swmm_diagnostic_",
+        "swmm_coupling_",
+        "swmm_substep",
+        "swmm_book_surface_flood",
+        "swmm_stock_ponding",
+    )
     assert bool(_errors(result, *names)) is refused
 
 
@@ -638,3 +665,63 @@ def test_the_toggle_writes_only_the_three_surface_keys_into_the_triton_only_cfg(
     coupled_on = _render(True, _stand_in(**{**base, "toggle_coupling_diagnostics": True}))
     for line in CAPTURE_KEY_LINES:
         assert coupled_on.splitlines().count(line) == 1, line
+
+
+@pytest.mark.parametrize(
+    ("path3", "volume", "expected"),
+    [
+        (False, False, ()),
+        (False, True, ("swmm_node_volume.bin",)),
+        (True, False, ("swmm_node_path3_step.bin",)),
+        (True, True, ("swmm_node_path3_step.bin", "swmm_node_volume.bin")),
+    ],
+)
+def test_each_raw_only_capture_is_selected_by_its_own_field(path3, volume, expected) -> None:
+    """Property: ``expected_coupling_raw_captures`` returns exactly the raw-only captures whose own field is True,
+    over the four combinations of the path-3 step field and the node-volume field, and the node-volume capture
+    names its own ``.nodes`` sidecar.
+
+    Class: NEW CAPABILITY. Plausible wrong implementation: keeping the all-or-nothing return keyed on the path-3
+    field, so the node-volume field alone asks for nothing and the path-3 field also asks for the node-volume file.
+    Both-states anchor: the (False, True) and (True, False) rows separate the two fields in both directions.
+    """
+    from hhemt.process_simulation import expected_coupling_raw_captures
+
+    cfg = _stand_in(swmm_diagnostic_node_path3_per_step=path3, swmm_diagnostic_node_volume=volume)
+    captures = expected_coupling_raw_captures(cfg)
+    assert tuple(c.raw_file for c in captures) == expected
+    for capture in captures:
+        if capture.raw_file == "swmm_node_volume.bin":
+            assert capture.sidecar == "swmm_node_volume.nodes"
+    assert expected_coupling_raw_captures(SimpleNamespace()) == ()
+
+
+def test_stock_ponding_changes_the_consolidation_fingerprint_and_node_volume_does_not() -> None:
+    """Property: ``swmm_stock_ponding`` True adds an entry to the coupling-diagnostics fingerprint and False leaves
+    it empty; ``swmm_diagnostic_node_volume`` True leaves it empty, because the file it asks for is never ingested.
+
+    Class: NEW CAPABILITY. Plausible wrong implementation: omitting ponding from the fingerprint, so a tree built
+    with stock ponding is reused for a run with the forced setting although the hydraulics differ. Both-states
+    anchor: the all-default fingerprint is the empty control for the ponding row.
+    """
+    from hhemt.processing_analysis import TRITONSWMM_analysis_post_processing as post_cls
+
+    def fingerprint(**fields) -> dict:
+        cfg = _stand_in(**{**_real_defaults(), **fields})
+        stub = SimpleNamespace(_analysis=SimpleNamespace(cfg_analysis=cfg), _coupling_captures=lambda: ())
+        return post_cls._coupling_diagnostics_fingerprint(stub)
+
+    assert fingerprint() == {}
+    assert fingerprint(swmm_diagnostic_node_volume=True) == {}
+    assert fingerprint(swmm_stock_ponding=True) != fingerprint()
+
+
+def test_the_triton_only_cfg_carries_neither_node_volume_nor_stock_ponding() -> None:
+    """Property: with both new fields True, the TRITON-only cfg is byte-identical to the cfg with both False.
+
+    Class: NEW CAPABILITY. Plausible wrong implementation: writing the two lines outside the coupled branch of the
+    renderer, so a TRITON-only run carries keys that act on the SWMM coupling. Both-states anchor: the False render.
+    """
+    base = _real_defaults()
+    on = _render(False, _stand_in(**{**base, "swmm_diagnostic_node_volume": True, "swmm_stock_ponding": True}))
+    assert on == _render(False, _stand_in(**base))
