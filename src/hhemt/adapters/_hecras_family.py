@@ -56,12 +56,6 @@ PLAN_NUMBER = "01"
 #: DR-12: the measured branches. Each is the measurement record's own finding (``hecras_7_0_2`` steps), quoted by the
 #: refusal that implements it. Preflight reads the descriptor (mesh modes, initial-water sources, runoff sources);
 #: these texts are what the adapter's own acts say when something reaches them anyway.
-VARIABLE_MESH_REFUSAL = (
-    "the variable mesh is not available: the Rivanna measurement of HEC-RAS 7.0.2 found the mesher cannot be driven "
-    "headless in the preparation image (GeomMesh.generate_computation_points raised RuntimeError: Failed to "
-    "initialize Python.Runtime.dll, because pythonnet does not start under Wine). Set hecras_mesh.mode to "
-    "grid_matched"
-)
 INITIAL_RASTER_REFUSAL = (
     "a supplied initial-water raster is not available: the Rivanna measurement found HEC-RAS 7.0.2 accepts an "
     "initial-condition results file silently and ignores it (the water surface of the run equals the dry start "
@@ -369,6 +363,8 @@ def shared_build_dir(
     file and of each supplementary CSV for ``hecras2dpipe``); a key with none keeps the stamp it always had.
     """
     stamped = [mesh.mode, grid.__dict__, HECRAS_VERSION, source]
+    if mesh.mode == "variable":
+        stamped.append(_variable_mesh_stamp(mesh))
     if extra:
         stamped.append(list(extra))
     stamp = hashlib.sha256(json.dumps(stamped, sort_keys=True).encode()).hexdigest()
@@ -690,8 +686,27 @@ def _mesh_settings(cfg_system) -> hp.MeshSettings:
             field="system.hecras_mesh", message="a HEC-RAS adapter reads a mesh setting and system.hecras_mesh is unset"
         )
     if mesh.mode == "variable":
-        raise ConfigurationError(field="system.hecras_mesh.mode", message=VARIABLE_MESH_REFUSAL)
+        return hp.MeshSettings(
+            mesh.mode,
+            mesh.nominal_cell_size_m,
+            tuple(hp.BreaklineSpec(f.path, f.cell_size_m) for f in mesh.breaklines),
+            tuple(hp.RefinementSpec(f.path, f.cell_size_m) for f in mesh.refinement_regions),
+        )
     return hp.MeshSettings(mesh.mode)
+
+
+def _variable_mesh_stamp(mesh: hp.MeshSettings) -> dict:
+    """What a variable mesh's points depend on: its sizes, the bytes of each layer, and the placement rule (DR-7)."""
+
+    def digest(path) -> str:
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+    return {
+        "nominal_cell_size_m": mesh.nominal_cell_size_m,
+        "breaklines": [[digest(s.path), s.near_cell_size_m, s.far_cell_size_m] for s in mesh.breaklines],
+        "refinement_regions": [[digest(s.path), s.cell_size_m] for s in mesh.refinement_regions],
+        "points_version": hp.VARIABLE_POINTS_VERSION,
+    }
 
 
 def prepared_grid(system) -> hp.PreparedGrid:
@@ -785,7 +800,15 @@ def build_shared(
     hp.write_text_file(folder / f"{PROJECT_STEM}.prj", hp.write_project_text(PROJECT_STEM))
     hp.write_text_file(
         project_file(folder, f"g{GEOMETRY_NUMBER}"),
-        hp.write_geometry_text(grid, mesh, inflow, boundaries, mannings_n=manning),
+        hp.write_geometry_text(
+            grid,
+            mesh,
+            inflow,
+            boundaries,
+            mannings_n=manning,
+            breaklines=hp.read_breaklines(mesh, epsg) if mesh.breaklines else (),
+            refinement_regions=hp.read_refinement_regions(mesh, epsg) if mesh.refinement_regions else (),
+        ),
     )
     hp.write_text_file(project_file(folder, "rasmap"), hp.write_rasmap_text(".\\Terrain\\Projection.prj"))
     placeholder_series = {point.name: [0.0, 0.0] for point in inflow}
@@ -815,7 +838,9 @@ def build_shared(
         "projection_prj": f"Z:{folder / 'Terrain' / 'Projection.prj'}".replace("/", "\\"),
         "units": "Meters",
         "terrain_hdf": f"Z:{folder / 'Terrain' / 'Terrain.hdf'}".replace("/", "\\"),
-        "mesh_mode": mesh.mode,
+        # hhemt writes the computation points of every mesh mode (DR-7), so the script never meshes: it reads the
+        # value that means "points already written by hhemt".
+        "mesh_mode": "grid_matched",
     }
     staged = hp.stage_preparation_script(folder, params)
     (folder / "script.sha256").write_text(staged.sha256 + "\n")

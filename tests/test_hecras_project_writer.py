@@ -70,11 +70,15 @@ def test_points_are_one_distinct_point_per_cell_for_a_non_square_grid():
     assert {grid.cell_of(*p) for p in points} == {(r, c) for r in range(2) for c in range(3)}
 
 
-def test_variable_mode_writes_no_points_and_the_nominal_cell_size():
-    mesh = hp.MeshSettings(mode="variable", nominal_cell_size_m=25.0)
+def test_variable_mode_writes_hhemt_placed_points_at_the_nominal_spacing():
+    mesh = hp.MeshSettings(mode="variable", nominal_cell_size_m=5.0)
     text = hp.write_geometry_text(GRID_2X2, mesh, [], [], mannings_n=0.035)
-    assert "Storage Area 2D Points=" not in text
-    assert "Storage Area Point Generation Data=,,25,25" in text
+    header = next(line for line in text.splitlines() if line.startswith("Storage Area 2D Points="))
+    assert int(header.split("=")[1]) == 16
+    values = _numbers(_block(text, "Storage Area 2D Points="))
+    points = list(zip(values[0::2], values[1::2], strict=True))
+    assert points[0] == (1002.5, 4997.5) and points[-1] == (1017.5, 4982.5)
+    assert "Storage Area Point Generation Data=,,5,5" in text
 
 
 def test_mesh_stanza_has_no_default_and_refuses_inconsistent_inputs():

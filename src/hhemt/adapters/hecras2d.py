@@ -4,7 +4,9 @@ DR-1 registers it under one key. What it declares is the measured outcome of the
 (``tests/fixtures/hecras/measurement_record.json``, ``hecras_7_0_2``), and each branch is a descriptor value, so
 preflight refuses before any run is queued:
 
-* mesh modes ``{grid_matched}``: the variable mesh FAILED (pythonnet does not start under Wine), DR-12;
+* mesh modes ``{grid_matched, variable}``: HEC-RAS's own mesher FAILED (pythonnet does not start under Wine, DR-12),
+  so ``variable`` is hhemt's own seed-point placement written into the geometry text (DR-7); whether HEC-RAS accepts
+  such a non-uniform point set is unmeasured;
 * initial-water sources ``{seed_from_open_water}``: the initial-condition results file is accepted silently and
   IGNORED by the solver, so DR-10's measured fallback (one Initial Conditions Point per open-water polygon) applies and
   a supplied raster is refused;
@@ -58,7 +60,7 @@ class Hecras2dAdapter(family.HecrasAdapter):
             reads_initial_discharge=False,
             external_boundary_kinds=frozenset({"water_level", "normal_slope"}),
             gives_open_edge=False,
-            mesh_modes=frozenset({"grid_matched"}),
+            mesh_modes=frozenset({"grid_matched", "variable"}),
             runoff_sources={"swmm_hydrographs": "hydrology"},
             applies_rainfall_losses=False,
             launch_capabilities=base.LaunchCapabilities(frozenset({base.ParallelForm.SERIAL})),
