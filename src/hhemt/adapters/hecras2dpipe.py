@@ -15,6 +15,9 @@ What differs from plain 2D:
   post-preparation rules of ADR-24 are applied; a refusal names the node and its type and leaves the shared build
   incomplete, so no event prepares.
 * An event's unsteady file carries one flow hydrograph per runoff-receiving node and each outfall's boundary.
+* The translator maps a multi-barrel conduit to parallel conduits, an orifice to a short equivalent conduit and a
+  depth-varying storage node to a volume-equivalent base area (the approximations are in the
+  :mod:`hhemt.adapters._hecras_pipe` docstring); the link summary is still keyed by the SWMM names.
 
 The solve route (DR-1) is the one ``tests/fixtures/hecras/pipe_measurement_record.json`` records for HEC's Davis pipe
 example: ``native`` (``RasUnsteady`` outside Wine). ``wine`` runs Ras.exe's own full compute under Wine; ``none``

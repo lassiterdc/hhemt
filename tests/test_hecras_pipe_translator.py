@@ -344,8 +344,14 @@ def test_a_conduit_shape_without_a_hec_equivalent_is_refused(tmp_path: Path) -> 
     _refused(Mini(tmp_path, shape="TRIANGULAR 1 1 0 0 1").translate(), "C1", "TRIANGULAR")
 
 
-def test_two_barrels_are_refused(tmp_path: Path) -> None:
-    _refused(Mini(tmp_path, shape="CIRCULAR 1 0 0 0 2").translate(), "C1", "barrel")
+def test_two_barrels_become_two_conduits_between_the_same_nodes(tmp_path: Path) -> None:
+    network = _accepted(Mini(tmp_path, shape="CIRCULAR 1 0 0 0 2").translate())
+    barrels = [c for c in network.conduits if c.swmm_link == "C1"]
+    assert [c.name for c in barrels] == ["C1", "C1__barrel_2"]
+    assert {(c.us_node, c.ds_node, c.rise_m, c.length_m) for c in barrels} == {
+        (barrels[0].us_node, barrels[0].ds_node, barrels[0].rise_m, barrels[0].length_m)
+    }
+    assert (network.node("J1").conduits_out, network.node("O1").conduits_in) == (2, 2)
 
 
 # --- DR-5 inlet rows -------------------------------------------------------------------------------------------
@@ -415,19 +421,20 @@ def _storage_area(translation: hp.PipeTranslation) -> float:
     return _accepted(translation).node("S1").base_area_m2
 
 
-def test_constant_tabular_curve_is_accepted_and_the_alternating_65_knot_curve_refused(tmp_path: Path) -> None:
+def test_a_65_knot_tabular_curve_is_integrated_to_its_volume_equivalent_area(tmp_path: Path) -> None:
+    # Trapezoids of 9-11 and 11-9 each average 10, so V(1) = 10 over depth 1, however many knots the curve has.
     alternating = [(i / 64, 9.0 if i % 2 == 0 else 11.0) for i in range(65)]
-    _refused(_storage(tmp_path, "TABULAR SC", alternating, depth=1), "S1")
+    assert _storage_area(_storage(tmp_path, "TABULAR SC", alternating, depth=1)) == pytest.approx(10.0)
     constant = [(i / 64, 10.0) for i in range(65)]
     assert _storage_area(_storage(tmp_path, "TABULAR SC", constant, depth=1)) == pytest.approx(10.0)
 
 
 def test_functional_storage(tmp_path: Path) -> None:
-    assert _storage_area(_storage(tmp_path, "FUNCTIONAL 0 1.5 7")) == pytest.approx(
-        7.0
-    )  # A = A0 + A1*d**A2 with A1 = 0
+    # A(d) = A0 + A1*d**A2 over D = 2, written as the volume-equivalent area V(D)/D.
+    assert _storage_area(_storage(tmp_path, "FUNCTIONAL 0 1.5 7")) == pytest.approx(7.0)  # A1 = 0
     assert _storage_area(_storage(tmp_path, "FUNCTIONAL 2 0 7")) == pytest.approx(9.0)  # A2 = 0: A0 + A1
-    _refused(_storage(tmp_path, "FUNCTIONAL 2 1 7"), "S1")  # the area grows with depth
+    # A1 = 2, A2 = 1, A0 = 7: V = 7*2 + 2*2**2/2 = 18.
+    assert _storage_area(_storage(tmp_path, "FUNCTIONAL 2 1 7")) == pytest.approx(9.0)
     _refused(_storage(tmp_path, "FUNCTIONAL 0 0 0"), "S1")  # no area at all
 
 
@@ -440,8 +447,9 @@ def test_tabular_curve_forms(tmp_path: Path) -> None:
     # Every point below the full depth, the last segment wide enough to extrapolate with zero slope.
     assert _storage_area(at_depth_one([(0.0, 10.0), (0.5, 10.0)])) == pytest.approx(10.0)
     _refused(at_depth_one([(0.5, 10.0), (1.0, 10.0)]), "S1")  # does not start at depth 0
-    _refused(at_depth_one([(0.0, 10.0), (0.5, 10.0), (1.0, 12.0)]), "S1")  # the area changes below full depth
-    _refused(at_depth_one([(0.0, 10.0), (1.0, 12.0)]), "S1")
+    # The area changes below full depth: V = 10*0.5 + (10 + 12)/2*0.5 = 10.5.
+    assert _storage_area(at_depth_one([(0.0, 10.0), (0.5, 10.0), (1.0, 12.0)])) == pytest.approx(10.5)
+    assert _storage_area(at_depth_one([(0.0, 10.0), (1.0, 12.0)])) == pytest.approx(11.0)
 
 
 def test_cylindrical_conical_pyramidal_paraboloid(tmp_path: Path) -> None:
