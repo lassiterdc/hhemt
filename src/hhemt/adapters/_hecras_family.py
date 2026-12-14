@@ -544,14 +544,22 @@ class HecrasAdapter:
                 return base.CompletionVerdict.INCOMPLETE
             inputs = (tmp_hdf(folder), project_file(folder, f"b{PLAN_NUMBER}"), project_file(folder, f"x{PLAN_NUMBER}"))
             ok = bool(steps) and all(s.get("ok") for s in steps) and all(p.is_file() for p in inputs)
+            # A solve that was killed part-way leaves a Results group in the plan HDF, and the solver refuses to run
+            # into a plan HDF that already holds one ("The output must not already exist"). Judge the preparation
+            # INCOMPLETE then, so the chain restarts at the preparation, which writes a fresh plan HDF.
+            if ok and has_results(tmp_hdf(folder)) and not self._solve_finished(run):
+                return base.CompletionVerdict.INCOMPLETE
             return base.CompletionVerdict.COMPLETE if ok else base.CompletionVerdict.INCOMPLETE
-        log = run._analysis_level_model_logfile(self.declare().key)
-        finished = log.exists() and SOLVE_FINISHED_MARKER in log.read_text(errors="replace")
         return (
             base.CompletionVerdict.COMPLETE
-            if finished and has_results(self.results_hdf(folder))
+            if self._solve_finished(run) and has_results(self.results_hdf(folder))
             else base.CompletionVerdict.INCOMPLETE
         )
+
+    def _solve_finished(self, run) -> bool:
+        """Whether the model log holds the solver's finish line."""
+        log = run._analysis_level_model_logfile(self.declare().key)
+        return log.exists() and SOLVE_FINISHED_MARKER in log.read_text(errors="replace")
 
     def consolidate(self, scenario) -> None:
         """Read the solved plan HDF into the native-mesh store of this scenario (DR-16).
