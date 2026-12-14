@@ -2543,6 +2543,11 @@ class TRITONSWMM_scenario:
 
         from hhemt.system import build_needed
 
+        # An analysis that lists only HEC-RAS adapters runs no TRITON or SWMM model, so no native build of
+        # one is required; each HEC-RAS adapter gates its own shared build at its compile refusal.
+        if not any(model_enabled(self._system, key) for key in ("triton", "tritonswmm", "swmm", "tritonloose")):
+            return
+
         # Validate backend is available. The compilation marker depends on
         # which model the system runs — TRITON-only mode compiles into
         # build_triton_cpu/ (no swmm5 target) and must not be gated on the

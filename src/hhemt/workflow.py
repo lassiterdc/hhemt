@@ -4282,7 +4282,7 @@ rule {allocate_rule}:
         # Scenario preparation: lightweight (1 CPU, minimal memory)
         prep_resources = self._build_resource_block(
             partition=self.cfg_analysis.hpc_setup_and_analysis_processing_partition,
-            runtime_min=30,
+            runtime_min=self.cfg_analysis.prepare_runtime_min,
             mem_mb=self.cfg_analysis.mem_gb_per_cpu * 1000,
             nodes=1,
             tasks=1,
@@ -10488,7 +10488,7 @@ onerror:
             # Build resource blocks for this member
             prep_resources_member = self._base_builder._build_resource_block(
                 partition=analysis.cfg_analysis.hpc_setup_and_analysis_processing_partition,
-                runtime_min=30,
+                runtime_min=analysis.cfg_analysis.prepare_runtime_min,
                 mem_mb=mem_per_cpu * 1000,
                 nodes=1,
                 tasks=1,

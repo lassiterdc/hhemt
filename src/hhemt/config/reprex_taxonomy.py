@@ -79,6 +79,7 @@ _FIELD_BUCKET: dict[str, Bucket] = {
     "hpc_mem_allocation_for_analysis_output_consolidation_mb": "hpc",
     "hpc_mem_allocation_for_setup_mb": "hpc",
     "hpc_runtime_min_for_setup": "hpc",
+    "prepare_runtime_min": "hpc",
     "hpc_runtime_min_for_sim_output_processing": "hpc",
     "hpc_runtime_min_for_analysis_output_consolidation": "hpc",
     "hpc_max_wait_for_inflight_min": "hpc",

@@ -101,7 +101,7 @@ class Hecras2dAdapter(family.HecrasAdapter):
         boundaries, series = self._boundaries(scenario)
         settings = hp.UnsteadySettings(
             hydrograph_interval_s=_interval_s(hyg_timeseries),
-            computation_interval_s=int(cfg_analysis.hydraulic_timestep_s),
+            computation_interval_s=_computation_interval_s(cfg_analysis),
             output_interval_s=int(cfg_analysis.TRITON_reporting_timestep_s),
         )
         start, end = _simulation_window(scenario)
@@ -185,6 +185,16 @@ def _inflow_series(
             )
         series[name] += frame.iloc[:, column].to_numpy(dtype=float)
     return {name: values.tolist() for name, values in series.items()}
+
+
+def _computation_interval_s(cfg_analysis) -> int:
+    """The unsteady plan's computation interval, in whole seconds, floored at 1 s.
+
+    The HEC-RAS writer takes whole seconds and refuses 0, but ``hydraulic_timestep_s`` is TRITON's initial step
+    (0.01 s in the Norfolk ensemble), which truncates to 0. The 1 s floor is a PROVISIONAL choice: the 0.01 s
+    TRITON step has no HEC-RAS meaning, so no value derived from it is physically justified.
+    """
+    return max(1, round(cfg_analysis.hydraulic_timestep_s))
 
 
 def _simulation_window(scenario):
