@@ -391,6 +391,8 @@ def prepare_stage_script(folder: Path, params_name: str) -> str:
         f'tar xzf {shlex.quote(PREFIX_TARBALL_IN_IMAGE)} -C "$WP"; '
         'export WINEPREFIX="$WP" WINEDEBUG=-all WINEARCH=win64 DISPLAY=; unset WINEDLLOVERRIDES; '
         'PY="$(find "$WP/drive_c" -iname python.exe -path "*Python311*" | grep -v venv | head -n 1)"; '
+        # The prefix tarball's Python311/GDAL symlink targets the build-time /wp; re-point it at this job's prefix.
+        'ln -sfn "$WP/drive_c/Program Files (x86)/HEC/HEC-RAS/7.0.2/GDAL" "$(dirname "$PY")/GDAL"; '
         f'xvfb-run -a wine "$PY" "{z}\\hecras_prepare.py" "{z}\\{params_name}"'
     )
 
@@ -873,14 +875,42 @@ def _flat_stage(boundaries: Sequence) -> dict[int, list[float]]:
 
 
 def _constant_mannings(cfg_system) -> float:
-    """Manning's n of the geometry: the system's constant. A raster is refused, because the writer takes one value."""
-    if not cfg_system.toggle_use_constant_mannings:
+    """Manning's n of the geometry: one value, because the HEC-RAS geometry text takes one.
+
+    ``toggle_use_constant_mannings`` gives the system's constant. A Manning's raster is refused unless
+    ``hecras_mannings`` is ``raster_mean``, which reduces the prepared ``surface/<res>m/roughness.tif`` to its mean over
+    the cells with ``dem.tif`` below ``dem_outside_watershed_height`` (every valid cell when that field is unset).
+    The reduction is a confound against a model that reads the raster (TRITON, SWMM-coupled): the spatial structure
+    of roughness is lost; the developer's policy on it is pending (see the ``hecras_mannings`` field).
+    """
+    if cfg_system.toggle_use_constant_mannings:
+        return float(cfg_system.constant_mannings)
+    if getattr(cfg_system, "hecras_mannings", "refuse") != "raster_mean":
         raise ConfigurationError(
-            field="toggle_use_constant_mannings",
+            field="hecras_mannings",
             message="the HEC-RAS geometry text carries one Manning's n; a Manning's raster is not written",
-            fix_hint="set toggle_use_constant_mannings and constant_mannings",
+            fix_hint="set toggle_use_constant_mannings and constant_mannings, or set hecras_mannings: raster_mean",
         )
-    return float(cfg_system.constant_mannings)
+    import numpy as np
+    import rasterio
+
+    from hhemt.surface.locator import SurfaceProducts
+
+    products = SurfaceProducts.for_system(cfg_system)
+    with rasterio.open(products.roughness) as src:
+        roughness = src.read(1).astype("f8")
+    mask = np.isfinite(roughness) & (roughness > 0)
+    if cfg_system.dem_outside_watershed_height is not None:
+        with rasterio.open(products.dem) as src:
+            mask &= src.read(1) < float(cfg_system.dem_outside_watershed_height)
+    if not mask.any():
+        raise ConfigurationError(
+            field="hecras_mannings",
+            message=f"no wet-domain cell of {products.roughness} has a positive Manning's n; the mean is undefined",
+        )
+    value = float(roughness[mask].mean())
+    print(f"[HEC-RAS] single Manning's n = {value:.5f} (mean of {int(mask.sum())} wet-domain cells)", flush=True)
+    return value
 
 
 def hydrology_inflow_nodes(swmm_model: Path) -> list[tuple[float, float]]:

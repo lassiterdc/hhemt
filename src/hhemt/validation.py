@@ -3634,6 +3634,19 @@ def _validate_adapter_capabilities(
                 current_value=mesh.mode,
                 fix_hint=f"Set hecras_mesh.mode to one of {sorted(descriptor.mesh_modes)}",
             )
+        if (
+            not getattr(cfg_system, "toggle_use_constant_mannings", True)
+            and getattr(cfg_system, "hecras_mannings", "refuse") != "raster_mean"
+        ):
+            result.add_error(
+                field="system.hecras_mannings",
+                message=(
+                    f"Adapter {key!r} writes one Manning's n, and the system uses a Manning's raster "
+                    "(toggle_use_constant_mannings is false) with hecras_mannings 'refuse'"
+                ),
+                current_value=getattr(cfg_system, "hecras_mannings", "refuse"),
+                fix_hint="Set toggle_use_constant_mannings and constant_mannings, or set hecras_mannings: raster_mean",
+            )
 
 
 def _validate_open_water_seeding(

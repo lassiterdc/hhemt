@@ -110,10 +110,11 @@ def _mesh(params):
 def _associate_terrain(params):
     """Register the terrain HDF in the project's .rasmap and associate it with the compiled geometry HDF.
 
-    create_terrain_hdf only writes the terrain HDF; RasMap.add_terrain_layer and RasMap.associate_geometry_layers
-    (which needs the compiled geometry HDF, so this step follows preprocess_geometry) are what make HEC-RAS read it.
-    Whether the geometry needs a second preprocessing for the association to reach its products is settled by the
-    measurement.
+    create_terrain_hdf only writes the terrain HDF; RasMap.add_terrain_layer registers it in the .rasmap. The
+    association with the compiled geometry HDF is NOT made here: RasMap.associate_geometry_layers needs pythonnet,
+    which does not initialize under Wine (measured, Rivanna job 24474384), so the following associate_terrain_attrs
+    step writes the association instead. Whether the geometry needs a second preprocessing for the association to
+    reach its products is settled by the measurement.
     """
     from ras_commander import RasMap
 
@@ -121,7 +122,6 @@ def _associate_terrain(params):
     rasmap = next(project.glob("*.rasmap"))
     RasMap.add_terrain_layer(params["terrain_hdf"], rasmap, projection_prj=params["projection_prj"])
     geom_file = next(project.glob(f"*.g{params['geometry']}"))
-    RasMap.associate_geometry_layers(next(project.glob("*.prj")), geom_file, terrain_hdf_path=params["terrain_hdf"])
     return {"rasmap": str(rasmap), "geometry": str(geom_file)}
 
 
