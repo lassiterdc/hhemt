@@ -218,7 +218,10 @@ def run_image_stage(
     """
     from hhemt.sif.identity import resolve_solver_image
 
-    cspec = resolve_container_spec(getattr(system, "cfg_hpc_system", None))
+    # A system built by setup_workflow carries no hpc config of its own; it is on the analysis the system is linked to.
+    cspec = resolve_container_spec(
+        getattr(system, "cfg_hpc_system", None) or getattr(getattr(system, "_analysis", None), "cfg_hpc_system", None)
+    )
     if cspec is None:
         raise ConfigurationError(
             field="container",

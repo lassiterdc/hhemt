@@ -152,12 +152,14 @@ def _norfolk_756(norfolk):
     return row, discharge, diameter, orifice, {n.name: n for n in translation.network.nodes}
 
 
-def test_the_norfolk_orifice_loses_the_orifice_equation_head_at_full_bore(norfolk) -> None:
+def test_the_norfolk_orifice_entrance_loss_is_capped_at_one_so_full_bore_head_loss_is_below_swmms(norfolk) -> None:
     row, discharge, diameter, orifice, nodes = _norfolk_756(norfolk)
     # Manning head loss over the velocity head, of the full Box surrogate (R = A/P).
     radius = orifice.span_m * orifice.rise_m / (2.0 * (orifice.span_m + orifice.rise_m))
     friction = 2 * G * orifice.mannings_n**2 * orifice.length_m / radius ** (4.0 / 3.0)
-    assert orifice.us_entrance_loss + orifice.ds_exit_loss + friction == pytest.approx(1.0 / discharge**2)
+    # HEC-RAS bounds a loss coefficient to 1; 1/Cd^2 - 1 = 1.37 for 756, so the cap binds and the total is below 1/Cd^2.
+    assert orifice.us_entrance_loss == 1.0
+    assert 2.0 < orifice.us_entrance_loss + orifice.ds_exit_loss + friction < 1.0 / discharge**2
     crest = nodes[row[1]].invert_m + float(row[4])
     assert orifice.us_elevation_m == pytest.approx(crest)
     assert orifice.ds_elevation_m == pytest.approx(crest)

@@ -187,10 +187,12 @@ def test_an_orifice_becomes_a_level_conduit_with_the_orifice_equation_head_loss(
     assert orifice.ds_offset_m == pytest.approx(5.5)  # above the outfall invert of 5
     assert orifice.length_m == hp.ORIFICE_SURROGATE_LENGTH_M
     assert orifice.flap_gate is False
-    # SWMM: Q = Cd*A*sqrt(2 g h), so h = v^2/(2 g) / Cd^2. The conduit's head over the velocity head is the entrance
-    # loss, plus the exit loss, plus friction, and must equal 1/Cd^2.
+    # SWMM: Q = Cd*A*sqrt(2 g h), so h = v^2/(2 g) / Cd^2: the conduit's head over the velocity head, the entrance loss
+    # plus the exit loss plus friction, should equal 1/Cd^2. HEC-RAS bounds a loss coefficient to 1, so for Cd = 0.65
+    # (1/Cd^2 - 1 = 1.37) the entrance loss is capped and the total falls short of 1/Cd^2.
     total = orifice.us_entrance_loss + orifice.ds_exit_loss + _box_friction_term(orifice)
-    assert total == pytest.approx(1.0 / 0.65**2)
+    assert orifice.us_entrance_loss == 1.0
+    assert 2.0 < total < 1.0 / 0.65**2
     assert orifice.ds_exit_loss == 1.0
     # Reverse flow mirrors the forward coefficients.
     assert (orifice.us_backflow_loss, orifice.ds_backflow_loss) == (1.0, orifice.us_entrance_loss)
@@ -255,7 +257,8 @@ def test_the_full_bore_flow_stays_close_to_swmms_orifice_equation(tmp_path: Path
     for fraction in (0.9, 0.99, 1.0, 1.1, 1.5, 2.0, 5.0, 10.0):
         depth = fraction * 0.5
         ratio = _surrogate_flow(surrogate, depth) / _swmm_orifice_flow(depth, 0.5, area, 0.65)
-        assert 0.95 < ratio < 1.02, (fraction, ratio)
+        # The entrance loss is capped at 1 (HEC-RAS), so at Cd 0.65 the surrogate passes up to ~9 percent more.
+        assert 0.95 < ratio < 1.10, (fraction, ratio)
 
 
 def test_a_discharge_coefficient_of_one_floors_the_entrance_loss_at_zero(tmp_path: Path) -> None:
@@ -270,7 +273,9 @@ def test_a_rectangular_orifice_keeps_its_area_and_a_flap_gate_is_kept(tmp_path: 
     orifice = _conduit(network, "OR1")
     assert (orifice.shape, orifice.flap_gate) == ("Box", True)
     assert orifice.rise_m * orifice.span_m == pytest.approx(0.4 * 0.8)
-    assert orifice.us_entrance_loss + 1.0 + _box_friction_term(orifice) == pytest.approx(1.0 / 0.6**2)
+    # 1/Cd^2 - 1 = 1.78 exceeds HEC-RAS's bound of 1 on a loss coefficient, so the entrance loss is capped.
+    assert orifice.us_entrance_loss == 1.0
+    assert 2.0 < orifice.us_entrance_loss + 1.0 + _box_friction_term(orifice) < 1.0 / 0.6**2
 
 
 def test_orifice_lengths_and_offset_follow_the_file_units_and_offset_mode(tmp_path: Path) -> None:

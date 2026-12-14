@@ -212,7 +212,11 @@ CONDUIT_SHAPES: dict[str, tuple[str, int, int]] = {
     "RECT_CLOSED": ("Box", 1, 2),
     "HORIZ_ELLIPSE": ("Ellipse", 1, 2),
     "VERT_ELLIPSE": ("Ellipse", 1, 2),
-    "ARCH": ("Arc", 1, 2),
+    "ARCH": (
+        "Arch",
+        1,
+        2,
+    ),  # HEC-RAS 7.0.2 CompleteGeometry accepts "Arch", not "Arc"; rise/span order [INFERENCE] unvalidated
     "SEMICIRCULAR": ("Semi-Circle", 1, 2),
 }
 
@@ -1235,16 +1239,22 @@ def _controlled_orifices(sections: Mapping[str, list[tuple[str, ...]]]) -> set[s
 def orifice_surrogate(area: float, opening: float, discharge: float) -> tuple[float, float, float]:
     """The Box surrogate ``(span, rise, entrance_loss)`` of an orifice of opening area ``area`` and height ``opening``.
 
-    ``rise * span == area``, and the entrance loss is ``max(0, 1/Cd**2 - 1 - F)`` with ``F`` the friction term of the
-    Box itself, so the full-bore head loss is that of SWMM's orifice equation. The span is the one for which the
+    ``rise * span == area``, and the entrance loss is ``min(1, max(0, 1/Cd**2 - 1 - F))`` with ``F`` the friction term
+    of the Box itself, so the full-bore head loss is that of SWMM's orifice equation wherever the bound does not bind.
+    The span is the one for which the
     entrance-controlled free-discharge flow of a Box (module docstring) equals SWMM's weir-regime flow:
     ``span = (3*sqrt(3)/(2*sqrt(2))) * Cd * (area/opening) * sqrt(1 + Ke)``. ``F`` depends on the span and the span on
     the entrance loss, so the pair is solved by fixed-point iteration (the friction term is small, so it contracts
     fast).
+
+    HEC-RAS bounds a loss coefficient to (0, 1], so the entrance loss is capped at 1. Where the cap binds
+    (``1/Cd**2 - 1 - F > 1``, e.g. Cd = 0.65 of Norfolk's orifice 756) the surrogate's full-bore head loss is smaller
+    than SWMM's and its full-bore capacity larger: for orifice 756, about 8 percent above SWMM's. The Arch rise/span
+    convention of ``CONDUIT_SHAPES`` is [INFERENCE], not validated against HEC-RAS.
     """
     friction = 0.0
     for _ in range(200):
-        entrance = max(0.0, 1.0 / discharge**2 - 1.0 - friction)
+        entrance = min(1.0, max(0.0, 1.0 / discharge**2 - 1.0 - friction))
         span = _WEIR_SPAN_FACTOR * discharge * (area / opening) * math.sqrt(1.0 + entrance)
         rise = area / span
         updated = (
@@ -1258,7 +1268,7 @@ def orifice_surrogate(area: float, opening: float, discharge: float) -> tuple[fl
         friction = updated
         if converged:
             break
-    entrance = max(0.0, 1.0 / discharge**2 - 1.0 - friction)
+    entrance = min(1.0, max(0.0, 1.0 / discharge**2 - 1.0 - friction))
     span = _WEIR_SPAN_FACTOR * discharge * (area / opening) * math.sqrt(1.0 + entrance)
     return span, area / span, entrance
 

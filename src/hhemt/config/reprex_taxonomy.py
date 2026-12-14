@@ -198,6 +198,7 @@ _FIELD_BUCKET: dict[str, Bucket] = {
     "rain_on_grid_outside_rate_mm_per_hr": "experiment",
     "runoff_source": "experiment",
     "hecras_mesh": "experiment",
+    "hecras_mannings": "experiment",
     "solver_images": "experiment",
     "supplementary_inputs": "experiment",
     "swmm_coupling_mode": "experiment",

@@ -410,6 +410,25 @@ class system_config(cfgBaseModel):
         ),
         json_schema_extra=field_meta(),
     )
+    hecras_mannings: Literal["refuse", "raster_mean"] = Field(
+        default="refuse",
+        description=(
+            "What a HEC-RAS adapter does with a Manning's raster. The HEC-RAS geometry text carries one Manning's n, "
+            "so by default (`refuse`) a system with `toggle_use_constant_mannings: false` is refused at preflight when "
+            "an analysis lists a HEC-RAS adapter. `raster_mean` writes the mean of `surface/<res>m/roughness.tif` over "
+            "the cells with `dem.tif` below `dem_outside_watershed_height` (every valid cell when that is unset) as "
+            "the one n. CONFOUND: TRITON and the coupled models read the raster cell by cell, so a comparison against "
+            "them under `raster_mean` mixes the solver difference with the loss of roughness structure; the policy "
+            "for reporting it is pending a developer ruling. Has no effect while toggle_use_constant_mannings is true."
+        ),
+        json_schema_extra=field_meta(
+            applies_when=[when("toggle_use_constant_mannings", False)],
+            options={
+                "refuse": "The default. A Manning's raster is refused at preflight when a HEC-RAS adapter is listed.",
+                "raster_mean": "One n, the mean of the prepared roughness raster over the wet-domain cells.",
+            },
+        ),
+    )
     # ATTRIBUTES
     landuse_lookup_class_id_colname: str | None = Field(
         None,
