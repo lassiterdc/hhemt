@@ -48,6 +48,10 @@ NATIVE_SOLVER_IN_IMAGE = "/opt/hhemt/hecras/Linux/Linux"
 #: The Ras.exe flags that make preprocessing also write the files the native Linux solver reads (7.x).
 RAS_FLAGS = "-c -Linux"
 
+#: The Ras.exe geometry-preprocess timeout the shared build allows. The preparation script's own default (600 s) is
+#: too short for the 1.10 m terrain (1.66 M cells), whose plain-mesh preprocess exceeded it (measured on Rivanna).
+SHARED_BUILD_TIMEOUT_S = 6 * 3600
+
 #: The names the project's files carry in every run directory.
 PROJECT_STEM = "proj"
 GEOMETRY_NUMBER = "01"
@@ -878,6 +882,7 @@ def build_shared(
         # hhemt writes the computation points of every mesh mode (DR-7), so the script never meshes: it reads the
         # value that means "points already written by hhemt".
         "mesh_mode": "grid_matched",
+        "ras_timeout_s": SHARED_BUILD_TIMEOUT_S,
     }
     staged = hp.stage_preparation_script(folder, params)
     (folder / "script.sha256").write_text(staged.sha256 + "\n")
