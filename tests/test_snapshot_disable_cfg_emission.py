@@ -103,7 +103,8 @@ def test_both_mapping_dicts_cover_every_template_placeholder():
                 if any(kw.arg is None for kw in node.keywords):
                     found[fn.name] |= set(triton_cfg_settings(_SettingsProbe(), SimpleNamespace(gpu_aware_mpi=False)))
     assert found.keys() == wanted, f"could not locate both mapping dicts; found {sorted(found)}"
-    placeholders = _template_placeholders()
+    # `render_triton_cfg` fills the `_DEFAULTS` placeholders (and the rain-on-grid unit), so no mapping carries them.
+    placeholders = _template_placeholders() - set(triton_cfg._DEFAULTS)
     for name, keys in found.items():
         missing = sorted(placeholders - keys)
         assert not missing, (

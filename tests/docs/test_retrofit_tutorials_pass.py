@@ -70,13 +70,16 @@ def row_states_refusal(row: str) -> bool:
 def _call_retrieve_df_setup(tmp_path: Path, columns: list[str]):
     """Call `_retrieve_df_setup` unbound on a sheet whose columns are `columns` (plus `member_id`).
 
-    The method reads only `experiment.cfg_analysis.sensitivity_analysis` from `self`, so a
-    SimpleNamespace chain stands in for the analysis object and no solver or system is built.
+    The method reads only `experiment.cfg_analysis.sensitivity_analysis` and `experiment.analysis_paths.analysis_dir`
+    from `self`, so a SimpleNamespace chain stands in for the analysis object and no solver or system is built.
     """
     sheet = tmp_path / "sheet.csv"
     pd.DataFrame({"member_id": ["a", "b"], **{c: ["1", "2"] for c in columns}}).to_csv(sheet, index=False)
     stand_in = types.SimpleNamespace(
-        experiment=types.SimpleNamespace(cfg_analysis=types.SimpleNamespace(sensitivity_analysis=sheet))
+        experiment=types.SimpleNamespace(
+            cfg_analysis=types.SimpleNamespace(sensitivity_analysis=sheet),
+            analysis_paths=types.SimpleNamespace(analysis_dir=tmp_path),
+        )
     )
     return TRITONSWMM_sensitivity_analysis._retrieve_df_setup(stand_in)
 
