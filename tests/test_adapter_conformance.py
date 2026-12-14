@@ -599,7 +599,10 @@ def test_hecras2dpipe_is_a_coupled_opt_in_key_that_resolves_on_the_recorded_rout
     assert PIPE_KEY not in registry.DEFAULT_ADAPTER_KEYS
     assert registry.ADAPTER_SINKS[PIPE_KEY] == ("hhemt.run_simulation:run_image_stage",)
     assert declared.is_coupled
-    assert declared.consolidated_groups == {"conduit_flow": "/hecras2dpipe/swmm_link/summary"}
+    assert declared.consolidated_groups == {
+        "conduit_flow": "/hecras2dpipe/swmm_link/summary",
+        "native_mesh_summary": "/hecras2dpipe/mesh/summary",
+    }
     assert [item.name for item in declared.supplementary_inputs] == ["pipe_network"]
     assert declared.output_dir == "out_hecras2dpipe" != registry.descriptor("hecras2d").output_dir
 
@@ -728,9 +731,68 @@ def test_hecras2dpipe_writes_nothing_when_the_analysis_does_not_list_it():
 # ---------------------------------------------------------------------------------------
 
 
+def _coupled_plan_with_a_2d_area(path: Path) -> None:
+    """Graft the 2D area of the recorded plain-2D plan into a copy of the recorded pipe plan, at ``path``.
+
+    The recorded pipe plan holds only the pipe network, while a coupled run's plan holds the 2D area too and its
+    consolidation also writes the native-mesh store, so the stand-in plan carries both recorded halves.
+    """
+    import shutil
+
+    import h5py
+
+    shutil.copy(PIPE_PLAN_HDF, path)
+    base = "Results/Unsteady/Output/Output Blocks/Base Output"
+    grafts = (
+        "Geometry/2D Flow Areas",
+        f"{base}/Unsteady Time Series/2D Flow Areas",
+        f"{base}/Unsteady Time Series/Time",
+        f"{base}/Summary Output/2D Flow Areas",
+    )
+
+    def copy_by_value(source, target) -> None:
+        # Copied by value: HDF5's own object copy keeps the recorded file's shared datatype messages, which the
+        # receiving file does not hold.
+        for key, value in source.attrs.items():
+            target.attrs[key] = value
+        for name, member in source.items():
+            if isinstance(member, h5py.Group):
+                copy_by_value(member, target.require_group(name))
+            else:
+                copy = target.create_dataset(name, data=member[()])
+                for key, value in member.attrs.items():
+                    copy.attrs[key] = value
+
+    with h5py.File(HECRAS_PLAN_HDF, "r") as src, h5py.File(path, "r+") as dst:
+        for name in grafts:
+            member = src[name]
+            if isinstance(member, h5py.Group):
+                copy_by_value(member, dst.require_group(name))
+            else:
+                parent = dst.require_group(name.rsplit("/", 1)[0])
+                parent.create_dataset(name.rsplit("/", 1)[1], data=member[()])
+
+
+def _pipe_plan_dem(plan: Path, path: Path) -> Path:
+    """A flat prepared DEM (ASCII grid) covering the 2D area of ``plan``, which the mesh consolidation samples."""
+    import h5py
+
+    with h5py.File(plan, "r") as hdf:
+        area = next(k for k, v in hdf["Geometry/2D Flow Areas"].items() if isinstance(v, h5py.Group))
+        xy = hdf[f"Geometry/2D Flow Areas/{area}/Cells Center Coordinate"][:].astype("float64")
+    (x0, y0), (x1, y1) = np.nanmin(xy, axis=0), np.nanmax(xy, axis=0)
+    cell = max(x1 - x0, y1 - y0, 1.0) / 20
+    ncols, nrows = int((x1 - x0) / cell) + 3, int((y1 - y0) / cell) + 3
+    row = " ".join(["20"] * ncols)
+    path.write_text(
+        f"ncols {ncols}\nnrows {nrows}\nxllcorner {x0 - cell}\nyllcorner {y0 - cell}\ncellsize {cell}\n"
+        f"NODATA_value -9999\n" + "\n".join([row] * nrows) + "\n"
+    )
+    return path
+
+
 def _pipe_consolidation_scenario(tmp_path: Path, *, enabled: bool = True):
     """A scenario stand-in whose run directory holds the recorded plan HDF as the solved plan and whose log is real."""
-    import shutil
     from types import SimpleNamespace
 
     from hhemt.adapters import hecras2dpipe
@@ -740,14 +802,16 @@ def _pipe_consolidation_scenario(tmp_path: Path, *, enabled: bool = True):
     sim = tmp_path / "sim"
     folder = sim / "out_hecras2dpipe"
     folder.mkdir(parents=True)
-    shutil.copy(PIPE_PLAN_HDF, folder / "proj.p01.tmp.hdf")
+    _coupled_plan_with_a_2d_area(folder / "proj.p01.tmp.hdf")
     declared = hecras2dpipe.scenario_paths(
         sim_folder=sim, processed_output_folder=sim / "processed", out_type="zarr", system=None, enabled=enabled
     )
     assert set(declared.fields) <= set(ScenarioPaths.__dataclass_fields__)
     log = TRITONSWMM_model_log(event_iloc=3, event_idx={}, simulation_folder=sim, logfile=sim / "log_hecras2dpipe.json")
     analysis = SimpleNamespace(
-        cfg_analysis=SimpleNamespace(target_processed_output_type="zarr", model_dump=dict),
+        cfg_analysis=SimpleNamespace(
+            target_processed_output_type="zarr", model_dump=dict, flood_velocity_min_depth_m=0.001
+        ),
         _dict_of_all_sim_files=lambda event_iloc: {},
     )
     scenario = SimpleNamespace(
@@ -756,7 +820,10 @@ def _pipe_consolidation_scenario(tmp_path: Path, *, enabled: bool = True):
         get_log=lambda key: log,
         latest_sim_date=lambda model_type, astype="dt": "",
         _analysis=analysis,
-        _system=SimpleNamespace(cfg_system=SimpleNamespace(model_dump=dict)),
+        _system=SimpleNamespace(
+            cfg_system=SimpleNamespace(model_dump=dict),
+            sys_paths=SimpleNamespace(dem_processed=_pipe_plan_dem(folder / "proj.p01.tmp.hdf", tmp_path / "dem.asc")),
+        ),
     )
     scenario.run = SimpleNamespace(_scenario=scenario)
     return scenario, log
@@ -840,6 +907,8 @@ def test_hecras2dpipe_consolidates_the_recorded_plan_into_swmm_named_summaries_a
     for path in (node_path, link_path):
         assert log.processing_log.outputs[path.name].success
     assert getattr(log, SUMMARY_CLEARING_FIELD).get() is None
+    mesh_path = scenario.scen_paths.sim_folder / "processed" / f"{PIPE_KEY}_mesh_summary.zarr"
+    assert "max_flood_depth" in xr.open_zarr(mesh_path).data_vars
 
 
 @pytest.mark.skipif(not PIPE_PLAN_HDF.is_file(), reason="route none keeps no plan HDF fixture")
