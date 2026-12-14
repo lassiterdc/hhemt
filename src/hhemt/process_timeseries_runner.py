@@ -330,6 +330,20 @@ def main():
         # Get model-specific log
         model_log = scenario.get_log(args.model_type)
 
+        # A HEC-RAS adapter writes its own processed outputs through its ``consolidate`` act (the native-mesh peak
+        # store, and for the pipe key the node and link summaries). It reads neither TRITON nor SWMM raw outputs, so
+        # the TRITON/SWMM scope below does not apply to it: that scope previously made a plain 2D member wait for
+        # (and fail on) a SWMM-writing model of the same member.
+        from hhemt.adapters._hecras_family import HecrasAdapter
+
+        _adapter = registry.get(args.model_type)
+        if isinstance(_adapter, HecrasAdapter):
+            _adapter.consolidate(scenario)
+            model_log.write()
+            logger.info(f"Scenario {args.event_iloc} {args.model_type} outputs consolidated successfully")
+            _emit_runner_flag(args)
+            return 0
+
         # Get the processing object and process the outputs
         run = scenario.run
         proc = TRITONSWMM_sim_post_processing(run, model_log=model_log)
