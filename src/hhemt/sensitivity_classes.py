@@ -64,7 +64,8 @@ _PRODUCT_FIELDS = {
         analysis.multi_sim_run_method analysis.hpc_total_nodes analysis.hpc_total_job_duration_min
         analysis.hpc_mem_allocation_for_sim_output_processing_mb
         analysis.hpc_mem_allocation_for_analysis_output_consolidation_mb analysis.hpc_mem_allocation_for_setup_mb
-        analysis.hpc_runtime_min_for_setup analysis.hpc_runtime_min_for_sim_output_processing
+        analysis.hpc_runtime_min_for_setup analysis.prepare_runtime_min
+        analysis.hpc_runtime_min_for_sim_output_processing
         analysis.hpc_runtime_min_for_analysis_output_consolidation analysis.hpc_max_wait_for_inflight_min
         analysis.hpc_no_progress_timeout_min analysis.hpc_max_queue_wait_min analysis.resume_interruption_schedule
         analysis.local_cpu_cores_for_workflow analysis.local_gpus_for_workflow analysis.mem_gb_per_cpu

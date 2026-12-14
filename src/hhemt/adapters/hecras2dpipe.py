@@ -44,7 +44,7 @@ from hhemt.adapters import _hecras_pipe as pipe
 from hhemt.adapters import _hecras_project as hp
 from hhemt.adapters import _swmm_family as swmm_family
 from hhemt.adapters import base, registry
-from hhemt.adapters.hecras2d import Hecras2dAdapter, _simulation_window
+from hhemt.adapters.hecras2d import Hecras2dAdapter, _computation_interval_s, _simulation_window
 from hhemt.adapters.license import LicenseDeclaration, ProgramLicense
 from hhemt.exceptions import ConfigurationError
 from hhemt.swmm_runnable import SECTION_ROLE_TABLE
@@ -273,7 +273,7 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
         boundaries, series = self._boundaries(scenario)
         settings = hp.UnsteadySettings(
             hydrograph_interval_s=hydrographs.interval_s,
-            computation_interval_s=int(cfg_analysis.hydraulic_timestep_s),
+            computation_interval_s=_computation_interval_s(cfg_analysis),
             output_interval_s=int(cfg_analysis.TRITON_reporting_timestep_s),
         )
         start, end = _simulation_window(scenario)

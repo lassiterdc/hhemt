@@ -3230,6 +3230,7 @@ _ANALYSIS_FIELD_UNITS: dict[str, str] = {
     "hpc_mem_allocation_for_analysis_output_consolidation_mb": "MB",
     "hpc_mem_allocation_for_setup_mb": "MB",
     "hpc_runtime_min_for_setup": "min",
+    "prepare_runtime_min": "min",
     "hpc_runtime_min_for_sim_output_processing": "min",
     "hpc_runtime_min_for_analysis_output_consolidation": "min",
     "hpc_max_wait_for_inflight_min": "min",

@@ -999,6 +999,20 @@ class analysis_config(cfgBaseModel):
         ),
     )
 
+    prepare_runtime_min: int = Field(
+        default=30,
+        ge=1,
+        description=(
+            "Time allocation, in minutes, for each per-scenario `prepare_scenario` SLURM rule. The default 30 "
+            "reproduces the value the rule carried as a hardcoded literal, so an analysis config that omits this "
+            "field is unchanged. The prepare job runs the SWMM runoff model before it writes the model inputs, "
+            "so its wall time is the SWMM run time (measured 21 to 40+ minutes on a full-event ensemble) and not "
+            "the cost of writing inputs; raise the value for analyses whose SWMM runoff run takes longer than 30 "
+            "minutes. The field is a plain number, distinct from hpc_runtime_min_for_setup, a different rule for "
+            "DEM processing, and from hpc_time_min_per_sim, the simulation job."
+        ),
+    )
+
     hpc_runtime_min_for_sim_output_processing: int = Field(
         default=240,
         gt=0,
