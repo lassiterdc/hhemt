@@ -222,7 +222,13 @@ def _consolidated(tmp_path: Path, monkeypatch):
     """The act run on the recorded plan HDF, and the analysis-side object that reads what it wrote.
 
     The scenario stand-in records every model key asked of ``get_log``, so a test can state which log the analysis read.
+    The recorded plan HDF is pipe-only (it holds no 2D flow area), so the native-mesh half of the coupled act, which the
+    pipe act calls through ``super().consolidate`` since chunk 1b.1 and which reads the system's prepared DEM, is
+    stubbed here; it is tested on a plan HDF with a mesh in ``tests/test_hecras_mesh_consolidation.py``.
     """
+    from hhemt.adapters import _hecras_family as family
+
+    monkeypatch.setattr(family.HecrasAdapter, "consolidate", lambda self, scenario: None)
     import shutil
 
     import pandas as pd

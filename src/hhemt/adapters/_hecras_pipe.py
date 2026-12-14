@@ -41,34 +41,63 @@ Constructs HEC-RAS 7.0.2's pipe network does not hold natively (chunk 1e.1). Eac
 nearest faithful HEC-RAS construct, and every place the HEC-RAS construct is only an approximation is stated here:
 
 Multi-barrel conduit (``[XSECTIONS]`` barrels ``N`` above 1)
-    FAITHFUL. HEC-RAS's pipe conduit table has no barrel count, so ``N`` identical conduits are written between the same
-    two nodes: the first under the SWMM name and the others as ``{name}__barrel_{k}`` (:func:`barrel_name`). ``N`` equal
-    parallel pipes carry ``N`` times one pipe's flow at one head, which is what SWMM's barrels do. Each barrel counts in
-    the node's connection counts. :func:`~hhemt.adapters._hecras_pipe_results.read_pipe_results` sums the barrels' flows
-    back onto the SWMM name. A SWMM link name that contains ``__barrel_`` is refused, so the suffix is unambiguous.
+    FAITHFUL IN SWMM'S TERMS. HEC-RAS's pipe conduit table has no barrel count, so ``N`` identical conduits are written
+    between the same two nodes: the first under the SWMM name and the others as ``{name}__barrel_{k}``
+    (:func:`barrel_name`). ``N`` equal parallel pipes carry ``N`` times one pipe's flow at one head, which is what
+    SWMM's barrels do. Each barrel counts in the node's connection counts.
+    :func:`~hhemt.adapters._hecras_pipe_results.read_pipe_results` sums the barrels' flows back onto the SWMM name. A
+    SWMM link name that contains ``__barrel_`` is refused, so the suffix is unambiguous. [INFERENCE: that HEC-RAS
+    7.0.2's solver accepts two conduits between one node pair is unmeasured; the Davis example has no such pair.]
 Orifice (``[ORIFICES]``)
-    APPROXIMATE. HEC-RAS pipe networks have no orifice link, so each orifice becomes one short horizontal conduit under
-    the orifice's SWMM name, with the orifice's own opening (``CIRCULAR`` or ``RECT_CLOSED``), its crest at the upstream
-    node invert plus the offset at both ends, its flap gate, and ``ORIFICE_SURROGATE_LENGTH_M`` long with Manning's n
-    ``ORIFICE_SURROGATE_MANNINGS_N``. The loss coefficients make the full-pipe head loss that of SWMM's orifice
-    equation ``Q = Cd*A*sqrt(2*g*h)``: ``h = v**2/(2*g*Cd**2)``, so the exit loss is 1 (the velocity head is lost
-    into the downstream node), and the entrance loss is ``1/Cd**2 - 1 - F``, ``F`` the conduit's friction term, floored
-    at 0. What
-    HEC-RAS cannot reproduce: (1) an opening only partly under water, where SWMM's orifice behaves as a weir and the
-    conduit behaves as open-channel flow; (2) ``BOTTOM`` (horizontal) orifices, which are treated as ``SIDE`` ones;
-    (3) gate operation: a rule of ``[CONTROLS]`` naming the orifice is refused and the gate time is ignored; (4) reverse
-    flow, where the backflow loss coefficients are set to the mirror of the forward ones (US backflow = 1, DS backflow
-    = the entrance loss) [INFERENCE: the Davis example has no reverse-flow record]. The orifice takes no row of the
-    conduit CSV: its system is that of the nodes it joins, its approach is ``Hydraulic`` and its mesh cell length is
-    its whole length.
+    APPROXIMATE. HEC-RAS pipe networks have no orifice link, so each orifice becomes one short horizontal Box conduit
+    (:func:`orifice_surrogate`) under the orifice's SWMM name, with its crest at the upstream node invert plus the
+    offset at both ends, its flap gate, and ``ORIFICE_SURROGATE_LENGTH_M`` long with Manning's n
+    ``ORIFICE_SURROGATE_MANNINGS_N``. [INFERENCE: that the solver honours this 1 m Conduit Length rather than the
+    length of the written polyline is unmeasured.] SWMM's orifice has two regimes, and the Box is sized for both.
+
+    Full bore (head over the opening's centre ``h - D/2``, opening area ``A``, height ``D``): ``Q = Cd*A*sqrt(2*g*h)``.
+    The loss coefficients make the surrogate's full-pipe head loss ``h = v**2/(2*g*Cd**2)``: the exit loss is 1 (the
+    velocity head is lost into the downstream node), and the entrance loss ``Ke`` is ``1/Cd**2 - 1 - F``, ``F`` the
+    Box's friction term, floored at 0. The Box's area equals ``A``, so this regime keeps SWMM's flow.
+
+    Partly full (``f = h/D < 1``, ``h`` the depth over the crest): SWMM runs the orifice as a weir,
+    ``Q = Cd*A*sqrt(2*g)*sqrt(D/2)*(h/D)**1.5`` (link.c ``orifice_getFlow``). Norfolk orifice 756 (CIRCULAR, ``D`` =
+    0.457 m, ``Cd`` = 0.65, offset 0) lives wholly in this regime: its upstream node F134155 holds at most 0.412 m
+    (``ALLOW_PONDING`` NO, ``SurDepth`` 0), 0.90 ``D``, below the opening. A circular opening cannot reproduce that
+    law under a steady entrance-controlled model (an opening of the same size and loss passes 0.24 to 0.58 of the
+    weir flow between 0.1 and 0.9 ``D``), so the surrogate is a Box. The model: flow enters at the depth ``y`` that
+    maximises ``Q = b*y*sqrt(2*g*(h - y)/(1 + Ke))`` (``b`` the span, ``Ke`` the entrance loss; ``y`` is at most the
+    Box's rise ``R``), which is ``y = 2h/3`` while ``2h/3 <= R``: ``Q = (2/(3*sqrt(3)))*b*sqrt(2*g/(1 + Ke))*h**1.5``,
+    the weir law's own ``h**1.5`` form. Setting that equal to SWMM's weir flow gives the span
+    ``b = (3*sqrt(3)/(2*sqrt(2)))*Cd*(A/D)*sqrt(1 + Ke)``, and with the rise ``R = A/b`` (the area, so the full-bore
+    regime keeps SWMM's flow) the loss budget above closes on its own: ``R`` comes out at about ``0.55 D``. For
+    756 that is a 0.653 m by 0.251 m Box with ``Ke`` = 1.319 (the Box's friction ``F`` = 0.048 is solved with ``Ke`` by
+    fixed-point iteration, :func:`orifice_surrogate`). ACHIEVED FLOW RATIO surrogate/SWMM under that model, by
+    ``h/D`` over the crest: 1.000 from 0 up to 0.825 (``h`` = 1.5 ``R``, where the Box starts to choke); 0.990 at
+    0.9 (756's maximum depth); 0.962 at 0.99; 0.959 at 1.0; 0.967 at 1.1; 0.976 at 1.25; 0.985 at 1.5; 0.993 at 2;
+    1.000 at 3; 1.005 at 5; 1.008 at 10. So 756's whole operating range is within 1% of SWMM's flow, and the
+    full-bore regime within 4%. [INFERENCE: that HEC-RAS 7.0.2 flows a short, partly full, level conduit as this
+    model, an entrance-controlled flow through critical depth with the entrance loss, is unmeasured, so the ratios
+    above are the model's and not a measured HEC-RAS result.] The friction of the 1 m length is neglected in the
+    partly-full regime.
+
+    What HEC-RAS cannot reproduce: (1) ``BOTTOM`` (horizontal) orifices, which are treated as ``SIDE`` ones;
+    (2) gate operation: a rule of ``[CONTROLS]`` naming the orifice is refused and the gate time is ignored;
+    (3) reverse flow, where the backflow loss coefficients are set to the mirror of the forward ones (US backflow = 1,
+    DS backflow = the entrance loss) [INFERENCE: the Davis example has no reverse-flow record]; (4) a downstream
+    node whose water covers the opening, where SWMM's submerged orifice head is the difference of the node heads and
+    the model above (free discharge) is not. The orifice takes no row of the conduit CSV: its system is that of the
+    nodes it joins, its approach is ``Hydraulic`` and its mesh cell length is its whole length.
 Storage node with a depth-varying area (``[STORAGE]`` ``TABULAR`` curve, or ``FUNCTIONAL`` with ``A1`` and ``A2`` both
 non-zero)
     APPROXIMATE. A HEC-RAS pipe node carries one ``Base Area`` and no stage-storage curve, so the node is written with
     the volume-equivalent constant area ``V(D)/D``, ``V(D)`` SWMM's stored volume at the full depth ``D`` (the area
     curve integrated, extrapolated past its last point with the last segment's slope, as SWMM does). The volume at the
-    full depth is kept and the fill and drain timing at partial depth is not. HEC-RAS's separate 1D storage area (a
-    geometry object with an elevation-volume curve, ``Storage Area=`` in the geometry text) is the construct that would
-    reproduce the curve, but how a pipe node connects to one is not recorded in the Davis example, so it is not written
+    full depth is exact; at partial depth the constant area overstates the stored volume. Measured on the Norfolk
+    curves between 75% and 10% of full depth the overstatement is 3-11% (F134155), 5-21% (S1) and 3-60% (T66), so the
+    fill and drain timing below full depth is not SWMM's. HEC-RAS's separate 1D storage area (a geometry object with
+    an elevation-volume curve, ``Storage Area=`` in the geometry text) is the construct that would reproduce the
+    curve, but how a pipe node connects to one is not recorded in the Davis example, so it is not written
     [INFERENCE: unmeasured]. ``CONICAL``/``PYRAMIDAL`` with a side slope and ``PARABOLOID`` remain refused.
 """
 
@@ -205,6 +234,9 @@ ORIFICE_SURROGATE_LENGTH_M = 1.0
 ORIFICE_SURROGATE_MANNINGS_N = 0.01
 ORIFICE_SHAPES = frozenset({"Circular", "Box"})
 _GRAVITY = 9.80665
+#: Ratio of a weir's ``Cd*A*sqrt(g)/D * h**1.5`` to the entrance-controlled free-discharge flow of a Box of span 1 at
+#: ``Ke = 0``: ``max_y y*sqrt(2*g*(h - y)) = (2/(3*sqrt(3)))*sqrt(2*g)*h**1.5`` (module docstring, Orifice).
+_WEIR_SPAN_FACTOR = 3.0 * math.sqrt(3.0) / (2.0 * math.sqrt(2.0))
 
 _BARREL_NAME = re.compile(rf"^(?P<parent>.+){re.escape(BARREL_SEPARATOR)}(?P<k>[0-9]+)$")
 
@@ -1200,6 +1232,37 @@ def _controlled_orifices(sections: Mapping[str, list[tuple[str, ...]]]) -> set[s
     return named
 
 
+def orifice_surrogate(area: float, opening: float, discharge: float) -> tuple[float, float, float]:
+    """The Box surrogate ``(span, rise, entrance_loss)`` of an orifice of opening area ``area`` and height ``opening``.
+
+    ``rise * span == area``, and the entrance loss is ``max(0, 1/Cd**2 - 1 - F)`` with ``F`` the friction term of the
+    Box itself, so the full-bore head loss is that of SWMM's orifice equation. The span is the one for which the
+    entrance-controlled free-discharge flow of a Box (module docstring) equals SWMM's weir-regime flow:
+    ``span = (3*sqrt(3)/(2*sqrt(2))) * Cd * (area/opening) * sqrt(1 + Ke)``. ``F`` depends on the span and the span on
+    the entrance loss, so the pair is solved by fixed-point iteration (the friction term is small, so it contracts
+    fast).
+    """
+    friction = 0.0
+    for _ in range(200):
+        entrance = max(0.0, 1.0 / discharge**2 - 1.0 - friction)
+        span = _WEIR_SPAN_FACTOR * discharge * (area / opening) * math.sqrt(1.0 + entrance)
+        rise = area / span
+        updated = (
+            2.0
+            * _GRAVITY
+            * ORIFICE_SURROGATE_MANNINGS_N**2
+            * ORIFICE_SURROGATE_LENGTH_M
+            / (area / (2.0 * (span + rise))) ** (4.0 / 3.0)
+        )
+        converged = abs(updated - friction) < 1e-14
+        friction = updated
+        if converged:
+            break
+    entrance = max(0.0, 1.0 / discharge**2 - 1.0 - friction)
+    span = _WEIR_SPAN_FACTOR * discharge * (area / opening) * math.sqrt(1.0 + entrance)
+    return span, area / span, entrance
+
+
 def _orifice_conduits(
     sections: Mapping[str, list[tuple[str, ...]]],
     inverts: Mapping[str, float],
@@ -1280,17 +1343,10 @@ def _orifice_conduits(
             )
             continue
         if shape[0] == "Circular":
-            area, perimeter = math.pi / 4.0 * shape[1] ** 2, math.pi * shape[1]
+            area, opening = math.pi / 4.0 * shape[1] ** 2, shape[1]
         else:
-            area, perimeter = shape[1] * shape[2], 2.0 * (shape[1] + shape[2])
-        friction = (
-            2.0
-            * _GRAVITY
-            * ORIFICE_SURROGATE_MANNINGS_N**2
-            * ORIFICE_SURROGATE_LENGTH_M
-            / (area / perimeter) ** (4.0 / 3.0)
-        )
-        entrance = max(0.0, 1.0 / discharge**2 - 1.0 - friction)
+            area, opening = shape[1] * shape[2], shape[1]
+        surrogate_span, surrogate_rise, entrance = orifice_surrogate(area, opening, discharge)
         flap = len(row) > 6 and row[6].upper() in ("YES", "TRUE")
         pending.append(
             (
@@ -1301,9 +1357,9 @@ def _orifice_conduits(
                     "modeling_approach": "Hydraulic",
                     "length_m": ORIFICE_SURROGATE_LENGTH_M,
                     "max_cell_length_m": ORIFICE_SURROGATE_LENGTH_M,
-                    "shape": shape[0],
-                    "rise_m": shape[1],
-                    "span_m": shape[2],
+                    "shape": "Box",
+                    "rise_m": surrogate_rise,
+                    "span_m": surrogate_span,
                     "mannings_n": ORIFICE_SURROGATE_MANNINGS_N,
                     "us_offset_m": offset,
                     "ds_offset_m": ds_offset,

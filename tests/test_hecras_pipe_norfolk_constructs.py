@@ -150,17 +150,36 @@ def test_barrel_names_are_written_to_the_geometry_hdf(tmp_path: Path) -> None:
 # --- orifices --------------------------------------------------------------------------------------------------------
 
 
-def _friction_term(diameter: float) -> float:
-    """The surrogate conduit's friction head over the velocity head ``v**2/(2g)``, worked from Manning's equation."""
-    radius = diameter / 4.0
+def _box_friction_term(conduit: hp.PipeConduit) -> float:
+    """The surrogate Box's friction head over the velocity head ``v**2/(2g)``, worked from Manning's equation."""
+    radius = conduit.span_m * conduit.rise_m / (2.0 * (conduit.span_m + conduit.rise_m))
     return 2.0 * G * hp.ORIFICE_SURROGATE_MANNINGS_N**2 * hp.ORIFICE_SURROGATE_LENGTH_M / radius ** (4.0 / 3.0)
+
+
+def _swmm_orifice_flow(depth: float, opening: float, area: float, discharge: float) -> float:
+    """SWMM's orifice flow at ``depth`` over the crest (link.c ``orifice_getFlow``): a weir below the opening."""
+    if depth < opening:
+        return discharge * area * math.sqrt(2.0 * G) * math.sqrt(opening / 2.0) * (depth / opening) ** 1.5
+    return discharge * area * math.sqrt(2.0 * G * (depth - opening / 2.0))
+
+
+def _surrogate_flow(conduit: hp.PipeConduit, depth: float) -> float:
+    """The steady entrance-controlled flow of the surrogate Box, free discharge, at ``depth`` over its crest.
+
+    Flow enters the Box at the depth ``y`` (at most the rise) that maximises ``span*y*sqrt(2g(h - y)/(1 + Ke))``,
+    found here on a fine grid rather than from the closed form the translator is derived with.
+    """
+    y = np.linspace(1e-6, min(depth, conduit.rise_m), 200001)
+    return float(np.max(conduit.span_m * y * np.sqrt(2.0 * G * (depth - y) / (1.0 + conduit.us_entrance_loss))))
 
 
 def test_an_orifice_becomes_a_level_conduit_with_the_orifice_equation_head_loss(tmp_path: Path) -> None:
     network = _accepted(_translate(tmp_path))
     orifice = _conduit(network, "OR1")
     assert (orifice.swmm_kind, orifice.swmm_link, orifice.system_name) == ("orifice", "OR1", "Base")
-    assert (orifice.shape, orifice.rise_m, orifice.span_m) == ("Circular", 0.5, 0.5)
+    # The surrogate is a Box of the opening's area (its span is set by the weir regime, below).
+    assert orifice.shape == "Box"
+    assert orifice.rise_m * orifice.span_m == pytest.approx(math.pi / 4.0 * 0.5**2)
     # The crest is the upstream invert plus the offset, at both ends (a level opening).
     assert orifice.us_elevation_m == pytest.approx(10.5)
     assert orifice.ds_elevation_m == pytest.approx(10.5)
@@ -170,7 +189,7 @@ def test_an_orifice_becomes_a_level_conduit_with_the_orifice_equation_head_loss(
     assert orifice.flap_gate is False
     # SWMM: Q = Cd*A*sqrt(2 g h), so h = v^2/(2 g) / Cd^2. The conduit's head over the velocity head is the entrance
     # loss, plus the exit loss, plus friction, and must equal 1/Cd^2.
-    total = orifice.us_entrance_loss + orifice.ds_exit_loss + _friction_term(0.5)
+    total = orifice.us_entrance_loss + orifice.ds_exit_loss + _box_friction_term(orifice)
     assert total == pytest.approx(1.0 / 0.65**2)
     assert orifice.ds_exit_loss == 1.0
     # Reverse flow mirrors the forward coefficients.
@@ -180,26 +199,84 @@ def test_an_orifice_becomes_a_level_conduit_with_the_orifice_equation_head_loss(
     assert network.node("O1").conduits_in == 1
 
 
+@pytest.mark.parametrize(
+    ("orifice", "xsection", "opening", "area", "discharge"),
+    [
+        ("OR1 J2 O1 SIDE 0.5 0.65 NO", "OR1 CIRCULAR 0.5 0 0 0", 0.5, math.pi / 4.0 * 0.5**2, 0.65),
+        ("OR1 J2 O1 SIDE 0 0.65 NO", "OR1 CIRCULAR 0.457 0 0 0", 0.457, math.pi / 4.0 * 0.457**2, 0.65),  # Norfolk 756
+        ("OR1 J2 O1 SIDE 0.5 0.6 YES", "OR1 RECT_CLOSED 0.4 0.8 0 0", 0.4, 0.4 * 0.8, 0.6),
+        ("OR1 J2 O1 SIDE 0.5 0.9 NO", "OR1 RECT_CLOSED 0.3 1.2 0 0", 0.3, 0.3 * 1.2, 0.9),
+    ],
+)
+def test_a_partly_full_orifice_flows_as_swmms_weir_regime_does(
+    tmp_path: Path, orifice: str, xsection: str, opening: float, area: float, discharge: float
+) -> None:
+    """SWMM runs an orifice whose opening is not covered as a weir (Norfolk's 756 never reaches full bore)."""
+    surrogate = _conduit(_accepted(_translate(tmp_path, orifice=orifice, orifice_xsection=xsection)), "OR1")
+    assert surrogate.rise_m * surrogate.span_m == pytest.approx(area)
+    # Exact while the entrance depth 2h/3 fits the Box, that is up to h = 1.5 * rise.
+    exact_to = min(opening, 1.5 * surrogate.rise_m)
+    assert exact_to > 0.8 * opening
+    for fraction in (0.02, 0.1, 0.25, 0.5, 0.75, 0.8):
+        depth = fraction * opening
+        assert _surrogate_flow(surrogate, depth) == pytest.approx(
+            _swmm_orifice_flow(depth, opening, area, discharge), rel=1e-6
+        ), fraction
+    # Above that the Box chokes, a loss of at most a few percent up to the opening's height.
+    for fraction in (0.9, 0.99):
+        depth = fraction * opening
+        ratio = _surrogate_flow(surrogate, depth) / _swmm_orifice_flow(depth, opening, area, discharge)
+        assert 0.94 < ratio <= 1.0 + 1e-9, (fraction, ratio)
+
+
+def test_a_circular_surrogate_would_miss_the_weir_regime_by_a_wide_margin() -> None:
+    """The justification of the Box: the same entrance-controlled model on the circular opening of orifice 756."""
+    diameter, discharge = 0.457, 0.65
+    area = math.pi / 4.0 * diameter**2
+    entrance = 1.0 / discharge**2 - 1.0 - 0.05
+    radius = diameter / 2.0
+
+    def circular_flow(depth: float) -> float:
+        y = np.linspace(1e-5, depth, 20001)
+        theta = 2.0 * np.arccos(1.0 - y / radius)
+        wetted = radius**2 / 2.0 * (theta - np.sin(theta))
+        return float(np.max(wetted * np.sqrt(2.0 * G * (depth - y) / (1.0 + entrance))))
+
+    ratios = [
+        circular_flow(f * diameter) / _swmm_orifice_flow(f * diameter, diameter, area, discharge)
+        for f in (0.1, 0.25, 0.5, 0.75, 0.9)
+    ]
+    assert max(ratios) < 0.6 and min(ratios) < 0.25
+
+
+def test_the_full_bore_flow_stays_close_to_swmms_orifice_equation(tmp_path: Path) -> None:
+    surrogate = _conduit(_accepted(_translate(tmp_path)), "OR1")
+    area = math.pi / 4.0 * 0.5**2
+    for fraction in (0.9, 0.99, 1.0, 1.1, 1.5, 2.0, 5.0, 10.0):
+        depth = fraction * 0.5
+        ratio = _surrogate_flow(surrogate, depth) / _swmm_orifice_flow(depth, 0.5, area, 0.65)
+        assert 0.95 < ratio < 1.02, (fraction, ratio)
+
+
 def test_a_discharge_coefficient_of_one_floors_the_entrance_loss_at_zero(tmp_path: Path) -> None:
     network = _accepted(_translate(tmp_path, orifice="OR1 J2 O1 SIDE 0.5 1 NO"))
     assert _conduit(network, "OR1").us_entrance_loss == 0.0
 
 
-def test_a_rectangular_orifice_uses_its_hydraulic_radius_and_a_flap_gate_is_kept(tmp_path: Path) -> None:
+def test_a_rectangular_orifice_keeps_its_area_and_a_flap_gate_is_kept(tmp_path: Path) -> None:
     network = _accepted(
         _translate(tmp_path, orifice="OR1 J2 O1 BOTTOM 0.5 0.6 YES", orifice_xsection="OR1 RECT_CLOSED 0.4 0.8 0 0")
     )
     orifice = _conduit(network, "OR1")
-    assert (orifice.shape, orifice.rise_m, orifice.span_m, orifice.flap_gate) == ("Box", 0.4, 0.8, True)
-    radius = (0.4 * 0.8) / (2 * (0.4 + 0.8))
-    friction = 2 * G * hp.ORIFICE_SURROGATE_MANNINGS_N**2 * hp.ORIFICE_SURROGATE_LENGTH_M / radius ** (4 / 3)
-    assert orifice.us_entrance_loss + 1.0 + friction == pytest.approx(1.0 / 0.6**2)
+    assert (orifice.shape, orifice.flap_gate) == ("Box", True)
+    assert orifice.rise_m * orifice.span_m == pytest.approx(0.4 * 0.8)
+    assert orifice.us_entrance_loss + 1.0 + _box_friction_term(orifice) == pytest.approx(1.0 / 0.6**2)
 
 
 def test_orifice_lengths_and_offset_follow_the_file_units_and_offset_mode(tmp_path: Path) -> None:
     feet = _accepted(_translate(tmp_path, options="FLOW_UNITS CFS\nLINK_OFFSETS DEPTH"))
     orifice = _conduit(feet, "OR1")
-    assert orifice.rise_m == pytest.approx(0.5 * FOOT)
+    assert orifice.rise_m * orifice.span_m == pytest.approx(math.pi / 4.0 * (0.5 * FOOT) ** 2)
     assert orifice.us_elevation_m == pytest.approx(10.5 * FOOT)
     by_elevation = _accepted(
         _translate(
