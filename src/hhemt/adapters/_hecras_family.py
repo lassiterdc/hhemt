@@ -399,6 +399,11 @@ def prepare_stage_script(folder: Path, params_name: str) -> str:
     )
 
 
+def solve_threads(cfg_analysis) -> int:
+    """Threads a HEC-RAS solve uses: ``hecras_threads``, else ``n_omp_threads``, else 1."""
+    return int(getattr(cfg_analysis, "hecras_threads", None) or getattr(cfg_analysis, "n_omp_threads", None) or 1)
+
+
 def solve_stage_script(folder: Path, solver_dir: str, threads: int) -> str:
     """The ``bash -c`` body of the solve stage: the native ``RasUnsteady`` run in the event folder, outside Wine."""
     libs = ":".join(f"{solver_dir}/{sub}" for sub in ("libs", "libs/mkl", "libs/rhel_8"))
@@ -504,7 +509,7 @@ class HecrasAdapter:
         key = self.declare().key
         folder = run_dir(run, self.declare().output_dir)
         entries = stage_entries(run._analysis._system.cfg_system, key)
-        threads = int(getattr(run._analysis.cfg_analysis, "n_omp_threads", None) or 1)
+        threads = solve_threads(run._analysis.cfg_analysis)
         prepare, solve = entries[PREPARE_STAGE], entries[SOLVE_STAGE]
         if prepare.engine_dir is not None:
             raise ConfigurationError(
@@ -634,14 +639,14 @@ def sample_dem(dem: Path, x, y):
 def resource_evidence(analysis, scen, event_iloc: int, key: str) -> dict:
     """Expected resources, and what the solver's own files show of them (G28).
 
-    The solve stage runs the serial form with ``n_omp_threads`` threads (``OMP_NUM_THREADS``), CPU only. The plan HDF
+    The solve stage runs the serial form with ``solve_threads`` threads (``OMP_NUM_THREADS``), CPU only. The plan HDF
     records the HEC-RAS release that wrote it; nothing in the measured outputs records how many threads the solver
     used (the plan's own core setting is a request, 40 in the measured file, where the solver printed 4), so the
     observed thread count is ``None`` and not a guess.
     """
     import h5py
 
-    threads = int(analysis.cfg_analysis.n_omp_threads or 1)
+    threads = solve_threads(analysis.cfg_analysis)
     build = None
     from hhemt.adapters import registry
 
