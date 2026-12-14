@@ -1138,6 +1138,11 @@ def translate_pipe_network(swmm_model: Path, csv_paths: Mapping[str, Path | None
 #: Length of the stub conduit that joins the junction replacing a many-conduit outfall confluence to the outfall.
 OUTFALL_STUB_LENGTH_M = 1.0
 
+#: Base area of an outfall's confluence junction: a 4 ft manhole, pi * (2 ft)^2 = 1.167 m^2. Measured on Rivanna
+#: (HEC-RAS 7.0.2): 1.167 solves; 2.0, the stub's cross-section (2.0-2.2), 2.7 and 3.344509 all stop at SIMTIME 0.0003
+#: with "Pipe Flow Solution went unstable". The value is empirical, not derived.
+OUTFALL_CONFLUENCE_BASE_AREA_M2 = 1.167
+
 
 def _split_outfall_confluences(network: PipeNetwork) -> PipeNetwork:
     """Give every outfall that receives more than one conduit a single stub conduit.
@@ -1147,7 +1152,9 @@ def _split_outfall_confluences(network: PipeNetwork) -> PipeNetwork:
     same network with one conduit into each outfall solves. HEC-RAS's own example has one conduit into its outfall. The
     outfall therefore keeps one conduit: a junction ``<outfall>_confl`` takes the inflowing conduits, and a short stub
     conduit of the largest inflowing conduit's section runs from it to the outfall at the outfall's invert, so the whole
-    flow still reaches the outfall.
+    flow still reaches the outfall. The junction's base area is :data:`OUTFALL_CONFLUENCE_BASE_AREA_M2` whatever the
+    other nodes' areas are: a larger area (the network minimum was 3.344509 m^2) makes the solver report an unstable
+    pipe flow solution at the first time step.
     """
     by_name = {n.name: n for n in network.nodes}
     nodes, conduits = list(network.nodes), list(network.conduits)
@@ -1199,7 +1206,7 @@ def _split_outfall_confluences(network: PipeNetwork) -> PipeNetwork:
                 node_status=_node_status("Junction", False, False),
                 conduits_in=len(incoming),
                 conduits_out=1,
-                base_area_m2=min((n.base_area_m2 for n in network.nodes if n.base_area_m2 > 0), default=1.0),
+                base_area_m2=OUTFALL_CONFLUENCE_BASE_AREA_M2,
                 x=jx,
                 y=jy,
             )
