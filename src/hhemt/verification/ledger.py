@@ -19,11 +19,12 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-from .rows import ResultRow, VerificationInputError, pass_fail
+from .rows import ResultRow, VerificationInputError, not_checked_row, pass_fail
 
 __all__ = [
     "DomainLedger",
     "ExchangeConservation",
+    "NodeClosureGrade",
     "Path3Volume",
     "SwmmContinuity",
     "continuity_row",
@@ -31,6 +32,10 @@ __all__ = [
     "exchange_conservation",
     "exchange_row",
     "ledger_row",
+    "m2_rows",
+    "node_closure",
+    "node_closure_row",
+    "node_uncaptured_row",
     "path3_volume",
     "swmm_continuity",
 ]
@@ -196,7 +201,10 @@ class SwmmContinuity:
     worst_node_percent : float or None
     tolerance_percent : float
     verdict : str
-        ``VERIFIED`` when every scalar and every checked node is within tolerance.
+        ``VERIFIED`` when every continuity scalar is within tolerance. The node flow-balance errors are
+        reported beside it and never set it: the per-node one-percent bound they used to decide is
+        unreachable in the stock reference engine, so the node term is graded from the DR-1 record
+        instead (:func:`node_closure`).
     """
 
     scalars_percent: dict[str, float]
@@ -209,6 +217,11 @@ class SwmmContinuity:
     tolerance_percent: float
     verdict: str
 
+    @property
+    def deciding_quantity(self) -> str:
+        """The continuity scalar the verdict was decided by, named for the row to carry."""
+        return f"continuity scalar {self.worst_scalar!r}"
+
 
 def swmm_continuity(
     continuity_error_percent: Mapping[str, float],
@@ -220,6 +233,11 @@ def swmm_continuity(
 
     ``node_flow_balance_error_percent`` is indexed by node id; a ``NaN`` entry is a node the report gave in litres
     rather than percent and is not checked. Pass ``None`` when the run has no node table.
+
+    The verdict is decided by the continuity scalars alone. The node flow-balance errors are reported for the
+    node term to be read beside them and never set it, because the per-node one-percent bound they used to
+    decide is unreachable in the stock reference engine; the node term is graded from the DR-1 record
+    instead (:func:`node_closure`).
 
     Raises
     ------
@@ -248,7 +266,7 @@ def swmm_continuity(
         worst_node=worst_node,
         worst_node_percent=float(nodes[worst_node]) if worst_node is not None else None,
         tolerance_percent=float(tolerance_percent),
-        verdict=pass_fail(scalars_ok and n_over == 0),
+        verdict=pass_fail(scalars_ok),
     )
 
 
@@ -359,13 +377,168 @@ def continuity_row(continuity: SwmmContinuity, evidence_path: str) -> ResultRow:
     """Return the M2 row of ``continuity``; a run with no continuity scalar never reaches here (it is refused)."""
     return ResultRow(
         measure="M2",
-        quantity="SWMM continuity error (largest scalar and node flow-balance error)",
+        quantity=f"SWMM continuity error (deciding quantity: {continuity.deciding_quantity})",
         verdict=continuity.verdict,
-        expectation="every continuity error and every reported node flow-balance error is near zero",
+        expectation="every continuity scalar of the report continuity table is within tolerance",
         tolerance=f"|error| <= {continuity.tolerance_percent:g} percent",
         measured=continuity.worst_scalar_percent,
         evidence_path=evidence_path,
     )
+
+
+# The DR-1 terms the local closure is built from, and the gross inflow the DR-2 tolerance scales with.
+_CLOSURE_TERMS = ("node_dv_m3", "node_volume_change_m3", "link_storage_m3")
+_NODE_VOLUME_TERMS = (*_CLOSURE_TERMS, "inflow_volume_m3", "outflow_volume_m3")
+
+_NODE_TERM_EXPECTATION = (
+    "local closure = summed net inflow volume - node volume change - link-attributed storage stays within "
+    "max(floor, k x gross inflow volume) at every node and print interval"
+)
+
+
+@dataclass(frozen=True)
+class NodeClosureGrade:
+    """M2 node term: the DR-1 local closure of each node and interval against the DR-2 tolerance.
+
+    ``tolerance_m3`` is ``max(abs_floor_m3, k * gross inflow volume)`` for each node and interval, so a node
+    whose throughput stays below the floor is graded on the floor alone.
+
+    Attributes
+    ----------
+    node_ids : tuple of str
+        Nodes in the column order of the record.
+    closure_m3 : numpy.ndarray
+        ``(interval, node)`` local closure, in m3.
+    tolerance_m3 : numpy.ndarray
+        ``(interval, node)`` tolerance the closure was judged against, in m3.
+    n_over : int
+        Node-interval pairs whose absolute closure exceeds their tolerance.
+    worst_node : str
+    worst_interval : int
+    worst_closure_m3 : float
+        Signed closure of the pair whose absolute closure is the largest fraction of its tolerance.
+    worst_ratio : float
+        That fraction.
+    verdict : str
+        ``VERIFIED`` when no pair exceeds its tolerance.
+    """
+
+    node_ids: tuple[str, ...]
+    closure_m3: np.ndarray
+    tolerance_m3: np.ndarray
+    abs_floor_m3: float
+    k: float
+    n_over: int
+    worst_node: str
+    worst_interval: int
+    worst_closure_m3: float
+    worst_ratio: float
+    verdict: str
+
+    @property
+    def deciding_quantity(self) -> str:
+        """The node and interval whose closure decided the grade."""
+        return f"node {self.worst_node!r} at interval {self.worst_interval}"
+
+    @property
+    def worst_tolerance_m3(self) -> float:
+        """The tolerance the deciding pair was judged against, in m3."""
+        return float(self.tolerance_m3[self.worst_interval, self.node_ids.index(self.worst_node)])
+
+
+def node_closure(ds_node_volume: xr.Dataset, *, abs_floor_m3: float, k: float) -> NodeClosureGrade:
+    """Grade M2 node term from :func:`~hhemt.coupling_diagnostics.read_swmm_node_volume` output.
+
+    The closure is ``node_dv_m3 - node_volume_change_m3 - link_storage_m3``: the volume the steps summed
+    into the node, less the volume its depth accounts for and the volume the solver attributes to its links.
+    The tolerance is ``max(abs_floor_m3, k * inflow_volume_m3)`` for each node and interval (DR-2).
+
+    Raises
+    ------
+    VerificationInputError
+        If a floor or ``k`` is negative, a term the closure needs is absent, the terms disagree in shape, a
+        term is not finite, or a gross volume is negative.
+    """
+    if abs_floor_m3 < 0 or k < 0:
+        raise VerificationInputError("the node closure floor and k must not be negative")
+    missing = [name for name in _NODE_VOLUME_TERMS if name not in ds_node_volume.data_vars]
+    if missing:
+        raise VerificationInputError(f"the node volume record lacks {missing}")
+    terms = {name: np.asarray(ds_node_volume[name].values, dtype="float64") for name in _NODE_VOLUME_TERMS}
+    shapes = {values.shape for values in terms.values()}
+    if len(shapes) != 1 or terms["node_dv_m3"].ndim != 2 or terms["node_dv_m3"].size == 0:
+        raise VerificationInputError(
+            f"the node volume record terms have shapes {sorted(shapes)}; one (interval, node) shape is required"
+        )
+    for name, values in terms.items():
+        if not np.all(np.isfinite(values)):
+            raise VerificationInputError(f"the node volume record term {name!r} is not finite")
+    for name in ("inflow_volume_m3", "outflow_volume_m3"):
+        if np.any(terms[name] < 0):
+            raise VerificationInputError(f"the node volume record term {name!r} carries a negative gross volume")
+    node_ids = tuple(str(name) for name in ds_node_volume["node_id"].values)
+    if len(node_ids) != terms["node_dv_m3"].shape[1]:
+        raise VerificationInputError(f"{len(node_ids)} node ids name {terms['node_dv_m3'].shape[1]} columns")
+    closure = terms["node_dv_m3"] - terms["node_volume_change_m3"] - terms["link_storage_m3"]
+    tolerance = np.maximum(abs_floor_m3, k * terms["inflow_volume_m3"])
+    magnitude = np.abs(closure)
+    over = magnitude > tolerance
+    ratio = np.full(magnitude.shape, np.inf)
+    np.divide(magnitude, tolerance, out=ratio, where=tolerance > 0)
+    ratio = np.where((tolerance == 0) & (magnitude == 0), 0.0, ratio)
+    worst_interval, worst_index = divmod(int(np.argmax(ratio)), closure.shape[1])
+    return NodeClosureGrade(
+        node_ids=node_ids,
+        closure_m3=closure,
+        tolerance_m3=tolerance,
+        abs_floor_m3=float(abs_floor_m3),
+        k=float(k),
+        n_over=int(over.sum()),
+        worst_node=node_ids[worst_index],
+        worst_interval=worst_interval,
+        worst_closure_m3=float(closure[worst_interval, worst_index]),
+        worst_ratio=float(ratio[worst_interval, worst_index]),
+        verdict=pass_fail(not over.any()),
+    )
+
+
+def node_closure_row(grade: NodeClosureGrade, evidence_path: str) -> ResultRow:
+    """Return the M2 node-term row of ``grade``."""
+    return ResultRow(
+        measure="M2",
+        quantity="SWMM node local closure per print interval",
+        verdict=grade.verdict,
+        expectation=_NODE_TERM_EXPECTATION,
+        tolerance=f"|closure| <= max({grade.abs_floor_m3:g} m3, {grade.k:g} x gross inflow volume)",
+        measured=f"{grade.worst_closure_m3:g} m3 local closure at {grade.deciding_quantity}, "
+        f"tolerance {grade.worst_tolerance_m3:g} m3",
+        evidence_path=evidence_path,
+    )
+
+
+def node_uncaptured_row(evidence_path: str) -> ResultRow:
+    """Return the M2 node-term row of a run that captured no ``swmm_node_volume.bin`` record."""
+    return not_checked_row(
+        "M2",
+        "SWMM node local closure per print interval",
+        _NODE_TERM_EXPECTATION,
+        "not set: the run carries no node volume record",
+        "the run carries no swmm_node_volume.bin record (cfg swmm_diag_node_volume=0), so the node term is "
+        "NOT CHECKED rather than inferred from another run",
+        evidence_path,
+    )
+
+
+def m2_rows(continuity: SwmmContinuity, grade: NodeClosureGrade | None, evidence_path: str) -> list[ResultRow]:
+    """Return the two M2 rows: the system grade over the continuity scalars and the node term.
+
+    The node term is graded from the DR-1 record when the run captured one and reads NOT CHECKED when it did
+    not (DR-2); the system row is unaffected either way.
+    """
+    return [
+        continuity_row(continuity, evidence_path),
+        node_uncaptured_row(evidence_path) if grade is None else node_closure_row(grade, evidence_path),
+    ]
 
 
 def exchange_row(conservation: ExchangeConservation, evidence_path: str) -> ResultRow:

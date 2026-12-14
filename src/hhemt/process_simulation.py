@@ -255,16 +255,24 @@ class CouplingCapture:
     under the coupled output directory, because the solver's sub-directory for it is not part of the interface);
     ``sidecar`` names the node or link list written beside a binary whose width it fixes; ``reader`` is the
     ``coupling_diagnostics`` function that decodes it; ``trigger`` is ``"captures"`` (the four lines
-    ``toggle_coupling_diagnostics`` writes), ``"links"`` (``swmm_diagnostic_links``) or ``"path3_step"``
-    (``swmm_diagnostic_node_path3_per_step``, a raw-only capture that is checked and never
-    ingested); ``record_dim`` is the
+    ``toggle_coupling_diagnostics`` writes), ``"links"`` (``swmm_diagnostic_links``), ``"path3_step"``
+    (``swmm_diagnostic_node_path3_per_step``) or ``"node_volume"`` (``swmm_diagnostic_node_volume``), the last two
+    raw-only captures that are checked and never ingested; ``field`` is, for a raw-only capture, the name of the
+    analysis field that alone selects it (None for an ingested capture); ``record_dim`` is the
     dimension of the decoded store that counts records, so an empty capture is recognisable without reading values.
     """
 
-    __slots__ = ("name", "raw_file", "reader", "record_dim", "sidecar", "trigger")
+    __slots__ = ("field", "name", "raw_file", "reader", "record_dim", "sidecar", "trigger")
 
     def __init__(
-        self, name: str, raw_file: str, reader: str, trigger: str, record_dim: str, sidecar: str | None = None
+        self,
+        name: str,
+        raw_file: str,
+        reader: str,
+        trigger: str,
+        record_dim: str,
+        sidecar: str | None = None,
+        field: str | None = None,
     ):
         self.name = name
         self.raw_file = raw_file
@@ -272,6 +280,7 @@ class CouplingCapture:
         self.trigger = trigger
         self.record_dim = record_dim
         self.sidecar = sidecar
+        self.field = field
 
 
 COUPLING_CAPTURES: tuple[CouplingCapture, ...] = (
@@ -311,18 +320,28 @@ COUPLING_RAW_ONLY_CAPTURES: tuple[CouplingCapture, ...] = (
         "path3_step",
         "swmm_step",
         sidecar="swmm_node_diag.nodes",
+        field="swmm_diagnostic_node_path3_per_step",
+    ),
+    CouplingCapture(
+        "swmm_node_volume",
+        "swmm_node_volume.bin",
+        "read_swmm_node_volume",
+        "node_volume",
+        "timestep",
+        sidecar="swmm_node_volume.nodes",
+        field="swmm_diagnostic_node_volume",
     ),
 )
 
 
 def expected_coupling_raw_captures(cfg_analysis) -> tuple[CouplingCapture, ...]:
-    """The raw-only captures an analysis config asks the solver for (``swmm_diagnostic_node_path3_per_step``).
+    """The raw-only captures an analysis config asks the solver for, each selected by its own field.
 
-    Read with ``getattr`` and a falsy default, like ``expected_coupling_captures``, so a stand-in config asks for none.
+    A capture is returned exactly when the analysis field it names (``CouplingCapture.field``) is True, in
+    ``COUPLING_RAW_ONLY_CAPTURES`` order. Read with ``getattr`` and a falsy default, like
+    ``expected_coupling_captures``, so a stand-in config asks for none.
     """
-    if not getattr(cfg_analysis, "swmm_diagnostic_node_path3_per_step", False):
-        return ()
-    return COUPLING_RAW_ONLY_CAPTURES
+    return tuple(c for c in COUPLING_RAW_ONLY_CAPTURES if getattr(cfg_analysis, c.field, False))
 
 
 #: The ``"captures"`` captures the TRITON-only cfg also asks for (``DIAG_SURFACE_CAPTURE_KEYS``): the solver's own
@@ -2109,16 +2128,35 @@ class TRITONSWMM_sim_post_processing:
         A zarr store is a DIRECTORY, so ``Path.exists()`` is True for an empty one and for
         a mid-stream-crashed write; only opening the store discriminates. Mirrors
         ``process_timeseries_runner``'s reclaim gate (parts 2 and 3 of 3). Called ONLY on
-        the never-reclaimed SUMMARY classes; the reclaimable timeseries classes keep the
-        log-only gate, because their absence is the normal post-reclaim state.
+        the SUMMARY classes, whose store the consolidation may delete after reading its
+        slice back: such a store is absent by design and stands on its model log's ``done``
+        clearing record, where the reclaimable timeseries classes keep the log-only gate.
         """
         try:
-            if f_out is None or not Path(f_out).exists():
+            if f_out is None:
+                return False
+            if self._summary_cleared_done(f_out):
+                return True
+            if not Path(f_out).exists():
                 return False
             self._open(f_out).load()
             return True
         except Exception:  # noqa: BLE001 -- any failure to open disqualifies the skip
             return False
+
+    def _summary_cleared_done(self, f_out) -> bool:
+        """Whether the model log records this summary store as cleared and ``done``.
+
+        The consolidation deletes a per-scenario summary store once every ``summary`` slice of the scenario was read
+        back equal from the consolidated tree, and records the stems it deleted in
+        ``consolidated_summaries_cleared`` (``pending`` written before the delete, ``done`` after). A store a ``done``
+        record names is held by the branch: absent from the scenario by design, never missing, so it reads as written.
+        """
+        field = getattr(self.log, "consolidated_summaries_cleared", None)
+        record = parse_summary_clearing_record(None if field is None else field.get())
+        if record is None or record["state"] != "done":
+            return False
+        return Path(f_out).stem in record["stems"]
 
     def _already_written(self, f_out) -> bool:
         """Checks the per-model log to determine whether the file was
@@ -2587,7 +2625,7 @@ class TRITONSWMM_sim_post_processing:
                 raise ProcessingError(
                     f"check the {raw_only.name} coupling diagnostic",
                     self.scen_paths.out_tritonswmm,
-                    f"the analysis asks for {raw_only.raw_file} (swmm_diagnostic_node_path3_per_step) and the run "
+                    f"the analysis asks for {raw_only.raw_file} ({raw_only.field}) and the run "
                     "wrote none. Check that the solver at the pinned commit reads the key; a solver that predates "
                     "it ignores the line without error.",
                 )
@@ -2774,12 +2812,14 @@ class TRITONSWMM_sim_post_processing:
         that pinned TRITON builds replay to resume a coupled sim. Its size grows with
         sim length —
 
-            bytes = header + n_triton_steps × sizeof(value_t) × (1 + global_num_of_swmm_links)
+            bytes = header + n_logged_steps × sizeof(value_t) × (1 + global_num_of_swmm_links)
 
         with header = 8 bytes for the V1 magic 0x53574D4D (two int32: magic, num_nodes; written by
-        3a832f7d) and 12 bytes for the V2 magic 0x53574D32 (a third int32, the value width; written
-        by faba2232), and the log call is per-TRITON-step, ``triton.h:2408`` at 3a832f7d and
-        ``triton.h:2628`` at faba2232, NOT per print interval. At the double-precision default
+        3a832f7d), 12 bytes for the V2 magic 0x53574D32 (a third int32, the value width; written
+        by faba2232) and 16 bytes for the V3 magic 0x53574D33 (a fourth int32, the coupling flags;
+        written by eb55e66b), and one record per log call: per TRITON step at ``triton.h:3232``, and
+        per SWMM sub-step at ``triton.h:3089`` while ``cfg swmm_substep=1`` sets the flags word
+        sub-stepping bit — NOT per print interval. At the double-precision default
         (``sizeof(value_t)``=8) a fine-grid 100-node 1e6-step
         coupled sim writes ~808 MB PER SIM. Retained across every member in an ensemble
         and counted against the analysis-scope DU sentinels, that is unbounded permanent

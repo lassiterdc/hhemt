@@ -8,14 +8,20 @@ import pytest
 from hhemt.verification.agreement import difference_row, difference_statistics
 from hhemt.verification.rows import (
     CONTEXT_COLUMNS,
+    DIAGNOSTIC,
+    NOT_APPLICABLE,
     NOT_CHECKED,
     NOT_VERIFIED,
+    UNRESOLVED,
     VERIFIED,
     ResultRow,
     VerificationInputError,
+    diagnostic_row,
     event_table,
+    not_applicable_row,
     not_checked_row,
     rows_to_frame,
+    tally_verdicts,
 )
 
 
@@ -154,3 +160,37 @@ def test_event_table_refuses_duplicates_extra_events_non_m1_to_m7_scalars_and_em
         event_table(rows, events=EVENTS, scalars=[("M9", "neutrality")], context=None)
     with pytest.raises(VerificationInputError, match="finite"):
         event_table(rows, events=EVENTS, scalars=SCALARS, context={("M1", "residual"): [np.nan]})
+
+
+def test_a_diagnostic_row_reports_a_value_with_no_verdict_and_carries_no_reason():
+    row = diagnostic_row("M6", "non-convergence share", "reported only", 0.25, "A-BASE/run1/swmm_step_diag.bin")
+    assert (row.verdict, row.measured, row.reason) == (DIAGNOSTIC, 0.25, None)
+    with pytest.raises(VerificationInputError, match="reason"):
+        _row(verdict=DIAGNOSTIC, measured=1.0, reason="because")
+    with pytest.raises(VerificationInputError, match="measured"):
+        _row(verdict=DIAGNOSTIC, measured=None)
+
+
+def test_a_not_applicable_row_names_the_purpose_that_makes_the_measure_inapplicable():
+    row = not_applicable_row(
+        "M2", "node term", "within tolerance", "1e-6 m3", "a stock SWMM run captures no node record", "A/rpt"
+    )
+    assert (row.verdict, row.measured) == (NOT_APPLICABLE, None)
+    assert row.reason == "a stock SWMM run captures no node record"
+    with pytest.raises(VerificationInputError, match="NOT APPLICABLE"):
+        _row(verdict=NOT_APPLICABLE, measured=None)
+
+
+def test_the_failing_and_missing_tallies_leave_diagnostics_and_inapplicable_rows_out():
+    rows = [
+        _row(),
+        _row(verdict=NOT_VERIFIED, measured=1.0),
+        _row(verdict=UNRESOLVED, measured=1.0),
+        _row(verdict=NOT_CHECKED, measured=None, reason="no record"),
+        _row(verdict=NOT_APPLICABLE, measured=None, reason="cannot apply"),
+        _row(verdict=DIAGNOSTIC, measured=0.5),
+    ]
+    tally = tally_verdicts(rows)
+    assert (tally.failing, tally.missing, tally.total) == (2, 1, 6)
+    assert (tally.counts[DIAGNOSTIC], tally.counts[NOT_APPLICABLE]) == (1, 1)
+    assert sum(tally.counts.values()) == tally.total

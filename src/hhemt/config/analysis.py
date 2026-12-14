@@ -1716,6 +1716,45 @@ class analysis_config(cfgBaseModel):
         ),
         json_schema_extra=field_meta(),
     )
+    swmm_diagnostic_node_volume: bool = Field(
+        default=False,
+        description=(
+            "When True, the toolkit writes the line `swmm_diag_node_volume=1` into the TRITON cfg of each coupled "
+            "scenario. The solver then records, for every node and every print interval, the net inflow volume, "
+            "the node volume change, the storage attributed to the attached links by the solver's own surface-area "
+            "split, the gross inflow and outflow volumes and the step counts on the normal, surcharged and flooded "
+            "branches, into swmm_node_volume.bin, with the node names beside the records in "
+            "swmm_node_volume.nodes. The difference of the first three terms is the local closure of the node. "
+            "The toolkit checks that the file and the name list exist after the run. The toolkit neither ingests "
+            "nor consolidates the file, and the verification measures read it lazily from the scenario's solver "
+            "output. "
+            "The capture records and changes no hydraulic state. It is independent of toggle_coupling_diagnostics. "
+            "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses True when "
+            "the coupled model is off. The default False appends no line, so a run that leaves the field unset "
+            "emits a cfg byte-identical to a cfg emitted before the field existed. "
+            "The spelling of the key is load-bearing in the solver repository, and the solver pin is part of the "
+            "contract with no check on the pin. A solver that predates the key ignores the key, and only the "
+            "missing file after the run shows the failure."
+        ),
+        json_schema_extra=field_meta(),
+    )
+    swmm_stock_ponding: bool = Field(
+        default=False,
+        description=(
+            "Sets whether SWMM node ponding follows stock SWMM, in the coupled model only. At the default False, "
+            "the solver forces canPond to 1 at every node, as it always has. At True, canPond follows the node's "
+            "AllowPonding and ponded area, as stock SWMM does. A value of True changes hydraulic results by "
+            "design, so it joins the consolidation fingerprint and the sensitivity class `coupling`. "
+            "The toolkit writes the line `swmm_stock_ponding=1` into the TRITON cfg of each coupled scenario only "
+            "when the value is True, so a run that leaves the field at False emits a cfg byte-identical to a cfg "
+            "emitted before the field existed. Applies only to a coupled system with the `tritonswmm` adapter "
+            "listed, and preflight refuses True when the coupled model is off. "
+            "The spelling of the key is load-bearing in the solver repository, and the solver pin is part of the "
+            "contract with no check on the pin. A solver that predates the key ignores the key and forces "
+            "canPond to 1."
+        ),
+        json_schema_extra=field_meta(),
+    )
     swmm_coupling_interval: int = Field(
         default=1,
         ge=1,

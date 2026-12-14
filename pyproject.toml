@@ -43,6 +43,7 @@ dependencies = [
     "h5netcdf",
     "h5py>=3.8",  # h5netcdf's default backend; scenario._write_sim_weather_nc reads weather.nc via the xarray h5netcdf engine; chunk_iter (the reprex gate's HDF5 scan) needs h5py 3.8 or later
     "scipy",
+    "pyflwdir>=0.6,<0.7",  # D8 flow directions for the M4 local grade's contributing areas (hhemt.verification.agreement)
     "dask",
     "matplotlib",
     "seaborn",

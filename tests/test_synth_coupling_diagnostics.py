@@ -65,6 +65,7 @@ _CAPTURES_ON = {
     "toggle_coupling_diagnostics": True,
     "swmm_diagnostic_links": "ALL",
     "swmm_diagnostic_node_path3_per_step": True,
+    "swmm_diagnostic_node_volume": True,
 }
 _ARM_CONFIGS: dict[str, dict] = {
     "off": {},

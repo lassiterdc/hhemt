@@ -31,6 +31,8 @@ from hhemt.verification.ledger import domain_ledger
 from hhemt.verification.neutrality import neutrality as m9_neutrality
 from hhemt.verification.numerics import LevelSeries, convergence_row, courant_convergence
 from hhemt.verification.rows import (
+    DIAGNOSTIC,
+    NOT_APPLICABLE,
     NOT_CHECKED,
     NOT_VERIFIED,
     UNRESOLVED,
@@ -234,7 +236,9 @@ def _balance(storage, runoff):
         "edge_north_m3": zero,
         "residual_m3": zero,
     }
-    return xr.Dataset({k: ("timestep", v) for k, v in data.items()}, coords={"time_s": ("timestep", np.arange(n) + 1.0)})
+    return xr.Dataset(
+        {k: ("timestep", v) for k, v in data.items()}, coords={"time_s": ("timestep", np.arange(n) + 1.0)}
+    )
 
 
 def test_m1_residual_is_storage_minus_terms_and_opposite_interval_errors_do_not_cancel_the_verdict():
@@ -472,8 +476,8 @@ def test_m8_an_event_with_an_empty_row_list_is_refused_naming_the_event():
         event_table(rows_, events=EV, scalars=SC, context=None)
 
 
-def test_the_verdict_scale_is_the_four_of_dr9():
-    assert VERDICTS == (VERIFIED, NOT_VERIFIED, UNRESOLVED, NOT_CHECKED)
+def test_the_verdict_scale_is_the_six_of_dr4():
+    assert VERDICTS == (VERIFIED, NOT_VERIFIED, UNRESOLVED, NOT_CHECKED, NOT_APPLICABLE, DIAGNOSTIC)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -487,9 +491,7 @@ def test_FINDING_k2_bound_without_the_node_depth_inputs_does_not_verify_a_bound_
     q_cfs = np.array([1.0, 0.8, 0.6])
     dt = np.array([10.0, 10.0, 10.0])
     drained = float((q_cfs * FT3_TO_M3_FACTOR * dt).sum())
-    kw = dict(
-        h0_m=0.5, loss_coefficient=0.6, diameter_m=1.2, dx_m=10.0, abs_tol_m3=0.0123, rel_tol=0.0456
-    )
+    kw = dict(h0_m=0.5, loss_coefficient=0.6, diameter_m=1.2, dx_m=10.0, abs_tol_m3=0.0123, rel_tol=0.0456)
     try:
         result = k2_bound_check(q_cfs, dt, np.array([30.0]), np.array([-drained]), **kw)
     except TypeError:
