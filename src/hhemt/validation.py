@@ -2911,6 +2911,8 @@ def _validate_coupling_diagnostics(cfg_system: system_config, cfg_analysis: anal
         ),
         "swmm_diagnostic_node_volume": bool(getattr(cfg_analysis, "swmm_diagnostic_node_volume", False)),
         "swmm_stock_ponding": bool(getattr(cfg_analysis, "swmm_stock_ponding", False)),
+        "swmm_diagnostic_exchange_hold": bool(getattr(cfg_analysis, "swmm_diagnostic_exchange_hold", False)),
+        "require_launch_provenance": bool(getattr(cfg_analysis, "require_launch_provenance", False)),
         "swmm_coupling_interval": getattr(cfg_analysis, "swmm_coupling_interval", 1) != 1,
         "swmm_coupling_lag": getattr(cfg_analysis, "swmm_coupling_lag", 0) != 0,
         "swmm_substep": bool(getattr(cfg_analysis, "swmm_substep", False)),
@@ -2925,6 +2927,31 @@ def _validate_coupling_diagnostics(cfg_system: system_config, cfg_analysis: anal
                     current_value=getattr(cfg_analysis, name),
                     fix_hint=f"Add tritonswmm to adapter_keys, or return {name} to its default",
                 )
+    if getattr(cfg_analysis, "swmm_diagnostic_exchange_hold", False):
+        # The solver refuses the capture with a coupling interval other than 1 or a lag, so the refusal is made
+        # here, before an allocation is spent.
+        for name, is_set in (
+            ("swmm_coupling_interval", getattr(cfg_analysis, "swmm_coupling_interval", 1) != 1),
+            ("swmm_coupling_lag", getattr(cfg_analysis, "swmm_coupling_lag", 0) != 0),
+        ):
+            if is_set:
+                result.add_error(
+                    field="analysis.swmm_diagnostic_exchange_hold",
+                    message=f"swmm_diagnostic_exchange_hold is refused by the solver with {name} set: "
+                    f"{name}={getattr(cfg_analysis, name)}",
+                    current_value=True,
+                    fix_hint=f"Return {name} to its default, or set swmm_diagnostic_exchange_hold=False",
+                )
+    if getattr(cfg_analysis, "require_launch_provenance", False) and not getattr(
+        cfg_system, "TRITONSWMM_branch_key", None
+    ):
+        result.add_error(
+            field="analysis.require_launch_provenance",
+            message="require_launch_provenance binds a launch to the build of the pinned solver commit, and the "
+            "system config sets no TRITONSWMM_branch_key",
+            current_value=True,
+            fix_hint="Set TRITONSWMM_branch_key in the system config, or set require_launch_provenance=False",
+        )
     links = getattr(cfg_analysis, "swmm_diagnostic_links", None)
     if links is not None and links != "ALL" and not Path(links).is_file():
         result.add_error(

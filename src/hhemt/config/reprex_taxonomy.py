@@ -240,6 +240,8 @@ _FIELD_BUCKET: dict[str, Bucket] = {
     "swmm_diagnostic_node_path3_per_step": "experiment",
     "swmm_diagnostic_node_volume": "experiment",
     "swmm_stock_ponding": "experiment",
+    "swmm_diagnostic_exchange_hold": "experiment",
+    "require_launch_provenance": "experiment",
     "swmm_coupling_interval": "experiment",
     "swmm_coupling_lag": "experiment",
     "swmm_substep": "experiment",

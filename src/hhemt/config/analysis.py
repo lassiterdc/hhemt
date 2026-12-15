@@ -1761,6 +1761,44 @@ class analysis_config(cfgBaseModel):
         ),
         json_schema_extra=field_meta(),
     )
+    swmm_diagnostic_exchange_hold: bool = Field(
+        default=False,
+        description=(
+            "When True, the toolkit writes the line `swmm_diag_exchange_hold=1` into the TRITON cfg of each coupled "
+            "scenario. The solver then records, for every TRITON step, the surface depth the exchange read at each "
+            "coupling node and each driven outfall before the exchange applied, into exchange_hold.bin, with the "
+            "outfall names beside it in outfall_stage.nodes. The toolkit checks that the file and the name list exist "
+            "after the run. The toolkit neither ingests nor consolidates the file, and the verification measures "
+            "read it lazily from the scenario's solver output. "
+            "The solver refuses the capture with a coupling interval other than 1, with a lag and with a resume from "
+            "a checkpoint, so preflight refuses True with swmm_coupling_interval above 1 or swmm_coupling_lag of 1. "
+            "The capture is independent of toggle_coupling_diagnostics, which selects neither the key nor the file. "
+            "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses True when "
+            "the coupled model is off. The default False appends no line, so a run that leaves the field unset "
+            "emits a cfg byte-identical to a cfg emitted before the field existed. "
+            "The spelling of the key is load-bearing in the solver repository, and the solver pin is part of the "
+            "contract. A solver that predates the key ignores the key, and only the missing file after the run "
+            "shows the failure."
+        ),
+        json_schema_extra=field_meta(),
+    )
+    require_launch_provenance: bool = Field(
+        default=False,
+        description=(
+            "Sets whether each coupled solver launch is bound to the build that produced it. At the default False "
+            "nothing changes: no build receipt is read, no launch record is written and no launch is refused. At "
+            "True, immediately before the toolkit spawns the coupled solver of a scenario it writes "
+            "launch_record.json into the scenario's log directory, with the resolved real path and the sha256 of the "
+            "executable (of the container image, with the executable path inside it, for a container launch) and "
+            "the build_receipt.json that the compile step wrote beside the executable. It refuses the launch, and "
+            "writes the refusal into the record, when the receipt is absent, when its executable sha256 differs from "
+            "the launched executable's, or when its commit differs from the commit that TRITONSWMM_branch_key "
+            "resolves to. A scenario already completed is reused without a spawn, and writes no launch record. "
+            "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses True when "
+            "the coupled model is off or the system config sets no TRITONSWMM_branch_key."
+        ),
+        json_schema_extra=field_meta(),
+    )
     swmm_coupling_interval: int = Field(
         default=1,
         ge=1,

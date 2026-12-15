@@ -14,6 +14,7 @@ the append-only per-attempt ledger the runner writes beside that log, ask SLURM 
 allocation's queue time, and parse a checkpoint's reporting step from its filename.
 """
 
+import json
 import logging
 import math
 import os
@@ -2306,6 +2307,114 @@ class StageChainResult:
         )
 
 
+#: The record the launch gate of ``require_launch_provenance`` writes into a scenario's log directory.
+LAUNCH_RECORD_NAME = "launch_record.json"
+
+
+def _resolve_commit(clone: Path | None, ref: str) -> str | None:
+    """The full commit ``ref`` resolves to in the git checkout ``clone``, or None when it does not resolve."""
+    if clone is None or not (Path(clone) / ".git").exists():
+        return None
+    done = subprocess.run(
+        ["git", "-C", str(clone), "rev-parse", "--verify", f"{ref}^{{commit}}"], capture_output=True, text=True
+    )
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def attest_launch(run: TRITONSWMM_run, model_type: str, stage_index: int) -> None:
+    """Write ``launch_record.json`` for the coupled solver about to be spawned and refuse a launch it cannot attest.
+
+    Called by :func:`run_launch_stages` only when ``require_launch_provenance`` is True, after the completed-run
+    reuse check (a reused run reaches no spawn) and immediately before the stage process is started. The record
+    holds the resolved real path and sha256 of the executable and the ``build_receipt.json`` the compile step wrote
+    beside it. A host launch is refused, with the refusal written into the record, when the receipt is absent, when
+    its executable sha256 differs from the executable's, or when its commit differs from the commit
+    ``TRITONSWMM_branch_key`` resolves to. A container launch runs the executable inside the image, which the host
+    build receipt does not describe, so it records the image's real path and sha256 and the executable path inside
+    it and is not compared to the receipt.
+
+    Raises
+    ------
+    ConfigurationError
+        When the launch is refused; the record carries the same reasons.
+    """
+    from hhemt.exceptions import ConfigurationError
+    from hhemt.system import BUILD_RECEIPT_NAME, file_sha256
+
+    adapter = registry.get(model_type)
+    cfg_analysis = run._analysis.cfg_analysis
+    cfg_system = run._analysis._system.cfg_system
+    pin = cfg_system.TRITONSWMM_branch_key
+    clone = cfg_system.TRITONSWMM_software_directory
+    pin_commit = _resolve_commit(clone, str(pin)) if pin else None
+    refusals: list[str] = []
+    record: dict = {
+        "model_type": model_type,
+        "stage_index": stage_index,
+        "pinned_branch_key": str(pin) if pin else None,
+        "pinned_commit": pin_commit,
+        "execution_environment": cfg_analysis.execution_environment,
+    }
+    if not pin:
+        refusals.append("the system config sets no TRITONSWMM_branch_key")
+    elif pin_commit is None:
+        refusals.append(f"TRITONSWMM_branch_key {pin!r} does not resolve to a commit in the clone at {clone}")
+
+    cspec = resolve_container_spec(run._analysis.cfg_hpc_system)
+    if cfg_analysis.execution_environment == "container" and cspec is not None:
+        from hhemt.sif.identity import resolve_sif
+
+        descriptor = adapter.declare()
+        sif = Path(resolve_sif(cspec.sif_root, run._analysis._sif_identity_for(cfg_analysis.hpc_ensemble_partition)))
+        record["image_path"] = str(sif.resolve())
+        record["image_sha256"] = file_sha256(sif) if sif.is_file() else None
+        record["executable_in_image"] = (
+            cspec.exe_in_sif.get(model_type) or f"/opt/hhemt/bin/{descriptor.in_sif_executable}"
+        )
+        if record["image_sha256"] is None:
+            refusals.append(f"the container image {sif} is not a file")
+    else:
+        host_exe = adapter.host_executable(run)
+        record["executable_path"] = None if host_exe is None else str(Path(host_exe).resolve())
+        record["executable_sha256"] = None
+        record["build_receipt"] = None
+        if host_exe is None or not Path(host_exe).is_file():
+            refusals.append(f"the executable {host_exe} is not a file")
+        else:
+            exe_sha = file_sha256(Path(host_exe))
+            record["executable_sha256"] = exe_sha
+            receipt_path = Path(host_exe).parent / BUILD_RECEIPT_NAME
+            record["build_receipt_path"] = str(receipt_path.resolve())
+            if not receipt_path.is_file():
+                refusals.append(f"no {BUILD_RECEIPT_NAME} beside the executable at {receipt_path}")
+            else:
+                receipt = json.loads(receipt_path.read_text())
+                record["build_receipt"] = receipt
+                if receipt.get("executable_sha256") != exe_sha:
+                    refusals.append(
+                        f"the executable's sha256 {exe_sha} differs from the receipt's "
+                        f"{receipt.get('executable_sha256')}"
+                    )
+                if pin_commit is not None and receipt.get("commit") != pin_commit:
+                    refusals.append(
+                        f"the receipt's commit {receipt.get('commit')} differs from the pinned commit {pin_commit}"
+                    )
+    record["refused"] = bool(refusals)
+    record["refusals"] = refusals
+    logs_dir = run._scenario.scen_paths.logs_dir
+    logs_dir.mkdir(parents=True, exist_ok=True)
+    (logs_dir / LAUNCH_RECORD_NAME).write_text(json.dumps(record, indent=2) + "\n")
+    if refusals:
+        raise ConfigurationError(
+            field="require_launch_provenance",
+            message=f"{model_type} launch refused before the solver started: " + "; ".join(refusals),
+            fix_hint=(
+                "Rebuild the solver with the compile step at the pinned commit so it writes a matching "
+                f"{BUILD_RECEIPT_NAME}, or set require_launch_provenance=False"
+            ),
+        )
+
+
 def _spawn_stage_process(cmd: list[str], env: dict[str, str], log_handle: IO) -> subprocess.Popen:
     """Start one stage's wrapper in its own process group, inheriting ``os.environ`` plus the stage's ``env``.
 
@@ -2389,6 +2498,11 @@ def run_launch_stages(
         )
         if before_launch is not None:
             before_launch(index, cmd, logfile)
+        if (
+            model_type == "tritonswmm"
+            and getattr(run._analysis.cfg_analysis, "require_launch_provenance", False) is True
+        ):
+            attest_launch(run, model_type, index)
         logfile.parent.mkdir(parents=True, exist_ok=True)
         # A chain starting at stage 0 truncates the model log, as a single launch always did; a later stage
         # (or a resume that starts past stage 0) appends, so the log keeps every earlier stage's output.

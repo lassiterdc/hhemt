@@ -82,7 +82,7 @@ def test_each_field_true_appends_exactly_its_own_line_to_the_coupled_cfg_and_not
 
 
 def test_the_raw_only_captures_are_selected_by_their_own_fields_and_name_their_sidecars() -> None:
-    """Property: over the four combinations, ``expected_coupling_raw_captures`` returns exactly the captures whose
+    """Property: over the eight combinations, ``expected_coupling_raw_captures`` returns exactly the captures whose
     own field is True, in table order; the node-volume capture names its own file, sidecar and decoder; the ponding
     field asks for no file.
 
@@ -92,7 +92,12 @@ def test_the_raw_only_captures_are_selected_by_their_own_fields_and_name_their_s
     from hhemt.process_simulation import COUPLING_RAW_ONLY_CAPTURES, expected_coupling_raw_captures
 
     by_field = {c.field: c for c in COUPLING_RAW_ONLY_CAPTURES}
-    assert set(by_field) == {"swmm_diagnostic_node_path3_per_step", "swmm_diagnostic_node_volume"}
+    fields = (
+        "swmm_diagnostic_node_path3_per_step",
+        "swmm_diagnostic_node_volume",
+        "swmm_diagnostic_exchange_hold",
+    )
+    assert set(by_field) == set(fields)
     volume = by_field["swmm_diagnostic_node_volume"]
     assert (volume.raw_file, volume.sidecar, volume.reader) == (
         "swmm_node_volume.bin",
@@ -101,9 +106,11 @@ def test_the_raw_only_captures_are_selected_by_their_own_fields_and_name_their_s
     )
     for path3 in (False, True):
         for vol in (False, True):
-            cfg = _cfg(swmm_diagnostic_node_path3_per_step=path3, swmm_diagnostic_node_volume=vol)
-            want = tuple(c for c in COUPLING_RAW_ONLY_CAPTURES if (path3 if "path3" in c.field else vol))
-            assert expected_coupling_raw_captures(cfg) == want
+            for hold in (False, True):
+                on = dict(zip(fields, (path3, vol, hold), strict=True))
+                cfg = _cfg(**on)
+                want = tuple(c for c in COUPLING_RAW_ONLY_CAPTURES if on[c.field])
+                assert expected_coupling_raw_captures(cfg) == want
     assert expected_coupling_raw_captures(_cfg(swmm_stock_ponding=True)) == ()
 
 
