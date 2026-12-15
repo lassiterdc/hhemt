@@ -5916,3 +5916,7 @@ non_breaking_allowlist:
     layout_signature: 099c4c1c735cf22344c8decf43c2f0e028d4d57653c82af47330e898791ae4fb
     justification: |-
       Non-breaking (Landing L1): content after merging the default branch's launch-record change; additive fields with defaults, existing trees read unchanged.
+  - path: src/hhemt/config/system.py
+    layout_signature: b305f126fa0f4d5fd0a1f8aaddd654fc8efb5d4a3c6b0f9edbf27769833e6c16
+    justification: |-
+      Non-breaking (Landing L5): adds the land-cover roughness option with a default that keeps the earlier behaviour; existing system trees read unchanged.
