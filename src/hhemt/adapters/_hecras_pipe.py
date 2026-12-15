@@ -1125,13 +1125,63 @@ def translate_pipe_network(swmm_model: Path, csv_paths: Mapping[str, Path | None
         return PipeTranslation(None, tuple(findings.items))
     return PipeTranslation(
         _split_outfall_confluences(
-            PipeNetwork(
-                nodes=tuple(nodes),
-                conduits=tuple(built_conduits),
-                outfalls=tuple(outfalls),
-                runoff_nodes=tuple(runoff_nodes),
+            _cap_base_area_ratio(
+                PipeNetwork(
+                    nodes=tuple(nodes),
+                    conduits=tuple(built_conduits),
+                    outfalls=tuple(outfalls),
+                    runoff_nodes=tuple(runoff_nodes),
+                )
             )
         )
+    )
+
+
+#: Base-area ratio across one conduit above which the larger end is lowered, and the ratio it is lowered to.
+#: Measured on Rivanna (HEC-RAS 7.0.2 ``RasUnsteady``, Norfolk): the storage node S1 (10143.68 m^2) joined by a
+#: 5.579 m conduit to the junction F143594 (3.344509 m^2, ratio 3033) makes the Diffusion Wave pipe solver report
+#: "Pipe Flow Solution went unstable in system: Norfolk". With S1 lowered to 300 m^2 (ratio 90) every tested event
+#: ran past its old stop without instability (surge 2.6 h -> 11.8 h; rain 6.7 h -> 7.5 h; rain 2.6 h -> 7.7 h), while
+#: raising the small end instead (a ratio cap of 100 or 1000) still stopped at 3.8 h and 2.4 h, so the pond area is
+#: what to lower. Pairs under ``PIPE_BASE_AREA_RATIO_LIMIT`` (every other Norfolk pair, at most 311) are left as
+#: translated.
+PIPE_BASE_AREA_RATIO_LIMIT = 1000.0
+PIPE_BASE_AREA_RATIO_TARGET = 90.0
+
+
+def _cap_base_area_ratio(network: PipeNetwork) -> PipeNetwork:
+    """Lower the larger end of every conduit whose end nodes' base areas differ by more than the limit.
+
+    The larger node falls to ``smaller * PIPE_BASE_AREA_RATIO_TARGET``; a conduit at an outfall is skipped (an External
+    node's area is not a storage and the pair is not a junction pair). For Norfolk S1 falls from 10143.68 to
+    301.0 m^2 (ratio 90 exactly; the three Rivanna measurements used 300 m^2, ratio 89.7, and 301.0 differs from that
+    by 0.3 %). Its 1.524 m of full depth then holds about 460 m^3 instead of about 15 460 m^3, so the pond is made
+    much smaller: the volume it no longer buffers shows as a higher, earlier peak depth at S1 and its neighbours,
+    which matters for the water balance and for peak depths. Areas only fall, so the pass repeats until no conduit is
+    over the limit and then ends.
+    """
+    areas = {n.name: n.base_area_m2 for n in network.nodes}
+    kinds = {n.name: n.swmm_kind for n in network.nodes}
+    changed = True
+    while changed:
+        changed = False
+        for conduit in network.conduits:
+            if conduit.us_node not in areas or conduit.ds_node not in areas:
+                continue
+            us, ds = conduit.us_node, conduit.ds_node
+            if "outfall" in (kinds[us], kinds[ds]):
+                continue
+            small, large = (us, ds) if areas[us] <= areas[ds] else (ds, us)
+            if areas[large] > areas[small] * PIPE_BASE_AREA_RATIO_LIMIT:
+                areas[large] = areas[small] * PIPE_BASE_AREA_RATIO_TARGET
+                changed = True
+    if all(areas[n.name] == n.base_area_m2 for n in network.nodes):
+        return network
+    return replace(
+        network,
+        nodes=tuple(
+            replace(n, base_area_m2=areas[n.name]) if areas[n.name] != n.base_area_m2 else n for n in network.nodes
+        ),
     )
 
 
