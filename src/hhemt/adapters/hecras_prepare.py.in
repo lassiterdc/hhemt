@@ -31,6 +31,9 @@ Parameters (JSON object):
     terrain_hdf             the terrain HDF to create
     mesh_mode               always "grid_matched", the value that means the computation points are already written by
                             hhemt (it writes them for every mesh mode, DR-7); the mesh step generates nothing
+    landcover_hdf           optional: the land-cover layer's HDF (``<project>/Land Classification/LandCover.hdf``);
+                            when present the associate_landcover step associates it with the compiled geometry as its
+                            Manning's n layer, so complete_geometry writes per-cell and per-face n from it
 
 The script never raises out of a step: each step's outcome (``ok``, seconds, a detail or the failure text) is one entry
 of the result record, because the Rivanna measurement of DR-13 records exactly those outcomes. It exits non-zero when any
@@ -53,6 +56,7 @@ SHARED_STEPS = (
     "preprocess_geometry",
     "associate_terrain",
     "associate_terrain_attrs",
+    "associate_landcover",
     "complete_geometry",
 )
 EVENT_STEPS = ("preprocess_plan",)
@@ -229,6 +233,35 @@ def _associate_terrain_attrs(params):
     return {"geometry_hdf": str(geometry_hdf), "before": {k: str(v) for k, v in before.items()}, "layer": layer}
 
 
+def _associate_landcover(params):
+    """Associate the land-cover layer with the compiled geometry HDF as its Manning's n (N-Value) layer.
+
+    ``RasMap.associate_geometry_layers`` needs pythonnet, which does not initialize under Wine, so this runs HEC-RAS's
+    own ``RasProcess.exe SetGeometryAssociation GeometryFilename=... NValueFilename=...`` (the command ras-commander
+    wraps as ``validate_geometry_association_cli``, which also reads the ``/Geometry`` attributes back and reports a
+    mismatch). The geometry text's own Manning's n stays the base value of every cell the layer leaves at class 0.
+    A run without a land-cover layer (``landcover_hdf`` absent from the parameters) has nothing to associate.
+    """
+    if not params.get("landcover_hdf"):
+        return "no land-cover layer in the parameters; the geometry keeps its one Manning's n"
+    from ras_commander import RasProcess
+
+    project = Path(params["project_dir"])
+    geometry_hdf = project / f"{next(project.glob('*.prj')).stem}.g{params['geometry']}.hdf"
+    result = RasProcess.validate_geometry_association_cli(
+        geometry_hdf, landcover_hdf_path=params["landcover_hdf"], ras_version=params["ras_version"]
+    )
+    detail = {
+        "command": result["command_args"],
+        "return_code": result["return_code"],
+        "stdout": result["stdout"].strip(),
+        "mismatches": result["mismatches"],
+    }
+    if not result["passed"]:
+        raise RuntimeError(f"HEC-RAS did not associate the land-cover layer with {geometry_hdf.name}: {detail}")
+    return detail
+
+
 def _complete_geometry(params):
     """RASMapper's geometry completion (``RasProcess.exe CompleteGeometry``): the 2D mesh's property tables.
 
@@ -285,6 +318,7 @@ _CALLS = {
     "preprocess_geometry": _preprocess_geometry,
     "associate_terrain": _associate_terrain,
     "associate_terrain_attrs": _associate_terrain_attrs,
+    "associate_landcover": _associate_landcover,
     "complete_geometry": _complete_geometry,
     "preprocess_plan": _preprocess_plan,
     "full_compute": _full_compute,

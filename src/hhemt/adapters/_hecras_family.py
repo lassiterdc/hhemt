@@ -834,6 +834,30 @@ def build_shared(
         dst.write(padded, 1)
     (folder / "Terrain" / "Projection.prj").write_text(CRS.from_epsg(epsg).to_wkt(version="WKT1_ESRI") + "\n")
     manning = _constant_mannings(cfg)
+    landcover = None
+    if land_cover_route(cfg):
+        landcover = hp.write_land_cover_layer(folder, _roughness_on_grid(cfg, grid, epsg), grid, epsg=epsg, pad=pad)
+        (folder / "land_cover_classes.json").write_text(
+            json.dumps(
+                {
+                    "n_step": hp.LAND_COVER_N_STEP,
+                    "max_abs_error": landcover.max_abs_error,
+                    "classes": [
+                        {"id": i, "name": name, "mannings_n": n}
+                        for i, name, n in zip(
+                            landcover.class_ids, landcover.class_names, landcover.mannings_n, strict=True
+                        )
+                    ],
+                },
+                indent=2,
+            )
+            + "\n"
+        )
+        print(
+            f"[HEC-RAS] land-cover Manning's n: {len(landcover.class_ids)} classes of width {hp.LAND_COVER_N_STEP:g}, "
+            f"largest cell error {landcover.max_abs_error:.4f}",
+            flush=True,
+        )
     if inflow_lines:
         inflow, boundaries = shared_geometry_inputs(system, registry.descriptor(key).runoff_sources["swmm_hydrographs"])
     else:
@@ -883,6 +907,7 @@ def build_shared(
         # value that means "points already written by hhemt".
         "mesh_mode": "grid_matched",
         "ras_timeout_s": SHARED_BUILD_TIMEOUT_S,
+        **({} if landcover is None else {"landcover_hdf": f"Z:{landcover.hdf}".replace("/", "\\")}),
     }
     staged = hp.stage_preparation_script(folder, params)
     (folder / "script.sha256").write_text(staged.sha256 + "\n")
@@ -914,22 +939,73 @@ def _flat_stage(boundaries: Sequence) -> dict[int, list[float]]:
     return {record.index: [0.0, 0.0] for record in boundaries if record.kind == "water_level"}
 
 
+def land_cover_route(cfg_system) -> bool:
+    """Whether the geometry takes its Manning's n from a land-cover layer (``hecras_mannings: land_cover_raster``)."""
+    return (not cfg_system.toggle_use_constant_mannings) and (
+        getattr(cfg_system, "hecras_mannings", "refuse") == "land_cover_raster"
+    )
+
+
+def _roughness_on_grid(cfg_system, grid: hp.PreparedGrid, epsg: int):
+    """The prepared ``roughness.tif`` as an array on ``grid``; refused unless it is the very grid HEC-RAS solves on.
+
+    The land-cover raster is classed from this array cell for cell, so its shape, origin, cell size and CRS must
+    be the prepared DEM's (the grid ``dem.tif`` and the computation points use). Non-positive and nodata cells come
+    back as NaN, which the layer leaves at class 0 (HEC-RAS then uses the geometry's base n there).
+    """
+    import numpy as np
+    import rasterio
+
+    from hhemt.surface.locator import SurfaceProducts
+
+    products = SurfaceProducts.for_system(cfg_system)
+    with rasterio.open(products.roughness) as src:
+        tolerance = 1e-3 * grid.cell_size_m
+        transform = src.transform
+        aligned = (
+            (src.height, src.width) == (grid.nrows, grid.ncols)
+            and src.crs is not None
+            and src.crs.to_epsg() == epsg
+            and abs(transform.a - grid.cell_size_m) <= tolerance
+            and abs(transform.e + grid.cell_size_m) <= tolerance
+            and abs(transform.c - grid.x_min) <= tolerance
+            and abs(transform.f - grid.y_max) <= tolerance
+        )
+        if not aligned:
+            raise ConfigurationError(
+                field="hecras_mannings",
+                message=(
+                    f"{products.roughness} is not on the prepared DEM's grid ({grid.ncols} x {grid.nrows} cells of "
+                    f"{grid.cell_size_m:g} m from ({grid.x_min:g}, {grid.y_max:g}), EPSG:{epsg}); its grid is "
+                    f"{src.width} x {src.height} from ({transform.c:g}, {transform.f:g}), {src.crs}"
+                ),
+                fix_hint="rebuild the surface products so roughness.tif and dem.tif share one grid",
+            )
+        values = src.read(1, masked=True).astype("f8").filled(np.nan)
+    return values
+
+
 def _constant_mannings(cfg_system) -> float:
-    """Manning's n of the geometry: one value, because the HEC-RAS geometry text takes one.
+    """Manning's n of the geometry text: one value, because the geometry text takes one.
 
     ``toggle_use_constant_mannings`` gives the system's constant. A Manning's raster is refused unless
-    ``hecras_mannings`` is ``raster_mean``, which reduces the prepared ``surface/<res>m/roughness.tif`` to its mean over
-    the cells with ``dem.tif`` below ``dem_outside_watershed_height`` (every valid cell when that field is unset).
-    The reduction is a confound against a model that reads the raster (TRITON, SWMM-coupled): the spatial structure
-    of roughness is lost; the developer's policy on it is pending (see the ``hecras_mannings`` field).
+    ``hecras_mannings`` is ``raster_mean`` or ``land_cover_raster``. Both reduce the prepared
+    ``surface/<res>m/roughness.tif`` to its mean over the cells with ``dem.tif`` below ``dem_outside_watershed_height``
+    (every valid cell when that field is unset) for this one value. Under ``raster_mean`` it is the model's n, and the
+    reduction is a confound against a model that reads the raster (TRITON, SWMM-coupled): the spatial structure of
+    roughness is lost. Under ``land_cover_raster`` it is the base n of the cells the land-cover layer leaves
+    unclassed, and the layer (:func:`land_cover_route`) carries the spatial structure.
     """
     if cfg_system.toggle_use_constant_mannings:
         return float(cfg_system.constant_mannings)
-    if getattr(cfg_system, "hecras_mannings", "refuse") != "raster_mean":
+    if getattr(cfg_system, "hecras_mannings", "refuse") not in ("raster_mean", "land_cover_raster"):
         raise ConfigurationError(
             field="hecras_mannings",
             message="the HEC-RAS geometry text carries one Manning's n; a Manning's raster is not written",
-            fix_hint="set toggle_use_constant_mannings and constant_mannings, or set hecras_mannings: raster_mean",
+            fix_hint=(
+                "set toggle_use_constant_mannings and constant_mannings, or set hecras_mannings: raster_mean "
+                "(one n) or land_cover_raster (the roughness raster, classed)"
+            ),
         )
     import numpy as np
     import rasterio

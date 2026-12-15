@@ -418,7 +418,7 @@ class system_config(cfgBaseModel):
         ),
         json_schema_extra=field_meta(),
     )
-    hecras_mannings: Literal["refuse", "raster_mean"] = Field(
+    hecras_mannings: Literal["refuse", "raster_mean", "land_cover_raster"] = Field(
         default="refuse",
         description=(
             "Handling of a Manning's raster by a HEC-RAS adapter. The HEC-RAS geometry text carries one "
@@ -427,14 +427,22 @@ class system_config(cfgBaseModel):
             "`surface/<res>m/roughness.tif` over the cells with `dem.tif` below `dem_outside_watershed_height`, "
             "or over every valid cell when that setting is unset, as the one n. The confound is that TRITON "
             "and the coupled models read the raster cell by cell, so under `raster_mean` a comparison against "
-            "the models mixes the solver difference with the loss of roughness structure. The field is read only "
-            "while toggle_use_constant_mannings is false."
+            "the models mixes the solver difference with the loss of roughness structure. `land_cover_raster` "
+            "keeps that structure. hhemt classes `roughness.tif` into at most 255 Manning's n classes of width "
+            "0.005, and each class takes the mean of the cells in the class, so the domain mean is kept and no "
+            "cell is off by more than 0.005. The classes become a HEC-RAS land-cover layer, and HEC-RAS reads "
+            "every cell's and face's n from the layer. The `raster_mean` value is still written as the geometry's "
+            "base n, and only a cell without a valid roughness takes the base n. The field is read only while "
+            "toggle_use_constant_mannings is false."
         ),
         json_schema_extra=field_meta(
             applies_when=[when("toggle_use_constant_mannings", False)],
             options={
                 "refuse": "The default. A Manning's raster is refused at preflight when a HEC-RAS adapter is listed.",
                 "raster_mean": "One n, the mean of the prepared roughness raster over the wet-domain cells.",
+                "land_cover_raster": (
+                    "The prepared roughness raster, classed in steps of 0.005, as a HEC-RAS land-cover layer."
+                ),
             },
         ),
     )
