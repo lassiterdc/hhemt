@@ -19,7 +19,6 @@ import numpy as np
 import pytest
 
 from hhemt.adapters import _hecras_pipe as hp
-from hhemt.exceptions import ConfigurationError
 
 FIXTURES = Path(__file__).parent / "fixtures" / "hecras"
 DAVIS = FIXTURES / "davis"
@@ -68,7 +67,7 @@ def test_davis_hdf_matches_the_tables_hec_ras_wrote_in_si(davis_hdf: Path) -> No
     shipped = h5py.File(FIXTURES / "hecras_7_0_2_davis_pipe.p01.hdf")
     ours = h5py.File(davis_hdf)
 
-    # Nodes: every field equals HEC's value (feet to metres where it is a length or an area).
+    # Nodes: every field equals HEC's value (feet to meters where it is a length or an area).
     want_n = shipped["Geometry/Pipe Nodes/Attributes"][()]
     got_n = ours["Geometry/Pipe Nodes/Attributes"][()]
     assert got_n.dtype.names == want_n.dtype.names
@@ -344,8 +343,16 @@ def test_a_conduit_shape_without_a_hec_equivalent_is_refused(tmp_path: Path) -> 
     _refused(Mini(tmp_path, shape="TRIANGULAR 1 1 0 0 1").translate(), "C1", "TRIANGULAR")
 
 
-def test_two_barrels_are_refused(tmp_path: Path) -> None:
-    _refused(Mini(tmp_path, shape="CIRCULAR 1 0 0 0 2").translate(), "C1", "barrel")
+def test_two_barrels_become_two_conduits_between_the_same_nodes(tmp_path: Path) -> None:
+    network = _accepted(Mini(tmp_path, shape="CIRCULAR 1 0 0 0 2").translate())
+    barrels = [c for c in network.conduits if c.swmm_link == "C1"]
+    assert [c.name for c in barrels] == ["C1", "C1__barrel_2"]
+    assert {(c.us_node, c.ds_node, c.rise_m, c.length_m) for c in barrels} == {
+        (barrels[0].us_node, barrels[0].ds_node, barrels[0].rise_m, barrels[0].length_m)
+    }
+    # Both barrels end at the outfall's confluence junction, which one stub conduit joins to the outfall.
+    assert (network.node("J1").conduits_out, network.node("O1_confl").conduits_in) == (2, 2)
+    assert network.node("O1").conduits_in == 1
 
 
 # --- DR-5 inlet rows -------------------------------------------------------------------------------------------
@@ -415,19 +422,20 @@ def _storage_area(translation: hp.PipeTranslation) -> float:
     return _accepted(translation).node("S1").base_area_m2
 
 
-def test_constant_tabular_curve_is_accepted_and_the_alternating_65_knot_curve_refused(tmp_path: Path) -> None:
+def test_a_65_knot_tabular_curve_is_integrated_to_its_volume_equivalent_area(tmp_path: Path) -> None:
+    # Trapezoids of 9-11 and 11-9 each average 10, so V(1) = 10 over depth 1, however many knots the curve has.
     alternating = [(i / 64, 9.0 if i % 2 == 0 else 11.0) for i in range(65)]
-    _refused(_storage(tmp_path, "TABULAR SC", alternating, depth=1), "S1")
+    assert _storage_area(_storage(tmp_path, "TABULAR SC", alternating, depth=1)) == pytest.approx(10.0)
     constant = [(i / 64, 10.0) for i in range(65)]
     assert _storage_area(_storage(tmp_path, "TABULAR SC", constant, depth=1)) == pytest.approx(10.0)
 
 
 def test_functional_storage(tmp_path: Path) -> None:
-    assert _storage_area(_storage(tmp_path, "FUNCTIONAL 0 1.5 7")) == pytest.approx(
-        7.0
-    )  # A = A0 + A1*d**A2 with A1 = 0
+    # A(d) = A0 + A1*d**A2 over D = 2, written as the volume-equivalent area V(D)/D.
+    assert _storage_area(_storage(tmp_path, "FUNCTIONAL 0 1.5 7")) == pytest.approx(7.0)  # A1 = 0
     assert _storage_area(_storage(tmp_path, "FUNCTIONAL 2 0 7")) == pytest.approx(9.0)  # A2 = 0: A0 + A1
-    _refused(_storage(tmp_path, "FUNCTIONAL 2 1 7"), "S1")  # the area grows with depth
+    # A1 = 2, A2 = 1, A0 = 7: V = 7*2 + 2*2**2/2 = 18.
+    assert _storage_area(_storage(tmp_path, "FUNCTIONAL 2 1 7")) == pytest.approx(9.0)
     _refused(_storage(tmp_path, "FUNCTIONAL 0 0 0"), "S1")  # no area at all
 
 
@@ -440,8 +448,9 @@ def test_tabular_curve_forms(tmp_path: Path) -> None:
     # Every point below the full depth, the last segment wide enough to extrapolate with zero slope.
     assert _storage_area(at_depth_one([(0.0, 10.0), (0.5, 10.0)])) == pytest.approx(10.0)
     _refused(at_depth_one([(0.5, 10.0), (1.0, 10.0)]), "S1")  # does not start at depth 0
-    _refused(at_depth_one([(0.0, 10.0), (0.5, 10.0), (1.0, 12.0)]), "S1")  # the area changes below full depth
-    _refused(at_depth_one([(0.0, 10.0), (1.0, 12.0)]), "S1")
+    # The area changes below full depth: V = 10*0.5 + (10 + 12)/2*0.5 = 10.5.
+    assert _storage_area(at_depth_one([(0.0, 10.0), (0.5, 10.0), (1.0, 12.0)])) == pytest.approx(10.5)
+    assert _storage_area(at_depth_one([(0.0, 10.0), (1.0, 12.0)])) == pytest.approx(11.0)
 
 
 def test_cylindrical_conical_pyramidal_paraboloid(tmp_path: Path) -> None:
@@ -453,7 +462,7 @@ def test_cylindrical_conical_pyramidal_paraboloid(tmp_path: Path) -> None:
     _refused(_storage(tmp_path, "PARABOLOID 2 3 0"), "S1", "PARABOLOID")
 
 
-def test_storage_area_is_converted_to_square_metres(tmp_path: Path) -> None:
+def test_storage_area_is_converted_to_square_meters(tmp_path: Path) -> None:
     m = Mini(tmp_path, options="FLOW_UNITS CFS\nLINK_OFFSETS DEPTH", storage="PYRAMIDAL 10 10 0")
     assert _accepted(m.translate()).node("S1").base_area_m2 == pytest.approx(100 * FOOT**2)
 
@@ -588,12 +597,12 @@ def test_a_hydrograph_column_at_a_dem_cell_centre_is_the_flow_of_the_runoff_node
     assert dict(got.series) == {"J1": [1.0, 2.0, 1.0], "S1": [0.5, 0.5, 0.5]}
 
 
-def test_two_runoff_nodes_in_one_dem_cell_are_refused_naming_both(tmp_path: Path) -> None:
-    """Input class: runoff-receiving nodes whose DEM cell is the same.
+def test_two_runoff_nodes_in_one_dem_cell_split_the_cell_column_equally(tmp_path: Path) -> None:
+    """Input class: runoff-receiving nodes whose DEM cell is the same (real Norfolk events have them).
 
-    Why: the hydrograph pair holds one summed column per cell, so the flow of each node cannot be recovered; placing
-    the whole sum at one node would move runoff volume between nodes silently. Premise as above. Kills it: assigning
-    the cell's column to the first node that matches. Shape row: B1's does-clause.
+    Why: the hydrograph pair holds one summed column per cell. PROVISIONAL rule: the cell's column is split equally
+    between its nodes, so the cell's volume is conserved. Premise as above. Kills it: assigning the whole column to
+    one node, or to every node (volume doubled). Shape row: B1's does-clause.
     """
     network = _accepted(Mini(tmp_path, storage="CYLINDRICAL 4 4 0").translate())
     network = dataclasses.replace(network, runoff_nodes=("J1", "S1"))
@@ -602,6 +611,6 @@ def test_two_runoff_nodes_in_one_dem_cell_are_refused_naming_both(tmp_path: Path
     def one_cell(x: float, y: float) -> tuple[float, float]:
         return 25.0, 25.0
 
-    with pytest.raises(ConfigurationError) as error:
-        hp.node_hydrographs(network, series, locs, cell_centre_of=one_cell)
-    assert "J1" in str(error.value) and "S1" in str(error.value)
+    got = hp.node_hydrographs(network, series, locs, cell_centre_of=one_cell)
+    assert dict(got.series) == {"J1": [0.5, 1.0, 0.5], "S1": [0.5, 1.0, 0.5]}
+    assert [a + b for a, b in zip(got.series["J1"], got.series["S1"], strict=True)] == [1.0, 2.0, 1.0]

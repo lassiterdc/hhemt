@@ -48,6 +48,10 @@ NATIVE_SOLVER_IN_IMAGE = "/opt/hhemt/hecras/Linux/Linux"
 #: The Ras.exe flags that make preprocessing also write the files the native Linux solver reads (7.x).
 RAS_FLAGS = "-c -Linux"
 
+#: The Ras.exe geometry-preprocess timeout the shared build allows. The preparation script's own default (600 s) is
+#: too short for the 1.10 m terrain (1.66 M cells), whose plain-mesh preprocess exceeded it (measured on Rivanna).
+SHARED_BUILD_TIMEOUT_S = 6 * 3600
+
 #: The names the project's files carry in every run directory.
 PROJECT_STEM = "proj"
 GEOMETRY_NUMBER = "01"
@@ -56,12 +60,6 @@ PLAN_NUMBER = "01"
 #: DR-12: the measured branches. Each is the measurement record's own finding (``hecras_7_0_2`` steps), quoted by the
 #: refusal that implements it. Preflight reads the descriptor (mesh modes, initial-water sources, runoff sources);
 #: these texts are what the adapter's own acts say when something reaches them anyway.
-VARIABLE_MESH_REFUSAL = (
-    "the variable mesh is not available: the Rivanna measurement of HEC-RAS 7.0.2 found the mesher cannot be driven "
-    "headless in the preparation image (GeomMesh.generate_computation_points raised RuntimeError: Failed to "
-    "initialize Python.Runtime.dll, because pythonnet does not start under Wine). Set hecras_mesh.mode to "
-    "grid_matched"
-)
 INITIAL_RASTER_REFUSAL = (
     "a supplied initial-water raster is not available: the Rivanna measurement found HEC-RAS 7.0.2 accepts an "
     "initial-condition results file silently and ignores it (the water surface of the run equals the dry start "
@@ -79,6 +77,32 @@ INITIAL_POINTS_REFUSAL = (
 )
 
 SOLVE_FINISHED_MARKER = "Finished Unsteady Flow Simulation"
+
+#: The renderer kind under which every HEC-RAS descriptor declares its native-mesh peak group in
+#: ``Descriptor.consolidated_groups`` (DR-3). The group is ``/{key}/mesh/summary``, the form
+#: :func:`hhemt.regrid.is_mesh_group` admits, so :func:`hhemt.comparison.surface_fields` reads it.
+MESH_SUMMARY_RENDERER = "native_mesh_summary"
+
+
+def mesh_summary_group(key: str) -> str:
+    """The analysis-tree group that holds adapter ``key``'s per-event peak results on its native mesh."""
+    return f"/{key}/mesh/summary"
+
+
+def mesh_summary_path(sim_folder, key: str) -> Path:
+    """The per-scenario native-mesh store ``consolidate`` writes for ``key``; the analysis consolidation reads it."""
+    return Path(sim_folder) / "processed" / f"{key}_mesh_summary.zarr"
+
+
+def peak_mesh_fields(ds):
+    """``ds`` without every variable and coordinate on the time axis: what an analysis-level mesh group keeps.
+
+    The per-scenario store carries the output-print series beside the peaks; a series has a different length in every
+    event, so only the face-valued peaks, the terrain record and the mesh itself reach the analysis tree.
+    """
+    from hhemt.adapters._hecras_results import TIME_DIM
+
+    return ds.drop_dims(TIME_DIM)
 
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -343,6 +367,8 @@ def shared_build_dir(
     file and of each supplementary CSV for ``hecras2dpipe``); a key with none keeps the stamp it always had.
     """
     stamped = [mesh.mode, grid.__dict__, HECRAS_VERSION, source]
+    if mesh.mode == "variable":
+        stamped.append(_variable_mesh_stamp(mesh))
     if extra:
         stamped.append(list(extra))
     stamp = hashlib.sha256(json.dumps(stamped, sort_keys=True).encode()).hexdigest()
@@ -369,8 +395,15 @@ def prepare_stage_script(folder: Path, params_name: str) -> str:
         f'tar xzf {shlex.quote(PREFIX_TARBALL_IN_IMAGE)} -C "$WP"; '
         'export WINEPREFIX="$WP" WINEDEBUG=-all WINEARCH=win64 DISPLAY=; unset WINEDLLOVERRIDES; '
         'PY="$(find "$WP/drive_c" -iname python.exe -path "*Python311*" | grep -v venv | head -n 1)"; '
+        # The prefix tarball's Python311/GDAL symlink targets the build-time /wp; re-point it at this job's prefix.
+        'ln -sfn "$WP/drive_c/Program Files (x86)/HEC/HEC-RAS/7.0.2/GDAL" "$(dirname "$PY")/GDAL"; '
         f'xvfb-run -a wine "$PY" "{z}\\hecras_prepare.py" "{z}\\{params_name}"'
     )
+
+
+def solve_threads(cfg_analysis) -> int:
+    """Threads a HEC-RAS solve uses: ``hecras_threads``, else ``n_omp_threads``, else 1."""
+    return int(getattr(cfg_analysis, "hecras_threads", None) or getattr(cfg_analysis, "n_omp_threads", None) or 1)
 
 
 def solve_stage_script(folder: Path, solver_dir: str, threads: int) -> str:
@@ -478,7 +511,7 @@ class HecrasAdapter:
         key = self.declare().key
         folder = run_dir(run, self.declare().output_dir)
         entries = stage_entries(run._analysis._system.cfg_system, key)
-        threads = int(getattr(run._analysis.cfg_analysis, "n_omp_threads", None) or 1)
+        threads = solve_threads(run._analysis.cfg_analysis)
         prepare, solve = entries[PREPARE_STAGE], entries[SOLVE_STAGE]
         if prepare.engine_dir is not None:
             raise ConfigurationError(
@@ -515,14 +548,22 @@ class HecrasAdapter:
                 return base.CompletionVerdict.INCOMPLETE
             inputs = (tmp_hdf(folder), project_file(folder, f"b{PLAN_NUMBER}"), project_file(folder, f"x{PLAN_NUMBER}"))
             ok = bool(steps) and all(s.get("ok") for s in steps) and all(p.is_file() for p in inputs)
+            # A solve that was killed part-way leaves a Results group in the plan HDF, and the solver refuses to run
+            # into a plan HDF that already holds one ("The output must not already exist"). Judge the preparation
+            # INCOMPLETE then, so the chain restarts at the preparation, which writes a fresh plan HDF.
+            if ok and has_results(tmp_hdf(folder)) and not self._solve_finished(run):
+                return base.CompletionVerdict.INCOMPLETE
             return base.CompletionVerdict.COMPLETE if ok else base.CompletionVerdict.INCOMPLETE
-        log = run._analysis_level_model_logfile(self.declare().key)
-        finished = log.exists() and SOLVE_FINISHED_MARKER in log.read_text(errors="replace")
         return (
             base.CompletionVerdict.COMPLETE
-            if finished and has_results(self.results_hdf(folder))
+            if self._solve_finished(run) and has_results(self.results_hdf(folder))
             else base.CompletionVerdict.INCOMPLETE
         )
+
+    def _solve_finished(self, run) -> bool:
+        """Whether the model log holds the solver's finish line."""
+        log = run._analysis_level_model_logfile(self.declare().key)
+        return log.exists() and SOLVE_FINISHED_MARKER in log.read_text(errors="replace")
 
     def consolidate(self, scenario) -> None:
         """Read the solved plan HDF into the native-mesh store of this scenario (DR-16).
@@ -544,9 +585,10 @@ class HecrasAdapter:
             plan,
             terrain_m=lambda x, y: sample_dem(dem, x, y),
             terrain_source=f"prepared DEM {dem.name} at the cell centre",
+            terrain_bounds_m=lambda x, y: sample_dem_bounds(dem, x, y),
             flood_velocity_min_depth_m=analysis.cfg_analysis.flood_velocity_min_depth_m,
         )
-        out = Path(scenario.scen_paths.sim_folder) / "processed" / f"{self.declare().key}_mesh_summary.zarr"
+        out = mesh_summary_path(scenario.scen_paths.sim_folder, self.declare().key)
         out.parent.mkdir(parents=True, exist_ok=True)
         write_zarr(ds, out)
 
@@ -605,17 +647,43 @@ def sample_dem(dem: Path, x, y):
         return np.array([np.ma.filled(v.astype("float64"), np.nan)[0] for v in values], dtype="float64")
 
 
+def sample_dem_bounds(dem: Path, x, y):
+    """Lowest and highest prepared-DEM value in the 3 x 3 pixel block about each ``(x, y)`` (nodata ignored).
+
+    HEC-RAS stores each cell's ground height as the minimum of the terrain surface over the whole cell, which can lie
+    on a neighbouring pixel or between pixels, so the plan's ground height is checked against this range and not
+    against the centre pixel alone. A point outside the grid reads the nearest edge pixel.
+    """
+    import numpy as np
+    import rasterio
+
+    with rasterio.open(dem) as src:
+        band = np.ma.filled(src.read(1, masked=True).astype("float64"), np.nan)
+        rows, cols = rasterio.transform.rowcol(
+            src.transform, np.asarray(x, dtype="float64"), np.asarray(y, dtype="float64")
+        )
+    rows, cols = np.asarray(rows), np.asarray(cols)
+    low = np.full(rows.shape, np.inf)
+    high = np.full(rows.shape, -np.inf)
+    for d_row in (-1, 0, 1):
+        for d_col in (-1, 0, 1):
+            value = band[np.clip(rows + d_row, 0, band.shape[0] - 1), np.clip(cols + d_col, 0, band.shape[1] - 1)]
+            low = np.fmin(low, np.where(np.isnan(value), np.inf, value))
+            high = np.fmax(high, np.where(np.isnan(value), -np.inf, value))
+    return np.where(np.isinf(low), np.nan, low), np.where(np.isinf(high), np.nan, high)
+
+
 def resource_evidence(analysis, scen, event_iloc: int, key: str) -> dict:
     """Expected resources, and what the solver's own files show of them (G28).
 
-    The solve stage runs the serial form with ``n_omp_threads`` threads (``OMP_NUM_THREADS``), CPU only. The plan HDF
+    The solve stage runs the serial form with ``solve_threads`` threads (``OMP_NUM_THREADS``), CPU only. The plan HDF
     records the HEC-RAS release that wrote it; nothing in the measured outputs records how many threads the solver
     used (the plan's own core setting is a request, 40 in the measured file, where the solver printed 4), so the
     observed thread count is ``None`` and not a guess.
     """
     import h5py
 
-    threads = int(analysis.cfg_analysis.n_omp_threads or 1)
+    threads = solve_threads(analysis.cfg_analysis)
     build = None
     from hhemt.adapters import registry
 
@@ -659,8 +727,27 @@ def _mesh_settings(cfg_system) -> hp.MeshSettings:
             field="system.hecras_mesh", message="a HEC-RAS adapter reads a mesh setting and system.hecras_mesh is unset"
         )
     if mesh.mode == "variable":
-        raise ConfigurationError(field="system.hecras_mesh.mode", message=VARIABLE_MESH_REFUSAL)
+        return hp.MeshSettings(
+            mesh.mode,
+            mesh.nominal_cell_size_m,
+            tuple(hp.BreaklineSpec(f.path, f.cell_size_m) for f in mesh.breaklines),
+            tuple(hp.RefinementSpec(f.path, f.cell_size_m) for f in mesh.refinement_regions),
+        )
     return hp.MeshSettings(mesh.mode)
+
+
+def _variable_mesh_stamp(mesh: hp.MeshSettings) -> dict:
+    """What a variable mesh's points depend on: its sizes, the bytes of each layer, and the placement rule (DR-7)."""
+
+    def digest(path) -> str:
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+    return {
+        "nominal_cell_size_m": mesh.nominal_cell_size_m,
+        "breaklines": [[digest(s.path), s.near_cell_size_m, s.far_cell_size_m] for s in mesh.breaklines],
+        "refinement_regions": [[digest(s.path), s.cell_size_m] for s in mesh.refinement_regions],
+        "points_version": hp.VARIABLE_POINTS_VERSION,
+    }
 
 
 def prepared_grid(system) -> hp.PreparedGrid:
@@ -754,7 +841,15 @@ def build_shared(
     hp.write_text_file(folder / f"{PROJECT_STEM}.prj", hp.write_project_text(PROJECT_STEM))
     hp.write_text_file(
         project_file(folder, f"g{GEOMETRY_NUMBER}"),
-        hp.write_geometry_text(grid, mesh, inflow, boundaries, mannings_n=manning),
+        hp.write_geometry_text(
+            grid,
+            mesh,
+            inflow,
+            boundaries,
+            mannings_n=manning,
+            breaklines=hp.read_breaklines(mesh, epsg) if mesh.breaklines else (),
+            refinement_regions=hp.read_refinement_regions(mesh, epsg) if mesh.refinement_regions else (),
+        ),
     )
     hp.write_text_file(project_file(folder, "rasmap"), hp.write_rasmap_text(".\\Terrain\\Projection.prj"))
     placeholder_series = {point.name: [0.0, 0.0] for point in inflow}
@@ -784,7 +879,10 @@ def build_shared(
         "projection_prj": f"Z:{folder / 'Terrain' / 'Projection.prj'}".replace("/", "\\"),
         "units": "Meters",
         "terrain_hdf": f"Z:{folder / 'Terrain' / 'Terrain.hdf'}".replace("/", "\\"),
-        "mesh_mode": mesh.mode,
+        # hhemt writes the computation points of every mesh mode (DR-7), so the script never meshes: it reads the
+        # value that means "points already written by hhemt".
+        "mesh_mode": "grid_matched",
+        "ras_timeout_s": SHARED_BUILD_TIMEOUT_S,
     }
     staged = hp.stage_preparation_script(folder, params)
     (folder / "script.sha256").write_text(staged.sha256 + "\n")
@@ -817,14 +915,42 @@ def _flat_stage(boundaries: Sequence) -> dict[int, list[float]]:
 
 
 def _constant_mannings(cfg_system) -> float:
-    """Manning's n of the geometry: the system's constant. A raster is refused, because the writer takes one value."""
-    if not cfg_system.toggle_use_constant_mannings:
+    """Manning's n of the geometry: one value, because the HEC-RAS geometry text takes one.
+
+    ``toggle_use_constant_mannings`` gives the system's constant. A Manning's raster is refused unless
+    ``hecras_mannings`` is ``raster_mean``, which reduces the prepared ``surface/<res>m/roughness.tif`` to its mean over
+    the cells with ``dem.tif`` below ``dem_outside_watershed_height`` (every valid cell when that field is unset).
+    The reduction is a confound against a model that reads the raster (TRITON, SWMM-coupled): the spatial structure
+    of roughness is lost; the developer's policy on it is pending (see the ``hecras_mannings`` field).
+    """
+    if cfg_system.toggle_use_constant_mannings:
+        return float(cfg_system.constant_mannings)
+    if getattr(cfg_system, "hecras_mannings", "refuse") != "raster_mean":
         raise ConfigurationError(
-            field="toggle_use_constant_mannings",
+            field="hecras_mannings",
             message="the HEC-RAS geometry text carries one Manning's n; a Manning's raster is not written",
-            fix_hint="set toggle_use_constant_mannings and constant_mannings",
+            fix_hint="set toggle_use_constant_mannings and constant_mannings, or set hecras_mannings: raster_mean",
         )
-    return float(cfg_system.constant_mannings)
+    import numpy as np
+    import rasterio
+
+    from hhemt.surface.locator import SurfaceProducts
+
+    products = SurfaceProducts.for_system(cfg_system)
+    with rasterio.open(products.roughness) as src:
+        roughness = src.read(1).astype("f8")
+    mask = np.isfinite(roughness) & (roughness > 0)
+    if cfg_system.dem_outside_watershed_height is not None:
+        with rasterio.open(products.dem) as src:
+            mask &= src.read(1) < float(cfg_system.dem_outside_watershed_height)
+    if not mask.any():
+        raise ConfigurationError(
+            field="hecras_mannings",
+            message=f"no wet-domain cell of {products.roughness} has a positive Manning's n; the mean is undefined",
+        )
+    value = float(roughness[mask].mean())
+    print(f"[HEC-RAS] single Manning's n = {value:.5f} (mean of {int(mask.sum())} wet-domain cells)", flush=True)
+    return value
 
 
 def hydrology_inflow_nodes(swmm_model: Path) -> list[tuple[float, float]]:

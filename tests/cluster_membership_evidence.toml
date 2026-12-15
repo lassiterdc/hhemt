@@ -350,6 +350,30 @@ ordinal = 1
 class = "optional-import"
 quote = "gpd = pytest.importorskip(\"geopandas\")"
 
+[[site]]
+file = "tests/test_hecras_pipe_measurement_record.py"
+qualname = "_read_fixture_arrays"
+callee = "pytest.importorskip"
+ordinal = 1
+class = "optional-import"
+quote = "h5py = pytest.importorskip(\"h5py\")"
+
+[[site]]
+file = "tests/test_hecras_pipe_measurement_record.py"
+qualname = "_read_fixture_arrays"
+callee = "pytest.importorskip"
+ordinal = 2
+class = "optional-import"
+quote = "np = pytest.importorskip(\"numpy\")"
+
+[[site]]
+file = "tests/test_review_t2_m4_budget.py"
+qualname = "test_d8_downstream_routes_a_tilted_plane_downhill"
+callee = "pytest.importorskip"
+ordinal = 1
+class = "optional-import"
+quote = "pytest.importorskip(\"pyflwdir\")"
+
 [[hole]]
 file = "src/hhemt/processing_analysis.py"
 qualname = "TRITONSWMM_analysis_post_processing._write_summary_group_by_event"
@@ -1954,6 +1978,10 @@ witness = "stdlib"
 module = "zlib"
 witness = "stdlib"
 
+[[external]]
+module = "decimal"
+witness = "stdlib"
+
 [[unproven]]
 kind = "external"
 key = "_check_live_pin_registered"
@@ -2235,14 +2263,6 @@ nodes = [
   "tests/docs/test_review_10b2_pass.py::test_rule1_ignores_the_generic_word_and_a_root_with_no_segment",
   "tests/docs/test_review_10b2_pass.py::test_scrub_prints_no_replaced_value",
   "tests/docs/test_review_10b2_pass.py::test_scrub_replaces_a_segment_that_ends_its_path",
-]
-
-[[unproven]]
-kind = "external"
-key = "pytest_admission"
-reason = "no [[external]] row"
-nodes = [
-  "tests/test_review_c1_compile_workflow.py::test_hosted_solver_partition_is_the_ruled_collection",
 ]
 
 [[unproven]]
@@ -4368,6 +4388,54 @@ nodes = [
 
 [[unproven]]
 kind = "hole"
+key = "src/hhemt/adapters/_hecras_family.py::build_shared::value-call#1"
+reason = "no [[hole]] row"
+nodes = [
+  "tests/test_hecras2dpipe_adapter.py::test_a_changed_network_input_is_a_new_shared_build_and_an_unchanged_one_is_not_rebuilt",
+  "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[culvert-opening-with-a-fixed-stage]",
+  "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[inlet-on-external]",
+  "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[pond-not-junction]",
+  "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[runoff-on-external]",
+  "tests/test_hecras2dpipe_adapter.py::test_an_untranslatable_network_is_refused_at_the_shared_build_naming_the_object",
+  "tests/test_hecras2dpipe_adapter.py::test_the_shared_build_writes_the_pipe_network_before_preparation_and_records_the_node_types",
+  "tests/test_hecras_launch_patches10.py::test_the_shared_build_passes_the_preparation_script_a_timeout_longer_than_its_default",
+  "tests/test_hecras_variable_seed_points.py::test_the_shared_build_writes_the_points_and_asks_the_script_not_to_mesh",
+]
+
+[[unproven]]
+kind = "hole"
+key = "src/hhemt/adapters/_hecras_family.py::build_shared::value-call#2"
+reason = "no [[hole]] row"
+nodes = [
+  "tests/test_hecras2dpipe_adapter.py::test_a_changed_network_input_is_a_new_shared_build_and_an_unchanged_one_is_not_rebuilt",
+  "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[culvert-opening-with-a-fixed-stage]",
+  "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[inlet-on-external]",
+  "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[pond-not-junction]",
+  "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[runoff-on-external]",
+  "tests/test_hecras2dpipe_adapter.py::test_an_untranslatable_network_is_refused_at_the_shared_build_naming_the_object",
+  "tests/test_hecras2dpipe_adapter.py::test_the_shared_build_writes_the_pipe_network_before_preparation_and_records_the_node_types",
+  "tests/test_hecras_launch_patches10.py::test_the_shared_build_passes_the_preparation_script_a_timeout_longer_than_its_default",
+  "tests/test_hecras_variable_seed_points.py::test_the_shared_build_writes_the_points_and_asks_the_script_not_to_mesh",
+]
+
+[[unproven]]
+kind = "hole"
+key = "src/hhemt/adapters/_hecras_family.py::build_shared::value-call#3"
+reason = "no [[hole]] row"
+nodes = [
+  "tests/test_hecras2dpipe_adapter.py::test_a_changed_network_input_is_a_new_shared_build_and_an_unchanged_one_is_not_rebuilt",
+  "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[culvert-opening-with-a-fixed-stage]",
+  "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[inlet-on-external]",
+  "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[pond-not-junction]",
+  "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[runoff-on-external]",
+  "tests/test_hecras2dpipe_adapter.py::test_an_untranslatable_network_is_refused_at_the_shared_build_naming_the_object",
+  "tests/test_hecras2dpipe_adapter.py::test_the_shared_build_writes_the_pipe_network_before_preparation_and_records_the_node_types",
+  "tests/test_hecras_launch_patches10.py::test_the_shared_build_passes_the_preparation_script_a_timeout_longer_than_its_default",
+  "tests/test_hecras_variable_seed_points.py::test_the_shared_build_writes_the_points_and_asks_the_script_not_to_mesh",
+]
+
+[[unproven]]
+kind = "hole"
 key = "src/hhemt/analysis.py::TRITONSWMM_analysis._unlock_stale_snakemake_locks_when_no_driver_is_live::unresolved-call::_orchestrator_liveness_gate#1"
 reason = "no [[hole]] row"
 nodes = [
@@ -4919,6 +4987,14 @@ nodes = [
   "tests/test_force_rerun_subject_vocabulary.py::test_the_rejected_key_is_still_rejected",
   "tests/test_force_rerun_subject_vocabulary.py::test_the_validator_messages_name_an_admitted_key",
   "tests/test_full_suite_disk_check.py::test_a_catalogue_off_its_bound_digest_is_refused",
+  "tests/test_hecras2dpipe_adapter.py::test_a_changed_network_input_is_a_new_shared_build_and_an_unchanged_one_is_not_rebuilt",
+  "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[culvert-opening-with-a-fixed-stage]",
+  "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[inlet-on-external]",
+  "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[pond-not-junction]",
+  "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[runoff-on-external]",
+  "tests/test_hecras2dpipe_adapter.py::test_an_untranslatable_network_is_refused_at_the_shared_build_naming_the_object",
+  "tests/test_hecras2dpipe_adapter.py::test_the_shared_build_writes_the_pipe_network_before_preparation_and_records_the_node_types",
+  "tests/test_hecras_launch_patches10.py::test_the_shared_build_passes_the_preparation_script_a_timeout_longer_than_its_default",
   "tests/test_hecras_project_writer.py::test_a_bad_interval_is_refused[-5]",
   "tests/test_hecras_project_writer.py::test_a_bad_interval_is_refused[0]",
   "tests/test_hecras_project_writer.py::test_a_bad_interval_is_refused[1.5]",
@@ -4942,6 +5018,8 @@ nodes = [
   "tests/test_hecras_project_writer.py::test_numpy_numbers_are_finite_numbers_and_a_two_vertex_line_has_its_midpoint",
   "tests/test_hecras_project_writer.py::test_unsteady_series_and_geometry_lines_must_be_the_same_set",
   "tests/test_hecras_project_writer.py::test_water_level_is_a_stage_hydrograph_and_normal_slope_is_a_friction_slope",
+  "tests/test_hecras_threads.py::test_the_field_defaults_to_unset_and_refuses_less_than_one",
+  "tests/test_hecras_variable_seed_points.py::test_the_shared_build_writes_the_points_and_asks_the_script_not_to_mesh",
   "tests/test_hpc_profile_currency.py::test_absent_model_field_fails[container-field]",
   "tests/test_hpc_profile_currency.py::test_absent_model_field_fails[partition-field]",
   "tests/test_hpc_profile_currency.py::test_absent_model_field_fails[top-level]",
@@ -7744,6 +7822,30 @@ nodes = [
 
 [[unproven]]
 kind = "hole"
+key = "tests/test_hecras_threads.py::test_the_field_defaults_to_unset_and_refuses_less_than_one::value-call#1"
+reason = "no [[hole]] row"
+nodes = [
+  "tests/test_hecras_threads.py::test_the_field_defaults_to_unset_and_refuses_less_than_one",
+]
+
+[[unproven]]
+kind = "hole"
+key = "tests/test_hecras_threads.py::test_the_field_defaults_to_unset_and_refuses_less_than_one::value-call#2"
+reason = "no [[hole]] row"
+nodes = [
+  "tests/test_hecras_threads.py::test_the_field_defaults_to_unset_and_refuses_less_than_one",
+]
+
+[[unproven]]
+kind = "hole"
+key = "tests/test_hecras_threads.py::test_the_field_defaults_to_unset_and_refuses_less_than_one::value-call#3"
+reason = "no [[hole]] row"
+nodes = [
+  "tests/test_hecras_threads.py::test_the_field_defaults_to_unset_and_refuses_less_than_one",
+]
+
+[[unproven]]
+kind = "hole"
 key = "tests/test_hpc_profile_currency_element_shapes.py::_check::value-call#1"
 reason = "no [[hole]] row"
 nodes = [
@@ -9616,6 +9718,8 @@ nodes = [
   "tests/test_force_rerun_stage_axis.py::test_simulate_floor_dry_run_preserves_processing_log",
   "tests/test_force_rerun_stage_axis.py::test_simulate_floor_dry_run_still_deletes_flags",
   "tests/test_force_rerun_stage_axis.py::test_simulate_floor_real_run_still_clears_processing_log",
+  "tests/test_hecras_launch_patches4_review.py::test_a_master_snakefile_hecras_member_rule_requests_at_least_the_memory_floor",
+  "tests/test_hecras_threads.py::test_a_sensitivity_members_hecras_rule_takes_that_members_value",
   "tests/test_in_rule_processing_snakefile.py::test_toggle_on_is_refused_on_a_sensitivity_analysis",
   "tests/test_node_local_config_guard.py::test_ack_env_bypasses_the_refusal",
   "tests/test_node_local_config_guard.py::test_explicit_slurm_locus_on_local_family_still_refuses",
@@ -9731,6 +9835,62 @@ nodes = [
   "tests/test_workflow_snakefile_extension_consistency.py::test_sensitivity_master_render_report_input_symmetry",
   "tests/test_workflow_snakefile_extension_consistency.py::test_sensitivity_master_rule_all_input_symmetry",
   "tests/test_workflow_system_gpu_hardware.py::test_per_sub_partition_resolves_gres_hardware",
+]
+
+[[unproven]]
+kind = "site"
+key = "tests/test_adapter_conformance.py::test_hecras2dpipe_consolidate_refuses_a_run_with_no_solved_plan_and_does_nothing_when_not_listed::pytest.mark.skipif#1"
+reason = "@pytest.mark.skipif(not PIPE_PLAN_HDF.is_file(), reason=\"route none keeps no plan HDF fixture\")"
+nodes = [
+  "tests/test_adapter_conformance.py::test_hecras2dpipe_consolidate_refuses_a_run_with_no_solved_plan_and_does_nothing_when_not_listed",
+  "tests/test_adapter_conformance.py::test_hecras2dpipe_consolidates_the_recorded_plan_into_swmm_named_summaries_and_records_each_write",
+  "tests/test_adapter_conformance.py::test_hecras2dpipe_judges_its_solve_stage_by_the_solved_plan_and_the_finish_line",
+  "tests/test_adapter_conformance.py::test_the_node_types_are_read_from_the_pipe_node_table_of_a_geometry_or_plan_hdf",
+  "tests/test_hecras2dpipe_adapter.py::test_a_clearing_record_is_read_from_the_adapters_log_and_never_from_the_swmm_log",
+  "tests/test_hecras2dpipe_adapter.py::test_a_summary_whose_write_was_not_recorded_is_refused_as_incomplete",
+  "tests/test_hecras2dpipe_adapter.py::test_the_analysis_reads_each_pipe_summary_through_the_adapters_own_log",
+]
+
+[[unproven]]
+kind = "site"
+key = "tests/test_adapter_conformance.py::test_hecras2dpipe_consolidates_the_recorded_plan_into_swmm_named_summaries_and_records_each_write::pytest.mark.skipif#1"
+reason = "@pytest.mark.skipif(not PIPE_PLAN_HDF.is_file(), reason=\"route none keeps no plan HDF fixture\")"
+nodes = [
+  "tests/test_adapter_conformance.py::test_hecras2dpipe_consolidate_refuses_a_run_with_no_solved_plan_and_does_nothing_when_not_listed",
+  "tests/test_adapter_conformance.py::test_hecras2dpipe_consolidates_the_recorded_plan_into_swmm_named_summaries_and_records_each_write",
+  "tests/test_adapter_conformance.py::test_hecras2dpipe_judges_its_solve_stage_by_the_solved_plan_and_the_finish_line",
+  "tests/test_adapter_conformance.py::test_the_node_types_are_read_from_the_pipe_node_table_of_a_geometry_or_plan_hdf",
+  "tests/test_hecras2dpipe_adapter.py::test_a_clearing_record_is_read_from_the_adapters_log_and_never_from_the_swmm_log",
+  "tests/test_hecras2dpipe_adapter.py::test_a_summary_whose_write_was_not_recorded_is_refused_as_incomplete",
+  "tests/test_hecras2dpipe_adapter.py::test_the_analysis_reads_each_pipe_summary_through_the_adapters_own_log",
+]
+
+[[unproven]]
+kind = "site"
+key = "tests/test_adapter_conformance.py::test_hecras2dpipe_judges_its_solve_stage_by_the_solved_plan_and_the_finish_line::pytest.mark.skipif#1"
+reason = "@pytest.mark.skipif(not PIPE_PLAN_HDF.is_file(), reason=\"route none keeps no plan HDF fixture\")"
+nodes = [
+  "tests/test_adapter_conformance.py::test_hecras2dpipe_consolidate_refuses_a_run_with_no_solved_plan_and_does_nothing_when_not_listed",
+  "tests/test_adapter_conformance.py::test_hecras2dpipe_consolidates_the_recorded_plan_into_swmm_named_summaries_and_records_each_write",
+  "tests/test_adapter_conformance.py::test_hecras2dpipe_judges_its_solve_stage_by_the_solved_plan_and_the_finish_line",
+  "tests/test_adapter_conformance.py::test_the_node_types_are_read_from_the_pipe_node_table_of_a_geometry_or_plan_hdf",
+  "tests/test_hecras2dpipe_adapter.py::test_a_clearing_record_is_read_from_the_adapters_log_and_never_from_the_swmm_log",
+  "tests/test_hecras2dpipe_adapter.py::test_a_summary_whose_write_was_not_recorded_is_refused_as_incomplete",
+  "tests/test_hecras2dpipe_adapter.py::test_the_analysis_reads_each_pipe_summary_through_the_adapters_own_log",
+]
+
+[[unproven]]
+kind = "site"
+key = "tests/test_adapter_conformance.py::test_the_node_types_are_read_from_the_pipe_node_table_of_a_geometry_or_plan_hdf::pytest.mark.skipif#1"
+reason = "@pytest.mark.skipif(not PIPE_PLAN_HDF.is_file(), reason=\"route none keeps no plan HDF fixture\")"
+nodes = [
+  "tests/test_adapter_conformance.py::test_hecras2dpipe_consolidate_refuses_a_run_with_no_solved_plan_and_does_nothing_when_not_listed",
+  "tests/test_adapter_conformance.py::test_hecras2dpipe_consolidates_the_recorded_plan_into_swmm_named_summaries_and_records_each_write",
+  "tests/test_adapter_conformance.py::test_hecras2dpipe_judges_its_solve_stage_by_the_solved_plan_and_the_finish_line",
+  "tests/test_adapter_conformance.py::test_the_node_types_are_read_from_the_pipe_node_table_of_a_geometry_or_plan_hdf",
+  "tests/test_hecras2dpipe_adapter.py::test_a_clearing_record_is_read_from_the_adapters_log_and_never_from_the_swmm_log",
+  "tests/test_hecras2dpipe_adapter.py::test_a_summary_whose_write_was_not_recorded_is_refused_as_incomplete",
+  "tests/test_hecras2dpipe_adapter.py::test_the_analysis_reads_each_pipe_summary_through_the_adapters_own_log",
 ]
 
 [[unproven]]
@@ -10020,6 +10180,39 @@ nodes = [
   "tests/test_golden_tier_equality.py::test_the_comparison_detects_one_perturbed_array",
   "tests/test_golden_tier_equality.py::test_the_comparison_detects_one_perturbed_store_array",
   "tests/test_review_1a_5_two_pass_fallback.py::test_the_variable_set_record_names_the_same_variable_count_at_the_base_and_the_head",
+]
+
+[[unproven]]
+kind = "site"
+key = "tests/test_hecras2dpipe_adapter.py::<module>::pytest.mark.skipif#1"
+reason = "NEEDS_PLAN = pytest.mark.skipif(not PIPE_PLAN_HDF.is_file(), reason=\"route none keeps no plan HDF fixture\")"
+nodes = [
+  "tests/test_adapter_conformance.py::test_hecras2dpipe_consolidate_refuses_a_run_with_no_solved_plan_and_does_nothing_when_not_listed",
+  "tests/test_adapter_conformance.py::test_hecras2dpipe_consolidates_the_recorded_plan_into_swmm_named_summaries_and_records_each_write",
+  "tests/test_adapter_conformance.py::test_hecras2dpipe_judges_its_solve_stage_by_the_solved_plan_and_the_finish_line",
+  "tests/test_adapter_conformance.py::test_the_node_types_are_read_from_the_pipe_node_table_of_a_geometry_or_plan_hdf",
+  "tests/test_hecras2dpipe_adapter.py::test_a_clearing_record_is_read_from_the_adapters_log_and_never_from_the_swmm_log",
+  "tests/test_hecras2dpipe_adapter.py::test_a_summary_whose_write_was_not_recorded_is_refused_as_incomplete",
+  "tests/test_hecras2dpipe_adapter.py::test_the_analysis_reads_each_pipe_summary_through_the_adapters_own_log",
+]
+
+[[unproven]]
+kind = "site"
+key = "tests/test_hecras_pipe_norfolk_constructs_review.py::<module>::pytest.mark.skipif#1"
+reason = "pytestmark = pytest.mark.skipif(not NORFOLK_INP.exists(), reason=\"the Norfolk reference SWMM file is not present\")"
+nodes = [
+  "tests/test_hecras_pipe_norfolk_constructs_review.py::test_a_norfolk_storage_node_keeps_swmms_volume_at_full_depth[F134155-p3-0.412]",
+  "tests/test_hecras_pipe_norfolk_constructs_review.py::test_a_norfolk_storage_node_keeps_swmms_volume_at_full_depth[S1-p2-1.524]",
+  "tests/test_hecras_pipe_norfolk_constructs_review.py::test_a_norfolk_storage_node_keeps_swmms_volume_at_full_depth[T66-p1-1.657]",
+  "tests/test_hecras_pipe_norfolk_constructs_review.py::test_every_swmm_link_of_norfolk_is_present_with_its_barrel_count",
+  "tests/test_hecras_pipe_norfolk_constructs_review.py::test_functional_equivalent_area_matches_numerical_integration",
+  "tests/test_hecras_pipe_norfolk_constructs_review.py::test_tabular_equivalent_area_matches_the_ported_swmm_volume_for_random_curves",
+  "tests/test_hecras_pipe_norfolk_constructs_review.py::test_the_barrel_suffix_is_stripped_only_from_a_barrel_of_an_existing_conduit",
+  "tests/test_hecras_pipe_norfolk_constructs_review.py::test_the_connection_strings_written_to_the_hdf_match_the_conduit_table",
+  "tests/test_hecras_pipe_norfolk_constructs_review.py::test_the_norfolk_model_is_translated_rather_than_refused",
+  "tests/test_hecras_pipe_norfolk_constructs_review.py::test_the_norfolk_orifice_entrance_loss_is_capped_at_one_so_full_bore_head_loss_is_below_swmms",
+  "tests/test_hecras_pipe_norfolk_constructs_review.py::test_the_norfolk_orifice_passes_swmms_weir_flow_over_the_depths_its_node_can_hold",
+  "tests/test_hecras_pipe_norfolk_constructs_review.py::test_the_two_barrels_are_identical_and_join_the_same_two_nodes",
 ]
 
 [[unproven]]

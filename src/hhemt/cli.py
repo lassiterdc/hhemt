@@ -2025,6 +2025,118 @@ def static_plots_command(
         raise typer.Exit(10) from e
 
 
+def _named_grid(crs: str | None, transform: str | None, shape: str | None):
+    """The ``(crs, transform, (rows, cols))`` the ``--grid-*`` options name together, or ``None`` when none is given."""
+    if crs is None and transform is None and shape is None:
+        return None
+    if crs is None or transform is None or shape is None:
+        raise typer.BadParameter("--grid-crs, --grid-transform and --grid-shape name one grid and are given together")
+    from affine import Affine
+    from rasterio.crs import CRS
+    from rasterio.errors import CRSError
+
+    try:
+        coefficients = [float(part) for part in transform.split(",")]
+        rows, cols = (int(part) for part in shape.split(","))
+        grid_crs = CRS.from_user_input(crs)
+    except (ValueError, CRSError) as exc:
+        raise typer.BadParameter(f"could not read the grid options: {exc}") from exc
+    if len(coefficients) != 6:
+        raise typer.BadParameter("--grid-transform takes six comma-separated coefficients a,b,c,d,e,f")
+    return grid_crs, Affine(*coefficients), (rows, cols)
+
+
+@app.command(name="rasterize-mesh")
+def rasterize_mesh_command(
+    system_config: Path = typer.Option(
+        ...,
+        "--system-config",
+        exists=True,
+        file_okay=True,
+        dir_okay=False,
+        readable=True,
+        help="Path to system configuration YAML file",
+    ),
+    analysis_config: Path = typer.Option(
+        ...,
+        "--analysis-config",
+        exists=True,
+        file_okay=True,
+        dir_okay=False,
+        readable=True,
+        help="Path to analysis configuration YAML file",
+    ),
+    key: str = typer.Option(
+        ..., "--key", help="Adapter key whose native-mesh results are written (for example hecras2d)."
+    ),
+    out_dir: Path = typer.Option(
+        ..., "--out-dir", file_okay=False, dir_okay=True, help="Directory the GeoTIFFs are written to."
+    ),
+    hpc_system_config: Path | None = typer.Option(
+        None,
+        "--hpc-system-config",
+        help="Optional path to the per-HPC-system configuration YAML file",
+        exists=True,
+        file_okay=True,
+        dir_okay=False,
+        readable=True,
+    ),
+    store: Path | None = typer.Option(
+        None,
+        "--store",
+        exists=True,
+        file_okay=False,
+        dir_okay=True,
+        readable=True,
+        help="One event's {key}_mesh_summary.zarr. Unset, the analysis tree's mesh group (every event) is read.",
+    ),
+    field: list[str] | None = typer.Option(
+        None, "--field", help="A face-valued field to write; repeat for several. Default: every face-valued field."
+    ),
+    grid_crs: str | None = typer.Option(
+        None, "--grid-crs", help="CRS of a named target grid (for example EPSG:32618)."
+    ),
+    grid_transform: str | None = typer.Option(
+        None, "--grid-transform", help="Affine of a named target grid as a,b,c,d,e,f (north-up: a>0, e<0)."
+    ),
+    grid_shape: str | None = typer.Option(None, "--grid-shape", help="Shape of a named target grid as rows,cols."),
+    min_valid_fraction: float = typer.Option(
+        0.5, "--min-valid-fraction", help="Refuse a field whose share of valid target cells is below this."
+    ),
+) -> None:
+    """Write the native-mesh results of an adapter as GeoTIFFs on the prepared grid or on a named grid.
+
+    Each face-valued field becomes ``{out-dir}/{key}_{field}.tif`` (one band per event for the analysis tree's
+    group). A CRS other than the mesh's is refused, and depth is written only when the adapter's terrain record
+    matches its terrain file.
+    """
+    grid = _named_grid(grid_crs, grid_transform, grid_shape)
+    try:
+        from .analysis import TRITONSWMM_analysis
+        from .regrid import export_mesh_rasters
+        from .system import TRITONSWMM_system
+
+        system = TRITONSWMM_system(system_config)
+        analysis = TRITONSWMM_analysis(analysis_config, system, hpc_system_config_yaml=hpc_system_config)
+        system._analysis = analysis
+        paths = export_mesh_rasters(
+            analysis,
+            key,
+            out_dir,
+            store=store,
+            grid=grid,
+            fields=field or None,
+            min_valid_fraction=min_valid_fraction,
+        )
+        for path in paths:
+            print_verbatim(path)
+        raise typer.Exit(0)
+    except typer.Exit:
+        raise
+    except Exception as exc:
+        _exit_on_error(exc)
+
+
 @app.command(name="delete")
 def delete_command(
     system_config: Path = typer.Option(

@@ -34,7 +34,7 @@ _PRODUCT_FIELDS = {
         system.landuse_lookup_mannings_colname system.toggle_use_constant_mannings system.constant_mannings
         analysis.timeseries_keep_triton_gridded analysis.flood_velocity_min_depth_m analysis.TRITON_raw_output_type
         analysis.TRITON_reporting_timestep_s analysis.open_boundaries analysis.open_boundaries_by_adapter
-        system.hecras_mesh analysis.TRITON_courant_number
+        system.hecras_mesh system.hecras_mannings analysis.TRITON_courant_number
         analysis.TRITON_hextra_m analysis.TRITON_fixed_timestep analysis.TRITON_domain_decomposition
         analysis.TRITON_domain_decomposition_check_factor analysis.TRITON_progress_print_iterations
         analysis.TRITON_kokkos_print_configuration analysis.TRITON_kokkos_disable_warnings
@@ -61,11 +61,13 @@ _PRODUCT_FIELDS = {
     """,
     "role-text": "system.SWMM_model analysis.swmm_threads analysis.swmm_standalone_threads",
     "launch": """
-        analysis.run_mode analysis.n_mpi_procs analysis.n_omp_threads analysis.n_gpus analysis.n_nodes
+        analysis.run_mode analysis.n_mpi_procs analysis.n_omp_threads analysis.hecras_threads analysis.n_gpus
+        analysis.n_nodes
         analysis.multi_sim_run_method analysis.hpc_total_nodes analysis.hpc_total_job_duration_min
         analysis.hpc_mem_allocation_for_sim_output_processing_mb
         analysis.hpc_mem_allocation_for_analysis_output_consolidation_mb analysis.hpc_mem_allocation_for_setup_mb
-        analysis.hpc_runtime_min_for_setup analysis.hpc_runtime_min_for_sim_output_processing
+        analysis.hpc_runtime_min_for_setup analysis.prepare_runtime_min
+        analysis.hpc_runtime_min_for_sim_output_processing
         analysis.hpc_runtime_min_for_analysis_output_consolidation analysis.hpc_max_wait_for_inflight_min
         analysis.hpc_no_progress_timeout_min analysis.hpc_max_queue_wait_min analysis.resume_interruption_schedule
         analysis.local_cpu_cores_for_workflow analysis.local_gpus_for_workflow analysis.mem_gb_per_cpu

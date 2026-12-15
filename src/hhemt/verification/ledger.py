@@ -55,6 +55,9 @@ _ALWAYS_PRESENT_TERMS = (
 _OUTFALL_TERMS = ("outfall_backflow_m3",)
 _DEFICIT_TERM = "outfall_backflow_deficit_m3"
 _STORAGE = "d_storage_m3"
+_COUPLED = "coupled"
+_TRITON_ONLY = "triton_only"
+_FAMILIES = (_COUPLED, _TRITON_ONLY)
 
 
 @dataclass(frozen=True)
@@ -128,7 +131,7 @@ def domain_ledger(
         If a required column is missing, the Dataset has no interval, only one of the two outfall columns is present,
         a value is not finite, or a TRITON-only ledger carries exchange.
     """
-    if family not in ("coupled", "triton_only"):
+    if family not in _FAMILIES:
         raise VerificationInputError(f"ledger family {family!r} is neither 'coupled' nor 'triton_only'")
     if abs_tol_m3 < 0 or rel_tol < 0:
         raise VerificationInputError("ledger tolerances must not be negative")
@@ -148,7 +151,7 @@ def domain_ledger(
     for name, values in columns.items():
         if values.shape != (n,) or not np.all(np.isfinite(values)):
             raise VerificationInputError(f"the domain balance column {name!r} is not a finite series of {n} intervals")
-    if family == "triton_only" and np.any(columns["swmm_exchange_m3"] != 0.0):
+    if family == _TRITON_ONLY and np.any(columns["swmm_exchange_m3"] != 0.0):
         raise VerificationInputError("a TRITON-only ledger carries a non-zero swmm_exchange_m3")
     inflow_sum = np.sum([columns[name] for name in term_names], axis=0)
     residual = columns[_STORAGE] - inflow_sum

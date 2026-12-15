@@ -7,6 +7,7 @@ which never compiles (the only expensive call, `process_system_level_inputs`,
 is gated on `start_from_scratch and not skip_run`).
 """
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -292,6 +293,10 @@ def test_a_planted_third_runs_root_definition_turns_the_guard_red(tmp_path):
         _assert_runs_root_single_sourced(tmp_path)
 
 
+@pytest.mark.skipif(
+    os.environ.get("HHEMT_DISABLE_TRITON_CANONICAL") == "1" or bool(os.environ.get("CI")),
+    reason="provision_borrower creates no borrowed tree when the canonical is disabled or CI is set",
+)
 @pytest.mark.slow
 def test_software_root_is_real_dir_and_object_store_is_borrowed():
     """Gotcha 52: the BUILD tier is never shared. The OBJECT STORE is.

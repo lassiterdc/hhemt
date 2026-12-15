@@ -903,6 +903,25 @@ def _is_drainage_only(key: str) -> bool:
     return not registry.descriptor(key).accepts_input(ScenarioInput.SURFACE_PRODUCTS)
 
 
+#: Memory floor (MB) of a HEC-RAS simulation job: Wine preprocessing of a mesh needs 11-16 GB, and 1-thread members
+#: were OOM-killed at 8000 MB.
+HECRAS_MIN_SIM_MEM_MB = 32000
+
+
+def _hecras_solve_threads(cfg_analysis, key: str) -> int | None:
+    """The explicit ``hecras_threads`` when ``key`` is a HEC-RAS adapter, else ``None``.
+
+    A HEC-RAS solve is one serial task whose CPU request is the solver's thread count, so a set value replaces the
+    run mode's task-by-thread request; unset leaves the rule exactly as the run mode makes it.
+    """
+    value = getattr(cfg_analysis, "hecras_threads", None)
+    if value is None:
+        return None
+    from hhemt.adapters._hecras_family import HecrasAdapter
+
+    return int(value) if isinstance(registry.get(key), HecrasAdapter) else None
+
+
 def _process_which_for(key: str) -> str:
     """The process runner's ``--which`` scope for one adapter key, read from its descriptor (DR-12).
 
@@ -3116,7 +3135,7 @@ class SnakemakeWorkflowBuilder(_ReportingSetDispatchMixin):
 
             delete_and_account(_render_targets, scope_dir=self.analysis_paths.analysis_dir, scope="analysis")
 
-    def _cpu_sim_partition(self) -> str | None:
+    def _cpu_sim_partition(self, cfg_analysis=None) -> str | None:
         """Resolve the SLURM partition for CPU-ONLY simulation rules (``run_swmm``).
 
         A CPU-only sim emits no ``--gres``, so submitting it to a GPU partition whose
@@ -3138,10 +3157,9 @@ class SnakemakeWorkflowBuilder(_ReportingSetDispatchMixin):
         auto-cancel, trading a fail-fast submit rejection for a
         mid-run kill.
         """
+        cfg = cfg_analysis if cfg_analysis is not None else self.cfg_analysis
         return (
-            self.cfg_analysis.hpc_cpu_sim_partition
-            or self.cfg_analysis.hpc_setup_and_analysis_processing_partition
-            or self.cfg_analysis.hpc_ensemble_partition
+            cfg.hpc_cpu_sim_partition or cfg.hpc_setup_and_analysis_processing_partition or cfg.hpc_ensemble_partition
         )
 
     def _build_resource_block(
@@ -4269,7 +4287,7 @@ rule {allocate_rule}:
         # Scenario preparation: lightweight (1 CPU, minimal memory)
         prep_resources = self._build_resource_block(
             partition=self.cfg_analysis.hpc_setup_and_analysis_processing_partition,
-            runtime_min=30,
+            runtime_min=self.cfg_analysis.prepare_runtime_min,
             mem_mb=self.cfg_analysis.mem_gb_per_cpu * 1000,
             nodes=1,
             tasks=1,
@@ -4512,6 +4530,23 @@ rule prepare_scenario:
                 )
                 model_resources = swmm_resources
                 model_threads = swmm_cpus
+            elif (_hecras_threads := _hecras_solve_threads(self.cfg_analysis, model_type)) is not None:
+                # HEC-RAS: one CPU-only task whose CPUs are the solver's threads (hecras_threads).
+                model_resources = self._build_resource_block(
+                    partition=self._cpu_sim_partition(),
+                    runtime_min=hpc_time_min + _in_rule_extra_runtime_min,
+                    mem_mb=max(
+                        self.cfg_analysis.mem_gb_per_cpu * _hecras_threads * 1000,
+                        _in_rule_mem_floor_mb,
+                        HECRAS_MIN_SIM_MEM_MB,
+                    ),
+                    nodes=1,
+                    tasks=1,
+                    cpus_per_task=_hecras_threads,
+                    gpus_total=0,
+                    gpus_per_node_config=0,
+                )
+                model_threads = _hecras_threads
             else:
                 # TRITON and TRITON-SWMM use configured resources
                 model_resources = sim_resources
@@ -10462,7 +10497,7 @@ onerror:
             # Build resource blocks for this member
             prep_resources_member = self._base_builder._build_resource_block(
                 partition=analysis.cfg_analysis.hpc_setup_and_analysis_processing_partition,
-                runtime_min=30,
+                runtime_min=analysis.cfg_analysis.prepare_runtime_min,
                 mem_mb=mem_per_cpu * 1000,
                 nodes=1,
                 tasks=1,
@@ -10564,6 +10599,21 @@ onerror:
                             ),
                         )
                     else:
+                        _sim_threads = snakemake_threads
+                        _sim_resources = sim_resources_member
+                        _hecras_threads = _hecras_solve_threads(analysis.cfg_analysis, model_type)
+                        if _hecras_threads is not None:
+                            _sim_threads = _hecras_threads
+                            _sim_resources = self._base_builder._build_resource_block(
+                                partition=self._base_builder._cpu_sim_partition(analysis.cfg_analysis),
+                                runtime_min=hpc_time,
+                                mem_mb=max(int(mem_per_cpu * _hecras_threads * 1000), HECRAS_MIN_SIM_MEM_MB),
+                                nodes=1,
+                                tasks=1,
+                                cpus_per_task=_hecras_threads,
+                                gpus_total=0,
+                                gpus_per_node_config=0,
+                            )
                         _loc = self._base_builder._resolved_execution_locus
                         snakefile_content += f'''rule {sim_rule_name}:
     input:
@@ -10574,9 +10624,9 @@ onerror:
     priority: {20 if registry.descriptor(model_type).launch_capabilities.serial_only else 0}
     log: "{log_dir_str}/sims/{sim_rule_name}.log"
     conda: "{conda_env_path}"
-    threads: {snakemake_threads}
+    threads: {_sim_threads}
     resources:
-{sim_resources_member}
+{_sim_resources}
     shell:
         """
         mkdir -p {log_dir_str}/sims {log_dir_str} _status

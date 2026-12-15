@@ -6,9 +6,10 @@ into HEC's own tools happens in ``hecras_prepare.py.in`` (DR-2), under Wine, ins
 
 What it writes, per DR-13's list:
 
-``write_geometry_text``   the ``.g##`` text: the 2D area perimeter, the computation points (DR-3 ``grid_matched``)
-                          or the nominal cell size HEC-RAS's mesher takes (DR-3 ``variable``), the boundary lines
-                          of the external-boundary layer and the inflow lines (DR-7).
+``write_geometry_text``   the ``.g##`` text: the 2D area perimeter, the computation points (DR-3: one per prepared cell
+                          for ``grid_matched``; for ``variable`` the lattice, refinement and breakline points
+                          :func:`variable_mesh_points` places, DR-7), the boundary lines of the external-boundary
+                          layer and the inflow lines (DR-7).
 ``write_unsteady_text``   the ``.u##`` text: one hydrograph per inflow line (zero where the event sends no water),
                           one stage hydrograph or normal depth per external boundary (DR-8), the initial-water
                           route (DR-10) and the gridded-rain route (DR-11).
@@ -59,6 +60,13 @@ from hhemt.exceptions import ConfigurationError
 #: DR-3: the two mesh modes of the system configuration's ``hecras_mesh`` stanza. There is no default.
 MESH_MODES: tuple[str, ...] = ("grid_matched", "variable")
 
+#: DR-7: the version of :func:`variable_mesh_points`' placement rule; it is part of a variable build's directory stamp,
+#: so a change of the rule never reuses a geometry built by the old one.
+VARIABLE_POINTS_VERSION = 1
+
+#: The most lattice points :func:`variable_mesh_points` holds in memory in one block while it classifies them.
+_BLOCK_POINTS = 2_000_000
+
 #: DR-8: the boundary kinds a HEC-RAS adapter translates, written as a stage hydrograph and as normal depth.
 TRANSLATED_BOUNDARY_KINDS: frozenset[str] = frozenset({"water_level", "normal_slope"})
 
@@ -72,6 +80,13 @@ _PERIMETER_NAME = "Perimeter 1"
 
 #: How far inside a cell an inflow line is kept from the cell's edges, as a fraction of the cell size.
 _EDGE_MARGIN = 1e-3
+
+#: How far outside the perimeter an external boundary line is written, as a fraction of the cell size. HEC-RAS 7.0.2
+#: refuses an external BC line that touches or enters the perimeter ("it must be entirely outside the 2D Area
+#: Perimeter") and snaps a line within about 6% of a cell of the perimeter to its faces (measured: an offset of
+#: 0.218 m was accepted at 3.5 m cells and refused at 1.10 m, where it is 20% of a cell), so the line is written a
+#: small fraction of a cell outside, well inside that snapping distance at every cell size.
+_BC_LINE_OUTSET = 0.01
 
 
 class _BoundaryRecordLike(Protocol):
@@ -87,7 +102,7 @@ class _BoundaryRecordLike(Protocol):
 class PreparedGrid:
     """The prepared DEM's grid: north-up, ``ncols`` by ``nrows`` square cells of ``cell_size_m``.
 
-    ``x_min`` and ``y_max`` are the outer west and north edges, in the system CRS's metre units.
+    ``x_min`` and ``y_max`` are the outer west and north edges, in the system CRS's meter units.
     """
 
     ncols: int
@@ -133,7 +148,7 @@ class PreparedGrid:
 
 @dataclass(frozen=True)
 class RefinementSpec:
-    """One refinement-region GIS layer and the cell size HEC-RAS's mesher gives it."""
+    """One refinement-region GIS layer and the cell size hhemt's point placer gives it (DR-7)."""
 
     path: Path
     cell_size_m: float
@@ -147,7 +162,7 @@ class RefinementSpec:
 
 @dataclass(frozen=True)
 class BreaklineSpec:
-    """One breakline GIS layer and the near and far cell sizes HEC-RAS's mesher keeps along each line (DR-3).
+    """One breakline GIS layer: the point spacing along each line and the sizes its geometry-text block carries.
 
     ``far_cell_size_m`` ``None`` means the near size on both sides.
     """
@@ -176,8 +191,20 @@ class Breakline:
 
 
 @dataclass(frozen=True)
+class RefinementRegion:
+    """One refinement-region layer as the point placer reads it: its polygons, merged, and their cell size (DR-7).
+
+    ``polygons`` is a shapely (multi)polygon in the system CRS.
+    """
+
+    name: str
+    polygons: Any
+    cell_size_m: float
+
+
+@dataclass(frozen=True)
 class MeshSettings:
-    """The ``hecras_mesh`` stanza (DR-3): a mode with no default, and for ``variable`` the mesher's inputs."""
+    """The ``hecras_mesh`` stanza (DR-3): a mode with no default, and for ``variable`` the placer's inputs (DR-7)."""
 
     mode: Literal["grid_matched", "variable"]
     nominal_cell_size_m: float | None = None
@@ -309,6 +336,103 @@ def grid_matched_points(grid: PreparedGrid) -> list[tuple[float, float]]:
     return [grid.cell_centre(row, col) for row in range(grid.nrows) for col in range(grid.ncols)]
 
 
+def _lattice_count(extent: float, size: float) -> int:
+    """How many cells of ``size`` span ``extent``: the nearest whole number, at least one."""
+    return max(1, math.floor(extent / size + 0.5))
+
+
+def local_cell_size(mesh: MeshSettings, refinement_regions: Sequence[RefinementRegion], x: float, y: float) -> float:
+    """The cell size of the variable mesh at ``(x, y)``: the finest region holding it, else the nominal size (DR-7)."""
+    import shapely
+
+    sizes = [r.cell_size_m for r in refinement_regions if shapely.contains_xy(r.polygons, x, y)]
+    return min(sizes) if sizes else float(mesh.nominal_cell_size_m)
+
+
+def variable_mesh_points(
+    grid: PreparedGrid,
+    mesh: MeshSettings,
+    refinement_regions: Sequence[RefinementRegion] = (),
+    breaklines: Sequence[Breakline] = (),
+) -> list[tuple[float, float]]:
+    """The computation points of a ``variable`` mesh, placed by hhemt and not by HEC-RAS's mesher (DR-7).
+
+    HEC-RAS's mesher cannot be driven under Wine (pythonnet), so hhemt writes the points itself, in the same
+    geometry-text block the ``grid_matched`` writer uses. Each point is the centre of a cell of a square lattice
+    anchored at the grid's north-west corner:
+
+    * outside every refinement polygon the lattice has the nominal spacing;
+    * inside a polygon it has that polygon's ``cell_size_m``, and where polygons overlap the finest one wins;
+    * along each breakline a row of points at the breakline's ``near_cell_size_m``, evenly spaced from its first
+      vertex to its last, with the line's own vertices dropped between them.
+
+    A lattice point closer than half of the finer spacing to a finer polygon, or to a breakline, is dropped, so a
+    transition never puts two points a sliver apart; a retained lattice point is therefore always on the lattice of
+    the level that holds it. Points lie within the grid extent and the result is north row first, as
+    :func:`grid_matched_points` is.
+    """
+    import numpy as np
+    import shapely
+
+    if mesh.mode != "variable":
+        raise ConfigurationError("hecras_mesh.mode", "variable_mesh_points places the points of mode variable only")
+    nominal = float(mesh.nominal_cell_size_m)
+    x0, x1, y0, y1 = grid.x_min, grid.x_max, grid.y_min, grid.y_max
+    region_sizes = sorted({float(r.cell_size_m) for r in refinement_regions}, reverse=True)
+    union = {
+        c: shapely.unary_union([r.polygons for r in refinement_regions if r.cell_size_m == c]) for c in region_sizes
+    }
+    line_sizes = sorted({float(b.near_cell_size_m) for b in breaklines})
+    line_union = {
+        c: shapely.unary_union([shapely.LineString(b.vertices) for b in breaklines if b.near_cell_size_m == c])
+        for c in line_sizes
+    }
+    chunks: list[Any] = []
+    for c in sorted({nominal, *region_sizes}, reverse=True):
+        # The guards of this level: ground a finer level or a breakline row already covers.
+        guards = [union[r].buffer(r / 2.0) for r in region_sizes if r < c]
+        guards += [line_union[cb].buffer(min(c, cb) / 2.0) for cb in line_sizes]
+        if c == nominal:
+            bx0, by0, bx1, by1 = x0, y0, x1, y1
+        else:
+            bx0, by0, bx1, by1 = union[c].bounds
+        ncols, nrows = _lattice_count(x1 - x0, c), _lattice_count(y1 - y0, c)
+        i_lo = max(0, math.ceil((bx0 - (x0 + c / 2.0)) / c))
+        i_hi = min(ncols - 1, math.floor((bx1 - (x0 + c / 2.0)) / c))
+        j_lo = max(0, math.ceil(((y1 - c / 2.0) - by1) / c))
+        j_hi = min(nrows - 1, math.floor(((y1 - c / 2.0) - by0) / c))
+        if i_hi < i_lo or j_hi < j_lo:
+            continue
+        xs = x0 + c / 2.0 + np.arange(i_lo, i_hi + 1) * c
+        rows_per_block = max(1, _BLOCK_POINTS // xs.size)
+        for j_start in range(j_lo, j_hi + 1, rows_per_block):
+            ys = y1 - c / 2.0 - np.arange(j_start, min(j_hi, j_start + rows_per_block - 1) + 1) * c
+            gx, gy = (a.ravel() for a in np.meshgrid(xs, ys))
+            level = np.full(gx.size, nominal)
+            for r in region_sizes:  # coarse to fine, so the finest region holding a point sets its level
+                level[shapely.contains_xy(union[r], gx, gy)] = r
+            keep = level == c
+            gx, gy = gx[keep], gy[keep]
+            for guard in guards:
+                if gx.size:
+                    free = ~shapely.contains_xy(guard, gx, gy)
+                    gx, gy = gx[free], gy[free]
+            chunks.append(np.column_stack([gx, gy]))
+    for line in breaklines:
+        path = shapely.LineString(line.vertices)
+        count = max(1, math.ceil(path.length / line.near_cell_size_m))
+        along = shapely.line_interpolate_point(path, np.linspace(0.0, path.length, count + 1))
+        row = np.column_stack([shapely.get_x(along), shapely.get_y(along)])
+        inside = (row[:, 0] >= x0) & (row[:, 0] <= x1) & (row[:, 1] >= y0) & (row[:, 1] <= y1)
+        chunks.append(row[inside])
+    xy = np.round(np.concatenate(chunks) if chunks else np.empty((0, 2)), 6)
+    xy = np.unique(xy, axis=0)
+    if not len(xy):
+        raise ConfigurationError("hecras_mesh", "the variable mesh placed no computation point")
+    xy = xy[np.lexsort((xy[:, 0], -xy[:, 1]))]
+    return [(x, y) for x, y in xy.tolist()]
+
+
 def inflow_line(
     grid: PreparedGrid, x: float, y: float, *, line_cell_size_m: float | None = None
 ) -> tuple[tuple[float, float], tuple[float, float]]:
@@ -331,6 +455,35 @@ def inflow_line(
     cy = min(max(y, south + margin), south + size - margin)
     half = min(line_size / 4.0, (cx - west) / 2.0, (west + size - cx) / 2.0)
     return (cx - half, cy), (cx + half, cy)
+
+
+def external_boundary_line(
+    grid: PreparedGrid, vertices: Sequence[tuple[float, float]], *, cell_size_m: float
+) -> tuple[tuple[float, float], ...]:
+    """An external boundary line as HEC-RAS accepts it: along the perimeter edge it was drawn along, just outside it.
+
+    A layer line is drawn by hand along the DEM's edge, so it is slightly skewed and its vertices sit on or inside the
+    perimeter by a distance that does not depend on the cell size. HEC-RAS refuses an external line that touches or
+    enters the perimeter and snaps only one within a fraction of a cell of it, so a line copied as drawn built at a
+    coarse cell size and was refused at a fine one. Each vertex is moved to the nearest perimeter edge, to
+    ``_BC_LINE_OUTSET`` of a cell beyond it, which keeps the line's run along the edge (a vertex past a corner is held
+    at the corner).
+    """
+    west, east, south, north = grid.x_min, grid.x_max, grid.y_min, grid.y_max
+    outset = cell_size_m * _BC_LINE_OUTSET
+    snapped = []
+    for x, y in vertices:
+        cx, cy = min(max(x, west), east), min(max(y, south), north)
+        # the nearest point of each perimeter edge, with that edge's outward direction
+        edges = (
+            ((cx, south), (0.0, -1.0)),
+            ((cx, north), (0.0, 1.0)),
+            ((west, cy), (-1.0, 0.0)),
+            ((east, cy), (1.0, 0.0)),
+        )
+        (px, py), (nx, ny) = min(edges, key=lambda edge: math.hypot(x - edge[0][0], y - edge[0][1]))
+        snapped.append((px + nx * outset, py + ny * outset))
+    return tuple(snapped)
 
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -359,6 +512,29 @@ def read_breaklines(mesh: MeshSettings, horizontal_epsg: int) -> list[Breakline]
         for n, line in enumerate(lines, start=1):
             vertices = tuple((float(x), float(y)) for x, y, *_ in line.coords)
             found.append(Breakline(f"{Path(spec.path).stem} {n}", vertices, spec.near_cell_size_m, far))
+    return found
+
+
+def read_refinement_regions(mesh: MeshSettings, horizontal_epsg: int) -> list[RefinementRegion]:
+    """Read the refinement-region layers of ``mesh`` into :class:`RefinementRegion` records in the system CRS (DR-7).
+
+    One record per layer, merging every polygon of it; a layer with no polygon feature is refused.
+    """
+    import geopandas as gpd
+    import shapely
+
+    found: list[RefinementRegion] = []
+    for spec in mesh.refinement_regions:
+        gdf = gpd.read_file(spec.path)
+        if gdf.crs is None:
+            raise ConfigurationError("hecras_mesh.refinement_regions", f"the layer {spec.path} has no CRS")
+        gdf = gdf.to_crs(epsg=horizontal_epsg).explode(index_parts=False)
+        polygons = [g for g in gdf.geometry if g is not None and g.geom_type == "Polygon" and not g.is_empty]
+        if not polygons:
+            raise ConfigurationError(
+                "hecras_mesh.refinement_regions", f"the layer {spec.path} holds no polygon feature"
+            )
+        found.append(RefinementRegion(Path(spec.path).stem, shapely.unary_union(polygons), float(spec.cell_size_m)))
     return found
 
 
@@ -416,26 +592,35 @@ def write_geometry_text(
     area_name: str = _PERIMETER_NAME,
     title: str = "hhemt",
     breaklines: Sequence[Breakline] = (),
+    refinement_regions: Sequence[RefinementRegion] = (),
 ) -> str:
     """The ``.g##`` geometry text.
 
-    ``grid_matched`` writes the ``Storage Area 2D Points`` block from :func:`grid_matched_points`; ``variable`` writes
-    the nominal cell size and no points, because HEC-RAS's mesher places them (DR-3, by the route
-    ``hecras_prepare.py.in`` runs). Every inflow point of ``inflow_points`` gets its line (DR-7), built once for every
-    cell that can receive inflow so the geometry is the same for every event; every record of ``boundaries`` gets
-    its own line along the layer's vertices (DR-8). ``variable`` mode also writes ``breaklines``, read by
-    :func:`read_breaklines`, as ``BreakLine`` blocks; the refinement regions live in HDF only and reach HEC-RAS
-    through the preparation script.
+    Both modes write the ``Storage Area 2D Points`` block: ``grid_matched`` from :func:`grid_matched_points`,
+    ``variable`` from :func:`variable_mesh_points` over ``refinement_regions`` (read by
+    :func:`read_refinement_regions`) and ``breaklines`` (read by :func:`read_breaklines`), which are inputs of mode
+    ``variable`` only (DR-7). ``variable`` also writes the breaklines as ``BreakLine`` blocks. Every inflow point of
+    ``inflow_points`` gets its line (DR-7), built once for every cell that can receive inflow so the geometry is the
+    same for every event, and sized by the mesh cell at the point; every record of ``boundaries`` gets its own line
+    along the perimeter edge the layer's vertices run along, just outside it (DR-8, :func:`external_boundary_line`).
     """
     refuse_untranslated_boundaries(boundaries)
     _refuse_duplicate_indexes(boundaries)
     if breaklines and mesh.mode != "variable":
         raise ConfigurationError("hecras_mesh", "breaklines are an input of mode variable only")
+    if refinement_regions and mesh.mode != "variable":
+        raise ConfigurationError("hecras_mesh", "refinement regions are an input of mode variable only")
     if mesh.breaklines and not breaklines:
         raise ConfigurationError(
             "hecras_mesh.breaklines",
             "the mesh names breakline layers but no breakline was read",
             fix_hint="call read_breaklines",
+        )
+    if mesh.refinement_regions and not refinement_regions:
+        raise ConfigurationError(
+            "hecras_mesh.refinement_regions",
+            "the mesh names refinement-region layers but none was read",
+            fix_hint="call read_refinement_regions",
         )
     names = [point.name for point in inflow_points]
     duplicates = sorted({n for n in names if names.count(n) > 1})
@@ -447,6 +632,10 @@ def write_geometry_text(
     perimeter = (*grid.perimeter(), grid.perimeter()[0])
     flat_perimeter = [coordinate for vertex in perimeter for coordinate in vertex]
     cell = mesh.nominal_cell_size_m if mesh.mode == "variable" else grid.cell_size_m
+    if mesh.mode == "variable":
+        points = variable_mesh_points(grid, mesh, refinement_regions, breaklines)
+    else:
+        points = grid_matched_points(grid)
     lines = [
         f"Geom Title={title}",
         "Program Version=6.60",
@@ -460,11 +649,8 @@ def write_geometry_text(
         "Storage Area Min Elev=",
         "Storage Area Is2D=-1",
         f"Storage Area Point Generation Data=,,{cell:g},{cell:g}",
-    ]
-    if mesh.mode == "grid_matched":
-        points = grid_matched_points(grid)
-        lines += [f"Storage Area 2D Points= {len(points)} ", *_rows([c for p in points for c in p], 16, 4)]
-    lines += [
+        f"Storage Area 2D Points= {len(points)} ",
+        *_rows([c for p in points for c in p], 16, 4),
         f"Storage Area Mannings={mannings_n:g}",
         "2D Cell Volume Filter Tolerance=0.003",
         "2D Face Profile Filter Tolerance=0.003",
@@ -473,11 +659,14 @@ def write_geometry_text(
     for breakline in breaklines:
         lines += _breakline_block(breakline)
     for point in inflow_points:
+        line_cell = local_cell_size(mesh, refinement_regions, point.x, point.y) if mesh.mode == "variable" else cell
         lines += _bc_line_block(
-            inflow_line_name(point.name), area_name, inflow_line(grid, point.x, point.y, line_cell_size_m=cell)
+            inflow_line_name(point.name), area_name, inflow_line(grid, point.x, point.y, line_cell_size_m=line_cell)
         )
     for record in boundaries:
-        lines += _bc_line_block(boundary_line_name(record), area_name, record.vertices)
+        lines += _bc_line_block(
+            boundary_line_name(record), area_name, external_boundary_line(grid, record.vertices, cell_size_m=cell)
+        )
     return "\n".join(lines) + "\n"
 
 
@@ -812,24 +1001,30 @@ __all__ = [
     "MESH_MODES",
     "PREPARATION_SCRIPT_RESOURCE",
     "TRANSLATED_BOUNDARY_KINDS",
+    "VARIABLE_POINTS_VERSION",
     "Breakline",
     "BreaklineSpec",
     "InflowPoint",
     "MeshSettings",
     "PreparedGrid",
+    "RefinementRegion",
     "RefinementSpec",
     "StagedScript",
     "UnsteadySettings",
     "boundary_line_name",
+    "external_boundary_line",
     "grid_matched_points",
     "inflow_line",
     "inflow_line_name",
+    "local_cell_size",
     "preparation_script_bytes",
     "preparation_script_sha256",
     "read_breaklines",
+    "read_refinement_regions",
     "refuse_inflow_mismatch",
     "refuse_untranslated_boundaries",
     "stage_preparation_script",
+    "variable_mesh_points",
     "write_geometry_text",
     "write_gridded_precipitation_netcdf",
     "write_initial_condition_hdf",

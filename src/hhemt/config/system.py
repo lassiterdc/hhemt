@@ -75,7 +75,10 @@ class SolverImageEntry(BaseModel):
         description="Lowercase hex SHA-256 of the image file, or of the engine executable.",
     )
     engine_dir: Path | None = Field(
-        None, description="Directory of a user-installed engine. Set together with `executable`, or not at all."
+        None,
+        description=(
+            "Directory of an engine installed outside the toolkit. Set together with `executable`, or not at all."
+        ),
     )
     executable: str | None = Field(
         None, description="Name of the engine executable under `engine_dir`. Set together with `engine_dir`."
@@ -98,23 +101,37 @@ class HecrasMeshFile(BaseModel):
 
 
 class HecrasMesh(BaseModel):
-    """The HEC-RAS mesh stanza (DR-3): a mode, and for the variable mode the inputs of HEC-RAS's own mesher."""
+    """The HEC-RAS mesh stanza (DR-3): a mode, and for ``variable`` the inputs of hhemt's cell placement (DR-7)."""
 
     model_config = ConfigDict(extra="forbid")
 
     mode: Literal["grid_matched", "variable"] = Field(
-        description="`grid_matched` puts one cell on each DEM cell; `variable` lets HEC-RAS's mesher place the cells."
+        description=(
+            "`grid_matched` puts one cell on each DEM cell. `variable` has hhemt place the cell centres and hand "
+            "HEC-RAS the points. The centres form a lattice at `nominal_cell_size_m`, refined per "
+            "`refinement_regions`, with rows of points along `breaklines`."
+        )
     )
     nominal_cell_size_m: float | None = Field(
         default=None,
         gt=0,
-        description="Nominal cell size in meters of the variable mesh. Required when `mode` is `variable`.",
+        description=(
+            "Spacing in meters of the lattice of cell centres outside every refinement region. Required when "
+            "`mode` is `variable`."
+        ),
     )
     breaklines: list[HecrasMeshFile] = Field(
-        default_factory=list, description="Breakline files of the variable mesh, each with its own cell size."
+        default_factory=list,
+        description=(
+            "Breakline files of the variable mesh. Points are placed along each line at the `cell_size_m` of the line."
+        ),
     )
     refinement_regions: list[HecrasMeshFile] = Field(
-        default_factory=list, description="Refinement-region files of the variable mesh, each with its own cell size."
+        default_factory=list,
+        description=(
+            "Refinement-region polygon files of the variable mesh. The lattice inside each polygon has the "
+            "`cell_size_m` spacing of the polygon's file, and the finest region wins where polygons overlap."
+        ),
     )
 
     @model_validator(mode="after")
@@ -356,45 +373,70 @@ class system_config(cfgBaseModel):
         ge=0,
         description=(
             "Rainfall rate, in mm per hour, applied to every DEM cell that lies inside no SWMM subcatchment when "
-            "the analysis's `runoff_source` is `rain_on_grid`. It becomes its own rain zone and its own column of "
-            "the rate file. There is no default, because the rate decides how much water falls outside the "
-            "watershed: preflight refuses a `rain_on_grid` analysis that leaves it unset."
+            "the analysis's `runoff_source` is `rain_on_grid`. The cells form their own rain zone and their own "
+            "column of the rate file. The field has no default, because the rate decides how much water falls "
+            "outside the watershed. Preflight refuses a `rain_on_grid` analysis that leaves the rate unset."
         ),
         json_schema_extra=field_meta(),
     )
     solver_images: dict[str, dict[str, SolverImageEntry]] = Field(
         default_factory=dict,
         description=(
-            "User-built solver images or user-installed solver engines, by adapter key and then by launch-stage "
-            "name. An entry `{sha256}` names a container image by its SHA-256 alone; the image is found under "
-            "`container.sif_root` after `hhemt import-image` filed it there. An entry `{engine_dir, executable, "
-            "sha256}` names a user-installed engine whose executable must hash to the `sha256`. Provision "
-            "re-hashes each resolved image or executable and refuses a mismatch, naming the adapter and the stage."
+            "Solver images or solver engines built or installed outside the toolkit, listed by adapter key and "
+            "then by launch-stage name. An entry `{sha256}` names a container image by the SHA-256 of the image "
+            "alone. The image is found under `container.sif_root` after `hhemt import-image` has filed the image "
+            "there. An entry "
+            "`{engine_dir, executable, sha256}` names an installed engine whose executable must hash to the "
+            "`sha256`. Provision re-hashes each resolved image or executable and refuses a mismatch. The refusal "
+            "names the adapter and the stage."
         ),
         json_schema_extra=field_meta(),
     )
     supplementary_inputs: dict[str, dict[str, dict[str, Path]]] = Field(
         default_factory=dict,
         description=(
-            "Values an adapter reads that the SWMM description does not carry, by adapter key, then by the input "
-            "name the adapter declares, then by element kind. Each path is a CSV keyed by element name with one "
-            "column per value kind the adapter declares for that kind. Preflight refuses, for each enabled "
-            "adapter's declared input, a missing entry or file, a missing column, a keyed element with no row, "
-            "a row that names no element of its SWMM section, and any blank cell."
+            "Values an adapter reads that the SWMM description omits, by adapter key, then by the input "
+            "name the adapter declares, then by element type. Each path is a CSV keyed by element name with one "
+            "column per value type the adapter declares for that element type. For each declared input of an "
+            "enabled adapter, preflight refuses a missing entry or file, a missing column, a keyed element with "
+            "no row, a row that names no element of the SWMM section, and any blank cell."
         ),
         json_schema_extra=field_meta(),
     )
     hecras_mesh: HecrasMesh | None = Field(
         default=None,
         description=(
-            "How the HEC-RAS 2D mesh is made. Unset for a system that lists no HEC-RAS adapter; preflight "
-            "refuses an analysis that lists a HEC-RAS adapter while this is unset, because the mesh decides the "
-            "results and has no default. `mode: grid_matched` puts one HEC-RAS cell on each DEM cell, the grid "
-            "TRITON solves on, so a comparison maps cell to cell. `mode: variable` takes the inputs HEC-RAS's own "
-            "mesher takes: `nominal_cell_size_m`, and optional `breaklines` and `refinement_regions`, each a list of "
-            "`{path, cell_size_m}` GIS files with their own cell size, and HEC-RAS places the cells."
+            "How the HEC-RAS 2D mesh is made. Unset for a system that lists no HEC-RAS adapter. Preflight "
+            "refuses an analysis that lists a HEC-RAS adapter while this field is unset, because the mesh "
+            "decides the results and has no default. `mode: grid_matched` puts one HEC-RAS cell on each DEM "
+            "cell, the grid TRITON solves on, so a comparison maps cell to cell. `mode: variable` has hhemt "
+            "place the cell centres. The centres form a square lattice at `nominal_cell_size_m`, refined to the "
+            "`cell_size_m` of each `refinement_regions` file inside the polygons of the file, plus an evenly "
+            "spaced row of points along each `breaklines` feature at the `cell_size_m` of the feature. HEC-RAS "
+            "receives the points. `breaklines` and `refinement_regions` are each a list of `{path, cell_size_m}` "
+            "GIS files."
         ),
         json_schema_extra=field_meta(),
+    )
+    hecras_mannings: Literal["refuse", "raster_mean"] = Field(
+        default="refuse",
+        description=(
+            "Handling of a Manning's raster by a HEC-RAS adapter. The HEC-RAS geometry text carries one "
+            "Manning's n. With the default `refuse`, a system with `toggle_use_constant_mannings: false` is "
+            "refused at preflight when an analysis lists a HEC-RAS adapter. `raster_mean` writes the mean of "
+            "`surface/<res>m/roughness.tif` over the cells with `dem.tif` below `dem_outside_watershed_height`, "
+            "or over every valid cell when that setting is unset, as the one n. The confound is that TRITON "
+            "and the coupled models read the raster cell by cell, so under `raster_mean` a comparison against "
+            "the models mixes the solver difference with the loss of roughness structure. The field is read only "
+            "while toggle_use_constant_mannings is false."
+        ),
+        json_schema_extra=field_meta(
+            applies_when=[when("toggle_use_constant_mannings", False)],
+            options={
+                "refuse": "The default. A Manning's raster is refused at preflight when a HEC-RAS adapter is listed.",
+                "raster_mean": "One n, the mean of the prepared roughness raster over the wet-domain cells.",
+            },
+        ),
     )
     # ATTRIBUTES
     landuse_lookup_class_id_colname: str | None = Field(

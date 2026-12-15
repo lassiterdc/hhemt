@@ -8,22 +8,28 @@ What differs from plain 2D:
 
 * The shared build (DR-3) writes the pipe network into the geometry HDF with h5py
   (:func:`hhemt.adapters._hecras_pipe.write_pipe_network_hdf`), after the geometry text is written and before the
-  preparation stage compiles it, and its directory stamp carries the SHA-256 of the SWMM file and of every
-  supplementary CSV, so a changed network is a new build. The shared geometry carries no 2D inflow line: runoff enters
-  at pipe nodes (ADR-24).
+  preparation stage compiles it, and its directory stamp carries the SHA-256 of the SWMM file, of every supplementary
+  CSV and of the translator's source, so a changed network or translator is a new build. The shared geometry carries
+  no 2D inflow line: runoff enters at pipe nodes (ADR-24).
 * After preparation (DR-4), the node type HEC-RAS holds for every node is read from the compiled geometry HDF and the
   post-preparation rules of ADR-24 are applied; a refusal names the node and its type and leaves the shared build
   incomplete, so no event prepares.
 * An event's unsteady file carries one flow hydrograph per runoff-receiving node and each outfall's boundary.
+* The translator maps a multi-barrel conduit to parallel conduits, an orifice to a short equivalent conduit and a
+  depth-varying storage node to a volume-equivalent base area (the approximations are in the
+  :mod:`hhemt.adapters._hecras_pipe` docstring); the link summary is still keyed by the SWMM names.
 
 The solve route (DR-1) is the one ``tests/fixtures/hecras/pipe_measurement_record.json`` records for HEC's Davis pipe
 example: ``native`` (``RasUnsteady`` outside Wine). ``wine`` runs Ras.exe's own full compute under Wine; ``none``
 refuses the adapter, naming the solve stage, at resolution and in preflight. ``SOLVE_ROUTE`` is that record's
 ``route``; a test pins the two together, because the record lives with the tests and the package reads no test file.
 
-The pipe-node boundary location line of the unsteady text (:func:`_pipe_node_location`) is [INFERENCE]: HEC's Davis
-example unsteady text was not recorded in ``pipe_example_forms.json``, so the form is the field layout of the 2D
-boundary location extended by the pipe network and node names; the first measured event settles it.
+The pipe-node boundary location line of the unsteady text (:func:`_pipe_node_location`) is MEASURED: Ras.exe 7.0.2
+under Wine accepted the form of seven blank leading fields, a blank 32-character BC Line field and the node as
+``<system> [<node>]`` in a 32-character field, and preprocessed a member whose 829 runoff and 2 outfall blocks all
+carry it; the earlier 16- and 32-wide trailing-field variants were refused with "needs a downstream boundary
+condition". HEC's Davis example has no pipe-node boundary, so the ground truth is that measurement and Davis's
+``Pump Station From`` naming ``Davis [O13-SDS03]``. A solver run on a pipe member is not yet measured.
 """
 
 from __future__ import annotations
@@ -41,7 +47,7 @@ from hhemt.adapters import _hecras_pipe as pipe
 from hhemt.adapters import _hecras_project as hp
 from hhemt.adapters import _swmm_family as swmm_family
 from hhemt.adapters import base, registry
-from hhemt.adapters.hecras2d import Hecras2dAdapter, _simulation_window
+from hhemt.adapters.hecras2d import Hecras2dAdapter, _clip_to_series, _computation_interval_s, _simulation_window
 from hhemt.adapters.license import LicenseDeclaration, ProgramLicense
 from hhemt.exceptions import ConfigurationError
 from hhemt.swmm_runnable import SECTION_ROLE_TABLE
@@ -103,21 +109,23 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
         self.route = route
 
     def declare(self) -> base.Descriptor:
-        """DR-9's values: ``hecras2d``'s descriptor, replaced field by field."""
+        """DR-9's values: ``hecras2d``'s descriptor, replaced field by field; its native-mesh group stays beside the
+        pipe network's conduit-flow group (DR-3)."""
+        parent = super().declare()
         license_declaration = family.hecras_license_declaration()
         if self.route == "none":
             license_declaration = LicenseDeclaration((*license_declaration.programs, _UNRESOLVED_SOLVE))
         return dataclasses.replace(
-            super().declare(),
+            parent,
             key=KEY,
             label=LABEL,
             license_declaration=license_declaration,
             accepted_scenario_inputs=frozenset({base.ScenarioInput.SWMM_NETWORK, base.ScenarioInput.SURFACE_PRODUCTS}),
             translated_swmm_sections={"hydraulics": _HYDRAULICS_SECTIONS},
-            consolidated_groups={"conduit_flow": f"/{KEY}/swmm_link/summary"},
+            consolidated_groups={**parent.consolidated_groups, "conduit_flow": f"/{KEY}/swmm_link/summary"},
             output_dir="out_hecras2dpipe",
             supplementary_inputs=(pipe.PIPE_SUPPLEMENTARY_INPUT,),
-            vocabulary_extension={**super().declare().vocabulary_extension, **swmm_family.REPORT_VOCABULARY},
+            vocabulary_extension={**parent.vocabulary_extension, **swmm_family.REPORT_VOCABULARY},
         )
 
     # --- the solve route (DR-1) ----------------------------------------------------------------------------------
@@ -182,10 +190,19 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
         paths = {kind.name: (Path(csvs[kind.name]) if kind.name in csvs else None) for kind in pipe.ELEMENT_KINDS}
         return Path(cfg.SWMM_model), paths
 
+    @staticmethod
+    def _translator_digest() -> str:
+        """The SHA-256 of the translator's source, so a translator change is a new build."""
+        return hashlib.sha256(Path(pipe.__file__).read_bytes()).hexdigest()
+
     def shared_stamp_extra(self, system) -> list[str]:
-        """The SHA-256 of the SWMM file and of every supplementary CSV the analysis supplies (DR-3)."""
+        """The SHA-256 of the SWMM file, of every supplementary CSV the analysis supplies and of the translator's
+        source (DR-3)."""
         swmm_model, csvs = self._pipe_inputs(system)
-        digests = [f"SWMM_model:{hashlib.sha256(swmm_model.read_bytes()).hexdigest()}"]
+        digests = [
+            f"SWMM_model:{hashlib.sha256(swmm_model.read_bytes()).hexdigest()}",
+            f"translator:{self._translator_digest()}",
+        ]
         digests += [
             f"{name}:{hashlib.sha256(path.read_bytes()).hexdigest()}" for name, path in csvs.items() if path is not None
         ]
@@ -268,7 +285,7 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
         boundaries, series = self._boundaries(scenario)
         settings = hp.UnsteadySettings(
             hydrograph_interval_s=hydrographs.interval_s,
-            computation_interval_s=int(cfg_analysis.hydraulic_timestep_s),
+            computation_interval_s=_computation_interval_s(cfg_analysis),
             output_interval_s=int(cfg_analysis.TRITON_reporting_timestep_s),
         )
         start, end = _simulation_window(scenario)
@@ -277,6 +294,8 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
             if hydrographs.series
             else math.ceil((end - start).total_seconds() / settings.hydrograph_interval_s) + 1
         )
+        if hydrographs.series:
+            end = _clip_to_series(start, end, hydrograph_rows=steps, interval_s=settings.hydrograph_interval_s)
         text = hp.write_unsteady_text(settings, {}, [], boundaries, series)
         text += "\n".join(_pipe_blocks(network, types, hydrographs, settings, start, steps)) + "\n"
         hp.write_text_file(family.project_file(folder, f"u{family.PLAN_NUMBER}"), text)
@@ -345,11 +364,17 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
             summary = summary.assign_coords(event_iloc=scenario.event_iloc).expand_dims("event_iloc")
             writer._write_output(summary, Path(target), 5, False, mode=mode)
             log.add_sim_processing_entry(Path(target), get_file_size_MiB(Path(target)), time.time() - started, True)
+        # The coupled plan also solved the 2D area, so its peaks on the native mesh are consolidated as plain 2D's are
+        # (DR-3): the same store, which the analysis consolidation reads into the key's mesh group.
+        super().consolidate(scenario)
 
 
 def _pipe_node_location(system_name: str, node: str) -> str:
-    """[INFERENCE] The boundary location of a pipe node: the 2D record's eight fields, then network and node names."""
-    return f"Boundary Location={'':16},{'':16},{'':8},{'':8},{'':16},{'':16},{'':16},{'':16},{system_name:16},{node}"
+    """The boundary location of a pipe node: seven blank leading fields, a blank BC Line field, then the node's name."""
+    return (
+        f"Boundary Location={'':16},{'':16},{'':8},{'':8},{'':16},{'':16},{'':16},{'':32},"
+        f"{f'{system_name} [{node}]':32}"
+    )
 
 
 def _pipe_blocks(network, types, hydrographs, settings, start, steps) -> list[str]:

@@ -532,7 +532,7 @@ class SeedFromOpenWater(cfgBaseModel):
     source: Literal["seed_from_open_water"] = Field(description="Selects the seeded initial condition.")
     polygons: Path = Field(
         description="Polygon layer of static open water. Each polygon names, in `outfall_attribute`, the outfall "
-        "whose water-level boundary condition gives its initial water-surface elevation."
+        "whose water-level boundary condition gives the initial water-surface elevation of the polygon."
     )
     outfall_attribute: str = Field(
         min_length=1, description="Attribute of `polygons` that holds the name of the outfall each polygon follows."
@@ -556,7 +556,7 @@ class SuppliedRaster(cfgBaseModel):
         "becomes 0."
     )
     kind: Literal["depth", "water_surface_elevation"] = Field(
-        description="The content of `path`. `depth` is a depth in meters, and a negative cell is refused. "
+        description="The content of the file at `path`. `depth` is a depth in meters, and a negative cell is refused. "
         "`water_surface_elevation` is a level that the toolkit converts to meters with `units`, shifts by "
         "`datum_offset`, and reduces by the DEM the adapter reads. A cell below the ground becomes dry.",
         json_schema_extra=field_meta(
@@ -591,7 +591,8 @@ class SuppliedRaster(cfgBaseModel):
     )
     nodata_fill: float | None = Field(
         default=None,
-        description="Depth, in meters, given to every no-data cell of `path`. Unset, a raster with a no-data cell "
+        description="Depth, in meters, given to every no-data cell in the file at `path`. Unset, a raster with a "
+        "no-data cell "
         "is refused, naming the no-data count and first cell, and the message gives the line to write. A no-data "
         "cell of TRITON_initial_qx_raster or TRITON_initial_qy_raster always takes 0.",
     )
@@ -844,17 +845,18 @@ class analysis_config(cfgBaseModel):
     runoff_source: Literal["swmm_hydrographs", "rain_on_grid"] = Field(
         "swmm_hydrographs",
         description=(
-            "Where the surface solvers get their runoff. `swmm_hydrographs` runs the SWMM hydrology (or the "
-            "SWMM flooding source) and hands the solver its hydrographs. `rain_on_grid` hands the solver gross "
-            "rainfall by rain zone: the SWMM subcatchment polygons labelled by rain gauge, plus one zone for "
-            "every cell inside no subcatchment. Preflight refuses `rain_on_grid` for an enabled adapter that "
-            "does not declare it, and refuses it while `subcatchment_raingage_mapping` or "
-            "`rain_on_grid_outside_rate_mm_per_hr` of the system config is unset."
+            "Source of the runoff for the surface solvers. `swmm_hydrographs` runs the SWMM hydrology or the "
+            "SWMM flooding source and hands the solver the hydrographs. `rain_on_grid` hands the solver gross "
+            "rainfall by rain zone. The zones are the SWMM subcatchment polygons labelled by rain gauge, plus "
+            "one zone for every cell inside no subcatchment. Preflight refuses `rain_on_grid` for an enabled "
+            "adapter that declares no support for the setting. Preflight also refuses `rain_on_grid` while "
+            "`subcatchment_raingage_mapping` or `rain_on_grid_outside_rate_mm_per_hr` of the system config is "
+            "unset."
         ),
         json_schema_extra=field_meta(
             options={
-                "swmm_hydrographs": "SWMM hydrographs feed the surface solver (the behaviour before the selection).",
-                "rain_on_grid": "Gross rainfall by rain zone feeds the surface solver directly.",
+                "swmm_hydrographs": "SWMM hydrographs supply the surface solver, as before the selection existed.",
+                "rain_on_grid": "Gross rainfall by rain zone supplies the surface solver directly.",
             }
         ),
     )
@@ -883,18 +885,29 @@ class analysis_config(cfgBaseModel):
         description=(
             "Number of OpenMP threads for simulation execution. For TRITON and TRITON-SWMM models, "
             "controls OpenMP threading in the executable. The SWMM thread counts are the separate settings "
-            "swmm_threads (coupled SWMM) and swmm_standalone_threads (standalone SWMM)."
+            "swmm_threads for coupled SWMM and swmm_standalone_threads for standalone SWMM."
+        ),
+    )
+    hecras_threads: int | None = Field(
+        None,
+        ge=1,
+        description=(
+            "Threads every HEC-RAS solve uses, separate from TRITON's n_omp_threads. The field sets the "
+            "solver's OMP_NUM_THREADS and MKL_NUM_THREADS and the CPU count the workflow requests for each "
+            "HEC-RAS solve job. The job takes one task and no GPU, with this many CPUs. Left unset, HEC-RAS "
+            "uses n_omp_threads, else 1, and the job's request is the run mode's own."
         ),
     )
     swmm_threads: int = Field(
         1,
         ge=1,
         description=(
-            "Threads the COUPLED SWMM (the hydraulics model TRITON reads) uses when SWMM routes the network by "
-            "dynamic wave. The standalone SWMM model takes swmm_standalone_threads instead. The default is 1 "
-            "thread, because more threads gave no worthwhile speed-up on the Norfolk network. SWMM never uses "
-            "more threads than the OpenMP thread count of the run mode. SWMM runs a single thread when the "
-            "model has fewer than 4 links per thread. The hydrology model always runs on a single thread."
+            "Threads the COUPLED SWMM uses when SWMM routes the network by dynamic wave. The coupled SWMM is "
+            "the hydraulics model that TRITON reads. The standalone SWMM model takes swmm_standalone_threads "
+            "instead. The default is 1 thread, because more threads gave no worthwhile speed-up on the Norfolk "
+            "network. SWMM never uses more threads than the OpenMP thread count of the run mode. SWMM runs a "
+            "single thread when the model has fewer than 4 links per thread. The hydrology model always runs "
+            "on a single thread."
         ),
     )
     swmm_standalone_threads: int | None = Field(
@@ -902,11 +915,11 @@ class analysis_config(cfgBaseModel):
         ge=1,
         description=(
             "Threads the STANDALONE SWMM model uses when SWMM routes the network by dynamic wave. Left unset, "
-            "the standalone SWMM uses the OpenMP thread count of the run mode (n_omp_threads for openmp, hybrid "
-            "and gpu runs, 1 otherwise), so the pure SWMM runs of an ensemble use the cores the run mode "
-            "provides. An explicit value is bounded by that OpenMP count. SWMM runs a single thread when the "
-            "model has fewer than 4 links per thread; the value written to the model, and logged, is the one "
-            "SWMM will use. The coupled SWMM takes swmm_threads."
+            "the standalone SWMM uses the OpenMP thread count of the run mode, so the pure SWMM runs of an "
+            "ensemble use the cores the run mode provides. The count is n_omp_threads for openmp, hybrid, and "
+            "gpu runs. Other run modes use 1. An explicit value is bounded by the OpenMP count. SWMM runs a "
+            "single thread when the model has fewer than 4 links per thread, and the value written to the "
+            "model and logged is the value SWMM will use. The coupled SWMM takes swmm_threads."
         ),
     )
     n_gpus: int | None = Field(0, description="Number of GPUs per simulation")
@@ -986,6 +999,20 @@ class analysis_config(cfgBaseModel):
             "Time allocation, in minutes, for the setup_target SLURM rule. The default 60 covers 0.35 m "
             "DEM processing with headroom over the empirical wall time of about 2:24. The rule performs no "
             "compile. Increase for higher-resolution DEMs or slower nodes."
+        ),
+    )
+
+    prepare_runtime_min: int = Field(
+        default=30,
+        ge=1,
+        description=(
+            "Time allocation, in minutes, for each per-scenario `prepare_scenario` SLURM rule. The default 30 "
+            "reproduces the value the rule carried as a hardcoded literal, so an analysis config that omits this "
+            "field is unchanged. The prepare job runs the SWMM runoff model before the job writes the model inputs, "
+            "so the wall time of the job is the SWMM run time, measured at 21 to 40+ minutes on a full-event "
+            "ensemble, and not the cost of writing inputs. Raise the value for analyses whose SWMM runoff run "
+            "takes longer than 30 minutes. The field is a plain number. The field hpc_runtime_min_for_setup "
+            "sets a different rule for DEM processing, and hpc_time_min_per_sim sets the simulation job."
         ),
     )
 
@@ -1591,19 +1618,20 @@ class analysis_config(cfgBaseModel):
     toggle_timeseries_two_pass_fallback: bool = Field(
         default=False,
         description=(
-            "TRANSIENT setting: for pushing results through when the write-through series consolidation breaks, "
-            "to be switched off once it is fixed. With toggle_consolidate_timeseries on and no observation "
-            "points, the series of the analysis store are written through: one allocation rule lays the "
-            "timeseries groups out before the event jobs, and each event job writes its own region. With this "
-            "setting False, the default, every path that would otherwise fall back to the older two-pass "
-            "consolidation fails and names this setting: an allocation the store or the events refuse, an event "
-            "job that finds no matching allocation, and a serial step that finds no allocation for the store. "
-            "When True, the allocation writes no layout and logs a warning naming this setting, every event job "
-            "writes no series, and the serial step consolidates the series by the two passes. On a store that "
-            "already holds an allocation record, the serial step first completes an interrupted allocation, "
-            "writes each event that has no final done record, and finishes the store as an allocated one. An "
-            "analysis that is not configured for the write-through (toggle_consolidate_timeseries False, or "
-            "observation points set) uses the two passes by its configuration and ignores this setting."
+            "TRANSIENT setting. The setting pushes results through when the write-through series consolidation "
+            "breaks, and is to be switched off once the break is fixed. With toggle_consolidate_timeseries on "
+            "and no observation points, the series of the analysis store are written through. A single "
+            "allocation rule lays the timeseries groups out before the event jobs, and each event job writes "
+            "the region of the job. With this setting False, the default, every path that would otherwise fall "
+            "back to the older 2-pass consolidation fails and names this setting. The failing cases are an "
+            "allocation the store or the events refuse, an event job that finds no matching allocation, and a "
+            "serial step that finds no allocation for the store. When True, the allocation writes no layout and "
+            "logs a warning naming this setting, every event job writes no series, and the serial step "
+            "consolidates the series by the 2 passes. On a store that already holds an allocation record, the "
+            "serial step first completes an interrupted allocation, writes each event that has no final done "
+            "record, and finishes the store as an allocated store. An analysis that is not configured for the "
+            "write-through uses the 2 passes and ignores this setting. The write-through is off when "
+            "toggle_consolidate_timeseries is False or observation points are set."
         ),
         json_schema_extra=field_meta(applies_when=[when("toggle_consolidate_timeseries", True)]),
     )
@@ -1639,7 +1667,7 @@ class analysis_config(cfgBaseModel):
             "time of the captures to the timer "
             "category DIAG, separate from every other category. "
             "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses True when "
-            "the coupled model is off. The TRITON-only cfg never carries `swmm_diag_steps`, which acts on the "
+            "the coupled model is off. The TRITON-only cfg never carries `swmm_diag_steps`. The key acts on the "
             "SWMM coupling and has no counterpart there. The default False appends no "
             "line, so a run that leaves the field unset emits a cfg byte-identical to a cfg emitted before the "
             "field existed. "
@@ -1696,15 +1724,16 @@ class analysis_config(cfgBaseModel):
         default=False,
         description=(
             "When True, the toolkit writes the line `swmm_diag_node_volume=1` into the TRITON cfg of each coupled "
-            "scenario. The solver then records, for every node and every print interval, the net inflow volume, "
-            "the node volume change, the storage attributed to the attached links by the solver's own surface-area "
-            "split, the gross inflow and outflow volumes and the step counts on the normal, surcharged and flooded "
-            "branches, into swmm_node_volume.bin, with the node names beside the records in "
-            "swmm_node_volume.nodes. The difference of the first three terms is the local closure of the node. "
-            "The toolkit checks that the file and the name list exist after the run. The toolkit neither ingests "
-            "nor consolidates the file, and the verification measures read it lazily from the scenario's solver "
-            "output. "
-            "The capture records and changes no hydraulic state. It is independent of toggle_coupling_diagnostics. "
+            "scenario. The solver then records the net inflow volume, the node volume change, the storage "
+            "attributed to the attached links by the solver's own surface-area split, the gross inflow volume, "
+            "the gross outflow volume, and the step counts on the normal, surcharged, and flooded branches for "
+            "every node and every print interval. The records go into swmm_node_volume.bin, with the node names "
+            "beside the records in swmm_node_volume.nodes. The difference of the first 3 terms is the local "
+            "closure of the node. The toolkit checks that the file and the name list exist after the run. The "
+            "toolkit neither ingests nor consolidates the file, and the verification measures read the file "
+            "lazily from the scenario's solver output. "
+            "The capture records and changes no hydraulic state, and is independent of "
+            "toggle_coupling_diagnostics. "
             "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses True when "
             "the coupled model is off. The default False appends no line, so a run that leaves the field unset "
             "emits a cfg byte-identical to a cfg emitted before the field existed. "
@@ -1718,9 +1747,10 @@ class analysis_config(cfgBaseModel):
         default=False,
         description=(
             "Sets whether SWMM node ponding follows stock SWMM, in the coupled model only. At the default False, "
-            "the solver forces canPond to 1 at every node, as it always has. At True, canPond follows the node's "
+            "the solver forces canPond to 1 at every node, as the solver always has. At True, canPond follows "
+            "the node's "
             "AllowPonding and ponded area, as stock SWMM does. A value of True changes hydraulic results by "
-            "design, so it joins the consolidation fingerprint and the sensitivity class `coupling`. "
+            "design, so the value joins the consolidation fingerprint and the sensitivity class `coupling`. "
             "The toolkit writes the line `swmm_stock_ponding=1` into the TRITON cfg of each coupled scenario only "
             "when the value is True, so a run that leaves the field at False emits a cfg byte-identical to a cfg "
             "emitted before the field existed. Applies only to a coupled system with the `tritonswmm` adapter "
@@ -1818,8 +1848,8 @@ class analysis_config(cfgBaseModel):
         description=(
             "Sets whether SWMM takes routing sub-steps inside each TRITON step, in the coupled model only. At the "
             "default False, SWMM takes one routing step per TRITON step whatever step limit SWMM computes. At True, "
-            "SWMM divides each TRITON step into as many equal sub-steps as its own step limit requires, and the "
-            "depths TRITON reads are those at the end of the last sub-step. The exchange volume TRITON applied is "
+            "SWMM divides each TRITON step into as many equal sub-steps as the step limit of SWMM requires, and "
+            "TRITON reads the depths at the end of the last sub-step. The exchange volume TRITON applied is "
             "the same for every sub-step. A value of True changes hydraulic results by design and writes the "
             "sub-step counts of each TRITON step into the SWMM step capture file. "
             "The toolkit writes the line `swmm_substep=1` into the TRITON cfg of each coupled scenario only when "
@@ -1836,18 +1866,18 @@ class analysis_config(cfgBaseModel):
     swmm_book_surface_flood: bool = Field(
         default=False,
         description=(
-            "Sets whether SWMM books the surface exchange at a coupled node by its direction, in the coupled "
-            "model only. At the default False, the exchange joins the node's FLOW inflow and the sum is booked by "
-            "its sign, so water sent to the surface books as External Outflow and Flooding Loss stays near 0. At "
-            "True, water sent to the surface books as Flooding Loss and water drained from the surface books as "
-            "External Inflow, apart from the node's own FLOW inflow, which keeps its booking. The Node Flooding "
-            "Summary of a coupled node then counts the volume sent to the surface. The option changes the report "
-            "and no hydraulic value: depths, flows and the replay file are identical to the last bit with the "
-            "option on and off. "
+            "Sets whether SWMM books the surface exchange at a coupled node by the direction of the exchange, "
+            "in the coupled model only. At the default False, the exchange joins the node's FLOW inflow and the "
+            "sum is booked by the sign of the sum, so water sent to the surface books as External Outflow and "
+            "Flooding Loss stays near 0. At True, water sent to the surface books as Flooding Loss and water "
+            "drained from the surface books as External Inflow, apart from the FLOW inflow of the node, and the "
+            "FLOW inflow keeps the booking. The Node Flooding Summary of a coupled node then counts the volume "
+            "sent to the surface. The option changes the report and no hydraulic value. Depths, flows, and the "
+            "replay file are identical to the last bit with the option on and off. "
             "The toolkit writes the line `swmm_book_surface_flood=1` into the TRITON cfg of each coupled "
             "scenario only when the value is True, so a run that leaves the field at False emits a cfg "
             "byte-identical to a cfg emitted before the field existed. A run resumed under the other value "
-            "produces a report whose totals mix the two bookings. Applies only to a coupled system with the "
+            "produces a report whose totals mix the 2 bookings. Applies only to a coupled system with the "
             "`tritonswmm` adapter listed, and preflight refuses True when the coupled model is off. "
             "The spelling of the key is load-bearing in the solver repository, and the solver pin is part of the "
             "contract with no check on the pin. A solver that predates the key ignores the key and books the "
@@ -2178,7 +2208,8 @@ class analysis_config(cfgBaseModel):
         default_factory=dict,
         description="Per-adapter override of `open_boundaries`, from an adapter key to 0 for closed or 1 for open. "
         "An adapter with no entry runs with `open_boundaries`. Empty by default, so every adapter uses the base "
-        "value. An adapter that has no open edge to give is refused at preflight when its value is 1, so an "
+        "value. An adapter that has no open edge to give is refused at preflight when the value of the adapter "
+        "is 1, so an "
         "ensemble that mixes such an adapter with TRITON members sets `{that_key: 0}` here and keeps "
         "`open_boundaries: 1` for TRITON.",
         json_schema_extra=field_meta(),
@@ -2265,7 +2296,8 @@ class analysis_config(cfgBaseModel):
             "step of the water-level boundary condition that each open-water polygon names through "
             "`outfall_attribute`. `supplied_raster` is an ESRI ASCII grid of depth, or of water-surface "
             "elevation, that the toolkit converts to depth against the DEM an adapter reads. Preflight refuses "
-            "a stanza that is set while `adapter_keys` lists an adapter that declares it reads no initial water "
+            "a stanza that is set while `adapter_keys` lists an adapter that declares that the adapter reads no "
+            "initial water "
             "surface, naming the adapter. On a resume the checkpoint overrides the initial condition."
         ),
         json_schema_extra=field_meta(),

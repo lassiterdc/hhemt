@@ -5872,3 +5872,47 @@ non_breaking_allowlist:
     layout_signature: 285660a9c62de0ad9991ffaaefe1328f0c44a6646fcf5abba2c3a2e8a6d3402a
     justification: |-
       hecras2dpipe adds two scenario path fields and two consolidation modes; the layout of existing analyses is unchanged (new fields and modes are additive)
+  - path: src/hhemt/cf_conventions.py
+    layout_signature: 24e516dae608340a73ea6ce03b8c5ca6958d2dfd98b3a8073639777aac07e150
+    justification: |-
+      Non-breaking (Landing L1): additive fields with defaults that keep the earlier behaviour (HEC-RAS threads, Manning option, prepare runtime) and HEC-RAS adapter wiring; existing analysis and system trees read unchanged.
+  - path: src/hhemt/config/analysis.py
+    layout_signature: c31966ea4243f7dfb2bb2236432ea0a5b291108c3bef04eb58ea46aaf979bb70
+    justification: |-
+      Non-breaking (Landing L1): additive fields with defaults that keep the earlier behaviour (HEC-RAS threads, Manning option, prepare runtime) and HEC-RAS adapter wiring; existing analysis and system trees read unchanged.
+  - path: src/hhemt/config/reprex_taxonomy.py
+    layout_signature: 7560e57f523f723a14959f25b7e9a22909a34fe6b47d3dd0b9c99b0660ef3892
+    justification: |-
+      Non-breaking (Landing L1): additive fields with defaults that keep the earlier behaviour (HEC-RAS threads, Manning option, prepare runtime) and HEC-RAS adapter wiring; existing analysis and system trees read unchanged.
+  - path: src/hhemt/config/system.py
+    layout_signature: 6c3bdf29cfd9521d9d822f633dc07e2d91f23d2f4ddfeb8142a7caeb6a46177e
+    justification: |-
+      Non-breaking (Landing L1): additive fields with defaults that keep the earlier behaviour (HEC-RAS threads, Manning option, prepare runtime) and HEC-RAS adapter wiring; existing analysis and system trees read unchanged.
+  - path: src/hhemt/processing_analysis.py
+    layout_signature: 17f6bac47eac52a497cf8430ed2cb31f624c5073bbc60f125bf5724ba4d7d551
+    justification: |-
+      Non-breaking (Landing L1): additive fields with defaults that keep the earlier behaviour (HEC-RAS threads, Manning option, prepare runtime) and HEC-RAS adapter wiring; existing analysis and system trees read unchanged.
+  - path: src/hhemt/scenario.py
+    layout_signature: bb910ed1fa8f00a52abc1bdcd6c9bb16824cf538d97811c46fa94587b786b959
+    justification: |-
+      Non-breaking (Landing L1): additive fields with defaults that keep the earlier behaviour (HEC-RAS threads, Manning option, prepare runtime) and HEC-RAS adapter wiring; existing analysis and system trees read unchanged.
+  - path: src/hhemt/config/analysis.py
+    layout_signature: 0a646380dc5e670d58b987c4160057b8aad4144c96ced2b39489b1e3de7be314
+    justification: |-
+      Non-breaking (Landing L1): description text and solver-selection refactors only; no stored layout changes.
+  - path: src/hhemt/config/system.py
+    layout_signature: 8cc28b4ed549c0feef81ce9905613121b754cec865f387d2b49471b6b3d796b9
+    justification: |-
+      Non-breaking (Landing L1): description text and solver-selection refactors only; no stored layout changes.
+  - path: src/hhemt/scenario.py
+    layout_signature: 68e8641e9ccb1e004f6fa0d7b58e21fff6f0fc32c31e8beaf0f52eebf5b77f8e
+    justification: |-
+      Non-breaking (Landing L1): description text and solver-selection refactors only; no stored layout changes.
+  - path: src/hhemt/config/analysis.py
+    layout_signature: e98b6813d48115ab313a47b8ee77f97f738b5da2cfa60c2bbe0f189859f6494e
+    justification: |-
+      Non-breaking (Landing L1): content after merging the default branch's launch-record change; additive fields with defaults, existing trees read unchanged.
+  - path: src/hhemt/config/reprex_taxonomy.py
+    layout_signature: 099c4c1c735cf22344c8decf43c2f0e028d4d57653c82af47330e898791ae4fb
+    justification: |-
+      Non-breaking (Landing L1): content after merging the default branch's launch-record change; additive fields with defaults, existing trees read unchanged.

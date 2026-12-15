@@ -1604,7 +1604,7 @@ def _validate_hpc_configuration(
         # Per-rule (runtime_min, partition) pairs mirror the batch_job emitter
         # in workflow.py: sim rules target hpc_ensemble_partition; setup/prep/
         # process/consolidate target hpc_setup_and_analysis_processing_partition.
-        # The literal runtimes (30/30) mirror the workflow.py emitter constants
+        # The literal runtime (30, consolidation) mirrors the workflow.py emitter constants
         # verbatim; an emitter runtime edit must update both. Output processing is
         # NOT a literal and has not been one since acbb8a48: workflow.py:2903 emits
         # cfg.hpc_runtime_min_for_sim_output_processing (default 240), so this row
@@ -1624,7 +1624,7 @@ def _validate_hpc_configuration(
                 False,
             ),
             ("setup", proc_partition, cfg.hpc_runtime_min_for_setup, False),
-            ("scenario preparation", proc_partition, 30, True),
+            ("scenario preparation", proc_partition, cfg.prepare_runtime_min, False),
             (
                 "output processing",
                 proc_partition,
@@ -3662,6 +3662,19 @@ def _validate_adapter_capabilities(
                 ),
                 current_value=mesh.mode,
                 fix_hint=f"Set hecras_mesh.mode to one of {sorted(descriptor.mesh_modes)}",
+            )
+        if (
+            not getattr(cfg_system, "toggle_use_constant_mannings", True)
+            and getattr(cfg_system, "hecras_mannings", "refuse") != "raster_mean"
+        ):
+            result.add_error(
+                field="system.hecras_mannings",
+                message=(
+                    f"Adapter {key!r} writes one Manning's n, and the system uses a Manning's raster "
+                    "(toggle_use_constant_mannings is false) with hecras_mannings 'refuse'"
+                ),
+                current_value=getattr(cfg_system, "hecras_mannings", "refuse"),
+                fix_hint="Set toggle_use_constant_mannings and constant_mannings, or set hecras_mannings: raster_mean",
             )
 
 

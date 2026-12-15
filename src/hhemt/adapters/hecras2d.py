@@ -4,7 +4,9 @@ DR-1 registers it under one key. What it declares is the measured outcome of the
 (``tests/fixtures/hecras/measurement_record.json``, ``hecras_7_0_2``), and each branch is a descriptor value, so
 preflight refuses before any run is queued:
 
-* mesh modes ``{grid_matched}``: the variable mesh FAILED (pythonnet does not start under Wine), DR-12;
+* mesh modes ``{grid_matched, variable}``: HEC-RAS's own mesher FAILED (pythonnet does not start under Wine, DR-12),
+  so ``variable`` is hhemt's own seed-point placement written into the geometry text (DR-7); whether HEC-RAS accepts
+  such a non-uniform point set is unmeasured;
 * initial-water sources ``{seed_from_open_water}``: the initial-condition results file is accepted silently and
   IGNORED by the solver, so DR-10's measured fallback (one Initial Conditions Point per open-water polygon) applies and
   a supplied raster is refused;
@@ -58,11 +60,12 @@ class Hecras2dAdapter(family.HecrasAdapter):
             reads_initial_discharge=False,
             external_boundary_kinds=frozenset({"water_level", "normal_slope"}),
             gives_open_edge=False,
-            mesh_modes=frozenset({"grid_matched"}),
+            mesh_modes=frozenset({"grid_matched", "variable"}),
             runoff_sources={"swmm_hydrographs": "hydrology"},
             applies_rainfall_losses=False,
             launch_capabilities=base.LaunchCapabilities(frozenset({base.ParallelForm.SERIAL})),
             accepted_scenario_inputs=frozenset({base.ScenarioInput.SURFACE_PRODUCTS}),
+            consolidated_groups={family.MESH_SUMMARY_RENDERER: family.mesh_summary_group(self.KEY)},
             translated_swmm_sections={},
             output_dir="out_hecras2d",
             compile_refusal="the HEC-RAS shared build does not exist",
@@ -98,10 +101,16 @@ class Hecras2dAdapter(family.HecrasAdapter):
         boundaries, series = self._boundaries(scenario)
         settings = hp.UnsteadySettings(
             hydrograph_interval_s=_interval_s(hyg_timeseries),
-            computation_interval_s=int(cfg_analysis.hydraulic_timestep_s),
+            computation_interval_s=_computation_interval_s(cfg_analysis),
             output_interval_s=int(cfg_analysis.TRITON_reporting_timestep_s),
         )
         start, end = _simulation_window(scenario)
+        end = _clip_to_series(
+            start,
+            end,
+            hydrograph_rows=len(pd.read_csv(hyg_timeseries, comment="%", header=None)),
+            interval_s=settings.hydrograph_interval_s,
+        )
         hp.write_text_file(
             family.project_file(folder, f"u{family.PLAN_NUMBER}"),
             hp.write_unsteady_text(
@@ -182,6 +191,26 @@ def _inflow_series(
             )
         series[name] += frame.iloc[:, column].to_numpy(dtype=float)
     return {name: values.tolist() for name, values in series.items()}
+
+
+def _computation_interval_s(cfg_analysis) -> int:
+    """The unsteady plan's computation interval, in whole seconds, floored at 1 s.
+
+    The HEC-RAS writer takes whole seconds and refuses 0, but ``hydraulic_timestep_s`` is TRITON's initial step
+    (0.01 s in the Norfolk ensemble), which truncates to 0. The 1 s floor is a PROVISIONAL choice: the 0.01 s
+    TRITON step has no HEC-RAS meaning, so no value derived from it is physically justified.
+    """
+    return max(1, round(cfg_analysis.hydraulic_timestep_s))
+
+
+def _clip_to_series(start, end, *, hydrograph_rows: int, interval_s: int):
+    """The plan end, no later than the last time the event's hydrograph covers.
+
+    HEC-RAS refuses a plan whose inflow series ends before the plan does: preprocessing exits 0, writes no plan HDF
+    and logs the refusal only in ``proj.pNN.data_errors.txt``. PROVISIONAL: the plan is shortened to the hydrograph's
+    coverage, ``start + (rows - 1) * interval``; the alternative is to pad the series with zero flow to the SWMM end.
+    """
+    return min(end, start + timedelta(seconds=(hydrograph_rows - 1) * interval_s))
 
 
 def _simulation_window(scenario):

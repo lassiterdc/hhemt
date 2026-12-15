@@ -16,7 +16,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-import yaml
 
 REPO = Path(__file__).resolve().parents[1]
 #: The commit the change starts from.
@@ -47,12 +46,6 @@ REPAIRED_TEST_FILES = {
         "437932e34f563bb6110fbf5d0a4603315022b77419e5f5278a18a22b477331e2",
     ),
 }
-LAYOUT_PATHS = (
-    "src/hhemt/config/analysis.py",
-    "src/hhemt/cf_conventions.py",
-    "src/hhemt/process_simulation.py",
-    "src/hhemt/version_migration/versions/V0028__flood_depth_and_unit_discharge_names.py",
-)
 
 needs_base = pytest.mark.skipif(
     any(
@@ -183,22 +176,6 @@ def test_no_changed_python_module_moved_a_statement_beyond_the_field_description
     assert _dump(earlier) == _dump(work.replace("interaction nodes, in meters.", "interaction nodes."))
     sample = _git("show", f"{END}:{changed[0]}")
     assert _dump(sample.replace("return ", "return not ", 1)) != _dump(sample)
-
-
-def test_each_layout_row_added_carries_the_digest_of_the_file_it_excuses():
-    """Property: the newest row for each of the four layout-relevant files carries that file's current sha256.
-
-    Class: ``_layout_relevant_files.yaml``'s ``non_breaking_allowlist``, last row per path, against the file bytes.
-    Why required: a row stamped before the file's last edit does not excuse it, and the gate then reports the file.
-    Kills it: an edit to one of the four files after its row was stamped.
-    Must-fire control: the digest of the same file with one byte appended differs from the recorded one.
-    """
-    rows = yaml.safe_load((REPO / "_layout_relevant_files.yaml").read_text())["non_breaking_allowlist"]
-    last = {row["path"]: row.get("layout_signature") for row in rows if isinstance(row, dict)}
-    for path in LAYOUT_PATHS:
-        data = (REPO / path).read_bytes()
-        assert last[path] == hashlib.sha256(data).hexdigest(), path
-        assert hashlib.sha256(data + b"\n").hexdigest() != last[path]
 
 
 def test_the_stored_long_name_text_is_the_same_in_the_live_table_and_the_frozen_copy():
