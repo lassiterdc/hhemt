@@ -98,15 +98,15 @@ The `elapsed_s` axis of the consolidated group holds the shared grid plus the la
 
 ## 5. Start from initial conditions
 
-The initial water is set by the `initial_condition` stanza of the analysis config, which is the same for every adapter that reads an initial water surface, and by 2 discharge fields. Each raster is an ESRI ASCII grid.
+The initial water is set by the `initial_condition` stanza of the analysis config and by 2 discharge fields. The stanza is the same for every adapter that reads an initial water surface. Each raster is an ESRI ASCII grid.
 
 | Setting | Content | Unit |
 |---|---|---|
-| `initial_condition` (`source: supplied_raster`, field `path`) | Initial water depth, or water-surface elevation | `m`, or the unit you name |
+| `initial_condition` with `source: supplied_raster` and field `path` | Initial water depth, or water-surface elevation | `m`, or the unit you name |
 | `TRITON_initial_qx_raster` | Initial unit discharge in x | `m2/s` |
 | `TRITON_initial_qy_raster` | Initial unit discharge in y | `m2/s` |
 
-The stanza replaces the 5 fields `TRITON_initial_depth_raster`, `TRITON_initial_depth_raster_kind`, `TRITON_initial_depth_raster_units`, `TRITON_initial_depth_raster_datum_offset` and `TRITON_initial_depth_nodata_fill`. A config that sets one of them is refused, and the message names `initial_condition` as the replacement. Layout migration V0038 moves a stored analysis: it writes the stanza into each stored analysis config and removes the 5 fields. The stanza can instead seed the water from open-water polygons (`source: seed_from_open_water`, with `polygons` and `outfall_attribute`). Preflight refuses a set stanza when `adapter_keys` lists an adapter that declares it reads no initial water surface, such as standalone SWMM. Each reading adapter prints `initial water volume loaded: {V} m^3` for the depth it loaded.
+The stanza replaces the 5 fields `TRITON_initial_depth_raster`, `TRITON_initial_depth_raster_kind`, `TRITON_initial_depth_raster_units`, `TRITON_initial_depth_raster_datum_offset` and `TRITON_initial_depth_nodata_fill`. A config that sets one of them is refused, and the message names `initial_condition` as the replacement. Layout migration V0038 moves a stored analysis by writing the stanza into each stored analysis config and removing the 5 fields. The stanza can instead seed the water from open-water polygons, set by `source: seed_from_open_water` together with `polygons` and `outfall_attribute`. Preflight refuses a set stanza when `adapter_keys` lists an adapter that declares no read of an initial water surface, such as standalone SWMM. Each reading adapter prints `initial water volume loaded: {V} m^3` for the depth the adapter loaded.
 
 The header of each grid must equal the header of the processed DEM in the keys `ncols`, `nrows`, `xllcorner`, `yllcorner` and `cellsize`. Take the header from the processed DEM. A grid that names cell centres with `xllcenter` or `yllcenter` is refused, because the half-cell shift would be silent. A grid that differs is refused at scenario preparation, and the message names the raster and the differing key.
 

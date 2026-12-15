@@ -614,3 +614,43 @@ def test_two_runoff_nodes_in_one_dem_cell_split_the_cell_column_equally(tmp_path
     got = hp.node_hydrographs(network, series, locs, cell_centre_of=one_cell)
     assert dict(got.series) == {"J1": [0.5, 1.0, 0.5], "S1": [0.5, 1.0, 0.5]}
     assert [a + b for a, b in zip(got.series["J1"], got.series["S1"], strict=True)] == [1.0, 2.0, 1.0]
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# Base-area ratio cap
+# ----------------------------------------------------------------------------------------------------------------
+
+
+def _ratio_network(areas: dict[str, float], kinds: dict[str, str], pairs: list[tuple[str, str]]) -> hp.PipeNetwork:
+    nodes = tuple(
+        hp.PipeNode(n, "S", kinds.get(n, "junction"), "Junction", "None", 1, 1, 0.0, a, 0.0, 0.0)
+        for n, a in areas.items()
+    )
+    conduits = tuple(
+        hp.PipeConduit(
+            f"c{i}", "S", us, ds, "Normal", 5.6, 5.6, "Ellipse", 1.0, 1.5, 0.013, 0, 0, 0, 0, 0, 0, 0, 0, False
+        )
+        for i, (us, ds) in enumerate(pairs)
+    )
+    return hp.PipeNetwork(nodes=nodes, conduits=conduits)
+
+
+def test_base_area_ratio_cap_lowers_the_pond_to_ratio_90_and_leaves_the_junctions() -> None:
+    """Norfolk's S1 (10143.68 m^2) beside F143594 (3.3445 m^2, ratio 3033) falls to 90x F143594; the junctions stay."""
+    areas = {"S1": 10143.68, "F143594": 3.344509, "F143591": 3.344509}
+    network = hp._cap_base_area_ratio(
+        _ratio_network(areas, {"S1": "storage"}, [("S1", "F143594"), ("F143594", "F143591")])
+    )
+    assert network.node("S1").base_area_m2 == pytest.approx(3.344509 * hp.PIPE_BASE_AREA_RATIO_TARGET)
+    assert network.node("S1").base_area_m2 == pytest.approx(301.0, abs=0.1)
+    assert network.node("F143594").base_area_m2 == 3.344509
+    assert network.node("F143591").base_area_m2 == 3.344509
+
+
+def test_base_area_ratio_cap_leaves_pairs_under_the_limit_and_skips_conduits_at_an_outfall() -> None:
+    areas = {"T66": 867.63, "J": 3.344509, "O": 1.0}
+    network = _ratio_network(areas, {"O": "outfall"}, [("T66", "J"), ("T66", "O")])
+    assert hp._cap_base_area_ratio(network) is network  # 259 and 868 are under 1000
+    huge = _ratio_network({"S": 1.0e6, "O": 1.0}, {"O": "outfall"}, [("S", "O")])
+    assert hp._cap_base_area_ratio(huge).node("O").base_area_m2 == 1.0
+    assert hp._cap_base_area_ratio(huge).node("S").base_area_m2 == 1.0e6  # a conduit at an outfall is skipped

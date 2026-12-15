@@ -19,6 +19,7 @@ import hhemt.system  # noqa: F401
 from hhemt import run_simulation, validation, water_level_boundary
 from hhemt.adapters import _hecras_family as family
 from hhemt.adapters import _hecras_pipe as pipe
+from hhemt.adapters import _hecras_project as hp
 from hhemt.adapters import registry
 from hhemt.config.system import system_config
 from hhemt.exceptions import ConfigurationError
@@ -121,7 +122,95 @@ def test_preflight_refuses_a_manning_raster_without_the_option_not_at_solve(monk
 
     assert fields(toggle_use_constant_mannings=False, hecras_mannings="refuse") == ["system.hecras_mannings"]
     assert fields(toggle_use_constant_mannings=False, hecras_mannings="raster_mean") == []
+    assert fields(toggle_use_constant_mannings=False, hecras_mannings="land_cover_raster") == []
     assert fields(toggle_use_constant_mannings=True, hecras_mannings="refuse") == []
+
+
+# --- hecras_mannings: land_cover_raster --------------------------------------------------------------------------
+
+_GRID = hp.PreparedGrid(ncols=4, nrows=3, cell_size_m=2.0, x_min=100.0, y_max=50.0)
+
+
+def _grid_raster(path: Path, array, *, x0=100.0, y0=50.0, cell=2.0, epsg=32147) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with rasterio.open(
+        path,
+        "w",
+        driver="GTiff",
+        height=len(array),
+        width=len(array[0]),
+        count=1,
+        dtype="float32",
+        crs=f"EPSG:{epsg}",
+        transform=from_origin(x0, y0, cell, cell),
+        nodata=-9999.0,
+    ) as dst:
+        dst.write(np.asarray(array, dtype="f4"), 1)
+
+
+def test_the_land_cover_route_is_chosen_only_for_a_raster_system_with_that_option(tmp_path):
+    assert family.land_cover_route(_cfg(tmp_path, hecras_mannings="land_cover_raster"))
+    assert not family.land_cover_route(_cfg(tmp_path, hecras_mannings="raster_mean"))
+    assert not family.land_cover_route(
+        _cfg(tmp_path, hecras_mannings="land_cover_raster", toggle_use_constant_mannings=True, constant_mannings=0.03)
+    )
+
+
+def test_land_cover_classes_are_the_occupied_bins_in_ascending_n_and_class_0_is_an_invalid_cell():
+    roughness = np.array([[0.011, 0.013, 0.0], [0.152, 0.158, np.nan], [0.0302, 0.011, -9999.0]])
+    classes, class_n = hp.bin_mannings(roughness, 0.005)
+    assert classes.tolist() == [[1, 1, 0], [3, 4, 0], [2, 1, 0]]
+    assert class_n == pytest.approx(((0.011 + 0.013 + 0.011) / 3, 0.0302, 0.152, 0.158))
+
+
+def test_land_cover_class_values_keep_the_mean_and_stay_within_one_step_of_every_cell():
+    roughness = np.array([[0.011, 0.013], [0.152, 0.158]])
+    classes, class_n = hp.bin_mannings(roughness, 0.005)
+    assert class_n == pytest.approx((0.012, 0.152, 0.158))
+    values = np.asarray(class_n)[classes - 1]
+    assert np.abs(values - roughness).max() <= 0.005
+    assert values.mean() == pytest.approx(roughness.mean())
+
+
+def test_more_land_cover_classes_than_a_byte_holds_are_refused():
+    roughness = np.linspace(0.001, 0.9, 300).reshape(1, -1)
+    with pytest.raises(ConfigurationError, match="at most 255"):
+        hp.bin_mannings(roughness, 0.001)
+
+
+def test_land_cover_layer_files_carry_the_classes_on_the_terrain_extent(tmp_path):
+    import h5py
+
+    roughness = np.array([[0.011, 0.013, 0.152, 0.152], [0.032, 0.032, 0.0, 0.011], [0.158, 0.011, 0.032, 0.032]])
+    layer = hp.write_land_cover_layer(tmp_path, roughness, _GRID, epsg=32147, pad=2)
+    with h5py.File(layer.hdf) as handle:
+        assert handle["IDs"][:].tolist() == [1, 2, 3, 4]
+        assert [name.decode() for name in handle["Names"][:]] == list(layer.class_names)
+        assert handle["ManningsN"][:] == pytest.approx(layer.mannings_n, abs=1e-7)
+    with rasterio.open(layer.raster) as src:
+        assert src.nodata is None and src.dtypes == ("uint8",) and src.crs.to_epsg() == 32147
+        assert src.profile["tiled"] and src.profile["compress"].lower() == "deflate"
+        assert (src.height, src.width) == (3 + 4, 4 + 4)
+        # The raster is the terrain's extent: the grid padded by two cells on every side.
+        assert (src.transform.c, src.transform.f, src.transform.a) == (100.0 - 4.0, 50.0 + 4.0, 2.0)
+        classes = src.read(1)
+    assert classes[2:5, 2:6].tolist() == [[1, 1, 3, 3], [2, 2, 0, 1], [4, 1, 2, 2]]
+    assert classes[0, 0] == 1 and classes[-1, -1] == 2, "the padding repeats the edge classes"
+    assert layer.max_abs_error <= 0.005
+
+
+def test_roughness_on_another_grid_is_refused_and_one_on_the_prepared_grid_is_read(tmp_path):
+    cfg = _cfg(tmp_path)
+    products = SurfaceProducts.for_system(cfg)
+    _grid_raster(products.roughness, [[0.01, 0.02, 0.03, -9999.0]] * 3)
+    values = family._roughness_on_grid(cfg, _GRID, 32147)
+    assert values.shape == (3, 4) and np.isnan(values[:, 3]).all() and values[0, 1] == pytest.approx(0.02)
+    _grid_raster(products.roughness, [[0.01, 0.02, 0.03, 0.04]] * 3, x0=102.0)
+    with pytest.raises(ConfigurationError, match="not on the prepared DEM's grid"):
+        family._roughness_on_grid(cfg, _GRID, 32147)
+    _grid_raster(products.roughness, [[0.01, 0.02, 0.03, 0.04]] * 3, epsg=26917)
+    with pytest.raises(ConfigurationError, match="not on the prepared DEM's grid"):
+        family._roughness_on_grid(cfg, _GRID, 32147)
 
 
 # --- run_image_stage reads the hpc config from the linked analysis -----------------------------------------------

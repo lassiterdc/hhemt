@@ -31,6 +31,9 @@ Parameters (JSON object):
     terrain_hdf             the terrain HDF to create
     mesh_mode               always "grid_matched", the value that means the computation points are already written by
                             hhemt (it writes them for every mesh mode, DR-7); the mesh step generates nothing
+    landcover_hdf           optional: the land-cover layer's HDF (``<project>/Land Classification/LandCover.hdf``);
+                            when present the associate_landcover step associates it with the compiled geometry as its
+                            Manning's n layer, so complete_geometry writes per-cell and per-face n from it
 
 The script never raises out of a step: each step's outcome (``ok``, seconds, a detail or the failure text) is one entry
 of the result record, because the Rivanna measurement of DR-13 records exactly those outcomes. It exits non-zero when any
@@ -53,6 +56,7 @@ SHARED_STEPS = (
     "preprocess_geometry",
     "associate_terrain",
     "associate_terrain_attrs",
+    "associate_landcover",
     "complete_geometry",
 )
 EVENT_STEPS = ("preprocess_plan",)
@@ -125,7 +129,44 @@ def _associate_terrain(params):
     return {"rasmap": str(rasmap), "geometry": str(geom_file)}
 
 
-def _run_ras(params, *, flags=None, env=None):
+def _run_until_geometry_idle(command, geometry_hdf, before, params, idle_s, env):
+    """Run ``command``; kill it once it has written ``geometry_hdf`` and that file has not changed for ``idle_s`` seconds.
+
+    Measured on Rivanna (HEC-RAS 7.0.2 under Wine, 1.10 m Norfolk grid, 150 MB geometry HDF): ``Ras.exe -c -Linux``
+    writes the compiled geometry within about 6 minutes, after which ``Ras.exe`` and ``RasPlotDriver.exe`` deadlock
+    until the Ras timeout (1500 s; every stalled build ended 'preprocess_geometry: FAILED'; no display, renderer
+    thread or GLX setting avoided it, and the builds that did complete took 65 min). Killing ``Ras.exe`` after
+    the geometry HDF has been idle 150 s let the step finish in 421 s and the later steps run. The caller still checks
+    that the geometry HDF was written, so a run that never wrote it still fails.
+    """
+    import subprocess
+    import time
+
+    start = time.time()
+    proc = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
+    last, quiet_since, killed = None, None, False
+    while proc.poll() is None:
+        if time.time() - start > params.get("ras_timeout_s", 600):
+            proc.kill()
+            raise subprocess.TimeoutExpired(command, params.get("ras_timeout_s", 600))
+        time.sleep(10)
+        if geometry_hdf.is_file() and before.get(geometry_hdf.name) != geometry_hdf.stat().st_mtime_ns:
+            stat = geometry_hdf.stat()
+            current = (stat.st_mtime_ns, stat.st_size)
+            quiet_since = (quiet_since or time.time()) if current == last else None
+            last = current
+            if quiet_since is not None and time.time() - quiet_since > idle_s:
+                proc.kill()
+                killed = True
+                break
+
+    class _Done:
+        returncode = 0 if killed else proc.returncode
+
+    return _Done()
+
+
+def _run_ras(params, *, flags=None, env=None, stall_kill_s=None):
     """Run ``Ras.exe -c project plan`` as one raw quoted command line, the way HEC-RAS's own parser requires.
 
     ras-commander's GeomPreprocessor and RasPreprocess launch the same command but monitor the process tree with
@@ -144,7 +185,13 @@ def _run_ras(params, *, flags=None, env=None):
     # "-c -Linux" (7.x) also writes the files the native Linux solver reads
     flags = flags or params.get("ras_flags", "-c")
     command = f'"{ras.ras_exe_path}" {flags} "{prj}" "{plan}"'
-    done = subprocess.run(command, timeout=params.get("ras_timeout_s", 600), capture_output=True, text=True, env=env)
+    if stall_kill_s is None:
+        done = subprocess.run(
+            command, timeout=params.get("ras_timeout_s", 600), capture_output=True, text=True, env=env
+        )
+    else:
+        geometry_hdf = project / f"{prj.stem}.g{params['geometry']}.hdf"
+        done = _run_until_geometry_idle(command, geometry_hdf, before, params, stall_kill_s, env)
     written = sorted(
         path.name
         for path in project.iterdir()
@@ -157,7 +204,7 @@ def _run_ras(params, *, flags=None, env=None):
 
 
 def _preprocess_geometry(params):
-    detail = _run_ras(params)
+    detail = _run_ras(params, stall_kill_s=params.get("geometry_stall_kill_s", 150))
     geometry_hdf = f"{next(Path(params['project_dir']).glob('*.prj')).stem}.g{params['geometry']}.hdf"
     if geometry_hdf not in detail["written"]:
         raise RuntimeError(f"HEC-RAS did not write the compiled geometry {geometry_hdf}: {detail}")
@@ -184,6 +231,35 @@ def _associate_terrain_attrs(params):
         geometry.attrs["Terrain Filename"] = f".\\Terrain\\{terrain.name}"
         geometry.attrs["Terrain Layername"] = layer
     return {"geometry_hdf": str(geometry_hdf), "before": {k: str(v) for k, v in before.items()}, "layer": layer}
+
+
+def _associate_landcover(params):
+    """Associate the land-cover layer with the compiled geometry HDF as its Manning's n (N-Value) layer.
+
+    ``RasMap.associate_geometry_layers`` needs pythonnet, which does not initialize under Wine, so this runs HEC-RAS's
+    own ``RasProcess.exe SetGeometryAssociation GeometryFilename=... NValueFilename=...`` (the command ras-commander
+    wraps as ``validate_geometry_association_cli``, which also reads the ``/Geometry`` attributes back and reports a
+    mismatch). The geometry text's own Manning's n stays the base value of every cell the layer leaves at class 0.
+    A run without a land-cover layer (``landcover_hdf`` absent from the parameters) has nothing to associate.
+    """
+    if not params.get("landcover_hdf"):
+        return "no land-cover layer in the parameters; the geometry keeps its one Manning's n"
+    from ras_commander import RasProcess
+
+    project = Path(params["project_dir"])
+    geometry_hdf = project / f"{next(project.glob('*.prj')).stem}.g{params['geometry']}.hdf"
+    result = RasProcess.validate_geometry_association_cli(
+        geometry_hdf, landcover_hdf_path=params["landcover_hdf"], ras_version=params["ras_version"]
+    )
+    detail = {
+        "command": result["command_args"],
+        "return_code": result["return_code"],
+        "stdout": result["stdout"].strip(),
+        "mismatches": result["mismatches"],
+    }
+    if not result["passed"]:
+        raise RuntimeError(f"HEC-RAS did not associate the land-cover layer with {geometry_hdf.name}: {detail}")
+    return detail
 
 
 def _complete_geometry(params):
@@ -242,6 +318,7 @@ _CALLS = {
     "preprocess_geometry": _preprocess_geometry,
     "associate_terrain": _associate_terrain,
     "associate_terrain_attrs": _associate_terrain_attrs,
+    "associate_landcover": _associate_landcover,
     "complete_geometry": _complete_geometry,
     "preprocess_plan": _preprocess_plan,
     "full_compute": _full_compute,
