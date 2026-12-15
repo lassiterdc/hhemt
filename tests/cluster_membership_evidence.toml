@@ -11169,6 +11169,14 @@ nodes = [
 
 [[unproven]]
 kind = "site"
+key = "tests/test_synth_triton_source_cache.py::test_software_root_is_real_dir_and_object_store_is_borrowed::pytest.mark.skipif#1"
+reason = "@pytest.mark.skipif("
+nodes = [
+  "tests/test_synth_triton_source_cache.py::test_software_root_is_real_dir_and_object_store_is_borrowed",
+]
+
+[[unproven]]
+kind = "site"
 key = "tests/test_tabulator_fragment_scoping.py::test_concatenated_fragments_parse::pytest.mark.skipif#1"
 reason = "@pytest.mark.skipif(shutil.which(\"node\") is None, reason=\"node is required to parse JS\")"
 nodes = [
