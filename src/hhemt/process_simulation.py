@@ -2610,6 +2610,23 @@ class TRITONSWMM_sim_post_processing:
             )
         return found[0] if found else None
 
+    def _find_capture_sidecar(self, raw: Path, sidecar_name: str, *, coupled: bool = True) -> Path | None:
+        """The name list that fixes a capture's width: beside ``raw`` when it is there, else the one file of that
+        name under the model's output directory, or None when there is none.
+
+        The solver's sub-directory for the name list is no more part of the pinned interface than the raw file's,
+        so the two may sit in different folders. The fallback applies the one-match rule of ``_find_capture_file``.
+
+        Raises
+        ------
+        ProcessingError
+            If the name list is not beside ``raw`` and more than one file under the output directory carries it.
+        """
+        beside = raw.parent / sidecar_name
+        if beside.is_file():
+            return beside
+        return self._find_capture_file(sidecar_name, coupled=coupled)
+
     def _export_coupling_diagnostics(self, *, comp_level: int = 5, verbose: bool = False, coupled: bool = True) -> None:
         """Ingest every capture file the analysis asked for into its per-scenario store.
 
@@ -2643,8 +2660,8 @@ class TRITONSWMM_sim_post_processing:
                     "wrote none. Check that the solver at the pinned commit reads the key; a solver that predates "
                     "it ignores the line without error.",
                 )
-            sidecar = raw.parent / raw_only.sidecar
-            if not sidecar.is_file():
+            sidecar = self._find_capture_sidecar(raw, raw_only.sidecar)
+            if sidecar is None:
                 raise ProcessingError(
                     f"check the {raw_only.name} coupling diagnostic",
                     raw,
@@ -2684,8 +2701,8 @@ class TRITONSWMM_sim_post_processing:
             if capture.sidecar is None:
                 ds = read(raw)
             else:
-                sidecar = raw.parent / capture.sidecar
-                if not sidecar.is_file():
+                sidecar = self._find_capture_sidecar(raw, capture.sidecar, coupled=coupled)
+                if sidecar is None:
                     raise ProcessingError(
                         f"ingest the {capture.name} coupling diagnostic",
                         raw,
