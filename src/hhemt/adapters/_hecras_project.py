@@ -1,7 +1,8 @@
 """The HEC-RAS project writer: text and small files the HEC-RAS 2D preparation stage reads.
 
 DR-1 puts every HEC-RAS line inside this package, and SR-2 forbids an adapter module importing
-``ras_commander``: this module therefore writes only text, JSON, one NetCDF and one HDF, and every call
+``ras_commander``: this module therefore writes only text, JSON, one NetCDF, one results HDF and one land-cover layer
+(a classification raster and its HDF), and every call
 into HEC's own tools happens in ``hecras_prepare.py.in`` (DR-2), under Wine, inside the preparation image.
 
 What it writes, per DR-13's list:
@@ -17,6 +18,8 @@ What it writes, per DR-13's list:
 ``write_project_text``    the ``.prj`` text.
 ``write_initial_condition_hdf``   the one-step results file a plan starts from (DR-10).
 ``write_gridded_precipitation_netcdf``   the gridded rain file (DR-11).
+``write_land_cover_layer``   the Manning's n land-cover layer, ``Land Classification/LandCover.tif`` and ``.hdf``
+                          (the ``land_cover_raster`` roughness route); no geometry HDF is written (ADR-22).
 ``stage_preparation_script``   copies the one static script byte for byte and writes its JSON parameters (DR-2).
 
 A refusal is a :class:`~hhemt.exceptions.ConfigurationError`; nothing here starts a process or reads a raster.
@@ -918,6 +921,120 @@ def write_initial_condition_hdf(
     return path
 
 
+# ----------------------------------------------------------------------------------------------------------------
+# The land-cover (Manning's n) layer
+# ----------------------------------------------------------------------------------------------------------------
+
+#: The folder, under the project folder, and the stem of the one land-cover layer (RAS Mapper's own default location).
+LAND_COVER_DIR = "Land Classification"
+LAND_COVER_STEM = "LandCover"
+
+#: The width of one Manning's n class. Cells whose roughness falls in the same ``[k * step, (k + 1) * step)`` share a
+#: class, and the class value is the mean of its members, so the domain mean of n is kept exactly and no cell is off
+#: by more than the step.
+LAND_COVER_N_STEP = 0.005
+
+#: The classification raster is one byte per cell (class 0 is HEC-RAS's NoData class), so 255 classes at most.
+LAND_COVER_MAX_CLASSES = 255
+
+
+@dataclass(frozen=True)
+class LandCoverLayer:
+    """The two files of one land-cover layer and the classes they carry."""
+
+    hdf: Path
+    raster: Path
+    class_ids: tuple[int, ...]
+    class_names: tuple[str, ...]
+    mannings_n: tuple[float, ...]
+    max_abs_error: float
+
+
+def bin_mannings(roughness: Any, n_step: float = LAND_COVER_N_STEP) -> tuple[Any, tuple[float, ...]]:
+    """Class a roughness array: the ``uint8`` class raster (0 where n is not finite and positive) and each class's n.
+
+    Class ``k`` (1-based) holds the cells of the ``k``-th occupied step-wide bin, in ascending n; its n is the mean of
+    those cells. More than :data:`LAND_COVER_MAX_CLASSES` occupied bins is refused, because the raster holds one byte.
+    """
+    import numpy as np
+
+    if not (math.isfinite(n_step) and n_step > 0):
+        raise ConfigurationError("hecras_mannings", f"the land-cover n step must be above 0; got {n_step!r}")
+    values = np.asarray(roughness, dtype="f8")
+    valid = np.isfinite(values) & (values > 0)
+    if not valid.any():
+        raise ConfigurationError("hecras_mannings", "no cell of the roughness raster has a positive Manning's n")
+    bins, inverse = np.unique(np.floor(values[valid] / n_step).astype(np.int64), return_inverse=True)
+    if len(bins) > LAND_COVER_MAX_CLASSES:
+        raise ConfigurationError(
+            "hecras_mannings",
+            f"the roughness raster fills {len(bins)} classes of width {n_step:g}; the layer holds at most "
+            f"{LAND_COVER_MAX_CLASSES}",
+            fix_hint="raise the land-cover n step",
+        )
+    means = np.bincount(inverse, weights=values[valid]) / np.bincount(inverse)
+    classes = np.zeros(values.shape, dtype="u1")
+    classes[valid] = inverse + 1
+    return classes, tuple(float(m) for m in means)
+
+
+def write_land_cover_layer(
+    folder: Path, roughness: Any, grid: PreparedGrid, *, epsg: int, pad: int, n_step: float = LAND_COVER_N_STEP
+) -> LandCoverLayer:
+    """Write ``Land Classification/LandCover.tif`` and ``LandCover.hdf`` from the roughness array of ``grid``.
+
+    The raster covers the terrain's extent (``grid`` padded by ``pad`` cells on every side, edge classes repeated),
+    in the grid's CRS and cell size, as one-byte tiled DEFLATE classes without a GDAL NoData value (HEC-RAS reads
+    class 0 as its NoData class: a cell of class 0 takes the geometry's own base n). The HDF is the layer's legacy
+    layout, the one HEC-RAS 7.0.2 reads beside its modern one: ``IDs``, ``Names`` and ``ManningsN`` arrays, one row
+    per class. HEC-RAS finds the layer through the association the preparation stage makes in the geometry HDF; the
+    ``.rasmap`` needs no entry (measured, HEC-RAS 7.0.2 under Wine).
+    """
+    import h5py
+    import numpy as np
+    import rasterio
+    from rasterio.transform import from_origin
+
+    values = np.asarray(roughness)
+    if values.shape != (grid.nrows, grid.ncols):
+        raise ConfigurationError(
+            "hecras_mannings", f"roughness raster is {values.shape}; the prepared grid is {(grid.nrows, grid.ncols)}"
+        )
+    classes, class_n = bin_mannings(values, n_step)
+    layer_dir = Path(folder) / LAND_COVER_DIR
+    layer_dir.mkdir(parents=True, exist_ok=True)
+    raster = layer_dir / f"{LAND_COVER_STEM}.tif"
+    padded = np.pad(classes, pad, mode="edge")
+    with rasterio.open(
+        raster,
+        "w",
+        driver="GTiff",
+        height=padded.shape[0],
+        width=padded.shape[1],
+        count=1,
+        dtype="uint8",
+        crs=f"EPSG:{epsg}",
+        transform=from_origin(
+            grid.x_min - pad * grid.cell_size_m, grid.y_max + pad * grid.cell_size_m, grid.cell_size_m, grid.cell_size_m
+        ),
+        tiled=True,
+        blockxsize=256,
+        blockysize=256,
+        compress="deflate",
+    ) as dst:
+        dst.write(padded, 1)
+    ids = tuple(range(1, len(class_n) + 1))
+    names = tuple(f"{i:03d}_n{n:.4f}" for i, n in zip(ids, class_n, strict=True))
+    hdf = layer_dir / f"{LAND_COVER_STEM}.hdf"
+    with h5py.File(hdf, "w") as handle:
+        handle.create_dataset("IDs", data=np.asarray(ids, dtype="i4"))
+        handle.create_dataset("Names", data=np.asarray(names, dtype="S32"))
+        handle.create_dataset("ManningsN", data=np.asarray(class_n, dtype="f4"))
+    valid = classes > 0
+    error = np.abs(np.asarray(class_n)[classes[valid].astype(int) - 1] - values[valid].astype("f8")).max()
+    return LandCoverLayer(hdf, raster, ids, names, class_n, float(error))
+
+
 def write_gridded_precipitation_netcdf(
     path: Path,
     zone_ids: Any,
@@ -998,6 +1115,10 @@ def stage_preparation_script(
 
 
 __all__ = [
+    "LAND_COVER_DIR",
+    "LAND_COVER_MAX_CLASSES",
+    "LAND_COVER_N_STEP",
+    "LAND_COVER_STEM",
     "MESH_MODES",
     "PREPARATION_SCRIPT_RESOURCE",
     "TRANSLATED_BOUNDARY_KINDS",
@@ -1005,12 +1126,14 @@ __all__ = [
     "Breakline",
     "BreaklineSpec",
     "InflowPoint",
+    "LandCoverLayer",
     "MeshSettings",
     "PreparedGrid",
     "RefinementRegion",
     "RefinementSpec",
     "StagedScript",
     "UnsteadySettings",
+    "bin_mannings",
     "boundary_line_name",
     "external_boundary_line",
     "grid_matched_points",
@@ -1028,6 +1151,7 @@ __all__ = [
     "write_geometry_text",
     "write_gridded_precipitation_netcdf",
     "write_initial_condition_hdf",
+    "write_land_cover_layer",
     "write_plan_text",
     "write_project_text",
     "write_rasmap_text",
