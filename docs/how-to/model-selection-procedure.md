@@ -32,7 +32,7 @@ report:
     base_member_id: fine_serial
 ```
 
-Both `base_adapter_key` and `base_member_id` are required. There is no implicit finest
+Both `base_adapter_key` and `base_member_id` are required. The toolkit infers no finest
 resolution or coupled-model base. The adapter must be listed, the member must be in
 the sensitivity table, and that pair must not be skipped. A shared base resolves to
 the class head. Each report page prints the requested member, adapter, and resolved
@@ -74,7 +74,7 @@ Selection** section has 4 pages:
 4. **Selection.** One point per head configuration, accuracy against compute
    cost. Diamonds mark points no other point improves in both dimensions, with a
    strict improvement in at least one dimension. Quantities have separate panels. Points with
-   no common quantity are shown in a cost-only, unranked panel. A difference from a
+   no common quantity are shown in a cost-only panel without a ranking. A difference from a
    modeled base is not an error against observations or proof of physical accuracy.
 
 Choose among the non-dominated configurations using the accuracy and cost relevant
