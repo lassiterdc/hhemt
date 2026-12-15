@@ -134,13 +134,27 @@ def test_the_two_barrels_are_identical_and_join_the_same_two_nodes(norfolk) -> N
         assert (first.barrel, second.barrel) == (1, 2)
 
 
-@pytest.mark.parametrize(
-    ("node", "curve", "depth"), [("F134155", "p3", 0.412), ("S1", "p2", 1.524), ("T66", "p1", 1.657)]
-)
+@pytest.mark.parametrize(("node", "curve", "depth"), [("F134155", "p3", 0.412), ("T66", "p1", 1.657)])
 def test_a_norfolk_storage_node_keeps_swmms_volume_at_full_depth(norfolk, node: str, curve: str, depth: float) -> None:
     sections, translation = norfolk
     area = translation.network.node(node).base_area_m2
     assert area * depth == pytest.approx(swmm_volume(_curve(sections, curve), depth), rel=1e-9)
+
+
+def test_the_norfolk_pond_s1_is_lowered_to_the_ratio_target_times_its_smaller_neighbour(norfolk) -> None:
+    """S1's SWMM volume is far above its neighbour's; the pond rule lowers its area, so its full-depth volume shrinks.
+
+    Every junction of the fixture has a base area of 4 m^2, so the rule's value for S1 is
+    ``PIPE_BASE_AREA_RATIO_TARGET * 4`` and its volume at full depth is that area times the 1.524 m of depth.
+    """
+    sections, translation = norfolk
+    depth = 1.524
+    swmm = swmm_volume(_curve(sections, "p2"), depth)
+    area = translation.network.node("S1").base_area_m2
+    assert area == pytest.approx(hp.PIPE_BASE_AREA_RATIO_TARGET * 4.0)
+    assert area * depth == pytest.approx(hp.PIPE_BASE_AREA_RATIO_TARGET * 4.0 * depth)
+    assert area * depth < swmm
+    assert swmm / depth > 4.0 * hp.PIPE_BASE_AREA_RATIO_LIMIT
 
 
 def _norfolk_756(norfolk):
