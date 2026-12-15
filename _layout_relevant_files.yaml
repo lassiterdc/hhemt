@@ -5908,3 +5908,11 @@ non_breaking_allowlist:
     layout_signature: 68e8641e9ccb1e004f6fa0d7b58e21fff6f0fc32c31e8beaf0f52eebf5b77f8e
     justification: |-
       Non-breaking (Landing L1): description text and solver-selection refactors only; no stored layout changes.
+  - path: src/hhemt/config/analysis.py
+    layout_signature: e98b6813d48115ab313a47b8ee77f97f738b5da2cfa60c2bbe0f189859f6494e
+    justification: |-
+      Non-breaking (Landing L1): content after merging the default branch's launch-record change; additive fields with defaults, existing trees read unchanged.
+  - path: src/hhemt/config/reprex_taxonomy.py
+    layout_signature: 099c4c1c735cf22344c8decf43c2f0e028d4d57653c82af47330e898791ae4fb
+    justification: |-
+      Non-breaking (Landing L1): content after merging the default branch's launch-record change; additive fields with defaults, existing trees read unchanged.
