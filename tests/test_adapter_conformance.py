@@ -690,6 +690,7 @@ def test_the_shared_build_stamp_gains_the_network_inputs_and_no_other_key_moves(
                 family.HECRAS_VERSION,
                 "hydrology",
                 family.roughness_identity(system.cfg_system),
+                hp.preparation_script_sha256(),
             ],
             sort_keys=True,
         ).encode()

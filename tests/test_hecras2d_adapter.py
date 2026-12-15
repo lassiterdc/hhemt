@@ -649,3 +649,252 @@ def test_a_scenario_prepared_before_the_stamp_existed_is_not_re_prepared(tmp_pat
     (tmp_path / "hyg.csv").write_text("0,0.0\n0.25,5.0\n0.5,7.0\n")
     TRITONSWMM_scenario._reprepare_adapters_with_changed_inputs(scenario)
     assert built == []
+
+
+# --- DR-9: the land-cover association, the per-cell n check and the preparation script's place in the build key ----
+
+
+def test_the_shared_build_key_moves_with_one_byte_of_the_preparation_script(tmp_path, monkeypatch):
+    system = _system(tmp_path)
+    mesh, grid = family.hp.MeshSettings("grid_matched"), family.prepared_grid(system)
+    script = family.hp.preparation_script_bytes()
+    first = family.shared_build_dir(system, mesh, grid)
+    assert first == family.shared_build_dir(system, mesh, grid)
+    monkeypatch.setattr(family.hp, "preparation_script_bytes", lambda: script + b"#")
+    assert family.shared_build_dir(system, mesh, grid) != first
+
+
+def test_an_event_copy_of_a_land_cover_build_carries_the_check_parameters_and_other_builds_none(tmp_path):
+    folder = tmp_path / "shared"
+    (folder / "Land Classification").mkdir(parents=True)
+    assert family.landcover_check_params(folder, "abc") == {}
+    (folder / "land_cover_classes.json").write_text(json.dumps({"base_n": 0.035, "classes": []}))
+    params = family.landcover_check_params(folder, "abc")
+    assert params["landcover_base_n"] == 0.035 and params["shared_build"] == "abc"
+    assert params["landcover_hdf"].endswith("Land Classification\\LandCover.hdf")
+    assert params["landcover_raster"].endswith("Land Classification\\LandCover.tif")
+    assert params["landcover_classes"].endswith("land_cover_classes.json")
+
+
+@pytest.fixture
+def prepare_script(monkeypatch):
+    import importlib.machinery
+    import importlib.util
+    from types import ModuleType
+
+    stub = ModuleType("ras_commander")
+    stub.ras = SimpleNamespace(ras_exe_path="C:/HEC/Ras.exe")
+    monkeypatch.setitem(sys.modules, "ras_commander", stub)
+    source = Path(family.__file__).with_name("hecras_prepare.py.in")
+    loader = importlib.machinery.SourceFileLoader("hecras_prepare_under_test_dr9", str(source))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(module)
+    return module
+
+
+def _association_params(tmp_path):
+    (tmp_path / "proj.prj").write_text("")
+    with h5py.File(tmp_path / "proj.g01.hdf", "w") as hdf:
+        hdf.create_group("Geometry")
+    layer = tmp_path / "Land Classification"
+    layer.mkdir()
+    (layer / "LandCover.hdf").write_bytes(b"x")
+    return {
+        "project_dir": str(tmp_path),
+        "geometry": "01",
+        "landcover_hdf": str(layer / "LandCover.hdf"),
+        "ras_version": "7.0.2",
+    }
+
+
+def test_the_association_writes_four_fixed_length_byte_strings_with_the_measured_values(prepare_script, tmp_path):
+    import datetime
+    import subprocess
+
+    params = _association_params(tmp_path)
+    calls = []
+    real_run = subprocess.run
+    subprocess.run = lambda *a, **k: calls.append(a) or real_run(*a, **k)
+    try:
+        detail = prepare_script._associate_landcover(params)
+    finally:
+        subprocess.run = real_run
+    assert calls == []  # no SetGeometryAssociation or any other command
+    stamp = datetime.datetime.fromtimestamp(Path(params["landcover_hdf"]).stat().st_mtime)
+    stamp = stamp.strftime("%d%b%Y %H:%M:%S").upper()
+    expected = {
+        "Land Cover Filename": ".\\Land Classification\\LandCover.hdf",
+        "Land Cover Layername": "LandCover",
+        "Land Cover File Date": stamp,
+        "Land Cover Date Last Modified": stamp,
+    }
+    assert detail["attributes"] == expected
+    with h5py.File(tmp_path / "proj.g01.hdf", "r") as hdf:
+        for name, value in expected.items():
+            stored = hdf["Geometry"].attrs[name]
+            assert stored.dtype.kind == "S" and stored.item().decode() == value
+
+
+def test_a_variable_length_str_attribute_on_read_back_fails_the_step(prepare_script, tmp_path, monkeypatch):
+    params = _association_params(tmp_path)
+    real_set = h5py.AttributeManager.__setitem__
+
+    def as_str(self, name, value):
+        real_set(self, name, value.decode() if isinstance(value, bytes) else value)
+
+    monkeypatch.setattr(h5py.AttributeManager, "__setitem__", as_str)
+    with pytest.raises(RuntimeError, match="fixed-length byte string"):
+        prepare_script._associate_landcover(params)
+
+
+def test_a_read_back_that_differs_from_what_was_written_fails_the_step(prepare_script, tmp_path, monkeypatch):
+    params = _association_params(tmp_path)
+    real_set = h5py.AttributeManager.__setitem__
+
+    def altered(self, name, value):
+        real_set(self, name, np.bytes_(b"other") if name == "Land Cover Layername" else value)
+
+    monkeypatch.setattr(h5py.AttributeManager, "__setitem__", altered)
+    with pytest.raises(RuntimeError, match="Land Cover Layername"):
+        prepare_script._associate_landcover(params)
+
+
+def test_without_a_land_cover_layer_the_association_and_the_check_are_skipped(prepare_script, tmp_path):
+    params = {"project_dir": str(tmp_path), "stage": "event_prepare"}
+    assert "no land-cover layer" in prepare_script._associate_landcover(params)
+    assert "no land-cover layer" in prepare_script._check_landcover_n(params)
+
+
+_CELLS = [(x, y) for y in (15.0, 5.0) for x in (5.0, 15.0, 25.0, 35.0)]  # centres of a 4 x 2 raster of 10 m pixels
+_CLASSES = np.array([[1, 1, 2, 2], [1, 1, 2, 2]], dtype="u1")
+_CLASS_N, _BASE = {1: 0.02, 2: 0.05}, 0.035
+_RIGHT = [0.02, 0.02, 0.05, 0.05] * 2
+
+
+def _compare(prepare_script, found, classes=_CLASSES, class_n=_CLASS_N, base=_BASE, cells=_CELLS):
+    return prepare_script.compare_landcover_n(
+        np.asarray(cells, dtype="f8").reshape(-1, 2),
+        found,
+        classes,
+        class_n,
+        base,
+        x_min=0.0,
+        y_max=20.0,
+        cell_size=10.0,
+    )
+
+
+def test_every_cell_carrying_its_pixels_class_n_passes(prepare_script):
+    result = _compare(prepare_script, _RIGHT)
+    assert result["passed"], result
+    assert (result["cells_total"], result["cells_checked"], result["mismatches"]) == (8, 8, 0)
+    assert (result["classes_seen"], result["classes_in_layer"], result["cells_discriminating"]) == (2, 2, 8)
+
+
+def test_two_classes_swapped_in_space_fail_though_the_set_of_distinct_values_is_the_same(prepare_script):
+    result = _compare(prepare_script, [0.05, 0.05, 0.02, 0.02] * 2)
+    assert not result["passed"] and result["mismatches"] == 8
+    assert result["first_mismatches"][0] == {"cell": 0, "class": 1, "expected_n": 0.02, "found_n": 0.05}
+
+
+def test_one_uniform_n_in_the_geometry_fails(prepare_script):
+    result = _compare(prepare_script, [0.035] * 8)
+    assert not result["passed"] and "mismatches != 0" in result["failed_conditions"]
+
+
+def test_one_unchecked_cell_fails(prepare_script):
+    found = list(_RIGHT)
+    found[0] = float("nan")
+    result = _compare(prepare_script, found)
+    assert (result["cells_total"], result["cells_checked"]) == (8, 7)
+    assert not result["passed"] and "cells_checked != cells_total" in result["failed_conditions"]
+
+
+def test_zero_cells_fail_as_0_of_0(prepare_script):
+    result = _compare(prepare_script, [], cells=[])
+    assert (result["cells_total"], result["cells_checked"], result["mismatches"]) == (0, 0, 0)
+    assert not result["passed"]
+
+
+def test_a_layer_of_one_class_fails_even_when_every_cell_carries_its_n(prepare_script):
+    result = _compare(prepare_script, [0.02] * 8, classes=np.ones((2, 4), dtype="u1"))
+    assert result["mismatches"] == 0 and result["cells_discriminating"] == 8
+    assert (result["classes_seen"], result["classes_in_layer"]) == (1, 1)
+    assert not result["passed"]
+
+
+def test_class_values_equal_to_the_base_n_fail_with_no_discriminating_cell(prepare_script):
+    result = _compare(prepare_script, [_BASE] * 8, class_n={1: _BASE, 2: _BASE})
+    assert result["mismatches"] == 0 and result["cells_discriminating"] == 0 and not result["passed"]
+
+
+def test_a_class_of_the_layer_absent_from_every_checked_cell_fails(prepare_script):
+    found = [0.02, 0.02, float("nan"), float("nan")] * 2
+    result = _compare(prepare_script, found)
+    assert (result["classes_seen"], result["classes_in_layer"]) == (1, 2)
+    assert not result["passed"]
+
+
+def test_cells_off_the_layer_or_at_class_0_must_carry_the_base_n(prepare_script):
+    classes = np.array([[1, 1, 2, 0], [1, 1, 2, 0]], dtype="u1")
+    cells = [*_CELLS, (100.0, 100.0)]
+    right = [0.02, 0.02, 0.05, _BASE] * 2 + [_BASE]
+    assert _compare(prepare_script, right, classes=classes, cells=cells)["passed"]
+    wrong = [*right[:-1], 0.02]
+    assert _compare(prepare_script, wrong, classes=classes, cells=cells)["mismatches"] == 1
+
+
+def _write_geometry_case(tmp_path, found, cell_count=8):
+    with rasterio.open(
+        tmp_path / "LandCover.tif", "w", driver="GTiff", height=2, width=4, count=1, dtype="uint8",
+        transform=from_origin(0.0, 20.0, 10.0, 10.0),
+    ) as dst:  # fmt: skip
+        dst.write(_CLASSES, 1)
+    (tmp_path / "land_cover_classes.json").write_text(
+        json.dumps({"classes": [{"id": i, "name": str(i), "mannings_n": n} for i, n in _CLASS_N.items()]})
+    )
+    (tmp_path / "proj.prj").write_text("")
+    with h5py.File(tmp_path / "proj.g01.hdf", "w") as hdf:
+        area = hdf.create_group("Geometry/2D Flow Areas/Perimeter 1")
+        # Cell Count real cells, then 2 virtual perimeter rows (a non-class n) that must not be read
+        area.create_dataset("Cells Center Coordinate", data=np.array([*_CELLS, (900.0, 900.0), (901.0, 901.0)]))
+        area.create_dataset("Cells Center Manning's n", data=np.array([*found, 9.0, 9.0], dtype="f4"))
+        hdf["Geometry/2D Flow Areas"].create_dataset(
+            "Attributes", data=np.array([(b"Perimeter 1", cell_count)], dtype=[("Name", "S16"), ("Cell Count", "i4")])
+        )
+    return {
+        "stage": "event_prepare",
+        "project_dir": str(tmp_path),
+        "geometry": "01",
+        "landcover_hdf": "unused",
+        "landcover_raster": str(tmp_path / "LandCover.tif"),
+        "landcover_classes": str(tmp_path / "land_cover_classes.json"),
+        "landcover_base_n": _BASE,
+        "shared_build": "abc123",
+    }
+
+
+def test_the_step_reads_the_real_cells_of_the_geometry_hdf_and_records_its_phase(prepare_script, tmp_path):
+    detail = prepare_script._check_landcover_n(_write_geometry_case(tmp_path, _RIGHT))
+    assert detail["passed"] and detail["phase"] == "event" and detail["shared_build"] == "abc123"
+    assert detail["cells_total"] == 8
+
+
+def test_a_failed_check_raises_in_the_event_phase_and_in_the_shared_phase(prepare_script, tmp_path):
+    params = _write_geometry_case(tmp_path, [_BASE] * 8)
+    with pytest.raises(RuntimeError, match="event phase"):
+        prepare_script._check_landcover_n(params)
+    with pytest.raises(RuntimeError, match="shared phase"):
+        prepare_script._check_landcover_n({**params, "stage": "shared_build"})
+
+
+def test_an_n_array_shorter_than_the_cell_count_fails(prepare_script, tmp_path):
+    params = _write_geometry_case(tmp_path, _RIGHT, cell_count=12)
+    with pytest.raises(RuntimeError, match="fewer n or center rows"):
+        prepare_script._check_landcover_n(params)
+
+
+def test_the_step_order_places_the_check_after_complete_geometry_and_after_preprocess_plan(prepare_script):
+    shared = prepare_script.SHARED_STEPS
+    assert shared[-3:] == ("associate_landcover", "complete_geometry", "check_landcover_n")
+    assert prepare_script.EVENT_STEPS == ("preprocess_plan", "check_landcover_n")

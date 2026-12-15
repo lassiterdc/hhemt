@@ -58,8 +58,15 @@ SHARED_STEPS = (
     "associate_terrain_attrs",
     "associate_landcover",
     "complete_geometry",
+    "check_landcover_n",
 )
-EVENT_STEPS = ("preprocess_plan",)
+#: ``check_landcover_n`` closes both stages' land-cover builds: the shared geometry right after ``complete_geometry``
+#: and each event's geometry after ``preprocess_plan`` (the solver reads the event geometry). It fails closed (DR-9).
+EVENT_STEPS = ("preprocess_plan", "check_landcover_n")
+
+LANDCOVER_N_TOLERANCE = 1e-6
+LANDCOVER_MISMATCH_SAMPLE = 10
+
 FULL_COMPUTE_STEPS = ("full_compute",)
 
 #: The Wine full compute needs the OpenMP runtime's affinity handling off, or the solver stops with OMP Error 179
@@ -234,31 +241,167 @@ def _associate_terrain_attrs(params):
 
 
 def _associate_landcover(params):
-    """Associate the land-cover layer with the compiled geometry HDF as its Manning's n (N-Value) layer.
+    """Associate the land-cover layer with the compiled geometry HDF as its Manning's n layer, before CompleteGeometry.
 
-    ``RasMap.associate_geometry_layers`` needs pythonnet, which does not initialize under Wine, so this runs HEC-RAS's
-    own ``RasProcess.exe SetGeometryAssociation GeometryFilename=... NValueFilename=...`` (the command ras-commander
-    wraps as ``validate_geometry_association_cli``, which also reads the ``/Geometry`` attributes back and reports a
-    mismatch). The geometry text's own Manning's n stays the base value of every cell the layer leaves at class 0.
-    A run without a land-cover layer (``landcover_hdf`` absent from the parameters) has nothing to associate.
+    ``RasMap.associate_geometry_layers`` needs pythonnet, which does not initialize under Wine, and
+    ``RasProcess.exe SetGeometryAssociation`` persists nothing (measured, HEC-RAS 7.0.2). HEC-RAS reads the association
+    from four attributes of the geometry HDF's ``/Geometry`` group, so this writes them with h5py, the way
+    ``associate_terrain_attrs`` does the terrain's: ``Land Cover Filename`` (``.\\Land Classification\\<name>``),
+    ``Land Cover Layername`` (the file stem), ``Land Cover File Date`` and ``Land Cover Date Last Modified`` (the file's
+    mtime as ``%d%b%Y %H:%M:%S`` in upper case). Each is a FIXED-LENGTH byte string (``numpy.bytes_``): h5py stores a
+    Python ``str`` variable-length, which HEC-RAS reads as garbage (measured). The four are read back and the step
+    fails unless each is a fixed-length byte string equal to the value written. A run without a land-cover layer
+    (``landcover_hdf`` absent) has nothing to associate.
     """
     if not params.get("landcover_hdf"):
         return "no land-cover layer in the parameters; the geometry keeps its one Manning's n"
-    from ras_commander import RasProcess
+    import datetime
+
+    import h5py
+    import numpy as np
 
     project = Path(params["project_dir"])
     geometry_hdf = project / f"{next(project.glob('*.prj')).stem}.g{params['geometry']}.hdf"
-    result = RasProcess.validate_geometry_association_cli(
-        geometry_hdf, landcover_hdf_path=params["landcover_hdf"], ras_version=params["ras_version"]
+    landcover = Path(str(params["landcover_hdf"]).replace("\\", "/"))
+    stamp = datetime.datetime.fromtimestamp(landcover.stat().st_mtime).strftime("%d%b%Y %H:%M:%S").upper()
+    written = {
+        "Land Cover Filename": f".\\Land Classification\\{landcover.name}",
+        "Land Cover Layername": landcover.stem,
+        "Land Cover File Date": stamp,
+        "Land Cover Date Last Modified": stamp,
+    }
+    with h5py.File(geometry_hdf, "r+") as hdf:
+        attrs = hdf["Geometry"].attrs
+        for name, value in written.items():
+            attrs[name] = np.bytes_(value)
+    found = {}
+    with h5py.File(geometry_hdf, "r") as hdf:
+        attrs = hdf["Geometry"].attrs
+        for name, value in written.items():
+            stored = attrs.get(name)
+            if getattr(stored, "dtype", None) is None or stored.dtype.kind != "S" or stored.item().decode() != value:
+                raise RuntimeError(
+                    f"the /Geometry attribute {name!r} read back as {stored!r} (dtype {getattr(stored, 'dtype', None)}), "
+                    f"not the fixed-length byte string {value!r} that was written"
+                )
+            found[name] = stored.item().decode()
+    return {"geometry_hdf": str(geometry_hdf), "attributes": found}
+
+
+def compare_landcover_n(centres, found_n, classes, class_n, base_n, *, x_min, y_max, cell_size):
+    """Compare each real cell's Manning's n with the class n of the land-cover pixel at its center.
+
+    ``centres`` is ``(n, 2)`` cell-center x, y; ``found_n`` the ``n`` values HEC-RAS wrote; ``classes`` the 2-D class
+    raster whose top-left corner is ``(x_min, y_max)`` and whose pixels are ``cell_size`` wide; ``class_n`` maps a
+    nonzero class id to its n; ``base_n`` is the geometry text's n. A cell on a nonzero class must carry that class's n,
+    a cell at class 0 or outside the raster the base n, each within :data:`LANDCOVER_N_TOLERANCE`. A cell whose center
+    or found n is not finite is not checked. Returns the DR-9 record, with ``passed`` true only when cells_total > 0,
+    cells_checked == cells_total, mismatches == 0, classes_seen == classes_in_layer >= 2 and cells_discriminating > 0
+    (an empty comparison, or one a single uniform n would satisfy, cannot pass).
+    """
+    import numpy as np
+
+    centres = np.asarray(centres, dtype="f8").reshape(-1, 2)
+    found = np.asarray(found_n, dtype="f8").reshape(-1)
+    classes = np.asarray(classes)
+    total = int(len(found))
+    located = np.isfinite(centres).all(axis=1)
+    finite = located & np.isfinite(found)
+    col = np.floor((np.where(located, centres[:, 0], 0.0) - x_min) / cell_size).astype("i8")
+    row = np.floor((y_max - np.where(located, centres[:, 1], 0.0)) / cell_size).astype("i8")
+    inside = located & (row >= 0) & (row < classes.shape[0]) & (col >= 0) & (col < classes.shape[1])
+    sampled = np.zeros(total, dtype="i8")
+    sampled[inside] = classes[row[inside], col[inside]]
+    table = np.full(max([0, *class_n, int(sampled.max()) if total else 0]) + 1, np.nan)
+    for class_id, n in class_n.items():
+        table[int(class_id)] = n
+    expected = np.where(sampled > 0, table[sampled], base_n)  # an unknown class is NaN: a mismatch below
+    bad = finite & ~(np.abs(found - expected) <= LANDCOVER_N_TOLERANCE)
+    discriminating = finite & (np.abs(expected - base_n) > LANDCOVER_N_TOLERANCE)
+    seen = {int(c) for c in np.unique(sampled[finite & (sampled > 0)])}
+    in_layer = {int(c) for c in np.unique(sampled[sampled > 0])}
+    first = [
+        {"cell": int(i), "class": int(sampled[i]), "expected_n": float(expected[i]), "found_n": float(found[i])}
+        for i in np.flatnonzero(bad)[:LANDCOVER_MISMATCH_SAMPLE]
+    ]
+    result = {
+        "cells_total": total,
+        "cells_checked": int(finite.sum()),
+        "mismatches": int(bad.sum()),
+        "classes_seen": len(seen),
+        "classes_in_layer": len(in_layer),
+        "cells_discriminating": int(discriminating.sum()),
+        "first_mismatches": first,
+    }
+    failed = []
+    if result["cells_total"] <= 0:
+        failed.append("cells_total is 0")
+    if result["cells_checked"] != result["cells_total"]:
+        failed.append("cells_checked != cells_total")
+    if result["mismatches"] != 0:
+        failed.append("mismatches != 0")
+    if not (result["classes_seen"] == result["classes_in_layer"] >= 2):
+        failed.append("classes_seen == classes_in_layer >= 2 does not hold")
+    if result["cells_discriminating"] <= 0:
+        failed.append("cells_discriminating is 0")
+    result["failed_conditions"] = failed
+    result["passed"] = not failed
+    return result
+
+
+def _check_landcover_n(params):
+    """Prove the land-cover n landed in the geometry HDF, cell by cell (DR-9).
+
+    Reads ``Geometry/2D Flow Areas/<area>/Cells Center Manning's n`` and ``Cells Center Coordinate`` for the first
+    ``Cell Count`` rows of each area (the rows after them are HEC-RAS's virtual perimeter cells) and compares them with
+    ``compare_landcover_n`` against ``landcover_raster`` (``Land Classification/LandCover.tif``),
+    ``landcover_classes`` (``land_cover_classes.json``) and ``landcover_base_n``. The detail records the phase
+    ('shared' or 'event'). A run without ``landcover_hdf`` has nothing to check. A failed comparison raises, in both
+    phases: a geometry without the class values must stop the build or event before any solve.
+    """
+    if not params.get("landcover_hdf"):
+        return "no land-cover layer in the parameters; nothing to check"
+    import h5py
+    import numpy as np
+    import rasterio
+
+    phase = "shared" if params["stage"] == "shared_build" else "event"
+    project = Path(params["project_dir"])
+    geometry_hdf = project / f"{next(project.glob('*.prj')).stem}.g{params['geometry']}.hdf"
+    classes_doc = json.loads(Path(params["landcover_classes"]).read_text())
+    class_n = {int(c["id"]): float(c["mannings_n"]) for c in classes_doc["classes"]}
+    centres, found = [], []
+    with h5py.File(geometry_hdf, "r") as hdf:
+        flow_areas = hdf["Geometry/2D Flow Areas"]
+        attributes = flow_areas["Attributes"][:]
+        for row in attributes:
+            name = row["Name"].decode() if isinstance(row["Name"], bytes) else str(row["Name"])
+            name, count = name.strip(), int(row["Cell Count"])
+            area = flow_areas[name]
+            # the rows after the first Cell Count are HEC-RAS's virtual perimeter cells, not cells of the mesh
+            if area["Cells Center Manning's n"].shape[0] < count or area["Cells Center Coordinate"].shape[0] < count:
+                raise RuntimeError(f"2D flow area {name!r} holds fewer n or center rows than its Cell Count {count}")
+            centres.append(np.asarray(area["Cells Center Coordinate"][:count], "f8"))
+            found.append(np.asarray(area["Cells Center Manning's n"][:count], "f8"))
+    with rasterio.open(params["landcover_raster"]) as src:
+        raster, transform = src.read(1), src.transform
+    result = compare_landcover_n(
+        np.concatenate(centres) if centres else np.empty((0, 2)),
+        np.concatenate(found) if found else np.empty(0),
+        raster,
+        class_n,
+        float(params["landcover_base_n"]),
+        x_min=transform.c,
+        y_max=transform.f,
+        cell_size=transform.a,
     )
     detail = {
-        "command": result["command_args"],
-        "return_code": result["return_code"],
-        "stdout": result["stdout"].strip(),
-        "mismatches": result["mismatches"],
+        "phase": phase,
+        "shared_build": params.get("shared_build") or Path(str(params["project_dir"]).replace("\\", "/")).name,
+        **result,
     }
     if not result["passed"]:
-        raise RuntimeError(f"HEC-RAS did not associate the land-cover layer with {geometry_hdf.name}: {detail}")
+        raise RuntimeError(f"the land-cover n check failed at the {phase} phase: {detail}")
     return detail
 
 
@@ -320,6 +463,7 @@ _CALLS = {
     "associate_terrain_attrs": _associate_terrain_attrs,
     "associate_landcover": _associate_landcover,
     "complete_geometry": _complete_geometry,
+    "check_landcover_n": _check_landcover_n,
     "preprocess_plan": _preprocess_plan,
     "full_compute": _full_compute,
 }

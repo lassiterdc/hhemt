@@ -370,11 +370,19 @@ def shared_build_dir(
     name different cells (the hydrology outlets and the flooding nodes) are two builds, and a key never reads a
     geometry built for the other's lines. The stamp is total over the system-config inputs that change the bytes of
     the build (DR-1): the mesh, the prepared grid, the HEC-RAS release, the source and the effective roughness
-    (:func:`roughness_identity`), so a changed roughness route or raster is a new build and never a silent reuse.
+    (:func:`roughness_identity`), so a changed roughness route or raster is a new build and never a silent reuse. It
+    also holds the SHA-256 of the shipped preparation script (DR-9), so a build an earlier script made is never reused.
     ``extra`` is a key's further build inputs (DR-3: the SHA-256 of the SWMM file and of each supplementary CSV for
     ``hecras2dpipe``, and its pipe-node minimum-area table); a key with none adds nothing.
     """
-    stamped = [mesh.mode, grid.__dict__, HECRAS_VERSION, source, roughness_identity(system.cfg_system)]
+    stamped = [
+        mesh.mode,
+        grid.__dict__,
+        HECRAS_VERSION,
+        source,
+        roughness_identity(system.cfg_system),
+        hp.preparation_script_sha256(),
+    ]
     if mesh.mode == "variable":
         stamped.append(_variable_mesh_stamp(mesh))
     if extra:
@@ -589,7 +597,11 @@ class HecrasAdapter:
         shutil.copytree(shared, folder, ignore=shutil.ignore_patterns("shared_result.json", "shared_build.log"))
         hp.write_text_file(project_file(folder, f"u{PLAN_NUMBER}"), record.unsteady_text)
         hp.write_text_file(project_file(folder, f"p{PLAN_NUMBER}"), record.plan_text)
-        params = {**record.prepare_params, **_run_paths(folder, "prepare_result.json")}
+        params = {
+            **record.prepare_params,
+            **_run_paths(folder, "prepare_result.json"),
+            **landcover_check_params(folder, record.shared_build),
+        }
         staged = hp.stage_preparation_script(folder, params)
         (folder / "script.sha256").write_text(staged.sha256 + "\n")
 
@@ -935,6 +947,7 @@ def build_shared(
         (folder / "land_cover_classes.json").write_text(
             json.dumps(
                 {
+                    "base_n": manning,
                     "n_step": hp.LAND_COVER_N_STEP,
                     "max_abs_error": landcover.max_abs_error,
                     "classes": [
@@ -1002,7 +1015,7 @@ def build_shared(
         # value that means "points already written by hhemt".
         "mesh_mode": "grid_matched",
         "ras_timeout_s": SHARED_BUILD_TIMEOUT_S,
-        **({} if landcover is None else {"landcover_hdf": f"Z:{landcover.hdf}".replace("/", "\\")}),
+        **landcover_check_params(folder, folder.name),
     }
     staged = hp.stage_preparation_script(folder, params)
     (folder / "script.sha256").write_text(staged.sha256 + "\n")
@@ -1146,6 +1159,30 @@ def roughness_identity(cfg_system) -> dict:
         identity["roughness_sha256"] = file_sha256(SurfaceProducts.for_system(cfg_system).roughness)
         identity["n_step"] = hp.LAND_COVER_N_STEP
     return identity
+
+
+def landcover_check_params(folder: Path, shared_build: str) -> dict:
+    """The preparation parameters that locate a land-cover layer for its association and its n check (DR-9).
+
+    ``folder`` is the shared build or an event's copy of it; the layer's two files, the class table and the geometry
+    text's base n are read from it. A folder without a land-cover layer gives ``{}``, so its parameters carry no
+    ``landcover_hdf`` and the script skips the association and the check.
+    """
+    classes = Path(folder) / "land_cover_classes.json"
+    if not classes.is_file():
+        return {}
+
+    def windows(path: Path) -> str:
+        return f"Z:{path}".replace("/", "\\")
+
+    layer = Path(folder) / hp.LAND_COVER_DIR
+    return {
+        "landcover_hdf": windows(layer / f"{hp.LAND_COVER_STEM}.hdf"),
+        "landcover_raster": windows(layer / f"{hp.LAND_COVER_STEM}.tif"),
+        "landcover_classes": windows(classes),
+        "landcover_base_n": json.loads(classes.read_text())["base_n"],
+        "shared_build": shared_build,
+    }
 
 
 def _run_paths(folder: Path, result_name: str) -> dict[str, str]:
