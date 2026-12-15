@@ -985,7 +985,7 @@ def write_land_cover_layer(
 
     The raster covers the terrain's extent (``grid`` padded by ``pad`` cells on every side, edge classes repeated),
     in the grid's CRS and cell size, as one-byte tiled DEFLATE classes without a GDAL NoData value (HEC-RAS reads
-    class 0 as its NoData class: a cell of class 0 takes the geometry's own base n). The HDF is the layer's legacy
+    class 0 as its NoData class: a cell of class 0 takes the geometry's own base n). The HDF is the layer's older
     layout, the one HEC-RAS 7.0.2 reads beside its modern one: ``IDs``, ``Names`` and ``ManningsN`` arrays, one row
     per class. HEC-RAS finds the layer through the association the preparation stage makes in the geometry HDF; the
     ``.rasmap`` needs no entry (measured, HEC-RAS 7.0.2 under Wine).
