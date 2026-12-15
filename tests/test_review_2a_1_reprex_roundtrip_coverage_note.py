@@ -35,7 +35,8 @@ def test_bullet_states_every_coverage_class_and_the_whole_member_fallback():
     for required in (
         "decompressor",
         "numeric datasets",
-        "cannot read is read whole",
+        "unreadable structure",
+        "read whole",
         "NetCDF3",
         ".npy",
         "GeoTIFF",
