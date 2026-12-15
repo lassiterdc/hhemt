@@ -322,7 +322,11 @@ def test_the_system_stanza_becomes_mesh_settings_with_each_files_size_as_its_spa
 
 
 def _stamped_dir(tmp_path: Path, mesh: hp.MeshSettings) -> Path:
-    system = SimpleNamespace(cfg_system=SimpleNamespace(system_directory=tmp_path / "sys"))
+    system = SimpleNamespace(
+        cfg_system=SimpleNamespace(
+            system_directory=tmp_path / "sys", toggle_use_constant_mannings=True, constant_mannings=0.03
+        )
+    )
     return family.shared_build_dir(system, mesh, GRID)
 
 

@@ -200,6 +200,7 @@ _FIELD_BUCKET: dict[str, Bucket] = {
     "runoff_source": "experiment",
     "hecras_mesh": "experiment",
     "hecras_mannings": "experiment",
+    "hecras_pipe_node_min_area_m2": "experiment",
     "solver_images": "experiment",
     "supplementary_inputs": "experiment",
     "swmm_coupling_mode": "experiment",

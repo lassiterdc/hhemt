@@ -1,5 +1,6 @@
 # %%
 import dataclasses
+import glob
 import threading
 import warnings
 from collections.abc import Collection
@@ -18,6 +19,7 @@ import hhemt.utils as utils
 from hhemt import runoff
 from hhemt.adapters import ScenarioInput, registry
 from hhemt.adapters._triton_family import rain_on_grid_cfg_settings, triton_dem_path
+from hhemt.adapters.base import input_stamp_of
 from hhemt.config.analysis import effective_open_boundaries, enabled_keys, model_enabled, ordered_adapter_keys
 from hhemt.exceptions import CompilationError, ConfigurationError, ProcessingError
 from hhemt.log import (
@@ -2374,6 +2376,8 @@ class TRITONSWMM_scenario:
         """
         # Halt if scenario already complete
         if self.log.scenario_creation_complete.get() and not overwrite_scenario_if_already_set_up:
+            # DR-2: a prepared scenario whose adapter inputs changed is re-prepared, that adapter alone.
+            self._reprepare_adapters_with_changed_inputs()
             print(
                 "Simulation already successfully created. "
                 "If you wish to overwrite it, re-run with overwrite_scenario_if_already_set_up=True.",
@@ -2492,7 +2496,68 @@ class TRITONSWMM_scenario:
             needs_runoff = registry.descriptor(key).accepts_input(ScenarioInput.SURFACE_PRODUCTS)
             if needs_runoff != after_runoff:
                 continue
-            registry.get(key).build_inputs(self)
+            adapter = registry.get(key)
+            # The stamp is read BEFORE the act, so a failure to name the inputs raises before anything is written,
+            # and recorded AFTER it, so a failed act never leaves a stamp that claims its inputs were consumed.
+            stamp = input_stamp_of(adapter, self)
+            adapter.build_inputs(self)
+            if stamp is not None:
+                self.get_log(key).inputs_stamp.set(stamp)
+
+    def _reprepare_adapters_with_changed_inputs(self) -> None:
+        """Re-run the build-inputs act of each running adapter whose input stamp differs from the one its log recorded.
+
+        Only that adapter's act runs, and only that model's completion records are reset (DR-2): another model's
+        prepared inputs and results are untouched. An adapter that names no stamp, and a log with no recorded stamp
+        (a scenario prepared before the record existed), are never compared and keep today's behaviour. The record
+        is rewritten last, so an interrupted re-preparation is found changed again and repeated.
+        """
+        for key in registry.ADAPTER_MODULES:
+            if not self._adapter_runs(key):
+                continue
+            adapter = registry.get(key)
+            stamp = input_stamp_of(adapter, self)
+            if stamp is None:
+                continue
+            log = self.get_log(key)
+            recorded = log.inputs_stamp.get()
+            if recorded is None or recorded == stamp:
+                continue
+            print(
+                f"[Scenario {self.event_iloc}] The inputs of {key} changed since its preparation; "
+                f"re-preparing {key} alone and resetting its completion records.",
+                flush=True,
+            )
+            adapter.build_inputs(self)
+            self._reset_model_completion(key, log)
+            log.inputs_stamp.set(stamp)
+
+    def _reset_model_completion(self, key: str, log: TRITONSWMM_model_log) -> None:
+        """Forget that ``key`` solved and processed this scenario, so the solve re-runs on the inputs just written.
+
+        Three records say a model is done, and a re-preparation clears each. (1) The model log: the positive
+        ``simulation_completed`` record, the consecutive-failure budget and the processing log's output records, which
+        the process stage's ``_already_written`` gate reads. (2) The run folder's own evidence, which the adapter's
+        completion judge reads and the act has just rewritten from the shared build. (3) The workflow's per-model
+        markers under ``_status``: the ``c_run_`` and ``d_process_`` flags Snakemake skips a finished rule by, and the
+        ``_completed`` and ``_failed`` sentinels the runner writes at the end of an attempt. The flags of the
+        analysis-level consolidation (``f_consolidate_scenario_``, ``e_consolidate``) belong to the analysis and are
+        not cleared here.
+        """
+        log.simulation_completed.set(False)
+        log.consecutive_terminal_failures.set(0)
+        log.processing_log.outputs.clear()
+        log.write()
+        status_dir = Path(self._analysis.analysis_paths.analysis_dir) / "_status"
+        event = glob.escape(str(self.event_id))
+        markers = [
+            *status_dir.glob(f"c_run_{key}_*evt-{event}_complete.flag*"),
+            *status_dir.glob(f"d_process_{key}_*evt-{event}_complete.flag*"),
+            *status_dir.glob(f"_completed/*_{key}_*evt-{event}.json"),
+            *status_dir.glob(f"_failed/*_{key}_*evt-{event}.json"),
+        ]
+        for marker in markers:
+            marker.unlink(missing_ok=True)  # EXEMPT-DU: status-flag
 
     def _adapter_runs(self, key: str) -> bool:
         """Whether ``key``'s build-inputs act runs for this scenario.

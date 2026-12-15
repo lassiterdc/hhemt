@@ -15,7 +15,10 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import h5py
+import numpy as np
 import pytest
+import rasterio
+from rasterio.transform import from_origin
 
 import hhemt.system  # noqa: F401
 from hhemt import setup_workflow, validation, water_level_boundary
@@ -23,6 +26,9 @@ from hhemt.adapters import _hecras_family as family
 from hhemt.adapters import base, registry
 from hhemt.adapters import hecras2d as hecras2d_module
 from hhemt.exceptions import ConfigurationError
+from hhemt.log import TRITONSWMM_model_log
+from hhemt.scenario import TRITONSWMM_scenario
+from hhemt.surface.locator import SurfaceProducts
 from hhemt.surface.missing import validate_mask_support
 from hhemt.validation import ValidationResult
 
@@ -51,6 +57,11 @@ def _system(tmp_path, mode="grid_matched", images=None, requested=frozenset()):
             hecras_mesh=SimpleNamespace(mode=mode, nominal_cell_size_m=20.0, breaklines=[], refinement_regions=[]),
             system_directory=tmp_path / "sys",
             solver_images=images or {},
+            target_dem_resolution=10.0,
+            toggle_use_constant_mannings=True,
+            constant_mannings=0.035,
+            hecras_mannings="refuse",
+            dem_outside_watershed_height=None,
         ),
         sys_paths=SimpleNamespace(dem_processed=_dem(tmp_path / "dem.asc")),
         requested_builds=requested,
@@ -388,7 +399,8 @@ def test_preflight_refuses_rain_on_the_grid(monkeypatch):
 # --- build_inputs: an event's folder from the shared build (DR-5, DR-7) ----
 
 
-def test_build_inputs_copies_the_shared_build_and_writes_the_events_plan_hydrographs_and_parameters(tmp_path):
+def _event_scenario(tmp_path):
+    """A ``hecras2d`` scenario whose shared build is complete and whose hydrograph pair and SWMM window exist."""
     scenario = _scenario(tmp_path)
     system = scenario._system
     grid = family.prepared_grid(system)
@@ -408,6 +420,27 @@ def test_build_inputs_copies_the_shared_build_and_writes_the_events_plan_hydrogr
     cfg.toggle_external_boundaries, cfg.external_boundary_gis = False, None
     scenario.scen_paths.hyg_timeseries, scenario.scen_paths.hyg_locs = tmp_path / "hyg.csv", tmp_path / "locs.csv"
     scenario._swmm_inp_for_sim_duration = lambda: inp
+    return scenario
+
+
+def _add_loose_inputs(scenario, tmp_path):
+    """The ``hecras2dloose`` shared build (its own flooding build) and loose hydrograph pair of ``scenario``."""
+    system = scenario._system
+    grid = family.prepared_grid(system)
+    shared = family.shared_build_dir(system, family.hp.MeshSettings("grid_matched"), grid, "flooding")
+    shared.mkdir(parents=True)
+    (shared / "shared_result.json").write_text(json.dumps({"steps": [{"ok": True}]}))
+    (shared / "proj.g01").write_text("geometry text")
+    (shared / f"proj.g{family.GEOMETRY_NUMBER}.hdf").write_bytes(b"")
+    (shared / "inflow_points.json").write_text(json.dumps([["n1", 1015.0, 2025.0]]))
+    (tmp_path / "loose_t.hyg").write_text("%h\n%Time(hr) Discharge (m3/s)\n0.0,0.0\n0.25,1.0\n0.5,2.0\n")
+    (tmp_path / "loose_loc.txt").write_text("%X-Location,Y-Location\n1015.0,2025.0\n")
+    scenario.scen_paths.hyg_loose_timeseries = tmp_path / "loose_t.hyg"
+    scenario.scen_paths.hyg_loose_locs = tmp_path / "loose_loc.txt"
+
+
+def test_build_inputs_copies_the_shared_build_and_writes_the_events_plan_hydrographs_and_parameters(tmp_path):
+    scenario = _event_scenario(tmp_path)
     registry.get("hecras2d").build_inputs(scenario)
     out = tmp_path / "sim" / "out_hecras2d"
     names = {p.name for p in out.iterdir()}
@@ -418,4 +451,201 @@ def test_build_inputs_copies_the_shared_build_and_writes_the_events_plan_hydrogr
     assert unsteady.count("Flow Hydrograph=") == 2  # a series for every shared inflow line, zeros where no water
     params = json.loads((out / "hecras_prepare.json").read_text())
     assert params["stage"] == "event_prepare" and params["ras_version"] == "7.0.2"
+    assert params["ras_timeout_s"] == family.EVENT_PREPARE_TIMEOUT_S == 21600  # AC-K2-1, not the script's 600 s default
     assert (out / "script.sha256").read_text().strip() == family.hp.preparation_script_sha256()
+
+
+def test_the_loose_event_prepare_parameters_carry_the_event_timeout(tmp_path):
+    scenario = _event_scenario(tmp_path)
+    _add_loose_inputs(scenario, tmp_path)
+    registry.get("hecras2dloose").build_inputs(scenario)
+    params = json.loads((tmp_path / "sim" / "out_hecras2dloose" / "hecras_prepare.json").read_text())
+    assert params["stage"] == "event_prepare"
+    assert params["ras_timeout_s"] == family.EVENT_PREPARE_TIMEOUT_S == 21600
+
+
+# --- the shared-build stamp names the effective roughness (DR-1) ------------------------------------------------
+
+
+def _write_raster(path: Path, array) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with rasterio.open(
+        path,
+        "w",
+        driver="GTiff",
+        height=array.shape[0],
+        width=array.shape[1],
+        count=1,
+        dtype="float32",
+        transform=from_origin(0, 10, 1, 1),
+        nodata=-9999.0,
+    ) as dst:
+        dst.write(array.astype("float32"), 1)
+
+
+def _raster_system(tmp_path, route, roughness):
+    """A system on the raster route ``route`` whose prepared roughness raster holds ``roughness`` (every cell wet)."""
+    system = _system(tmp_path)
+    cfg = system.cfg_system
+    cfg.toggle_use_constant_mannings, cfg.constant_mannings = False, None
+    cfg.hecras_mannings, cfg.dem_outside_watershed_height = route, 100.0
+    products = SurfaceProducts.for_system(cfg)
+    _write_raster(products.roughness, np.array(roughness, dtype="f4"))
+    _write_raster(products.dem, np.ones((len(roughness), len(roughness[0])), dtype="f4"))
+    return system
+
+
+def _shared_stamp(system) -> str:
+    return family.shared_build_dir(system, family.hp.MeshSettings("grid_matched"), family.prepared_grid(system)).name
+
+
+def test_the_route_changes_the_shared_build_stamp_though_both_rasters_give_the_same_n(tmp_path):
+    mean = _shared_stamp(_raster_system(tmp_path, "raster_mean", [[0.02, 0.04]]))
+    classed = _shared_stamp(_raster_system(tmp_path, "land_cover_raster", [[0.02, 0.04]]))
+    assert mean != classed
+
+
+def test_under_raster_mean_two_rasters_with_different_means_are_two_builds(tmp_path):
+    low = _shared_stamp(_raster_system(tmp_path, "raster_mean", [[0.02, 0.04]]))
+    high = _shared_stamp(_raster_system(tmp_path, "raster_mean", [[0.04, 0.06]]))
+    assert low != high
+
+
+def test_the_land_cover_route_stamps_the_raster_itself_and_raster_mean_only_its_mean(tmp_path):
+    # Same mean (exact in float32), different cells: one n for raster_mean, a different layer of classes for
+    # land_cover_raster.
+    spread = [[0.25, 0.75]]
+    flat = [[0.5, 0.5]]
+    assert _shared_stamp(_raster_system(tmp_path, "raster_mean", spread)) == _shared_stamp(
+        _raster_system(tmp_path, "raster_mean", flat)
+    )
+    assert _shared_stamp(_raster_system(tmp_path, "land_cover_raster", spread)) != _shared_stamp(
+        _raster_system(tmp_path, "land_cover_raster", flat)
+    )
+
+
+# --- the event record is the one source of the input files, and its stamp is the model's input stamp (DR-2) ------
+
+
+def _stamp(scenario, key="hecras2d"):
+    return base.input_stamp_of(registry.get(key), scenario)
+
+
+def test_an_adapter_without_an_input_stamp_has_none():
+    assert base.input_stamp_of(object(), SimpleNamespace()) is None
+
+
+def test_a_change_to_the_reporting_timestep_alone_changes_the_input_stamp(tmp_path):
+    scenario = _event_scenario(tmp_path)
+    before = _stamp(scenario)
+    assert before == _stamp(scenario)
+    scenario._analysis.cfg_analysis.TRITON_reporting_timestep_s = 600
+    assert _stamp(scenario) != before
+
+
+def test_the_files_the_writer_produces_are_a_function_of_the_event_record_alone(tmp_path):
+    first = _event_scenario(tmp_path)
+    adapter = registry.get("hecras2d")
+    record = adapter.event_inputs(first)
+    adapter.write_event_inputs(first, record)
+    # A second scenario of the same system whose config and hydrograph now say something else: the writer must read
+    # none of it, so the files it writes for the first scenario's record equal the first scenario's.
+    second = SimpleNamespace(**vars(first))
+    second.scen_paths = SimpleNamespace(**{**vars(first.scen_paths), "sim_folder": tmp_path / "sim_b"})
+    second._analysis = SimpleNamespace(
+        cfg_analysis=SimpleNamespace(**{**vars(first._analysis.cfg_analysis), "TRITON_reporting_timestep_s": 999})
+    )
+    (tmp_path / "hyg.csv").write_text("0,0.0\n0.25,9.0\n0.5,9.0\n")
+    adapter.write_event_inputs(second, record)
+    out_first, out_second = tmp_path / "sim" / "out_hecras2d", tmp_path / "sim_b" / "out_hecras2d"
+    for name in ("proj.u01", "proj.p01", "proj.g01", "script.sha256"):
+        assert (out_first / name).read_bytes() == (out_second / name).read_bytes(), name
+    paths = {"project_dir", "result_path"}
+    first_params = json.loads((out_first / "hecras_prepare.json").read_text())
+    second_params = json.loads((out_second / "hecras_prepare.json").read_text())
+    assert {k: v for k, v in first_params.items() if k not in paths} == {
+        k: v for k, v in second_params.items() if k not in paths
+    }
+
+
+def _resume_scenario(tmp_path):
+    """A scenario of two running HEC-RAS keys with real model logs, as ``prepare_scenario`` sees it on a resume."""
+    scenario = _event_scenario(tmp_path)
+    _add_loose_inputs(scenario, tmp_path)
+    scenario.event_iloc, scenario.event_id = 0, "evt1"
+    scenario._analysis.analysis_paths = SimpleNamespace(analysis_dir=tmp_path / "analysis")
+    scenario._adapter_runs = lambda key: key in {"hecras2d", "hecras2dloose"}
+    logs: dict[str, TRITONSWMM_model_log] = {}
+
+    def get_log(key):
+        if key not in logs:
+            logs[key] = TRITONSWMM_model_log(logfile=tmp_path / f"log_{key}.json", simulation_folder=tmp_path)
+        return logs[key]
+
+    scenario.get_log = get_log
+    scenario._reset_model_completion = lambda key, log: TRITONSWMM_scenario._reset_model_completion(scenario, key, log)
+    return scenario, logs
+
+
+def _solved(tmp_path, logs):
+    """Mark both models solved, as a finished run leaves them: log records, workflow flags and sentinels."""
+    status = tmp_path / "analysis" / "_status"
+    (status / "_completed").mkdir(parents=True)
+    for key in ("hecras2d", "hecras2dloose"):
+        logs[key].simulation_completed.set(True)
+        logs[key].consecutive_terminal_failures.set(2)
+        (status / f"c_run_{key}_evt-evt1_complete.flag").touch()
+        (status / f"d_process_{key}_evt-evt1_complete.flag").touch()
+        (status / "_completed" / f"run_{key}_evt-evt1.json").touch()
+    return status
+
+
+def test_a_changed_hydrograph_re_prepares_that_adapter_alone_and_resets_its_completion_records(tmp_path, monkeypatch):
+    scenario, logs = _resume_scenario(tmp_path)
+    built: list[str] = []
+    original = family.HecrasAdapter.write_event_inputs
+
+    def spy(self, scn, record):
+        built.append(self.KEY)
+        original(self, scn, record)
+
+    monkeypatch.setattr(family.HecrasAdapter, "write_event_inputs", spy)
+    TRITONSWMM_scenario._write_adapter_inputs(scenario, after_runoff=True)
+    assert built == ["hecras2d", "hecras2dloose"]
+    assert {key: logs[key].inputs_stamp.get() for key in built} == {key: _stamp(scenario, key) for key in built}
+    status = _solved(tmp_path, logs)
+    unsteady = tmp_path / "sim" / "out_hecras2d" / "proj.u01"
+    before = unsteady.read_text()
+
+    built.clear()
+    TRITONSWMM_scenario._reprepare_adapters_with_changed_inputs(scenario)
+    assert built == []  # a matching stamp re-prepares nothing
+    assert logs["hecras2d"].simulation_completed.get() is True
+
+    (tmp_path / "hyg.csv").write_text("0,0.0\n0.25,5.0\n0.5,7.0\n")
+    TRITONSWMM_scenario._reprepare_adapters_with_changed_inputs(scenario)
+    assert built == ["hecras2d"]
+    assert unsteady.read_text() != before
+    assert logs["hecras2d"].inputs_stamp.get() == _stamp(scenario, "hecras2d")
+    assert logs["hecras2d"].simulation_completed.get() is False
+    assert logs["hecras2d"].consecutive_terminal_failures.get() == 0
+    assert sorted(p.name for p in status.glob("*.flag")) == [
+        "c_run_hecras2dloose_evt-evt1_complete.flag",
+        "d_process_hecras2dloose_evt-evt1_complete.flag",
+    ]
+    assert sorted(p.name for p in (status / "_completed").iterdir()) == ["run_hecras2dloose_evt-evt1.json"]
+    # The other model's records are as the finished run left them.
+    assert logs["hecras2dloose"].simulation_completed.get() is True
+    assert logs["hecras2dloose"].consecutive_terminal_failures.get() == 2
+
+
+def test_a_scenario_prepared_before_the_stamp_existed_is_not_re_prepared(tmp_path, monkeypatch):
+    scenario, logs = _resume_scenario(tmp_path)
+    TRITONSWMM_scenario._write_adapter_inputs(scenario, after_runoff=True)
+    for log in logs.values():
+        log.inputs_stamp.clear()
+    built: list[str] = []
+    monkeypatch.setattr(family.HecrasAdapter, "write_event_inputs", lambda self, scn, record: built.append(self.KEY))
+    (tmp_path / "hyg.csv").write_text("0,0.0\n0.25,5.0\n0.5,7.0\n")
+    TRITONSWMM_scenario._reprepare_adapters_with_changed_inputs(scenario)
+    assert built == []

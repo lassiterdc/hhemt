@@ -83,6 +83,7 @@ The configuration pins pytest-admission 0.2.1, which reads the isolated-node tab
 | `src/hhemt/retrieval/descriptors/noaa_crm.py::fetch#1` | `hhemt.retrieval.descriptors.noaa_crm:fetch` | Reads the NOAA coverage capabilities over the network. |
 | `src/hhemt/run_simulation.py::probe_slurm_planned_seconds#1` | non-launching | Reads scheduler planned time. |
 | `src/hhemt/run_simulation.py::probe_slurm_planned_seconds#2` | non-launching | Reads scheduler planned-time fallback. |
+| `src/hhemt/run_simulation.py::_resolve_commit#1` | non-launching | Resolves a git ref to a commit. |
 | `src/hhemt/run_simulation.py::_spawn_stage_process#1` | `hhemt.run_simulation:TRITONSWMM_run._create_subprocess_sim_run_launcher` | Returned closure starts simulation runner. |
 | `src/hhemt/run_simulation.py::run_image_stage#1` | `hhemt.run_simulation:run_image_stage` | Runs a HEC-RAS provision stage in its image outside a run. |
 | `src/hhemt/run_simulation_runner.py::_run_slurm_command#1` | non-launching | Reads scheduler budget/status. |
@@ -117,6 +118,7 @@ The configuration pins pytest-admission 0.2.1, which reads the isolated-node tab
 | `src/hhemt/system.py::TRITONSWMM_system._capture_target_producing_sha#1` | non-launching | Reads target source commit. |
 | `src/hhemt/system.py::TRITONSWMM_system._capture_swmm_provenance#1` | non-launching | Reads standalone source commit. |
 | `src/hhemt/system.py::TRITONSWMM_system._compile_backend_locked#1` | `hhemt.system:TRITONSWMM_system._compile_backend_locked` | Executes coupled compile script. |
+| `src/hhemt/system.py::TRITONSWMM_system._write_build_receipt#1` | non-launching | Reads the fork commit for the build receipt. |
 | `src/hhemt/system.py::TRITONSWMM_system._compile_triton_only_backend_locked#1` | `hhemt.system:TRITONSWMM_system._compile_triton_only_backend_locked` | Executes TRITON-only compile script. |
 | `src/hhemt/system.py::TRITONSWMM_system._compile_SWMM_locked#1` | `hhemt.system:TRITONSWMM_system._compile_SWMM_locked` | Executes standalone compile script. |
 | `src/hhemt/utils.py::fast_rmtree#1` | non-launching | Removes local directory on Windows. |

@@ -19,8 +19,8 @@ The input writer of an event is :meth:`Hecras2dAdapter.build_inputs`; the rest o
 
 from __future__ import annotations
 
+import dataclasses
 import json
-import shutil
 from datetime import timedelta
 from pathlib import Path
 
@@ -38,6 +38,11 @@ LABEL = "HEC-RAS 2D"
 #: The direct-invocation flag that asks ``setup_workflow`` to PRODUCE the shared build (DR-5), as TRITON's provision
 #: compiles when asked.
 COMPILE_FLAG = "--build-hecras2d"
+#: The per-scenario hydrograph pair each runoff source writes (DR-7): the hydrology pair, or the loose flooding pair.
+_HYDROGRAPH_ATTRS = {
+    "hydrology": ("hyg_timeseries", "hyg_locs"),
+    "flooding": ("hyg_loose_timeseries", "hyg_loose_locs"),
+}
 
 
 class Hecras2dAdapter(family.HecrasAdapter):
@@ -73,30 +78,32 @@ class Hecras2dAdapter(family.HecrasAdapter):
             vocabulary_extension=_hecras_results.VOCABULARY_EXTENSION,
         )
 
-    def build_inputs(self, scenario) -> None:
-        """Copy the shared build, write the event's plan, hydrographs and parameters file (DR-5).
-
-        Nothing is rebuilt per event: the terrain and the preprocessed geometry are copied from the shared build, and
-        the preparation stage preprocesses only the plan.
-        """
-        self._write_event_inputs(scenario, hyg_timeseries_attr="hyg_timeseries", hyg_locs_attr="hyg_locs")
+    def event_inputs(self, scenario) -> family.EventInputs:
+        """The record of this event's input files (DR-2), from the hydrograph pair this key's runoff source writes."""
+        timeseries_attr, locs_attr = _HYDROGRAPH_ATTRS[self.inflow_source()]
+        return self._event_inputs(scenario, hyg_timeseries_attr=timeseries_attr, hyg_locs_attr=locs_attr)
 
     def _write_event_inputs(self, scenario, *, hyg_timeseries_attr: str, hyg_locs_attr: str) -> None:
         """The event writer both keys of the pair share: they differ in the descriptor and the hydrograph pair read."""
+        self.write_event_inputs(
+            scenario, self._event_inputs(scenario, hyg_timeseries_attr=hyg_timeseries_attr, hyg_locs_attr=hyg_locs_attr)
+        )
+
+    def _event_inputs(self, scenario, *, hyg_timeseries_attr: str, hyg_locs_attr: str) -> family.EventInputs:
+        """Read the shared build, the event's hydrographs and boundaries, and render the plan and unsteady text.
+
+        Nothing is written: the record is every value the files take (DR-2), and its stamp is the model's input stamp.
+        """
         system, analysis = scenario._system, scenario._analysis
         cfg_system, cfg_analysis = system.cfg_system, analysis.cfg_analysis
         mesh = family._mesh_settings(cfg_system)
         grid = family.prepared_grid(system)
-        shared = family.shared_build_dir(system, mesh, grid, self.inflow_source())
+        shared = family.shared_build_dir(system, mesh, grid, self.inflow_source(), self.shared_stamp_extra(system))
         if not family.shared_build_complete(shared):
             raise ValueError(f"the HEC-RAS shared build does not exist at {shared}; run setup with {self.COMPILE_FLAG}")
         self._refuse_unmeasured(scenario)
         hyg_timeseries = Path(getattr(scenario.scen_paths, hyg_timeseries_attr))
         hyg_locs = Path(getattr(scenario.scen_paths, hyg_locs_attr))
-        folder = family.run_dir(scenario, self.declare().output_dir)
-        if folder.exists():
-            shutil.rmtree(folder)
-        shutil.copytree(shared, folder, ignore=shutil.ignore_patterns("shared_result.json", "shared_build.log"))
         inflow = [hp.InflowPoint(*row) for row in json.loads((shared / "inflow_points.json").read_text())]
         boundaries, series = self._boundaries(scenario)
         settings = hp.UnsteadySettings(
@@ -111,27 +118,22 @@ class Hecras2dAdapter(family.HecrasAdapter):
             hydrograph_rows=len(pd.read_csv(hyg_timeseries, comment="%", header=None)),
             interval_s=settings.hydrograph_interval_s,
         )
-        hp.write_text_file(
-            family.project_file(folder, f"u{family.PLAN_NUMBER}"),
-            hp.write_unsteady_text(
+        return family.EventInputs(
+            shared_build=shared.name,
+            unsteady_settings=dataclasses.asdict(settings),
+            start=start.isoformat(),
+            end=end.isoformat(),
+            files={
+                "hydrograph_timeseries": family.file_sha256(hyg_timeseries),
+                "hydrograph_locations": family.file_sha256(hyg_locs),
+            },
+            unsteady_text=hp.write_unsteady_text(
                 settings, _inflow_series(hyg_timeseries, hyg_locs, grid, inflow), inflow, boundaries, series
             ),
+            plan_text=hp.write_plan_text(start, end, settings, title=family.PROJECT_STEM),
+            prepare_params=family.event_prepare_params(),
+            script_sha256=hp.preparation_script_sha256(),
         )
-        hp.write_text_file(
-            family.project_file(folder, f"p{family.PLAN_NUMBER}"),
-            hp.write_plan_text(start, end, settings, title=family.PROJECT_STEM),
-        )
-        params = {
-            "stage": "event_prepare",
-            "project_dir": f"Z:{folder}".replace("/", "\\"),
-            "ras_version": family.HECRAS_VERSION,
-            "plan": family.PLAN_NUMBER,
-            "geometry": family.GEOMETRY_NUMBER,
-            "result_path": f"Z:{folder / 'prepare_result.json'}".replace("/", "\\"),
-            "ras_flags": family.RAS_FLAGS,
-        }
-        staged = hp.stage_preparation_script(folder, params)
-        (folder / "script.sha256").write_text(staged.sha256 + "\n")
 
     @staticmethod
     def _refuse_unmeasured(scenario) -> None:

@@ -203,7 +203,9 @@ def test_the_flooding_lines_sit_in_exactly_the_cells_the_flooding_source_groups_
 
 def test_the_flooding_geometry_and_the_hydrology_geometry_are_separate_shared_builds(tmp_path):
     system = SimpleNamespace(
-        cfg_system=SimpleNamespace(system_directory=tmp_path / "sys"),
+        cfg_system=SimpleNamespace(
+            system_directory=tmp_path / "sys", toggle_use_constant_mannings=True, constant_mannings=0.03
+        ),
         sys_paths=SimpleNamespace(dem_processed=_write_dem_asc(tmp_path / "dem.asc")),
     )
     grid, mesh = family.prepared_grid(system), family.hp.MeshSettings("grid_matched")
@@ -224,6 +226,8 @@ def _system(tmp_path, requested=frozenset()):
             hecras_mesh=SimpleNamespace(mode="grid_matched"),
             system_directory=tmp_path / "sys",
             solver_images={},
+            toggle_use_constant_mannings=True,
+            constant_mannings=0.03,
         ),
         sys_paths=SimpleNamespace(dem_processed=_write_dem_asc(tmp_path / "dem.asc", 4, 3)),
         requested_builds=requested,

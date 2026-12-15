@@ -799,11 +799,11 @@ class TRITONSWMM_model_log(TRITONSWMM_log):
     Processing log for a single model type (triton, tritonswmm, or swmm).
 
     Each model type has its own log file, which eliminates race conditions between
-    concurrently processed models. The class declares 26 log fields, in four groups:
+    concurrently processed models. The class declares 27 log fields, in four groups:
 
     - Declared on every model type's log (not Optional): simulation_completed,
       sim_run_time_minutes, n_resumes, force_rerun_pending, consecutive_terminal_failures,
-      resume_reporting_tsteps, processing_log. n_resumes and resume_reporting_tsteps are
+      inputs_stamp, resume_reporting_tsteps, processing_log. n_resumes and resume_reporting_tsteps are
       written only on the hotstart-resume branch, which a swmm launch never takes
       (run_simulation.TRITONSWMM_run.prepare_simulation_command), so on a swmm log they
       stay unset.
@@ -891,6 +891,12 @@ class TRITONSWMM_model_log(TRITONSWMM_log):
     # counter would invert this fix.
     # Legacy logs omit the key; consumers MUST coalesce None -> 0.
     consecutive_terminal_failures: LogField[int] = Field(default_factory=LogField)
+    # inputs_stamp is the stamp of the inputs this model's preparation consumed (``input_stamp`` of its adapter),
+    # written around the adapter's build-inputs act. A resumed prepare_scenario recomputes the stamp and, on a
+    # difference, re-runs that adapter's build_inputs alone and resets this model's completion records. Unset on a
+    # log written before the field existed and for an adapter that declares no stamp; an unset record is never
+    # compared, so those scenarios keep today's behaviour.
+    inputs_stamp: LogField[str] = Field(default_factory=LogField)
     # resume_reporting_tsteps records the REALIZED resume reporting-step (config_NNNN.cfg
     # NNNN = the reporting step, return_the_reporting_step_from_a_cfg) per resume attempt,
     # appended in run_simulation.py's hotstart branch. First-class durable record of WHERE
@@ -1033,6 +1039,11 @@ class TRITONSWMM_model_log(TRITONSWMM_log):
         mode="before",
     )(_create_logfield_validator(int))
 
+    _validate_str_fields = field_validator(
+        "inputs_stamp",
+        mode="before",
+    )(_create_logfield_validator(str))
+
     # resume_reporting_tsteps is LogField[list[int]] — a list-typed LogField, so it
     # gets its own validator group rather than the scalar-int coercion above.
     _validate_dict_fields = field_validator(
@@ -1091,6 +1102,11 @@ class TRITONSWMM_model_log(TRITONSWMM_log):
     _serialize_int_fields = field_serializer(
         "n_resumes",
         "consecutive_terminal_failures",
+        when_used="json",
+    )(lambda self, v: v.get() if v is not None else None)
+
+    _serialize_str_fields = field_serializer(
+        "inputs_stamp",
         when_used="json",
     )(lambda self, v: v.get() if v is not None else None)
 

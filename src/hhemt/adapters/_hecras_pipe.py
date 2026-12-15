@@ -729,11 +729,17 @@ def _tabular_equivalent_area(
 # ----------------------------------------------------------------------------------------------------------------
 
 
-def translate_pipe_network(swmm_model: Path, csv_paths: Mapping[str, Path | None]) -> PipeTranslation:
+def translate_pipe_network(
+    swmm_model: Path,
+    csv_paths: Mapping[str, Path | None],
+    min_node_area_m2: Mapping[str, float] | None = None,
+) -> PipeTranslation:
     """Translate ``swmm_model`` and the supplementary CSVs into a :class:`PipeNetwork`, or return every refusal.
 
     ``csv_paths`` maps each element kind name of :data:`ELEMENT_KINDS` to its CSV path. A may-be-empty kind
-    (``top_inlet``, ``side_inlet``) may be absent or ``None``; every other kind needs a CSV.
+    (``top_inlet``, ``side_inlet``) may be absent or ``None``; every other kind needs a CSV. ``min_node_area_m2``
+    maps a SWMM node name to a minimum base area: after :func:`_cap_base_area_ratio`, each named node is raised to
+    the larger of its area and the minimum, and a name that is no node of the translated network is a finding.
     """
     findings = _Findings()
     sections = _read_sections(Path(swmm_model))
@@ -1123,18 +1129,42 @@ def translate_pipe_network(swmm_model: Path, csv_paths: Mapping[str, Path | None
         )
     if findings.items:
         return PipeTranslation(None, tuple(findings.items))
-    return PipeTranslation(
-        _split_outfall_confluences(
-            _cap_base_area_ratio(
-                PipeNetwork(
-                    nodes=tuple(nodes),
-                    conduits=tuple(built_conduits),
-                    outfalls=tuple(outfalls),
-                    runoff_nodes=tuple(runoff_nodes),
-                )
-            )
+    network = _cap_base_area_ratio(
+        PipeNetwork(
+            nodes=tuple(nodes),
+            conduits=tuple(built_conduits),
+            outfalls=tuple(outfalls),
+            runoff_nodes=tuple(runoff_nodes),
         )
     )
+    network = _apply_min_node_areas(network, min_node_area_m2 or {}, findings)
+    if findings.items:
+        return PipeTranslation(None, tuple(findings.items))
+    return PipeTranslation(_split_outfall_confluences(network))
+
+
+def _apply_min_node_areas(network: PipeNetwork, minimums: Mapping[str, float], findings: _Findings) -> PipeNetwork:
+    """Raise each node ``minimums`` names to the larger of its base area and the minimum; a name that is no node of
+    ``network`` is a finding, so a misspelled node is refused and never silently ignored."""
+    known = {n.name for n in network.nodes}
+    for name in minimums:
+        if name not in known:
+            findings.add(
+                "hecras_pipe_node_min_area_m2",
+                f"hecras_pipe_node_min_area_m2 names {name!r}, which is not a node of the translated pipe network",
+                f"Correct or remove {name!r}",
+            )
+    if any(n.name in minimums and n.base_area_m2 < minimums[n.name] for n in network.nodes):
+        return replace(
+            network,
+            nodes=tuple(
+                replace(n, base_area_m2=minimums[n.name])
+                if n.name in minimums and n.base_area_m2 < minimums[n.name]
+                else n
+                for n in network.nodes
+            ),
+        )
+    return network
 
 
 #: Base-area ratio across one conduit above which the larger end is lowered, and the ratio it is lowered to.

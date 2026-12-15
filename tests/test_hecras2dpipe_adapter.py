@@ -66,7 +66,7 @@ def _network_files(
     return inp, csvs
 
 
-def _system(tmp_path: Path, inp: Path, csvs: dict[str, Path]):
+def _system(tmp_path: Path, inp: Path, csvs: dict[str, Path], min_areas: dict[str, float] | None = None):
     dem = tmp_path / "dem.asc"
     header = "ncols 30\nnrows 10\nxllcorner -50.0\nyllcorner -50.0\ncellsize 10.0\nNODATA_value -9999\n"
     dem.write_text(header + ("20 " * 30 + "\n") * 10)
@@ -83,6 +83,7 @@ def _system(tmp_path: Path, inp: Path, csvs: dict[str, Path]):
         constant_mannings=0.03,
         SWMM_model=inp,
         supplementary_inputs={KEY: {"pipe_network": {name: str(path) for name, path in csvs.items()}}},
+        hecras_pipe_node_min_area_m2=min_areas or {},
     )
     system = SimpleNamespace(
         cfg_system=cfg_system,
@@ -182,6 +183,41 @@ def test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomple
     system.requested_builds = frozenset()
     with pytest.raises(ValueError, match="--build-hecras2dpipe"):
         registry.get(KEY).provision(system)
+
+
+def _pipe_node_areas(folder: Path) -> dict[str, float]:
+    with h5py.File(folder / GEOMETRY_HDF) as hdf:
+        table = hdf["Geometry/Pipe Nodes/Attributes"][:]
+    return {bytes(n).decode().strip(): float(a) for n, a in zip(table["Name"], table["Base Area"], strict=True)}
+
+
+def test_the_pipe_node_minimum_area_table_raises_the_named_nodes_in_the_written_geometry(tmp_path):
+    inp, csvs = _network_files(tmp_path)
+    folder = _build(_system(tmp_path, inp, csvs, {"J1": 10.0}), _hec_stage())
+    assert _pipe_node_areas(folder) == {"J1": pytest.approx(10.0), "O1": pytest.approx(0.0)}
+
+
+def test_a_minimum_area_below_the_translated_area_leaves_the_node_unchanged(tmp_path):
+    inp, csvs = _network_files(tmp_path)
+    folder = _build(_system(tmp_path, inp, csvs, {"J1": 1.0}), _hec_stage())
+    assert _pipe_node_areas(folder)["J1"] == pytest.approx(4.0)
+
+
+def test_a_minimum_area_for_an_unknown_node_is_refused_naming_it_and_builds_nothing(tmp_path):
+    inp, csvs = _network_files(tmp_path)
+    run_stage = _hec_stage()
+    with pytest.raises(ConfigurationError, match="F143594X"):
+        _build(_system(tmp_path, inp, csvs, {"F143594X": 10.0}), run_stage)
+    assert run_stage.calls == []
+
+
+def test_a_changed_minimum_area_table_is_a_new_shared_build(tmp_path):
+    inp, csvs = _network_files(tmp_path)
+    empty = _folder(_system(tmp_path, inp, csvs))
+    ten = _folder(_system(tmp_path, inp, csvs, {"J1": 10.0}))
+    twenty = _folder(_system(tmp_path, inp, csvs, {"J1": 20.0}))
+    assert len({empty, ten, twenty}) == 3
+    assert _folder(_system(tmp_path, inp, csvs, {"J1": 10.0})) == ten
 
 
 def test_a_changed_network_input_is_a_new_shared_build_and_an_unchanged_one_is_not_rebuilt(tmp_path):
@@ -322,3 +358,99 @@ def test_a_clearing_record_is_read_from_the_adapters_log_and_never_from_the_swmm
     assert post._summary_records("hecras2dpipe_swmm_node") == {EVENT_ILOC: ["max_depth"]}
     assert post._summary_records("hecras2dpipe_swmm_link") == {EVENT_ILOC: ["max_flow"]}
     assert post._summary_records("swmm_only_node") == {}
+
+
+# ---------------------------------------------------------------------------------------
+# AC-K2-1: the event plan step carries the shared timeout
+# ---------------------------------------------------------------------------------------
+
+
+def test_the_event_prepare_parameters_carry_the_event_timeout_not_the_script_default(tmp_path):
+    inp, csvs = _network_files(tmp_path, runoff=True)
+    system = _system(tmp_path, inp, csvs)
+    _build(system, _hec_stage())
+    (tmp_path / "hyg.csv").write_text("0,0.0\n0.25,1.0\n0.5,2.0\n")
+    (tmp_path / "locs.csv").write_text("5.0,-5.0\n")  # the centre of the DEM cell holding J1
+    swmm = tmp_path / "event.inp"
+    swmm.write_text("[OPTIONS]\nSTART_DATE 01/01/2020\nSTART_TIME 00:00:00\nEND_DATE 01/01/2020\nEND_TIME 00:30:00\n")
+    cfg = system._analysis.cfg_analysis
+    cfg.runoff_source, cfg.initial_condition = "swmm_hydrographs", None
+    cfg.hydraulic_timestep_s, cfg.TRITON_reporting_timestep_s = 5, 300
+    scenario = SimpleNamespace(
+        _system=system,
+        _analysis=system._analysis,
+        scen_paths=SimpleNamespace(
+            sim_folder=tmp_path / "sim", hyg_timeseries=tmp_path / "hyg.csv", hyg_locs=tmp_path / "locs.csv"
+        ),
+        _swmm_inp_for_sim_duration=lambda: swmm,
+    )
+    registry.get(KEY).build_inputs(scenario)
+    params = json.loads((tmp_path / "sim" / "out_hecras2dpipe" / "hecras_prepare.json").read_text())
+    assert params["stage"] == "event_prepare"
+    assert params["ras_timeout_s"] == family.EVENT_PREPARE_TIMEOUT_S == 21600
+
+
+# ---------------------------------------------------------------------------------------
+# AC-K3-1: the pipe key's event record is the one source of its files, and its stamp is the model's input stamp
+# ---------------------------------------------------------------------------------------
+
+
+def _event_scenario(tmp_path: Path, **system_kwargs):
+    """A scenario of a built hecras2dpipe shared build whose hydrograph pair and SWMM window exist."""
+    inp, csvs = _network_files(tmp_path, runoff=True)
+    system = _system(tmp_path, inp, csvs, **system_kwargs)
+    _build(system, _hec_stage())
+    (tmp_path / "hyg.csv").write_text("0,0.0\n0.25,1.0\n0.5,2.0\n")
+    (tmp_path / "locs.csv").write_text("5.0,-5.0\n")
+    swmm = tmp_path / "event.inp"
+    swmm.write_text("[OPTIONS]\nSTART_DATE 01/01/2020\nSTART_TIME 00:00:00\nEND_DATE 01/01/2020\nEND_TIME 00:30:00\n")
+    cfg = system._analysis.cfg_analysis
+    cfg.runoff_source, cfg.initial_condition = "swmm_hydrographs", None
+    cfg.hydraulic_timestep_s, cfg.TRITON_reporting_timestep_s = 5, 300
+    return SimpleNamespace(
+        _system=system,
+        _analysis=system._analysis,
+        scen_paths=SimpleNamespace(
+            sim_folder=tmp_path / "sim", hyg_timeseries=tmp_path / "hyg.csv", hyg_locs=tmp_path / "locs.csv"
+        ),
+        _swmm_inp_for_sim_duration=lambda: swmm,
+    )
+
+
+def test_the_pipe_input_stamp_follows_the_pipe_node_hydrograph_and_the_output_interval(tmp_path):
+    scenario = _event_scenario(tmp_path)
+    adapter = registry.get(KEY)
+    before = adapter.input_stamp(scenario)
+    assert before is not None and before == adapter.input_stamp(scenario)
+    scenario._analysis.cfg_analysis.TRITON_reporting_timestep_s = 600
+    assert adapter.input_stamp(scenario) != before
+    scenario._analysis.cfg_analysis.TRITON_reporting_timestep_s = 300
+    assert adapter.input_stamp(scenario) == before
+    (tmp_path / "hyg.csv").write_text("0,0.0\n0.25,5.0\n0.5,7.0\n")
+    assert adapter.input_stamp(scenario) != before
+
+
+def test_a_changed_minimum_area_table_changes_the_pipe_input_stamp_through_the_shared_build(tmp_path):
+    scenario = _event_scenario(tmp_path)
+    stamp = registry.get(KEY).input_stamp(scenario)
+    (tmp_path / "other").mkdir()
+    other = _event_scenario(tmp_path / "other", min_areas={"J1": 50.0})
+    # Two systems that differ only in the table are two shared builds, so their events are two records.
+    assert registry.get(KEY).event_inputs(other).shared_build != registry.get(KEY).event_inputs(scenario).shared_build
+    assert registry.get(KEY).input_stamp(other) != stamp
+
+
+def test_the_pipe_writer_writes_what_the_record_says_and_reads_no_other_input(tmp_path):
+    scenario = _event_scenario(tmp_path)
+    adapter = registry.get(KEY)
+    record = adapter.event_inputs(scenario)
+    # The inputs change after the record was taken: the files must still be the record's.
+    scenario._analysis.cfg_analysis.TRITON_reporting_timestep_s = 900
+    (tmp_path / "hyg.csv").write_text("0,0.0\n0.25,9.0\n0.5,9.0\n")
+    adapter.write_event_inputs(scenario, record)
+    out = tmp_path / "sim" / "out_hecras2dpipe"
+    assert (out / f"{family.PROJECT_STEM}.u{family.PLAN_NUMBER}").read_text() == record.unsteady_text
+    assert (out / f"{family.PROJECT_STEM}.p{family.PLAN_NUMBER}").read_text() == record.plan_text
+    params = json.loads((out / "hecras_prepare.json").read_text())
+    assert {k: v for k, v in params.items() if k not in {"project_dir", "result_path"}} == record.prepare_params
+    assert record.compute_params is None or (out / "hecras_compute.json").exists()

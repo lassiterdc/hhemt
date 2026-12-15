@@ -82,6 +82,8 @@ def _bare_scenario(prepared: bool) -> TRITONSWMM_scenario:
     """
     scenario = TRITONSWMM_scenario.__new__(TRITONSWMM_scenario)
     scenario.event_iloc = 0
+    # The resume check of a prepared scenario asks which adapters run, so the stand-in lists none.
+    scenario._system = SimpleNamespace(enabled_adapter_keys=(), cfg_system=SimpleNamespace())
     scenario.log = _log(prepared)
     return scenario
 
@@ -262,6 +264,8 @@ def _spy_build_inputs(monkeypatch, called: list[str]) -> None:
             called.append(_key)
 
         monkeypatch.setattr(type(registry.get(key)), "build_inputs", _record)
+        # The stand-in scenario cannot answer an input stamp, and the recorder writes no inputs to stamp.
+        monkeypatch.setattr(type(registry.get(key)), "input_stamp", lambda self, scenario: None, raising=False)
 
 
 def test_every_enabled_adapter_runs_its_act_once_in_registration_order(monkeypatch):

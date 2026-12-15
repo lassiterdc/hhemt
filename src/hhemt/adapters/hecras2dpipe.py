@@ -39,7 +39,6 @@ import hashlib
 import json
 import math
 import shlex
-import shutil
 from pathlib import Path
 
 from hhemt.adapters import _hecras_family as family
@@ -191,17 +190,23 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
         return Path(cfg.SWMM_model), paths
 
     @staticmethod
+    def _min_node_areas(system) -> dict[str, float]:
+        """The system's pipe-node minimum-area table (DR-3): node name to minimum base area in m2."""
+        return dict(getattr(system.cfg_system, "hecras_pipe_node_min_area_m2", None) or {})
+
+    @staticmethod
     def _translator_digest() -> str:
         """The SHA-256 of the translator's source, so a translator change is a new build."""
         return hashlib.sha256(Path(pipe.__file__).read_bytes()).hexdigest()
 
     def shared_stamp_extra(self, system) -> list[str]:
         """The SHA-256 of the SWMM file, of every supplementary CSV the analysis supplies and of the translator's
-        source (DR-3)."""
+        source, and the pipe-node minimum-area table (DR-3, DR-1)."""
         swmm_model, csvs = self._pipe_inputs(system)
         digests = [
             f"SWMM_model:{hashlib.sha256(swmm_model.read_bytes()).hexdigest()}",
             f"translator:{self._translator_digest()}",
+            f"min_node_area_m2:{json.dumps(self._min_node_areas(system), sort_keys=True)}",
         ]
         digests += [
             f"{name}:{hashlib.sha256(path.read_bytes()).hexdigest()}" for name, path in csvs.items() if path is not None
@@ -210,7 +215,7 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
 
     def _translate(self, system) -> pipe.PipeNetwork:
         swmm_model, csvs = self._pipe_inputs(system)
-        translation = pipe.translate_pipe_network(swmm_model, csvs)
+        translation = pipe.translate_pipe_network(swmm_model, csvs, self._min_node_areas(system))
         if translation.network is None:
             raise ConfigurationError(
                 field="SWMM_model",
@@ -251,17 +256,17 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
 
         return {"inflow_lines": False, "after_text": write_network, "after_prepare": check_types}
 
-    # --- build_inputs: the event's plan ---------------------------------------------------------------------------
+    # --- the event's inputs: the record and its writer (DR-2) ---------------------------------------------------------
 
-    def build_inputs(self, scenario) -> None:
-        """Copy the shared build, write the event's unsteady file (pipe-node hydrographs, outfall boundaries), plan and
-        parameters (DR-3, DR-9)."""
+    def event_inputs(self, scenario) -> family.EventInputs | None:
+        """The record of the event's unsteady file (pipe-node hydrographs, outfall boundaries), plan and parameters
+        (DR-3, DR-9); ``None`` when this key is not switched on."""
         self._require_route()
         system = scenario._system
         # The core runs a coupled adapter's act whenever any surface adapter runs (the TRITON-SWMM cfg rule), so the
         # act keeps its own gate: this key writes inputs only when the analysis lists it.
         if not registry.model_switched_on(KEY, system):
-            return
+            return None
         cfg_analysis = scenario._analysis.cfg_analysis
         mesh = family._mesh_settings(system.cfg_system)
         grid = family.prepared_grid(system)
@@ -269,17 +274,13 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
         if not family.shared_build_complete(shared):
             raise ValueError(f"the HEC-RAS shared build does not exist at {shared}; run setup with {self.COMPILE_FLAG}")
         self._refuse_unmeasured(scenario)
-        folder = family.run_dir(scenario, self.declare().output_dir)
-        if folder.exists():
-            shutil.rmtree(folder)
-        shutil.copytree(shared, folder, ignore=shutil.ignore_patterns("shared_result.json", "shared_build.log"))
-
         network = self._translate(system)
         types = json.loads((shared / NODE_TYPES_RECORD).read_text())
+        hyg_timeseries, hyg_locs = Path(scenario.scen_paths.hyg_timeseries), Path(scenario.scen_paths.hyg_locs)
         hydrographs = pipe.node_hydrographs(
             network,
-            Path(scenario.scen_paths.hyg_timeseries),
-            Path(scenario.scen_paths.hyg_locs),
+            hyg_timeseries,
+            hyg_locs,
             cell_centre_of=lambda x, y: grid.cell_centre(*grid.cell_of(x, y)),
         )
         boundaries, series = self._boundaries(scenario)
@@ -298,30 +299,33 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
             end = _clip_to_series(start, end, hydrograph_rows=steps, interval_s=settings.hydrograph_interval_s)
         text = hp.write_unsteady_text(settings, {}, [], boundaries, series)
         text += "\n".join(_pipe_blocks(network, types, hydrographs, settings, start, steps)) + "\n"
-        hp.write_text_file(family.project_file(folder, f"u{family.PLAN_NUMBER}"), text)
-        hp.write_text_file(
-            family.project_file(folder, f"p{family.PLAN_NUMBER}"),
-            hp.write_plan_text(start, end, settings, title=family.PROJECT_STEM),
+        prepare_params = family.event_prepare_params()
+        return family.EventInputs(
+            shared_build=shared.name,
+            unsteady_settings=dataclasses.asdict(settings),
+            start=start.isoformat(),
+            end=end.isoformat(),
+            files={
+                "hydrograph_timeseries": family.file_sha256(hyg_timeseries),
+                "hydrograph_locations": family.file_sha256(hyg_locs),
+            },
+            unsteady_text=text,
+            plan_text=hp.write_plan_text(start, end, settings, title=family.PROJECT_STEM),
+            prepare_params=prepare_params,
+            script_sha256=hp.preparation_script_sha256(),
+            compute_params=(
+                {**prepare_params, "stage": "full_compute", "ras_timeout_s": WINE_COMPUTE_TIMEOUT_S}
+                if self.route == "wine"
+                else None
+            ),
         )
-        z_folder = f"Z:{folder}".replace("/", "\\")
-        params = {
-            "stage": "event_prepare",
-            "project_dir": z_folder,
-            "ras_version": family.HECRAS_VERSION,
-            "plan": family.PLAN_NUMBER,
-            "geometry": family.GEOMETRY_NUMBER,
-            "result_path": f"Z:{folder / 'prepare_result.json'}".replace("/", "\\"),
-            "ras_flags": family.RAS_FLAGS,
-        }
-        staged = hp.stage_preparation_script(folder, params)
-        (folder / "script.sha256").write_text(staged.sha256 + "\n")
-        if self.route == "wine":
-            compute = {
-                **params,
-                "stage": "full_compute",
-                "result_path": f"Z:{folder / 'compute_result.json'}".replace("/", "\\"),
-                "ras_timeout_s": WINE_COMPUTE_TIMEOUT_S,
-            }
+
+    def write_event_inputs(self, scenario, record: family.EventInputs) -> None:
+        """The family's writer, and on route wine the full-compute parameters the solve stage reads."""
+        super().write_event_inputs(scenario, record)
+        if record.compute_params is not None:
+            folder = family.run_dir(scenario, self.declare().output_dir)
+            compute = {**record.compute_params, **family._run_paths(folder, "compute_result.json")}
             (folder / COMPUTE_PARAMETERS).write_text(json.dumps(compute, indent=2, sort_keys=True) + "\n")
 
     # --- consolidate: the pipe summaries (DR-7) ---------------------------------------------------------------------

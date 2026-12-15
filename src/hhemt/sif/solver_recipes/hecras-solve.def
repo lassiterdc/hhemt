@@ -1,0 +1,87 @@
+# =============================================================================
+# hhemt HEC-RAS 2D native solve image (DR-5).
+#
+# PURPOSE: the image the HEC-RAS solve stage runs in: the native Linux solver folder of the
+# HEC-RAS 7.0.2 installer (RasUnsteady, RasGeomPreprocess, run_helper.sh and libs/), laid out at
+# /opt/hhemt/hecras/Linux/Linux (hhemt.adapters._hecras_family.NATIVE_SOLVER_IN_IMAGE), plus the two
+# MKL vector-math libraries the bundle does not ship: libmkl_vml_def.so.1 and libmkl_vml_cmpt.so.1,
+# in libs/mkl. Without them a pipe solve stops at the first MKL vector-math call on a node whose CPU
+# the bundle's own MKL files do not cover (an AMD node), which a scratch copy injected through
+# extra_exec_args used to hide. The image carries the Wine-free solve only; the preparation stage runs
+# in the separate image that hecras-prepare.def describes.
+#
+# LICENSE (ADR-21, SR-3): hhemt never downloads, builds or publishes the HEC-RAS solver. The user
+# supplies the solver folder from their own copy of HEC-RAS 7.0.2, builds the image themselves, and
+# files it with `hhemt import-image`. The adapters' license declaration (_hecras_family.LICENSED_PROGRAMS)
+# records no oneMKL entry yet. The programs this image holds are:
+#   1. the HEC-RAS 7.0.2 native Linux solver folder, from the user's own installation;
+#   2. Intel oneMKL 2021.4.0 (PyPI package mkl, wheel mkl-2021.4.0-py2.py3-none-manylinux1_x86_64.whl,
+#      sha256 below): only libmkl_vml_def.so.1 and libmkl_vml_cmpt.so.1 are taken from it. The wheel
+#      is Intel's redistributable build, under the Intel Simplified Software License.
+#
+# BUILD CONTEXT: run `apptainer build` from a directory that holds `Linux/`, the user's copy of the
+# installer's `Linux/Linux` folder, so that the file `Linux/Linux/RasUnsteady` exists beside this recipe's
+# working directory. In a Windows installation of HEC-RAS 7.0.2 the folder is
+# "C:\Program Files (x86)\HEC\HEC-RAS\7.0.2\Linux" (its own subfolder Linux holds the solver).
+#
+# MKL SOURCE (open item OI-2): libmkl_vml_def.so.1 and libmkl_vml_cmpt.so.1 must match the release of
+# the bundle's libmkl_core.so.1. The `.1` suffix is the shared-object version of oneMKL 2021.x; oneMKL
+# 2022 changed it to `.2` (checked in the PyPI wheels: mkl 2021.4.0 holds libmkl_core.so.1,
+# libmkl_vml_def.so.1 and libmkl_vml_cmpt.so.1; mkl 2022.2.1 holds the `.2` set), so 2021.4.0, the last
+# release with the `.1` names, is the pin. The recipe checks that the image's own libmkl_core.so.1 is
+# present. That the pinned release loads beside the bundle's libmkl_core.so.1 is shown only by one pipe
+# solve on this image on an AMD node, with no inherited path holding an MKL file; that run closes OI-2,
+# and the extra_exec_args MKL entry stays until it does.
+# =============================================================================
+
+Bootstrap: docker
+# ubuntu:22.04 pinned by its multi-arch index digest; digest-only form (apptainer rejects tag@digest).
+From: ubuntu@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+
+%files
+    Linux/Linux /opt/hhemt/hecras/Linux/Linux
+
+%post
+    set -eu
+    export DEBIAN_FRONTEND=noninteractive
+    SOLVER=/opt/hhemt/hecras/Linux/Linux
+    # The user's solver folder must be the folder that holds the solver and its libs.
+    test -f "$SOLVER/RasUnsteady"
+    test -f "$SOLVER/libs/mkl/libmkl_core.so.1"
+    # Rootless build: apt's sandbox user is not mapped.
+    printf 'APT::Sandbox::User "root";\n' > /etc/apt/apt.conf.d/00rootless-nosandbox
+    apt-get update
+    apt-get install -y --no-install-recommends ca-certificates wget unzip libgomp1
+    # The two MKL vector-math libraries the bundle lacks, from the pinned PyPI wheel.
+    cd /tmp
+    wget -q -O mkl.whl https://files.pythonhosted.org/packages/68/08/e5fe13998ed4c08300cea8cd14e249bf17340b1dd6f5b859ed00d3914125/mkl-2021.4.0-py2.py3-none-manylinux1_x86_64.whl
+    echo "398dbf2b0d12acaf54117a5210e8f191827f373d362d796091d161f610c1ebfb  mkl.whl" | sha256sum -c -
+    unzip -q -j mkl.whl \
+        "mkl-2021.4.0.data/data/lib/libmkl_vml_def.so.1" \
+        "mkl-2021.4.0.data/data/lib/libmkl_vml_cmpt.so.1" \
+        -d "$SOLVER/libs/mkl"
+    chmod 0755 "$SOLVER/libs/mkl/libmkl_vml_def.so.1" "$SOLVER/libs/mkl/libmkl_vml_cmpt.so.1"
+    chmod +x "$SOLVER/RasUnsteady"
+    test -f "$SOLVER/libs/mkl/libmkl_vml_def.so.1"
+    test -f "$SOLVER/libs/mkl/libmkl_vml_cmpt.so.1"
+    rm -f /tmp/mkl.whl
+    apt-get clean
+    rm -rf /var/lib/apt/lists/*
+
+%help
+    The native solve image (see the header). Build from a directory that holds Linux/Linux, the solver
+    folder of the user's HEC-RAS 7.0.2:
+
+      apptainer build hecras-solve.sif hecras-solve.def
+
+    Check the MKL files and file the image:
+
+      apptainer exec hecras-solve.sif ls /opt/hhemt/hecras/Linux/Linux/libs/mkl/libmkl_vml_def.so.1
+      hhemt import-image hecras-solve.sif
+
+    The solve stage runs RasUnsteady from /opt/hhemt/hecras/Linux/Linux with that folder's libs,
+    libs/mkl and libs/rhel_8 on LD_LIBRARY_PATH; the adapter builds that environment.
+
+%labels
+    org.hhemt.image_role hecras-solve
+    org.hhemt.licensed_programs hec-ras-linux-solver,intel-onemkl-2021.4.0-vml

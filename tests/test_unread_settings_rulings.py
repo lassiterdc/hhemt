@@ -704,6 +704,13 @@ def test_preflight_validate_checks_the_analysis_request_against_its_partition_ca
         "_validate_fetch_buffer",
         "_validate_footprint_treatment",
         "_validate_prebuilt_model_directories",
+        # The whole-analysis checks of the HEC-RAS build chunks read stanzas this caps test never configures.
+        "_validate_adapter_capabilities",
+        "_validate_initial_condition",
+        "_validate_data_years",
+        "_validate_runoff_source",
+        "_validate_open_water_seeding",
+        "_validate_supplementary_inputs",
     ):
         monkeypatch.setattr(validation, name, lambda *a, **k: None)
     hpc = SimpleNamespace(partitions={"p": PartitionSpec(max_cpus_per_task=4)})

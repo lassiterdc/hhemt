@@ -654,3 +654,58 @@ def test_base_area_ratio_cap_leaves_pairs_under_the_limit_and_skips_conduits_at_
     huge = _ratio_network({"S": 1.0e6, "O": 1.0}, {"O": "outfall"}, [("S", "O")])
     assert hp._cap_base_area_ratio(huge).node("O").base_area_m2 == 1.0
     assert hp._cap_base_area_ratio(huge).node("S").base_area_m2 == 1.0e6  # a conduit at an outfall is skipped
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# Pipe-node minimum-area table (DR-3)
+# ----------------------------------------------------------------------------------------------------------------
+
+
+def _pond_beside_a_junction(tmp_path: Path) -> Mini:
+    """J1 (4 m^2) -> S1 (a 100 m x 100 m pyramid, 10000 m^2) -> O1: the cap lowers S1 to 90 x 4 = 360 m^2."""
+    return Mini(tmp_path, storage="PYRAMIDAL 100 100 0")
+
+
+def _areas(translation: hp.PipeTranslation) -> dict[str, float]:
+    return {n.name: n.base_area_m2 for n in _accepted(translation).nodes}
+
+
+def test_a_minimum_area_raises_only_the_named_node_and_leaves_every_other_node_as_capped(tmp_path: Path) -> None:
+    m = _pond_beside_a_junction(tmp_path)
+    unfloored = _areas(m.translate())
+    assert unfloored == {"J1": 4.0, "S1": pytest.approx(360.0), "O1": 0.0}
+    floored = _areas(hp.translate_pipe_network(m.inp, m.csvs, {"J1": 10.0}))
+    assert floored == {"J1": 10.0, "S1": pytest.approx(360.0), "O1": 0.0}
+
+
+def test_a_minimum_area_is_applied_after_the_cap_so_a_raised_node_does_not_change_what_the_cap_lowers(
+    tmp_path: Path,
+) -> None:
+    m = _pond_beside_a_junction(tmp_path)
+    # Floored before the cap, J1 = 500 would put the pair at ratio 20 and leave S1 at 10000; after the cap S1 is 360.
+    areas = _areas(hp.translate_pipe_network(m.inp, m.csvs, {"J1": 500.0}))
+    assert areas["J1"] == 500.0
+    assert areas["S1"] == pytest.approx(360.0)
+
+
+def test_a_minimum_area_never_lowers_a_node(tmp_path: Path) -> None:
+    m = _pond_beside_a_junction(tmp_path)
+    assert _areas(hp.translate_pipe_network(m.inp, m.csvs, {"J1": 1.0, "S1": 50.0}))["J1"] == 4.0
+    assert _areas(hp.translate_pipe_network(m.inp, m.csvs, {"S1": 50.0}))["S1"] == pytest.approx(360.0)
+
+
+def test_an_empty_or_absent_minimum_area_table_changes_nothing(tmp_path: Path) -> None:
+    m = _pond_beside_a_junction(tmp_path)
+    expected = _accepted(m.translate())
+    assert _accepted(hp.translate_pipe_network(m.inp, m.csvs, {})) == expected
+    assert _accepted(hp.translate_pipe_network(m.inp, m.csvs, None)) == expected
+
+
+def test_a_minimum_area_for_a_name_that_is_no_node_is_refused_naming_it_with_the_table_as_the_field(
+    tmp_path: Path,
+) -> None:
+    m = _pond_beside_a_junction(tmp_path)
+    translation = hp.translate_pipe_network(m.inp, m.csvs, {"J1": 10.0, "F143594X": 10.0, "J2X": 5.0})
+    _refused(translation, "F143594X", "J2X")
+    assert {f.field for f in translation.findings} == {"hecras_pipe_node_min_area_m2"}
+    assert len(translation.findings) == 2  # the real node J1 is not a finding

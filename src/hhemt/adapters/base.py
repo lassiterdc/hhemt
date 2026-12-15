@@ -541,6 +541,19 @@ def validate_stage_chain(stages: tuple[LaunchStage, ...]) -> tuple[LaunchStage, 
     return stages
 
 
+def input_stamp_of(adapter: object, scenario: TRITONSWMM_scenario) -> str | None:
+    """The stamp of the inputs ``adapter``'s build-inputs act consumes for ``scenario``, or ``None`` when it has none.
+
+    The stamp is an optional read, not a seventh act: ``input_stamp(scenario)`` is a plain method an adapter that
+    can name its inputs defines, and the answer is a string that changes whenever any value its writer consumes
+    changes. An adapter without the method, or one that returns ``None`` (an adapter not running for this
+    scenario, or one whose inputs are all on disk already), has no stamp, and the core keeps its behaviour:
+    nothing is recorded or compared. Adapters are structural (no base class), so the default lives here.
+    """
+    act = getattr(adapter, "input_stamp", None)
+    return None if act is None else act(scenario)
+
+
 @runtime_checkable
 class SolverAdapter(Protocol):
     """The six-act adapter interface (ADR-2).

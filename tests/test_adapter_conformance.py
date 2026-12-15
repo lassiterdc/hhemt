@@ -678,10 +678,21 @@ def test_the_shared_build_stamp_gains_the_network_inputs_and_no_other_key_moves(
     from hhemt.adapters import _hecras_family as family
     from hhemt.adapters import _hecras_project as hp
 
-    system = SimpleNamespace(cfg_system=SimpleNamespace(system_directory="/s"))
+    system = SimpleNamespace(
+        cfg_system=SimpleNamespace(system_directory="/s", toggle_use_constant_mannings=True, constant_mannings=0.03)
+    )
     mesh, grid = hp.MeshSettings("grid_matched"), hp.PreparedGrid(2, 2, 10.0, 0.0, 20.0)
     unextended = hashlib.sha256(
-        json.dumps([mesh.mode, grid.__dict__, family.HECRAS_VERSION, "hydrology"], sort_keys=True).encode()
+        json.dumps(
+            [
+                mesh.mode,
+                grid.__dict__,
+                family.HECRAS_VERSION,
+                "hydrology",
+                family.roughness_identity(system.cfg_system),
+            ],
+            sort_keys=True,
+        ).encode()
     ).hexdigest()
     assert family.shared_build_dir(system, mesh, grid, "hydrology").name == unextended[:16]
     first = family.shared_build_dir(system, mesh, grid, "hydrology", ["SWMM_model:aa"])

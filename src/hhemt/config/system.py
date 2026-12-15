@@ -1,3 +1,4 @@
+import math
 import warnings
 from pathlib import Path
 from typing import Literal
@@ -446,6 +447,19 @@ class system_config(cfgBaseModel):
             },
         ),
     )
+    hecras_pipe_node_min_area_m2: dict[str, float] = Field(
+        default_factory=dict,
+        description=(
+            "Minimum base area, in m2, of named SWMM nodes in the `hecras2dpipe` pipe network, by node name. "
+            "Empty by default. After the translator lowers the larger end of a conduit whose end nodes' base "
+            "areas differ by more than a factor of 1000, it raises each named node to the larger of its "
+            "translated area and the minimum. A name that is not a node of the translated network is refused "
+            "when the pipe network is translated. The table enters the `hecras2dpipe` shared-build stamp, so "
+            "a changed table builds a new shared geometry. Use it to hold a small junction above the area at "
+            "which the HEC-RAS pipe solver goes unstable next to a large neighbour."
+        ),
+        json_schema_extra=field_meta(),
+    )
     # ATTRIBUTES
     landuse_lookup_class_id_colname: str | None = Field(
         None,
@@ -615,6 +629,15 @@ class system_config(cfgBaseModel):
         for path in referenced:
             if not Path(path).expanduser().exists():
                 raise ValueError(f"File does not exist: {Path(path).expanduser()}")
+        return v
+
+    @field_validator("hecras_pipe_node_min_area_m2", mode="after")
+    @classmethod
+    def _check_hecras_pipe_node_min_area(cls, v):
+        """Refuse a minimum area that is not a positive finite number."""
+        for name, area in v.items():
+            if not math.isfinite(area) or area <= 0.0:
+                raise ValueError(f"hecras_pipe_node_min_area_m2[{name!r}] must be a positive finite area, got {area}")
         return v
 
     @field_validator("hecras_mesh", mode="after")

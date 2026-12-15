@@ -23,6 +23,7 @@ import json
 import shlex
 import shutil
 from collections.abc import Mapping, Sequence
+from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -51,6 +52,10 @@ RAS_FLAGS = "-c -Linux"
 #: The Ras.exe geometry-preprocess timeout the shared build allows. The preparation script's own default (600 s) is
 #: too short for the 1.10 m terrain (1.66 M cells), whose plain-mesh preprocess exceeded it (measured on Rivanna).
 SHARED_BUILD_TIMEOUT_S = 6 * 3600
+
+#: The Ras.exe timeout the per-event plan step allows, passed by every HEC-RAS adapter. The preparation script's own
+#: default (600 s) is too short at 1.10 m, where the plan step writes the geometry HDF and then runs past it.
+EVENT_PREPARE_TIMEOUT_S = 6 * 3600
 
 #: The names the project's files carry in every run directory.
 PROJECT_STEM = "proj"
@@ -363,16 +368,76 @@ def shared_build_dir(
 
     The geometry holds one inflow line for every cell the runoff source can send water to, so two sources that
     name different cells (the hydrology outlets and the flooding nodes) are two builds, and a key never reads a
-    geometry built for the other's lines. ``extra`` is a key's further build inputs (DR-3: the SHA-256 of the SWMM
-    file and of each supplementary CSV for ``hecras2dpipe``); a key with none keeps the stamp it always had.
+    geometry built for the other's lines. The stamp is total over the system-config inputs that change the bytes of
+    the build (DR-1): the mesh, the prepared grid, the HEC-RAS release, the source and the effective roughness
+    (:func:`roughness_identity`), so a changed roughness route or raster is a new build and never a silent reuse.
+    ``extra`` is a key's further build inputs (DR-3: the SHA-256 of the SWMM file and of each supplementary CSV for
+    ``hecras2dpipe``, and its pipe-node minimum-area table); a key with none adds nothing.
     """
-    stamped = [mesh.mode, grid.__dict__, HECRAS_VERSION, source]
+    stamped = [mesh.mode, grid.__dict__, HECRAS_VERSION, source, roughness_identity(system.cfg_system)]
     if mesh.mode == "variable":
         stamped.append(_variable_mesh_stamp(mesh))
     if extra:
         stamped.append(list(extra))
     stamp = hashlib.sha256(json.dumps(stamped, sort_keys=True).encode()).hexdigest()
     return Path(system.cfg_system.system_directory) / "hecras" / stamp[:16]
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# The event's inputs (DR-2): one record, one writer
+# ----------------------------------------------------------------------------------------------------------------
+
+
+def event_prepare_params() -> dict:
+    """The event-prepare parameters of the preparation script, without the run's paths (the writer adds those)."""
+    return {
+        "stage": "event_prepare",
+        "ras_version": HECRAS_VERSION,
+        "plan": PLAN_NUMBER,
+        "geometry": GEOMETRY_NUMBER,
+        "ras_flags": RAS_FLAGS,
+        "ras_timeout_s": EVENT_PREPARE_TIMEOUT_S,
+    }
+
+
+@dataclass(frozen=True)
+class EventInputs:
+    """Everything an event's input writer consumes (DR-2): the record :meth:`HecrasAdapter.event_inputs` returns.
+
+    The writer (:meth:`HecrasAdapter.write_event_inputs`) takes this record and nothing else, so two events whose
+    records are equal write equal files, and :meth:`stamp` is a function of every value the files depend on: a new
+    writer input enters the stamp by entering the record.
+
+    ``shared_build`` is the name of the shared-build directory (DR-1); ``unsteady_settings``, ``start`` and ``end``
+    are the plan's numbers (``start`` and ``end`` ISO text, after the hydrograph clip); ``files`` maps the name of
+    each per-event input file read to its SHA-256; ``unsteady_text`` and ``plan_text`` are the two rendered project
+    files; ``prepare_params`` are the event-prepare parameters without paths; ``script_sha256`` is the staged
+    preparation script's SHA-256; ``compute_params`` are a key's further compute-stage parameters, or ``None``.
+    """
+
+    shared_build: str
+    unsteady_settings: dict
+    start: str
+    end: str
+    files: dict
+    unsteady_text: str
+    plan_text: str
+    prepare_params: dict
+    script_sha256: str
+    compute_params: dict | None = None
+
+    def stamp(self) -> str:
+        """The SHA-256 of this record's canonical JSON: the input stamp a model's log carries."""
+        return hashlib.sha256(json.dumps(asdict(self), sort_keys=True).encode()).hexdigest()
+
+
+def file_sha256(path: Path) -> str:
+    """The SHA-256 of the file at ``path``, read in blocks."""
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
 
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -493,10 +558,40 @@ class HecrasAdapter:
         """The runoff source whose cells the shared geometry gets inflow lines for (DR-7): the descriptor's own."""
         return self.declare().runoff_sources["swmm_hydrographs"]
 
-    # --- build_inputs: the event's plan ---------------------------------------------------------------------------
+    # --- build_inputs: the event's plan (DR-2: a record, then a writer that takes only the record) ----------------
 
-    def build_inputs(self, scenario) -> None:  # pragma: no cover - the input writer is the key's own
+    def event_inputs(self, scenario) -> EventInputs | None:  # pragma: no cover - the record is the key's own
+        """The record every value of this event's input files comes from, or ``None`` when this key writes none."""
         raise NotImplementedError
+
+    def build_inputs(self, scenario) -> None:
+        """Write the event's inputs from its record: the shared build copied, the plan, hydrographs and parameters."""
+        record = self.event_inputs(scenario)
+        if record is not None:
+            self.write_event_inputs(scenario, record)
+
+    def input_stamp(self, scenario) -> str | None:
+        """The stamp of the inputs :meth:`build_inputs` consumes (DR-2); ``None`` when this key writes none here."""
+        record = self.event_inputs(scenario)
+        return None if record is None else record.stamp()
+
+    def write_event_inputs(self, scenario, record: EventInputs) -> None:
+        """Copy the shared build into the event's folder and write the plan, unsteady text and parameters of ``record``.
+
+        Nothing is rebuilt per event: the terrain and the preprocessed geometry are copied from the shared build, and
+        the preparation stage preprocesses only the plan. This reads no value but the record's.
+        """
+        cfg_system = scenario._system.cfg_system
+        shared = Path(cfg_system.system_directory) / "hecras" / record.shared_build
+        folder = run_dir(scenario, self.declare().output_dir)
+        if folder.exists():
+            shutil.rmtree(folder)
+        shutil.copytree(shared, folder, ignore=shutil.ignore_patterns("shared_result.json", "shared_build.log"))
+        hp.write_text_file(project_file(folder, f"u{PLAN_NUMBER}"), record.unsteady_text)
+        hp.write_text_file(project_file(folder, f"p{PLAN_NUMBER}"), record.plan_text)
+        params = {**record.prepare_params, **_run_paths(folder, "prepare_result.json")}
+        staged = hp.stage_preparation_script(folder, params)
+        (folder / "script.sha256").write_text(staged.sha256 + "\n")
 
     # --- compose_launch: two stages -------------------------------------------------------------------------------
 
@@ -985,7 +1080,7 @@ def _roughness_on_grid(cfg_system, grid: hp.PreparedGrid, epsg: int):
     return values
 
 
-def _constant_mannings(cfg_system) -> float:
+def _constant_mannings(cfg_system, *, quiet: bool = False) -> float:
     """Manning's n of the geometry text: one value, because the geometry text takes one.
 
     ``toggle_use_constant_mannings`` gives the system's constant. A Manning's raster is refused unless
@@ -994,7 +1089,8 @@ def _constant_mannings(cfg_system) -> float:
     (every valid cell when that field is unset) for this one value. Under ``raster_mean`` it is the model's n, and the
     reduction is a confound against a model that reads the raster (TRITON, SWMM-coupled): the spatial structure of
     roughness is lost. Under ``land_cover_raster`` it is the base n of the cells the land-cover layer leaves
-    unclassed, and the layer (:func:`land_cover_route`) carries the spatial structure.
+    unclassed, and the layer (:func:`land_cover_route`) carries the spatial structure. ``quiet`` suppresses the
+    progress line, for the stamp's read of the same value.
     """
     if cfg_system.toggle_use_constant_mannings:
         return float(cfg_system.constant_mannings)
@@ -1025,8 +1121,39 @@ def _constant_mannings(cfg_system) -> float:
             message=f"no wet-domain cell of {products.roughness} has a positive Manning's n; the mean is undefined",
         )
     value = float(roughness[mask].mean())
-    print(f"[HEC-RAS] single Manning's n = {value:.5f} (mean of {int(mask.sum())} wet-domain cells)", flush=True)
+    if not quiet:
+        print(f"[HEC-RAS] single Manning's n = {value:.5f} (mean of {int(mask.sum())} wet-domain cells)", flush=True)
     return value
+
+
+def roughness_identity(cfg_system) -> dict:
+    """What the shared geometry's Manning's n depends on, as the shared-build stamp records it (DR-1).
+
+    (a) The route, ``hecras_mannings`` and ``toggle_use_constant_mannings``. (b) The geometry's single n, as
+    :func:`_constant_mannings` returns it: the constant, or the wet-domain mean of ``roughness.tif``, which already
+    folds in the raster's bytes and ``dem_outside_watershed_height``, so a changed raster or mask changes the stamp
+    under ``raster_mean`` too. (c) Under the land-cover route, the SHA-256 of the prepared ``roughness.tif`` and the
+    class step :data:`hp.LAND_COVER_N_STEP`, because the per-cell n values of the layer come from those two.
+    """
+    identity = {
+        "hecras_mannings": getattr(cfg_system, "hecras_mannings", "refuse"),
+        "toggle_use_constant_mannings": bool(cfg_system.toggle_use_constant_mannings),
+        "n": _constant_mannings(cfg_system, quiet=True),
+    }
+    if land_cover_route(cfg_system):
+        from hhemt.surface.locator import SurfaceProducts
+
+        identity["roughness_sha256"] = file_sha256(SurfaceProducts.for_system(cfg_system).roughness)
+        identity["n_step"] = hp.LAND_COVER_N_STEP
+    return identity
+
+
+def _run_paths(folder: Path, result_name: str) -> dict[str, str]:
+    """The two Windows-form paths of a preparation parameter file: the project directory and its result record."""
+    return {
+        "project_dir": f"Z:{folder}".replace("/", "\\"),
+        "result_path": f"Z:{folder / result_name}".replace("/", "\\"),
+    }
 
 
 def hydrology_inflow_nodes(swmm_model: Path) -> list[tuple[float, float]]:

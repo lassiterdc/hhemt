@@ -5920,3 +5920,19 @@ non_breaking_allowlist:
     layout_signature: b305f126fa0f4d5fd0a1f8aaddd654fc8efb5d4a3c6b0f9edbf27769833e6c16
     justification: |-
       Non-breaking (Landing L5): adds the land-cover roughness option with a default that keeps the earlier behaviour; existing system trees read unchanged.
+  - path: src/hhemt/config/system.py
+    layout_signature: 85fb149d4df3bbc18b6f6e2af14b571f6518897a0842b0bf73c4303daae185da
+    justification: |-
+      Adds hecras_pipe_node_min_area_m2 to the system config: an optional field with an empty default, so an existing config loads unchanged and no on-disk layout moves.
+  - path: src/hhemt/config/reprex_taxonomy.py
+    layout_signature: 6853e4db9a12e915a3accc1b16cb64183dca5ec7362a48c5f0b2f44e58cc5c12
+    justification: |-
+      Buckets the new optional hecras_pipe_node_min_area_m2 field as an experiment field; no on-disk layout moves.
+  - path: src/hhemt/scenario.py
+    layout_signature: 18057d0a89ac945d859d39a8ad64c3e6946e42d7640164830cdee6bc4425fb47
+    justification: |-
+      additive: the model log gains a defaulted inputs_stamp field; prepare_scenario re-prepares an adapter whose input stamp changed. No on-disk key is renamed or removed
+  - path: src/hhemt/log.py
+    layout_signature: 3d09350948f32290424d7660556ef0e0971ab8212d73cd7a2cf391048c7affa2
+    justification: |-
+      additive: the model log gains a defaulted inputs_stamp field; prepare_scenario re-prepares an adapter whose input stamp changed. No on-disk key is renamed or removed

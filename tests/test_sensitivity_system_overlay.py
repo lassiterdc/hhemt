@@ -102,6 +102,8 @@ def _alternate(tmp_path: Path, name: str, current):
         return next(choice for choice in typing.get_args(annotation) if choice != current)
     if name == "landuse_class_mannings_overrides":
         return {7: 0.07}
+    if name == "hecras_pipe_node_min_area_m2":
+        return {"alt_node": 25.0}
     if name == "solver_license_acceptance":
         return {"triton": "alt-terms-version"}
     if name == "solver_images":
