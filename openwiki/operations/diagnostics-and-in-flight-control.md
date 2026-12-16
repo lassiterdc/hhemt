@@ -5,12 +5,14 @@ description: Artifact-first triage, structured validation, scheduler and resume 
 tags: [diagnostics, operations, status, recovery, liveness]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T05:15:23.570Z
+    at: 2026-12-16T05:15:16.549Z
 sources:
   - id: openwiki-source-fcae922be8b4da21a5427bac
     resource: repo://docs/how-to/diagnosing-a-failed-run.md
   - id: openwiki-source-d0aca4d822ef0805992e41ff
     resource: repo://docs/how-to/in-flight-operations.md
+  - id: openwiki-source-8047fbcee71830876d19eaad
+    resource: repo://src/hhemt/adapters/_hecras_family.py
   - id: openwiki-source-9760498c3e46b9bbad0459f1
     resource: repo://src/hhemt/adapters/swmm.py
   - id: openwiki-source-5431e03c2c45d821378132c1
@@ -37,11 +39,13 @@ sources:
     resource: repo://src/hhemt/run_simulation_runner.py
   - id: openwiki-source-76507eb2d2ecd573f79f8fd2
     resource: repo://src/hhemt/run_simulation.py
+  - id: openwiki-source-92b126da4e4928a37957abfc
+    resource: repo://src/hhemt/scenario.py
   - id: openwiki-source-311c55f667b580280c8e1378
     resource: repo://src/hhemt/slurm_job_recovery.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
+generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
 ---
 
 # Diagnosing and controlling analyses
@@ -69,6 +73,16 @@ Choose the least expensive repair consistent with surviving inputs:
 | Failed launch mentions PMIx `gds_shmem2` | Inspect the matched line; use `pmix_gds: hash` in the HPC system profile with a toolkit revision that supports it. |
 
 These are routing rules from the [failed-run guide](../../docs/how-to/diagnosing-a-failed-run.md), not permission to assume raw outputs survive configured retention. See [reprocessing and retention](../workflows/reprocessing-and-retention.md).
+
+## Distinguish HEC-RAS preparation from solve
+
+- **Shared setup:** Start with the setup log and the `system_directory/hecras/<stamp>/` directory it names. `shared_build.log` contains stage output; `shared_result.json` contains step verdicts. The geometry HDF and a nonempty, all-successful step record are required. If the adapter's post-preparation check rejects the build, inspect `shared_build_refusal.txt`.
+- **Event preparation:** In the model's event output directory, read `prepare_result.json` for the failed step and the model log for Wine or Ras.exe output. Event plan preprocessing passes a six-hour Ras.exe timeout; that is neither a solve timeout nor the scheduler walltime. A missing record does not establish a timeout: the script writes it after running the steps and may not have reached that write. A successful record alone is insufficient; the plan `.tmp.hdf`, `.b01`, and `.x01` inputs must also exist.
+- **Solve:** Check the solve finish marker and the `Results` group in the adapter's result HDF. On the native route, a partially solved `.tmp.hdf` can already contain `Results` without the finish marker. The adapter then marks preparation incomplete so that retry writes a fresh plan HDF rather than submitting the partially solved file again.
+
+For `tritonswmm` with `require_launch_provenance`, inspect the scenario's `logs/launch_record.json` and the rule error before reading a model log as evidence of a new attempt. Refusal occurs before the solver starts and before the runner opens that attempt's model log. The record distinguishes pin resolution failures and missing or mismatched host receipts from a missing partition image. See [solver builds](../integrations/solver-builds-and-containers.md) for the evidence recorded by each route.
+
+On an already prepared scenario, a changed adapter input stamp triggers re-preparation for that adapter alone. Look for the `re-preparing ... alone` message and the model log's `inputs_stamp`. The repair resets that model's run and processing completion evidence, not peer models or aggregate consolidation flags, and records the new stamp last. Missing old stamps and adapters without a stamp are not compared.
 
 ## Status and validation are different products
 

@@ -5,10 +5,12 @@ description: Choose a rebuild floor, understand mtime and log invalidation, and 
 tags: [reprocessing, retention, recovery]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T05:15:23.570Z
+    at: 2026-12-16T05:15:16.549Z
 sources:
   - id: openwiki-source-4cbe2a3b27f6672d80e091b7
     resource: repo://docs/how-to/forcing-reruns.md
+  - id: openwiki-source-8047fbcee71830876d19eaad
+    resource: repo://src/hhemt/adapters/_hecras_family.py
   - id: openwiki-source-27aa71ade9d5e148a1f5cfc6
     resource: repo://src/hhemt/adapters/hecras2dpipe.py
   - id: openwiki-source-8eb86505dd5d79a25ac5bae9
@@ -37,7 +39,7 @@ sources:
     resource: repo://src/hhemt/wipe_guard.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
+generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
 ---
 
 # Reprocessing, invalidation, and data retention
@@ -99,6 +101,16 @@ The adapter owns its raw `out_tritonloose` directory and processed store paths. 
 ### HEC-RAS pipe summaries
 
 `hecras2dpipe` reads the solved plan HDF and writes per-event node and link summary stores. Its processing log records successful writes, not permission to delete them. Analysis consolidation puts them in `hecras2dpipe/swmm_node/summary` and `hecras2dpipe/swmm_link/summary`; when clearing is enabled, the analysis verifies both consolidated slices before recording and performing deletion. This path publishes summaries, not per-scenario pipe time-series stores. Keep the plan HDF if those summaries may need rebuilding from solver results.
+
+### HEC-RAS native-mesh peaks
+
+Event processing reads the solved plan HDF and samples the prepared DEM at the mesh cell centres, then writes `processed/<key>_mesh_summary.zarr`. Analysis consolidation reads those event stores, not the plan HDFs. It drops the time axis, checks that face IDs, node IDs, node coordinates and face connectivity agree across events, and joins the peaks on `event_iloc` under `<key>/mesh/summary`.
+
+Ordinary summary clearing does not delete the per-event mesh stores. If an event directory has been removed, reconsolidation leaves the existing mesh branch intact; if that branch is missing, consolidation refuses rather than publishing peaks for only the surviving events. A live event with a missing mesh store instead raises `FileNotFoundError` and directs you to process that event.
+
+### When a HEC-RAS build input changes
+
+Reprocessing existing results does not rebuild geometry or rerun the solver. If a changed input selects a new shared-build stamp, provision that build with the adapter's setup compile flag and rerun the affected events at the `simulate` floor before regenerating downstream output. The stamp includes the mesh/grid, HEC-RAS release, inflow source, effective roughness and preparation script; `hecras2dpipe` also keys on the SWMM input, supplied supplementary CSVs, translator source and pipe-node area floors.
 
 ## Resume is not a fresh wipe
 

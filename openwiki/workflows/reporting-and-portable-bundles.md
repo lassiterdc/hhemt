@@ -5,7 +5,7 @@ description: Select report renderer sets, consume portable bundles without rerun
 tags: [reporting, bundles, portability]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T05:15:23.570Z
+    at: 2026-12-16T05:15:16.549Z
 sources:
   - id: openwiki-source-5875ee0e4ad357ecdc2127d4
     resource: repo://docs/how-to/model-selection-procedure.md
@@ -13,6 +13,10 @@ sources:
     resource: repo://docs/reference/reporting-sets.md
   - id: openwiki-source-14e1ccc50bd521c20bff45f2
     resource: repo://src/hhemt/adapters/_hecras_pipe_results.py
+  - id: openwiki-source-f425baa24a8f3742358b8875
+    resource: repo://src/hhemt/adapters/hecras2d.py
+  - id: openwiki-source-27aa71ade9d5e148a1f5cfc6
+    resource: repo://src/hhemt/adapters/hecras2dpipe.py
   - id: openwiki-source-1e6bf8fb0554c9f030b787ad
     resource: repo://src/hhemt/bundle/__init__.py
   - id: openwiki-source-faeebb5f7c329d37d48cc997
@@ -27,15 +31,21 @@ sources:
     resource: repo://src/hhemt/bundle/combined_snakefile_generator.py
   - id: openwiki-source-9c5a4300c0336bdd51577f1e
     resource: repo://src/hhemt/bundle/snakefile_generator.py
+  - id: openwiki-source-15bc8d0cbe6b4bd1d7c8f314
+    resource: repo://src/hhemt/cli.py
+  - id: openwiki-source-4f89e2f29a238af7aa2648fe
+    resource: repo://src/hhemt/comparison.py
   - id: openwiki-source-0939f8f536ea2d1f3219be0f
     resource: repo://src/hhemt/config/report.py
+  - id: openwiki-source-21333991bb66bb789b6f0053
+    resource: repo://src/hhemt/regrid.py
   - id: openwiki-source-639aaeeb8c5962c62c096fc9
     resource: repo://src/hhemt/report_renderers/_reporting_sets.py
   - id: openwiki-source-8a6a2682e3af41ba344a0e7a
     resource: repo://src/hhemt/report_renderers/model_selection.py
   - id: openwiki-source-f763c09ac8ac0fa3c2a7be9e
     resource: repo://src/hhemt/report_renderers/per_sim_conduit_flow.py
-generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
+generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
 ---
 
 # Reporting, render bundles, and experiment combination
@@ -58,7 +68,15 @@ If the base and planned heads use different runoff sources, the pages disclose t
 
 The renderer resolves each quantity through the adapter descriptor's consolidated-group map. An undeclared group gives a blank RMSE with an absence reason, not zero error. A missing declared group or missing non-conduit variable is a processing error. Conduit variables in an existing link summary are the exception: if either summary omits the variable, the hydraulic comparison leaves RMSE blank. A configuration with no comparable quantity stays in the cost-only panel and is not accuracy-ranked.
 
+For gridded model-selection inputs, the renderer checks the declared surface grid identity and aligns equal-grid coordinates exactly. When the raster grids differ it uses the guarded DEM-resolution kernel on the finer grid, even if the configured base is coarser. Named network elements also require exact alignment. That renderer does not convert the HEC-RAS native-mesh group into a `peak_flood_depth` report input: HEC-RAS declares the mesh under a different group kind. A separate comparison reader, `comparison.surface_fields`, can project native faces onto the prepared DEM grid in memory and derive a missing depth or water-surface elevation against verified terrain.
+
 The per-simulation conduit figure uses the same optional link-variable reader. For example, HEC-RAS pipe results can supply peak flow but do not supply a full-flow capacity denominator. The utilization panel therefore says **not available** rather than displaying a zero or an empty map. An expected link group missing from an otherwise readable consolidated tree is still an error; that is different from an absent variable in the group.
+
+The HEC-RAS pipe reader writes SI maxima keyed by SWMM names. It reconstructs node result order from first appearances at conduit ends; maximum depth is maximum water-surface elevation less invert elevation. For multi-barrel links it sums barrel flows at each output time for each available end before taking the peak magnitude over time and ends. An uncomputed element can be NaN in a present variable; a missing source quantity has no variable.
+
+## Export a native mesh explicitly
+
+Use `hhemt rasterize-mesh --system-config SYSTEM.yaml --analysis-config ANALYSIS.yaml --key hecras2d --out-dir RASTERS`. It reads the consolidated `/{key}/mesh/summary` for all events, or one event's processed mesh store with `--store`. It writes one GeoTIFF per selected face field, with bands for event slices when present. The prepared grid is the default; a named grid is allowed, but the rasterizer does not reproject. Target cells take the containing face's value at their centres; unassigned cells remain nodata and insufficient valid coverage is refused. Depth export also checks the terrain record. The exports are not a prerequisite for the report or an automatic addition to its bundle.
 
 ## Consume results, not an executable analysis
 
@@ -85,6 +103,8 @@ An enabled sweep extends this plan to nonempty carried-Path cells in `system.*` 
 Regeneration checks bundled plot build stamps before rendering; `declare_stale_plots=True` explicitly permits stale plots. This override does not rebuild solver results. It stages report artifacts and generates a report-only Snakefile, then uses Snakemake touch/report subprocesses rooted at the bundle. No simulation, processing, or consolidation rules are generated on this path.
 
 By default, emission carries the full analysis tree and existing per-scenario time-series stores even when no figure declares them. With `--omit-output-zarrs`, carried Zarr stores contain metadata but no chunks. Report-only regeneration uses existing figures; if a plot rule is rerun and its manifest declared an omitted store in full, the rule refuses rather than plotting fill values.
+
+The full tree is what carries the consolidated native-mesh group when present. Regenerating from existing figures does not establish that the mesh data are available for a fresh raster export or comparison: those operations need the underlying data, not the metadata-only form or the rendered figures.
 
 The report format defaults to the bundled configuration. `auto` chooses HTML below 15 million figure bytes and ZIP otherwise; explicit HTML or ZIP overrides that choice. Python callers must resolve stale Snakemake locks themselves: regeneration refuses nonempty `.snakemake/locks`. A missing declared render input indicates an incomplete bundle and requires re-emission, not silently using defaults.
 

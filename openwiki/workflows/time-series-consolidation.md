@@ -1,12 +1,14 @@
 ---
 type: workflow
 title: Time-series consolidation and recovery
-description: Follow Snakemake allocation, per-event writes, verification and cleanup into the analysis Zarr, including sensitivity members and explicit two-pass recovery.
+description: Follow fixed-layout event writes, verification and two-pass recovery into the analysis Zarr, and distinguish them from HEC-RAS native-mesh peak consolidation.
 tags: [consolidation, zarr, recovery, snakemake]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:22:13.427Z
+    at: 2026-12-16T05:15:16.549Z
 sources:
+  - id: openwiki-source-8047fbcee71830876d19eaad
+    resource: repo://src/hhemt/adapters/_hecras_family.py
   - id: openwiki-source-84f2133a4654ea7ea78b4b50
     resource: repo://src/hhemt/config/analysis.py
   - id: openwiki-source-60f171403b0ab391199f1a82
@@ -17,7 +19,7 @@ sources:
     resource: repo://src/hhemt/reprocess_snakefile_generator.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
+generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
 ---
 
 # Time-series consolidation and recovery
@@ -53,6 +55,12 @@ The serial step validates final records (except for recorded removed events) and
 ## Refusal versus explicit fallback
 
 `toggle_timeseries_two_pass_fallback` defaults to `false`. A refused allocation or an event without a matching complete allocation fails rather than silently switching algorithms. The transient setting `true` makes allocation and event jobs omit their series writes. The serial step then uses two-pass consolidation if no allocation exists. For a mixed store it retains already-final events, completes a compatible provisional layout if needed, and fills unfinished regions from the remaining sources. It refuses a changed event layout or an unfinished event with missing sources; the allocated store may hold the only surviving copies. After recovery, switch the setting off to resume normal write-through.
+
+## HEC-RAS native-mesh peaks are not time-series writes
+
+HEC-RAS event processing writes `processed/<key>_mesh_summary.zarr` from the solved plan HDF. Despite the filename, the event store carries both peak fields and output-print time series on the native mesh. Analysis consolidation drops the time dimension and joins the peak fields over `event_iloc` under `<key>/mesh/summary`. Events must agree on the mesh's face and node IDs, node coordinates and face connectivity; it is not a join of gridded series or a resampling onto a common grid.
+
+The serial summary writer owns this branch, not allocation or per-event region writes. Two-pass fallback changes how time-series branches are populated; it cannot reconstruct missing mesh sources. If an event directory was removed, the summary writer keeps an existing mesh branch and refuses if none exists. See [Reprocessing and retention](reprocessing-and-retention.md) for recovery inputs.
 
 ## Related pages
 

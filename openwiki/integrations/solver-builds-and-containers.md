@@ -5,7 +5,7 @@ description: Native TRITON and SWMM builds, HEC-RAS geometry preparation and sta
 tags: [solver, compilation, containers, apptainer, identity]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T05:15:23.570Z
+    at: 2026-12-16T05:15:16.549Z
 sources:
   - id: openwiki-source-9b00d480292dea607c832ef8
     resource: repo://containers/README.md
@@ -51,13 +51,15 @@ sources:
     resource: repo://src/hhemt/sif/recipes/openmpi-cuda.def
   - id: openwiki-source-7cd78a9884b01094e2e04a2e
     resource: repo://src/hhemt/sif/solver_recipes/hecras-prepare.def
+  - id: openwiki-source-bda2f5f6d2d9c00643c31899
+    resource: repo://src/hhemt/sif/solver_recipes/hecras-solve.def
   - id: openwiki-source-8bbca6700397a3d803641bab
     resource: repo://src/hhemt/sif/transaction.py
   - id: openwiki-source-e026674a4e4c40d1fa882dd1
     resource: repo://src/hhemt/system.py
   - id: openwiki-source-5fee4361564019699ffd6a76
     resource: repo://src/hhemt/validation.py
-generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
+generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
 ---
 
 # Solver builds and container identity
@@ -76,11 +78,17 @@ The TRITON-only compiler downloads missing source, verifies the source pin, capt
 
 For the native coupled build, `TRITONSWMM_extra_c_flags` appends to `-fopenmp` in CMake's C flags for CPU, CUDA, and the other GPU backend. It is empty by default and does not change the TRITON-only compiler. The native coupled link selects the Conda `libstdc++.so.6` by exact soname via `CMAKE_CXX_STANDARD_LIBRARIES`, rather than relying on the executable linker flags that the CUDA link can drop. The compile helper omits this library override in container mode.
 
+A successful native coupled compile writes `build_receipt.json` beside the executable when the clone has a resolvable Git HEAD. The receipt records the commit, executable name, and executable SHA-256. Reusing an existing build does not backfill its receipt.
+
+With `require_launch_provenance` enabled, a `tritonswmm` launch checks provenance immediately before spawning, after the completed-run reuse decision. It resolves the configured pin in the checkout. On the host it records the real executable path and hash and refuses a missing receipt or a receipt whose executable hash or commit differs. In a partition container it records the real SIF path and hash plus the executable path inside the image, not a host receipt or the binary's own hash. The scenario's `logs/launch_record.json` records the evidence and any refusal reasons from the gate.
+
 ## HEC-RAS shared geometry is not a solver build
 
-In native setup, `--build-hecras2d`, `--build-hecras2dloose`, and `--build-hecras2dpipe` request terrain and preprocessed geometry for their respective adapters, not compilation of HEC-RAS. Without a request, provisioning checks for a successful shared preparation record and the geometry HDF, and names the flag if those are missing. Events reuse the shared artifacts and preprocess their own plans. The shared directory is keyed by mesh mode, prepared grid, HEC-RAS release, and inflow source; the pipe adapter also keys it on the SWMM model and supplied supplementary CSV contents.
+In native setup, `--build-hecras2d`, `--build-hecras2dloose`, and `--build-hecras2dpipe` request terrain and preprocessed geometry for their respective adapters, not compilation of HEC-RAS. Without a request, provisioning checks for a successful shared preparation record and the geometry HDF, and names the flag if those are missing. Events reuse the shared artifacts and preprocess their own plans.
 
-The shared build runs in the user-provisioned Wine `prepare` image. Each event uses that stage to preprocess its plan, then uses a separate `solve` stage with the native HEC-RAS engine, either in its own image or in a user-installed engine directory. These are per-adapter `solver_images` entries, separate from the partition-derived TRITON SIF and from the shared geometry stamp. The [HEC-RAS adapters](hec-ras-adapters.md) page covers the supported routes and event artifacts.
+The shared directory is keyed by mesh mode and variable-mesh settings where applicable, prepared grid, HEC-RAS release, inflow source, effective roughness identity, and the shipped preparation-script digest. The land-cover roughness identity includes the prepared roughness raster's hash and class step. The pipe adapter also keys the directory on the SWMM model, supplied supplementary CSVs, pipe translator source, and configured node minimum areas.
+
+The shared build and per-event plan preprocessing run in the user-provisioned Wine `prepare` image. On the native route the event's `solve` stage runs `RasUnsteady` in a separate image or a user-installed engine directory. These per-adapter `solver_images` entries identify execution artifacts, not shared geometry freshness; they also differ from the partition-derived TRITON SIF. The native solve recipe takes the user-supplied Linux solver and adds two MKL vector-math libraries from a pinned, checksum-verified wheel. The [HEC-RAS adapters](hec-ras-adapters.md) page covers the supported routes and event artifacts.
 
 ## Images are resolved from identity
 

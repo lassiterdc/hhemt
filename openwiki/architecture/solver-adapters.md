@@ -5,7 +5,7 @@ description: Traces adapter selection through preflight, scenario preparation, e
 tags: [architecture, solver-adapters, orchestration, sensitivity]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T05:15:23.570Z
+    at: 2026-12-16T05:15:16.549Z
 sources:
   - id: openwiki-source-8047fbcee71830876d19eaad
     resource: repo://src/hhemt/adapters/_hecras_family.py
@@ -57,7 +57,7 @@ sources:
     resource: repo://src/hhemt/validation.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
+generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
 ---
 
 # Solver adapters and the ensemble run plan
@@ -103,7 +103,9 @@ Registration and `is_registered()` establish identity, not license clearance. Re
 | `build_inputs` | Scenario preparation dispatches built-ins before or after runoff according to whether they need surface products. For compatibility it can still write the coupled CFG for a surface-only run without thereby planning a coupled run. |
 | `compose_launch` | Returns a non-empty ordered tuple of named stages with executable, arguments, environment, and optional resume or image information. The adapter does not start a process; the core assembles the selected stage's wrapper and launches it. |
 | `judge_completion` | Reads solver files for one stage; an exit code alone is not a verdict. `model_run_completed()` requires `COMPLETE` for every stage without composing the chain. |
-| `consolidate` | The built-in implementations expose per-scenario summary writing through the protocol. The production time-series runner still calls `write_summary_outputs()` directly with a model key and scope. Analysis-level assembly is a separate step: it filters its supported output modes by planned tree family before populating the DataTree. |
+| `consolidate` | After checking model completion, the production runner calls this act for HEC-RAS: the adapter writes native-mesh outputs and, for the pipe key, node/link summaries. The TRITON/SWMM branch still calls `write_summary_outputs()` directly with a model key and scope. Analysis assembly is separate: it discovers native-mesh groups from planned adapter descriptors. |
+
+An adapter can supply `input_stamp(scenario)` as an optional read, not a seventh act. Scenario preparation reads it before invoking the builder and saves it after success. On reuse, a changed recorded stamp rebuilds and invalidates only that adapter's event inputs and completion records; unstamped adapters and legacy unstamped logs keep their prior behavior. See [durable state](durable-state.md).
 
 The shared loop starts at the first incomplete stage on a normal restart (stage zero on a forced run), waits for each launched stage, and does not start later stages after a non-`COMPLETE` verdict. The TRITON and standalone SWMM adapters use one `solve` stage; all three HEC-RAS adapters use an ordered `prepare` → `solve` chain. See [HEC-RAS adapters](../integrations/hec-ras-adapters.md) for route and stage details.
 

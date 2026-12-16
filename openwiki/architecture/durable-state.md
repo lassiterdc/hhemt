@@ -5,7 +5,7 @@ description: Distinguishes persisted logs, dependency flags, worker markers, orc
 tags: [state, recovery, orchestration, slurm]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T05:15:23.570Z
+    at: 2026-12-16T05:15:16.549Z
 sources:
   - id: openwiki-source-a88bc56cd570e4f0b6a0fd60
     resource: repo://src/hhemt/adapters/triton.py
@@ -23,15 +23,19 @@ sources:
     resource: repo://src/hhemt/runoff.py
   - id: openwiki-source-0b4adb1ce413cf639f14defe
     resource: repo://src/hhemt/scenario_records.py
+  - id: openwiki-source-92b126da4e4928a37957abfc
+    resource: repo://src/hhemt/scenario.py
   - id: openwiki-source-25995bd0e5d97754048ca5f4
     resource: repo://src/hhemt/slurm_liveness.py
   - id: openwiki-source-1c065800b97a0edd46afbc16
     resource: repo://src/hhemt/status_flags.py
   - id: openwiki-source-8c4a3f3fad8149d3c4c10fd2
     resource: repo://src/hhemt/summary_paths.py
+  - id: openwiki-source-e026674a4e4c40d1fa882dd1
+    resource: repo://src/hhemt/system.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
+generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
 ---
 
 # Durable status, liveness, and recovery
@@ -56,6 +60,12 @@ These are not interchangeable completion proofs. In particular, a successful pro
 
 `write_status_flag()` creates a missing bare flag through a temporary file and atomic replacement. An existing bare flag is left untouched: rewriting only diagnostic provenance must not advance its mtime and cascade downstream work. The JSON sidecar is replaced independently. A rebuild therefore needs the dependency flag absent, not merely a refreshed sidecar.
 
+## Input stamps invalidate one model at a time
+
+During scenario preparation, hhemt computes an adapter's input stamp **before** `build_inputs()` and records it in the model log only **after** that act succeeds. When reusing a prepared scenario, a missing adapter stamp or a legacy log with no recorded stamp does not trigger a rebuild. A changed recorded stamp reruns only that adapter's input builder; hhemt records the new stamp last, so interruption before that write leaves the change detectable on retry.
+
+That rebuild resets the model's `simulation_completed` field, consecutive terminal-failure counter, and processing-output records. It removes only the matching model and event's run/process flags (including sidecars) and `_completed`/`_failed` sentinels. Other models and analysis-level consolidation flags are not reset by this operation.
+
 ## Worker handoff and actual completion
 
 With `SLURM_JOB_ID` present, the simulation runner writes `_submitted/{rule_token}.json`, then removes the corresponding `_queued` marker. It clears an earlier failed marker when starting a new attempt. Local execution without a SLURM job identity does not take this marker path; container versus native execution does not change that identity gate. Container execution skips the native compilation-state precondition because its binary comes from the image.
@@ -65,6 +75,12 @@ The runner records `simulation_completed` from `model_run_completed(model_type)`
 The terminal log update reloads the model log and batches `simulation_completed` with elapsed minutes, preserving intervening writes such as the resume count. An incomplete return counts against `consecutive_terminal_failures`; completion resets the counter. That budget is separate from `force_rerun_pending`: a failing GPU-binding verdict can set the latter to request a fresh next attempt.
 
 `model_run_completed(model_type)` is a scenario-level read: every launch stage must receive `COMPLETE` from the adapter's `judge_completion(run, stage)`. It uses the optional `stage_count(run)` (one stage by default), not `compose_launch()`, which can prune checkpoints and write launch settings. This verdict does not establish analysis-level output readiness: for example, sensitivity consolidation separately checks that every event in a member has all required scenario summaries.
+
+## Launch attestation is not completion evidence
+
+An actual coupled `tritonswmm` spawn with `require_launch_provenance` enabled runs the attestation gate before spawning. A native build's `build_receipt.json` records the checkout commit and executable SHA-256. The gate writes `launch_record.json` to the scenario log directory and refuses a native launch whose receipt is missing or disagrees with the executable hash or resolved pin. For a container launch the record identifies the SIF by real path and hash and records the internal executable path; it does not compare against the host receipt.
+
+A reused completed run does not enter this gate or write a fresh record. A launch record may document a refusal, and even a non-refused record is written before the process starts. Completion still comes from the adapter's stage verdicts.
 
 ## Loose SWMM runoff has its own state
 

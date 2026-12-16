@@ -5,7 +5,7 @@ description: Explains configuration ownership, strict input-path loading, condit
 tags: [configuration, validation, preflight]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T05:15:23.570Z
+    at: 2026-12-16T05:15:16.549Z
 sources:
   - id: openwiki-source-7c7ce9fe78fdbc933b114210
     resource: repo://hooks/config_reference.py
@@ -17,6 +17,10 @@ sources:
     resource: repo://src/hhemt/adapters/_triton_family.py
   - id: openwiki-source-f425baa24a8f3742358b8875
     resource: repo://src/hhemt/adapters/hecras2d.py
+  - id: openwiki-source-9476ec8f72911d35c1c996fe
+    resource: repo://src/hhemt/adapters/hecras2dloose.py
+  - id: openwiki-source-27aa71ade9d5e148a1f5cfc6
+    resource: repo://src/hhemt/adapters/hecras2dpipe.py
   - id: openwiki-source-6d908241e06edc8c89a26aeb
     resource: repo://src/hhemt/adapters/registry.py
   - id: openwiki-source-b9d0ed732962cf4f4ec1584c
@@ -37,6 +41,8 @@ sources:
     resource: repo://src/hhemt/config/report.py
   - id: openwiki-source-88825e64a5247cf5e2aa69d7
     resource: repo://src/hhemt/config/system.py
+  - id: openwiki-source-76507eb2d2ecd573f79f8fd2
+    resource: repo://src/hhemt/run_simulation.py
   - id: openwiki-source-b05c0506a3c39062473ff2fb
     resource: repo://src/hhemt/supplementary_inputs.py
   - id: openwiki-source-b51a8bc30a6bc6410c75a4e0
@@ -47,7 +53,9 @@ sources:
     resource: repo://src/hhemt/validation.py
   - id: openwiki-source-b0702e80b7bd8c48e4c854da
     resource: repo://src/hhemt/version_migration/versions/V0035__analysis_adapter_list.py
-generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
+  - id: openwiki-source-704d4ea412eaff2fb1236809
+    resource: repo://src/hhemt/workflow.py
+generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
 ---
 
 # Configuration loading and preflight validation
@@ -104,15 +112,21 @@ Preflight rejects unregistered adapters and reports the system fields needed whe
 
 ### Mesh and boundary capabilities
 
-- The `system.hecras_mesh` schema accepts `grid_matched` or `variable`. Variable mode requires `nominal_cell_size_m`; grid-matched mode rejects variable-mesh inputs. HEC-RAS adapters currently declare only `grid_matched`, so preflight rejects `variable` even though the schema accepts it.
+- HEC-RAS adapters accept both `system.hecras_mesh` modes and have no default. `grid_matched` places one cell per DEM cell and rejects variable-mesh inputs. `variable` requires `nominal_cell_size_m` and can add breaklines and refinement polygons with their own spacing. Preflight checks the selected mode against each adapter's declaration.
 - With external boundaries enabled, `external_boundary_type_attribute` names the GIS column holding each record's explicit kind: `water_level`, `free_outflow`, `normal_slope`, or `froude_number`. Preflight checks the records against each selected adapter; HEC-RAS translates only `water_level` and `normal_slope`.
 - `open_boundaries_by_adapter` overrides `open_boundaries` for the named registered adapter only. Preflight rejects an effective value of `1` for adapters that cannot give an open edge; for a mixed ensemble, override those adapters to `0` without closing the edge for the others. See [HEC-RAS adapters](../integrations/hec-ras-adapters.md).
+- With nonconstant roughness, `system.hecras_mannings: refuse` (the default) fails preflight for HEC-RAS. `raster_mean` reduces the prepared raster to one value; `land_cover_raster` preserves spatial variation as roughness classes and uses the mean as the base value where no valid roughness is available.
+- `system.hecras_pipe_node_min_area_m2` sets positive, finite base-area floors by translated node name. The pipe translator applies these floors after the base-area ratio cap and refuses unknown names. The table contributes to the shared-build stamp, so changing a floor selects a new shared geometry build.
 
 Surface checks concern terrain and solver inputs, not report suitability. Preflight checks renderer dependencies when given a report config; the analysis run separately validates each selected reporting set against the analysis shape and required sensitivity axes before composing the sets.
 
 ### SWMM thread counts
 
 `swmm_threads` controls coupled SWMM; `swmm_standalone_threads` is the standalone override. An unset standalone count inherits the run mode's OpenMP count. Explicit counts above one must fit the available OpenMP count and, when the base SWMM model is available, require at least four links per thread.
+
+### HEC-RAS solve resources
+
+An explicit `analysis.hecras_threads` sets the HEC-RAS solver's OpenMP and MKL thread counts and makes the workflow request one CPU-only task with that many CPUs. Unset, the solver uses `n_omp_threads` or one, and the workflow retains the run-mode request. This controls resources, not which mesh, boundary, or input types an adapter accepts.
 
 ### Post-run setup certification
 
@@ -129,6 +143,8 @@ A dry run is not a solver correctness test, nor a blanket guarantee of no filesy
 ## Launch-time guards and execution axes
 
 Passing schema validation does not establish binary compatibility or cross-node visibility. Analysis construction independently enforces the configured toolkit SHA and clean running identity. Container-mode preflight resolves a container specification and image identity; native runs instead depend on host build state. See [solver builds and containers](../integrations/solver-builds-and-containers.md).
+
+`analysis.require_launch_provenance` defaults to false and is independent of HEC-RAS capability and resource checks. Preflight requires `tritonswmm` in `adapter_keys` and a configured `system.TRITONSWMM_branch_key` when the option is on. At an actual coupled spawn the runtime gate resolves that pin and checks the native build receipt, or records the container image identity without comparing the host receipt. See [durable state](../architecture/durable-state.md).
 
 For SLURM-locus submission, `assert_configs_visible_cross_node()` checks YAML locations and declared system/analysis paths against the resolved system temporary directory. It refuses node-local staging before compute is spent. `HHEMT_ALLOW_NODE_LOCAL_CONFIGS=1` bypasses that guard at the operator's risk; it does not make the filesystem shared. Explicit local execution avoids dispatching rules to other nodes. The guard is bounded to the roots it checks, not proof that every arbitrary mount is shared.
 

@@ -5,7 +5,7 @@ description: Configuration-selected execution locus, per-rule versus single-allo
 tags: [hpc, slurm, resources, mpi, gpu]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T05:15:23.570Z
+    at: 2026-12-16T05:15:16.549Z
 sources:
   - id: openwiki-source-285b1969e3dfb9f60551e7ab
     resource: repo://docs/how-to/hpc-profile-setup.md
@@ -41,7 +41,7 @@ sources:
     resource: repo://src/hhemt/validation.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
+generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
 ---
 
 # SLURM execution and resource contracts
@@ -88,9 +88,13 @@ When `max_concurrent_cpus` is set, each resource block carries `hhemt_cpus`. CPU
 
 The adapter declares its supported parallel forms and composes an ordered chain of `LaunchStage` values. Each supplies a name, executable, arguments, solver-specific environment, resume step, and optional image and GPU guard record key. The runner owns scheduler/MPI wrapping, the container host environment, module loads, and process startup. A serial-only adapter such as standalone SWMM runs without an MPI wrapper even at a SLURM locus. Other adapters use `srun` for either HPC family or a resolved SLURM locus; without `srun`, MPI/hybrid uses `mpirun` and the other forms use no MPI launcher.
 
-The HEC-RAS family declares only the serial launch form. Both `prepare` and `solve` therefore run without an inner `srun`, `mpirun`, or GPU-binding guard, even inside a SLURM-scheduled job. Serial here describes launch shape, not thread count: native `RasUnsteady` sets both OpenMP and MKL threads from the analysis (default one).
+The HEC-RAS family declares only the serial launch form. Both `prepare` and `solve` therefore run without an inner `srun`, `mpirun`, or GPU-binding guard, even inside a SLURM-scheduled job. Serial here describes launch shape, not thread count: native `RasUnsteady` sets `OMP_NUM_THREADS` and `MKL_NUM_THREADS` to `hecras_threads`, falling back to `n_omp_threads` and then one.
 
 The serial `prepare` stage still runs under Apptainer in its own Wine image. In the current native solve route, `solve` runs the Linux engine in a separate image or, for a `solve` engine entry, directly from the installed engine directory. The shared geometry build uses the same digest-based image resolution through a setup helper rather than an event launch. Neither an image nor a host engine entry changes the workflow's scheduler locus. See [HEC-RAS adapters](../integrations/hec-ras-adapters.md) for the stage and route details.
+
+An explicit `hecras_threads` also changes the regular and sensitivity simulation rules: they request the CPU simulation partition, one task on one node, that many CPUs per task, no GPUs, and at least 32,000 MB. Without it, the rules keep the run mode's resource request even though the HEC-RAS launch remains serial.
+
+The HEC-RAS shared geometry and event plan preprocessors each pass a six-hour Ras.exe timeout. The alternate pipe Wine compute route has its own six-hour Ras.exe limit; the shipped native solve route invokes `RasUnsteady` without that script timeout. These internal limits do not extend the simulation job's allocation: the event rule's runtime is based on `hpc_time_min_per_sim` (30 minutes if unset), with any applicable in-rule allowance in the regular workflow. Size that budget for the whole event chain, not just the native solve.
 
 The batch-job GRES multi-GPU inner launch uses explicit `--ntasks=N --gpus-per-task=1`, drops `--overlap`, and inserts the GPU guard when the adapter supplies a record key. The same multi-GPU branch at a SLURM locus outside `batch_job` keeps `--overlap` and has no wrapper. Single-GPU and shared-allocation GRES retain `--ntasks-per-gpu=1`; the `gpus` flavor uses explicit tasks with per-task GPUs and keeps `--overlap`.
 

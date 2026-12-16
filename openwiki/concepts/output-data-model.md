@@ -5,12 +5,16 @@ description: Traces solver outputs through scenario datasets into analysis and e
 tags: [outputs, datatree, zarr, netcdf, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T05:15:23.570Z
+    at: 2026-12-16T05:15:16.549Z
 sources:
   - id: openwiki-source-50e34414937b57290a25c934
     resource: repo://docs/reference/output-data-model.md
+  - id: openwiki-source-8047fbcee71830876d19eaad
+    resource: repo://src/hhemt/adapters/_hecras_family.py
   - id: openwiki-source-14e1ccc50bd521c20bff45f2
     resource: repo://src/hhemt/adapters/_hecras_pipe_results.py
+  - id: openwiki-source-0fd1e88ce4e51168fcbaff7a
+    resource: repo://src/hhemt/adapters/_hecras_results.py
   - id: openwiki-source-27aa71ade9d5e148a1f5cfc6
     resource: repo://src/hhemt/adapters/hecras2dpipe.py
   - id: openwiki-source-6d908241e06edc8c89a26aeb
@@ -19,10 +23,14 @@ sources:
     resource: repo://src/hhemt/adapters/tritonloose.py
   - id: openwiki-source-5b4f508510e1ffb89526853a
     resource: repo://src/hhemt/cf_conventions.py
+  - id: openwiki-source-4f89e2f29a238af7aa2648fe
+    resource: repo://src/hhemt/comparison.py
   - id: openwiki-source-51e3de6ce2768ffa36863efa
     resource: repo://src/hhemt/process_simulation.py
   - id: openwiki-source-307087f14bd0c7a3cde6ea8d
     resource: repo://src/hhemt/processing_analysis.py
+  - id: openwiki-source-21333991bb66bb789b6f0053
+    resource: repo://src/hhemt/regrid.py
   - id: openwiki-source-6f5ee698913e6f2bb99939d1
     resource: repo://src/hhemt/sensitivity_analysis.py
   - id: openwiki-source-babcd90b587c9eb21aef3222
@@ -33,7 +41,7 @@ sources:
     resource: repo://src/hhemt/utils.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
+generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
 ---
 
 # Processed stores and consolidated DataTree
@@ -61,7 +69,7 @@ In a sensitivity master Snakefile, the analysis-wide processing scope `both` res
 
 ## Navigating an analysis tree
 
-Summary groups follow `{family}/{kind}/summary`. An adapter key selects the model; its tree family names the persisted branch. The table lists materialized summary kinds, not every registered adapter or every artifact an adapter can produce.
+Mode-table summary groups follow `{family}/{kind}/summary`. An adapter key selects the model; its tree family names the persisted branch. The table lists mode-table summary kinds, not the separate native-mesh groups or every artifact an adapter can produce.
 
 | Adapter key | Persisted family | Kinds |
 | --- | --- | --- |
@@ -73,9 +81,9 @@ Summary groups follow `{family}/{kind}/summary`. An adapter key selects the mode
 
 Summaries combine scenarios along `event_iloc`; spatial results retain `x/y`, `node_id`, or `link_id` as appropriate. Standalone system reductions share a scenario source store with node reductions but are selected into a separate group, avoiding duplicate variable placement.
 
-`hecras2dpipe/swmm_node/summary` carries `max_hgl` and `max_depth` on `(event_iloc, node_id)`; `hecras2dpipe/swmm_link/summary` carries `max_flow` on `(event_iloc, link_id)`. The adapter reduces the solved HEC-RAS plan HDF to SI values using the original SWMM identifiers. Node depth is peak hydraulic grade minus invert elevation; conduit peak flow is the largest available absolute flow at either end. A missing source series leaves its reduction absent. These are HEC-RAS results under SWMM-shaped names, not SWMM output files.
+`hecras2dpipe/swmm_node/summary` carries `max_hgl` and `max_depth` on `(event_iloc, node_id)`; `hecras2dpipe/swmm_link/summary` carries `max_flow` on `(event_iloc, link_id)`. Both come from the solved plan HDF and use SI units and original SWMM identifiers. Node depth is peak hydraulic grade minus invert elevation. Parallel barrels of a link are summed at each output time and end before taking the peak absolute flow across the available ends. If the source series for a reduction is absent, the variable is omitted. These are HEC-RAS results, not SWMM output files.
 
-The pipe adapter has no analysis time-series mode. Its two summary modes do not materialize a `hecras2dpipe/surface` group; the surface-only and loose HEC-RAS adapters likewise have no surface groups in the analysis consolidation tables. See [HEC-RAS adapters](../integrations/hec-ras-adapters.md).
+The pipe adapter has no analysis pipe time-series mode. None of the HEC-RAS keys has a gridded `surface` group in the mode tables; their surface results use native-mesh groups instead. See [HEC-RAS adapters](../integrations/hec-ras-adapters.md).
 
 The loose adapter writes distinct `TRITON_loose_*` scenario artifacts. Consolidation gives them the same gridded and performance group layout as TRITON-only, including the observation-series group when configured. The loose performance CF modes reuse TRITON-only variable metadata.
 
@@ -90,6 +98,16 @@ tree = analysis.process.open_datatree()
 ```
 
 It refreshes the log, refuses an unset completion verdict, and delegates to `open_store(..., chunks="auto")`. Current publication rebuilds a consolidated-metadata index and checks its currency. The older reference's blanket statement that stores have no consolidated metadata does not describe this writer.
+
+## Native-mesh surface results and GeoTIFF export
+
+Each HEC-RAS key writes `sims/{event_id}/processed/{key}_mesh_summary.zarr` from the solved plan HDF. It holds mesh topology plus water-surface, depth, and cell-velocity output prints on `timestep` (minutes since the run start) alongside peak fields. Peak water surface comes from the solver's running maximum, which sees steps between prints; peak velocity is reduced from the prints subject to the configured depth threshold.
+
+Analysis consolidation reads each planned key into its own `{key}/mesh/summary` group. It drops the print axis, stacks the peak fields on `event_iloc` with an `event_id` coordinate, and stores the shared topology once. Within a key, differences in face IDs, node IDs, node coordinates, or connectivity are errors that name the scenario. A missing source store raises `FileNotFoundError`. If a scenario is recorded as removed, consolidation keeps the existing group as written or refuses if there is no group to keep. These groups do not participate in scenario summary clearing.
+
+`hhemt rasterize-mesh` reads that analysis group by default, or takes one event's store via `--store` and discards its prints. It writes one GeoTIFF per selected face field, with one band per event for the analysis group. The prepared grid is the default; a named grid takes `--grid-crs`, `--grid-transform`, and `--grid-shape`. Target cell centres take the value of the containing face. The target must be north-up, overlap the mesh, share its CRS (no reprojection), and meet the finite-cell fraction threshold in every band. A recorded mesh grid ID, if present, must match the prepared grid.
+
+Exporting `max_flood_depth` verifies the adapter's recorded terrain file and SHA-256 and checks that the file still matches the prepared grid's shape and transform. Rasterization maps the stored depth values; it does not recalculate them against a new bed elevation on the target grid.
 
 ## Completion and crash recovery
 

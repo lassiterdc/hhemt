@@ -5,7 +5,7 @@ description: Install the supported environment, enter through CLI or Toolkit, pr
 tags: [quickstart, navigation, installation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T05:15:23.570Z
+    at: 2026-12-16T05:15:16.549Z
 sources:
   - id: openwiki-source-701ea48ca27e88217baaad35
     resource: repo://docs/_snippets/install-commands.md
@@ -23,6 +23,8 @@ sources:
     resource: repo://pyproject.toml
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
+  - id: openwiki-source-8047fbcee71830876d19eaad
+    resource: repo://src/hhemt/adapters/_hecras_family.py
   - id: openwiki-source-f425baa24a8f3742358b8875
     resource: repo://src/hhemt/adapters/hecras2d.py
   - id: openwiki-source-9476ec8f72911d35c1c996fe
@@ -45,13 +47,11 @@ sources:
     resource: repo://src/hhemt/run_plan.py
   - id: openwiki-source-42f09cf054486a12425dd94b
     resource: repo://src/hhemt/runoff.py
-  - id: openwiki-source-244df0efdde1c09a688f9ce6
-    resource: repo://src/hhemt/setup_workflow.py
   - id: openwiki-source-b51a8bc30a6bc6410c75a4e0
     resource: repo://src/hhemt/surface/config.py
   - id: openwiki-source-b0507628fb9723a5ed011ffa
     resource: repo://src/hhemt/toolkit.py
-generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
+generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
 ---
 
 # Quickstart and task routing
@@ -77,7 +77,7 @@ The Python installation does not provide a solver build. Native TRITON and SWMM 
 
 An analysis minimally takes a system YAML and an analysis YAML. A separate HPC system profile supplies partition capacities, GPU targets, and account information for cluster use. `Toolkit.from_configs` validates both schemas, constructs linked system/analysis objects, and runs preflight by default. Configurations also need real input files and valid identity pins; examples below assume those are already filled, not that two empty YAML files suffice.
 
-The system YAML requires a `surface_preparation` stanza: ordered terrain sources, a policy for each of the three missing-data causes, and an outside-watershed treatment. Use [Surface preparation and source retrieval](integrations/surface-preparation-and-retrieval.md) to configure local rasters or retrieval descriptors.
+The system YAML requires a `surface_preparation` stanza: terrain sources in precedence order, an explicit policy for each of `inside_source`, `between_sources`, and `outside_sources`, and an outside-watershed treatment. Each source specifies either a local `path` or a retrieval `descriptor`, not both. See [Surface preparation and source retrieval](integrations/surface-preparation-and-retrieval.md) for the input contract.
 
 Select the solver in `analysis.yaml` with the required top-level `adapter_keys` list. For the coupled example below:
 
@@ -112,7 +112,7 @@ Compile the solver matching your enabled model and hardware; the coupled compile
 
 For native builds, use `python -m hhemt.setup_workflow` with the same `--system-config` and `--analysis-config` and the matching flag: `--compile-triton-swmm` for `tritonswmm`, `--compile-triton-only` for `triton` or `tritonloose` (one shared build), or `--compile-swmm` for `swmm`. For a GPU target, pass `--hpc-system-config` and `--target-partition`.
 
-For HEC-RAS, use the same setup entrypoint with `--build-hecras2d`, `--build-hecras2dloose`, or `--build-hecras2dpipe` for the selected adapter. These flags prepare the shared terrain and geometry; they do not compile the HEC-RAS solver. Configure the corresponding `solver_images` entries for preparation and solve.
+For HEC-RAS, use the same setup entrypoint with `--build-hecras2d`, `--build-hecras2dloose`, or `--build-hecras2dpipe` for the selected adapter. These flags provision shared terrain and preprocessed geometry, not a solver executable. Configure `solver_images.<adapter>.prepare` and `solver_images.<adapter>.solve`; ordinary setup checks for the shared build and names the build flag if it is missing.
 
 ## Development checks
 
@@ -133,6 +133,7 @@ The repository's `docs/quickstart.md` also provides a Norfolk example through `N
 | Diagnose flags, logs, sentinels, and persisted completion | [Durable state](architecture/durable-state.md) |
 | Fill system/analysis/HPC/report configs and understand validation | [Configuration and validation](concepts/configuration-and-validation.md) |
 | Read DataTrees, summaries, time series, and dimensions | [Output data model](concepts/output-data-model.md) |
+| Export native-mesh results as GeoTIFFs with `hhemt rasterize-mesh` | [Output data model: native-mesh groups and export](concepts/output-data-model.md#native-mesh-surface-results-and-geotiff-export) |
 | Configure optional coupled exchange captures | [Coupling diagnostics](concepts/coupling-diagnostics.md) |
 | Interpret solver captures, verification measures, and missing-evidence verdicts | [Solver verification measures](concepts/solver-verification.md) |
 | Prepare weather, GIS, SWMM inputs and coupling boundaries | [Scenario inputs and SWMM](integrations/scenario-inputs-and-swmm.md) |

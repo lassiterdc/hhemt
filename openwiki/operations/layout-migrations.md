@@ -5,14 +5,28 @@ description: How HHEMT identifies persisted layouts, plans forward migrations, r
 tags: [migration, persistence, operations, compatibility]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:22:13.427Z
+    at: 2026-12-16T05:15:16.549Z
 sources:
+  - id: openwiki-source-8bbfffd92ffa0983590024a5
+    resource: repo://_layout_relevant_files.yaml
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
   - id: openwiki-source-1e6bf8fb0554c9f030b787ad
     resource: repo://src/hhemt/bundle/__init__.py
   - id: openwiki-source-faeebb5f7c329d37d48cc997
     resource: repo://src/hhemt/bundle/_combine.py
+  - id: openwiki-source-ea7b56af0faf7307f82de86d
+    resource: repo://src/hhemt/bundle/_emit.py
+  - id: openwiki-source-84f2133a4654ea7ea78b4b50
+    resource: repo://src/hhemt/config/analysis.py
+  - id: openwiki-source-b6387de1609803d932d36116
+    resource: repo://src/hhemt/log.py
+  - id: openwiki-source-307087f14bd0c7a3cde6ea8d
+    resource: repo://src/hhemt/processing_analysis.py
+  - id: openwiki-source-76507eb2d2ecd573f79f8fd2
+    resource: repo://src/hhemt/run_simulation.py
+  - id: openwiki-source-92b126da4e4928a37957abfc
+    resource: repo://src/hhemt/scenario.py
   - id: openwiki-source-2308e05998320ea9be66f713
     resource: repo://src/hhemt/version_migration/__main__.py
   - id: openwiki-source-5625a6ae130efaad51f81621
@@ -33,7 +47,7 @@ sources:
     resource: repo://src/hhemt/version_migration/versions/V0037__surface_group_kind.py
   - id: openwiki-source-7c66383c290ec0150c7417e3
     resource: repo://src/hhemt/version_migration/versions/V0038__initial_condition_stanza.py
-generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
+generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
 ---
 
 # Persisted layout versions and migrations
@@ -115,6 +129,14 @@ A moved branch gets `common_grid_id` only when its CRS and coordinate arrays mat
 V0038 checks the root `cfg_analysis.yaml` and each `*.yaml` directly inside a `members/` child directory. A named `TRITON_initial_depth_raster` becomes `initial_condition: {source: supplied_raster, path: …, kind: …}`. It carries over `units`, `datum_offset` and `nodata_fill` only where present and non-null. A raster without a kind blocks planning and names the YAML copy; set `depth` or `water_surface_elevation` rather than guessing from the grid.
 
 The migration removes all five retired initial-depth keys, including orphaned settings from a copy with no raster. It leaves the two initial discharge raster fields untouched. An existing `initial_condition` is not overwritten, and copies without retired keys plan no writes. See [TRITON inputs](../../docs/how-to/triton-inputs.md#5-start-from-initial-conditions) for the current stanza and its open-water alternative.
+
+## Additive state does not require a migration
+
+The layout allowlist records changes that leave older analyses readable without moving their persisted data. A model log can omit `inputs_stamp`: the current reader defaults it to unset, and scenario preparation compares stamps only when both an adapter stamp and a recorded stamp exist. A difference re-prepares that model, not the analysis layout. The migration chain does not backfill legacy stamps.
+
+HEC-RAS pipe node and link summaries are separate `hecras2dpipe/swmm_node/summary` and `hecras2dpipe/swmm_link/summary` branches, not renamed TRITON-SWMM branches. Native-mesh summaries likewise use the declaring adapter's own branch. Consolidation selects planned adapters and needs producer outputs to create their groups; an older analysis or one that did not run those adapters need not have them.
+
+Defaulted settings such as `hecras_threads`, `hecras_pipe_node_min_area_m2`, `swmm_diagnostic_exchange_hold`, and `require_launch_provenance` do not require old configurations to add keys. Missing optional launch or capture evidence is not a layout-version mismatch. In particular, exchange-hold capture is opt-in and raw-only; the launch record requires an actual gated coupled launch. Bundle emission has its own artifact selection: missing renderer-declared sources are recorded rather than manufactured, and a Zarr source can be packaged metadata-only. A matching version is not evidence that a particular group, capture, or record was produced or shipped.
 
 ## Bundle compatibility is separate
 

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:fcfa507343319708adb139b87b1e8121ac4dfecdc53f854eedcaabb7896a0275",
+  "pageVersion": "sha256:d7ce17a57b542c3e4e0a6c87ab3b8df124293139cae8f31f5e41162b04c6fea9",
   "claims": [
     {
       "id": "claim_33953fef79904057916105b83aa5359e",
@@ -124,7 +124,7 @@
       "evidence": [
         {
           "resource": "repo://docs/how-to/model-selection-procedure.md#L20-L39",
-          "version": "repo-lines-v1:sha256:5d42d976017d4d2d24e975b102401e45f619a2a968c471b4be04f6c179c3482a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5MjNjZTA3ZWNhYTI1NzZhMmNjNGFkZmFmNGVmOGU2N2NmZTViOTAxMDIzM2NkMDIyMjI2N2VkZThmMDg1ZTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzOTE1OTJjYWJlNDBjNGJiMzMxYTY3YzUyMWI4Y2E3ZjIyYzBhOTUwN2FjMjMxODJkMGI3YjhjNTU5YjAyNjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgwNzJjODRiMGRhZmYzYjkyOWJjOWZmY2U5ZmJlY2Y5MzY4NTdlNGEzYTM3Yjg0ZmQ2MzI0NmIzYWQxMDJjNGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY3ODZiZGI0ZTBiYzA4MDI5MzAyZTQzZTNiMzM4ZTUzYmE4YzdmNTZhZjc2NjZhMTk4Zjk2MDExZjk5NTMwOTgifQ"
+          "version": "repo-lines-v1:sha256:b0383dc5278fb5ce44accba853d4f789fff577740d111de143167ad624e9b0dd:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5MjNjZTA3ZWNhYTI1NzZhMmNjNGFkZmFmNGVmOGU2N2NmZTViOTAxMDIzM2NkMDIyMjI2N2VkZThmMDg1ZTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzOTE1OTJjYWJlNDBjNGJiMzMxYTY3YzUyMWI4Y2E3ZjIyYzBhOTUwN2FjMjMxODJkMGI3YjhjNTU5YjAyNjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgwNzJjODRiMGRhZmYzYjkyOWJjOWZmY2U5ZmJlY2Y5MzY4NTdlNGEzYTM3Yjg0ZmQ2MzI0NmIzYWQxMDJjNGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY3ODZiZGI0ZTBiYzA4MDI5MzAyZTQzZTNiMzM4ZTUzYmE4YzdmNTZhZjc2NjZhMTk4Zjk2MDExZjk5NTMwOTgifQ"
         },
         {
           "resource": "repo://src/hhemt/config/report.py#L813-L857",
@@ -285,8 +285,8 @@
       "statement": "The per-simulation conduit renderer labels a missing link-summary variable not available, including HEC-RAS pipe utilization because the solver does not supply full-flow capacity. An expected link group missing from a readable tree is an error instead.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/adapters/_hecras_pipe_results.py#L22-L33",
-          "version": "repo-lines-v1:sha256:6f30d741b1795bbafeabdb0c79ccdca70425f7ebf645f43333c120b51fcf5302:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRlZWMxNTlkYTFhNWZjNDA1M2I3ZjM5NjYyZWQ1MzA2NDJiZWUxZmQ2MDRkZjdlMGRmZjIxMDkxMWVlNTFmODAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMDNlY2RkNGE0ZDEwZjE5YzczZmQ0MmZkMTI0MzdmZDMzNTRhODI2ODE2MDVkYTUyNTVhOTdhMzkwNjhkYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY2NDU4NzAwNzA3ZDA3ZDA0M2Y3MzM2N2ExNmRiYzk1M2MxZTdjMTYyYTgxZTcyZGU2NzkwZjEzYzllYmZiZTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1YjZlODcwNmI0MzA0N2YyYTZkYjY3ZjEzMjYzODU5NTYwNGU2N2YzNjk2Njg3NmNlMDE1OGYwMDUzZTZiZDEifQ"
+          "resource": "repo://src/hhemt/adapters/_hecras_pipe_results.py#L22-L37",
+          "version": "repo-lines-v1:sha256:56b6c81f1cf7711d29221ee05c609db064bc4bf4df83d226d82089bfd96f42d9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRlZWMxNTlkYTFhNWZjNDA1M2I3ZjM5NjYyZWQ1MzA2NDJiZWUxZmQ2MDRkZjdlMGRmZjIxMDkxMWVlNTFmODAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMDNlY2RkNGE0ZDEwZjE5YzczZmQ0MmZkMTI0MzdmZDMzNTRhODI2ODE2MDVkYTUyNTVhOTdhMzkwNjhkYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY2NDU4NzAwNzA3ZDA3ZDA0M2Y3MzM2N2ExNmRiYzk1M2MxZTdjMTYyYTgxZTcyZGU2NzkwZjEzYzllYmZiZTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1YjZlODcwNmI0MzA0N2YyYTZkYjY3ZjEzMjYzODU5NTYwNGU2N2YzNjk2Njg3NmNlMDE1OGYwMDUzZTZiZDEifQ"
         },
         {
           "resource": "repo://src/hhemt/report_renderers/per_sim_conduit_flow.py#L136-L157",
@@ -309,10 +309,80 @@
           "version": "repo-lines-v1:sha256:a1326f3d90a37d44ef85d3b97b79ceb60f7a61789ec50d3028514d9dab505a35:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3OGQwN2NiODQ1NWY1ZjdiYThiZGVjNzc2ZGE4ZjQyZDczMWJmOGNhNWY5NTRkZGY4NTBlOWViZTQ5ZjAzOTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MDMyZTk2NGQwOTMyMzUxZTVkMTg1MjY5MjgxYjE3MWEzYTA5YjA4YjI4NmU2NjFlYTQ3MDMyM2M4MmViNGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5Zjc5ZjgyMDIzMzQ4OGQ4N2I3OWE4ZmY2YjY0OGMwMDJlMDdlMDhmMjhlNmNmMjVjMWQzNWZkNWRlYmNhYzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUzZTAwZTExZDE3M2ZjNTQ1NzZlZjg5NDA4Yzg0MDIxZWQ4ZWJkMWU0MjA1NDUxNjA5ODU3OGQ4ZTQxZDJhOGIifQ"
         }
       ]
+    },
+    {
+      "id": "claim_72a2ed19106b426f9cf3599223fe1c97",
+      "statement": "Model-selection RMSE aligns same-grid and named-network inputs exactly and uses guarded regridding to the finer grid for differing rasters, regardless of which is the configured base. The renderer does not turn a HEC-RAS native-mesh group into a peak-depth report input; the separate surface comparison reader can project it onto the prepared grid.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/adapters/hecras2d.py#L64-L76",
+          "version": "repo-lines-v1:sha256:b9704ec3f1787b8de9fe2e96b1a113df85af322d3ccb8f227dd2d0615f034565:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkZmUwOWZmMzNjOGEzMDA0MzgzNzA0NzJlYzE3M2Q4MTQ1YjNlZmEyOGI4MmIzMGExYzVlNzlhNjRhYzkxMGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0ZDY1MDI0ZThlZmM5Zjk1YWUwODBlNmY5YjMwYjlkZTY3NmJlNDUyYjc4NmI3Njg5YWQ1ZjQ2YzcwZTA0OGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE2YWEzNmJhMzg3YzYxNjViZjI1ZWRhYTQ4N2Q3OWRiYjE1OWFkOWI5MjRjMWUyMDMxY2U5MjgwMWFkZmU3N2UiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdlMmFlNjYyYWNlYWI0OTViOGEwOGUxZjU1MjJlNWJkYjI3MTI0NWUwZjViNjY1ZjI5NjlmNzc5ZjkzM2YwZDMifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/adapters/hecras2dpipe.py#L118-L125",
+          "version": "repo-lines-v1:sha256:c7eca345ac3ced7d71aaab8281619302418d5692096c09dbbb2fa1f37ccef1c7:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGIzZDVkMjQwY2MwNDliNzgyNDUzOTY5ZDdjMGE2N2NmZmE4ZWZmOWFmZjkzNDUzMzhkYjAyZDMzNTFmNDM0ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTUxZjFhN2ZkMTBhM2Y2Zjk4YTdhN2MyN2IyZWUzZWRmMTQ5NDAxY2RjYWYyZjI2YmFjODE3YTU3MWI0MzEyNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDg2ZTgxNWJmYjNkZjc4NWQ3MWZjYzc5ZTQyODRiZjM3OGVmMmM3NmFhN2JlMTQzOTExZWM3YzA1M2M2YWY1NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGU1MDVmYzljNzY4ODc3Mzc3YWE5ZGMyOGNlMzgyY2NjYTQ0NGRlMjg1MGRjOTIyZDBhMjI4NmIzMjljN2FkYSJ9"
+        },
+        {
+          "resource": "repo://src/hhemt/comparison.py#L137-L192",
+          "version": "repo-lines-v1:sha256:ee9a6886ae37be3b0f8ada5d3936ddf3dc9fe69842dbb390509766f531602bc4:eyJzZWxlY3RlZExpbmVDb3VudCI6NTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhOGNmOTY1MGYzNWMxZDI2OTU4YzBlMWJkYThmZDVmZjk3MGFhMGQxNWQxZTdmNDdiNGZjYWI0NWFhZWFjODQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwZjkxMWMwMmNjMzQwZGY4YTM3MWFkNWUyZTdhZTU3YWY5NmMwZDI1YTdmNzY5YzMxOTAzYjBiYjQ1MGVmMWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ2YjY2ZmYzNzhmZjk0MTVlZGE3MTliY2M5YjQ1NGNkMWM1MjgzYzVhNDk4NTJjNGI0NGQ5ZDY1ZDBmYWE0ZGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkyZmMxMTFkZTExYjNkYTFlMzE4MDRlMmQ2ZWY1MzI3M2ZmOGM0Mjc4Yzk5NTFkMGYzMDZhNWFmYzY0ZjQ4OGIifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/report_renderers/model_selection.py#L32-L37",
+          "version": "repo-lines-v1:sha256:06d4697658a240b924f430e4f35d0895ba485d64c1e16770d4df5cfd2300e5a2:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWM2YjJjMTIyNzNiZmIwNDA3Y2Q0OTM4MDFiZWMzZDQ5YmRmZDNhNjA5OTIxNjg1ZDdhZTcxZmRiYWFmZDkyOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmFmYmEwNTI3YzM5NTNjNGI2ZTBlNWI1NzM5YmE4MzYxMmY4MDUzYmNkYzk0NjY3MzAxOTNjZDFkNTkwYjQwOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjQ2MzA5Y2MzMDQ1NTA0ZGU0NGZjMWZmODg4ZjlkMGU0OTYyMjgxNzZiNzg3ZmRiYTBkMTQ0MDZmOWM4NjNjYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjg1ZDM1YzhmYWJkMDAwNjBjZDU4YWRlZjlmNzE1YWRlNTNlYjk3ZDljZDA4YWU0NWQyYjk2Mzk4MTZkYjkzNSJ9"
+        },
+        {
+          "resource": "repo://src/hhemt/report_renderers/model_selection.py#L81-L123",
+          "version": "repo-lines-v1:sha256:4677a590b2de554b04ee0c2fc95888506ebdbc0c17db890ff1c6f9baf3232a59:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2Zjk2NjRmMjE4MGVhZDI2YjFmNmFiNDhmNzU1OWFiMzkzYzkwYjFmODk1N2I3MDVkNDE5YjcxOGUxNjc3OTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVkOThiNmNhYzQzNGQ4NjRlYThiYWRlZmJlYTc0MzRiNmE3YTgyOTg3ZmM3NjNmYWEyYjU0ZmNjNTI1NzBlNGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRmYmQwMDkzMTRiYzI3MDg0MTY3MzRhMDJhZTVmZjM5YTFlNDhhMDUwYmU5MWY0M2IyZmFhOTIwMDJjNjJiZmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcyYmVmOWViYzAzZmE2MTdkY2ZhZDE0YjdiYzRkMDFjZTNhOTdlY2M5YTQ0M2MwNDg3MmI1NjQzZmE0ZGI1ZDcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_07cb59ceb15b4473afd5b695934a4305",
+      "statement": "The HEC-RAS pipe reader reconstructs node result order from conduit ends and computes SI maximum hydraulic grade line and depth on SWMM node names. Peak link flow takes the maximum magnitude across time and available ends after summing parallel barrels for each SWMM link; unavailable source variables are absent rather than zero.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/adapters/_hecras_pipe_results.py#L129-L214",
+          "version": "repo-lines-v1:sha256:8c62c75f76c40a93c05209be03d4d59319694b696a70fbaeeceb9867988cccfe:eyJzZWxlY3RlZExpbmVDb3VudCI6ODYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQwM2ZmZTg4NzhkOWExYTQ3YmIyNTFmZDVhZDY2YTIzM2E1MjljMDk4OGI1MTllYjkwZTgxY2ZkNzgxMDM0NzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxNWE0MWQzOWI3ZTk5YzA5NDI2N2U4MGRmYjc0MWM4NWI1ZmVlODQwMDRmOWYzNDQxMmU0YTIwYjYyOWUyNTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEyYTdiZjhlNGVmZGQzYzVlNGU3OWE0YWU3NTY0Mzc4ZGFhMGViZWVjZjA4YWUwYTkwZTMxYjc5NGEwZTJhYjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/adapters/_hecras_pipe_results.py#L18-L36",
+          "version": "repo-lines-v1:sha256:53193a914ddc5da597c59210642840395eacd94e366107d6583e8696c5fbebe1:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU2ZjNiZTJiODhkY2RhODJjMDE2MzhlZTE3NmNkNWI0MTc5MzgxN2M1NTcyNTIwMWI1NjM5YWY2OGI2ODJiOGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJhNDNlY2FlYzA0OTdiOGUzMzI3ODQxOGNjOWEyMmE4ZmNkOTBlNjhhNDFhODUyNTY2ZTE3YzVkMmNhMWM3NWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE2ZGEyODU1ODhkN2JhZDExMTBkMmNlMjU4N2IwMjc5MjJmNTU1ZGQ2OWQ1MjA2MWQ0MDQ4MjNiZTRmNDhjNmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhYWY3NjM3Y2I2ZTdlNWRiODVkNjM0Mjc0NjAxNGRmMDQxY2NkNTU4YTkyMGIyOWViNmFjNzE5ZDdiYWY1YzIifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/adapters/_hecras_pipe_results.py#L87-L112",
+          "version": "repo-lines-v1:sha256:e05e821edcd425cef3dfee6a682711ea1a547c9510b390aecc4eb29eda7b7a71:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRjYWQ5ZDk3NjRmODEyNzAwMWRkYzhhOGQwZDczZjQ0MjY1ZTllZTVjMDcyMjM2MDMzMDJhMjgzYzAyYWI1YTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwZTdjOTM5NGFlY2FkNjM3NjE3NTRiOTU3OTZhMGJjZjRkYjVkOGYxZmNjMWE0YjQ1NzQxZjE2N2RhZTA0MmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU3N2NjYWEyOGE3YjMyZjgwZTIwNDc5YTE2OGI5MWVkYmYxMTQyOWQ2MDQyNjU4NzNlNjUwYjk1YWQ4NmMwMjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNlNjk4YWJjYjVjNDNiMzk2ZTIxNDAxMGMyYmI2NDkzNGYyM2Y3ZWQxY2IxOTI0NjQxZTcxYjYxM2FiODMyNTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_02e2abc89529407cb04724251af3cf6b",
+      "statement": "Explicit mesh export writes face-valued fields from the consolidated mesh group or one event's processed store as GeoTIFFs. It samples containing faces at target cell centres without CRS reprojection, enforces coverage and checks the terrain record for depth. Fresh export requires mesh data, not an existing render or metadata-only copy of the tree.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/bundle/_combine.py#L192-L219",
+          "version": "repo-lines-v1:sha256:ce6a441dbf8579f7ea99ebb8d747de6e60f4c04549cb12669edb0e72b40af315:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhlMmZlOWQ4YmQyM2FkOTczMGU2M2NiY2RkMzM5MTI5NzM4YTVhYTAwNmUzMTMyYWMzNTJkMjZiMTE2MGIyMTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhlOGNlMjM3ZDhmNzgwNTY1ZmYwMDY4M2Q0ODcwNGIyMWFhMzg0MTI3NjYyZjQ4ODQxM2FhOGIyODA4ZjBjZTEifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/cli.py#L2049-L2105",
+          "version": "repo-lines-v1:sha256:7da8929b8e3c4e089dbd16b491d5bb14c0a2193b80cdbb0be7aa0709a4b27dc4:eyJzZWxlY3RlZExpbmVDb3VudCI6NTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk2ODUyOWQ3YjkxNzE4Yjg3NGQ1NTA5Y2VkNGQ1MzI5NjQ2NWQ4NThlMDAyY2I4ZTIzOTJiOGQyZTI5ZTUwYWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmM0MTRiNTRjZjg2ZGZiNGY5MGRmZTdkN2JkYmZhNjY2YjdkZGRkMzJmMTI4NmYyMzBhNWI1MzI0MTgxOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVkNGYyMWNjMmU4YWFhYmFmNDI0MmZkOGIzMTU1MzNjNDNmYTRiN2Y3Njc4NjYyZjRmNGViMjZhZTIxZWE3NWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdlMmZkNDUyYmIyYzg1NmRmMTY2NWE0YTQ4YmM2YmZhYTQxNTM0YWUxZTVhMzIwNDc2NGQ5Y2YxMzJkZDA5NzEifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/regrid.py#L223-L262",
+          "version": "repo-lines-v1:sha256:7df89374fb6c9fd2778a54d412a1e5834418928674a8916bf30bfb7eb69da5c5:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY3OGY1ODc2NzhiYTBmZmQ0YzEyODMyY2I3OWIyMmM0NjI1NjJhMjExM2Q0YWQzZTZhM2VlNjQxY2FhNTVkNmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMTFjMDU2N2QwYTVmOWU5YjEzNWY2NWNkMjUzNzJkZmQ2Mjg3NzVmN2MxZWQyNTNmOGJhZDQyZGQyZDY2NjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU2NWNiNzFjM2Y3MDQ1YWI0NWEzMDhmY2Y2YWIyMDgxMzE0OTBlMWFiYWZiYWVkNGNjNjRmMWM1ZjM5Y2Y2NzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU0NTZkNDBjOTdkZGQyNzdlODllYmEwYTY3MzAwODE3OGJiMjEyZmZkZWY5OGMwNzU5YzAwNzU1MTc2NzBjYmIifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/regrid.py#L283-L347",
+          "version": "repo-lines-v1:sha256:6b997900d2d578fa8d50ee0bd82ffdaca65f9eb336e9c20399e1ba96456d2df6:eyJzZWxlY3RlZExpbmVDb3VudCI6NjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3NmQ1ZTM1ODM4OTIyMDJmMDA4ZWJhOGU1Yjk4OTY5OWQ3YjUxOWM0Y2Q3MTM0MGJjZTE2Zjk3MmE5Y2M0ODQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNlNDMyM2E2MGMyNTFmMzU5ZmMzMWM0ODNjOTc2Y2NiMWFjNjRhOTA1NTZmYWNhNzMyYjk2MjY1MjU0OWQ3ZDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIwN2VhZmU5ZTQ1NTZmZDRkNWE1MjJhNTAyYzM2MTI2ZDE5NGUxODIyYjQ3Nzc0YzQ1NjExMDg4MzIwYzUwMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU5YmQ5MzI5ZjYxOGQxZjNmMzYyNThkMDUwY2FjNzZlZWQ2MGJiZjIyY2JiNmJhZDg1MWVkMWE0ODhhZTA5NDMifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/regrid.py#L352-L415",
+          "version": "repo-lines-v1:sha256:ce0f9ca0a920b14eb6bd59f464a51f21faccd9ee86f72657c648157c441b5df9:eyJzZWxlY3RlZExpbmVDb3VudCI6NjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJjZDNiMDY4YWI2ZjEwNzNlNDhkMmJmNjAwZGE3OGEwOGJkNGE1YTFlOTkyNjllMGI5ZWZjMjAxNjVkZTc1MzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE1MjAxOWNhZGEyNTI5ZjExNWE2NGIxYzQ4N2FmZTliODk1ZTBmZWFjNTY5NzcxOTMzY2Q4OTM4MmZhYTI5ZjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-14T05:15:23.570Z"
+    "at": "2026-12-16T05:15:16.549Z"
   }
 }

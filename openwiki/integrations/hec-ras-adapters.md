@@ -5,23 +5,27 @@ description: Compares the three opt-in HEC-RAS adapters and traces system geomet
 tags: [hec-ras, swmm, coupling, solvers, outputs]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T05:15:23.570Z
+    at: 2026-12-16T05:15:16.549Z
 sources:
-  - id: openwiki-source-89268c2c76dccde01e70ed85
-    resource: repo://docs/how-to/compiling-the-solver.md
   - id: openwiki-source-8047fbcee71830876d19eaad
     resource: repo://src/hhemt/adapters/_hecras_family.py
   - id: openwiki-source-b1ae0087c7e56f2b038e52f9
     resource: repo://src/hhemt/adapters/_hecras_pipe.py
+  - id: openwiki-source-b030a5bb579a6c43eb1465bc
+    resource: repo://src/hhemt/adapters/_hecras_project.py
+  - id: openwiki-source-b77bcfe884336548810be645
+    resource: repo://src/hhemt/adapters/hecras_prepare.py.in
   - id: openwiki-source-f425baa24a8f3742358b8875
     resource: repo://src/hhemt/adapters/hecras2d.py
+  - id: openwiki-source-9476ec8f72911d35c1c996fe
+    resource: repo://src/hhemt/adapters/hecras2dloose.py
   - id: openwiki-source-27aa71ade9d5e148a1f5cfc6
     resource: repo://src/hhemt/adapters/hecras2dpipe.py
   - id: openwiki-source-6d908241e06edc8c89a26aeb
     resource: repo://src/hhemt/adapters/registry.py
   - id: openwiki-source-307087f14bd0c7a3cde6ea8d
     resource: repo://src/hhemt/processing_analysis.py
-generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
+generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
 ---
 
 # HEC-RAS preparation, coupling, and results
@@ -32,30 +36,36 @@ All three HEC-RAS 7.0.2 keys are opt-in via `adapter_keys`.
 
 | Key | Network and runoff | Return flow | Processed coverage |
 | --- | --- | --- | --- |
-| `hecras2d` | SWMM hydrology hydrographs enter the 2D surface at subcatchment outlet cells. | No hydraulic network to receive return flow. | Per-scenario native-mesh Zarr. |
-| `hecras2dloose` | Stock SWMM routes the network with ponding off; node flooding enters the 2D surface in the cell holding the node. One loose SWMM run per event can also feed `tritonloose`. | No flow returns to SWMM. | Per-scenario native-mesh Zarr. |
-| `hecras2dpipe` | The SWMM network description is translated into HEC-RAS pipes. Runoff hydrographs enter at pipe nodes, not 2D inflow lines. | HEC-RAS solves the coupled surface and pipe network; there is no return handoff to a separate SWMM hydraulic solve. | Per-scenario node/link summaries and corresponding analysis summary groups. |
+| `hecras2d` | SWMM hydrology hydrographs enter the 2D surface at subcatchment outlet cells. | No hydraulic network to receive return flow. | Native mesh per scenario and in the analysis tree. |
+| `hecras2dloose` | Stock SWMM routes the network with ponding off; non-outfall node flooding enters the 2D surface in the cell holding the node. One loose SWMM run per event can also feed `tritonloose`. | No flow returns to SWMM. | Native mesh per scenario and in the analysis tree. |
+| `hecras2dpipe` | The SWMM network description is translated into HEC-RAS pipes. Runoff hydrographs enter at pipe nodes, not 2D inflow lines. | HEC-RAS solves the coupled surface and pipe network; there is no return handoff to a separate SWMM hydraulic solve. | Native mesh plus separate pipe node and link summaries. |
 
-The shared capability bounds are `grid_matched` mesh, water-level or normal-slope external boundaries, and no open edge. The adapters do not accept rain-on-grid or a supplied initial-water raster. Although the descriptor declares open-water seeding, the event writer refuses it because the Initial Conditions Point text is not implemented. See [configuration and validation](../concepts/configuration-and-validation.md).
+The current descriptors accept `grid_matched` and `variable` meshes, water-level or normal-slope external boundaries, and no open edge. The adapters do not accept rain-on-grid or a supplied initial-water raster. Although the descriptor declares open-water seeding, the event writer refuses it because the Initial Conditions Point text is not implemented. For mesh support, use the current descriptor and writer rather than the older grid-matched-only compile guide. See [configuration and validation](../concepts/configuration-and-validation.md).
 
 ## Build once, prepare each event
 
 Use `--build-hecras2d`, `--build-hecras2dloose`, or `--build-hecras2dpipe` with setup. This is a terrain and geometry build, not compilation of the solver. Normal provisioning checks the build and names the corresponding flag if it is missing. Configure `solver_images.<key>.prepare` with the Wine preparation image and `solver_images.<key>.solve` with a native solve image or engine directory. The preparation stage does not take an engine directory.
 
-The build lives under `<system_directory>/hecras/<stamp>`. The stamp includes mesh mode, prepared grid, HEC-RAS version and inflow source, so hydrology and flooding geometries are not interchangeable. The pipe adapter adds SHA-256 digests of the SWMM file and each supplied supplementary CSV. The shared stage pads the DEM by two cells around the grid, preprocesses terrain and geometry, and records completion in `shared_result.json`; both successful recorded steps and the geometry HDF are required.
+The build lives under `<system_directory>/hecras/<stamp>`. Its key includes the prepared grid, HEC-RAS version, mesh mode, inflow source, effective Manning roughness, and shipped preparation script digest. Variable meshes add layer digests, spacings and the point-placement version; pipe builds add the SWMM and supplied CSV digests, translator digest and node area floors. Changes to those inputs select a new directory rather than reusing the old one. The shared stage pads the DEM by two cells around the grid and preprocesses terrain and geometry. Completion requires all recorded steps in `shared_result.json` to succeed and the geometry HDF to exist.
 
-Each event copies the shared build, writes its own unsteady inputs and plan, and runs `prepare` then `solve`. Preparation stages a node-local Wine prefix and creates native solver inputs; the standard solve calls Linux `RasUnsteady` outside Wine. Stage completion is not inferred from exit code alone: preparation requires successful recorded steps and solver input files; the solve requires its finish marker and a plan HDF with results. See [solver builds and containers](solver-builds-and-containers.md).
+In `grid_matched` mode, hhemt writes a computation point at every prepared-DEM cell centre. In `variable` mode, it writes a nominal lattice with finer points in refinement polygons and rows along breaklines, culling nearby points at transitions. Both write the points directly into geometry text rather than invoking the HEC-RAS mesher under Wine.
 
-The shipped pipe route is `native`, based on the Davis pipe example. Code also distinguishes the alternate Wine full-compute route (`.p01.hdf` instead of `tmp.hdf`) from `none`, which refuses to resolve the solve stage. The Davis result does not verify the inferred pipe-node boundary record used in newly generated event text. See [solver verification](../concepts/solver-verification.md).
+With constant Manning roughness off, `hecras_mannings: raster_mean` uses one wet-domain mean, while `land_cover_raster` classes the aligned roughness raster and uses that mean as the base value for unclassed cells. The land-cover route keys the build on the raster digest and class spacing. Before completing geometry, preparation writes and reads back four fixed-length `/Geometry` attributes because the Wine association command did not persist them. Both shared and event preparation compare actual per-cell Manning values in the HDF with the class sampled at each real cell centre (or the base value); mismatch fails the step before solve.
+
+Each event copies the shared build and writes its own plan, unsteady text and preparation parameters. Its input stamp hashes the shared build ID, rendered inputs, hydrograph file digests, script digest, and stage parameters. Preparation stages a node-local Wine prefix and creates native solver inputs; the standard solve calls Linux `RasUnsteady` outside Wine. Preparation requires successful recorded steps and solver input files; solve requires its finish marker and a plan HDF with a `Results` group. If native solve leaves results without the finish marker, preparation is marked incomplete so the next launch regenerates the plan HDF. See [solver builds and containers](solver-builds-and-containers.md).
+
+The shipped pipe route is `native`, based on the Davis pipe example. The alternate `wine` route uses Ras.exe full compute and writes `.p01.hdf` instead of `tmp.hdf`; `none` refuses the solve stage. Davis has no pipe-node boundary. Separate Wine preprocessing accepted the generated pipe-node record, which is evidence for that text format, not a numerical verdict. See [solver verification](../concepts/solver-verification.md).
 
 ## Pipe network preparation
 
 Supply the SWMM description and `supplementary_inputs.hecras2dpipe.pipe_network` CSVs for junctions, outfalls, conduits and normal-depth outfalls. Top- and side-inlet kinds may be absent or empty. The translator reports unsupported SWMM objects and invalid supplementary values rather than silently dropping them. Once geometry text exists, the adapter samples the prepared DEM at network nodes and writes the translated network into the geometry HDF before the preparation image preprocesses it. A node without finite terrain is refused.
 
+The translator maps barrels to parallel conduits, supported orifices to equivalent short conduits, and depth-varying storage to volume-equivalent base area. To limit instability, it lowers the larger end of non-outfall pairs with base-area ratios above 1000 toward a ratio of 90, reducing storage. It then applies named `hecras_pipe_node_min_area_m2` floors and rejects unknown names. These adjustments change the translated hydraulics, not just the solver settings.
+
 The adapter then reads the node types HEC-RAS actually assigned. An outfall may be `External`; `Culvert Opening` is allowed only for normal depth because it cannot carry a stage boundary. Inlet and runoff nodes must be `Junction`, `Start` or `Closed`; translated storage must be a `Junction`. Failure records the refusal beside the build and marks its completion record failed, blocking event preparation. Success records the assigned types in `pipe_node_types.json`.
 
-Event preparation uses those types when writing pipe boundaries. It maps hydrology columns from DEM-cell centers to runoff-receiving nodes. It refuses multiple receiving nodes in one cell (the cell's summed hydrograph cannot be split) or an input column with no receiving node. A dry event supplies zero hydrographs. See [scenario inputs and SWMM](scenario-inputs-and-swmm.md).
+Event preparation uses the recorded types when writing pipe boundaries. It maps hydrology columns from DEM-cell centres to runoff-receiving nodes and refuses a column with no receiving node. If several nodes share a cell, they split the cell's summed discharge equally: the volume is preserved, not each node's own runoff. An empty locations file leaves zeros at every receiving node. See [scenario inputs and SWMM](scenario-inputs-and-swmm.md).
 
 ## Result and log ownership
 
-Plain and loose 2D processing read the solved plan HDF into `processed/<key>_mesh_summary.zarr` on the native mesh; neither has a surface group in analysis consolidation. Pipe processing instead writes `HECRAS2DPIPE_SWMM_node_summary` and `HECRAS2DPIPE_SWMM_link_summary` scenario stores through the normal output writer and records successful writes in the pipe model log. Analysis consolidation owns the corresponding `hecras2dpipe/swmm_node/summary` and `hecras2dpipe/swmm_link/summary` groups and any verified clearing records; the pipe adapter does not publish a time-series branch. See [output data model](../concepts/output-data-model.md) and [solver adapter ownership](../architecture/solver-adapters.md).
+All three adapters write `processed/<key>_mesh_summary.zarr` from the solved plan HDF. The analysis tree stores peaks at `<key>/mesh/summary`, not on a gridded `surface` branch. The pipe adapter also writes `HECRAS2DPIPE_SWMM_node_summary` and `HECRAS2DPIPE_SWMM_link_summary` scenario stores and records successful writes in the model log. Analysis consolidation owns the corresponding `hecras2dpipe/swmm_node/summary` and `hecras2dpipe/swmm_link/summary` groups and their verified clearing records. It does not publish pipe time series. See [output data model](../concepts/output-data-model.md) and [solver adapter ownership](../architecture/solver-adapters.md).

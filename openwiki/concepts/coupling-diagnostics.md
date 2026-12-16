@@ -5,7 +5,7 @@ description: Describes ordered coupling nodes, signed exchange decoding, interva
 tags: [coupling, hydraulics, diagnostics, outputs]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T05:15:23.570Z
+    at: 2026-12-16T05:15:16.549Z
 sources:
   - id: openwiki-source-aba496d9ed9e3f204d80eb3e
     resource: repo://docs/how-to/open-water-outfalls.md
@@ -33,9 +33,11 @@ sources:
     resource: repo://src/hhemt/scenario.py
   - id: openwiki-source-26a764e36745544ab264a8b2
     resource: repo://src/hhemt/triton_cfg.py
+  - id: openwiki-source-5fee4361564019699ffd6a76
+    resource: repo://src/hhemt/validation.py
   - id: openwiki-source-24c628094e8ac37c9ddce72a
     resource: repo://src/hhemt/verification/__init__.py
-generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
+generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
 ---
 
 # Coupled exchange and hydraulic diagnostics
@@ -77,15 +79,27 @@ If the solver still refuses a resume for short replay coverage, the runner can u
 
 ## Optional hydraulic captures
 
-`coupling_diagnostics.py` decodes SWMM solve-step, path-3 node, link-flow, surface edge-flux, timestep-limiter, domain-balance, wet-cell, and driven-outfall captures. Binary readers require file-specific magic, version 1, eight-byte values, and the appropriate item count; node, link, and outfall sidecars fix column identity. Text readers require the expected percent-header columns.
+Binary diagnostic readers require file-specific magic, version 1, eight-byte values, and the appropriate item counts; ordered node, link, and outfall sidecars label the columns. Text readers require the expected percent-header columns.
 
 The SWMM step capture uses `DSP1` for the legacy 48-byte fixed portion of each record, or `DSP2` for a 64-byte fixed portion when sub-stepping is active. Both retain the trailing variable-length list of nonconverged node indices. Only `DSP2` exposes `swmm_step_n_substeps`, `swmm_step_n_nonconv_substeps`, and `swmm_step_swmm_clock` (seconds). A `DSP2` record describes the entire coupled step: trials are summed over sub-steps, and the node count includes nodes that were nonconverged at the end of any sub-step.
 
 SWMM capture volumes/flows are converted from ft³/cfs to SI on read. The lazy per-step path-3 view is an exception: it retains ft³ and carries the conversion factor as metadata. Surface captures are already SI.
 
-For a coupled run, `toggle_coupling_diagnostics` enables the standard captures; `swmm_diagnostic_links` separately requests link flow. Processing writes the captures to `processed/coupling_diagnostics/{name}.{type}`, and analysis consolidation writes them under `tritonswmm/coupling_diagnostics/{name}`. An existing scenario store recorded as written is reused, including after raw reclamation. An expected raw file or sidecar that is missing when ingestion is needed raises an error. `swmm_diagnostic_node_path3_per_step` is separate: processing validates and closes the raw per-step capture without creating a scenario store or analysis group.
+For coupled runs, `toggle_coupling_diagnostics` selects the standard six captures: `swmm_step`, `swmm_node_path3`, `edge_flux`, `domain_balance`, `wet_cells`, and `dt_limiter`. `swmm_diagnostic_links` selects link flow separately. Processing writes one store per capture to `processed/coupling_diagnostics/{name}.{type}`, and analysis consolidation writes the corresponding groups under `tritonswmm/coupling_diagnostics/{name}`. An existing scenario store recorded as written is reused, including after raw reclamation. When ingestion is needed, a missing raw file or sidecar is an error.
 
 Analysis consolidation joins each capture on `event_iloc`, aligning ragged step or interval indexes and padding with NaN. If a scenario store is missing, consolidation preserves the existing analysis group rather than dropping that scenario's slice. If neither source nor group exists, it refuses the rebuild.
+
+### Three raw-only captures
+
+These have separate switches and do not depend on `toggle_coupling_diagnostics`:
+
+| Analysis setting | Raw file and name lists | Decoded axes and contents |
+| --- | --- | --- |
+| `swmm_diagnostic_node_path3_per_step` | `swmm_node_path3_step.bin`, `swmm_node_diag.nodes` | Coupled step and non-outfall node; signed path-3 volume in ft³. |
+| `swmm_diagnostic_node_volume` | `swmm_node_volume.bin`, `swmm_node_volume.nodes` | Print interval and non-outfall node; net inflow, volume change, attributed link storage, gross inflow/outflow, and counts of steps on the normal, surcharged, and flooded branches. |
+| `swmm_diagnostic_exchange_hold` | `exchange_hold.bin`, `coupling_nodes.txt`, `outfall_stage.nodes` | TRITON step × coupling node or driven outfall; SI depths and shared-cell exchange scale factors. |
+
+Processing finds each requested raw file and its name lists, opens it through the decoder to check the format and record boundaries, then closes the dataset. None is ingested into a scenario store or consolidated into the analysis tree. `read_exchange_hold()` can also be called directly; it takes the node and outfall order from the two lists, and the outfall list is empty when none is driven. Preflight refuses exchange-hold capture unless the coupling interval is one and the lag is zero; the solver also refuses the capture on checkpoint resume.
 
 ### Opt-in coupling controls
 
@@ -93,11 +107,9 @@ Analysis consolidation joins each capture on `event_iloc`, aligning ragged step 
 
 `swmm_book_surface_flood` also defaults to `false`. On a supporting solver, `true` books sewer-to-surface exchange as Flooding Loss and surface-to-sewer exchange as External Inflow, separately from the node's own FLOW inflow. It changes reporting, not the hydraulic values or replay bytes. A resume with a different setting mixes the two accounting conventions in the report. The toolkit emits either CFG key only when enabled for a coupled run; older solver builds may ignore the keys.
 
-### TRITON-only and stand-alone readers
+### TRITON-only captures
 
 For TRITON-only, the same toggle writes just `diag_domain_balance`, `diag_wet_cells`, and `diag_dt_limiter`, without the SWMM keys. The three decoded captures go to `processed/triton_only_diagnostics/` beside the scenario time series, so a coupled run and a TRITON-only run can retain the same capture name independently. The analysis-level capture writer is coupled-only; it does not consolidate the TRITON-only capture stores.
-
-`read_exchange_hold()` is a stand-alone decoder, not an ingestion entrypoint. It reads SI depths and shared-cell scale factors on the TRITON step axis from `exchange_hold.bin`, using `coupling_nodes.txt` and `outfall_stage.nodes` to check identities and widths. It validates the header and record boundaries and returns an in-memory dataset. The capture is not in the scenario ingestion or raw-only validation lists, so the decoder alone does not create a scenario store or analysis group. Stand-alone verification measures take decoded datasets or arrays, not paths.
 
 ## Driven outfall stage is a separate measurement
 

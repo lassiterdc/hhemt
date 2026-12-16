@@ -5,8 +5,10 @@ description: Maps the public Toolkit facade to shared system resources, analysis
 tags: [architecture, ownership, orchestration]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T05:15:23.570Z
+    at: 2026-12-16T05:15:16.549Z
 sources:
+  - id: openwiki-source-8047fbcee71830876d19eaad
+    resource: repo://src/hhemt/adapters/_hecras_family.py
   - id: openwiki-source-a6e64a9e870fd90853fbe3e5
     resource: repo://src/hhemt/adapters/_triton_family.py
   - id: openwiki-source-8eb86505dd5d79a25ac5bae9
@@ -31,7 +33,7 @@ sources:
     resource: repo://src/hhemt/system.py
   - id: openwiki-source-b0507628fb9723a5ed011ffa
     resource: repo://src/hhemt/toolkit.py
-generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
+generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
 ---
 
 # System, analysis, and scenario ownership
@@ -59,6 +61,8 @@ The system owns processed DEM/Manning inputs, separate CPU/GPU build paths, comp
 
 The setup runner calls `process_system_level_inputs()` to write solver-neutral products beneath `system_directory/surface/<resolution>m`, then format inputs for enabled TRITON-family adapters. The system writes the unfilled ASCII DEM even on a SWMM-only setup; grid and background readers still need it. These products belong to the system, not to individual events.
 
+For HEC-RAS, the adapter provisions a shared terrain and preprocessed geometry build under the system directory. Setup can request construction or recompilation; an ordinary provisioning check requires the selected build to exist. Event preparation copies that build into the adapter's event directory and supplies the event plan rather than rebuilding the terrain or geometry.
+
 An analysis chooses an explicit `analysis_dir` or defaults to `system_directory / analysis_id`. It binds `sims/`, analysis logs, event selection, execution strategy, workflow builder, and post-processing. A regular analysis binds `analysis_datatree.zarr`; a sensitivity primary instead binds `experiment_datatree.zarr` and constructs the sensitivity controller. The primary's `nsims` includes members; it is not the enabled-model run count.
 
 The analysis config owns the run set in the required `adapter_keys` field; system YAML does not select models. Construction passes that selection to the system for consumers such as provisioning and executable probes. A sensitivity member passes its own analysis selection. Ordered consumers use registry order rather than YAML order.
@@ -74,6 +78,8 @@ A scenario derives its stable event identity from the analysis's weather event i
 Path merging rejects duplicate or unknown fields. The scenario core, not either loose adapter, declares the SWMM input, report, binary output, and hydrograph pair when an enabled adapter declares the `flooding` source. `tritonloose` and `hecras2dloose` can therefore share those files without sharing solver paths or model logs; runoff dispatch runs each distinct source only once.
 
 Event preparation writes weather and boundary inputs and dispatches the runoff sources named by enabled adapters. Adapter input builders that need surface products run after event hydrographs are written. For example, `tritonloose` writes an event-local TRITON configuration referencing the loose SWMM flooding hydrographs; it does not prepare a new system surface.
+
+The scenario owns the input-stamp record in each model log, even when the inputs include an adapter-owned shared build. When a recorded stamp changes on reuse, the scenario rebuilds that adapter's event inputs and invalidates its event/model completion records before committing the new stamp. It does not reset other models or analysis-level consolidation flags. See [durable state](durable-state.md) for the write order.
 
 Construction is not universally read-only: active scenarios create directories. For an event already represented by a pending/done removal record, construction keeps path arithmetic but avoids directory recreation and binds guarded preparation components. This distinction matters for status/report consumers after retention has removed raw directories; see [durable state](durable-state.md).
 

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:c9f043b6b9398eb67661ba0784bde809de916580942eadae6296bb3958cee495",
+  "pageVersion": "sha256:f57157511410677aa218a254d1f4b909de3cf986d45f8691d25af377eb022284",
   "claims": [
     {
       "id": "claim_f589f5ad178a4abab35e862d521d3e60",
@@ -81,7 +81,7 @@
       "statement": "Reprocess acquires a driver claim before destructive work, refuses live-or-indeterminate drivers, and skips claiming for dry runs.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/workflow.py#L8764-L8832",
+          "resource": "repo://src/hhemt/workflow.py#L8799-L8867",
           "version": "repo-lines-v1:sha256:d80d9a4ed5a13fd4dd792d1311e5187d60ee6d2087ee53a0b5976aaee3a77a64:eyJzZWxlY3RlZExpbmVDb3VudCI6NjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBkZjdmYTRjNzQ0YTE2ZjQzYjA0NDFkNDkwZjFmMWMyMzJlZmY1MTU0MDhiZTg0MTJmYzNhNjAwYmIwZTRjNTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNiMjM1NzVhZDY3NmU4N2FiNjlkNjNkNjdmZTU3N2FmNDhmZGViMDk1Zjg0Y2M1MjJmZmI0MTg1MmNhZDIzYzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk2ZmMwN2U0M2YxOTA2ODgzZjFjNjYyOGJlZjYyZTE1ZjgzNzQ5NTdhYmMxNWZmZDgwMWEyNjY4MTE1NGJmYjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAyY2Q4ODIxZjRlNjcxNDI1MTRkZGU5YzY0ZmU1NGZjY2I1NmZmMmRkNWM2YTE5OGNiYjcyMDJlZTVlNjlmZTUifQ"
         }
       ]
@@ -245,11 +245,11 @@
       "statement": "Scenario model completion requires every launch stage to be judged COMPLETE by its adapter and obtains the count without invoking launch composition, which can mutate run state.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/run_simulation.py#L2250-L2260",
+          "resource": "repo://src/hhemt/run_simulation.py#L2254-L2264",
           "version": "repo-lines-v1:sha256:1f6eb75b6a1ce95ee818bc90747dc453609a829c3cacdcb1cf2c90d0d412c137:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZjOTJkYjliMDUxMDcwMzI3ZWRmOWNjOWM2NDFlZjA4YTBjMjBmN2Q2OTVmMWY5MDkzOTgwNjc1MmQ5MDRjZWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3ODNmMmE4YjQwOTM5ZjAyZWQzMzYzMWQ2MmY2MWQzZDRkZDViN2U3ODYzYTk2MDA2Yzg2NmZiZTFlMTMyMTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMzMTNmM2VlZjE1ZDc2MTQ2MDVjMTNlMzUyMWJlYTM5ZWQ2ZDUwNTQwYTkwYzJjMmVmZTcwY2Y3ZTI2NjU1NTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI5YjEwMDkxM2FlYTc2YTQ2MDFjZmJlM2I0NzA0MDYzNjY3ZDE2OTFmOWVkNjI5ZjRiMjU4YTBiMGIxMzhhNDYifQ"
         },
         {
-          "resource": "repo://src/hhemt/run_simulation.py#L1060-L1073",
+          "resource": "repo://src/hhemt/run_simulation.py#L1064-L1077",
           "version": "repo-lines-v1:sha256:0fb050e1e13416e3d466808649162348bb230c78363d36b933801700892eb781:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0OTc2MDg4ZDYzZjkyMjM0ZWIyZjJlNWE4YTM4NzE2NThkOGE5MjMyY2I4YWExYmJmNjlkZTU5MTBmMTE1NjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYzYzQyN2E2NjE1ZDk4MjFkMDMwZTYzZmM5Y2VmYmJiZmYwNzYwMzA3YTY2M2RkYjk5MjU5Y2M1M2M1MjcxZGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkzMGI2OGRlOTgzMGU0ODlkODU4ZDkxZTRhNGU3NjhhNDIyZGFhMTI5YjE5YjM0NmYzMjViYTQzODRmNDVhNmEifQ"
         }
       ]
@@ -263,7 +263,7 @@
           "version": "repo-lines-v1:sha256:91b215ebb3c7ab6d7d089ebcadeb0191ec1e3588da1cc1736ffd5f447b5dbb64:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiYjg2Y2JmNWI5MTI4MWI4NmJmYTRlN2QxOWM1MDNjZjc5YzdiY2YzNjg1NTM2ZmVmMDZhODk0ZGRhNjMxNTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwZTJhNDY1MDA5NWZhOTVkMGUyYmI0MWIyZGIyOTA5NGQzNDA0ZDI4Y2UxMjMzOWVjODhiYjRiNWM1YmU4ZjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRlNzU3NWMzYjc3NzZjZjJmOWMyYmZiY2E0NGYyMTQ4MTNhNzgyN2VhYTljMzg0NTRjNzAzYjY4OWE3NDQzODYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
-          "resource": "repo://src/hhemt/workflow.py#L10940-L10940",
+          "resource": "repo://src/hhemt/workflow.py#L10990-L10990",
           "version": "repo-lines-v1:sha256:62f8c0021175ed6b8acb89c60f52379565df9149d4c8a29905e22371451f052a:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjJmOGMwMDIxMTc1ZWQ2YjhhY2I4OWM2MGY1MjM3OTU2NWRmOTE0OWQ0YzhhMjk5MDVlMjIzNzE0NTFmMDUyYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjJmOGMwMDIxMTc1ZWQ2YjhhY2I4OWM2MGY1MjM3OTU2NWRmOTE0OWQ0YzhhMjk5MDVlMjIzNzE0NTFmMDUyYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTgxNWU4NzQ3ZjNkYzI1ODYzNzNmZmI0NjI4MTU2NTI4ODBjYjg5ZjY5ODIzZGFmNzZjNzA5NmExNWUwZTlkZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjBjMWQwM2MwNzc4NGIxZTA3YmUzZDlmOWExMTFjYjdmYjk3OWQ3MDYwNzI3YzFkMWVhNTcyM2M1ZjZlODk1MSJ9"
         }
       ]
@@ -301,10 +301,58 @@
           "version": "repo-lines-v1:sha256:8c5b85bc093c3bd4d41288299bf2fe55c59f1ef37b15fea6a3305a50abf74980:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg0ZWE3NWZmNWJlMDk4ZWIzNThiMjY1MmEyYmJjNjI2OGY3MDI1YjA4NDg0MDE2OTAwOGNhMjQ5NzA3NWU0YjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2YTcxNTI1NzJlZTg0ZjEwOTA2Yzc0YjlmMmE5MjQzNGRkYWIwZTNjNDI4MTNiMDRlNTk3ZWZjZWM5NTFiMjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA3YWQxNTNhNzViZGNiYjFiOWVhMTdhZTE4ZDQ4OTU4NWE1YTZhNmZmMTY4YzIzN2NkNjdiZmY5ZjAwZjdkOWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFlYzVkNTc3NWY5ZTU4OTExYjhlMmQ2NGEwZDNlZmNlOTUwYWZjMzJhMDU1NDFkOTAyYmYxM2E0ODA3NDI4ZTIifQ"
         }
       ]
+    },
+    {
+      "id": "claim_0c2d6dd04e99465f994abab79674c8b7",
+      "statement": "Scenario preparation reads the adapter input stamp before building and saves it only after the build succeeds; re-preparation skips missing stamps on either side and saves a changed stamp only after rebuilding and resetting completion.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/scenario.py#L2493-L2533",
+          "version": "repo-lines-v1:sha256:3c21e625aebcbab462c8b21126cae89430b7b351d40ef70e35281785c9922b56:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg4NWY0ZTI2NDk1MmExNzFiNjJlOGM2MmFmZTEyYTBmYTZlZGI2MmRhOWU0YWE0MTRmZTVlNDMxMzU5MDNjZTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYzNWNkMzE5ODIyMTcyOTllMmEzZGMyZjhmYjZiNWNlNzk0YzQ3ZGM2Yzg5Y2JkOWEzOTUxMmZkZDgwNzdmMWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYwMTRmZjM5MDk5OTY3M2VjZjQ3OGM5OGMzZTQzNTY3YzY0YzM4ZDg3YTFkNzhmMTY1MGU4Yjc5Y2RhNDFkOWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIxNjEyYTlhNmQzYzEwMDhkNTVhZTdiMDhmOTAzNGJmMWJmNmQ5NDQ1MTVlNDQzNjE0ZWUxZDhlY2ZjYjFiNTYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_77d76219143044a0920266d0596c7803",
+      "statement": "An input-stamp change resets the affected model's completion, failure budget, and processing-output records and removes matching event/model run and process flags and terminal sentinels without clearing consolidation flags.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/scenario.py#L2535-L2560",
+          "version": "repo-lines-v1:sha256:3bc5fbafe00213f9e8a4e1bc2a1aa683b6a35eae4525ff954fc885f338f1408b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliODJmYzYwOGZmYjUzZWQzMzU2ZmM3NjY5YTRkMTI4NzA3OWVkZjEyZWE3MmEzNjcyMTBmYTUwOWQxYmJhZGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZlMDNkMTcxZjJmZTZmMjgyMGY2MTZiOTRjZGJlMGIzZmNiMGFlNzIxOTE0OWE2NmE4ZWMwOWZhZGI5ZjljYjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ0NzEzYTA0MDgwNTk0OGZmNzRkZTE2YmE3ZjRiNzMyM2Q5OWEyZTY0OGNhNzNmMDg1ZGFlNDJhNTc2YWNhZWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY4NTY0NDAyYTNjMTYzNzE3NjA5ZTYyMGM0NjZjMjViM2ZiYjkxNzE0MWMyZGU1YThlNTdhZjdiMjRhZGMzOTcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7c93582ef00d4c1f97392fe98a332a76",
+      "statement": "The coupled launch provenance gate runs before a new spawn, not on completed-run reuse, and its record does not establish the adapter completion verdict.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/run_simulation.py#L2402-L2415",
+          "version": "repo-lines-v1:sha256:941dce3a4bc05d4fc08285bf9e4cc83e17384b5e63f9d01d7344b48322b24090:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIxNjJkZTk0ZjZjOWY4ZDJkMGM0MTgyZjI3MzYwNjYzMDU5ODdiNzgxNjRiZTRmMTNjZWYzNTUxZjYzM2FkY2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFmNDllZjk3YTY3ZDg5YmI5NjkwM2RlY2ExYjM0MzY5MWRjMzg1YWZlNjFjMzM2YTVjN2E0MmUxZTJiM2NkOTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNhN2IzNDU5ZTM2ODYxOGQyNzJmN2MyODRlYmU1N2Y3NzdjMzNjODI1Yzk2MzgwYzc0ZTZjOGQxOTJjYmYxZWEifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/run_simulation.py#L2483-L2512",
+          "version": "repo-lines-v1:sha256:32fc12d05f2ce65647350531ff3a0e4270e66ef62c6096bc73e6829eeb11aa73:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBhNDhiNGQwMThjODVlY2I2ZTIwYzgxZjFiMDAxYjVlMjE3MGIyMTAxYTM5YzVlNTAyNDAxNzdjYzM4ZTY5OGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImExMTllNzU5MTIxNWNhYThkOTYxNTAzNWY3YTFhM2VmNzZkY2E3YmZlZmRlYmFjNmY3M2RjM2M3N2RmMmExNGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBkOTlkZGNmZGZiMjZkNGZiNzAzNjIxMWRiYzdlMjJlMDc5MjE2MzZjN2E2MGNhYjU1YTMyYmViY2YyNzViY2YifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_fd84f6d4f1724d6a9d54a2c3414fe9de",
+      "statement": "Native coupled launch attestation compares the executable digest and resolved commit pin against the build receipt; the container path records the SIF identity and internal executable instead of comparing a host receipt.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/run_simulation.py#L2344-L2406",
+          "version": "repo-lines-v1:sha256:5cc82c5f4d9d83da2928fffe70041d2c6882eb0474f5673edd4a38039ded1339:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwMjk0NmU3Y2U2NWQyYTFlNWM5ODQwNDllMDRkOWYxMWVmNjU2YmNlZDRiZWI4ZWE3NjA4OTdlMTAxZmRmMDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdlZTE3OWMwNGJlZThiMjgwY2ZmZDM1ZTc1NmVhYWI4MmVlM2FiN2I1NjlkYTZiZGYzZDU4YzM5OGViZDA3ZDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMxYTg3YmM4YTI2YjdiYTM0YzNjZTBhZWZjNDAwYThlNDY0NDdmNmI4MDQ4YWM3OGMxNzdiYmRjMDJiNmQ4OWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZjZDZjYmMxOGMyMmIyYTEyNDljNjNkZmRjNjRiZDUxZTg3NDU0ODBiN2QzMzE2MzlkNGNmNmIxNDUzNTBmN2QifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/system.py#L1559-L1585",
+          "version": "repo-lines-v1:sha256:4a5fbae3fedee82bbf70ef4e874d395a8056e66fcf95c43e5804b0dbe14d8073:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFmZTJmOTE3OTQwY2ZhNTI1YmRjNzY3MmYxMTg1NjMzNWUxYjI2YWJjYmNkYmJmYzQ5MDRjNTcyNjM5YzZhMjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlMjRhODE0OWQ5NTU3YTAyNjkzYmMyMDBkYzNjMWE0OTExOGFjMzk1MDAxOWY3NjZiMTg3YzFmYTI2NGZjYzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllNDAyZjcwZTA4NDhjZjUyYzBkZTE4YjFkOThmZWY4MGU0MmFjMmU0ZmUzNWUxZDI0ZTQ1MTgxN2Q3ODMxYzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZiMzhjZDk1ZTlhNzBhNDE5YWNlODE2NTdmZWM1MjZlNDJkMjNmNjczYmU0N2IzNDhmZWU0MmFlNDM5NzQ4OTkifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-14T05:15:23.570Z"
+    "at": "2026-12-16T05:15:16.549Z"
   }
 }

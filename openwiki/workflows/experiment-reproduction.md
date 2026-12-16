@@ -5,10 +5,12 @@ description: Distinguish template-based case acquisition from runnable-bundle in
 tags: [reproducibility, doi, case-study, bundle, container]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T05:15:23.570Z
+    at: 2026-12-16T05:15:16.549Z
 sources:
   - id: openwiki-source-7a81d87b7263dea117027463
     resource: repo://docs/how-to/doi-roundtrip-e2e.md
+  - id: openwiki-source-8047fbcee71830876d19eaad
+    resource: repo://src/hhemt/adapters/_hecras_family.py
   - id: openwiki-source-1e6bf8fb0554c9f030b787ad
     resource: repo://src/hhemt/bundle/__init__.py
   - id: openwiki-source-a894331b70fe7231b86aa5ca
@@ -23,9 +25,17 @@ sources:
     resource: repo://src/hhemt/bundle/_reprex.py
   - id: openwiki-source-503a9ab885e58522492ef290
     resource: repo://src/hhemt/bundle/_sheet.py
+  - id: openwiki-source-ec1fb0008359ece71e749910
+    resource: repo://src/hhemt/config/reprex_taxonomy.py
+  - id: openwiki-source-88825e64a5247cf5e2aa69d7
+    resource: repo://src/hhemt/config/system.py
   - id: openwiki-source-4acf236050b6b0f83a798bc5
     resource: repo://src/hhemt/experiments.py
-generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
+  - id: openwiki-source-76507eb2d2ecd573f79f8fd2
+    resource: repo://src/hhemt/run_simulation.py
+  - id: openwiki-source-2ab907e5933670879507da45
+    resource: repo://src/hhemt/sif/identity.py
+generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
 ---
 
 # Case studies and DOI reproduction
@@ -82,6 +92,17 @@ The operator guide documents a live Zenodo sandbox deposit and ingest followed b
 Only ingest deposits you trust: later execution derives shell commands from fetched configurations. A matching SHA-256 pins transferred bytes, not the authority or safety of those bytes. Obtain a pin through an independent trusted channel when integrity matters.
 
 The reprex extractor replaces an existing extraction destination, but refuses a destination containing the ZIP, the user's home, or the current working directory/its ancestors. The underlying threaded extractor uses `ZipFile.extract` sanitization, groups archive members that sanitize to the same target to preserve archive order, and propagates extraction failures. This is not a sandbox or authenticity check. Its optional missing-or-resized optimization trusts file size and preserves same-size edits; do not confuse that with digest verification.
+
+## What travels with the experiment
+
+| Reprex bucket | Fields and reproduction consequence |
+| --- | --- |
+| Experiment | Keep `hecras_mesh`, `hecras_mannings`, and `hecras_pipe_node_min_area_m2`. Breakline and refinement-region files travel under the nested path policy above; the roughness mode and named node area floors are settings, not replacement data supplied by the cluster. |
+| Experiment | Keep `solver_images`: the per-adapter, per-stage declarations pin the executable or image digest. The declaration does not package the engine directory or guarantee the corresponding SIF exists on the target. |
+| Experiment | Keep coupled capture switches and diagnostic links, node-volume and exchange-hold settings, coupling interval/lag, substep and flood booking, report step, solver C flags, and `require_launch_provenance`. These control the run, the evidence it requires, or the outputs it produces. |
+| HPC | `hecras_threads`, `n_omp_threads`, `prepare_runtime_min`, `hpc_time_min_per_sim`, queue and retry controls are carried settings that the reproducer can revisit for the target; the real HPC profile is external. |
+
+Stage assets are separate from ingest's standard SIF matrix rebuild. Obtain the Wine preparation SIF externally and file it under the target `container.sif_root` with `hhemt import-image`. Supply the solve SIF the same way, or install the native engine where the solve entry can resolve it. Stage verification hashes the actual image or executable against the declared pin and reports the adapter and stage on mismatch. This requirement can apply even when the analysis is marked `native`, since a launch stage can name its own image.
 
 ## The reproducer owns the HPC profile
 

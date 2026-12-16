@@ -5,7 +5,7 @@ description: How consolidated analyses acquire RO-Crate provenance, how publicat
 tags: [provenance, ro-crate, publication, licensing, globus]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T05:15:23.570Z
+    at: 2026-12-16T05:15:16.549Z
 sources:
   - id: openwiki-source-d6a9eb56960e984a3cd0cce3
     resource: repo://CITATION.cff
@@ -19,6 +19,8 @@ sources:
     resource: repo://src/hhemt/analysis.py
   - id: openwiki-source-ea7b56af0faf7307f82de86d
     resource: repo://src/hhemt/bundle/_emit.py
+  - id: openwiki-source-84f2133a4654ea7ea78b4b50
+    resource: repo://src/hhemt/config/analysis.py
   - id: openwiki-source-36d65f12e05a99a16e66e8db
     resource: repo://src/hhemt/globus_transfer.py
   - id: openwiki-source-cdb06fae94a673beaa807df4
@@ -29,15 +31,19 @@ sources:
     resource: repo://src/hhemt/provenance.py
   - id: openwiki-source-769d371100f2111b21c29fd2
     resource: repo://src/hhemt/publishing.py
+  - id: openwiki-source-76507eb2d2ecd573f79f8fd2
+    resource: repo://src/hhemt/run_simulation.py
   - id: openwiki-source-2ab907e5933670879507da45
     resource: repo://src/hhemt/sif/identity.py
   - id: openwiki-source-9f5f6cd23a0768678401244b
     resource: repo://src/hhemt/surface/record.py
   - id: openwiki-source-bd45fd2d8ae7365075c468df
     resource: repo://src/hhemt/surface/runner.py
+  - id: openwiki-source-e026674a4e4c40d1fa882dd1
+    resource: repo://src/hhemt/system.py
   - id: openwiki-source-5fee4361564019699ffd6a76
     resource: repo://src/hhemt/validation.py
-generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
+generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
 ---
 
 # Provenance, licenses, publication, and transfers
@@ -51,6 +57,17 @@ Consolidation owns provenance emission; publication consumes it rather than retr
 The activity ID is `#run-{member_id}-{event_iloc}-{adapter_key}`. The member segment is empty for regular analyses and uses the member's full configured analysis ID otherwise. The last segment is the enabled adapter key (`swmm`, for example), not the persisted tree family (`swmm_only`). If a scenario directory has already been cleared, the emitter recovers its output names from the retained scenario record.
 
 Canonical JSON-LD fixes context, entity ordering, and key ordering. The core excludes volatile provenance properties. Sidecar writes compare parsed content and atomically replace only changed content, preserving bytes and mtime on an unchanged re-emission. This is deterministic serialization of recorded inputs, not a claim that different executions have identical provenance.
+
+## Evidence for a coupled solver launch
+
+A successful coupled-solver compile writes `build_receipt.json` beside the backend executable when the executable exists and the clone's Git `HEAD` resolves. The receipt records the full commit, executable name, and SHA-256 of the executable bytes. Reusing an existing build is not a new compilation or a way to backfill a receipt.
+
+Set `require_launch_provenance: true` in the analysis to check actual `tritonswmm` spawns. It defaults off. Preflight requires the coupled model and a system `TRITONSWMM_branch_key`. After the completed-run reuse check and immediately before spawn, the gate resolves that pin in the clone and writes `launch_record.json` in the scenario log directory. Reused runs do not write a new record.
+
+- **Host:** Records the executable's resolved path and SHA-256 and includes its adjacent build receipt. A missing executable or receipt, a digest mismatch, or a receipt commit that differs from the resolved pin refuses the spawn. An absent or unresolvable pin also refuses it. The record holds the refusal reasons.
+- **Container:** Records the resolved SIF path and SHA-256 and the executable path inside it. A missing image or unresolvable pin refuses the spawn. The gate does not hash the executable inside the image, compare it with a host receipt, or verify that the image was built from the pinned commit.
+
+These are local build and launch records. The normal RO-Crate emitter does not read them, and the default data-deposit set does not select either JSON file. A launch record is evidence of the attempted spawn, not a solver completion verdict.
 
 ## License is an archived contract
 

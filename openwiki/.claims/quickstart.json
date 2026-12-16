@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:1b10b2f90a7520d67d3cb9f0bd41e209f19cbf6f28166de05dc5cdbc74d658f4",
+  "pageVersion": "sha256:687b183848fd249c748e14b251e50a41a5be3f749e4041df67944faeb571e867",
   "claims": [
     {
       "id": "claim_cb5aa883d76147698ab4f1d68d71eb1c",
@@ -17,15 +17,15 @@
       "statement": "Python 3.11/3.12 are supported; Snakemake is core and HPC executor plugins are optional dependencies.",
       "evidence": [
         {
-          "resource": "repo://pyproject.toml#L107-L108",
+          "resource": "repo://pyproject.toml#L108-L109",
           "version": "repo-lines-v1:sha256:b15d6f37c5cd9b6c58c56ee483c486b9672cac83d9287cc03742e2b038cfd849:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjk0MTZlMDlmNzhiYTMxNmMwMzI1NjgyMTNiODU1ZWU3NTZlNDE1NjVkOTE4ZjA5NTE5YzgxZmQ2MjBmNDA2MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTExYzBlNzU4YmQ0YmNmY2RjNWFjYTQyNDU0MmQ1YTRkYmMxODMxOWZiOWM2MTFlNzdmMzAwZWNjZDZlZThkNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDc1NGRhZTFjNmY1MzhiMzhkM2MyYWNlZjhlNzZkZWZlYTgyMjI4NGJlODViN2Y0Y2UzMzYzMWFmMDQwMDMwYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDQxZmE4YTg2ZjI3MDEwNGIzYzgyZjFlYTlkODYwZmFjMzNjMmUyZWMwNDVkNzhkMWZjMDhkYTliOWMwZDAwYSJ9"
         },
         {
-          "resource": "repo://pyproject.toml#L123-L141",
+          "resource": "repo://pyproject.toml#L124-L142",
           "version": "repo-lines-v1:sha256:8fb7d6958fa0a93c0434774cb57ce8885515295b5f498c7f04cf673f3e3d8998:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyNTY0ZTcxMmRlZjI4MjlhY2JmNzQ3MzM2YzU3MzQ2YjMzMmNiMDc5YzA0NjIyNzRjOWI4YWM5NWRmZmNjYzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5NDE2ZTA5Zjc4YmEzMTZjMDMyNTY4MjEzYjg1NWVlNzU2ZTQxNTY1ZDkxOGYwOTUxOWM4MWZkNjIwZjQwNjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNiZTY1MTAxMzBiMjI1Mjc3YmFkN2U1MWI1MjJkYWZjYmE5Nzc5YzlmOTk4MjY3OTk2YjY0YWVhYTZlNWQ3MDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJmZDA4MWEwOTEzMGE2NTgwOTNmNzNmNThhNWZjMmI3ZjBlMzE5ODMwY2VmN2U4NzA4ZmEwZjNmMGZjNmE4MGEifQ"
         },
         {
-          "resource": "repo://pyproject.toml#L84-L88",
+          "resource": "repo://pyproject.toml#L85-L89",
           "version": "repo-lines-v1:sha256:c6d8b786222d51a74eb91e36de052ecdcddbc54a90e91365f4d6b5864b08ac3e:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGZkZDEzYjIzMzY4MGVkNmU1ZjFlY2E5ODU2NjQ4YTY3Y2I5NzczMzFjMmIzNmUxOThhNWZkNWY1YmIxMmU1YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2UzZjlkY2IwNzM0MDk4MGM4MjgyM2VlYmU3ZDI5ZjE0MjViOGJhMWIzYTIwMTdiMzdhMDdiODA1OGE0ZjY4NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiNDM2YjIwNDhmNGMzYjhjYjQ3MTcxMDA4MDIzOGEzMGJjYzlmZmQ2OTUyZjAwODYwZDFjZmE2NDYxZTZmYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzc5ZmY5NTUwOWQ2YmM1ZmI0MzRhMjFjZWFiODMzMDIzOTdjODU3Yjc5NjE2MGUwN2U4YjE3NmYzYmY0ZDMxOCJ9"
         }
       ]
@@ -73,7 +73,7 @@
       "statement": "The hhemt console script enters hhemt.cli:app and run dry-run validates the DAG without executing it, but reprocess dry-run can mutate flags and report-shell triggers while sparing destructive data and figure deletion.",
       "evidence": [
         {
-          "resource": "repo://pyproject.toml#L176-L177",
+          "resource": "repo://pyproject.toml#L177-L178",
           "version": "repo-lines-v1:sha256:99c5f41d9ccd8a10868bcde5b42506feecd71a11bcc1ce56377cb608f1f76bd3:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGVhYjRlYzYzZGU1MTdkYTRjZDhlNWM4MzA3ZmIyYzc3MzdkMzkxOTBhYjY5ZjMyYTVlOWVmODFlYTQ0MTZkZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmM5YThmMDE1YTE0MDA3YmQzYWM1OTdiNGI1ZjA1YTViNWFjN2ZlMGI2NzQ3MjVhZjIzOTRmZDExMjI4NmUxZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjY1ZTVjMDlkMjk5Y2FhNmJkZjVhNzY1YmMyOTEzNWIwZjVkODNmZDkxYTAxYjczMmZmZGYwZjQ4NTY0ZGY5OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmI4NTBkMDkxYWU4MjgxODRhZDRiMDJhOWI2N2Q3YzU0YjQ4YThkYjdlMTU5YWE3MDVkOTdiYzIzMDYwYWQ1NCJ9"
         },
         {
@@ -101,7 +101,7 @@
       "statement": "The required top-level adapter_keys field on the analysis YAML selects solver adapters, replacing the system model switches. A regular ensemble pairs each listed adapter with each active event.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/config/analysis.py#L663-L679",
+          "resource": "repo://src/hhemt/config/analysis.py#L664-L680",
           "version": "repo-lines-v1:sha256:0757cd90843731f5d0cbfef640d5361c3803aeb634e87c2249d7b94617a7df2a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBlYjRjMGZlZDI2YTY5YTg1YjU3NDYwODQxODlhNjU2ODM0OTMzNzJjZDM2MDgxOWEwODFjMTNlMDQ3Y2U4NjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAyZjdkZWM5Y2E5ZDQzNmI5YWM4MDJhNzYyOTQ5OTFmZTUwMTUzZmI3ZThmZjI3ZDc0NTY1YTI0YzM0ZGM2NGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNjMzgzMjc3ZDI4MjI5MTk0NGEwZDFmNDliZmZhNzY5YWNjMmFlYzE2YWIzNDUxZDQ2ZmE5OGJmODVkNWYyMTUifQ"
         },
         {
@@ -152,10 +152,10 @@
     },
     {
       "id": "claim_6b6c798133d14c7195cae0baf269f79d",
-      "statement": "System YAML requires surface_preparation with ordered terrain sources, a policy for each of the three missing-data causes, and an outside-watershed treatment; the sources may be local files or retrieval descriptors.",
+      "statement": "System YAML requires surface_preparation with ordered terrain sources, a policy for each of the three missing-data causes, and an outside-watershed treatment; each source specifies exactly one of a local path and a retrieval descriptor.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/config/system.py#L177-L188",
+          "resource": "repo://src/hhemt/config/system.py#L195-L206",
           "version": "repo-lines-v1:sha256:27ba46975ce17f2a81e234b2524a8cff5b46ed2aa196793d73f032bc823986c6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3YTMzYTk1MGIyM2IxMDliODYxZTQ1MTY0Y2U4NmU1NzJmY2UzZjBlMDk4MTViNWZiNjUxNGEwNmQyZmE3NTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU2NzNjYThlNmE3NWMzODM4N2VhZTYzZDA4MmM2M2JhOWY2MjU3NTIzZGUzNjgwN2YzODZkYjk0YzI5ZmIyZWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc4NTMwNjA0ODY1OGQxNzQ0YmFlM2YxZjcwNjY5YjBkNzI4ZWUyNjc5ZDIxMDIxMjkzNzI1NGY0Y2U5Y2NlYzYifQ"
         },
         {
@@ -163,12 +163,16 @@
           "version": "repo-lines-v1:sha256:5a076f37868f9496207a7709381f5937b429fd38a7c35cc19cc41095f4a67b68:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmQ1NjZkMGEwYjgwOThiZmU0MzcwZmFhNGIyYzZjYjRjNzY2ZDViMDFiZDZjNzAyNjJkMTFhODA1Njc5ZjliYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjk5NjBiMzVmNDE4M2RkNTZmYTYxYzM3ZTY1OGJhMmJlYjFiNWI0ZDIwNGJiZWY5MGY0ZjRjOWIyMjQ1NzY2NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDNkMTcxZGU3NTQzMWEwMjFhMGQ5NGZhNzZmYWJmMGQ3MTM5Yzg5OGMxYTBiNDRiNDNjYTYwOTAzZmExYjg0NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWViM2Y0ZWE2YTEyNGRiOGM5N2JhODU1ZmJhNmUxZmVjZTk2ZjFiMzgyMjRiMTFkOGU4NjVjZWE1N2IxNWMxYyJ9"
         },
         {
+          "resource": "repo://src/hhemt/surface/config.py#L132-L142",
+          "version": "repo-lines-v1:sha256:02f341a71c64a967f6daaf6b75c151f23221737edbac315d565c7107b13f017d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNiOTcyMGE3MmNhNTgzMDZhNTY3ZDA0ZjZiZmJkMWFjNzE3MzY4OTlkYzRlNzMwMGQ4MjJhMDkzYmQyMjU3MWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEyYWIwOTBiY2QxNjIwZmE2MmVhZWUxNTdhNzRmY2E2MzVhYTI5ZTEyY2JmZmQ2MThiNTc5MmQ4N2JjMDNhM2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFlNmU4ZDNjY2NhYzk5MDFmYmFlMDRiZTE1ZjBhMDU3NTgwZWRmN2EzMGQ1NDE4YWE0NDhjOGY0ZmQxZDdjMTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRhMTM5NDkxMzY0ODYzMGExY2MyM2EzYmM3ZmYzY2RkODY1MmM1NmI0NDY5ZTBkMjEyZjhjODE0NjRkZGZjNWEifQ"
+        },
+        {
           "resource": "repo://src/hhemt/surface/config.py#L154-L164",
           "version": "repo-lines-v1:sha256:256cffd1adfa515e902cb7ccd0cce3b0bb12fb0600cff2c598f76adc1b10dc30:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyZjZlMzgzMmZlYzJjZWNiNTRjYjY0N2M3YWIzNTc1NWIwZGJjZmJiYmQ4YjVjMTZmMGM3NGU0ZTIzM2QwMWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg4MmUwZDJhN2E2MTljNTI1Zjk5NmVhZWVkZjkxM2E3ZjU3NzcxZWQ0ZjA3NzZiMWY4MDM4ZDM4MmZkNGMzZDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZjOGYyOTY5NjQwNjQyYjZlM2RmNDgxN2UzMmE2ODFhYjk4ZTIwZDY0ZDg4Zjg4MjgwNmI3OGY1NjRmNDEwODIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU1MzhkNzQwOTkyY2M5NjAxZWE2MGE4OGMxNzY5MjMzMTZiNzgyM2ZmNTRlMDViMjE0ZDU3ZWE3ZDlkNWE0NGQifQ"
         },
         {
           "resource": "repo://src/hhemt/surface/config.py#L21-L46",
-          "version": "repo-lines-v1:sha256:9cb11fd2e72ca162a7dbfbceea1f074c899218b201ddb1065ec6aa2bd1d73a1b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImViMjg0MWQxYjRmZjlmOWRjMTNkYTRiZmFlNzUyNGYxYmUxMWU3NTYxZTRiNTcyODQzMjY3NmE1ZDExOGRkMDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEyYWIwOTBiY2QxNjIwZmE2MmVhZWUxNTdhNzRmY2E2MzVhYTI5ZTEyY2JmZmQ2MThiNTc5MmQ4N2JjMDNhM2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJjZmM5ZjQ2ZTc3Mzg3OGQ5MWJiNzUxNzE4ZjFlZGYxMzAzMjQ5YTkzZTk1MjgzYTQzZTA2MGM4YmFiMjMwNjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEwMTU0YzgxZTBlMGQ4NDNjMTFiMDdjYmE4MzVkZTE1NDJlMmY0ZDk1YWU2NzJjMTFkNjQ0OTc3YzQ0ZTdiOGYifQ"
+          "version": "repo-lines-v1:sha256:20d2c8f6bbaaa37f68dd5c90994786985959b793a42da773a9b5c587d327d8f9:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImViMjg0MWQxYjRmZjlmOWRjMTNkYTRiZmFlNzUyNGYxYmUxMWU3NTYxZTRiNTcyODQzMjY3NmE1ZDExOGRkMDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEyYWIwOTBiY2QxNjIwZmE2MmVhZWUxNTdhNzRmY2E2MzVhYTI5ZTEyY2JmZmQ2MThiNTc5MmQ4N2JjMDNhM2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJjZmM5ZjQ2ZTc3Mzg3OGQ5MWJiNzUxNzE4ZjFlZGYxMzAzMjQ5YTkzZTk1MjgzYTQzZTA2MGM4YmFiMjMwNjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEwMTU0YzgxZTBlMGQ4NDNjMTFiMDdjYmE4MzVkZTE1NDJlMmY0ZDk1YWU2NzJjMTFkNjQ0OTc3YzQ0ZTdiOGYifQ"
         }
       ]
     },
@@ -202,33 +206,55 @@
     },
     {
       "id": "claim_036a3cd9a1a34b45b74a4cea773d3a7f",
-      "statement": "The HEC-RAS keys distinguish ordinary SWMM hydrology inflows, loose SWMM flooding inflows, and a SWMM network translated for a coupled HEC-RAS solve. Their adapter-specific setup flags provision terrain and geometry with preparation and solve entries under solver_images rather than compiling HEC-RAS.",
+      "statement": "The HEC-RAS keys distinguish ordinary SWMM hydrology inflows, loose SWMM flooding inflows, and a SWMM network translated for a coupled HEC-RAS solve. Adapter-specific setup flags provision shared terrain and geometry rather than compile HEC-RAS, and ordinary setup checks for the build. The solver stages are configured under solver_images by adapter and stage.",
       "evidence": [
         {
           "resource": "repo://docs/how-to/compiling-the-solver.md#L86-L96",
-          "version": "repo-lines-v1:sha256:fe3dd1d75afc2dde2c2463d115b816fe5759d475f9b4acfaf7406c94e6f25d61:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIzYjgzZDNlY2QwZGVmNGZkZjJlOGY3OGEzYTdkMzBjNWIyYWQ0NTJlZDllOWZlYzllNmQ4MWIxN2I4YTc2NGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlMmVlODIzMTI4Yjg2MTEzZWNmZjkxM2ZlOTExYjMxNTYyMzEwZjE3Y2QwMzM1ZWUzYmY1OWE5ODAyY2QxYWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM4OThjZDQwNGUzMmEyOTg3NGYyNzYzZmJlZmEwYTdkZDM0YzQwNjM3NDEzM2U1YTJiMmIxZjZkMTc0NjllZjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY3MGIxYmQ1ZDhhNzQwNTRiOTBiYzMzNGU0YWI2NDZiNjNhYzgyN2NmNDc5OTk5Mzg4ZjE0MDI4OWY4NmE5ZGEifQ"
+          "version": "repo-lines-v1:sha256:49aff0bef8b44431e0051fcac4d6475ed5a9c0b6e44274278d4a939328bca76a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIzYjgzZDNlY2QwZGVmNGZkZjJlOGY3OGEzYTdkMzBjNWIyYWQ0NTJlZDllOWZlYzllNmQ4MWIxN2I4YTc2NGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFiNzY2ZTM1MWY3MDI4ZjY1ZjY2MTA2YWY1NzdmOTgwMWEzY2E5YjY5YWE1MmQ3NzE5YTUzN2M2ZmNlNTc5ZjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM4OThjZDQwNGUzMmEyOTg3NGYyNzYzZmJlZmEwYTdkZDM0YzQwNjM3NDEzM2U1YTJiMmIxZjZkMTc0NjllZjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY3MGIxYmQ1ZDhhNzQwNTRiOTBiYzMzNGU0YWI2NDZiNjNhYzgyN2NmNDc5OTk5Mzg4ZjE0MDI4OWY4NmE5ZGEifQ"
         },
         {
-          "resource": "repo://src/hhemt/adapters/hecras2d.py#L34-L38",
-          "version": "repo-lines-v1:sha256:8c5177628b72c9ab053777cd1c1251716b3295d2adb2fdeefae790604cb43812:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzIxMzI1YzQ4Mjc0MmExNTFjZmZkOWNiMTBkMTU3YmJkZWQxNjE0NTU0YjE2NzUzZDVhYWUyMmZlZDg4NDhjZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGRlZWYzZmZmOGUyNjYyNGExZTBiZmM1ZWVkNTg3ZGQ3ZDQ5OWU2NTVmMWMxYTE4MzBhOTJlOWYxMGM3MjYyMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTlkZTEyYjQ4ZDM0MDBlN2I3MzAzZWViZWY3ZDVmOWFiZTA3OTlkZjdjNDViMWU1MGQwMzJhODQzOGFhNGFjMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmRmYjMwOTNkYjJiOTlkMDdiZTZkMThkZGMxODgyNDAxMzU0ZDk3ODkyY2Q1YjI5MzJhMjQ0Zjg1NmUzODA2NSJ9"
+          "resource": "repo://src/hhemt/adapters/_hecras_family.py#L493-L503",
+          "version": "repo-lines-v1:sha256:1234ba5737792a9b05d51619352985cb8d462dea6ad86cf4a3c5f9bb39e45fae:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ1NWY4Yzg5ZGFiNDM3ZjhkMzVhN2M1MjgzZjAzZjkzNGEwYjJmNGVkNzA3ZDEzMDQ3NjZmOGZlY2M3NWE1ZTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0ZGRkZWY2NmE5NDJiNjVkNmY0MDBiYTJiZTE2ODlhNzY5ZWUyODQ5ZTI5ODkyNjIzNzNlZDI1OWQwNDRhYzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ3NDMxZTI1N2VhN2ZjMTA4MmI0N2IyOWRhMDZmYjQxNGI3YzI5ZjJjNTYwOTdmM2U0YjM4NTcwMWVjNTNjNDIifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/adapters/_hecras_family.py#L523-L551",
+          "version": "repo-lines-v1:sha256:6eced9d15001038c5297a97531134cc9874c8d696f5616729157020b7d520fc6:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1NWRjZjRiNGQzYjRmYTZhZmI1OTEwMTg0NTE3OGViMmJkYTAyOTAyMjVhYTY0MGIyOWY4ZjM2ODdhNWZhMzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MDMyZTk2NGQwOTMyMzUxZTVkMTg1MjY5MjgxYjE3MWEzYTA5YjA4YjI4NmU2NjFlYTQ3MDMyM2M4MmViNGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc2ZjA1MzUyNmMyOTY3NjIyNjczODZiOTgxOTNkMjc0NmI3N2JmZTRiNTU3OWIyZGZhOTE3NDkwNDdlM2JkY2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjljMTI5YzI3YTJkZjcxYzk4YTc1Zjg2NWY4YWE0ZTY4NzlhZTI1YWI0NjE3MDQ2YTFkNjE1YzA5NjkzYzNiNDEifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/adapters/hecras2d.py#L56-L75",
+          "version": "repo-lines-v1:sha256:5893cfe0291809ec8afd3ea8d8d7bc457e97160aee7ff89743b98179907972a4:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJiOWQyMmYwNjc4ZTM1M2RhNTA5OWMzZTM2YzZkMDU4M2E1MjI5M2I1MWFiMWYzMWI3NGYyYWY3NzRkNWYyYTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkYzQ0MWNiODY0YTliYWQ3ZDMwODJhZWMyZWU1ZjM1NDc1NmVhZTQwYTc2NmQ3ZGM3Y2IxMzM0OWExMDhhNmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhmZWE5Y2RlZjU3MzdlYTFlZDEzZjdhN2U2NzU1YzFhMjlmMWQzMzJkZDRhYTMxYjBhMmM4NTFjYjlkZDJmMWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc1YjM4MDZjMmE2ZTEwYmVlYjZjYmIyNGFlY2Y2MDI0MDhiNDliZDljNDAzZDExYjhkMjNmYjNiYzE5ZWExOWUifQ"
         },
         {
           "resource": "repo://src/hhemt/adapters/hecras2dloose.py#L27-L50",
           "version": "repo-lines-v1:sha256:1cdb6283eee0e18c61b33f040edb7614abd3474c04405d4f911edba10332d1f4:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg4NmMwYWMxNjdmMzEyODM1MWE0NmU5ZDgzYTJmNDY1NTkwZGJlYjY5MjAwMzlhZjc4MjFiNGE1MGY4NzM0ZDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg4NjFmOGEzNGUxZjg0MWE4OThjOTRjNTAxZjc4YmYwMWQ5Nzg3MmZkYTYzOTE4Y2FiZjgyOTNhM2Q5M2QyYjgifQ"
         },
         {
-          "resource": "repo://src/hhemt/adapters/hecras2dpipe.py#L48-L53",
-          "version": "repo-lines-v1:sha256:517c1a7b63dbaa1334861b43c2483309ce9d23800ae5d022e1901f713b1c601e:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjg4NGVmNzQ4M2UwODI3NWE2NGRhZmE3YjFlYWU0YmVjZGU4NDc5ZTFjOWJiYmZjYWEzNTAzZWQyZjQ5NzU0NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDkxZmQ1YjdlODY0ZDg3YjBkYzFhMGMzODJjMzgwNDhkYWNiZmM5MjczYzc1MzQyYzhkMmEyODY1YmNmYTUyOSJ9"
+          "resource": "repo://src/hhemt/adapters/hecras2dpipe.py#L216-L228",
+          "version": "repo-lines-v1:sha256:aab379bb10052c2375f111afc3d14b136872ef26bf46d75526a51a69f59789ab:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3ZDJiMTNjZTMxMTc5YTI4Y2NiNmQwMTZjYWQyMTdiMTJlNGYzNjg5NjdlODRmZWM4ZjkzMWJhYjljMjk3NzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiNzFkY2JmYTlmYmY3Y2UzOTg2ZTY5NGU3MzA4MDc4MDY1ODQ5M2U2MmU0M2VkYjJjNmI2ZWM0MTlkOGNmMGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhlMjhiNWQxYjhkMmJlMDVkMjcwYzVjY2VjMzg5NzkxOTk2MmIzNzFlZjkxNmRkOTM5YWFjY2M1N2JhYjcxODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlhYTgzYWQ3MmJjMjgxMzNiNmEyNzAyYTg3ZGM1OWEyYWFjY2M3ZDgxYWJlZjY4NzZkMWFmZThmY2NlNmQ4MTMifQ"
         },
         {
-          "resource": "repo://src/hhemt/setup_workflow.py#L404-L417",
-          "version": "repo-lines-v1:sha256:af33ebdc1d0ec4d9b5500e24f54c485855e446f9f8ec67862ec57beac8218802:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEyZmEyYjljNGFlODMxODU1ZjRiNmNiODVhZTY4ZmJiYTZiMmU2N2EyODIwMjc2N2QxY2EzNmY0Nzg5N2U4NTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJkMjFiNDczNjY4NGZlZGJjZDc3ODU4MzBlMWQ2OTdlMmEyYmQwYzAxOGE4ZWJiNzUxODJlY2Q4ODZmZTAwYzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg1NzQxZTc3MzMyODI2N2NjYzMxMzQ0NTY4YTY4OWEyZmYzM2UwOWE2YzVlZWEwZTk4NDRkNTMzMDBiZmFiNWUifQ"
+          "resource": "repo://src/hhemt/adapters/hecras2dpipe.py#L54-L60",
+          "version": "repo-lines-v1:sha256:f8a449c6a2d1eeff3b92cb8f3ad890e27ab6ca66df2a911dd489ad72ff685edf:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTEzNGY2N2E3ODQ5N2M1OTI1NmFkMDkxMTI1NDExZjcxNjdlODIyMmM5NmQ3ZTMwMmQ3YTQ1Njk0MzljYTQwNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGNkNzUyMzYwNWFmY2I4YTYxNTRiYmIzOTlmNTU2OTc5ZGU1OGI0MWEzMzA1ZTE3M2M3YWU0ZWEyNWVkMTVlYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWZmOGYxNWE0MTRmNzg3YjhhYjgzOTg5MDM4ZmIyY2E0MzdjY2U2YjBlMjA3MjQ3YTczNzhkMWM5OTUwZmI3ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDgzZGI2Y2EyZmU2OWJmNjFmYmU1NDg1ZDc5ZTZmYzgwNTc0MGI1MWFhODhmOWJhMTFiZTcxOTJiZGI2MjU4ZiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_6bdb627ff660455e8c263bac7d9d0665",
+      "statement": "The rasterize-mesh CLI exports an adapter's native-mesh results to GeoTIFF, reading the analysis group by default or a single event store when supplied.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/cli.py#L2049-L2074",
+          "version": "repo-lines-v1:sha256:7e4a9699c24893f0e0c756d34b8aba669ebb60194e06ba540746d92836c5bd06:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk2ODUyOWQ3YjkxNzE4Yjg3NGQ1NTA5Y2VkNGQ1MzI5NjQ2NWQ4NThlMDAyY2I4ZTIzOTJiOGQyZTI5ZTUwYWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmM0MTRiNTRjZjg2ZGZiNGY5MGRmZTdkN2JkYmZhNjY2YjdkZGRkMzJmMTI4NmYyMzBhNWI1MzI0MTgxOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVkNGYyMWNjMmU4YWFhYmFmNDI0MmZkOGIzMTU1MzNjNDNmYTRiN2Y3Njc4NjYyZjRmNGViMjZhZTIxZWE3NWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE3YzVmZGEzOTg1ZmMwMDFmODIxOGFjNGIwNTAyYjYzODcyODJmYjlkYzE1NTQ0ZTI2MTEyNzc3MTJmZWIxYmUifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/cli.py#L2084-L2111",
+          "version": "repo-lines-v1:sha256:5764e849da643c973b399e544e2f5c418d255df16802f9fd0567dc91789d61e7:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2NTgzZDU2OGM3NzhjYjBiYjUxMjRmNzZiNWYzMTM3ZGJiYjZiZmQ3ZDFjMGNjM2ZmNzFjOGQ3OTE4MTVlOGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlhZTI4Yjc2NGMwNjY1NWFlMjAxNjk3NWRkYmQ2NjkwM2Y4MjA1M2MyZTEzNjYyNDQ5ODVhMTIzYzk1NTQwMTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEyNGNlOWMwNTExOTE0OTU0MWQyOGE0NTA2ODExNGE1YmQ0ZDc2NDVmZmVhYTA3NmY0OWRkZmQyMzRhM2MyOGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMxNjc2YzQ2NTFhN2UyOThjMzBhMGQ3MmJjYmM5NzQ4N2MwOGQwMjFlYzVkNGJmNmIyYmJiMzJiYzFkZGJhZTgifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-14T05:15:23.570Z"
+    "at": "2026-12-16T05:15:16.549Z"
   }
 }

@@ -5,8 +5,10 @@ description: In-process exploratory calculations, exact and magnitude comparison
 tags: [eda, sensitivity, validation, reproducibility, reporting]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:22:13.427Z
+    at: 2026-12-16T05:15:16.549Z
 sources:
+  - id: openwiki-source-5875ee0e4ad357ecdc2127d4
+    resource: repo://docs/how-to/model-selection-procedure.md
   - id: openwiki-source-16a7e9a20df016cd4209c0dc
     resource: repo://docs/how-to/running-eda.md
   - id: openwiki-source-c26c3d0fa341d015d80eb178
@@ -29,9 +31,11 @@ sources:
     resource: repo://src/hhemt/eda/cross_sim_identity.py
   - id: openwiki-source-8d801180266bd00dab7027f9
     resource: repo://src/hhemt/eda/raw_byte_identity.py
+  - id: openwiki-source-48480b114c749528f24e49b1
+    resource: repo://src/hhemt/eda/two_sample.py
   - id: openwiki-source-307087f14bd0c7a3cde6ea8d
     resource: repo://src/hhemt/processing_analysis.py
-generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
+generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
 ---
 
 # EDA and sensitivity verification
@@ -96,6 +100,16 @@ The standalone SWMM helper compares shared variables in parsed node/link dataset
 - **Cross-hardware magnitude:** compare one-GPU endpoints against a one-rank serial CPU reference, characterizing differences without requiring bit identity. `passed=True` means the characterization was emitted, not that arrays were equal.
 
 The magnitude kernel measures maximum absolute difference, wetted-footprint RMSE and extent disagreement over the union of wet cells. Relative differences use baseline depth above a physical threshold and Type-8 percentiles; newly wetted area is reported separately because a baseline ratio cannot represent it. With no wet union, CSI is undefined (`None`), not perfect agreement.
+
+## Paired inference across events
+
+`hhemt.eda.two_sample.two_sample` is a separate Python calculation for two models run on the same events. Build one finite scalar per model per event, align both vectors by event before calling, and supply one `blocks` label per pair plus a named `unit` such as `calendar_year`. The function checks shapes and finiteness, not event IDs. Events in a block swap model labels together; the null assumes exchangeability under those swaps and independent flips across blocks. Use one block per event only when justified. There is no independent-sample null, even for the statistics that compare marginal distributions.
+
+KS, Cramér–von Mises and Anderson–Darling use upper tails of the marginal statistics. The mean and median rows take the mean or median of signed event differences and test its magnitude. Signed-rank and sign use block sums, so each block contributes at most one sign and rank. The returned table identifies the test, statistic, p-value, method, counts of blocks and events, and unit.
+
+With $B$ blocks, the default is descriptive-only below 40 possible assignments ($2^B$): the statistics are returned with missing p-values. Otherwise the null enumerates every block flip through 100,000 assignments; above that it uses seeded Monte Carlo with the observed assignment counted in the p-value. The defaults are seed 0 and 20,000 total draws, including that assignment. A descriptive row neither rejects nor confirms the null.
+
+This answers a different question from exact decoded-value identity or RMSE against the configured model-selection base. The model-selection guide describes the report as a diagnostic comparison against that base, not as block-flip inference. Call `two_sample` explicitly; the calculation is not an automatic report page.
 
 ## Reporting, bundles, and promotion
 

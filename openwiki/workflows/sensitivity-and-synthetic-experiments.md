@@ -5,8 +5,10 @@ description: Trace sensitivity member identities and reusable system targets, pr
 tags: [sensitivity, synthetic-models, experiments]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T05:15:23.570Z
+    at: 2026-12-16T05:15:16.549Z
 sources:
+  - id: openwiki-source-5875ee0e4ad357ecdc2127d4
+    resource: repo://docs/how-to/model-selection-procedure.md
   - id: openwiki-source-dd57620d9cc3d063f1be32a1
     resource: repo://docs/how-to/running-an-experiment-definition.md
   - id: openwiki-source-ceb95076c798426aadbb39e4
@@ -35,6 +37,8 @@ sources:
     resource: repo://src/hhemt/processing_analysis.py
   - id: openwiki-source-639aaeeb8c5962c62c096fc9
     resource: repo://src/hhemt/report_renderers/_reporting_sets.py
+  - id: openwiki-source-8a6a2682e3af41ba344a0e7a
+    resource: repo://src/hhemt/report_renderers/model_selection.py
   - id: openwiki-source-7fd07cc22d36c0fc9ee2b50c
     resource: repo://src/hhemt/run_plan.py
   - id: openwiki-source-42f09cf054486a12425dd94b
@@ -57,7 +61,7 @@ sources:
     resource: repo://src/hhemt/validation.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
+generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
 ---
 
 # Sensitivity members and synthetic experiments
@@ -92,6 +96,8 @@ Adapter selection and runoff selection are separate. Listing `tritonloose` and `
 
 `analysis.swmm_substep` and `analysis.swmm_book_surface_flood` are coupling-class inputs: changing either can split a coupled adapter's class but does not split a surface-only adapter's class on its own. The coupled TRITON-SWMM config writes each option only when enabled.
 
+The same coupling filter covers `swmm_stock_ponding`, the node-volume and exchange-hold captures, and `require_launch_provenance`. These can separate heads even when a setting changes only diagnostics or launch checks, not the hydraulic equations. Classification is conservative: `system.hecras_mesh`, `system.hecras_mannings`, and `system.hecras_pipe_node_min_area_m2` are compared for every surface-capable adapter, and `analysis.hecras_threads` is a launch field compared for every adapter. Those fields can split classes without making a pair unsupported; skipping checks the requested parallel forms separately.
+
 The main orchestrator writes `sensitivity_classes.json` and prints head, shared, and skipped pairs before launch. Member run plans, including those built by runner subprocesses, read that table and plan events only for the member's head adapters. Inspect it before launching a sweep if a requested member/adapter pair must run independently.
 
 When the master has removed a member directory after a verified copy, reconstruction carries forward that member's persisted pairs and the persisted pairs that share its heads. It refuses to proceed if a removed member has no stored pair for a selected adapter.
@@ -111,6 +117,8 @@ The primary's `experiment_datatree.zarr` contains a root `parameters` dataset an
 ## Match reporting sets to swept axes
 
 At run entry the analysis compares each selected reporting set against the union of the varied analysis and system fields. `benchmarking`, `compute_sensitivity`, and `compute_config_byte_identity` require at least one compute-configuration axis; varying only the requested walltime does not count. `dem_resolution` requires variation in `target_dem_resolution`. Composing sets does not waive either requirement; plain `sensitivity` imposes none.
+
+For `model_selection`, set both `report.model_selection.base_adapter_key` and `base_member_id`; the toolkit does not infer a base. The pair must appear in the class table and cannot be skipped. A shared base uses its head's output without creating another execution; the pages identify both the requested pair and the resolved head.
 
 ## Generate synthetic inputs before executing an ensemble
 

@@ -5,10 +5,8 @@ description: Maps decoded TRITON-SWMM captures to scoped verification measures, 
 tags: [verification, triton, swmm, diagnostics, numerics]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T05:15:23.570Z
+    at: 2026-12-16T05:15:16.549Z
 sources:
-  - id: openwiki-source-89268c2c76dccde01e70ed85
-    resource: repo://docs/how-to/compiling-the-solver.md
   - id: openwiki-source-f425baa24a8f3742358b8875
     resource: repo://src/hhemt/adapters/hecras2d.py
   - id: openwiki-source-27aa71ade9d5e148a1f5cfc6
@@ -31,7 +29,7 @@ sources:
     resource: repo://src/hhemt/verification/numerics.py
   - id: openwiki-source-edb1b9c44d8f37b7a83f98b1
     resource: repo://src/hhemt/verification/rows.py
-generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
+generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
 ---
 
 # Solver verification measures
@@ -47,22 +45,31 @@ For example, `read_exchange_hold()` decodes the depths the exchange kernel read,
 | Measure | Interpretation |
 | --- | --- |
 | M1 — TRITON domain ledger | Storage change minus signed inflows and outflows, checked per interval against an absolute-plus-relative tolerance. Driven-outfall backflow deficit is reported separately, not counted as a flux. |
-| M2 — SWMM continuity | Checks report continuity percentages and checks node flow-balance percentages where available. A node reported in litres is not a percent observation. |
+| M2 — SWMM continuity | The system verdict uses report continuity scalars alone. Node percentages are context (litre entries are excluded); the separate node verdict uses captured local volume closure. |
 | M3 — Exchange conservation | Integrates mean node flows over the report interval and checks the sum against the oppositely signed TRITON ledger term. Path-3 volume is summarized separately from the decoded step diagnostic. |
-| M4 — Model agreement | Compares coupled fields or node values with the corresponding standalone run. The wet-cell overlap depends on the chosen depth threshold and excludes cells nonfinite in either field. |
+| M4 — Model agreement | Compares coupled fields or node values with standalone results. Wet-cell overlap uses a chosen depth threshold and only jointly finite cells. For the surface difference, the interval budget and signed local check have separate grades. |
 | M5 — Outfall transfer | Tests two hops separately: boundary forcing to outfall-cell water surface, then surface to stage supplied to SWMM. Both the measure and figure align them at SWMM step midpoints. |
-| M6 — Step behavior | Summarizes realized TRITON step sizes and limiter cells, and SWMM nonconvergence from the step diagnostics. |
+| M6 — Step behavior | Summarizes realized TRITON step sizes and limiting cells. SWMM nonconvergence and its co-location with node closure failures are diagnostics; harm is graded separately on open-loop pairs. |
 | M7 — Courant refinement | Reports successive absolute changes and their ratio for exactly 0.5, 0.25 and 0.125. Coupling-interval variation is exchange-frequency sensitivity relative to the smallest interval, not convergence evidence. |
 | M8 — Event table | Requires each requested event and M1–M7 scalar. Production context is an optional distribution alongside the results, not a substitute or a verdict. Absent context is flagged and its statistics left empty. |
 | M9 — Neutrality | Compares two repeats with the treatment off and two with it on. Identical results verify neutrality for that quantity; a between-treatment difference exceeding both within-treatment differences fails it; otherwise it is unresolved. For arrays the between-treatment comparison uses treatment means. |
 | M10 — Known answers | K1 checks a flat water surface at rest; K2 checks manhole exchange; K3 checks driven-outfall stage and backflow. Input-derived expectations are independent of the quantity being checked, and the caller supplies the tolerances. |
 
+## What decides the separate grades
+
+- **M2 node closure:** At every node and print interval, subtract node volume change and link-attributed storage from summed net inflow. Compare the absolute residual to `max(floor, k × gross inflow)`. The row names the node and interval with the worst residual-to-tolerance ratio. Without the node-volume capture, the node term is `NOT CHECKED`; the system grade is unchanged.
+- **M4 interval budget:** For each print interval, compare the coupled-minus-TRITON-only storage change with the differences in sewer exchange, outfall backflow, boundary flow, rain, and clamp terms. Every interval must meet the absolute-plus-relative tolerance. Domain closure does not settle where or when the surface changed.
+- **M4 signed local grade:** Check the largest absolute depth differences against exchange in each cell's D8 contributing area. A deeper cell needs prior sewer flooding or outfall backflow; a shallower cell needs prior intake. Unrecorded divergence or potentially decisive missing exchange gives `NOT CHECKED`. A failed cell takes precedence over missing ones.
+- **M6 intervention harm:** Compare two open-loop arms replaying the same recorded series, with only `MAX_TRIALS` raised or `HEAD_TOLERANCE` lowered. At a node where nonconverged steps decrease, compare closure magnitudes against the node tolerance. A larger base closure beyond tolerance is `NOT VERIFIED`; a larger intervention closure beyond tolerance is `UNRESOLVED`; a difference within tolerance is `VERIFIED`. Missing pairs or tolerances and nodes without fewer nonconverged steps are `NOT CHECKED`.
+
 ## Reading a verdict
 
-A `ResultRow` names the measure and quantity, the expectation and tolerance to state before measuring, and the evidence path relative to the campaign data root. `VERIFIED` and `NOT VERIFIED` apply to that check and input, not to the solver generally. `UNRESOLVED` is a measured result without a decisive verdict. Those three outcomes require a measured value; numerical values must be finite. `NOT CHECKED` carries a reason instead of claiming the check passed. For example, K3 records the examined outfalls when none is an eligible water-level boundary cell; an eligible cell cannot be reported as missing by that helper. Malformed input is distinct from either case and can raise `VerificationInputError`.
+A `ResultRow` names the measure and quantity, the expectation and tolerance to state before measuring, and the evidence path relative to the campaign data root. `VERIFIED`, `NOT VERIFIED`, and `UNRESOLVED` require a measured value, finite if numeric. `DIAGNOSTIC` also requires a value but expresses no verdict. `NOT CHECKED` requires a reason for missing evidence; `NOT APPLICABLE` requires the run purpose that makes the check inapplicable. For example, K3 can record the examined outfalls when none is an eligible water-level boundary cell. Malformed input can raise `VerificationInputError` instead of producing a row.
+
+The tally counts every row by status. Its failing count is `NOT VERIFIED` plus `UNRESOLVED`; its missing count is `NOT CHECKED` alone. Diagnostics and inapplicable rows enter neither count.
 
 These are evidence contracts, not campaign results. A figure or a configured tolerance does not establish a verdict without the corresponding measured row and source evidence.
 
 ## A measured route is not a numerical verdict
 
-The HEC-RAS 7.0.2 Rivanna measurement informs the plain 2D adapter's input restrictions: it refuses variable meshes, supplied initial-water rasters and rain-on-grid. The Davis pipe example establishes the pipe adapter's native `RasUnsteady` route outside Wine for that example; it does not establish that the toolkit's inferred pipe-node boundary text works for a newly generated event. Neither measurement supplies an M1–M10 verdict or validates HEC-RAS across inputs. See [HEC-RAS adapters](../integrations/hec-ras-adapters.md) for the adapter contracts.
+The plain HEC-RAS 2D adapter refuses supplied initial-water rasters and rain-on-grid. It declares variable meshes using hhemt-generated seed points rather than the Wine mesher that failed; that declaration does not establish solver acceptance of arbitrary nonuniform point sets. The Davis example records the pipe adapter's default native `RasUnsteady` route outside Wine. A separate Wine preparation measurement accepted the generated pipe-node boundary text; preprocessing is not a completed numerical run. Neither observation supplies an M1–M10 verdict. See [HEC-RAS adapters](../integrations/hec-ras-adapters.md).

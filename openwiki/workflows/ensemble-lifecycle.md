@@ -5,7 +5,7 @@ description: Follow a configured ensemble from CLI or Toolkit through generated 
 tags: [workflow, ensemble, snakemake, execution]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T05:15:23.570Z
+    at: 2026-12-16T05:15:16.549Z
 sources:
   - id: openwiki-source-8047fbcee71830876d19eaad
     resource: repo://src/hhemt/adapters/_hecras_family.py
@@ -21,6 +21,8 @@ sources:
     resource: repo://src/hhemt/prepare_scenario_runner.py
   - id: openwiki-source-64fd0a61cb1df574cc076b2d
     resource: repo://src/hhemt/process_timeseries_runner.py
+  - id: openwiki-source-307087f14bd0c7a3cde6ea8d
+    resource: repo://src/hhemt/processing_analysis.py
   - id: openwiki-source-7fd07cc22d36c0fc9ee2b50c
     resource: repo://src/hhemt/run_plan.py
   - id: openwiki-source-cbb6b02e668804cc97a4e3d1
@@ -43,7 +45,7 @@ sources:
     resource: repo://src/hhemt/toolkit.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
+generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
 ---
 
 # Ensemble workflow lifecycle
@@ -96,13 +98,17 @@ When system-input processing is requested, setup derives shared surface products
 
 Preparation asks the runoff interface for the sources selected by the enabled adapters, then writes external water-level boundaries and the applicable hydrographs before rendering surface-dependent solver inputs. A separate forcing-window agreement check runs before `scenario_creation_complete` is set.
 
+On a non-overwrite preparation of an already prepared scenario, each enabled adapter that supplies an input stamp is compared with its recorded stamp. A mismatch reruns only that adapter's input writer, resets its simulation completion, failure budget and processing output records, and removes its event's run/process flags and terminal sentinels. Other models and analysis-level consolidation flags are not reset here. The new stamp is written last, so an interruption before that write leaves the adapter eligible for re-preparation. Missing stamps, including those on older scenarios, are not compared. For HEC-RAS this input writer replaces the event run directory with a copy of the shared build before writing the new plan and unsteady inputs.
+
 ### Model execution and processing
 
 The model runner asks the selected adapter to check its native build; container mode skips that check. The solver process exiting is not enough: the runner applies the model's completion check before emitting `c_run`. Processing refuses models that have not completed, checks processing and summary log fields, verifies that expected model summary stores exist and can be loaded, then runs guarded reclaim before emitting `d_process`.
 
 The shared launch loop starts at the first unfinished stage when resuming, asks the adapter to judge each stage after it exits, and starts no later stage after a `FAILED` or `INCOMPLETE` verdict.
 
-The two HEC-RAS event stages are inside one model/event run rule, not separate DAG rules. `prepare` uses its configured Wine image and is complete only with a successful preparation record and solver input files. In the native solve route, `solve` requires the solver finish line and a plan HDF with results. A solve retry can reuse completed preparation. The launcher builds the command for each stage separately; serial-only launch removes the inner MPI/SLURM launcher, not image wrapping or the scheduler job that hosts the rule. See [HEC-RAS adapters](../integrations/hec-ras-adapters.md).
+With `require_launch_provenance` enabled, the TRITON-SWMM launch is attested just before spawning. A native launch requires a build receipt matching the executable digest and configured solver commit; an image launch records the image identity and in-image executable instead. A reused completed run does not spawn and does not receive a new launch record.
+
+The two HEC-RAS event stages are inside one model/event run rule, not separate DAG rules. `prepare` uses its configured Wine image and requires a successful preparation record and solver input files. `solve` uses native `RasUnsteady`, configured either in an image or through an engine directory, and requires the solver finish line and a plan HDF with results. A retry can reuse completed preparation unless an unfinished solve has already written a `Results` group into the input plan HDF; then preparation runs again to replace it. The launcher builds each command separately; serial-only launch removes the inner MPI/SLURM launcher, not image wrapping or the scheduler job that hosts the rule. See [HEC-RAS adapters](../integrations/hec-ras-adapters.md).
 
 In a sensitivity master Snakefile, each head adapter has its own run and process rules. For analysis-wide `which="both"`, the process rule receives the descriptor's own scope: `both` for coupled adapters, `TRITON` for surface-input adapters, and `SWMM` otherwise. A narrower explicitly requested scope is passed through unchanged. The rule depends on its own run flag and member inputs, so a standalone SWMM process step does not implicitly wait for a surface solver. Serial-only simulation rules have priority 20 versus 0 for other simulation rules; this is scheduling preference, not an additional dependency.
 
@@ -115,6 +121,8 @@ For a separate run rule, the simulation runner normally owns the SLURM terminal 
 When time-series consolidation is enabled, `allocate_timeseries` can start after the first scheduled event is processed. Each event's `consolidate_scenario` then waits for allocation and its own enabled processors before attempting to write its region of the analysis store. The serial `consolidate` rule waits for those event jobs; if processing is disabled, it waits directly for the run flags instead. See [time-series consolidation](time-series-consolidation.md) for allocation eligibility and fallback.
 
 The canonical analysis-consolidation rule does not opt into incomplete analysis processing; its generator leaves `allow_incomplete=False`. Reprocessing has a separate partial-analysis path. Consolidation and status exports feed the report tail; bundling and publishing are separate workflows rather than implied by a successful ensemble launch.
+
+HEC-RAS processing writes a per-event native-mesh store. Analysis consolidation reads each planned adapter's declared mesh-summary group, drops the output-print series, and joins the peak fields on `event_iloc` with `event_id` as a coordinate. Each `/{key}/mesh/summary` group holds one mesh: different IDs, coordinates, or connectivity refuse consolidation rather than interpolating. If a source scenario directory was removed, the existing group is preserved if present; otherwise consolidation refuses.
 
 The consolidation runner emits its completion flag after its DataTree write returns successfully. The subsequent status-export rule publishes the validation report once the scenario-status CSV can be checked; the consolidation flag is not itself a status or report publication receipt.
 

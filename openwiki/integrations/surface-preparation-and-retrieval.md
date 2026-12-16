@@ -5,10 +5,14 @@ description: How terrain and footprints enter through local files or a submit-si
 tags: [surface, geospatial, retrieval, footprints, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:22:13.427Z
+    at: 2026-12-16T05:15:16.549Z
 sources:
+  - id: openwiki-source-8047fbcee71830876d19eaad
+    resource: repo://src/hhemt/adapters/_hecras_family.py
   - id: openwiki-source-a6e64a9e870fd90853fbe3e5
     resource: repo://src/hhemt/adapters/_triton_family.py
+  - id: openwiki-source-b77bcfe884336548810be645
+    resource: repo://src/hhemt/adapters/hecras_prepare.py.in
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
   - id: openwiki-source-4299f1bb81aa9ed1bcd29e14
@@ -49,7 +53,9 @@ sources:
     resource: repo://src/hhemt/system.py
   - id: openwiki-source-26a764e36745544ab264a8b2
     resource: repo://src/hhemt/triton_cfg.py
-generated: { by: "omp", at: "2026-12-12T05:22:13.427Z" }
+  - id: openwiki-source-5fee4361564019699ffd6a76
+    resource: repo://src/hhemt/validation.py
+generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
 ---
 
 # Surface preparation and source retrieval
@@ -74,6 +80,14 @@ The cache is `surface/retrieved/{descriptor}/` under the system directory. The f
 Constant Manning's skips raster roughness. Otherwise the pipeline maps land-cover classes to Manning's n, with configured overrides taking precedence over the lookup table, then averages the mapped values to the native and prepared grids. Unmapped classes are errors. A target cell with no land-cover support is a separate case: `roughness_unsupported` must choose refusal or a positive constant, with no default.
 
 Optional footprint polygons are rasterized by cell center onto the merge lattice and averaged to `footprint_fraction.tif` on the prepared grid. These system products are threshold-free and do not modify the DEM. Each analysis with a footprint treatment applies its own coverage threshold and writes `adapter_inputs/footprint_coverage.json` with the covered-cell count and largest eight-connected covered area. See [scenario inputs](scenario-inputs-and-swmm.md) for prebuilt surfaces and [configuration and validation](../concepts/configuration-and-validation.md) for capability checks.
+
+## HEC-RAS: consume, class, and verify roughness
+
+HEC-RAS takes its prepared grid from the DEM header. It does not change solver-neutral roughness preparation. With constant Manning's enabled, the adapter uses the configured constant. Otherwise preflight refuses the default `hecras_mannings: refuse`. Both raster routes compute a base n from finite positive values in prepared `roughness.tif`, restricted to DEM cells below `dem_outside_watershed_height` when set. A mean with no eligible cells is an error. `raster_mean` uses that single value everywhere; a comparison with cell-by-cell raster roughness then also compares two roughness representations.
+
+`land_cover_raster` keeps spatial variation by classing the prepared roughness values for HEC-RAS. The adapter checks the raster against the prepared DEM grid (dimensions, origin, spacing, and CRS), then writes the layer and a class table with the base n, class step, and largest classing error. Unclassed cells use the base n. These are HEC-RAS build artifacts, not replacement surface products.
+
+The Wine preparation script writes and reads back the land-cover association on the geometry HDF before geometry completion. It then checks the n values at real mesh cell centres against the class raster and table, both after shared geometry completion and after event-plan preprocessing. A mismatch stops preparation before solve; an association that merely exists is not enough. See [HEC-RAS adapters](hec-ras-adapters.md) and [solver builds](solver-builds-and-containers.md).
 
 ## Storage fill, input vintage, and initial water
 

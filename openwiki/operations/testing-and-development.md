@@ -5,7 +5,7 @@ description: Local test selections, CI admission and execution, build venues, ca
 tags: [testing, development, cache, slurm]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T05:15:23.570Z
+    at: 2026-12-16T05:15:16.549Z
 sources:
   - id: openwiki-source-c76dbd374b147a4d382c3c19
     resource: repo://.github/workflows/compile-tests.yml
@@ -55,7 +55,7 @@ sources:
     resource: repo://src/hhemt/suite/partition.py
   - id: openwiki-source-1eb6a61d042052ba1402c2eb
     resource: repo://uv.lock
-generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
+generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
 ---
 
 # Development checks, suite campaigns, and fixture caches
@@ -91,6 +91,10 @@ The hook-backed QA environment and conda Gate A use the same marker expression, 
 - **Hosted toolchain (H)** runs an explicit compile-bearing selection, not the whole compile tier. The workflow declares the toolchain venue and required-tier behavior; an exact pass record for the compile-relevant tree can replace a fresh run unless `force_full_run` is set. The scheduled `solver-remainder` job is separate: it runs an explicit serial selection and distinguishes selected nodes from observed outcomes.
 - **Hosted solver measurement** is a separate manually dispatched diagnostic. Eight serial shards each compile independently and record the node inventory, compile and test wall times, and per-node outcomes. The report checks that the shards cover the literal selection exactly once with complete commit-bound records. It compares setup-plus-body seconds only where both the hosted and supplied Rivanna records have passing timings. Neither this comparison nor the remainder's provisional outcome file is itself release evidence.
 - **Locked gating versus diagnostics.** Developer checks use `uv sync --locked --extra test --extra docs`; the separate compile gate uses a conda toolchain and a locked test install. Determinism reruns resolve the subject to one commit before repeating the workflow and comparing artifacts. Named-node diagnostics use a separate harness checkout and run in the subject environment. They can run nodes alone or deliberately install an experimental constrained package set; the workflow checks that set against the recorded environment. That arm is not a substitute for the locked required checks.
+
+Both hosted solver workflows check `tests/cluster_only_nodes.toml` against the digest in `scripts/full_suite.py` before setting up the toolchain. That check binds the cluster catalogue; it does not select the hosted tests. Each workflow owns a separate literal pytest argument list. For example, the measurement includes `test_compile_swmm` and `test_hydrology_variant_local_runoff_invariant`; the scheduled remainder runs neither, though both commands select the bundle runnable-set check.
+
+Both diagnostics produce provisional rows against a digest-checked historical `unproven` population: `selected` comes from the workflow arguments; `outcome` comes from the run records and defaults to `not evaluated` when absent. The local F runner instead reads its own digest-bound catalogue and membership evidence from the checkout. Use the declared scope and its evidence together; a provisional row does not change catalogue membership.
 
 The test extra and lock pin `pytest-admission==0.7.0`. Its package-specific uv cutoff is `2026-12-12T02:25:42Z`; the global cutoff for other packages remains `2026-11-16T17:00:00Z`.
 

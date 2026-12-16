@@ -5,12 +5,14 @@ description: Event forcing, runnable SWMM role derivation, runoff generation, an
 tags: [scenario, swmm, forcing, coupling, preparation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T05:15:23.570Z
+    at: 2026-12-16T05:15:16.549Z
 sources:
   - id: openwiki-source-a6e64a9e870fd90853fbe3e5
     resource: repo://src/hhemt/adapters/_triton_family.py
   - id: openwiki-source-9476ec8f72911d35c1c996fe
     resource: repo://src/hhemt/adapters/hecras2dloose.py
+  - id: openwiki-source-27aa71ade9d5e148a1f5cfc6
+    resource: repo://src/hhemt/adapters/hecras2dpipe.py
   - id: openwiki-source-9760498c3e46b9bbad0459f1
     resource: repo://src/hhemt/adapters/swmm.py
   - id: openwiki-source-a88bc56cd570e4f0b6a0fd60
@@ -41,22 +43,24 @@ sources:
     resource: repo://src/hhemt/triton_cfg.py
   - id: openwiki-source-5fee4361564019699ffd6a76
     resource: repo://src/hhemt/validation.py
-generated: { by: "omp", at: "2026-12-14T05:15:23.570Z" }
+generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
 ---
 
 # Scenario inputs and SWMM model preparation
 
 ## Preparation boundary
 
-A scenario joins an indexed weather event to the system's terrain and runnable SWMM model. `prepare_scenario` skips a completed scenario unless overwrite is requested. It checks the native build only in native mode, prepares inputs, and checks agreement between the forcing files, SWMM window, and TRITON configuration before recording completion. See [solver builds and containers](solver-builds-and-containers.md).
+A scenario joins an indexed weather event to the system's terrain and runnable SWMM model. Unless overwrite is requested, `prepare_scenario` reuses completed shared preparation but reruns an adapter's input writer when its recorded input stamp changes. Only that adapter's completion records are reset. An absent old stamp is not treated as a change. Full preparation checks the required native TRITON or SWMM build in native mode only and checks forcing-window agreement before recording completion. HEC-RAS adapters check their own shared builds. See [solver builds and containers](solver-builds-and-containers.md).
 
 The preparation entrypoint is `python -m hhemt.prepare_scenario_runner`. Its subprocess boundary isolates PySWMM preparation to avoid concurrent-simulation conflicts; it can be launched with or without `srun`. It resolves the GPU target from `--target-partition` or, if absent, the analysis's ensemble partition. It creates observer system and analysis objects with `skip_log_update=True` and only returns preparation success after refreshing the event's log and observing `scenario_creation_complete`. Missing config paths return 2; exceptions or incomplete preparation return 1.
 
-Shared preparation writes weather, rainfall and water-level files, and the hydraulics model once. Network-only adapters build their inputs before runoff: the standalone SWMM adapter writes and checks the full model at this point. The shared stage then prepares runoff, writes the external-boundary files, and publishes any hydrographs before surface adapters build their inputs. TRITON and `tritonloose` write their own configurations. The coupled adapter writes `TRITONSWMM.cfg` for any enabled surface model, but writes the coupling selection only when the coupled model itself is enabled.
+Shared preparation writes weather, rainfall and water-level files, and the hydraulics model once. Network-only adapters build their inputs before runoff: the standalone SWMM adapter writes and checks the full model at this point. The shared stage then prepares runoff, writes the external-boundary files, and publishes any runoff forcing before surface adapters build their inputs. TRITON and `tritonloose` write their own configurations. The coupled input hook is reached for surface runs, but the legacy `TRITONSWMM.cfg` writer runs only for `triton` or `tritonswmm`. Only enabled `tritonswmm` writes its coupling selection.
 
 `RunoffSource` separates model writing, execution, and forcing publication. The analysis chooses `runoff_source` (default `swmm_hydrographs`); enabled surface adapters map that selection to a concrete source in their descriptors. The dispatcher selects each distinct source once, in registration order. Under `swmm_hydrographs`, SWMM hydrology produces the `hyg_locs` and `hyg_timeseries` pair. Turning off `toggle_use_swmm_for_hydrology` omits that source without substituting another; it does not disable the flooding source shared by `tritonloose` and `hecras2dloose`.
 
-The scenario uses `_swmm_hydrology_runs()` for both the ordinary TRITON inlet count and the simulation window. If SWMM hydrology is not selected or is disabled, the inlet count is zero without reading `strmflow/loc.txt`; the window comes from `hydraulics.inp` instead of `hydro.inp`. Both inputs get the same event start and end. The loose TRITON inlet count still comes from the separate loose locations file.
+The scenario uses `_swmm_hydrology_runs()` for both the ordinary TRITON inlet count and the simulation window. Rain-on-grid, loose-only and standalone SWMM runs do not require `hydro.inp`: with hydrology absent, the ordinary inlet count is zero without reading `strmflow/loc.txt`, and timing comes from the always-written `hydraulics.inp`. Both INPs use the same event start and end. Loose TRITON counts its separate flooding locations; standalone SWMM has no TRITON CFG to check.
+
+The final agreement check counts rows in the rainfall files and in any weather-sourced external level files. For more than one row, the SWMM window must equal `(rows − 1) × weather step`, using the step from the saved weather coordinate. If `TRITONSWMM.cfg` exists and declares `sim_duration`, that duration must equal the SWMM window. Model-sourced level files have their own sampling and are checked for coverage when written, not counted here. The row-count check returns when no eligible artifacts are present.
 
 `rain_on_grid` instead rasterizes the SWMM subcatchment polygons against the prepared DEM into a headerless integer grid, assigning one zone per mapped rain gauge and one extra zone for cells outside all polygons. It runs no runoff model and writes gross rainfall in mm/h by zone, including the configured outside rate. The TRITON CFG writes `num_runoffs`, `runoff_filename`, and `runoff_map` together; under `swmm_hydrographs` it writes a zero count and no file keys. The selection is recorded on the run's provenance action.
 
@@ -91,6 +95,8 @@ Thread requests are role-specific: `swmm_threads` for hydraulics, `swmm_standalo
 Both loose adapters use one full-role stock SWMM flooding run per event, with `ALLOW_PONDING NO`, CMS units, and reporting starting at the simulation start. The core owns all five paths (`loose.inp`, `loose.rpt`, `loose.out` and the `strmflow_loose` hydrograph pair) when any enabled adapter declares the flooding source. It groups non-outfall node flooding from `loose.out` by DEM cell and supplies the same pair to `TRITON_loose.cfg` and the loose HEC-RAS event writer when both are enabled. Neither surface solve feeds water back into SWMM.
 
 Preparation compares the integrated loose hydrographs with `loose.rpt` Flooding Loss and fails on a mismatch beyond the greater of 5% and 1 m³. At or below 1 m³ reported loss it requires the hydrograph volume to stay at or below 1 m³ and records `loose_network_dry`. If no cells receive flooding, the files still carry the time axis and location header; the TRITON source count is zero.
+
+`hecras2dpipe` does not consume the shared loose flooding files. It takes hydrology runoff at translated pipe nodes, with the network built from the SWMM description and the adapter's `pipe_network` supplementary CSVs. The HEC-RAS solve owns surface–pipe exchange; stock SWMM is not a separate hydraulic driver for that route. See [HEC-RAS adapters](hec-ras-adapters.md).
 
 Prebuilt model directories are adapter-specific. Preflight requires a registered adapter that declares accepted contents, an existing path, and per-dataset license entries. `triton` copies the prebuilt DEM and any Manning's file into the scenario and points its configuration at the copies instead of applying an analysis footprint treatment to that surface. `tritonloose` declares no prebuilt contents. For generated terrain, see [surface preparation and retrieval](surface-preparation-and-retrieval.md).
 

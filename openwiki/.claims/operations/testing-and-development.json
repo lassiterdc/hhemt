@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:06a1a781e6de394f150fdd9dedf7237515b628795918a2df2935c2da14c0c0ea",
+  "pageVersion": "sha256:bff66512e43c12372b2000f46a7f942a855f00caadd8ab0c78384e1766954263",
   "claims": [
     {
       "id": "claim_c541ab370aac45898adf99e4615da7fc",
@@ -25,15 +25,15 @@
       "statement": "Python support is 3.11 and 3.12, and pytest discovers tests under tests, retains failed temporary directories, and configures a non-killing 300-second traceback timeout.",
       "evidence": [
         {
-          "resource": "repo://pyproject.toml#L108-L108",
+          "resource": "repo://pyproject.toml#L109-L109",
           "version": "repo-lines-v1:sha256:e11c0e758bd4bcfcdc5aca424542d5a4dbc18319fb9c611e77f300eccd6ee8d6:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTExYzBlNzU4YmQ0YmNmY2RjNWFjYTQyNDU0MmQ1YTRkYmMxODMxOWZiOWM2MTFlNzdmMzAwZWNjZDZlZThkNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTExYzBlNzU4YmQ0YmNmY2RjNWFjYTQyNDU0MmQ1YTRkYmMxODMxOWZiOWM2MTFlNzdmMzAwZWNjZDZlZThkNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmQ2MDk0M2FkNDJiMjQ2Yzg4MTIyYzE0OTQ5MGNjMzEwODQ5Y2ViYmQ5YzVkOTg0OGYzODBmNTQ1NDRlZGMyNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDQxZmE4YTg2ZjI3MDEwNGIzYzgyZjFlYTlkODYwZmFjMzNjMmUyZWMwNDVkNzhkMWZjMDhkYTliOWMwZDAwYSJ9"
         },
         {
-          "resource": "repo://pyproject.toml#L411-L424",
+          "resource": "repo://pyproject.toml#L412-L425",
           "version": "repo-lines-v1:sha256:42ae7577313d93266445aa3ab768ed03f382fc7d8ad82cd9899326383927c348:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2NzZlNjQxNDY1YTY1NTFlOWU5Y2ZmZDdmYWExZTZhNDJmOWI3MjQ4MDk4MTNjOTAzZDdlZGNiNTJmMzAwNmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZkNDE2Mzg1MWNkYmNhNTU0NTNmMGYwNDM3NGU1MTk3ZjE5YmE5ZjI3OGJiMTVlMjA4YzZlODA4OWU2YjAwNmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZkOWFlYTVkZjBmNmU3YmUyMzgyMTA3ZDYzNTVjMGQzMjI5ZTMzMmNiZGZkMjg1MThlMTM3ZDQzM2E5ZjQ1NDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMwZDJkY2VlZGNkMDViNDFmYWJkMDJjYjliYTU5NmU2MzgxNzdiYjI2MjE1ZjA3YjE4NTI4YzJmMTRmM2FiOTkifQ"
         },
         {
-          "resource": "repo://pyproject.toml#L436-L443",
+          "resource": "repo://pyproject.toml#L437-L444",
           "version": "repo-lines-v1:sha256:698599d63b1cb91ec6c3c4bd20b6a85bf49621b78179b16c134b73a892306918:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzA4MzFhYzhmMzVhYWE2OWRlMDRhN2Y1YjZlMmM4NGQwYzE1MzE5OTkzODQyYTNhNDg5NWI3YTFhYmNhZjU2ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTE3MGQ4MGU0ZGNkNWFlYWQ1ZjgwY2Q3YjBhZmMwMjM1Njg3YzllNjRlODZmOGZmOGRjZjVmNDdhODcxNmQ2NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzNhMTliMzcxODc5YTBmNGYyYzRmNDhjNWYyMWJhYmQyN2ZkOWJhMWVkODYxMTI4NTYxZDE1NzBhYzRkMzBjYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTIwNmZjYmNiMTYyMDc1ZjY4NzUzNjdiN2I4ZjU0ZWZiMWE0NDZhMmExMTc5OTc5NzAyOWJmNjBmNzI4MDA3MCJ9"
         }
       ]
@@ -199,11 +199,11 @@
           "version": "repo-lines-v1:sha256:5d042029e043dcbb05ea0ddf0d13adca3dc4aab6dd7b5e31fc7cb63b22b15b59:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJhNWNiMGY3N2U3ZDcwZTc1NDdiNWIwZGFlMDJmNjE2MjM0YzBlZjAxMTE3MThjOTIxYzUxZTI1Y2M5OTg5MjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY0OGRkM2MxNTBhMGM2MTczNmMwNjFlYmJlYWIyOTA2NDhiNTgyMjU1NjEzNGNhMWJhZGJmMTk5MTkzYmNmOGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjczMWZiNmNmODEwZjdjOTBiNWRkOTFmYjdmMzY5MDNhNDViNzI0NGY2NzA2OTE4MGMzNTI0YWI3NTQ5MDQ4MzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFkOTBmZmUwNGJkYWE5MjllZmJiMjJhYzgwMmI2YzQ0YTg5MDZkNzY1ZjIzZDVmZDNhYmNhMjU0M2E2OTE3MGYifQ"
         },
         {
-          "resource": "repo://pyproject.toml#L331-L334",
+          "resource": "repo://pyproject.toml#L332-L335",
           "version": "repo-lines-v1:sha256:1321e038c31c991cf56b7fdb48fbe7a8a4b4a151e57de3667ff5122837ec546b:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmEzNjBjZjc4ZTE4MDI1ODQ0YmY4NDQ5ZjBmZmY4NDQzNmZmZGRlZjEwNjg5Yjg3ZTcwMGFkYjliNTI2YzQwNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjZiM2I1MDIyY2YyZDFkOWViYWQ4YjE3MWY2ZDdjZWFkZDlmYWUwMTJhMjZkN2UxYzJkMmY0MTVjNmIxOGJlZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWUzZDI5MWVjMzQzMzU5MzNkN2VmZWFkNDU0OGIzZDFiNmM4OWQ5MWE2NmNhNGE0Yjk3ZjNmZDZiM2JjMDgzMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzhiZDAxYjExMTg5NzNiOWE4ODdhNWZmMjIzZGRlNmM1NTg2NmZlMjc5OGNjYjg3MDE3NzliZWIzNmU4OGFjNSJ9"
         },
         {
-          "resource": "repo://pyproject.toml#L359-L385",
+          "resource": "repo://pyproject.toml#L360-L386",
           "version": "repo-lines-v1:sha256:4f44240db3470ee73fdf3dbefdc5aeac15bf7eaf5f04ada402a5b1fdbb4a8468:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcxMjNiMTZiZjMyMDk5NmRkYzg2ZTI4MTNmN2RhMjZhMmQzNTc4YjY0NmI1NWVlZmVhZWUxM2I1OTVjYzBjYzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyYTQ2NDRjYzZjMDNiOGFjMzdlNDYyOTBjOGE5MjU3MmY1ZGYwNjJmOTZlYjIyM2EwZTcyMzk2NjkxNjg0NWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZlNGI3NGJhOTQ2NmYzNmFiZWZkYjExZjIzY2FjZGM5OWI2MWY1NjEwMzI0ZGFkMTM0NjlhYzc0M2ZmNGE0ZWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIyMTY5Mjc0MmI2OGZiMjk5MjQwNGYyNDMwNjdhN2RlNWY5NmFiMmJkNDkyNGI2Nzg3NDU4YzU3NzI4NGI3ZTcifQ"
         }
       ]
@@ -281,11 +281,11 @@
       "statement": "Pytest admission configures toolchain-relaxable launch refusal for declared sinks, including image-stage execution, and named executables and modules; the separate application predicate guards compilation and SWMM execution in pytest phases.",
       "evidence": [
         {
-          "resource": "repo://pyproject.toml#L273-L302",
+          "resource": "repo://pyproject.toml#L274-L303",
           "version": "repo-lines-v1:sha256:ebf1225464c1e0b70f328d689fc68794c581d83326198ec3aa2982d4ee5f5cbd:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRmMTM0ODFmN2RlOTJlNjQ4NWZkNmMzMTYzYjc4NDI1OGU5MDU5M2M4YTE4YjVhYjQ1MTAzYzZmYjRlOTYxNDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0MmM1MGRlZWZkNDE2ODg3ZGQyYTRmYWViMTZhZGUwZjE0ZjdjMjk5NTk3ZDBkNTM5MDNmYTY0Mjc5NjYzYTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY5MmNiYTAyYjZlZGE0NTk4ZWVkMjU5OWVjMmEwYjAwNmMxMDhkNDgxYzE1OWFlODI3YjY0MDVhOTA2YzQzZjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc0YWU2ZDBiNjk2ZGQyZDMxNmUzODk3ZWFkYjIzYjc2YjRjOTM4Nzg5ZDcxODdjMGUwN2YyYWRkY2Q3NzEwZTYifQ"
         },
         {
-          "resource": "repo://pyproject.toml#L335-L357",
+          "resource": "repo://pyproject.toml#L336-L358",
           "version": "repo-lines-v1:sha256:fab627eb2f4ef503521ba8bda22a60c01922da1b35a004e807379cb302864ef9:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVmZWNkMmRhMjMzMzRiZjdlYjliZjllMTdlNjFkYmIyNWQ1ZWE0NzE1YTc0YTc1ZGQ0NDc4MTUyZTMyNGVlODkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRiYTQyNzZjMzY5MjZjYTg0MGFjZmMwOTIyNDJkZWZlOWQ2MDkxY2YwMzEwMTZjNDMxYzBhODkwNTcxYTkwNGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEzNTUxNmNkNmQ4YmVhYWFjZWMyNWM3NDAwNzkxOGQzNjdmMWFjNTNjMmM2OTI3N2QzNGNhNGE5NTNjOGJhMGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY5YjI0Zjk5M2NiNWJhMGZmMjNkNjJkMGFkMWY2NDk0MjBkZjQ0NGU0YWY1OTk5OWI5MTcwMmY2Yzc0NmQ4ZTcifQ"
         },
         {
@@ -299,11 +299,11 @@
       "statement": "The test dependency and lock pin pytest-admission 0.7.0 with a package-specific uv cutoff of 2026-12-12T02:25:42Z while retaining the fixed global cutoff of 2026-11-16T17:00:00Z for other dependencies.",
       "evidence": [
         {
-          "resource": "repo://pyproject.toml#L111-L117",
+          "resource": "repo://pyproject.toml#L112-L118",
           "version": "repo-lines-v1:sha256:1632981d7487937e95d66d7b34c77b72c653383f5c31705cd8d446e461d307a0:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGJhMjg3NjExZTAwYWQyNDVjNGJkNDQ2MjI5ZDc4ZjMwMmViYTBhY2U5NWU3YzY2YzU0YTQzMjFjZTg2MzZhYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTQwZDlmNzJiYTM5NTFjOGE4NDIwNWFjNDY4ZGU5MmQxZTY4NTc1ZjhhMDRiNWIzMzQ3MmFlOWMyNzVmY2U3YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjEyNGQ1MjRiMTk1YmMwMjVlNDdiMDMxOWVlNDkzYzMyZTNmZDcyZmEyN2EwNjQwMTJjZGUxYzgzYjNiYmZiZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTc5OTE5MzY1MTBjOTBmNDgwYmRkZjE5MDBlMjkwYzVkYjE2NzEzMDIyNDVjNDBhOWMxNmMxZDkwM2RjMzM5MCJ9"
         },
         {
-          "resource": "repo://pyproject.toml#L211-L225",
+          "resource": "repo://pyproject.toml#L212-L226",
           "version": "repo-lines-v1:sha256:c52ce14db0fa672e77121dc3d1d2903205b58ad0e812576b0526e1b096abb3d0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgzYTAwOWYwY2E1NjM0Yjc3MDIwMjA5NDJmZDE4OWNkY2Q4NGIxNjdhYjgwMTUwMTI4ZTZmNWI1ZGJmMjQwMzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhNzY4MGU5ZTE2MDU3YWU1ODM1ZTRiMWRiNWE3YzkxOGVjMzBjMmNiOTI3N2YxNDdlOGUwNjM3ZTg1YWJhMjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY1NThhNDNkMjM3YzcyMDhiNzZjNThhMmE2ZWVlZTNhODZlZWM2ZGFjYjc0ZjljMGI5OGJiNTMzM2JlNjM4MTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMwMjI5NDkyNDc3OTFhOWM1Zjk5MmQzZmZhMmZiMmYwZTNiZjNjZDBmMzllMTU4M2FmMWIzNjI2ZTc2ZGIzNmMifQ"
         },
         {
@@ -311,7 +311,7 @@
           "version": "repo-lines-v1:sha256:02214492a1693539b084903b0eec70e449331af90cda015a8acbb699443b22e8:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2UzOGQ2NTFlNjk1ZTRmNDk0Y2NhYjM0MTNmY2JmMWZhYTk3YWM4Mjk3OTg0OTgzMTdjNTJlMWQ3MTQ2NTc3ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGRjMDVjMTZhZDcxMjlkNDVjYTQ1ZGY0MGMzZDM4NzUxNWM2NDJlZTM0OGY0YTlkN2NlNDZjOGRlODA1NDgyNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDA3OWMxMTkyNGQyNWM0YTEyYzJkYzNkNjlmNDVlMDlhZGUyM2ZmODMyYmNhZjU3OTQyNWVmNjRlYWIzYmMwZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTNhNjhjNGIwNjM1MjBkZmU5YWJiYTlhZDgwNmE5MzU1YWE0ZjczNzlhN2ExMjQzOTI1OWZiMTlmYWJmNDhjNSJ9"
         },
         {
-          "resource": "repo://uv.lock#L2900-L2903",
+          "resource": "repo://uv.lock#L2917-L2920",
           "version": "repo-lines-v1:sha256:74f5086abe31d3f3874e58c2680f4f1f81f7d5d13a90d0f197702917dd1c60da:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjE1M2E1MGIxMzFjOGMzMzc2NmY5YTY2NTg2MTBlNjhhZjU1Mzk5ZjhjNmI2OTgxOGYxYjYyY2NkMGE3ZDgwZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjFmM2Y4Zjc4OWJmYzBjM2M3MzEyMmJmOTJiZGUxZGUyZDY3NDIyNDAxZjY2MjVlZTA1YjVjODZiODJiNWZlNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWNhMzZkNDJjZDgxZjIwNjUzYThmMWFlZWQ5NDNjNWM5NTI2YjU4NTVkODcwMDY4MDUzNGRkNzc2NGQyNzNhYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTZhM2Q0YWZlMzA3ZjVhODM5YmM5ZDFkYzg2MmQxOTZmNzFkMDNjMDA1ODc5Y2Q4YjgwNmRhMTRhNTM5NWZiYyJ9"
         }
       ]
@@ -335,7 +335,7 @@
       "statement": "Pytest-admission uses the hand-kept TOML list tests/cluster_only_nodes.toml with field node.id as the selection source of the cluster destination.",
       "evidence": [
         {
-          "resource": "repo://pyproject.toml#L382-L405",
+          "resource": "repo://pyproject.toml#L383-L406",
           "version": "repo-lines-v1:sha256:b83d848829a9a9378da549d3fc801a816c1a154031ec2123e7e7ddb7ee56f6d6:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUzMDIyZTM1MjA3N2RjMjA1ZTk4ODU0NGI3OWFiY2JkY2M3ZDhjMjFiNWNjODIzYzYwOGViMjc4MjA3YTU3ZTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU0YzEzOWJiOWQwMjRkZTY2ZTEyZGQ1YjUxMjE3MDJlZTQ4MjIzMGZlYjZhZTkyMjI2NDM1NzU1MDhiZDQwZjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU0MWJkMjBjZWQwMDQyYWZkZjI3OTA3YWM0ZWNjYTU3ZGM1YWY2NDAyNzMwNTFlN2Q4ZmQ3ZDU1M2Y4NjVjMzUifQ"
         }
       ]
@@ -445,7 +445,7 @@
       "statement": "Admission treats simulation_list.txt as a line-based simulation inventory and simulation_census.toml as a hand-kept node.id table, distinct from the cluster job's list-backed selection.",
       "evidence": [
         {
-          "resource": "repo://pyproject.toml#L382-L409",
+          "resource": "repo://pyproject.toml#L383-L410",
           "version": "repo-lines-v1:sha256:263ff39dbfed376719910f1056a2c03539a2599cb7ce572575df47a209f16375:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUzMDIyZTM1MjA3N2RjMjA1ZTk4ODU0NGI3OWFiY2JkY2M3ZDhjMjFiNWNjODIzYzYwOGViMjc4MjA3YTU3ZTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc2Y2UyNzU1YjE0OTBhNzI4NDA5ZmM5MTAwZWIwZTBjOTc1NTUzMWRmNTIxMmM0OWE2ODdjYTA3ZGYyMmQyNGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU0YzEzOWJiOWQwMjRkZTY2ZTEyZGQ1YjUxMjE3MDJlZTQ4MjIzMGZlYjZhZTkyMjI2NDM1NzU1MDhiZDQwZjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU3MDIxNWEzNzg5OGE2M2EyNTlmYWUwNTQ2OTYyMzA5ODA1NWJhNjYzOTE5MzQ4NmMzZjc2ODc0YTEyMmQyMWMifQ"
         }
       ]
@@ -499,10 +499,50 @@
           "version": "repo-lines-v1:sha256:0fddb183af57f0c4f957c9644c007f12efab398194f2635d0976196c8eda673c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyNWQ5NTA2MGEwZTJiMTI1YjVmZDA3YWM2MjM5MWY5ZDJmZTQwMzVhNjQ0MzNlZTgzNzhkZTE2ODNjM2ZlN2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVmYzk2ODY5MjBkYTI0MzRlYjdlYWEyMGY3YzJjOGVhZTBjNDUyNzg5OTM5OTZmMTIxYjMzNjE4YTFhYTg5ZTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVmZTM3ODY1ZGIzYjdlMTZkYmI4NThmZTM2OTVkZDIxYjJiODEzODhhMDg4NjY1ZjM1ZDU3ZDU4MDUxM2VhZTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg0OGYyNTRkZGVjMjVmZmRjMDY4OTY0ZGUxZWEzYmI0NmMwY2I4NThhZWE5YjE4NzhiOGQ3MjVkNDcwZDU1MTcifQ"
         }
       ]
+    },
+    {
+      "id": "claim_83ce6acd3b1e428a90d952d385f5c6c6",
+      "statement": "The hosted measurement and scheduled remainder verify the current cluster catalogue against the full-suite digest before toolchain setup, but run different explicit pytest node selections rather than selecting from the catalogue.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/hosted-solver-measure.yml#L36-L51",
+          "version": "repo-lines-v1:sha256:d53ef868ba6f410eeaefd9e9a0d0cd10cdbca331a65c11f09683b1a0b7f70274:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJlYjY4NjFiMTljZWNmMTg2ZGZjYmIzMGMyMTY5NmQxZGQ2YjZkYjU5NTY5MjliZjY3Mzg1YTY3MmNiYzQ5NjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhiM2NkZjVjODYwZjViNzkyOWFlNjI5OGU4MDdiNTI0YWE2MTk4MjQ1MjQxNjkzMmRlNmQ1ZWUyZTA3ZTlkM2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJhMWMwNmQ1ODgxNmEzZThhYWE2NzI1M2VhNWFmY2Q0MGU4NTdmYzcyMmQ4NDYwZmM5M2VhOTk0ZDRkYjk0NTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1M2FhOGQ1YTIyNDlkYjk0NzA0MmIzZjU4NGUyOTRhZGYyMjRlMjZhNDZhMjI4MDRhNGViYTAyOTE0MGNhYTAifQ"
+        },
+        {
+          "resource": "repo://.github/workflows/hosted-solver-measure.yml#L75-L127",
+          "version": "repo-lines-v1:sha256:4097c06001c1dc5f82069d516462fb354ea9e962f0a145a3672b34706d8dd29b:eyJzZWxlY3RlZExpbmVDb3VudCI6NTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzODE4MDYwMWIzMzYxMTNiMGNiNjhmY2Y5NGJkNTVlZWM4MDU1MWRhMzQ1ZjY0NWQ3N2VmZWM0ZTNhMTc1NTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY3NThmYzcyZjg1YTFkZWIxYjJhM2JiMTVhYTI1ZDk2Mjc1ZTU3NjkwMTE1ZDk5YjE3ZDhhNWJlYWZkOTQzYWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk2ZTkyNmU4YzBkMjRlM2Q2MDM0NDg3MzYxMTVjZTEyZDhmNDA3ZGJkZjA1MDdlZDEyODE2ODQ3YzU1OWYxMjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI1NmFhNWQ5NTE5ZmE3OGNiMmQ4Y2RlOWE0ZjIxMjk2NzQ5N2FmNzhkNjU4N2E5Mzk1YmI2OTVkNzdlYzgwN2MifQ"
+        },
+        {
+          "resource": "repo://.github/workflows/solver-remainder.yml#L28-L104",
+          "version": "repo-lines-v1:sha256:9101c34ffb81b7eba6c0b2a1f32697270c72925fa74f7b897adb4fc4b5d91658:eyJzZWxlY3RlZExpbmVDb3VudCI6NzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJlYjY4NjFiMTljZWNmMTg2ZGZjYmIzMGMyMTY5NmQxZGQ2YjZkYjU5NTY5MjliZjY3Mzg1YTY3MmNiYzQ5NjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIyNDhiMDY0MTBiOTQxYzZiOTlmN2QzMGVmZTc5YTk5MWFiYmI1OTY4NGY2M2YxY2NhN2FhY2M1YjQ2NGM1OGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJhMWMwNmQ1ODgxNmEzZThhYWE2NzI1M2VhNWFmY2Q0MGU4NTdmYzcyMmQ4NDYwZmM5M2VhOTk0ZDRkYjk0NTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMyMDEzZmI1YjU5MWJhY2Y4Yzk4NTgxZjUxNmVlZDE5ZGIzZWFlMzNmOTBjMGVhMDljNjE5Mzg4NTAxZjc0NGMifQ"
+        },
+        {
+          "resource": "repo://scripts/full_suite.py#L63-L68",
+          "version": "repo-lines-v1:sha256:a44dfec22a2a5a49f5940cf3c97eccb1b79aae44c9d49c21de919209a5fd3032:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGYyOTExMWMzMGU1NWFkOWE3ZjQxZDc4NGI2ZmQ3MDhkN2RhYzMzNGRlM2NhOWY3NDc5ZWY3ZjI4NTYwOTcxYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmI4OTRjNjM4NzZkMGNiNGM4Zjc3ZjIxZWEzN2M2MTIxNjhjZGNiYTU5MDc2MTNkZTJiY2QyNDFhNTlkN2Y0NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYThmZGEyNWE1MmIyZjM2ZTA1MWRlNWU5M2NjZGFjYjkyZDg5NjhkNjdmYmVkY2YzYTAzNjQ1NjQzNmViYmJhNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmVkMzI4YWUxZTM4NTkwOWIwMTRhMTIyYjFkOTA0ODQ0ZWVmMGVhOTQ5Y2Y4OGJjYWUzYmY0YTkyZWVkMTdiYSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_048037690c1f46998d56bff629e5f06c",
+      "statement": "Both hosted solver diagnostics report declared selection and observed outcomes separately for the digest-bound historical unproven rows, using not evaluated for missing outcomes; F reads digest-bound membership evidence from the current checkout instead.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/hosted-solver-measure.yml#L410-L416",
+          "version": "repo-lines-v1:sha256:d86156f98b6418e119d72f84f50c9859f723c9c2709ec8fcf77c567010f1a156:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmIzMTQ4Nzk4MGNiYzA1MzIyNjI2ZjcyM2RkNzc3M2U3OWNmZGRjOGQ2MjU0NmMwYTUyNTliZTc5MDM0OWFlZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYThmZjBhODUyZjVkNWQxN2E2YjMxMTU5ZjVkNWVkOTkyOWJmMjFjYzgxNDQyOWY1YmY3YmUxOGZmZTc3NDU3MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2MwMmMxZGZjN2U1Zjk0ODBhN2Q2OGQ0MmEwYWViMmEyZmMwMTQwOGU1MTE5NGQ2ZDBjZjhmMzc2MzAxNTFkMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWVhY2M1ZmIxODU4M2MzYmQwZjNhZGMyZTRmNzg4ZDUyYjljNmEzNjNkZDE1ZTg0ODk1MjAyODc1YmNiMWI5MSJ9"
+        },
+        {
+          "resource": "repo://.github/workflows/solver-remainder.yml#L216-L245",
+          "version": "repo-lines-v1:sha256:0e65c33e0c20f49e9b604d5942e2598e89dc758b2de602983e9715aa1e07f2aa:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2ODdjYmExMGRlZDUxNThjYmQ5ODFjMmJkYzVjYzViODZjMWU3MWRiYmVjOTVmMGNmYTFlOWMyYzM1ZGNlMjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBmOTFmZDJhYmExYmFlYTYyYjhmMGM1MzExMjIyMjViNjlmMzAzMTU0M2UxNThhMDEzNTcyNTg5Yjk1N2Q4MTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU3ZjE1YzAzYzJhYmMzZGI5MGU3ODAyZmI5ZjJlMGI3NGY3YThlNzk5ZjdjOGU0NDFiNmFiZDk5YmY3MTlhYjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI3OTQ4ODc4YmEwNjg5ZTA3NGI0NGQzZGI0MWZiYzI1ODM4MjUxNzY4YjVlZDkyZWE1NGJhMGJlNGQwYWRlODcifQ"
+        },
+        {
+          "resource": "repo://scripts/full_suite.py#L203-L214",
+          "version": "repo-lines-v1:sha256:0c2f4e44e611fa35e9cb6505676ef7bcd814a46e789f81ccd9d3410ea7ee2fff:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYxZTM0NzhhMWNkNzVlNWM2ZmJjOTYzNGM0MmQwN2E2NWFjODdjNjAyMWM1ZjE2YzNmYjJjOWE0MDUyOWI3OGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUwNmZlMDdlYTlmMTc2ZjY2NmExYTVhMWU3YzE0OWE5OGM2ZmMxZjQ1MDczNjU0NTdmOGYzZTk0NWZlOGNhNzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ2NWM4NjhhMTQyODEyMDkxZTAyOGVmNzU5NDQ5YWE5YmZmMDVjNDMzZTRmODQzM2NmNjE2NTBhMGRmNTAzMDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQzNjUwOGQ4MjUzNzYyYWJlYmY5NGU2YWY5MzNkMDBmMTZhYjY4MjBhZWU2ZjRhNGEwYmMyM2YwNjRlOWQ4NmUifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-14T05:15:23.570Z"
+    "at": "2026-12-16T05:15:16.549Z"
   }
 }

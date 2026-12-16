@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:c037354cbe40a693b0cdeade1cba077c3c5c61263c3733a3584aaa82e5eb81ed",
+  "pageVersion": "sha256:adc127377b0e6aab0b707e237d098bae430faf82ee9364cd88ad218642dcb216",
   "claims": [
     {
       "id": "claim_7a85f631104240b08b3662757df47821",
@@ -203,11 +203,11 @@
       "statement": "Consolidation selects summary groups by planned output family and time-series groups by owning adapter rather than assuming every solver is enabled.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/processing_analysis.py#L3351-L3367",
+          "resource": "repo://src/hhemt/processing_analysis.py#L3457-L3473",
           "version": "repo-lines-v1:sha256:0ac1199eb1c895c98560ac990d5ba4f92f8227fcb2d45e783511c952851b68c5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZiYTJmOWM1NmVhNjY1MjViYjYxNjA4Y2VmOGEzNDhkYzY0MDFkMTM0YzdhY2U2M2FlMTUxNzUzYTNhNGQ4NzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJhYWU4YTBjYTc2Zjk4ZjdiN2RjNzk4NDk1MWQ2M2U1N2RiM2M2NDU1NzljYTUxYmFkNmE1MzlkNjE0ZWRiYmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjczYmVmZDhiOTZlZjAyODBkOTY3NDQ0Y2FjYTdlNDRlZGFkN2NkOGNjYTkyODg5ZmZkZWFmYWMzMjk5YWI5NzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdiMGZiM2U2ZjI0NWU2ZDZiNmQ5NTExMzBlMTFhOWUyNWRkOGNkN2ZlZDExNjY0NDdhOTY0MTA5Mjg3ZjcxZTcifQ"
         },
         {
-          "resource": "repo://src/hhemt/processing_analysis.py#L790-L808",
+          "resource": "repo://src/hhemt/processing_analysis.py#L806-L824",
           "version": "repo-lines-v1:sha256:2efa25dfb6ca5a92fdbc39e78d8f25153cf4cfbe1f7a458dae099ced6ac35ea2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlMjkyODUyZjI5Y2I5NDM3ODliODhhYzg3OTA0MTlhMjg0ODAzMGUyMjBjMTY0ZmQ1ODQ3MzIwOTAzYmY4YzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUwNDkzZmQwMmQyYWZkNDFhMWZkZTE5OTI1MDM1N2M5YjhmZGNhOGZmNzJhZGMyYzYzZTRhMjAwMTA3ZTcxOWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk1N2I5MzRmZjgyZjRmNmZjNjA0MmNiNjEyYzAxZjlkNTE2MWMxNGFkZjc2ZTMxMTFjYmFkY2ViYTkxYWE4OTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg3OGEwYzYxNmEwZmZhMWEwNGFjZWE1ZDc1ODczNmNjZDcxOGFiNzYzOTkzY2U2YTU0M2RhNTQ0ZTAyNGExMTYifQ"
         }
       ]
@@ -255,10 +255,60 @@
           "version": "repo-lines-v1:sha256:90d75a6c1a7f1fd46786c7f5bc2b43122d3f4600eb7b536561af216d2917873e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2ODA2ZjBlNzc1ODg2NDJhNWIxZTUwZGNmMjQ4ODRiNDNmYTFiZThkYWM4OTg1ZGY4MmMyNmRhMWNiZDdmYzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlOWI1MmU0YWM4ZWE2OGFiNDgxNjY4YzJmZDYyYTZkOWE3MzA4YTBjNDc2N2E4MDJjMjNjMmMxYTMyOGVjN2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk2ZjAyYTVmYzY1OTA2NWQ4YzU3NjQzZjRmNTMzZWU4NjgyZGY0M2MzOGJmOGVkY2Y0NGEyZmE3NjIzMjM1MWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJjMmQ0ZDU5MzhmMWEwNjY2ODY1YzFmNzU4YjRiNzgzODRiMWRiYmM4NjlkNjkwMjFhZDE1M2VhY2ViNzM4ZDgifQ"
         }
       ]
+    },
+    {
+      "id": "claim_149a3b7c970b429bb57c7f7d49cf6e50",
+      "statement": "The two-sample battery expects finite per-event scalar pairs aligned by the caller and explicitly labeled exchangeability blocks. All pairs in a block swap together, with independent block flips; no independent-sample null is exposed.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/eda/two_sample.py#L1-L16",
+          "version": "repo-lines-v1:sha256:d78950c0c2aa36c9a0d731c04dc1bd4d44eb40b9a6ffe1698d3cf7ecbd299267:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcxYTE4MjZiNjEwNzI1M2QxNTM1Nzg3MWFiNjM5MTQ2ODg3NjQ1N2UwZTZkYTVjZDA4NDJjZWUxNzQyMDkyNmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmNTYwZDhiNmU3ZTExNjZjYjMxNzQ3OTQ3YjQ0M2U5YzAxMzA2OGVhYzUxYWQ1NTRjNmM2NTgyMmJiNWZiMTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYxMTE3ZGZmOTFmZTY5MWQ0YTIzMzQwNjA0MGU2MTZkMWFlOGRmMWExYTc1ZTgzYzAxOGFhZTlkMzMyZjgxODQifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/eda/two_sample.py#L186-L204",
+          "version": "repo-lines-v1:sha256:9f7904a2bf4d6cafdfb5de3e7a0c4a30c28fd5c26f7ee5353304c4a4e14b9764:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkzYjI5NTJjMDQ3YTYxMDlkYTJhYmQzZmUxNzJhMzY5NWUxOGQxYjk0N2ViYmVmN2ZiMzM2YmYyNDZlYjkwZDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkOTY0YmRiNjI4YWIzYmZmOTcyNzJmMmY5ODQ2ODVkOGU2ZjUzNGVkZTk2N2JiZWJlN2IxOWQ5ODY5NTgyZTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQzZDZlOWI3YWY5NjQ5ZmM0ZTlkOGQ4MDFlZDU3MjhhNWY1N2MzODkxYzZjYTVkZjAwYzU0MzJlNzk5Nzc4MzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY3MDY5NTVhNjE3OTlkZmU3OWI3YTQwZGE4YjBmMmUxOTM1NWNjZGVlMTM3YTE4NWY1MTU3MTdlOTYwZGEyOTgifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/eda/two_sample.py#L95-L151",
+          "version": "repo-lines-v1:sha256:0024c90fcf6e8fccf648be6a21c0ea8ecd0971a9b8fc70d3d98f6267d9df7db7:eyJzZWxlY3RlZExpbmVDb3VudCI6NTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3MWE4YTY4YjAzNDQwZDRmOGI5ZGVjY2FmMmEzOTk4ZGE5NWM3M2UxNWQzMjZmNjc1M2FhY2U1NzhiMzg4YzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyYjM4MWE0MTlkNGExZGNhZGM2MzljM2E3MjAyZDU0YmMzZmU3NTAzZTAxMWMxMjUwMThlNDQ2M2IyYzM1ZWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZmNzU5MGYwMjYzZGIxMjdiZDVhMTFjNTg4NGE5NjA1NTIwNTc0NWZhOTYzNDIxYTA1ZDU1NzMxNjY4ZDQ4ZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE1YTFlNDk1ZmFiNDQyMmViNzEyZTQ3ZDAwNTY1YWRmYzJlMzkwZTFkMjFlNzkxNzg1N2MxMWE0N2RmNjQxMjUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e63576a93b4d4063bfcc1d640222428e",
+      "statement": "The paired battery returns descriptive statistics without p-values below 40 possible assignments by default, otherwise enumerates through 100,000 assignments or uses seeded Monte Carlo counting the observed assignment. Marginal rows use upper tails, paired differences use magnitude, and signed-rank and sign use block sums.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/eda/two_sample.py#L153-L221",
+          "version": "repo-lines-v1:sha256:4379579d0c7c79cae7cacc0a1f257f7ae4613a8e215d39db6733ff1e75d78f2b:eyJzZWxlY3RlZExpbmVDb3VudCI6NjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY1ODBiZjBmZmRlZDkxODE2NWY5NzhjZDliNzA0OGUzMDY1N2JkNTA5OTk4MjZhNGU0MTY0YmNiODU1M2Q3NzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YjA0NDkxNDY5NzIyZTgzNjNhOTRlNDA0NDUzOGUwMTNhMmEyMTdlMzZiMWU1NjhiYTYwYWNiN2I0YzhmMmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQwN2EyNGQ0N2FjNDc4MDlkNjM1MzA2YzA4MzFlYjViNzQzMzI2MDhkMTllYjZiYmE0NWIyMmQwNGU0NDhmZTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/eda/two_sample.py#L39-L45",
+          "version": "repo-lines-v1:sha256:d8469f394dc4868da6e4b5f3b1a8ce9a40123eda70a160af763efca91a1149b1:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg3ZTM1MDBiODdmNjM0Y2E1ZDNkM2RlMjcxOWQ4YTdmZGU4MzhlNTgyMWUxMmQ5MDIyZjA5YjI0YzA5NjdjNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGVlYTNmZjk4YTA3NTU0ODIyMGJmZjdiNDRjNDk1YzliNjM5NWVhYTI4OWE2Zjc5NTg0NGY0NWM3ODY3MDNjNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDM5ZDMxNDA5ODAzNzE0MDllMGU0Y2Q1ZmFlOGU1MGFlMjk1ZjY2MTNhMGIxYzBkZjE4YTgyODNiMTg2ZDNmNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODQ5ODczYTgxZDI3ZjM1ZGE1M2RiMDk4MmZkMjQxNTU1YTNlNjc4ZTVlN2EwZDFhMDE1ODdkZGU0ZDQwMjM4MiJ9"
+        },
+        {
+          "resource": "repo://src/hhemt/eda/two_sample.py#L86-L104",
+          "version": "repo-lines-v1:sha256:119c78c5ad3c63b4ac6b2a0c8edf7b127db96cf50ddfd162703f65eddda29b85:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxZTM0MWEyYzg3ZjVhMDliODI1NTc0ODczYWQ4ZWIzZWVhMWU3ZWExYmE5NzY4OTFmYzJlZWFiNmU3M2QzZmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhmYTk3NmM1ZDQxOWY1OWE0YjY0N2U2MzVhZTM4YTMzZGQ4ZDVhMWZkYTk4NDM5ODllZmNkNzdlMTc5YmFhMzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRlZGE4MDMyZjgzNTZlNGIwOGU3YmRlNzFiOTg2MGUyODkwYjhjZTM3YmU5MjgwMDNkNjQ3Y2Q0MTE3NTMyNmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEyOWUwNmE0NDkzYzU3M2RjZWM5MjJiNmNhZTUwOWYwMmI2ZGY3MmJiODFhZTkyMTU5NWMyODkwY2VhNDcxY2YifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d63e3e8c9784468c8890cb4882f65c23",
+      "statement": "The model-selection report's hydraulic comparison measures RMSE against a configured modeled base, whereas the separate two-sample function tests a declared block-exchangeability null.",
+      "evidence": [
+        {
+          "resource": "repo://docs/how-to/model-selection-procedure.md#L58-L78",
+          "version": "repo-lines-v1:sha256:4e9ba45518d425b8af68c94de337d8e5b8facaf73cce113852ce7f3754cb9111:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYxODcyMDRlMGM5MjdmMGZjYjA4M2UzZmVhMmZkYzJkOTllODkzYjU0OTBiN2FlZjIwMzIxY2U2NTc2OTg5YzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxOWY2NDk5ZGQwYjBhNWMxN2RlZjRjNzExMjAzNmQ4MjRiZDY1N2QyZjQ4OTBkNjMwNGIyNWNmODJhZjg4YmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVmZTJiZjc4MjQ3NjBlY2VhYjIxMDdkNzFhMjIxOGExNmU3MjIzZWNkZTdiNGYxNzI0NDQyMTE5MWRhZTkyMjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFkMjMzZTMxY2JkMGM1NDA3N2QzNDIxZGM0OTk1MjdkZTlkZWUzZWQzMGU1OGE4NDlhM2U4YTg4ZDgxZTBiNTkifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/eda/two_sample.py#L1-L27",
+          "version": "repo-lines-v1:sha256:0526208e4cd5797a7e7cc3cecc17c21c7410a7c9fcaeaa0f23c94b21631526fb:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcxYTE4MjZiNjEwNzI1M2QxNTM1Nzg3MWFiNjM5MTQ2ODg3NjQ1N2UwZTZkYTVjZDA4NDJjZWUxNzQyMDkyNmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM2ZDhmN2QwYTRmOTdiNmVkMzM3MmQ4NzQ5OGYxNDgyNmRhNTg0NzhhYTVlYzNjNmQ4YTgxYzkwMTY4MjU0MTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhYWY3NjM3Y2I2ZTdlNWRiODVkNjM0Mjc0NjAxNGRmMDQxY2NkNTU4YTkyMGIyOWViNmFjNzE5ZDdiYWY1YzIifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-12T05:22:13.427Z"
+    "at": "2026-12-16T05:15:16.549Z"
   }
 }
