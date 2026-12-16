@@ -278,14 +278,26 @@ def _read_report_head_and_tail(f_rpt: Path) -> tuple[list[str], list[str]]:
 
 
 def _clean_link_id(link_id):
-    """Clean a single link_id value."""
-    try:
-        return str(int(float(link_id)))
-    except (ValueError, TypeError):
-        if isinstance(link_id, str):
-            parts = link_id.split()
-            return parts[0] if parts else link_id
-        return str(link_id)
+    """Return the link id exactly as the report prints it, as its first whitespace token.
+
+    The id is never read as a number: a link named ``207e-207`` or ``0012`` is a name, and rewriting it through
+    ``float`` (``207e-207`` underflows to ``0``) collides distinct links and misses the binary output's raw id.
+    """
+    parts = str(link_id).split()
+    return parts[0] if parts else str(link_id)
+
+
+def _unprinted_text_cells_as_empty(ds):
+    """Give every text variable the empty string, not NaN, where the outer merge found no printed row.
+
+    A binary-output element the report tables do not print (a link type a summary omits) leaves NaN in the text
+    variables of that summary, which turns their dtype into ``object``; the zarr writer cannot size object data.
+    The summaries already use the empty string for a cell a row does not print, so this is the same value.
+    """
+    for name, da in ds.data_vars.items():
+        if da.dtype == object:
+            ds[name] = da.fillna("").astype(str)
+    return ds
 
 
 def return_swmm_outputs(
@@ -472,6 +484,8 @@ def return_swmm_outputs(
     )
     ds_nodes = xr.merge([ds_node_summaries, ds_node_tseries, ds_node_run], join="outer")
     ds_links = xr.merge([ds_link_flow_summary, ds_link_tseries, ds_link_run], join="outer")
+    ds_nodes = _unprinted_text_cells_as_empty(ds_nodes)
+    ds_links = _unprinted_text_cells_as_empty(ds_links)
     #
     if quality_vars:
         # Both frames above read the Outfall Loading Summary's volume column, so the quality path's copy of it is
@@ -1833,6 +1847,26 @@ def _out_series_values(out, kind: str, ident: str, index: int, attribute) -> np.
     return values
 
 
+def snap_to_report_grid(seconds: np.ndarray) -> np.ndarray:
+    """Report times, in seconds after the start, on the whole-step grid when they sit within one second below it.
+
+    The SWMM binary output stores times as fractional days and the reader truncates them to whole seconds, so on
+    some dates every report time reads one second early (``20:43:59`` for ``20:44:00``). A report time is the
+    ``Starting Date`` plus a whole number of report steps, so a series whose every time is within one second
+    BELOW that grid is snapped up to it (truncation never reads a time late). A series that is not (a report start
+    that is not a whole number of steps after the start) is returned as read.
+    """
+    seconds = np.asarray(seconds, dtype="float64")
+    if seconds.size < 2:
+        return seconds
+    step = float(np.round(np.median(np.diff(seconds))))
+    if step < 1.0:
+        return seconds
+    snapped = np.ceil(seconds / step - 1e-9) * step
+    early = snapped - seconds
+    return snapped if np.all((early >= -1e-6) & (early <= 1.0 + 1e-6)) else seconds
+
+
 def _out_time_axis(out, f_outfile) -> list:
     """The report times of ``out`` (``Output.times``), refused unless there is one per ``NUM_PERIODS`` period.
 
@@ -1852,6 +1886,12 @@ def _out_time_axis(out, f_outfile) -> list:
             filepath=Path(f_outfile),
             reason=f"the output's time axis has {len(times)} steps for {n_periods} report periods.",
         )
+    rpt = Path(f_outfile).with_suffix(".rpt")
+    starting = read_rpt_starting_date(rpt) if rpt.exists() else None
+    if starting is not None and times:
+        start = pd.to_datetime(starting, format=RPT_DATETIME_FORMAT)
+        seconds = (pd.DatetimeIndex(times) - start).total_seconds().to_numpy()
+        times = list(start + pd.to_timedelta(snap_to_report_grid(seconds), unit="s"))
     return times
 
 

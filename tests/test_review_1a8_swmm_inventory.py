@@ -258,3 +258,135 @@ def test_the_raw_byte_identity_swmm_arm_still_parses_a_real_coupled_layout(tmp_p
     assert "swmm_parse_error" not in result, result.get("swmm_parse_error")
     assert result["swmm_nodes_b4b"] is True and result["swmm_links_b4b"] is True
     assert result["swmm_out_bytes_b4b"] is True
+
+
+def test_link_flow_summary_ids_that_parse_as_numbers_stay_distinct_names():
+    """BUG FIX. Input class: link names that python reads as the same or a different number than they print
+    (``207e-207`` and ``449e-449`` both underflow to 0.0; ``0012`` and ``10.1`` are numeric-looking).
+
+    Property: ``_clean_link_id`` returns the printed name, so distinct links never collide on one id.
+    Reds under: ``str(int(float(link_id)))`` in ``_clean_link_id`` (both exponent names become ``"0"``).
+    Reachability: the UWO Fehraltorf model names two conduits ``207e-207`` and ``449e-449``; its SWMM post-processing
+    failed on a duplicate ``link_id`` in the Link Flow Summary merge.
+    """
+    from hhemt.swmm_output_parser import _clean_link_id
+
+    names = ["207e-207", "449e-449", "0012", "10.1", "1e3", "Link_2", "1e999"]
+    assert [_clean_link_id(n) for n in names] == names
+    assert _clean_link_id("  Pump 3 ") == "Pump"
+
+
+def test_an_element_the_report_does_not_print_gets_empty_text_not_an_object_column():
+    """BUG FIX. Input class: an outer merge of a summary frame holding a text variable with a series dataset that
+    carries more elements (the binary output lists every link, the Link Flow Summary only some).
+
+    Property: after ``_unprinted_text_cells_as_empty`` the text variable is a plain string dtype, unprinted cells are
+    ``""``, and the dataset writes to zarr (auto rechunking refuses object dtype).
+    Reds under: the merge leaving NaN in ``type``, which makes it ``object``.
+    Reachability: the UWO Fehraltorf model has 460 link ids in the binary output and fewer in the summary.
+    """
+    import numpy as np
+    import xarray as xr
+
+    from hhemt.swmm_output_parser import _unprinted_text_cells_as_empty
+
+    summary = xr.Dataset(
+        {"type": ("link_id", np.array(["CONDUIT", "PUMP"], dtype=object))}, coords={"link_id": ["a", "b"]}
+    )
+    series = xr.Dataset({"flow": ("link_id", [1.0, 2.0, 3.0])}, coords={"link_id": ["a", "b", "c"]})
+    merged = _unprinted_text_cells_as_empty(xr.merge([summary, series], join="outer"))
+
+    assert merged["type"].dtype.kind == "U"
+    assert merged["type"].values.tolist() == ["CONDUIT", "PUMP", ""]
+
+
+def test_report_times_one_second_below_the_step_grid_are_snapped_and_other_series_are_not():
+    """BUG FIX. Input class: report times as read from the binary output, which truncates fractional days.
+
+    Property: times that are on the ``Starting Date + k * step`` grid, or one second below it, come back on the
+    grid; a series offset by a non-integer share of the step is returned as read.
+    Reds under: no snapping (the first report time read 119.0 s for a 120 s step and the coupling account refused).
+    Reachability: the UWO event of 2019-10-23 20:42 (report step 2 min) read 20:43:59 for 20:44:00.
+    """
+    import numpy as np
+
+    from hhemt.swmm_output_parser import snap_to_report_grid as _snap_to_report_grid
+
+    on_grid = np.array([120.0, 240.0, 360.0])
+    assert _snap_to_report_grid(on_grid).tolist() == on_grid.tolist()
+    assert _snap_to_report_grid(np.array([119.0, 239.0, 360.0])).tolist() == [120.0, 240.0, 360.0]
+    offset = np.array([30.0, 150.0, 270.0])
+    assert _snap_to_report_grid(offset).tolist() == offset.tolist()
+    assert _snap_to_report_grid(np.array([120.0])).tolist() == [120.0]
+
+
+_TRUNCATING_DATE_MODEL = """[OPTIONS]
+FLOW_UNITS               CMS
+FLOW_ROUTING             DYNWAVE
+START_DATE 10/23/2019
+START_TIME 20:42:00
+REPORT_START_DATE 10/23/2019
+REPORT_START_TIME 20:42:00
+END_DATE 10/23/2019
+END_TIME 21:42:00
+REPORT_STEP 00:02:00
+ROUTING_STEP             00:00:10
+
+[JUNCTIONS]
+J1  0  3  0  0  0
+
+[OUTFALLS]
+O1  -1  FREE  NO
+
+[CONDUITS]
+Link_2  J1  O1  100  0.01  0  0  0  0
+
+[XSECTIONS]
+Link_2  CIRCULAR  1  0  0  0  1
+
+[INFLOWS]
+J1  FLOW  ""  FLOW  1.0  1.0  0.5
+
+[REPORT]
+NODES ALL
+LINKS ALL
+"""
+
+
+def test_the_output_time_axis_of_a_run_starting_on_a_truncating_date_is_on_the_report_grid(tmp_path):
+    """BUG FIX. Input class: a real engine run whose start date makes the binary output's truncated times read one
+    second early (2019-10-23 20:42:00, report step 2 min).
+
+    Property: every report time of ``_out_time_axis`` is ``Starting Date`` plus a whole number of report steps.
+    Reds under: no snapping (the first time reads 20:43:59).
+    Reachability: the UWO event of 2019-10-23 failed the coupling per-node account and the elapsed-axis placement.
+    """
+    import pandas as pd
+
+    pytest.importorskip("pyswmm")
+    solver = pytest.importorskip("swmm.toolkit.solver")
+    from pyswmm import Output
+
+    from hhemt.swmm_output_parser import _out_time_axis
+
+    inp = tmp_path / "toy.inp"
+    inp.write_text(_TRUNCATING_DATE_MODEL, encoding="utf-8")
+    solver.swmm_run(str(inp), str(tmp_path / "toy.rpt"), str(tmp_path / "toy.out"))
+    with Output(str(tmp_path / "toy.out")) as out:
+        times = _out_time_axis(out, tmp_path / "toy.out")
+    assert times[0] == pd.Timestamp("2019-10-23 20:44:00")
+    assert [(t - times[0]).total_seconds() % 120 for t in times] == [0.0] * len(times)
+
+
+def test_a_report_time_one_second_above_the_grid_is_not_snapped_down():
+    """BUG FIX. Truncation only reads a time early, so a series sitting one second ABOVE the step grid is not a
+    truncation and is returned as read (a symmetric tolerance moved it silently).
+    Reds under: rounding to the nearest grid point instead of snapping up.
+    Reachability: any binary output whose report start is one second after a whole step."""
+    import numpy as np
+
+    from hhemt.swmm_output_parser import snap_to_report_grid
+
+    above = np.array([121.0, 241.0, 361.0])
+    assert snap_to_report_grid(above).tolist() == above.tolist()
+    assert snap_to_report_grid(np.array([119.0, 239.0, 359.0])).tolist() == [120.0, 240.0, 360.0]
