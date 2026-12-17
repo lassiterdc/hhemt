@@ -390,20 +390,31 @@ def expected_coupling_captures(cfg_analysis, *, coupled: bool = True) -> tuple[C
     )
 
 
-def coupling_capture_store_path(scen_paths, name: str, out_type: str, *, coupled: bool = True) -> Path:
+def coupling_capture_store_path(
+    scen_paths, name: str, out_type: str, *, coupled: bool = True, model_type: str = "triton"
+) -> Path:
     """Where one capture's per-scenario store lives: ``processed/coupling_diagnostics/{name}.{out_type}``.
 
     Derived from the coupled node store's path, which sits in the scenario's ``processed/`` folder, so no new
     ``ScenarioPaths`` field is needed. ``out_type`` is ``target_processed_output_type`` (``zarr`` or ``nc``).
     For ``coupled=False`` the store sits in ``processed/triton_only_diagnostics/``, derived the same way from the
-    TRITON-only time-series store.
+    TRITON-only time-series store. Another TRITON-family model without a SWMM coupling (``model_type`` such as
+    ``tritonloose``) has its own store path ``output_{model_type}_timeseries`` and its own folder
+    ``{model_type}_diagnostics``, so its captures never land in, or read from, the TRITON-only scenario's.
 
     Raises
     ------
     ProcessingError
         If the scenario has no such store path, which means the model is off and no capture is ever written.
     """
-    attr = "output_tritonswmm_node_time_series" if coupled else "output_triton_only_timeseries"
+    # The adapter owns a store path of its own (``output_{model_type}_timeseries``) unless it is the TRITON-only
+    # model, whose path is ``output_triton_only_timeseries``; no model key is compared here.
+    own = not coupled and getattr(scen_paths, f"output_{model_type}_timeseries", None) is not None
+    attr = (
+        "output_tritonswmm_node_time_series"
+        if coupled
+        else (f"output_{model_type}_timeseries" if own else "output_triton_only_timeseries")
+    )
     anchor = getattr(scen_paths, attr, None)
     if anchor is None:
         raise ProcessingError(
@@ -412,7 +423,11 @@ def coupling_capture_store_path(scen_paths, name: str, out_type: str, *, coupled
             f"the scenario has no {'coupled node' if coupled else 'TRITON-only time-series'} store path, so the "
             "model is off and no capture is written",
         )
-    dirname = COUPLING_DIAGNOSTICS_DIRNAME if coupled else TRITON_ONLY_DIAGNOSTICS_DIRNAME
+    dirname = (
+        COUPLING_DIAGNOSTICS_DIRNAME
+        if coupled
+        else (f"{model_type}_diagnostics" if own else TRITON_ONLY_DIAGNOSTICS_DIRNAME)
+    )
     return Path(anchor).parent / dirname / f"{name}.{out_type}"
 
 
@@ -2582,8 +2597,21 @@ class TRITONSWMM_sim_post_processing:
     def _coupling_capture_store(self, capture: CouplingCapture, *, coupled: bool = True) -> Path:
         """The per-scenario store of ``capture`` for this analysis's processed output type."""
         return coupling_capture_store_path(
-            self.scen_paths, capture.name, self._analysis.cfg_analysis.target_processed_output_type, coupled=coupled
+            self.scen_paths,
+            capture.name,
+            self._analysis.cfg_analysis.target_processed_output_type,
+            coupled=coupled,
+            model_type="triton" if coupled else self._current_model_type,
         )
+
+    def _triton_only_out_dir(self) -> Path | None:
+        """The raw output directory of the TRITON-family model being processed when it has no SWMM coupling.
+
+        ``out_triton`` for the TRITON-only adapter, and the adapter's own ``out_{model}`` for any other (for
+        example ``out_tritonloose``): reading ``out_triton`` for them ingested another model's capture files, or
+        refused a run whose own files were present because the TRITON-only run had not finished.
+        """
+        return getattr(self.scen_paths, f"out_{self._current_model_type}", None) or self.scen_paths.out_triton
 
     def _find_capture_file(self, file_name: str, *, coupled: bool = True) -> Path | None:
         """The one file called ``file_name`` under the model's output directory, or None when there is none.
@@ -2598,7 +2626,7 @@ class TRITONSWMM_sim_post_processing:
             If more than one file carries the name: two candidates cannot be told apart by anything the toolkit
             knows, and choosing one would ingest a file the run may not have written.
         """
-        out_dir = self.scen_paths.out_tritonswmm if coupled else self.scen_paths.out_triton
+        out_dir = self.scen_paths.out_tritonswmm if coupled else self._triton_only_out_dir()
         if out_dir is None or not Path(out_dir).exists():
             return None
         found = sorted(Path(out_dir).glob(f"**/{file_name}"))
@@ -2692,7 +2720,7 @@ class TRITONSWMM_sim_post_processing:
             if raw is None:
                 raise ProcessingError(
                     f"ingest the {capture.name} coupling diagnostic",
-                    self.scen_paths.out_tritonswmm if coupled else self.scen_paths.out_triton,
+                    self.scen_paths.out_tritonswmm if coupled else self._triton_only_out_dir(),
                     f"the analysis asks for {capture.raw_file} (toggle_coupling_diagnostics or swmm_diagnostic_links) "
                     "and the run wrote none. Check that the solver at the pinned commit reads the key; a solver "
                     "that predates it ignores the line without error.",

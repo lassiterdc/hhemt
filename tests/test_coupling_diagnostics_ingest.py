@@ -684,3 +684,45 @@ def test_a_keep_list_prunes_the_path3_variables_it_omits_and_keeps_the_ones_it_n
     keep = resolve_keep("swmm_node", "tritonswmm", ["depth", "path3_volume_pos"])
     pruned = set(_to_prune(ds, "swmm_node", "tritonswmm", keep))
     assert pruned == {"path3_volume_neg", "nonconverged_steps", "coupling_exchange_flow"}
+
+
+def test_a_loose_run_ingests_its_own_capture_files_and_needs_no_triton_only_run(tmp_path):
+    """BUG FIX. Input class: a TRITON-family model with no SWMM coupling that is not the TRITON-only adapter
+    (``tritonloose``) whose own ``out_tritonloose`` holds its capture files, with ``out_triton`` absent
+    (the TRITON-only run of that event never finished and its partial directory was removed).
+
+    Property: the capture files are found under ``out_tritonloose`` and the stores are written under
+    ``processed/tritonloose_diagnostics/``, never under ``triton_only_diagnostics/``; the TRITON-only model keeps
+    ``out_triton`` and its own folder.
+    Reds under: ``_find_capture_file`` and the store path hard-coding ``out_triton`` for every ``coupled=False``
+    model (ProcessingError "ingest the wet_cells coupling diagnostic ... out_triton ... wrote none").
+    Reachability: the UWO ensemble (110 events x 4 models); 10 finished loose runs failed processing this way.
+    """
+    proc = _proc(tmp_path, _cfg(captures=True))
+    loose_out = tmp_path / "out_tritonloose"
+    loose_out.mkdir()
+    (loose_out / "wet_cells.csv").write_text(
+        "%print_id, simtime, rank, wet_mean, wet_at_print\n0, 10.0, 0, 1.0, 1.5\n1, 20.0, 0, 2.0, 2.5\n"
+    )
+    (loose_out / "domain_balance.csv").write_text("")
+    processed = tmp_path / "processed"
+    proc.scen_paths.out_tritonloose = loose_out
+    proc.scen_paths.out_triton = tmp_path / "out_triton"  # absent on disk
+    proc.scen_paths.output_tritonloose_timeseries = processed / "TRITON_loose_tseries.zarr"
+    proc._current_model_type = "tritonloose"
+
+    found = proc._find_capture_file("wet_cells.csv", coupled=False)
+    assert found == loose_out / "wet_cells.csv"
+    store = proc._coupling_capture_store(
+        next(c for c in proc._coupling_captures_expected(coupled=False) if c.name == "wet_cells"), coupled=False
+    )
+    assert store.parent.name == "tritonloose_diagnostics"
+
+    proc.scen_paths.output_triton_only_timeseries = processed / "TRITON_only_tseries.zarr"
+    proc._current_model_type = "triton"
+    proc.scen_paths.out_triton = tmp_path / "out_triton"
+    assert proc._find_capture_file("wet_cells.csv", coupled=False) is None  # the TRITON-only model reads out_triton
+    triton_store = proc._coupling_capture_store(
+        next(c for c in proc._coupling_captures_expected(coupled=False) if c.name == "wet_cells"), coupled=False
+    )
+    assert triton_store.parent.name == "triton_only_diagnostics"
