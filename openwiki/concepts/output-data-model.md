@@ -5,7 +5,7 @@ description: Traces solver outputs through scenario datasets into analysis and e
 tags: [outputs, datatree, zarr, netcdf, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:15:16.549Z
+    at: 2026-12-18T05:17:55.779Z
 sources:
   - id: openwiki-source-50e34414937b57290a25c934
     resource: repo://docs/reference/output-data-model.md
@@ -25,6 +25,8 @@ sources:
     resource: repo://src/hhemt/cf_conventions.py
   - id: openwiki-source-4f89e2f29a238af7aa2648fe
     resource: repo://src/hhemt/comparison.py
+  - id: openwiki-source-8d801180266bd00dab7027f9
+    resource: repo://src/hhemt/eda/raw_byte_identity.py
   - id: openwiki-source-51e3de6ce2768ffa36863efa
     resource: repo://src/hhemt/process_simulation.py
   - id: openwiki-source-307087f14bd0c7a3cde6ea8d
@@ -41,7 +43,7 @@ sources:
     resource: repo://src/hhemt/utils.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
+generated: { by: "omp", at: "2026-12-18T05:17:55.779Z" }
 ---
 
 # Processed stores and consolidated DataTree
@@ -66,6 +68,14 @@ The processing runner produces time series before summaries. The SWMM parser com
 In a sensitivity master Snakefile, the analysis-wide processing scope `both` resolves separately for each member-model process rule: coupled adapters use `both`, surface-only adapters use `TRITON`, and drainage-only adapters use `SWMM`. An explicit narrower scope is passed through. This keeps a standalone SWMM processing rule from requiring a completed surface solve absent from its declared inputs.
 
 `_write_output()` applies mode-specific CF attributes, attaches producing SHA/version coordinates when `event_iloc` is present, records simulation/output timestamps, and chooses the configured output format. Units and quantity descriptions belong to `cf_conventions.py`, not to variable-name suffixes or a renderer's guesses.
+
+### SWMM report rows and binary time coordinates
+
+The parser aligns `.rpt` summary rows with `.out` series by `node_id` or `link_id`. A report link ID is the first whitespace-delimited token, kept as text: `207e-207` is not a number, and `0012` is not `12`. The outer merge retains elements even when a report table omits them. After the merge, missing cells in text variables become empty strings so those variables can be written to Zarr as strings. Missing numeric values remain NaN, not zero or additional observations.
+
+The binary reader first checks that the number of timestamps equals `NUM_PERIODS`; a mismatch raises `ProcessingError`. With a `Starting Date` in the sibling `.rpt` and at least two timestamps, it infers a whole-second step from the rounded median spacing. Relative to that start, it snaps timestamps up to the next grid point only if the inferred step is at least one second and every timestamp is already on the grid or at most one second early, within floating-point tolerance. Otherwise it keeps the timestamps as read. This corrects fractional-day truncation in the decoded `date_time` coordinate without adding or dropping report periods. It is separate from the later reindex to the analysis's event-relative `elapsed_s` axis.
+
+Scenario processing and the parsed node/link checks in `compare_swmm_raw()` both call `retrieve_SWMM_outputs_as_datasets()`. The separate `.out` byte comparison compares the files directly; parser normalization cannot change its result.
 
 ## Navigating an analysis tree
 

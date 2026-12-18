@@ -5,7 +5,7 @@ description: Describes ordered coupling nodes, signed exchange decoding, interva
 tags: [coupling, hydraulics, diagnostics, outputs]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:15:16.549Z
+    at: 2026-12-18T05:17:55.779Z
 sources:
   - id: openwiki-source-aba496d9ed9e3f204d80eb3e
     resource: repo://docs/how-to/open-water-outfalls.md
@@ -15,6 +15,8 @@ sources:
     resource: repo://docs/reference/coupled-inflow-nodes.md
   - id: openwiki-source-a88bc56cd570e4f0b6a0fd60
     resource: repo://src/hhemt/adapters/triton.py
+  - id: openwiki-source-8eb86505dd5d79a25ac5bae9
+    resource: repo://src/hhemt/adapters/tritonloose.py
   - id: openwiki-source-84f2133a4654ea7ea78b4b50
     resource: repo://src/hhemt/config/analysis.py
   - id: openwiki-source-61d64405d5956ae8ea9a2d7c
@@ -37,7 +39,7 @@ sources:
     resource: repo://src/hhemt/validation.py
   - id: openwiki-source-24c628094e8ac37c9ddce72a
     resource: repo://src/hhemt/verification/__init__.py
-generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
+generated: { by: "omp", at: "2026-12-18T05:17:55.779Z" }
 ---
 
 # Coupled exchange and hydraulic diagnostics
@@ -107,9 +109,16 @@ Processing finds each requested raw file and its name lists, opens it through th
 
 `swmm_book_surface_flood` also defaults to `false`. On a supporting solver, `true` books sewer-to-surface exchange as Flooding Loss and surface-to-sewer exchange as External Inflow, separately from the node's own FLOW inflow. It changes reporting, not the hydraulic values or replay bytes. A resume with a different setting mixes the two accounting conventions in the report. The toolkit emits either CFG key only when enabled for a coupled run; older solver builds may ignore the keys.
 
-### TRITON-only captures
+### Surface captures in TRITON-only and loose runs
 
-For TRITON-only, the same toggle writes just `diag_domain_balance`, `diag_wet_cells`, and `diag_dt_limiter`, without the SWMM keys. The three decoded captures go to `processed/triton_only_diagnostics/` beside the scenario time series, so a coupled run and a TRITON-only run can retain the same capture name independently. The analysis-level capture writer is coupled-only; it does not consolidate the TRITON-only capture stores.
+For both `triton` and `tritonloose`, the same toggle writes just `diag_domain_balance`, `diag_wet_cells`, and `diag_dt_limiter`, without the SWMM keys. Processing uses the active model's raw directory and anchors the decoded stores beside that model's scenario time series:
+
+| Model | Raw capture search | Capture stores |
+| --- | --- | --- |
+| `triton` | `out_triton/` | `processed/triton_only_diagnostics/` |
+| `tritonloose` | `out_tritonloose/` | `processed/tritonloose_diagnostics/` |
+
+An enabled loose run needs no completed TRITON-only run to ingest its captures: it reads its own files and a missing capture is reported against `out_tritonloose`. The analysis-level capture writer is coupled-only; neither set of surface capture stores is consolidated there.
 
 ## Driven outfall stage is a separate measurement
 
