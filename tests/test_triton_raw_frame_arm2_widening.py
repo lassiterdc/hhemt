@@ -113,3 +113,60 @@ def test_arm4_still_refuses_a_ragged_frame(tmp_path):
     with pytest.raises(ProcessingError) as exc:
         triton_raw_frame_or_raise(raw, _INTERVAL_S, model_label=_LABEL)
     assert "ragged" in str(exc.value)
+
+
+def test_the_writer_publishes_a_complete_chapter_set_when_every_raw_file_was_consumed(tmp_path):
+    """BUG FIX. Input class: a TRITON-family scenario whose chapter writer cleared every raw file per chapter and
+    was then stopped before the merge (a processing job at its time limit), so the retry finds an EMPTY frame
+    and a complete flagged chapter set.
+
+    Property: ``_streaming_chunked_zarr_write`` falls through its empty timestep list to the unconditional merge
+    and publishes ``fname_out``, as the arm-2 admission promises. The load-chunk estimate must not divide by the
+    zero variable count.
+    Reds under: ``estimate_timesteps_per_chunk`` called with ``n_variables=0`` (ZeroDivisionError).
+    Reachability: the UWO ensemble, events of 2.5 to 5.4 days: 11 processing steps failed this way.
+    """
+    from types import SimpleNamespace
+
+    import numpy as np
+    import pandas as pd
+    import xarray as xr
+
+    from hhemt.process_simulation import TRITONSWMM_sim_post_processing
+    from hhemt.utils import write_zarr
+
+    fname_out = tmp_path / "processed" / "TRITON_only_tseries.zarr"
+    fname_out.parent.mkdir(parents=True)
+    chapters = chapters_dir_for(fname_out)
+    chapters.mkdir(parents=True)
+    for k in (0, 1):
+        ds = xr.Dataset(
+            {"H": (("timestep", "y", "x"), np.ones((2, 3, 4)))},
+            coords={"timestep": [2.0 * k, 2.0 * k + 1.0], "y": [2.0, 1.0, 0.0], "x": [0.0, 1.0, 2.0, 3.0]},
+        )
+        store = chapter_store_for(chapters, k)
+        write_zarr(ds, store, chunks=None)
+        chapter_flag_for(chapters, k).write_text("ok")
+
+    cfg = SimpleNamespace(
+        process_output_target_chunksize_mb=100,
+        process_append_batch_memory_budget_mb=100,
+        process_append_batch_timesteps=2,
+        process_timestep_chunk=None,
+        process_store_float32=False,
+        allow_mixed_version_chapters=True,
+        target_processed_output_type="zarr",
+    )
+    proc = TRITONSWMM_sim_post_processing.__new__(TRITONSWMM_sim_post_processing)
+    proc._analysis = SimpleNamespace(cfg_analysis=cfg)
+    proc._scenario = SimpleNamespace(scen_paths=SimpleNamespace(sim_folder=tmp_path))
+    proc._should_clear_raw_for_model = lambda *_a, **_k: False
+    proc._resolve_clear_raw = lambda *_a, **_k: "none"
+
+    rds_dem = SimpleNamespace(y=np.arange(3), x=np.arange(4))
+    empty_frame = pd.DataFrame(index=pd.Index([], name="timestep", dtype=float))
+    proc._streaming_chunked_zarr_write(empty_frame, rds_dem, fname_out, "triton", "bin", 5)
+
+    assert fname_out.exists()
+    with xr.open_zarr(fname_out) as merged:
+        assert sorted(merged["timestep"].values.tolist()) == [0.0, 1.0, 2.0, 3.0]

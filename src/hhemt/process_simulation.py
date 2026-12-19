@@ -780,10 +780,18 @@ class TRITONSWMM_sim_post_processing:
         per_ts_MiB = (len(df_outputs.columns) * len(rds_dem.y) * len(rds_dem.x) * 8) / (1024**2)
         n_variables = len(df_outputs.columns)  # H, QX, QY, MH
 
-        chunk_size = estimate_timesteps_per_chunk(
-            rds_dem=rds_dem,
-            n_variables=n_variables,
-            memory_budget_MiB=memory_budget_MiB,
+        # An empty frame is the admitted "raw consumed, chapter set complete" resume
+        # (`triton_raw_frame_or_raise` arm 2): no variable is left to load, so no chunk size
+        # exists to estimate (the estimate divides by the variable count) and none is needed,
+        # because the empty timestep list below falls through to the unconditional merge.
+        chunk_size = (
+            estimate_timesteps_per_chunk(
+                rds_dem=rds_dem,
+                n_variables=n_variables,
+                memory_budget_MiB=memory_budget_MiB,
+            )
+            if n_variables
+            else 1
         )
         # THE ON-DISK CHUNK GRID IS RESOLVED ONCE, HERE, AND REUSED BY EVERY CHAPTER.
         # Its inputs are the processed DEM's spatial extent and the stored dtype width,
@@ -799,7 +807,7 @@ class TRITONSWMM_sim_post_processing:
             itemsize=4 if self._analysis.cfg_analysis.process_store_float32 else 8,
             override_t=self._analysis.cfg_analysis.process_timestep_chunk,
         )
-        if chunk_size == 1:
+        if chunk_size == 1 and n_variables:
             print(
                 f"[Chunked Processing] WARNING: load chunk floored to 1 timestep "
                 f"(per-timestep ~{per_ts_MiB:.1f} MiB > budget {memory_budget_MiB} MiB). "
