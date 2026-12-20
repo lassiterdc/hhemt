@@ -5,6 +5,7 @@ Pure text and schema: no compile, no solver run. Every name the chunk creates is
 
 from __future__ import annotations
 
+import itertools
 import struct
 from pathlib import Path
 from types import SimpleNamespace
@@ -82,8 +83,8 @@ def test_each_field_true_appends_exactly_its_own_line_to_the_coupled_cfg_and_not
 
 
 def test_the_raw_only_captures_are_selected_by_their_own_fields_and_name_their_sidecars() -> None:
-    """Property: over the eight combinations, ``expected_coupling_raw_captures`` returns exactly the captures whose
-    own field is True, in table order; the node-volume capture names its own file, sidecar and decoder; the ponding
+    """Property: over every combination of the five fields, ``expected_coupling_raw_captures`` returns exactly the
+    captures whose own field is True, in table order; the node-volume capture names its own file, sidecar and decoder; the ponding
     field asks for no file.
 
     Class: NEW CAPABILITY. Plausible wrong implementation: one field gating the whole tuple. Both-states anchor:
@@ -96,6 +97,8 @@ def test_the_raw_only_captures_are_selected_by_their_own_fields_and_name_their_s
         "swmm_diagnostic_node_path3_per_step",
         "swmm_diagnostic_node_volume",
         "swmm_diagnostic_exchange_hold",
+        "swmm_diagnostic_conduit_attribution",
+        "swmm_diagnostic_node_trace",
     )
     assert set(by_field) == set(fields)
     volume = by_field["swmm_diagnostic_node_volume"]
@@ -104,13 +107,12 @@ def test_the_raw_only_captures_are_selected_by_their_own_fields_and_name_their_s
         "swmm_node_volume.nodes",
         "read_swmm_node_volume",
     )
-    for path3 in (False, True):
-        for vol in (False, True):
-            for hold in (False, True):
-                on = dict(zip(fields, (path3, vol, hold), strict=True))
-                cfg = _cfg(**on)
-                want = tuple(c for c in COUPLING_RAW_ONLY_CAPTURES if on[c.field])
-                assert expected_coupling_raw_captures(cfg) == want
+    for combo in itertools.product((False, True), repeat=len(fields)):
+        on = dict(zip(fields, combo, strict=True))
+        node_trace = on["swmm_diagnostic_node_trace"]
+        cfg = _cfg(**{**on, "swmm_diagnostic_node_trace": "/abs/trace.txt" if node_trace else None})
+        want = tuple(c for c in COUPLING_RAW_ONLY_CAPTURES if on[c.field])
+        assert expected_coupling_raw_captures(cfg) == want
     assert expected_coupling_raw_captures(_cfg(swmm_stock_ponding=True)) == ()
 
 

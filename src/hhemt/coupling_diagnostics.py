@@ -15,19 +15,29 @@ Binary file layout, as the solver writes it (little-endian, no padding)::
 
 ``version`` is 1 and ``value_width`` is 8 in every file, and each file kind has its own magic
 (``MAGIC_*`` below); a reader refuses a header that differs in any of the three. ``n_items`` is
-the node count of ``swmm_node_path3.bin``, ``swmm_node_path3_step.bin`` and
-``swmm_node_volume.bin``, the link count of ``swmm_link_flow_diag.bin`` (checked against the
-sidecar name list written beside the file), 4 for ``edge_flux.bin`` and 0 for
-``swmm_step_diag.bin`` and ``dt_limiter.bin``. These values are fixed by the solver's
-capture-file format.
+the node count of ``swmm_node_path3.bin``, ``swmm_node_path3_step.bin``, ``swmm_node_volume.bin``
+and ``swmm_node_trace.bin``, the link count of ``swmm_link_flow_diag.bin`` and
+``swmm_conduit_attribution.bin`` (checked against the sidecar name list written beside the file),
+4 for ``edge_flux.bin`` and 0 for ``swmm_step_diag.bin`` and ``dt_limiter.bin``. These values are
+fixed by the solver's capture-file format.
+
+``swmm_node_volume.bin`` is written in two versions sharing one reader: DNV1 (``MAGIC_SWMM_NODE_VOLUME``,
+8 + 52n bytes per record) and DNV2 (``MAGIC_SWMM_NODE_VOLUME_V2``, 8 + 100n bytes per record).
+The magic in the header decides the record layout, so a hold's DNV1 files stay readable.
+
+``swmm_node_trace.bin`` (DNT1, ``24 + 152n`` bytes per routing step), ``swmm_conduit_attribution.bin``
+(DCA1, ``16 + 72m`` bytes per print interval) and ``swmm_exchange_applied.bin`` (DEA1, a step section
+then a window section) are the captures M1, M2 and M5 add. Their record sizes come from the shared
+``*_record_bytes`` functions below, which the writers use too.
 
 Text files carry a header row that starts with ``%`` (the ``performance.txt`` style), names
 separated by commas. The readers require the exact column names the solver writes and have no headerless form.
 
-Units. The SWMM capture files (path-3 and link volumes, link flows, the node-volume terms) are
-stored unconverted in the engine's ft3 and cfs and are converted on read with
-``FT3_TO_M3_FACTOR``, except the lazy ``swmm_node_path3_step.bin`` view, which keeps ft3 and states
-the factor as an attribute. The TRITON-side files are SI on disk and are not converted:
+Units. The SWMM capture files (path-3 and link volumes, link flows, the node-volume terms, the
+conduit-attribution terms and the applied-exchange terms) are stored unconverted in the engine's
+ft3 and cfs and are converted on read with ``FT3_TO_M3_FACTOR``, except the lazy
+``swmm_node_path3_step.bin`` view and the node trace, which keeps engine units and states the
+factor as an attribute. The TRITON-side files are SI on disk and are not converted:
 ``edge_flux.bin`` in m3/s, ``domain_balance.csv`` terms in m3, ``dt_limiter.bin`` depth in m,
 celerity in m/s and dt in s, and ``outfall_stage.bin`` stage in m and flows in m3/s.
 
@@ -56,25 +66,37 @@ __all__ = [
     "OutfallIntervalMeans",
     "outfall_stage_interval_means",
     "read_dt_limiter",
+    "MAGIC_EXCHANGE_APPLIED",
     "MAGIC_EXCHANGE_HOLD",
     "MAGIC_DT_LIMITER",
     "MAGIC_EDGE_FLUX",
     "MAGIC_OUTFALL_STAGE",
+    "MAGIC_SWMM_CONDUIT_ATTRIBUTION",
     "MAGIC_SWMM_LINK_FLOW_DIAG",
     "MAGIC_SWMM_NODE_PATH3",
     "MAGIC_SWMM_NODE_PATH3_STEP",
+    "MAGIC_SWMM_NODE_TRACE",
     "MAGIC_SWMM_NODE_VOLUME",
+    "MAGIC_SWMM_NODE_VOLUME_V2",
     "MAGIC_SWMM_STEP_DIAG",
     "MAGIC_SWMM_STEP_DIAG_V2",
+    "conduit_attribution_record_bytes",
+    "exchange_applied_step_record_bytes",
+    "exchange_applied_window_record_bytes",
+    "node_trace_record_bytes",
+    "node_volume_record_bytes",
     "read_diag_header",
     "read_domain_balance",
     "read_edge_flux",
     "read_node_names",
+    "read_exchange_applied",
     "read_exchange_hold",
     "read_outfall_stage",
+    "read_swmm_conduit_attribution",
     "read_swmm_link_flow_diag",
     "read_swmm_node_path3",
     "read_swmm_node_path3_step",
+    "read_swmm_node_trace",
     "read_swmm_node_volume",
     "read_swmm_step_diag",
     "read_wet_cells",
@@ -90,13 +112,60 @@ MAGIC_SWMM_STEP_DIAG = 0x44535031
 MAGIC_SWMM_NODE_PATH3 = 0x44504E33
 MAGIC_SWMM_NODE_PATH3_STEP = 0x44505333
 MAGIC_SWMM_NODE_VOLUME = 0x444E5631  # "DNV1": the per-node volume account of DR-1
+MAGIC_SWMM_NODE_VOLUME_V2 = 0x444E5632  # "DNV2": DNV1 plus q_lost, d_drop, c_floor and the gind terms
+MAGIC_SWMM_NODE_TRACE = 0x444E5431  # "DNT1": the per-routing-step node trace
+MAGIC_SWMM_CONDUIT_ATTRIBUTION = 0x44434131  # "DCA1": per-conduit attribution snapshots
+MAGIC_EXCHANGE_APPLIED = 0x44454131  # "DEA1": the open-loop driver's applied exchange
 MAGIC_SWMM_LINK_FLOW_DIAG = 0x444C4631
 MAGIC_EDGE_FLUX = 0x44454631
 MAGIC_DT_LIMITER = 0x44444C31
 MAGIC_OUTFALL_STAGE = 0x444F5331  # "DOS1"
 MAGIC_EXCHANGE_HOLD = 0x45484331  # "EHC1"
 MAGIC_SWMM_STEP_DIAG_V2 = 0x44535032  # "DSP2": swmm_step_diag.bin written with swmm_substep on
-_EXCHANGE_HOLD_HEADER_BYTES = 20  # magic, version, value_width, n_nodes, n_outfalls
+# EHC1: magic, version, value_width, n_nodes, n_outfalls.
+_EXCHANGE_HOLD_HEADER_BYTES = 20
+# DEA1: magic, version, value_width, n_nodes, n_steps, n_windows.
+_EXCHANGE_APPLIED_HEADER_BYTES = 24
+
+_NODE_VOLUME_V1_HEADER_BYTES = 8  # f64 t_end
+_NODE_VOLUME_V1_PER_NODE_BYTES = 52  # 5 f64 and 3 i32
+_NODE_VOLUME_V2_PER_NODE_BYTES = 100  # 11 f64 and 3 i32
+_NODE_TRACE_STEP_HEADER_BYTES = 24  # f64 t_end, f64 dt, i32 trials, i32 reserved
+_NODE_TRACE_PER_NODE_BYTES = 152  # 2 i32 and 18 f64
+_CONDUIT_ATTRIBUTION_HEADER_BYTES = 16  # f64 t_end, i32 n_steps, i32 reserved
+_CONDUIT_ATTRIBUTION_PER_LINK_BYTES = 72  # 9 f64
+_EXCHANGE_APPLIED_STEP_HEADER_BYTES = 8  # f64 t_end
+_EXCHANGE_APPLIED_WINDOW_HEADER_BYTES = 8  # f64 w_end
+
+
+def node_volume_record_bytes(n_nodes: int, *, version: int = 2) -> int:
+    """Bytes of one ``swmm_node_volume.bin`` record; ``version`` 1 is DNV1 and 2 is DNV2."""
+    if version == 1:
+        return _NODE_VOLUME_V1_HEADER_BYTES + _NODE_VOLUME_V1_PER_NODE_BYTES * n_nodes
+    if version == 2:
+        return _NODE_VOLUME_V1_HEADER_BYTES + _NODE_VOLUME_V2_PER_NODE_BYTES * n_nodes
+    raise ValueError(f"swmm_node_volume.bin version {version!r} is neither 1 nor 2")
+
+
+def node_trace_record_bytes(n_nodes: int) -> int:
+    """Bytes of one ``swmm_node_trace.bin`` record for ``n_nodes`` traced nodes (24 + 152n)."""
+    return _NODE_TRACE_STEP_HEADER_BYTES + _NODE_TRACE_PER_NODE_BYTES * n_nodes
+
+
+def conduit_attribution_record_bytes(n_links: int) -> int:
+    """Bytes of one ``swmm_conduit_attribution.bin`` record for ``n_links`` conduits (16 + 72m)."""
+    return _CONDUIT_ATTRIBUTION_HEADER_BYTES + _CONDUIT_ATTRIBUTION_PER_LINK_BYTES * n_links
+
+
+def exchange_applied_step_record_bytes(n_nodes: int) -> int:
+    """Bytes of one DEA1 per-step applied-exchange record (8 + 8c)."""
+    return _EXCHANGE_APPLIED_STEP_HEADER_BYTES + 8 * n_nodes
+
+
+def exchange_applied_window_record_bytes(n_nodes: int) -> int:
+    """Bytes of one DEA1 per-window directional-volume record (8 + 16c)."""
+    return _EXCHANGE_APPLIED_WINDOW_HEADER_BYTES + 16 * n_nodes
+
 
 # Reason codes of a ``dt_limiter.bin`` record: why the step took the length it took.
 DT_LIMITER_REASONS: dict[int, str] = {
@@ -481,24 +550,8 @@ def read_swmm_node_path3_step(path: str | Path, nodes_file: str | Path) -> xr.Da
     return ds
 
 
-def read_swmm_node_volume(path: str | Path, nodes_file: str | Path) -> xr.Dataset:
-    """Decode ``swmm_node_volume.bin``, the per-node volume account of one print interval (DR-1).
-
-    Each record is ``{f64 t_end, f64[n] d_v, f64[n] d_node_volume, f64[n] link_storage,
-    f64[n] inflow_volume, f64[n] outflow_volume, i32[n] steps_normal, i32[n] steps_surcharged,
-    i32[n] steps_flooded}`` for the ``n`` non-outfall nodes in the order ``nodes_file`` lists them:
-    the net volume the interval summed into the node, the change of the volume its depth implies, the
-    storage the solver attributes to its attached links, the gross inflow and outflow volumes (a node
-    that takes water in and passes the same water on reports both while its net is zero), and the
-    steps the node spent on the normal, surcharged and flooded branches. Returns a Dataset on dims
-    ``(timestep, node_id)`` whose ``time_s`` coordinate is the interval end; volumes are m3.
-
-    Raises
-    ------
-    ProcessingError
-        If the header n_items differs from the name count, or the file ends inside a record.
-    """
-    path = Path(path)
+def _read_swmm_node_volume_v1(path: Path, nodes_file: str | Path) -> xr.Dataset:
+    """Decode the DNV1 record layout (``MAGIC_SWMM_NODE_VOLUME``); called by :func:`read_swmm_node_volume`."""
     header = read_diag_header(path, MAGIC_SWMM_NODE_VOLUME)
     names = read_node_names(nodes_file)
     _check_sidecar_width(path, header, names)
@@ -516,6 +569,10 @@ def read_swmm_node_volume(path: str | Path, nodes_file: str | Path) -> xr.Datase
             ("steps_flooded", "<i4", (n,)),
         ]
     )
+    if dtype.itemsize != node_volume_record_bytes(n, version=1):
+        raise ProcessingError(
+            "decode diagnostic file", path, "DNV1 record dtype disagrees with node_volume_record_bytes"
+        )
     n_records = _check_regular_body(path, DIAG_HEADER_BYTES, dtype.itemsize)
     records = np.memmap(path, dtype=dtype, mode="r", offset=DIAG_HEADER_BYTES, shape=(n_records,))
     ds = xr.Dataset(
@@ -540,6 +597,7 @@ def read_swmm_node_volume(path: str | Path, nodes_file: str | Path) -> xr.Datase
             "node_id": np.asarray(names, dtype=object),
             "time_s": ("timestep", np.asarray(records["t_end"])),
         },
+        attrs={"record_version": "DNV1"},
     )
     ds["node_dv_m3"].attrs.update(units="m3", long_name="Net volume the interval summed into the node")
     ds["node_volume_change_m3"].attrs.update(units="m3", long_name="Change of the volume the node depth implies")
@@ -550,6 +608,423 @@ def read_swmm_node_volume(path: str | Path, nodes_file: str | Path) -> xr.Datase
     ds["steps_surcharged"].attrs.update(units="1", long_name="Steps the node executed on the surcharged branch")
     ds["steps_flooded"].attrs.update(units="1", long_name="Steps the node executed on the flooded branch")
     ds["time_s"].attrs.update(units="s", long_name="End of the print interval, seconds since the run start")
+    return ds
+
+
+def _read_swmm_node_volume_v2(path: Path, nodes_file: str | Path) -> xr.Dataset:
+    """Decode the DNV2 record layout (``MAGIC_SWMM_NODE_VOLUME_V2``); called by :func:`read_swmm_node_volume`."""
+    header = read_diag_header(path, MAGIC_SWMM_NODE_VOLUME_V2)
+    names = read_node_names(nodes_file)
+    _check_sidecar_width(path, header, names)
+    n = len(names)
+    dtype = np.dtype(
+        [
+            ("t_end", "<f8"),
+            ("d_v", "<f8", (n,)),
+            ("d_node_volume", "<f8", (n,)),
+            ("link_storage", "<f8", (n,)),
+            ("inflow_volume", "<f8", (n,)),
+            ("outflow_volume", "<f8", (n,)),
+            ("q_lost", "<f8", (n,)),
+            ("d_drop", "<f8", (n,)),
+            ("c_floor", "<f8", (n,)),
+            ("gind_link", "<f8", (n,)),
+            ("gind_lateral", "<f8", (n,)),
+            ("gind_exchange", "<f8", (n,)),
+            ("steps_normal", "<i4", (n,)),
+            ("steps_surcharged", "<i4", (n,)),
+            ("steps_flooded", "<i4", (n,)),
+        ]
+    )
+    if dtype.itemsize != node_volume_record_bytes(n, version=2):
+        raise ProcessingError(
+            "decode diagnostic file", path, "DNV2 record dtype disagrees with node_volume_record_bytes"
+        )
+    n_records = _check_regular_body(path, DIAG_HEADER_BYTES, dtype.itemsize)
+    if n_records:
+        records = np.memmap(path, dtype=dtype, mode="r", offset=DIAG_HEADER_BYTES, shape=(n_records,))
+    else:
+        records = np.empty(0, dtype=dtype)
+    converted = {
+        "node_dv_m3": ("d_v", "Net volume the interval summed into the node"),
+        "node_volume_change_m3": ("d_node_volume", "Change of the volume the node depth implies"),
+        "link_storage_m3": ("link_storage", "Storage the solver attributes to the node links"),
+        "inflow_volume_m3": ("inflow_volume", "Gross volume that flowed into the node"),
+        "outflow_volume_m3": ("outflow_volume", "Gross volume that flowed out of the node"),
+        "q_lost_m3": ("q_lost", "Volume the interval booked as lost to flooding (node_getSystemOutflow)"),
+        "d_drop_m3": ("d_drop", "Store the non-flooded branch dropped"),
+        "c_floor_m3": ("c_floor", "Volume the MAX(..., 0) floor created"),
+        "gind_link_m3": ("gind_link", "Gross inflow component from incoming link flows times dt"),
+        "gind_lateral_m3": ("gind_lateral", "Gross inflow component from positive lateral inflow times dt"),
+        "gind_exchange_m3": ("gind_exchange", "Gross inflow component from positive applied exchange times dt"),
+    }
+    data_vars: dict[str, tuple[tuple[str, str], np.ndarray]] = {}
+    for name, (field_name, _) in converted.items():
+        data_vars[name] = (("timestep", "node_id"), np.asarray(records[field_name]) * FT3_TO_M3_FACTOR)
+    for count in ("steps_normal", "steps_surcharged", "steps_flooded"):
+        data_vars[count] = (("timestep", "node_id"), np.asarray(records[count]))
+    ds = xr.Dataset(
+        data_vars,
+        coords={
+            "timestep": np.arange(n_records),
+            "node_id": np.asarray(names, dtype=object),
+            "time_s": ("timestep", np.asarray(records["t_end"])),
+        },
+        attrs={"record_version": "DNV2"},
+    )
+    for name, (_, long_name) in converted.items():
+        ds[name].attrs.update(units="m3", long_name=long_name)
+    ds["steps_normal"].attrs.update(units="1", long_name="Steps the node executed on the normal branch")
+    ds["steps_surcharged"].attrs.update(units="1", long_name="Steps the node executed on the surcharged branch")
+    ds["steps_flooded"].attrs.update(units="1", long_name="Steps the node executed on the flooded branch")
+    ds["time_s"].attrs.update(units="s", long_name="End of the print interval, seconds since the run start")
+    return ds
+
+
+def read_swmm_node_volume(path: str | Path, nodes_file: str | Path) -> xr.Dataset:
+    """Decode ``swmm_node_volume.bin``, the per-node volume account of one print interval (DR-1).
+
+    The magic in the header dispatches the record layout. A DNV1 file (``MAGIC_SWMM_NODE_VOLUME``) carries
+    ``{f64 t_end, f64[n] d_v, f64[n] d_node_volume, f64[n] link_storage, f64[n] inflow_volume,
+    f64[n] outflow_volume, i32[n] steps_normal, i32[n] steps_surcharged, i32[n] steps_flooded}`` for the ``n``
+    non-outfall nodes in the order ``nodes_file`` lists them. A DNV2 file (``MAGIC_SWMM_NODE_VOLUME_V2``) carries
+    the same columns followed by ``{f64[n] q_lost, f64[n] d_drop, f64[n] c_floor, f64[n] gind_link,
+    f64[n] gind_lateral, f64[n] gind_exchange}`` before the step counts: 8 + 100n bytes per record against
+    DNV1's 8 + 52n. A DNV2 Dataset additionally carries ``q_lost_m3``, ``d_drop_m3``, ``c_floor_m3``,
+    ``gind_link_m3``, ``gind_lateral_m3`` and ``gind_exchange_m3``; a DNV1 Dataset carries none of them.
+    Returns a Dataset on dims ``(timestep, node_id)`` whose ``time_s`` coordinate is the interval end; volumes
+    are m3 and the dataset's ``record_version`` attribute names ``"DNV1"`` or ``"DNV2"``.
+
+    Raises
+    ------
+    ProcessingError
+        If the magic is neither DNV1 nor DNV2, the header n_items differs from the name count, or the file ends
+        inside a record.
+    """
+    path = Path(path)
+    size = path.stat().st_size
+    if size < DIAG_HEADER_BYTES:
+        raise ProcessingError(
+            "decode diagnostic file", path, f"{size} bytes is shorter than the {DIAG_HEADER_BYTES}-byte header"
+        )
+    magic = int(np.fromfile(path, dtype="<i4", count=1)[0])
+    if magic == MAGIC_SWMM_NODE_VOLUME:
+        return _read_swmm_node_volume_v1(path, nodes_file)
+    if magic == MAGIC_SWMM_NODE_VOLUME_V2:
+        return _read_swmm_node_volume_v2(path, nodes_file)
+    raise ProcessingError(
+        "decode diagnostic file",
+        path,
+        f"header has magic {magic:#010x}, expected {MAGIC_SWMM_NODE_VOLUME:#010x} (DNV1) or "
+        f"{MAGIC_SWMM_NODE_VOLUME_V2:#010x} (DNV2)",
+    )
+
+
+_NODE_TRACE_FIELDS = (
+    ("node_dv", "dV", "ft3", "Net volume the routing step summed into the node"),
+    ("node_old_volume", "oldVolume", "ft3", "Node volume before the step"),
+    ("node_new_volume", "newVolume", "ft3", "Node volume after the step"),
+    ("node_depth_old", "yOld", "ft", "Node depth before the step"),
+    ("node_depth_last", "yLast", "ft", "Last-trial node depth"),
+    ("node_depth_new_before_clamps", "yNew_before_clamps", "ft", "New node depth before the clamps"),
+    ("node_depth_new", "yNew", "ft", "New node depth after the clamps"),
+    ("node_surface_area", "surfArea_S", "ft2", "Surface area the step used for the node"),
+    ("node_new_surface_area", "newSurfArea", "ft2", "New surface area of the node"),
+    ("node_own_area", "ownArea", "ft2", "The node's own surface area"),
+    ("node_overflow", "overflow", "ft3", "Step overflow volume"),
+    ("node_flow_lost", "q_lost", "ft3", "Step flooding volume booked as lost"),
+    ("node_link_inflow", "q_link_in", "cfs", "Incoming link flow of the step"),
+    ("node_link_outflow", "q_link_out", "cfs", "Outgoing link flow of the step"),
+    ("node_lateral_inflow", "q_lateral", "cfs", "Lateral inflow of the step"),
+    ("node_exchange_applied", "q_exchange_applied", "cfs", "Applied exchange flow of the step"),
+    ("node_link_volume", "d_link_volume", "ft3", "Change of the storage attributed to the node's attached links"),
+    ("node_head_increment", "head_increment", "ft", "Last-trial head increment |yNew - yLast|"),
+)
+_TRACE_VOLUME_FIELDS = (
+    "node_dv",
+    "node_old_volume",
+    "node_new_volume",
+    "node_overflow",
+    "node_flow_lost",
+    "node_link_volume",
+)
+_TRACE_FLOW_FIELDS = ("node_link_inflow", "node_link_outflow", "node_lateral_inflow", "node_exchange_applied")
+
+
+def read_swmm_node_trace(path: str | Path, nodes_file: str | Path) -> xr.Dataset:
+    """Decode ``swmm_node_trace.bin`` (DNT1): one record per routing step for the named node list (DR-1).
+
+    Each record is a 24-byte step header ``{f64 t_end, f64 dt, i32 trials, i32 reserved}`` followed, per traced
+    node in the sidecar's file order, by ``i32 branch`` (0 normal, 1 surcharged, 2 flooded), ``i32 flags`` (bit 0
+    canPond, bit 1 isPonded, bit 2 converged, bit 3 clamp_ponded_drop, bit 4 clamp_crown, bit 5 clamp_newly_ponded,
+    bit 6 clamp_zero, bit 7 floor_created) and 18 f64 in the order ``dV, oldVolume, newVolume, yOld, yLast,
+    yNew_before_clamps, yNew, surfArea_S, newSurfArea, ownArea, overflow, q_lost, q_link_in, q_link_out, q_lateral,
+    q_exchange_applied, d_link_volume, head_increment``: 24 + 152n bytes per record. The values are the last
+    trial's. Returns a Dataset on dims ``(swmm_step, node_id)`` with ``time_s``, ``dt`` and ``trials`` on
+    ``swmm_step`` and the step fields as ``node_*`` variables. Every value is in the engine's units (ft3, cfs, ft,
+    ft2) and is returned as written; volume variables carry ``to_m3_factor`` and flow variables
+    ``to_m3s_factor`` equal to ``FT3_TO_M3_FACTOR``.
+
+    Raises
+    ------
+    ProcessingError
+        If the header n_items differs from the name count, or the file ends inside a record.
+    """
+    path = Path(path)
+    header = read_diag_header(path, MAGIC_SWMM_NODE_TRACE)
+    names = read_node_names(nodes_file)
+    _check_sidecar_width(path, header, names)
+    n = len(names)
+    node_dtype = np.dtype(
+        [
+            ("branch", "<i4"),
+            ("flags", "<i4"),
+            *((field_name, "<f8") for _, field_name, _, _ in _NODE_TRACE_FIELDS),
+        ]
+    )
+    dtype = np.dtype(
+        [
+            ("t_end", "<f8"),
+            ("dt", "<f8"),
+            ("trials", "<i4"),
+            ("reserved", "<i4"),
+            ("nodes", node_dtype, (n,)),
+        ]
+    )
+    if dtype.itemsize != node_trace_record_bytes(n):
+        raise ProcessingError(
+            "decode diagnostic file", path, "DNT1 record dtype disagrees with node_trace_record_bytes"
+        )
+    n_records = _check_regular_body(path, DIAG_HEADER_BYTES, dtype.itemsize)
+    if n_records:
+        records = np.memmap(path, dtype=dtype, mode="r", offset=DIAG_HEADER_BYTES, shape=(n_records,))
+    else:
+        records = np.empty(0, dtype=dtype)
+    blocks = records["nodes"]
+    data_vars: dict[str, tuple[tuple[str, str], np.ndarray]] = {
+        "node_branch": (("swmm_step", "node_id"), blocks["branch"]),
+        "node_flags": (("swmm_step", "node_id"), blocks["flags"]),
+    }
+    for variable, field_name, _, _ in _NODE_TRACE_FIELDS:
+        data_vars[variable] = (("swmm_step", "node_id"), blocks[field_name])
+    ds = xr.Dataset(
+        data_vars,
+        coords={
+            "swmm_step": np.arange(n_records),
+            "node_id": np.asarray(names, dtype=object),
+            "time_s": ("swmm_step", np.asarray(records["t_end"])),
+            "dt": ("swmm_step", np.asarray(records["dt"])),
+            "trials": ("swmm_step", np.asarray(records["trials"])),
+        },
+    )
+    ds["node_branch"].attrs.update(
+        units="1", flag_values=[0, 1, 2], flag_meanings="normal surcharged flooded", long_name="Node branch of the step"
+    )
+    ds["node_flags"].attrs.update(
+        units="1",
+        flag_masks=[1, 2, 4, 8, 16, 32, 64, 128],
+        flag_meanings=(
+            "canPond isPonded converged clamp_ponded_drop clamp_crown clamp_newly_ponded clamp_zero floor_created"
+        ),
+        long_name="Node state and clamp flag bits of the step",
+    )
+    for variable, _, unit, long_name in _NODE_TRACE_FIELDS:
+        ds[variable].attrs.update(units=unit, long_name=long_name)
+        if variable in _TRACE_VOLUME_FIELDS:
+            ds[variable].attrs["to_m3_factor"] = FT3_TO_M3_FACTOR
+        elif variable in _TRACE_FLOW_FIELDS:
+            ds[variable].attrs["to_m3s_factor"] = FT3_TO_M3_FACTOR
+    ds["time_s"].attrs.update(units="s", long_name="End of the routing step, seconds since the run start")
+    ds["dt"].attrs.update(units="s", long_name="Routing step length")
+    ds["trials"].attrs.update(units="1", long_name="Last trial count of the node solve")
+    return ds
+
+
+_CONDUIT_ATTRIBUTION_FIELDS = (
+    ("conduit_volume_start_m3", "v_start", "Link.newVolume snapshot at the interval start"),
+    ("conduit_volume_end_m3", "v_end", "Link.newVolume snapshot at the interval end"),
+    ("half_volume_end1_start_m3", "h1_start", "Geometric half-volume of end 1 at the interval start"),
+    ("half_volume_end1_end_m3", "h1_end", "Geometric half-volume of end 1 at the interval end"),
+    ("half_volume_end2_start_m3", "h2_start", "Geometric half-volume of end 2 at the interval start"),
+    ("half_volume_end2_end_m3", "h2_end", "Geometric half-volume of end 2 at the interval end"),
+    ("attribution_end1_m3", "attrib_end1", "Volume end 1 attributed to the conduit over the interval"),
+    ("attribution_end2_m3", "attrib_end2", "Volume end 2 attributed to the conduit over the interval"),
+    ("abs_q_dt_m3", "abs_q_dt", "Sum of |Link.newFlow| x barrels x dt over the interval"),
+)
+
+
+def read_swmm_conduit_attribution(path: str | Path, links_file: str | Path) -> xr.Dataset:
+    """Decode ``swmm_conduit_attribution.bin`` (DCA1): per print interval, per-conduit attribution snapshots.
+
+    Each record is ``{f64 t_end, i32 n_steps, i32 reserved, f64[m] v_start, v_end, h1_start, h1_end, h2_start,
+    h2_end, attrib_end1, attrib_end2, abs_q_dt}`` for the ``m`` conduits ``links_file`` lists
+    (``swmm_conduit_attribution.links``, in list order): 16 + 72m bytes per record. ``v_*`` are snapshots of
+    ``Link.newVolume``; ``h*`` are snapshots of each end's geometric half-volume; ``attrib_end*`` is the
+    attribution the end node booked from the conduit, summed per routing step; ``abs_q_dt`` is the conduit's
+    absolute throughput over the interval; ``n_steps`` is the interval's routing-step count. All nine columns
+    are ft3 on disk and are returned in m3. Returns a Dataset on dims ``(timestep, link_id)`` with ``time_s`` and
+    ``n_steps`` on ``timestep``.
+
+    Raises
+    ------
+    ProcessingError
+        If the header n_items differs from the link count, a record carries a negative ``n_steps``, or the file
+        ends inside a record.
+    """
+    path = Path(path)
+    header = read_diag_header(path, MAGIC_SWMM_CONDUIT_ATTRIBUTION)
+    names = read_node_names(links_file)
+    _check_sidecar_width(path, header, names)
+    m = len(names)
+    dtype = np.dtype(
+        [
+            ("t_end", "<f8"),
+            ("n_steps", "<i4"),
+            ("reserved", "<i4"),
+            *((field_name, "<f8", (m,)) for _, field_name, _ in _CONDUIT_ATTRIBUTION_FIELDS),
+        ]
+    )
+    if dtype.itemsize != conduit_attribution_record_bytes(m):
+        raise ProcessingError(
+            "decode diagnostic file", path, "DCA1 record dtype disagrees with conduit_attribution_record_bytes"
+        )
+    n_records = _check_regular_body(path, DIAG_HEADER_BYTES, dtype.itemsize)
+    if n_records:
+        records = np.memmap(path, dtype=dtype, mode="r", offset=DIAG_HEADER_BYTES, shape=(n_records,))
+    else:
+        records = np.empty(0, dtype=dtype)
+    n_steps = np.asarray(records["n_steps"])
+    negative = np.flatnonzero(n_steps < 0)
+    if negative.size:
+        raise ProcessingError(
+            "decode diagnostic file",
+            path,
+            f"record {int(negative[0])} carries a negative n_steps {int(n_steps[negative[0]])}",
+        )
+    ds = xr.Dataset(
+        {
+            variable: (("timestep", "link_id"), np.asarray(records[field_name]) * FT3_TO_M3_FACTOR)
+            for variable, field_name, _ in _CONDUIT_ATTRIBUTION_FIELDS
+        },
+        coords={
+            "timestep": np.arange(n_records),
+            "link_id": np.asarray(names, dtype=object),
+            "time_s": ("timestep", np.asarray(records["t_end"])),
+            "n_steps": ("timestep", n_steps),
+        },
+    )
+    for variable, _, long_name in _CONDUIT_ATTRIBUTION_FIELDS:
+        ds[variable].attrs.update(units="m3", long_name=long_name)
+    ds["time_s"].attrs.update(units="s", long_name="End of the print interval, seconds since the run start")
+    ds["n_steps"].attrs.update(units="1", long_name="Routing steps executed in the print interval")
+    return ds
+
+
+def read_exchange_applied(path: str | Path, nodes_file: str | Path) -> xr.Dataset:
+    """Decode ``swmm_exchange_applied.bin`` (DEA1): the open-loop driver's applied exchange per step and per window.
+
+    The header is ``{int32 magic, version, value_width, n_nodes, n_steps, n_windows}`` (24 bytes), followed by
+    ``n_steps`` step records ``{f64 t_end, f64[c] q_applied}`` (8 + 8c bytes) and then ``n_windows`` window
+    records ``{f64 w_end, f64[c] vol_into_sewer, f64[c] vol_to_surface}`` (8 + 16c bytes) for the ``c`` coupling
+    nodes ``nodes_file`` lists. The two record counts let a reader split the two sections with no ambiguity: the
+    file size must equal ``24 + n_steps * (8 + 8c) + n_windows * (8 + 16c)``. ``q_applied`` is cfs and the window
+    volumes are ft3 on disk and are returned in m3/s and m3. Returns a Dataset on ``(swmm_step, node_id)`` with
+    ``exchange_applied_m3s`` and on ``(window, node_id)`` with ``into_sewer_m3`` and ``to_surface_m3``, with
+    ``time_s`` on ``swmm_step`` and ``window_end_s`` on ``window``.
+
+    Raises
+    ------
+    ProcessingError
+        If the magic, version or value width differs, the header's ``n_nodes`` differs from the name count, a
+        record count is negative, or the file size differs from the two sections' sizes.
+    """
+    path = Path(path)
+    size = path.stat().st_size
+    if size < _EXCHANGE_APPLIED_HEADER_BYTES:
+        raise ProcessingError(
+            "decode exchange applied",
+            path,
+            f"{size} bytes is shorter than the {_EXCHANGE_APPLIED_HEADER_BYTES}-byte header",
+        )
+    magic, version, value_width, n_nodes, n_steps, n_windows = (
+        int(v) for v in np.fromfile(path, dtype="<i4", count=_EXCHANGE_APPLIED_HEADER_BYTES // 4)
+    )
+    problems = []
+    if magic != MAGIC_EXCHANGE_APPLIED:
+        problems.append(f"magic {magic:#010x}, expected {MAGIC_EXCHANGE_APPLIED:#010x}")
+    if version != _DIAG_VERSION:
+        problems.append(f"version {version}, expected {_DIAG_VERSION}")
+    if value_width != _DIAG_VALUE_WIDTH:
+        problems.append(f"value_width {value_width}, expected {_DIAG_VALUE_WIDTH}")
+    if problems:
+        raise ProcessingError("decode exchange applied", path, "header has " + "; ".join(problems))
+    names = read_node_names(nodes_file)
+    if n_nodes != len(names):
+        raise ProcessingError(
+            "decode exchange applied",
+            path,
+            f"header n_nodes is {n_nodes} but {nodes_file} lists {len(names)} name(s)",
+        )
+    if n_steps < 0 or n_windows < 0:
+        raise ProcessingError(
+            "decode exchange applied",
+            path,
+            f"header carries a negative record count n_steps={n_steps}, n_windows={n_windows}",
+        )
+    step_bytes = exchange_applied_step_record_bytes(n_nodes)
+    window_bytes = exchange_applied_window_record_bytes(n_nodes)
+    expected = _EXCHANGE_APPLIED_HEADER_BYTES + n_steps * step_bytes + n_windows * window_bytes
+    if size != expected:
+        raise ProcessingError(
+            "decode exchange applied",
+            path,
+            f"{size} bytes disagrees with the {n_steps} step and {n_windows} window records over {n_nodes} "
+            f"node(s): expected {expected} bytes ({size - expected:+d})",
+        )
+    step_dtype = np.dtype([("t_end", "<f8"), ("q_applied", "<f8", (n_nodes,))])
+    window_dtype = np.dtype(
+        [("w_end", "<f8"), ("vol_into_sewer", "<f8", (n_nodes,)), ("vol_to_surface", "<f8", (n_nodes,))]
+    )
+    step_offset = _EXCHANGE_APPLIED_HEADER_BYTES
+    window_offset = step_offset + n_steps * step_bytes
+    steps = (
+        np.memmap(path, dtype=step_dtype, mode="r", offset=step_offset, shape=(n_steps,))
+        if n_steps
+        else np.empty(0, dtype=step_dtype)
+    )
+    windows = (
+        np.memmap(path, dtype=window_dtype, mode="r", offset=window_offset, shape=(n_windows,))
+        if n_windows
+        else np.empty(0, dtype=window_dtype)
+    )
+    ds = xr.Dataset(
+        {
+            "exchange_applied_m3s": (
+                ("swmm_step", "node_id"),
+                np.asarray(steps["q_applied"]) * FT3_TO_M3_FACTOR,
+            ),
+            "into_sewer_m3": (
+                ("window", "node_id"),
+                np.asarray(windows["vol_into_sewer"]) * FT3_TO_M3_FACTOR,
+            ),
+            "to_surface_m3": (
+                ("window", "node_id"),
+                np.asarray(windows["vol_to_surface"]) * FT3_TO_M3_FACTOR,
+            ),
+        },
+        coords={
+            "swmm_step": np.arange(n_steps),
+            "window": np.arange(n_windows),
+            "node_id": np.asarray(names, dtype=object),
+            "time_s": ("swmm_step", np.asarray(steps["t_end"])),
+            "window_end_s": ("window", np.asarray(windows["w_end"])),
+        },
+    )
+    ds["exchange_applied_m3s"].attrs.update(units="m3 s-1", long_name="Applied exchange flow in the step")
+    ds["into_sewer_m3"].attrs.update(units="m3", long_name="Volume the window moved into the sewer")
+    ds["to_surface_m3"].attrs.update(units="m3", long_name="Volume the window moved to the surface")
+    ds["time_s"].attrs.update(units="s", long_name="End of the SWMM step, seconds since the run start")
+    ds["window_end_s"].attrs.update(units="s", long_name="End of the print window, seconds since the run start")
     return ds
 
 

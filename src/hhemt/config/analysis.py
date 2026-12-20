@@ -1782,6 +1782,103 @@ class analysis_config(cfgBaseModel):
         ),
         json_schema_extra=field_meta(),
     )
+    swmm_diagnostic_conduit_attribution: bool = Field(
+        default=False,
+        description=(
+            "When True, the toolkit writes the line `swmm_diag_conduit_attribution=1` into the TRITON cfg of each "
+            "coupled scenario. The solver then records, for every conduit and every print interval, the start and "
+            "end volume snapshots, the two end areas, the two end attributions and the absolute flow volume into "
+            "swmm_conduit_attribution.bin, with the conduit names beside it in swmm_conduit_attribution.links. "
+            "The toolkit checks that the file and the name list exist after the run. The toolkit neither ingests "
+            "nor consolidates the file, and the verification measures read it lazily from the scenario's solver "
+            "output. The capture changes no hydraulic state. "
+            "The capture is independent of toggle_coupling_diagnostics. Applies only to a coupled system with the "
+            "`tritonswmm` adapter listed, and preflight refuses True when the coupled model is off. The default "
+            "False appends no line, so a run that leaves the field unset emits a cfg byte-identical to a cfg "
+            "emitted before the field existed. "
+            "The spelling of the key is load-bearing in the solver repository, and the solver pin is part of the "
+            "contract. A solver that predates the key ignores the key, and only the missing file after the run "
+            "shows the failure."
+        ),
+        json_schema_extra=field_meta(),
+    )
+    swmm_diagnostic_node_trace: str | None = Field(
+        default=None,
+        description=(
+            "Selects the SWMM nodes whose per-routing-step terms the solver records, into swmm_node_trace.bin, "
+            "with the traced node names in file order beside it in swmm_node_trace.nodes. The value is the "
+            "absolute path of a text file that names the nodes, and the file must exist when the analysis runs. "
+            "The path is absolute because the solver reads the file from its own working directory, where a "
+            "relative name resolves to a different file or to none. "
+            'The toolkit writes the line `swmm_diag_node_trace="{path}"` into the TRITON cfg of each coupled '
+            "scenario. The toolkit checks that the file and the name list exist after the run. The toolkit "
+            "neither ingests nor consolidates the file, and the verification measures read it lazily from the "
+            "scenario's solver output. The record holds 152 bytes per traced node per routing step, so name only "
+            "the nodes you need. The capture changes no hydraulic state and is independent of "
+            "toggle_coupling_diagnostics. Applies only to a coupled system with the `tritonswmm` adapter listed, "
+            "and preflight refuses a value when the coupled model is off. The default None appends no line. "
+            "The spelling of the key is load-bearing in the solver repository, and the solver pin is part of the "
+            "contract. A solver that predates the key ignores the key, and only the missing file after the run "
+            "shows the failure."
+        ),
+        json_schema_extra=field_meta(),
+    )
+    swmm_test_ponded_state_consistent: bool = Field(
+        default=False,
+        description=(
+            "Test switch. When True, the toolkit writes the line `swmm_test_ponded_state_consistent=1` into the "
+            "TRITON cfg of each coupled scenario, and the solver changes one term in its node-depth update so the "
+            "ponded state stays consistent with the depth. It is an experiment arm that changes the hydraulics by "
+            "design, so a run with it on is not comparable with a run with it off. "
+            "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses True "
+            "when the coupled model is off. The default False appends no line, so a run that leaves the field "
+            "unset emits a cfg byte-identical to a cfg emitted before the field existed. The spelling of the key "
+            "is load-bearing in the solver repository, and a solver that predates the key ignores it."
+        ),
+        json_schema_extra=field_meta(),
+    )
+    swmm_test_store_drop_booked: bool = Field(
+        default=False,
+        description=(
+            "Test switch. When True, the toolkit writes the line `swmm_test_store_drop_booked=1` into the TRITON "
+            "cfg of each coupled scenario, and the solver books the store a node releases when its depth drops "
+            "instead of discarding it. It is an experiment arm that changes the hydraulics by design, so a run "
+            "with it on is not comparable with a run with it off. "
+            "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses True "
+            "when the coupled model is off. The default False appends no line, so a run that leaves the field "
+            "unset emits a cfg byte-identical to a cfg emitted before the field existed. The spelling of the key "
+            "is load-bearing in the solver repository, and a solver that predates the key ignores it."
+        ),
+        json_schema_extra=field_meta(),
+    )
+    swmm_test_min_surfarea_off: bool = Field(
+        default=False,
+        description=(
+            "Test switch. When True, the toolkit writes the line `swmm_test_min_surfarea_off=1` into the TRITON "
+            "cfg of each coupled scenario, and the solver drops the minimum surface area term from its node-depth "
+            "update. It is an experiment arm that changes the hydraulics by design, so a run with it on is not "
+            "comparable with a run with it off. "
+            "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses True "
+            "when the coupled model is off. The default False appends no line, so a run that leaves the field "
+            "unset emits a cfg byte-identical to a cfg emitted before the field existed. The spelling of the key "
+            "is load-bearing in the solver repository, and a solver that predates the key ignores it."
+        ),
+        json_schema_extra=field_meta(),
+    )
+    swmm_test_relaxation_converged: bool = Field(
+        default=False,
+        description=(
+            "Test switch. When True, the toolkit writes the line `swmm_test_relaxation_converged=1` into the "
+            "TRITON cfg of each coupled scenario, and the solver takes the relaxed depth of a node as its "
+            "converged depth. It is an experiment arm that changes the hydraulics by design, so a run with it on "
+            "is not comparable with a run with it off. "
+            "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses True "
+            "when the coupled model is off. The default False appends no line, so a run that leaves the field "
+            "unset emits a cfg byte-identical to a cfg emitted before the field existed. The spelling of the key "
+            "is load-bearing in the solver repository, and a solver that predates the key ignores it."
+        ),
+        json_schema_extra=field_meta(),
+    )
     require_launch_provenance: bool = Field(
         default=False,
         description=(
@@ -2627,6 +2724,27 @@ class analysis_config(cfgBaseModel):
             raise ValueError(
                 f"swmm_diagnostic_links {value!r} is neither ALL nor an absolute path; the solver reads the file "
                 "from its own working directory, where a relative name would not resolve to this file"
+            )
+        return value
+
+    @field_validator("swmm_diagnostic_node_trace", mode="after")
+    @classmethod
+    def _validate_swmm_diagnostic_node_trace(cls, v):
+        """Refuse a blank value and a path that is not absolute.
+
+        The solver reads the node-list file from its own working directory, so a relative name would resolve to a
+        different file or to none and the run would trace no node. Whether the file exists is a preflight question
+        (``validation._validate_coupling_diagnostics``), because a config loads on machines where the file does not.
+        """
+        if v is None:
+            return v
+        value = v.strip()
+        if not value:
+            raise ValueError("swmm_diagnostic_node_trace is blank; use an absolute path or leave it unset")
+        if not Path(value).is_absolute():
+            raise ValueError(
+                f"swmm_diagnostic_node_trace {value!r} is not an absolute path; the solver reads the file from its "
+                "own working directory, where a relative name would not resolve to this file"
             )
         return value
 

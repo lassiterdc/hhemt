@@ -11,7 +11,8 @@ driven-outfall backflow deficit is reported beside the residual and never enters
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -19,25 +20,59 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-from .rows import ResultRow, VerificationInputError, not_checked_row, pass_fail
+from .node_tolerance import (
+    V2_RECORD_VERSION,
+    NodeTolerance,
+    U,
+    legacy_e4ee1f5_tolerance,
+)
+from .rows import (
+    NOT_CHECKED,
+    NOT_VERIFIED,
+    VERIFIED,
+    ResultRow,
+    VerificationInputError,
+    diagnostic_row,
+    not_checked_row,
+    pass_fail,
+)
 
 __all__ = [
+    "ConduitAttributionGrade",
     "DomainLedger",
     "ExchangeConservation",
     "NodeClosureGrade",
+    "NodeUpdateGrade",
+    "P2Verdict",
     "Path3Volume",
+    "StoreLossCreationGrade",
     "SwmmContinuity",
+    "SystemIdentity",
     "continuity_row",
+    "conduit_attribution_grade",
+    "conduit_attribution_row",
     "domain_ledger",
     "exchange_conservation",
     "exchange_row",
+    "g_within_bound",
+    "gap_verdict",
+    "h_diagnostic_row",
     "ledger_row",
     "m2_rows",
     "node_closure",
     "node_closure_row",
     "node_uncaptured_row",
+    "node_update_grade",
+    "node_update_row",
+    "node_volume_rows",
+    "p2_falsified",
+    "p2_reducer",
     "path3_volume",
+    "store_loss_creation_grade",
+    "store_loss_creation_row",
     "swmm_continuity",
+    "system_identity",
+    "system_identity_row",
 ]
 
 # Terms inside the residual, in the solver's column order; each is a volume in m3 signed positive into the domain.
@@ -555,3 +590,714 @@ def exchange_row(conservation: ExchangeConservation, evidence_path: str) -> Resu
         measured=conservation.max_abs_imbalance_m3,
         evidence_path=evidence_path,
     )
+
+
+# ------------------------------------------------------------------------------------------------
+# The node failure grades (M2 node control volume and conduit control volume, DR-6 / C04 / C09)
+
+
+_VALID = "VALID"
+_UNDECIDED = "UNDECIDED"
+_SUPPORT = "SUPPORT"
+_REJECT = "REJECT"
+# bound_g = gamma(9) x (|h1_start| + |h1_end| + |h2_start| + |h2_end| + |v_start| + |v_end|) (C09)
+_GAMMA_9 = 9.0 * U / (1.0 - 9.0 * U)
+
+_NODE_UPDATE_TERMS = (
+    "node_dv_m3",
+    "node_volume_change_m3",
+    "link_storage_m3",
+    "q_lost_m3",
+    "d_drop_m3",
+    "c_floor_m3",
+    "gind_link_m3",
+    "gind_lateral_m3",
+    "gind_exchange_m3",
+)
+_NODE_UPDATE_STEP_COUNTS = ("steps_normal", "steps_surcharged", "steps_flooded")
+_CONDUIT_FIELDS = (
+    "conduit_volume_start_m3",
+    "conduit_volume_end_m3",
+    "half_volume_end1_start_m3",
+    "half_volume_end1_end_m3",
+    "half_volume_end2_start_m3",
+    "half_volume_end2_end_m3",
+    "attribution_end1_m3",
+    "attribution_end2_m3",
+    "abs_q_dt_m3",
+)
+
+
+def _terms_2d(ds: xr.Dataset, names: Sequence[str], what: str) -> tuple[dict[str, np.ndarray], tuple[str, ...]]:
+    """Return the named terms as finite float64 (interval, item) arrays and the item ids."""
+    missing = [name for name in names if name not in ds.variables]
+    if missing:
+        raise VerificationInputError(f"{what} lacks {missing}")
+    terms = {name: np.asarray(ds[name].values, dtype="float64") for name in names}
+    shapes = {values.shape for values in terms.values()}
+    if len(shapes) != 1 or terms[names[0]].ndim != 2 or terms[names[0]].size == 0:
+        raise VerificationInputError(
+            f"{what} terms have shapes {sorted(shapes)}; one non-empty (interval, item) shape is required"
+        )
+    for name, values in terms.items():
+        if not np.all(np.isfinite(values)):
+            raise VerificationInputError(f"{what} term {name!r} is not finite")
+    dim_name = "node_id" if "node_id" in ds.coords else "link_id"
+    ids = tuple(str(name) for name in ds[dim_name].values)
+    if len(ids) != terms[names[0]].shape[1]:
+        raise VerificationInputError(f"{len(ids)} {dim_name} names {terms[names[0]].shape[1]} columns")
+    return terms, ids
+
+
+def _ratio(magnitude: np.ndarray, tolerance: np.ndarray) -> np.ndarray:
+    """Absolute value over its tolerance: an exact zero reads 0, a non-zero over a zero tolerance reads inf."""
+    ratio = np.full(magnitude.shape, np.inf)
+    np.divide(magnitude, tolerance, out=ratio, where=tolerance > 0)
+    return np.where((tolerance == 0) & (magnitude == 0), 0.0, ratio)
+
+
+def _gamma_over_steps(n_steps: np.ndarray) -> np.ndarray:
+    """gamma(N - 1) per node-interval with N the step count; a zero or single step has gamma 0."""
+    operations = np.maximum(np.asarray(n_steps, dtype="float64") - 1.0, 0.0)
+    nu = operations * U
+    return nu / (1.0 - nu)
+
+
+@dataclass(frozen=True)
+class NodeUpdateGrade:
+    """M2 node control volume: the node update consistency grade R_node against max(floor, k x G_ind) (DR-6).
+
+    ``r_node_m3 = dv - node volume change - link-attributed storage - q_lost``; ``h_m3 = R_node - d_drop + c_floor``
+    is the node's attribution part; ``g_ind_m3`` is the sum of the three gross-inflow components.
+
+    Attributes
+    ----------
+    node_ids : tuple of str
+    r_node_m3, h_m3, d_drop_m3, c_floor_m3, g_ind_m3 : numpy.ndarray
+        ``(interval, node)`` arrays in m3.
+    tolerance_m3 : numpy.ndarray
+        ``(interval, node)`` ``max(floor_m3, k x G_ind)``.
+    floor_m3, k : float
+        The tolerance values the grade used.
+    n_over : int
+        Node-interval pairs whose absolute R_node exceeds the tolerance.
+    worst_node, worst_interval : str, int
+        The deciding pair.
+    worst_r_node_m3, worst_ratio : float
+        Signed R_node of the deciding pair and its absolute value over its tolerance.
+    verdict : str
+        ``VERIFIED`` when no pair exceeds its tolerance, else ``NOT VERIFIED``.
+    """
+
+    node_ids: tuple[str, ...]
+    r_node_m3: np.ndarray
+    h_m3: np.ndarray
+    d_drop_m3: np.ndarray
+    c_floor_m3: np.ndarray
+    g_ind_m3: np.ndarray
+    tolerance_m3: np.ndarray
+    floor_m3: float
+    k: float
+    n_over: int
+    worst_node: str
+    worst_interval: int
+    worst_r_node_m3: float
+    worst_ratio: float
+    verdict: str
+
+    @property
+    def deciding_quantity(self) -> str:
+        """The node and interval whose R_node decided the grade."""
+        return f"node {self.worst_node!r} at interval {self.worst_interval}"
+
+    @property
+    def worst_tolerance_m3(self) -> float:
+        """The tolerance the deciding pair was judged against, in m3."""
+        return float(self.tolerance_m3[self.worst_interval, self.node_ids.index(self.worst_node)])
+
+
+def node_update_grade(ds_node_volume: xr.Dataset, tolerance: NodeTolerance) -> NodeUpdateGrade:
+    """Grade the DNV2 node control volume: R_node against max(floor, k x G_ind) (DR-6).
+
+    ``R_node = node_dv_m3 - node_volume_change_m3 - link_storage_m3 - q_lost_m3``, evaluated in that order;
+    ``H = R_node - d_drop_m3 + c_floor_m3``; ``G_ind = gind_link_m3 + gind_lateral_m3 + gind_exchange_m3``.
+    The tolerance is ``max(floor_m3, k x G_ind)`` for each node and print interval.
+
+    Raises
+    ------
+    VerificationInputError
+        If the tolerance is not a V2 tolerance, a V2 term is absent, the terms disagree in shape, a term is
+        not finite, a non-negative term is negative, or the dataset is a DNV1 record (grade that with
+        :func:`node_closure` and the e4ee1f5 values).
+    """
+    if tolerance.record_version != V2_RECORD_VERSION:
+        raise VerificationInputError(
+            "a DNV2 node update grade needs the V2 node tolerance; the e4ee1f5 values grade DNV1 runs only"
+        )
+    if tolerance.floor_m3 < 0 or tolerance.k < 0:
+        raise VerificationInputError("the node tolerance floor and k must not be negative")
+    terms, node_ids = _terms_2d(ds_node_volume, _NODE_UPDATE_TERMS, "the DNV2 node volume record")
+    for name in ("q_lost_m3", "d_drop_m3", "c_floor_m3", "gind_link_m3", "gind_lateral_m3", "gind_exchange_m3"):
+        if np.any(terms[name] < 0):
+            raise VerificationInputError(f"the DNV2 node volume record term {name!r} carries a negative volume")
+    r_node = terms["node_dv_m3"] - terms["node_volume_change_m3"] - terms["link_storage_m3"] - terms["q_lost_m3"]
+    h = r_node - terms["d_drop_m3"] + terms["c_floor_m3"]
+    g_ind = terms["gind_link_m3"] + terms["gind_lateral_m3"] + terms["gind_exchange_m3"]
+    tolerance_m3 = np.maximum(tolerance.floor_m3, tolerance.k * g_ind)
+    magnitude = np.abs(r_node)
+    over = magnitude > tolerance_m3
+    ratio = _ratio(magnitude, tolerance_m3)
+    worst_interval, worst_index = divmod(int(np.argmax(ratio)), r_node.shape[1])
+    return NodeUpdateGrade(
+        node_ids=node_ids,
+        r_node_m3=r_node,
+        h_m3=h,
+        d_drop_m3=terms["d_drop_m3"],
+        c_floor_m3=terms["c_floor_m3"],
+        g_ind_m3=g_ind,
+        tolerance_m3=tolerance_m3,
+        floor_m3=float(tolerance.floor_m3),
+        k=float(tolerance.k),
+        n_over=int(over.sum()),
+        worst_node=node_ids[worst_index],
+        worst_interval=worst_interval,
+        worst_r_node_m3=float(r_node[worst_interval, worst_index]),
+        worst_ratio=float(ratio[worst_interval, worst_index]),
+        verdict=pass_fail(not over.any()),
+    )
+
+
+def node_update_row(grade: NodeUpdateGrade, evidence_path: str) -> ResultRow:
+    """Return the M2 node update consistency row of ``grade`` (R_node, DR-6)."""
+    return ResultRow(
+        measure="M2",
+        quantity="node update consistency (R_node = dv - node volume change - link storage - q_lost)",
+        verdict=grade.verdict,
+        expectation=(
+            "R_node = dv - node-volume change - link-attributed storage - q_lost stays within "
+            "max(floor, k x G_ind) at every node and print interval"
+        ),
+        tolerance=f"|R_node| <= max({grade.floor_m3:g} m3, {grade.k:g} x G_ind)",
+        measured=f"{grade.worst_r_node_m3:g} m3 R_node at {grade.deciding_quantity}, "
+        f"tolerance {grade.worst_tolerance_m3:g} m3",
+        evidence_path=evidence_path,
+    )
+
+
+@dataclass(frozen=True)
+class StoreLossCreationGrade:
+    """M2 zero-target terms: the store drop D and floor creation C against gamma(N - 1) x value (DR-6, C09).
+
+    ``D = d_drop_m3`` and ``C = c_floor_m3`` are sequential binary64 sums of non-negative per-step increments, so
+    |computed - exact| <= gamma(N - 1) x value with N = ``steps_normal + steps_surcharged + steps_flooded`` of the
+    node-interval. The tolerance is relative to the computed value; a true zero passes exactly and any non-zero
+    value with N <= 1 fails because gamma(0) = 0.
+    """
+
+    node_ids: tuple[str, ...]
+    d_drop_m3: np.ndarray
+    c_floor_m3: np.ndarray
+    d_tolerance_m3: np.ndarray
+    c_tolerance_m3: np.ndarray
+    n_steps: np.ndarray
+    n_over_d: int
+    n_over_c: int
+    worst_node: str
+    worst_interval: int
+    worst_term: str
+    worst_value_m3: float
+    worst_ratio: float
+    verdict: str
+
+    @property
+    def deciding_quantity(self) -> str:
+        """The node, interval and term that decided the grade."""
+        return f"{self.worst_term} at node {self.worst_node!r} at interval {self.worst_interval}"
+
+    @property
+    def worst_tolerance_m3(self) -> float:
+        """The precision tolerance of the deciding term, in m3."""
+        index = self.node_ids.index(self.worst_node)
+        if self.worst_term == "d_drop":
+            return float(self.d_tolerance_m3[self.worst_interval, index])
+        return float(self.c_tolerance_m3[self.worst_interval, index])
+
+
+def store_loss_creation_grade(ds_node_volume: xr.Dataset) -> StoreLossCreationGrade:
+    """Grade D (``d_drop_m3``) and C (``c_floor_m3``) against gamma(N - 1) x value (DR-6, C09).
+
+    Raises
+    ------
+    VerificationInputError
+        If D, C or a step count is absent, the terms disagree in shape, a term is not finite, D or C is
+        negative, or a step count is negative.
+    """
+    terms, node_ids = _terms_2d(ds_node_volume, ("d_drop_m3", "c_floor_m3"), "the DNV2 node volume record")
+    missing = [name for name in _NODE_UPDATE_STEP_COUNTS if name not in ds_node_volume.variables]
+    if missing:
+        raise VerificationInputError(f"the DNV2 node volume record lacks {missing}")
+    counts = {}
+    for name in _NODE_UPDATE_STEP_COUNTS:
+        values = np.asarray(ds_node_volume[name].values)
+        if values.shape != terms["d_drop_m3"].shape:
+            raise VerificationInputError(f"the step count {name!r} disagrees in shape with the node terms")
+        if np.any(values < 0):
+            raise VerificationInputError(f"the step count {name!r} is negative")
+        counts[name] = values.astype("float64")
+    for name in ("d_drop_m3", "c_floor_m3"):
+        if np.any(terms[name] < 0):
+            raise VerificationInputError(f"the DNV2 node volume record term {name!r} carries a negative volume")
+    n_steps = counts["steps_normal"] + counts["steps_surcharged"] + counts["steps_flooded"]
+    gamma_values = _gamma_over_steps(n_steps)
+    d_tol = gamma_values * terms["d_drop_m3"]
+    c_tol = gamma_values * terms["c_floor_m3"]
+    over_d = terms["d_drop_m3"] > d_tol
+    over_c = terms["c_floor_m3"] > c_tol
+    d_ratio = _ratio(terms["d_drop_m3"], d_tol)
+    c_ratio = _ratio(terms["c_floor_m3"], c_tol)
+    ratio = np.stack([d_ratio, c_ratio], axis=0)
+    worst_term_index, worst_interval, worst_index = np.unravel_index(int(np.argmax(ratio)), ratio.shape)
+    term_name = "d_drop" if int(worst_term_index) == 0 else "c_floor"
+    worst_value = terms["d_drop_m3" if term_name == "d_drop" else "c_floor_m3"][worst_interval, worst_index]
+    return StoreLossCreationGrade(
+        node_ids=node_ids,
+        d_drop_m3=terms["d_drop_m3"],
+        c_floor_m3=terms["c_floor_m3"],
+        d_tolerance_m3=d_tol,
+        c_tolerance_m3=c_tol,
+        n_steps=n_steps,
+        n_over_d=int(over_d.sum()),
+        n_over_c=int(over_c.sum()),
+        worst_node=node_ids[worst_index],
+        worst_interval=worst_interval,
+        worst_term=term_name,
+        worst_value_m3=float(worst_value),
+        worst_ratio=float(ratio[worst_term_index, worst_interval, worst_index]),
+        verdict=pass_fail(not (over_d.any() or over_c.any())),
+    )
+
+
+def store_loss_creation_row(grade: StoreLossCreationGrade, evidence_path: str) -> ResultRow:
+    """Return the M2 physical store loss or creation row of ``grade`` (D and C, DR-6)."""
+    return ResultRow(
+        measure="M2",
+        quantity="physical store loss or creation (d_drop and c_floor against capture precision)",
+        verdict=grade.verdict,
+        expectation=(
+            "d_drop and c_floor are each within gamma(N - 1) x value at every node and print interval, with "
+            "N = steps_normal + steps_surcharged + steps_flooded"
+        ),
+        tolerance="|D| <= gamma(N - 1) x D and |C| <= gamma(N - 1) x C (analytic binary64 capture precision)",
+        measured=f"worst {grade.worst_value_m3:g} m3 {grade.deciding_quantity}, ratio {grade.worst_ratio:g}",
+        evidence_path=evidence_path,
+    )
+
+
+def h_diagnostic_row(grade: NodeUpdateGrade, evidence_path: str) -> ResultRow:
+    """Return the diagnostic row totalling the node attribution part H = R_node - d_drop + c_floor."""
+    return diagnostic_row(
+        "M2",
+        "node attribution part H = R_node - d_drop + c_floor (total over the run)",
+        "reported beside R_node and D, C; never a verdict of its own",
+        float(np.sum(grade.h_m3)),
+        evidence_path,
+    )
+
+
+def node_volume_rows(ds_node_volume: xr.Dataset, tolerance: NodeTolerance, evidence_path: str) -> list[ResultRow]:
+    """Return the node-volume grade rows for either record version.
+
+    A DNV2 record is graded with the supplied V2 tolerance: R_node, the D and C zero-target terms, and the
+    diagnostic H row. A DNV1 record is still graded with the e4ee1f5 values (floor 0.18 m3, k 48) through
+    :func:`node_closure`, and its D and C terms read NOT CHECKED because DNV1 carries neither.
+
+    Raises
+    ------
+    VerificationInputError
+        If the record is DNV2 and ``tolerance`` is not a V2 tolerance, or a required term is missing.
+    """
+    if "q_lost_m3" in ds_node_volume.variables:
+        grade = node_update_grade(ds_node_volume, tolerance)
+        store_grade = store_loss_creation_grade(ds_node_volume)
+        return [
+            node_update_row(grade, evidence_path),
+            store_loss_creation_row(store_grade, evidence_path),
+            h_diagnostic_row(grade, evidence_path),
+        ]
+    dnv1 = legacy_e4ee1f5_tolerance()
+    legacy_grade = node_closure(ds_node_volume, abs_floor_m3=dnv1.floor_m3, k=dnv1.k)
+    return [
+        node_closure_row(legacy_grade, evidence_path),
+        not_checked_row(
+            "M2",
+            "physical store loss or creation (d_drop and c_floor against capture precision)",
+            "d_drop and c_floor are each within gamma(N - 1) x value at every node and print interval",
+            "not set: a DNV1 record carries neither d_drop nor c_floor",
+            "a DNV1 node volume record carries neither d_drop nor c_floor, so the physical store loss or "
+            "creation term is NOT CHECKED rather than inferred from another record version",
+            evidence_path,
+        ),
+    ]
+
+
+def g_within_bound(gap: float | np.ndarray, bound_g: float | np.ndarray) -> bool | np.ndarray:
+    """Magnitude gate ``|g| <= bound_g`` of the per-conduit discretization gap (DR-6, F1-15).
+
+    A gap of either sign larger than its bound is a real gap: the end's ``e_end`` grade is UNDECIDED. Raises
+    :class:`VerificationInputError` for a negative, non-finite or non-broadcastable bound or a non-finite gap.
+    """
+    gap_values = np.asarray(gap, dtype="float64")
+    bound_values = np.asarray(bound_g, dtype="float64")
+    if not np.all(np.isfinite(gap_values)):
+        raise VerificationInputError("the discretization gap g is not finite")
+    if np.any(bound_values < 0) or not np.all(np.isfinite(bound_values)):
+        raise VerificationInputError("the discretization bound_g must be finite and non-negative")
+    valid = np.abs(gap_values) <= bound_values
+    if valid.ndim == 0:
+        return bool(valid)
+    return valid
+
+
+def gap_verdict(gap: float | np.ndarray, bound_g: float | np.ndarray) -> str | np.ndarray:
+    """Return ``VALID`` when ``|g| <= bound_g`` and ``UNDECIDED`` otherwise, elementwise for arrays."""
+    valid = g_within_bound(gap, bound_g)
+    if isinstance(valid, bool):
+        return _VALID if valid else _UNDECIDED
+    return np.where(valid, _VALID, _UNDECIDED)
+
+
+@dataclass(frozen=True)
+class ConduitAttributionGrade:
+    """M2 conduit control volume: per-end attribution e_end, the gap g, and the conduit aggregate E_link (C04, C09).
+
+    ``e_end = attribution - (half_volume_end - half_volume_start)`` for each end;
+    ``g = ((h1_end - h1_start) + (h2_end - h2_start)) - (v_end - v_start)`` in that order;
+    ``bound_g = gamma(9) * (|h1_start| + |h1_end| + |h2_start| + |h2_end| + |v_start| + |v_end|)``;
+    ``E_link = (v_end - v_start) - attribution_end1 - attribution_end2`` (reported, not graded).
+    ``e_end`` is graded ``|e_end| <= max(floor_link, k_link x abs_q_dt)`` only where ``gap_valid`` holds; where
+    the gate fails the end is UNDECIDED and counts as NOT CHECKED.
+    """
+
+    link_ids: tuple[str, ...]
+    e_end1_m3: np.ndarray
+    e_end2_m3: np.ndarray
+    gap_m3: np.ndarray
+    bound_g_m3: np.ndarray
+    gap_valid: np.ndarray
+    tolerance_m3: np.ndarray
+    e_link_m3: np.ndarray
+    dvol_link_m3: np.ndarray
+    floor_link_m3: float
+    k_link: float
+    n_ends: int
+    n_undecided_ends: int
+    n_over: int
+    worst_link: str
+    worst_interval: int
+    worst_end: int
+    worst_e_end_m3: float
+    worst_tolerance_m3: float
+    worst_ratio: float
+    verdict: str
+
+    @property
+    def deciding_quantity(self) -> str:
+        """The conduit, end and interval that decided the grade."""
+        return f"conduit {self.worst_link!r} end {self.worst_end} at interval {self.worst_interval}"
+
+
+def conduit_attribution_grade(ds_conduit_attribution: xr.Dataset, tolerance: NodeTolerance) -> ConduitAttributionGrade:
+    """Grade the conduit control volume from :func:`~hhemt.coupling_diagnostics.read_swmm_conduit_attribution`.
+
+    Raises
+    ------
+    VerificationInputError
+        If the tolerance is not a V2 tolerance or sets no link values, a DCA1 column or ``n_steps`` is absent,
+        the columns disagree in shape, a value is not finite, ``abs_q_dt`` or ``n_steps`` is negative, or the
+        dataset holds no interval.
+    """
+    if tolerance.record_version != V2_RECORD_VERSION:
+        raise VerificationInputError("a conduit attribution grade needs the V2 node tolerance")
+    if tolerance.floor_link_m3 is None or tolerance.k_link is None:
+        raise VerificationInputError("the V2 node tolerance sets no floor_link_m3 and k_link")
+    if tolerance.floor_link_m3 < 0 or tolerance.k_link < 0:
+        raise VerificationInputError("the conduit tolerance floor_link and k_link must not be negative")
+    terms, link_ids = _terms_2d(ds_conduit_attribution, _CONDUIT_FIELDS, "the conduit attribution record")
+    if np.any(terms["abs_q_dt_m3"] < 0):
+        raise VerificationInputError("the conduit attribution record term 'abs_q_dt_m3' is negative")
+    if "n_steps" not in ds_conduit_attribution.variables:
+        raise VerificationInputError("the conduit attribution record lacks the interval n_steps")
+    n_steps = np.asarray(ds_conduit_attribution["n_steps"].values)
+    if n_steps.shape != (terms["abs_q_dt_m3"].shape[0],):
+        raise VerificationInputError("the conduit attribution n_steps disagrees with the interval count")
+    if np.any(n_steps < 0):
+        raise VerificationInputError("the conduit attribution record carries a negative n_steps")
+    h1_start = terms["half_volume_end1_start_m3"]
+    h1_end = terms["half_volume_end1_end_m3"]
+    h2_start = terms["half_volume_end2_start_m3"]
+    h2_end = terms["half_volume_end2_end_m3"]
+    v_start = terms["conduit_volume_start_m3"]
+    v_end = terms["conduit_volume_end_m3"]
+    attrib1 = terms["attribution_end1_m3"]
+    attrib2 = terms["attribution_end2_m3"]
+    dvol_link = v_end - v_start
+    e_end1 = attrib1 - (h1_end - h1_start)
+    e_end2 = attrib2 - (h2_end - h2_start)
+    gap = ((h1_end - h1_start) + (h2_end - h2_start)) - (v_end - v_start)
+    bound_g = _GAMMA_9 * (
+        np.abs(h1_start) + np.abs(h1_end) + np.abs(h2_start) + np.abs(h2_end) + np.abs(v_start) + np.abs(v_end)
+    )
+    gap_valid = g_within_bound(gap, bound_g)
+    tolerance_m3 = np.maximum(tolerance.floor_link_m3, tolerance.k_link * terms["abs_q_dt_m3"])
+    over1 = gap_valid & (np.abs(e_end1) > tolerance_m3)
+    over2 = gap_valid & (np.abs(e_end2) > tolerance_m3)
+    e_link = dvol_link - attrib1 - attrib2
+    ratio = np.full((2, *gap.shape), -np.inf)
+    ratio[0] = np.where(gap_valid, _ratio(np.abs(e_end1), tolerance_m3), -np.inf)
+    ratio[1] = np.where(gap_valid, _ratio(np.abs(e_end2), tolerance_m3), -np.inf)
+    if np.any(gap_valid):
+        end_index, worst_interval, worst_link_index = np.unravel_index(int(np.argmax(ratio)), ratio.shape)
+        worst_ratio = float(ratio[end_index, worst_interval, worst_link_index])
+    else:
+        end_index, worst_interval, worst_link_index, worst_ratio = 0, 0, 0, math.inf
+    worst_end = int(end_index) + 1
+    n_undecided_ends = int(2 * np.count_nonzero(~gap_valid))
+    n_over = int(over1.sum() + over2.sum())
+    if n_over:
+        verdict = NOT_VERIFIED
+    elif n_undecided_ends:
+        verdict = NOT_CHECKED
+    else:
+        verdict = VERIFIED
+    chosen_e_end = e_end1 if worst_end == 1 else e_end2
+    return ConduitAttributionGrade(
+        link_ids=link_ids,
+        e_end1_m3=e_end1,
+        e_end2_m3=e_end2,
+        gap_m3=gap,
+        bound_g_m3=bound_g,
+        gap_valid=gap_valid,
+        tolerance_m3=tolerance_m3,
+        e_link_m3=e_link,
+        dvol_link_m3=dvol_link,
+        floor_link_m3=float(tolerance.floor_link_m3),
+        k_link=float(tolerance.k_link),
+        n_ends=int(2 * gap.size),
+        n_undecided_ends=n_undecided_ends,
+        n_over=n_over,
+        worst_link=link_ids[worst_link_index],
+        worst_interval=int(worst_interval),
+        worst_end=worst_end,
+        worst_e_end_m3=float(chosen_e_end[worst_interval, worst_link_index]),
+        worst_tolerance_m3=float(tolerance_m3[worst_interval, worst_link_index]),
+        worst_ratio=worst_ratio,
+        verdict=verdict,
+    )
+
+
+def conduit_attribution_row(grade: ConduitAttributionGrade, evidence_path: str) -> ResultRow:
+    """Return the M2 conduit storage attribution row of ``grade``; an UNDECIDED end reads NOT CHECKED."""
+    expectation = (
+        "e_end = attribution - change in the end's geometric half-volume stays within max(floor_link, "
+        "k_link x abs_q_dt) at every conduit end whose discretization gap satisfies |g| <= bound_g"
+    )
+    tolerance = (
+        f"|e_end| <= max({grade.floor_link_m3:g} m3, {grade.k_link:g} x summed |q| dt), "
+        "gated by |g| <= gamma(9) x the six snapshot magnitudes"
+    )
+    if grade.verdict == NOT_CHECKED:
+        return not_checked_row(
+            "M2",
+            "conduit storage attribution (e_end = attribution - change in end half-volume)",
+            expectation,
+            tolerance,
+            f"{grade.n_undecided_ends} of {grade.n_ends} conduit ends sit behind a discretization gap g above "
+            "bound_g, so their e_end grade is UNDECIDED and counts NOT CHECKED",
+            evidence_path,
+        )
+    return ResultRow(
+        measure="M2",
+        quantity="conduit storage attribution (e_end = attribution - change in end half-volume)",
+        verdict=grade.verdict,
+        expectation=expectation,
+        tolerance=tolerance,
+        measured=f"{grade.worst_e_end_m3:g} m3 e_end at {grade.deciding_quantity}, "
+        f"tolerance {grade.worst_tolerance_m3:g} m3",
+        evidence_path=evidence_path,
+    )
+
+
+@dataclass(frozen=True)
+class SystemIdentity:
+    """M2 system identity: S = sum over nodes of R_node - sum over conduits of E_link (U12, DR-6).
+
+    The two control volumes share their boundaries, so their sum is the routing continuity residual and is
+    graded against the system continuity tolerance.
+    """
+
+    interval_m3: np.ndarray
+    total_m3: float
+    tolerance_m3: float
+    verdict: str
+
+    @property
+    def s_m3(self) -> float:
+        """The whole-run S."""
+        return self.total_m3
+
+
+def system_identity(r_node_m3: np.ndarray, e_link_m3: np.ndarray, *, tolerance_m3: float) -> SystemIdentity:
+    """Compute S = sum over nodes of R_node - sum over conduits of E_link and grade it against the system tolerance.
+
+    Raises
+    ------
+    VerificationInputError
+        If either array is not a non-empty finite 2-D ``(interval, item)`` array, their interval counts differ,
+        or the tolerance is negative or not finite.
+    """
+    r_node = np.asarray(r_node_m3, dtype="float64")
+    e_link = np.asarray(e_link_m3, dtype="float64")
+    if r_node.ndim != 2 or e_link.ndim != 2 or r_node.size == 0 or e_link.size == 0:
+        raise VerificationInputError("the system identity needs two non-empty (interval, item) arrays")
+    if r_node.shape[0] != e_link.shape[0]:
+        raise VerificationInputError(f"R_node holds {r_node.shape[0]} intervals but E_link holds {e_link.shape[0]}")
+    if not np.all(np.isfinite(r_node)) or not np.all(np.isfinite(e_link)):
+        raise VerificationInputError("the system identity inputs are not finite")
+    tolerance = float(tolerance_m3)
+    if not math.isfinite(tolerance) or tolerance < 0:
+        raise VerificationInputError("the system identity tolerance must be finite and non-negative")
+    interval_m3 = r_node.sum(axis=1) - e_link.sum(axis=1)
+    total_m3 = float(np.sum(r_node) - np.sum(e_link))
+    return SystemIdentity(
+        interval_m3=interval_m3,
+        total_m3=total_m3,
+        tolerance_m3=tolerance,
+        verdict=pass_fail(abs(total_m3) <= tolerance),
+    )
+
+
+def system_identity_row(identity: SystemIdentity, evidence_path: str) -> ResultRow:
+    """Return the M2 system identity row of ``identity`` (S, DR-6)."""
+    return ResultRow(
+        measure="M2",
+        quantity="system identity S = sum over nodes of R_node - sum over conduits of E_link",
+        verdict=identity.verdict,
+        expectation="the routing continuity residual S is zero within the system continuity tolerance",
+        tolerance=f"|S| <= {identity.tolerance_m3:g} m3",
+        measured=identity.total_m3,
+        evidence_path=evidence_path,
+    )
+
+
+@dataclass(frozen=True)
+class P2Verdict:
+    """P2's two-channel reducer at one node-interval (iter-06 P2 falsifier).
+
+    Attributes
+    ----------
+    attribution : {"SUPPORT", "REJECT", "UNDECIDED"}
+        Gated by the reference check: UNDECIDED if any attached conduit's discretization gap g exceeds bound_g;
+        otherwise SUPPORT when any attached end has |e_end| above its precision, REJECT otherwise.
+    booked_loss : {"SUPPORT", "REJECT"}
+        Independent of the gate: SUPPORT when Q_lost is above precision, REJECT otherwise.
+    total : {"SUPPORT", "REJECT", "UNDECIDED"}
+        SUPPORT if either channel supports; REJECT only if both reject; UNDECIDED otherwise.
+    n_ends : int
+        Number of attached conduit ends examined.
+    n_ends_above_precision : int
+        Ends whose |e_end| exceeds its precision.
+    """
+
+    attribution: str
+    booked_loss: str
+    total: str
+    n_ends: int
+    n_ends_above_precision: int
+
+
+def _float_sequence(values: float | Sequence[float], name: str) -> tuple[float, ...]:
+    items = (values,) if isinstance(values, (int, float)) and not isinstance(values, bool) else tuple(values)
+    if not items:
+        raise VerificationInputError(f"p2_reducer needs at least one {name}")
+    result = []
+    for item in items:
+        if isinstance(item, bool) or not isinstance(item, (int, float)):
+            raise VerificationInputError(f"p2_reducer {name} holds a non-number ({item!r})")
+        number = float(item)
+        if not math.isfinite(number):
+            raise VerificationInputError(f"p2_reducer {name} is not finite ({item!r})")
+        result.append(number)
+    return tuple(result)
+
+
+def _broadcast_float(values: float | Sequence[float], length: int, name: str) -> tuple[float, ...]:
+    items = _float_sequence(values, name)
+    if len(items) == 1 and length > 1:
+        return items * length
+    if len(items) != length:
+        raise VerificationInputError(f"p2_reducer {name} holds {len(items)} values for {length} attached ends")
+    return items
+
+
+def p2_reducer(
+    *,
+    e_end_m3: float | Sequence[float],
+    gap_m3: float | Sequence[float],
+    bound_g_m3: float | Sequence[float],
+    q_lost_m3: float,
+    e_end_tolerance_m3: float | Sequence[float],
+    q_lost_tolerance_m3: float,
+) -> P2Verdict:
+    """Classify one node-interval under P2's two-channel reducer (attribution gated by g, booked loss on Q_lost).
+
+    All eight combinations of the three fields (``|e_end|`` above precision, ``|g|`` above ``bound_g``, Q_lost
+    above precision) are classified; the stock-spill fixture (e_end 0, g 0, Q_lost 2) reads booked-loss SUPPORT
+    and total SUPPORT. ``e_end_m3``, ``gap_m3`` and the bounds hold one entry per attached conduit end (a scalar
+    is broadcast). Raises :class:`VerificationInputError` on empty or mismatched inputs, non-finite values or a
+    negative tolerance or bound.
+    """
+    ends = _float_sequence(e_end_m3, "e_end_m3")
+    gaps = _float_sequence(gap_m3, "gap_m3")
+    if len(gaps) != len(ends):
+        raise VerificationInputError(f"p2_reducer got {len(ends)} attached ends and {len(gaps)} gaps")
+    bounds = _broadcast_float(bound_g_m3, len(ends), "bound_g_m3")
+    tolerances = _broadcast_float(e_end_tolerance_m3, len(ends), "e_end_tolerance_m3")
+    if any(bound < 0 for bound in bounds):
+        raise VerificationInputError("p2_reducer bound_g_m3 must not be negative")
+    if any(tolerance < 0 for tolerance in tolerances):
+        raise VerificationInputError("p2_reducer e_end_tolerance_m3 must not be negative")
+    q_lost = _float_sequence(q_lost_m3, "q_lost_m3")
+    if len(q_lost) != 1:
+        raise VerificationInputError("p2_reducer needs one q_lost_m3 value")
+    q_lost_tolerance = _float_sequence(q_lost_tolerance_m3, "q_lost_tolerance_m3")
+    if len(q_lost_tolerance) != 1 or q_lost_tolerance[0] < 0:
+        raise VerificationInputError("p2_reducer q_lost_tolerance_m3 must be one non-negative number")
+    above_precision = [abs(end) > tolerance for end, tolerance in zip(ends, tolerances, strict=True)]
+    gate_valid = [g_within_bound(gap, bound) for gap, bound in zip(gaps, bounds, strict=True)]
+    if not all(gate_valid):
+        attribution = _UNDECIDED
+    elif any(above_precision):
+        attribution = _SUPPORT
+    else:
+        attribution = _REJECT
+    booked_loss = _SUPPORT if abs(q_lost[0]) > q_lost_tolerance[0] else _REJECT
+    if attribution == _SUPPORT or booked_loss == _SUPPORT:
+        total = _SUPPORT
+    elif attribution == _REJECT and booked_loss == _REJECT:
+        total = _REJECT
+    else:
+        total = _UNDECIDED
+    return P2Verdict(
+        attribution=attribution,
+        booked_loss=booked_loss,
+        total=total,
+        n_ends=len(ends),
+        n_ends_above_precision=sum(1 for flag in above_precision if flag),
+    )
+
+
+def p2_falsified(verdicts: Sequence[P2Verdict]) -> bool:
+    """Return True only when every failing node-interval reads total REJECT; UNDECIDED never falsifies."""
+    if not verdicts:
+        raise VerificationInputError("p2_falsified needs at least one node-interval verdict")
+    return all(verdict.total == _REJECT for verdict in verdicts)

@@ -256,8 +256,10 @@ class CouplingCapture:
     ``sidecar`` names the node or link list written beside a binary whose width it fixes; ``reader`` is the
     ``coupling_diagnostics`` function that decodes it; ``trigger`` is ``"captures"`` (the four lines
     ``toggle_coupling_diagnostics`` writes), ``"links"`` (``swmm_diagnostic_links``), ``"path3_step"``
-    (``swmm_diagnostic_node_path3_per_step``), ``"node_volume"`` (``swmm_diagnostic_node_volume``) or
-    ``"exchange_hold"`` (``swmm_diagnostic_exchange_hold``), the last three raw-only captures that are checked and
+    (``swmm_diagnostic_node_path3_per_step``), ``"node_volume"`` (``swmm_diagnostic_node_volume``),
+    ``"exchange_hold"`` (``swmm_diagnostic_exchange_hold``), ``"conduit_attribution"``
+    (``swmm_diagnostic_conduit_attribution``) or ``"node_trace"`` (``swmm_diagnostic_node_trace``), the last five
+    raw-only captures that are checked and
     never ingested; ``field`` is, for a raw-only capture, the name of the analysis field that alone selects it (None
     for an ingested capture); ``scenario_nodes`` is True for a reader that takes the scenario's
     ``coupling_nodes.txt`` before the sidecar; ``record_dim`` is the
@@ -344,6 +346,24 @@ COUPLING_RAW_ONLY_CAPTURES: tuple[CouplingCapture, ...] = (
         sidecar=OUTFALL_STAGE_NODES_FILE,
         field="swmm_diagnostic_exchange_hold",
         scenario_nodes=True,
+    ),
+    CouplingCapture(
+        "swmm_conduit_attribution",
+        "swmm_conduit_attribution.bin",
+        "read_swmm_conduit_attribution",
+        "conduit_attribution",
+        "timestep",
+        sidecar="swmm_conduit_attribution.links",
+        field="swmm_diagnostic_conduit_attribution",
+    ),
+    CouplingCapture(
+        "swmm_node_trace",
+        "swmm_node_trace.bin",
+        "read_swmm_node_trace",
+        "node_trace",
+        "step",
+        sidecar="swmm_node_trace.nodes",
+        field="swmm_diagnostic_node_trace",
     ),
 )
 

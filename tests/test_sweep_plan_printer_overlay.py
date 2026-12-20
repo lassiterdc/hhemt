@@ -85,6 +85,7 @@ _UNFORMABLE_NON_NULL_CELLS = frozenset(
         "analysis.hpc_no_progress_timeout_min",
         "analysis.hpc_max_queue_wait_min",
         "analysis.swmm_diagnostic_links",
+        "analysis.swmm_diagnostic_node_trace",
         "analysis.TRITON_domain_decomposition_check_factor",
     }
 )

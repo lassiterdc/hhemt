@@ -23,17 +23,31 @@ from hhemt.coupling_diagnostics import (
     DIAG_HEADER_BYTES,
     MAGIC_DT_LIMITER,
     MAGIC_EDGE_FLUX,
+    MAGIC_EXCHANGE_APPLIED,
+    MAGIC_SWMM_CONDUIT_ATTRIBUTION,
     MAGIC_SWMM_LINK_FLOW_DIAG,
     MAGIC_SWMM_NODE_PATH3,
     MAGIC_SWMM_NODE_PATH3_STEP,
+    MAGIC_SWMM_NODE_TRACE,
+    MAGIC_SWMM_NODE_VOLUME,
+    MAGIC_SWMM_NODE_VOLUME_V2,
     MAGIC_SWMM_STEP_DIAG,
+    conduit_attribution_record_bytes,
+    exchange_applied_step_record_bytes,
+    exchange_applied_window_record_bytes,
+    node_trace_record_bytes,
+    node_volume_record_bytes,
     nonconverged_steps_per_node,
     read_domain_balance,
     read_dt_limiter,
     read_edge_flux,
+    read_exchange_applied,
+    read_swmm_conduit_attribution,
     read_swmm_link_flow_diag,
     read_swmm_node_path3,
     read_swmm_node_path3_step,
+    read_swmm_node_trace,
+    read_swmm_node_volume,
     read_swmm_step_diag,
     read_wet_cells,
 )
@@ -120,7 +134,7 @@ def test_step_diag_decodes_every_field_of_every_ragged_record(tmp_path):
 
 def _step_record_v2(simtime, dt, trials, bad_nodes, p3_pos, p3_neg, link_volume, n_sub, n_bad_sub, clock) -> bytes:
     fixed = struct.pack(
-        "<ddiiddd" "iid", simtime, dt, trials, len(bad_nodes), p3_pos, p3_neg, link_volume, n_sub, n_bad_sub, clock
+        "<ddiidddiid", simtime, dt, trials, len(bad_nodes), p3_pos, p3_neg, link_volume, n_sub, n_bad_sub, clock
     )
     return fixed + b"".join(struct.pack("<i", n) for n in bad_nodes)
 
@@ -561,3 +575,330 @@ def test_the_solve_and_log_children_sit_after_the_four_swmm_children_in_the_disp
     assert order[swmm : swmm + 5] == ["SWMM", "SWMM_XFER", "SWMM_MPI", "SWMM_STEP", "SWMM_OTHER"]
     assert order.index("SWMM_SOLVE") > order.index("SWMM_OTHER")
     assert order.index("SWMM_LOG") > order.index("SWMM_OTHER")
+
+
+# ---------------------------------------------------------------------------------------------
+# DR-1 readers added for the node failure grades (DNV2, DNT1, DCA1, DEA1)
+# ---------------------------------------------------------------------------------------------
+
+NEW_MAGICS = {
+    "dnv1": 0x444E5631,
+    "dnv2": 0x444E5632,
+    "dnt1": 0x444E5431,
+    "dca1": 0x44434131,
+    "dea1": 0x44454131,
+}
+
+
+def _magic_header(kind: str, n_items: int, version: int = 1, value_width: int = 8) -> bytes:
+    return struct.pack("<4i", NEW_MAGICS[kind], version, value_width, n_items)
+
+
+def _dnv1_body(t_end, d_v, d_node_volume, link_storage, inflow, outflow, steps) -> bytes:
+    n = len(d_v)
+    blob = struct.pack("<d", t_end)
+    for column in (d_v, d_node_volume, link_storage, inflow, outflow):
+        blob += struct.pack(f"<{n}d", *column)
+    for branch in range(3):
+        blob += struct.pack(f"<{n}i", *(row[branch] for row in steps))
+    return blob
+
+
+def _dnv2_body(
+    t_end,
+    d_v,
+    d_node_volume,
+    link_storage,
+    inflow,
+    outflow,
+    q_lost,
+    d_drop,
+    c_floor,
+    gind_link,
+    gind_lateral,
+    gind_exchange,
+    steps,
+) -> bytes:
+    n = len(d_v)
+    blob = struct.pack("<d", t_end)
+    for column in (
+        d_v,
+        d_node_volume,
+        link_storage,
+        inflow,
+        outflow,
+        q_lost,
+        d_drop,
+        c_floor,
+        gind_link,
+        gind_lateral,
+        gind_exchange,
+    ):
+        blob += struct.pack(f"<{n}d", *column)
+    for branch in range(3):
+        blob += struct.pack(f"<{n}i", *(row[branch] for row in steps))
+    return blob
+
+
+def test_node_volume_dispatches_dnv1_and_dnv2_on_the_magic(tmp_path):
+    """Property: the header magic selects the record layout, DNV1 carries the five old volume columns and DNV2
+    adds q_lost, d_drop, c_floor and the three gind terms, each converted from ft3 to m3.
+
+    Class: one DNV1 and one DNV2 file over two nodes with every field a distinct value.
+    Why: the hold's DNV1 files must stay readable while a new build writes DNV2 under the same key; a reader
+    that pins one magic refuses the other, and one that reads DNV2 with the DNV1 stride mis-slices every
+    record after the first.
+    What kills it: a fixed stride, a missing conversion, or a swapped q_lost/d_drop/c_floor column.
+    Second correct implementation: dispatch on the magic into two structured dtypes; same values.
+    """
+    assert (NEW_MAGICS["dnv1"], NEW_MAGICS["dnv2"]) == (MAGIC_SWMM_NODE_VOLUME, MAGIC_SWMM_NODE_VOLUME_V2)
+    assert node_volume_record_bytes(2, version=1) == 8 + 52 * 2
+    assert node_volume_record_bytes(2, version=2) == 8 + 100 * 2
+    nodes = _names(tmp_path / "swmm_node_volume.nodes", ["J1", "J2"])
+    dnv1 = _write(
+        tmp_path / "v1.bin",
+        _magic_header("dnv1", 2),
+        _dnv1_body(
+            60.0,
+            [1.0, 2.0],
+            [0.5, 1.0],
+            [0.25, 0.5],
+            [3.0, 4.0],
+            [0.0, 0.0],
+            [(2, 0, 0), (1, 1, 0)],
+        ),
+    )
+    ds1 = read_swmm_node_volume(dnv1, nodes)
+    assert ds1.attrs["record_version"] == "DNV1"
+    assert "q_lost_m3" not in ds1 and "d_drop_m3" not in ds1
+    np.testing.assert_allclose(ds1["node_dv_m3"].values, np.array([[1.0, 2.0]]) * FT3_TO_M3_FACTOR)
+    np.testing.assert_array_equal(ds1["steps_surcharged"].values, [[0, 1]])
+    dnv2 = _write(
+        tmp_path / "v2.bin",
+        _magic_header("dnv2", 2),
+        _dnv2_body(
+            120.0,
+            [1.0, 2.0],
+            [0.5, 1.0],
+            [0.25, 0.5],
+            [3.0, 4.0],
+            [0.0, 0.0],
+            [0.125, 0.25],
+            [0.375, 0.5],
+            [0.0625, 0.03125],
+            [1.5, 2.5],
+            [0.75, 1.25],
+            [0.5, 0.25],
+            [(2, 0, 0), (1, 1, 0)],
+        ),
+    )
+    ds2 = read_swmm_node_volume(dnv2, nodes)
+    assert ds2.attrs["record_version"] == "DNV2"
+    for name, expected in {
+        "q_lost_m3": [0.125, 0.25],
+        "d_drop_m3": [0.375, 0.5],
+        "c_floor_m3": [0.0625, 0.03125],
+        "gind_link_m3": [1.5, 2.5],
+        "gind_lateral_m3": [0.75, 1.25],
+        "gind_exchange_m3": [0.5, 0.25],
+    }.items():
+        np.testing.assert_allclose(ds2[name].values, np.array([expected]) * FT3_TO_M3_FACTOR)
+    np.testing.assert_array_equal(ds2["steps_flooded"].values, [[0, 0]])
+    unknown = _write(tmp_path / "bad.bin", struct.pack("<4i", 0x444E5639, 1, 8, 2))
+    with pytest.raises(ProcessingError, match="expected 0x444e5631"):
+        read_swmm_node_volume(unknown, nodes)
+    with pytest.raises(ProcessingError, match="whole number"):
+        read_swmm_node_volume(_write(tmp_path / "cut.bin", dnv2.read_bytes() + b"\x00"), nodes)
+
+
+def _trace_body(t_end, dt, trials, nodes_payload) -> bytes:
+    blob = struct.pack("<ddii", t_end, dt, trials, 0)
+    for branch, flags, values in nodes_payload:
+        blob += struct.pack("<ii", branch, flags) + struct.pack("<18d", *values)
+    return blob
+
+
+def test_node_trace_maps_every_step_header_and_node_field_in_the_fixed_order(tmp_path):
+    """Property: DNT1 decodes the 24-byte step header and, per node in sidecar order, branch, flags and the 18 f64
+    fields in the architecture's order, keeping engine units with their conversion factors.
+
+    Class: two steps by two nodes whose 18 fields are consecutive distinct numbers per node.
+    Why: the 18 fields have no names on disk, so one offset error shifts every later field and a swapped node order
+    swaps whole records; the trace is the only source of the per-step terms T6/T9/T11 read.
+    What kills it: a stride that ignores the 24-byte header, a permuted field tuple, or a node-block stride that
+    reads the 18 f64 node-major layout as field-major.
+    Second correct implementation: ``np.frombuffer`` with explicit per-field offsets; same arrays.
+    """
+    assert NEW_MAGICS["dnt1"] == MAGIC_SWMM_NODE_TRACE
+    assert node_trace_record_bytes(2) == 24 + 152 * 2
+    nodes = _names(tmp_path / "swmm_node_trace.nodes", ["A", "B"])
+    a_values = [float(i) for i in range(1, 19)]
+    b_values = [float(100 + i) for i in range(1, 19)]
+    path = _write(
+        tmp_path / "t.bin",
+        _magic_header("dnt1", 2),
+        _trace_body(10.0, 0.5, 3, [(0, 0x05, a_values), (2, 0x80, b_values)]),
+        _trace_body(10.5, 0.25, 7, [(1, 0x02, [v * 2 for v in a_values]), (0, 0x00, [v * 3 for v in b_values])]),
+    )
+    ds = read_swmm_node_trace(path, nodes)
+    assert ds.sizes == {"swmm_step": 2, "node_id": 2}
+    np.testing.assert_array_equal(ds["time_s"].values, [10.0, 10.5])
+    np.testing.assert_array_equal(ds["dt"].values, [0.5, 0.25])
+    np.testing.assert_array_equal(ds["trials"].values, [3, 7])
+    np.testing.assert_array_equal(ds["node_branch"].values, [[0, 2], [1, 0]])
+    np.testing.assert_array_equal(ds["node_flags"].values, [[0x05, 0x80], [0x02, 0x00]])
+    expected = {
+        "node_dv": 0,
+        "node_old_volume": 1,
+        "node_new_volume": 2,
+        "node_depth_old": 3,
+        "node_depth_last": 4,
+        "node_depth_new_before_clamps": 5,
+        "node_depth_new": 6,
+        "node_surface_area": 7,
+        "node_new_surface_area": 8,
+        "node_own_area": 9,
+        "node_overflow": 10,
+        "node_flow_lost": 11,
+        "node_link_inflow": 12,
+        "node_link_outflow": 13,
+        "node_lateral_inflow": 14,
+        "node_exchange_applied": 15,
+        "node_link_volume": 16,
+        "node_head_increment": 17,
+    }
+    for name, offset in expected.items():
+        np.testing.assert_array_equal(
+            ds[name].values,
+            [[a_values[offset], b_values[offset]], [2 * a_values[offset], 3 * b_values[offset]]],
+        )
+    assert ds["node_dv"].attrs["units"] == "ft3"
+    assert ds["node_dv"].attrs["to_m3_factor"] == FT3_TO_M3_FACTOR
+    assert ds["node_link_inflow"].attrs["units"] == "cfs"
+    assert ds["node_link_inflow"].attrs["to_m3s_factor"] == FT3_TO_M3_FACTOR
+    assert ds["node_depth_new"].attrs["units"] == "ft"
+    empty = read_swmm_node_trace(_write(tmp_path / "e.bin", _magic_header("dnt1", 2)), nodes)
+    assert empty.sizes["swmm_step"] == 0 and "node_dv" in empty
+    with pytest.raises(ProcessingError, match="whole number"):
+        read_swmm_node_trace(_write(tmp_path / "cut.bin", path.read_bytes() + b"\x00"), nodes)
+    with pytest.raises(ProcessingError, match="n_items"):
+        read_swmm_node_trace(path, _names(tmp_path / "short.nodes", ["A"]))
+    with pytest.raises(ProcessingError, match="header has"):
+        read_swmm_node_trace(_write(tmp_path / "wrong.bin", _magic_header("dnv2", 2)), nodes)
+
+
+_DCA1_COLUMNS = (
+    "v_start",
+    "v_end",
+    "h1_start",
+    "h1_end",
+    "h2_start",
+    "h2_end",
+    "attrib_end1",
+    "attrib_end2",
+    "abs_q_dt",
+)
+
+
+def _dca1_body(t_end, n_steps, columns) -> bytes:
+    m = len(columns["v_start"])
+    blob = struct.pack("<dii", t_end, n_steps, 0)
+    for name in _DCA1_COLUMNS:
+        blob += struct.pack(f"<{m}d", *columns[name])
+    return blob
+
+
+def test_conduit_attribution_decodes_the_nine_snapshot_columns_and_n_steps(tmp_path):
+    """Property: DCA1 maps each of the nine f64 columns to its own variable in m3 on the right conduit and interval,
+    and keeps the interval's n_steps as a coordinate.
+
+    Class: two intervals by two conduits, every value distinct.
+    Why: e_end and g are snapshot differences; a swapped v_* or h*_* column changes the gap's sign or magnitude, and
+    abs_q_dt is the only denominator of the e_end tolerance.
+    What kills it: reading the 16-byte record header as one of the columns, or dropping the ft3 conversion.
+    Second correct implementation: structured dtype memmap of the whole record; same arrays.
+    """
+    assert NEW_MAGICS["dca1"] == MAGIC_SWMM_CONDUIT_ATTRIBUTION
+    assert conduit_attribution_record_bytes(2) == 16 + 72 * 2
+    links = _names(tmp_path / "swmm_conduit_attribution.links", ["C1", "C2"])
+    columns_1 = {name: [float(10 * i + j) for j in range(2)] for i, name in enumerate(_DCA1_COLUMNS, start=1)}
+    columns_2 = {name: [float(100 + 10 * i + j) for j in range(2)] for i, name in enumerate(_DCA1_COLUMNS, start=1)}
+    path = _write(
+        tmp_path / "a.bin",
+        _magic_header("dca1", 2),
+        _dca1_body(60.0, 4, columns_1),
+        _dca1_body(120.0, 8, columns_2),
+    )
+    ds = read_swmm_conduit_attribution(path, links)
+    assert list(ds["link_id"].values) == ["C1", "C2"]
+    np.testing.assert_array_equal(ds["time_s"].values, [60.0, 120.0])
+    np.testing.assert_array_equal(ds["n_steps"].values, [4, 8])
+    expected_names = (
+        "conduit_volume_start_m3",
+        "conduit_volume_end_m3",
+        "half_volume_end1_start_m3",
+        "half_volume_end1_end_m3",
+        "half_volume_end2_start_m3",
+        "half_volume_end2_end_m3",
+        "attribution_end1_m3",
+        "attribution_end2_m3",
+        "abs_q_dt_m3",
+    )
+    for variable, column in zip(expected_names, _DCA1_COLUMNS, strict=True):
+        np.testing.assert_allclose(
+            ds[variable].values,
+            np.array([columns_1[column], columns_2[column]]) * FT3_TO_M3_FACTOR,
+        )
+    assert ds["attribution_end1_m3"].attrs["units"] == "m3"
+    with pytest.raises(ProcessingError, match="negative n_steps"):
+        read_swmm_conduit_attribution(
+            _write(tmp_path / "neg.bin", _magic_header("dca1", 2), _dca1_body(60.0, -1, columns_1)), links
+        )
+    with pytest.raises(ProcessingError, match="whole number"):
+        read_swmm_conduit_attribution(_write(tmp_path / "cut.bin", path.read_bytes() + b"\x00"), links)
+
+
+def test_exchange_applied_decodes_the_step_section_then_the_window_section(tmp_path):
+    """Property: DEA1 splits its body into n_steps step records {t_end, q_applied[c]} and n_windows window records
+    {w_end, vol_into_sewer[c], vol_to_surface[c]}, converting the flows to m3/s and the volumes to m3.
+
+    Class: two steps and one window over two coupling nodes, every value distinct.
+    Why: the two sections have different strides and no marker between them, so the header's counts are the only way
+    to find where the window section starts; a reader that assumes one record shape mis-reads every window volume.
+    What kills it: ignoring n_windows, reading the window section first, or omitting the ft3 factor.
+    Second correct implementation: two memmaps at computed offsets; same arrays.
+    """
+    assert NEW_MAGICS["dea1"] == MAGIC_EXCHANGE_APPLIED
+    assert exchange_applied_step_record_bytes(2) == 8 + 8 * 2
+    assert exchange_applied_window_record_bytes(2) == 8 + 16 * 2
+    nodes = _names(tmp_path / "coupling_nodes.txt", ["Node1", "Node2"])
+    path = _write(
+        tmp_path / "x.bin",
+        struct.pack("<6i", NEW_MAGICS["dea1"], 1, 8, 2, 2, 1),
+        struct.pack("<d", 5.0) + struct.pack("<2d", 1.0, 2.0),
+        struct.pack("<d", 6.0) + struct.pack("<2d", -3.0, 4.0),
+        struct.pack("<d", 60.0) + struct.pack("<2d", 7.0, 8.0) + struct.pack("<2d", 9.0, 10.0),
+    )
+    ds = read_exchange_applied(path, nodes)
+    assert ds.sizes == {"swmm_step": 2, "window": 1, "node_id": 2}
+    np.testing.assert_array_equal(ds["time_s"].values, [5.0, 6.0])
+    np.testing.assert_array_equal(ds["window_end_s"].values, [60.0])
+    np.testing.assert_allclose(
+        ds["exchange_applied_m3s"].values, np.array([[1.0, 2.0], [-3.0, 4.0]]) * FT3_TO_M3_FACTOR
+    )
+    np.testing.assert_allclose(ds["into_sewer_m3"].values, np.array([[7.0, 8.0]]) * FT3_TO_M3_FACTOR)
+    np.testing.assert_allclose(ds["to_surface_m3"].values, np.array([[9.0, 10.0]]) * FT3_TO_M3_FACTOR)
+    empty = read_exchange_applied(
+        _write(tmp_path / "e.bin", struct.pack("<6i", NEW_MAGICS["dea1"], 1, 8, 2, 0, 0)), nodes
+    )
+    assert empty.sizes == {"swmm_step": 0, "window": 0, "node_id": 2}
+    with pytest.raises(ProcessingError, match="disagrees"):
+        read_exchange_applied(_write(tmp_path / "short.bin", path.read_bytes()[:-8]), nodes)
+    with pytest.raises(ProcessingError, match="negative record count"):
+        read_exchange_applied(
+            _write(tmp_path / "neg.bin", struct.pack("<6i", NEW_MAGICS["dea1"], 1, 8, 2, -1, 0)), nodes
+        )
+    with pytest.raises(ProcessingError, match="n_nodes"):
+        read_exchange_applied(path, _names(tmp_path / "other_nodes.txt", ["Node1"]))
+    with pytest.raises(ProcessingError, match="header has"):
+        read_exchange_applied(_write(tmp_path / "wrong.bin", struct.pack("<6i", 0x44454139, 1, 8, 2, 0, 0)), nodes)

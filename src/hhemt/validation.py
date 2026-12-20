@@ -2912,6 +2912,14 @@ def _validate_coupling_diagnostics(cfg_system: system_config, cfg_analysis: anal
         "swmm_diagnostic_node_volume": bool(getattr(cfg_analysis, "swmm_diagnostic_node_volume", False)),
         "swmm_stock_ponding": bool(getattr(cfg_analysis, "swmm_stock_ponding", False)),
         "swmm_diagnostic_exchange_hold": bool(getattr(cfg_analysis, "swmm_diagnostic_exchange_hold", False)),
+        "swmm_diagnostic_conduit_attribution": bool(
+            getattr(cfg_analysis, "swmm_diagnostic_conduit_attribution", False)
+        ),
+        "swmm_diagnostic_node_trace": getattr(cfg_analysis, "swmm_diagnostic_node_trace", None) is not None,
+        "swmm_test_ponded_state_consistent": bool(getattr(cfg_analysis, "swmm_test_ponded_state_consistent", False)),
+        "swmm_test_store_drop_booked": bool(getattr(cfg_analysis, "swmm_test_store_drop_booked", False)),
+        "swmm_test_min_surfarea_off": bool(getattr(cfg_analysis, "swmm_test_min_surfarea_off", False)),
+        "swmm_test_relaxation_converged": bool(getattr(cfg_analysis, "swmm_test_relaxation_converged", False)),
         "require_launch_provenance": bool(getattr(cfg_analysis, "require_launch_provenance", False)),
         "swmm_coupling_interval": getattr(cfg_analysis, "swmm_coupling_interval", 1) != 1,
         "swmm_coupling_lag": getattr(cfg_analysis, "swmm_coupling_lag", 0) != 0,
@@ -2959,6 +2967,14 @@ def _validate_coupling_diagnostics(cfg_system: system_config, cfg_analysis: anal
             message=f"swmm_diagnostic_links names a file that does not exist: {links}",
             current_value=links,
             fix_hint="Correct the path to an existing file of link names, or set swmm_diagnostic_links to ALL",
+        )
+    trace = getattr(cfg_analysis, "swmm_diagnostic_node_trace", None)
+    if trace is not None and not Path(trace).is_file():
+        result.add_error(
+            field="analysis.swmm_diagnostic_node_trace",
+            message=f"swmm_diagnostic_node_trace names a file that does not exist: {trace}",
+            current_value=trace,
+            fix_hint="Correct the path to an existing file of node names, or leave swmm_diagnostic_node_trace unset",
         )
 
 

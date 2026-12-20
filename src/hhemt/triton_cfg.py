@@ -179,6 +179,16 @@ SWMM_DIAG_NODE_PATH3_KEY = "swmm_diag_node_path3_per_step"
 SWMM_DIAG_NODE_VOLUME_KEY = "swmm_diag_node_volume"
 SWMM_STOCK_PONDING_KEY = "swmm_stock_ponding"
 SWMM_DIAG_EXCHANGE_HOLD_KEY = "swmm_diag_exchange_hold"
+SWMM_DIAG_CONDUIT_ATTRIBUTION_KEY = "swmm_diag_conduit_attribution"
+SWMM_DIAG_NODE_TRACE_KEY = "swmm_diag_node_trace"
+#: The four default-off test switches of the solver. Each cfg key is spelled as the analysis field that selects it, and
+#: the mapping placeholder is the upper-cased name without the ``swmm_`` prefix.
+SWMM_TEST_SWITCHES = (
+    ("TEST_PONDED_STATE_CONSISTENT", "swmm_test_ponded_state_consistent"),
+    ("TEST_STORE_DROP_BOOKED", "swmm_test_store_drop_booked"),
+    ("TEST_MIN_SURFAREA_OFF", "swmm_test_min_surfarea_off"),
+    ("TEST_RELAXATION_CONVERGED", "swmm_test_relaxation_converged"),
+)
 SWMM_COUPLING_INTERVAL_KEY = "swmm_coupling_interval"
 SWMM_COUPLING_LAG_KEY = "swmm_coupling_lag"
 SWMM_SUBSTEP_KEY = "swmm_substep"
@@ -262,6 +272,13 @@ def render_triton_cfg(mapping: dict, *, coupled: bool) -> str:
             extra.append(f"{SWMM_STOCK_PONDING_KEY}=1")
         if values.get("DIAG_EXCHANGE_HOLD"):
             extra.append(f"{SWMM_DIAG_EXCHANGE_HOLD_KEY}=1")
+        if values.get("DIAG_CONDUIT_ATTRIBUTION"):
+            extra.append(f"{SWMM_DIAG_CONDUIT_ATTRIBUTION_KEY}=1")
+        if values.get("DIAG_NODE_TRACE") is not None:
+            extra.append(f'{SWMM_DIAG_NODE_TRACE_KEY}="{values["DIAG_NODE_TRACE"]}"')
+        for placeholder, key in SWMM_TEST_SWITCHES:
+            if values.get(placeholder):
+                extra.append(f"{key}=1")
         links = values.get("DIAG_LINKS")
         if links is not None:
             written = links if links == DIAG_LINKS_ALL else f'"{links}"'
@@ -323,6 +340,14 @@ def _coupling_diagnostic_settings(cfg_analysis) -> dict:
         settings["STOCK_PONDING"] = 1
     if getattr(cfg_analysis, "swmm_diagnostic_exchange_hold", False):
         settings["DIAG_EXCHANGE_HOLD"] = 1
+    if getattr(cfg_analysis, "swmm_diagnostic_conduit_attribution", False):
+        settings["DIAG_CONDUIT_ATTRIBUTION"] = 1
+    trace = getattr(cfg_analysis, "swmm_diagnostic_node_trace", None)
+    if trace is not None:
+        settings["DIAG_NODE_TRACE"] = trace
+    for placeholder, field in SWMM_TEST_SWITCHES:
+        if getattr(cfg_analysis, field, False):
+            settings[placeholder] = 1
     interval = getattr(cfg_analysis, "swmm_coupling_interval", 1)
     if interval != 1:
         settings["COUPLING_INTERVAL"] = interval
