@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:bff66512e43c12372b2000f46a7f942a855f00caadd8ab0c78384e1766954263",
+  "pageVersion": "sha256:45c8f045219f19b32a18f013d83be364510d7ce99c4de1e304d468a073e0e220",
   "claims": [
     {
       "id": "claim_c541ab370aac45898adf99e4615da7fc",
@@ -539,10 +539,28 @@
           "version": "repo-lines-v1:sha256:0c2f4e44e611fa35e9cb6505676ef7bcd814a46e789f81ccd9d3410ea7ee2fff:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYxZTM0NzhhMWNkNzVlNWM2ZmJjOTYzNGM0MmQwN2E2NWFjODdjNjAyMWM1ZjE2YzNmYjJjOWE0MDUyOWI3OGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUwNmZlMDdlYTlmMTc2ZjY2NmExYTVhMWU3YzE0OWE5OGM2ZmMxZjQ1MDczNjU0NTdmOGYzZTk0NWZlOGNhNzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ2NWM4NjhhMTQyODEyMDkxZTAyOGVmNzU5NDQ5YWE5YmZmMDVjNDMzZTRmODQzM2NmNjE2NTBhMGRmNTAzMDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQzNjUwOGQ4MjUzNzYyYWJlYmY5NGU2YWY5MzNkMDBmMTZhYjY4MjBhZWU2ZjRhNGEwYmMyM2YwNjRlOWQ4NmUifQ"
         }
       ]
+    },
+    {
+      "id": "claim_a8fee4d69c0f424faf2380c4c4b6046a",
+      "statement": "The conda runtime installs pytest-admission==0.7.0 from environment.yaml's pip subsection; installing the plugin does not declare a toolchain venue or require the compile tier, which have separate environment controls.",
+      "evidence": [
+        {
+          "resource": "repo://environment.yaml#L155-L170",
+          "version": "repo-lines-v1:sha256:85fe7e42d7a28c6b1054e29a7a17cad9614718ff84d4684f7c418611c579107f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2NTU2ZWY5ODM4MjYwNmJjNzZiZDlkNGIyNzNiMmNiNGY1YTdmMDEzYWVmZjE3OTJhYTkxMjgwYWNjZjM0ZTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5Nzg4ODYyYTMwZDZjMzM1ZTcyY2QwNTQyY2YyNmYzZjA2MzQzMGQwYTFkNzRkMmY0NTFiNTE4NWI3ZmE0Y2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ1NmUzNDMyOTIyNzNiMTQ3MTIyMmEzN2M1YWVhZmYzNjc1NzQ2ZWFmNjBmMGI4YzE0ZjVmM2ZhNjY5MWY3ZTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://pyproject.toml#L356-L358",
+          "version": "repo-lines-v1:sha256:79d8eabb1707544386521b5283edde63dc6d87ec1eac8d964a6c398ed613335f:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2UxNzIzOGMyZDY5MmFjYzkzYjllY2M1ZjVmNzEyMDRmNGQ1OTMzOTc2Mzc3NzkxMzNiNGY1MDE4OTAyZGVjNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGJhNDI3NmMzNjkyNmNhODQwYWNmYzA5MjI0MmRlZmU5ZDYwOTFjZjAzMTAxNmM0MzFjMGE4OTA1NzFhOTA0ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWYyMjRiMmQ2NTQzNzE5ODNmMTJiZTZjMTAzYmMzYjQzNDViODY3MzllODUzNDI4ZThhYjllM2RiZDNhMDQ2NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjliMjRmOTkzY2I1YmEwZmYyM2Q2MmQwYWQxZjY0OTQyMGRmNDQ0ZTRhZjU5OTk5YjkxNzAyZjZjNzQ2ZDhlNyJ9"
+        },
+        {
+          "resource": "repo://src/hhemt/_compile_venue.py#L41-L75",
+          "version": "repo-lines-v1:sha256:766daeedbe1a4198d3a818685681a6098b7c2a12834bde70e743a96399378bb3:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY3NjUyNmYyN2IwYTlkYTYyYWJkMDZiOGFjNTVhYTVkMjBlZDRmOGU0YjU3YzYwZjJkYTcwZjY2NGViMzFhZTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjYmNhMzNlMTNjYmI0MmVjNmE0YjEyODhkZmEzNzg4MjcxZmE1NWYxNzJmYTUwMzI5N2ZlMGIzZjM1ZGY1NDEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFjMjVmYjRkMTcyNzcxOWRkY2RhYzZjYWNhM2Y2MjBkODMxZWE1NDQwZTE0NDE2Nzc4ZGE0Nzc0YWQ5MGQwZjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA0MGM2ZmQxZmViZDIyNDNmMTI1N2YxYjg4ZGM3Y2ZjODE2N2E2Y2E1ODcxNjZiYjY1YjdjNWY0OTY4MjlhMGMifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T05:15:16.549Z"
+    "at": "2026-12-20T05:20:12.038Z"
   }
 }

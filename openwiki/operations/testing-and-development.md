@@ -5,7 +5,7 @@ description: Local test selections, CI admission and execution, build venues, ca
 tags: [testing, development, cache, slurm]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:15:16.549Z
+    at: 2026-12-20T05:20:12.038Z
 sources:
   - id: openwiki-source-c76dbd374b147a4d382c3c19
     resource: repo://.github/workflows/compile-tests.yml
@@ -29,6 +29,8 @@ sources:
     resource: repo://docs/contributing.md
   - id: openwiki-source-6431b9f0656094a245085339
     resource: repo://docs/explanation/testing-the-toolkit.md
+  - id: openwiki-source-790678b0228405d401f13444
+    resource: repo://environment.yaml
   - id: openwiki-source-c59fe4336a371ea1052a01dd
     resource: repo://justfile
   - id: openwiki-source-05ccef8d4cf1698187f20464
@@ -55,7 +57,7 @@ sources:
     resource: repo://src/hhemt/suite/partition.py
   - id: openwiki-source-1eb6a61d042052ba1402c2eb
     resource: repo://uv.lock
-generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
+generated: { by: "omp", at: "2026-12-20T05:20:12.038Z" }
 ---
 
 # Development checks, suite campaigns, and fixture caches
@@ -63,6 +65,8 @@ generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
 ## Snapshot boundary
 
 This checkout omits the Python test corpus and the admission and isolation manifests referenced by CI. Root `conftest.py`, recipes, workflow definitions, and suite/cache code describe the intended procedures, not present coverage or a passing suite. Fixture-closure marker derivation and list-based collection depend on the missing test-side `tests/conftest.py`.
+
+Both `tests/` and `test_data/` are tracked at `HEAD`; their files are omitted from this working snapshot, not deleted upstream.
 
 ## Environments and focused checks
 
@@ -97,6 +101,8 @@ Both hosted solver workflows check `tests/cluster_only_nodes.toml` against the d
 Both diagnostics produce provisional rows against a digest-checked historical `unproven` population: `selected` comes from the workflow arguments; `outcome` comes from the run records and defaults to `not evaluated` when absent. The local F runner instead reads its own digest-bound catalogue and membership evidence from the checkout. Use the declared scope and its evidence together; a provisional row does not change catalogue membership.
 
 The test extra and lock pin `pytest-admission==0.7.0`. Its package-specific uv cutoff is `2026-12-12T02:25:42Z`; the global cutoff for other packages remains `2026-11-16T17:00:00Z`.
+
+The conda runtime also installs `pytest-admission==0.7.0` from the `pip:` subsection of `environment.yaml`. This makes the launch guard available in the conda environment; installing it neither declares a toolchain venue nor makes the compile tier required.
 
 The isolated launcher also accepts `--nodes` to bypass collection and run explicitly supplied node IDs in order. When `HHEMT_EFFECTIVE_INPUTS` is set, it loads `record_effective_inputs` explicitly on each node's pytest command line rather than via inherited plugin environment, so a child pytest launched by a test does not inherit that setting.
 

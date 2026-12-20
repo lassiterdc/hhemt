@@ -5,7 +5,7 @@ description: Choose a rebuild floor, understand mtime and log invalidation, and 
 tags: [reprocessing, retention, recovery]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:15:16.549Z
+    at: 2026-12-20T05:20:12.038Z
 sources:
   - id: openwiki-source-4cbe2a3b27f6672d80e091b7
     resource: repo://docs/how-to/forcing-reruns.md
@@ -39,7 +39,7 @@ sources:
     resource: repo://src/hhemt/wipe_guard.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
+generated: { by: "omp", at: "2026-12-20T05:20:12.038Z" }
 ---
 
 # Reprocessing, invalidation, and data retention
@@ -89,6 +89,8 @@ Removal writes an atomic `pending` scenario record before deletion, deletes with
 Retained status is not a replacement for every live resource measurement. Consolidation skips resource validation if `actual_nTasks` is absent or entirely null, including when member consolidation has removed all scenario directories. The resulting lack of mismatches is not proof of measured resource agreement.
 
 Once raw output has gone, a scenario-processing correction cannot be recovered by reprocessing alone. The recompute resolver explicitly maps simulation defects to rerun, scenario-processing defects to reprocess only if raw data remains (otherwise rerun), consolidation defects to reconsolidation, and cosmetic defects to rendering. Its scope is explicit, not inferred from changed source filenames. Check available rebuild inputs before discarding the only remaining consolidated copy.
+
+Completing an interrupted publication is not a processing correction. If TRITON cleared the last processable raw files after flagging the chapters but before publishing the unified series, retry processing normally. A retry can publish the already-written chapters without rereading raw timesteps when the [chapter recovery checks](../concepts/output-data-model.md#completion-and-crash-recovery) pass. Do not force the `process` floor when those chapters are the only surviving copy: invalidation deletes them and does not rerun the solver.
 
 ### Loose-coupled TRITON artifacts
 

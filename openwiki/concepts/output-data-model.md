@@ -5,7 +5,7 @@ description: Traces solver outputs through scenario datasets into analysis and e
 tags: [outputs, datatree, zarr, netcdf, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-18T05:17:55.779Z
+    at: 2026-12-20T05:20:12.038Z
 sources:
   - id: openwiki-source-50e34414937b57290a25c934
     resource: repo://docs/reference/output-data-model.md
@@ -43,7 +43,7 @@ sources:
     resource: repo://src/hhemt/utils.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-18T05:17:55.779Z" }
+generated: { by: "omp", at: "2026-12-20T05:20:12.038Z" }
 ---
 
 # Processed stores and consolidated DataTree
@@ -122,6 +122,10 @@ Exporting `max_flood_depth` verifies the adapter's recorded terrain file and SHA
 ## Completion and crash recovery
 
 A gridded TRITON series is built from independently flagged chapter stores. Resume uses covered timestep coordinates, not a count of chapters. Before merging, the Zarr publisher requires chapter indexes contiguous from zero; it refuses a missing interior chapter instead of publishing a gapped result. Publication occurs through a temporary store and rename; the `{artifact}.done` marker follows completed publication and authorizes chapter cleanup. A leftover chapter directory after that marker is not by itself incomplete data. The NetCDF arm similarly publishes one file, flags it, then removes chapters.
+
+If per-chapter clearing reclaims the last processable raw file before unified publication, a retry can publish directly from the chapters. The raw directory must still exist, the unified `.done` marker must be absent, and the remaining flagged stores must form a nonempty chapter sequence starting at zero with no gaps. The shared writer loads no raw timesteps on this path; it publishes the chapters as Zarr or NetCDF according to `target_processed_output_type`.
+
+A missing raw directory raises `FileNotFoundError` before the chapter check. An existing directory with no processable files and no flagged stores also raises `FileNotFoundError`, with a distinct message; side files alone do not count as processable output. A nonempty but gapped set raises `ProcessingError`. Index continuity admits publication of the retained chapters; it cannot reconstruct missing raw data.
 
 Analysis consolidation updates the store in place: it may hold the only remaining copy of the series. The finalizer removes the root consolidation stamp, writes summaries, performs any remaining serial series consolidation, and verifies and clears elected scenario stores. It writes root attributes last inside the write block; deferred metadata consolidation then rebuilds the index. Reuse requires a current root stamp and a matching log completion verdict, input fingerprint, and producing-build check. An allocated store additionally requires current completion records for required events, a compatible layout, and a consolidated index.
 
