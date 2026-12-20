@@ -104,11 +104,6 @@ capability = "scheduler"
 evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
 
 [[node]]
-id = "tests/test_synth_compute_sensitivity_report.py::test_r12_combined_report_assembles_from_two_sensitivity_masters"
-capability = "scheduler"
-evidence = "src/hhemt/bundle/_combine.py::_sweep_stale_working_folders::subprocess.run#1"
-
-[[node]]
 id = "tests/test_synth_delete.py::test_pre_delete_guards_override_proceeds_when_recovery_holds_unconfirmed_job"
 capability = "scheduler"
 evidence = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1; src/hhemt/slurm_liveness.py::_slurm_job_is_live::subprocess.run#1; src/hhemt/workflow.py::SnakemakeWorkflowBuilder._recover_inflight_via_comment::subprocess.run#1; src/hhemt/workflow.py::_squeue_live_jobids::subprocess.run#1"

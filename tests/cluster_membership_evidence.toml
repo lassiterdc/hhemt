@@ -2267,6 +2267,14 @@ nodes = [
 
 [[unproven]]
 kind = "external"
+key = "pytest_admission"
+reason = "no [[external]] row"
+nodes = [
+  "tests/test_review_c1_compile_workflow.py::test_hosted_solver_partition_is_the_ruled_collection",
+]
+
+[[unproven]]
+kind = "external"
 key = "release_gate_probe"
 reason = "no [[external]] row"
 nodes = [
@@ -2654,6 +2662,7 @@ nodes = [
   "tests/test_check_docs_content_memo_review.py::test_a_derivation_that_cannot_be_pickled_still_fails_loudly_and_publishes_nothing",
   "tests/test_check_docs_content_memo_review.py::test_a_value_equal_to_itself_but_not_to_its_round_trip_copy_is_refused_on_every_call",
   "tests/test_check_docs_content_memo_review.py::test_the_refusal_is_scoped_to_its_key_and_name_pair",
+  "tests/test_checkout_slug_override.py::test_the_reaper_keeps_the_tier_the_variable_names_even_when_its_origin_is_gone",
   "tests/test_compile_lock.py::test_gate_runs_inside_the_lock",
   "tests/test_compile_lock.py::test_lock_timeout_names_the_lock_path",
   "tests/test_consolidate_zarr_metadata_migration_reviewer.py::test_a_format_2_store_without_its_zmetadata_ends_carrying_it",
@@ -4391,12 +4400,19 @@ kind = "hole"
 key = "src/hhemt/adapters/_hecras_family.py::build_shared::value-call#1"
 reason = "no [[hole]] row"
 nodes = [
+  "tests/test_hecras2dpipe_adapter.py::test_a_changed_minimum_area_table_changes_the_pipe_input_stamp_through_the_shared_build",
   "tests/test_hecras2dpipe_adapter.py::test_a_changed_network_input_is_a_new_shared_build_and_an_unchanged_one_is_not_rebuilt",
+  "tests/test_hecras2dpipe_adapter.py::test_a_minimum_area_below_the_translated_area_leaves_the_node_unchanged",
+  "tests/test_hecras2dpipe_adapter.py::test_a_minimum_area_for_an_unknown_node_is_refused_naming_it_and_builds_nothing",
   "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[culvert-opening-with-a-fixed-stage]",
   "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[inlet-on-external]",
   "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[pond-not-junction]",
   "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[runoff-on-external]",
   "tests/test_hecras2dpipe_adapter.py::test_an_untranslatable_network_is_refused_at_the_shared_build_naming_the_object",
+  "tests/test_hecras2dpipe_adapter.py::test_the_event_prepare_parameters_carry_the_event_timeout_not_the_script_default",
+  "tests/test_hecras2dpipe_adapter.py::test_the_pipe_input_stamp_follows_the_pipe_node_hydrograph_and_the_output_interval",
+  "tests/test_hecras2dpipe_adapter.py::test_the_pipe_node_minimum_area_table_raises_the_named_nodes_in_the_written_geometry",
+  "tests/test_hecras2dpipe_adapter.py::test_the_pipe_writer_writes_what_the_record_says_and_reads_no_other_input",
   "tests/test_hecras2dpipe_adapter.py::test_the_shared_build_writes_the_pipe_network_before_preparation_and_records_the_node_types",
   "tests/test_hecras_launch_patches10.py::test_the_shared_build_passes_the_preparation_script_a_timeout_longer_than_its_default",
   "tests/test_hecras_variable_seed_points.py::test_the_shared_build_writes_the_points_and_asks_the_script_not_to_mesh",
@@ -4407,12 +4423,19 @@ kind = "hole"
 key = "src/hhemt/adapters/_hecras_family.py::build_shared::value-call#2"
 reason = "no [[hole]] row"
 nodes = [
+  "tests/test_hecras2dpipe_adapter.py::test_a_changed_minimum_area_table_changes_the_pipe_input_stamp_through_the_shared_build",
   "tests/test_hecras2dpipe_adapter.py::test_a_changed_network_input_is_a_new_shared_build_and_an_unchanged_one_is_not_rebuilt",
+  "tests/test_hecras2dpipe_adapter.py::test_a_minimum_area_below_the_translated_area_leaves_the_node_unchanged",
+  "tests/test_hecras2dpipe_adapter.py::test_a_minimum_area_for_an_unknown_node_is_refused_naming_it_and_builds_nothing",
   "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[culvert-opening-with-a-fixed-stage]",
   "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[inlet-on-external]",
   "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[pond-not-junction]",
   "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[runoff-on-external]",
   "tests/test_hecras2dpipe_adapter.py::test_an_untranslatable_network_is_refused_at_the_shared_build_naming_the_object",
+  "tests/test_hecras2dpipe_adapter.py::test_the_event_prepare_parameters_carry_the_event_timeout_not_the_script_default",
+  "tests/test_hecras2dpipe_adapter.py::test_the_pipe_input_stamp_follows_the_pipe_node_hydrograph_and_the_output_interval",
+  "tests/test_hecras2dpipe_adapter.py::test_the_pipe_node_minimum_area_table_raises_the_named_nodes_in_the_written_geometry",
+  "tests/test_hecras2dpipe_adapter.py::test_the_pipe_writer_writes_what_the_record_says_and_reads_no_other_input",
   "tests/test_hecras2dpipe_adapter.py::test_the_shared_build_writes_the_pipe_network_before_preparation_and_records_the_node_types",
   "tests/test_hecras_launch_patches10.py::test_the_shared_build_passes_the_preparation_script_a_timeout_longer_than_its_default",
   "tests/test_hecras_variable_seed_points.py::test_the_shared_build_writes_the_points_and_asks_the_script_not_to_mesh",
@@ -4423,12 +4446,19 @@ kind = "hole"
 key = "src/hhemt/adapters/_hecras_family.py::build_shared::value-call#3"
 reason = "no [[hole]] row"
 nodes = [
+  "tests/test_hecras2dpipe_adapter.py::test_a_changed_minimum_area_table_changes_the_pipe_input_stamp_through_the_shared_build",
   "tests/test_hecras2dpipe_adapter.py::test_a_changed_network_input_is_a_new_shared_build_and_an_unchanged_one_is_not_rebuilt",
+  "tests/test_hecras2dpipe_adapter.py::test_a_minimum_area_below_the_translated_area_leaves_the_node_unchanged",
+  "tests/test_hecras2dpipe_adapter.py::test_a_minimum_area_for_an_unknown_node_is_refused_naming_it_and_builds_nothing",
   "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[culvert-opening-with-a-fixed-stage]",
   "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[inlet-on-external]",
   "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[pond-not-junction]",
   "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[runoff-on-external]",
   "tests/test_hecras2dpipe_adapter.py::test_an_untranslatable_network_is_refused_at_the_shared_build_naming_the_object",
+  "tests/test_hecras2dpipe_adapter.py::test_the_event_prepare_parameters_carry_the_event_timeout_not_the_script_default",
+  "tests/test_hecras2dpipe_adapter.py::test_the_pipe_input_stamp_follows_the_pipe_node_hydrograph_and_the_output_interval",
+  "tests/test_hecras2dpipe_adapter.py::test_the_pipe_node_minimum_area_table_raises_the_named_nodes_in_the_written_geometry",
+  "tests/test_hecras2dpipe_adapter.py::test_the_pipe_writer_writes_what_the_record_says_and_reads_no_other_input",
   "tests/test_hecras2dpipe_adapter.py::test_the_shared_build_writes_the_pipe_network_before_preparation_and_records_the_node_types",
   "tests/test_hecras_launch_patches10.py::test_the_shared_build_passes_the_preparation_script_a_timeout_longer_than_its_default",
   "tests/test_hecras_variable_seed_points.py::test_the_shared_build_writes_the_points_and_asks_the_script_not_to_mesh",
@@ -4863,6 +4893,7 @@ nodes = [
   "tests/test_check_docs_content_memo_review.py::test_a_derivation_that_cannot_be_pickled_still_fails_loudly_and_publishes_nothing",
   "tests/test_check_docs_content_memo_review.py::test_a_value_equal_to_itself_but_not_to_its_round_trip_copy_is_refused_on_every_call",
   "tests/test_check_docs_content_memo_review.py::test_the_refusal_is_scoped_to_its_key_and_name_pair",
+  "tests/test_checkout_slug_override.py::test_the_reaper_keeps_the_tier_the_variable_names_even_when_its_origin_is_gone",
   "tests/test_citation_gate.py::test_the_seeding_path_is_callable_with_the_signature_the_gate_declares",
   "tests/test_compile_lock.py::test_gate_runs_inside_the_lock",
   "tests/test_compile_lock.py::test_lock_timeout_names_the_lock_path",
@@ -4987,12 +5018,19 @@ nodes = [
   "tests/test_force_rerun_subject_vocabulary.py::test_the_rejected_key_is_still_rejected",
   "tests/test_force_rerun_subject_vocabulary.py::test_the_validator_messages_name_an_admitted_key",
   "tests/test_full_suite_disk_check.py::test_a_catalogue_off_its_bound_digest_is_refused",
+  "tests/test_hecras2dpipe_adapter.py::test_a_changed_minimum_area_table_changes_the_pipe_input_stamp_through_the_shared_build",
   "tests/test_hecras2dpipe_adapter.py::test_a_changed_network_input_is_a_new_shared_build_and_an_unchanged_one_is_not_rebuilt",
+  "tests/test_hecras2dpipe_adapter.py::test_a_minimum_area_below_the_translated_area_leaves_the_node_unchanged",
+  "tests/test_hecras2dpipe_adapter.py::test_a_minimum_area_for_an_unknown_node_is_refused_naming_it_and_builds_nothing",
   "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[culvert-opening-with-a-fixed-stage]",
   "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[inlet-on-external]",
   "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[pond-not-junction]",
   "tests/test_hecras2dpipe_adapter.py::test_a_node_type_refusal_names_the_node_and_leaves_the_shared_build_incomplete[runoff-on-external]",
   "tests/test_hecras2dpipe_adapter.py::test_an_untranslatable_network_is_refused_at_the_shared_build_naming_the_object",
+  "tests/test_hecras2dpipe_adapter.py::test_the_event_prepare_parameters_carry_the_event_timeout_not_the_script_default",
+  "tests/test_hecras2dpipe_adapter.py::test_the_pipe_input_stamp_follows_the_pipe_node_hydrograph_and_the_output_interval",
+  "tests/test_hecras2dpipe_adapter.py::test_the_pipe_node_minimum_area_table_raises_the_named_nodes_in_the_written_geometry",
+  "tests/test_hecras2dpipe_adapter.py::test_the_pipe_writer_writes_what_the_record_says_and_reads_no_other_input",
   "tests/test_hecras2dpipe_adapter.py::test_the_shared_build_writes_the_pipe_network_before_preparation_and_records_the_node_types",
   "tests/test_hecras_launch_patches10.py::test_the_shared_build_passes_the_preparation_script_a_timeout_longer_than_its_default",
   "tests/test_hecras_project_writer.py::test_a_bad_interval_is_refused[-5]",
@@ -5079,6 +5117,10 @@ nodes = [
   "tests/test_load_mode.py::test_absent_context_still_raises",
   "tests/test_load_mode.py::test_direct_constructor_cannot_opt_out",
   "tests/test_load_mode.py::test_explicit_runnable_intent_raises",
+  "tests/test_node_failure_cfg_fields.py::test_a_blank_or_relative_node_trace_path_is_refused_at_load[   ]",
+  "tests/test_node_failure_cfg_fields.py::test_a_blank_or_relative_node_trace_path_is_refused_at_load[]",
+  "tests/test_node_failure_cfg_fields.py::test_a_blank_or_relative_node_trace_path_is_refused_at_load[nodes.txt]",
+  "tests/test_node_failure_cfg_fields.py::test_a_blank_or_relative_node_trace_path_is_refused_at_load[relative/nodes.txt]",
   "tests/test_open_boundaries_by_adapter.py::test_a_variable_mesh_carries_its_files_each_with_a_cell_size",
   "tests/test_open_boundaries_by_adapter.py::test_an_entry_other_than_zero_or_one_is_refused_at_load",
   "tests/test_open_boundaries_by_adapter.py::test_the_mesh_stanza_refuses_inputs_its_mode_does_not_take[kwargs0-nominal_cell_size_m is required]",
@@ -8107,14 +8149,6 @@ nodes = [
 
 [[unproven]]
 kind = "hole"
-key = "tests/test_synth_04_multisim_with_snakemake.py::test_completed_default_run_leaves_no_scenario_directory_and_replans_nothing::unresolved-call::submit_workflow#1"
-reason = "no [[hole]] row"
-nodes = [
-  "tests/test_synth_04_multisim_with_snakemake.py::test_completed_default_run_leaves_no_scenario_directory_and_replans_nothing",
-]
-
-[[unproven]]
-kind = "hole"
 key = "tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_concurrency_and_process_monitoring::unresolved-call::submit_workflow#1"
 reason = "no [[hole]] row"
 nodes = [
@@ -8127,14 +8161,6 @@ key = "tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_d
 reason = "no [[hole]] row"
 nodes = [
   "tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_dry_run",
-]
-
-[[unproven]]
-kind = "hole"
-key = "tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_end_to_end::unresolved-call::submit_workflow#1"
-reason = "no [[hole]] row"
-nodes = [
-  "tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_end_to_end",
 ]
 
 [[unproven]]
@@ -9424,16 +9450,8 @@ nodes = [
   "tests/test_doi_roundtrip_e2e.py::test_leg2_exclude_config_roundtrip_fetches_by_reference",
   "tests/test_experiments_from_doi.py::test_from_doi_happy_path_is_runnable_and_self_contained",
   "tests/test_experiments_from_doi.py::test_from_doi_missing_input_fails_closed",
-  "tests/test_experiments_from_doi.py::test_from_doi_no_main_entity_fails_closed",
   "tests/test_model_selection_end_to_end_rivanna.py::test_model_selection_procedure_end_to_end",
-  "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_cfg_output_folders",
-  "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_logs_directory",
-  "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_paths_created",
-  "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_toggles",
   "tests/test_multi_model_integration.py::TestSWMMOnlyIntegration::test_swmm_only_paths_created",
-  "tests/test_multi_model_integration.py::TestSWMMOnlyIntegration::test_swmm_only_toggles",
-  "tests/test_multi_model_integration.py::TestTRITONOnlyIntegration::test_triton_only_cfg_generation",
-  "tests/test_multi_model_integration.py::TestTRITONOnlyIntegration::test_triton_only_paths_created",
   "tests/test_publish_deposit_paths.py::test_a_synth_tier_emit_names_declared_sources_relative_and_its_configs_leak_nothing[rendered_synth_multi_sim]",
   "tests/test_publish_deposit_paths.py::test_a_synth_tier_emit_names_declared_sources_relative_and_its_configs_leak_nothing[rendered_synth_sensitivity]",
   "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[coupling]",
@@ -9444,7 +9462,6 @@ nodes = [
   "tests/test_synth_00_compile_models.py::test_compile_tritonswmm",
   "tests/test_synth_00_compile_models.py::test_process_system_level_inputs_writes_the_triton_dem",
   "tests/test_synth_00_compile_models.py::test_process_system_level_inputs_writes_the_triton_mannings",
-  "tests/test_synth_01_singlesim.py::test_hydrology_variant_local_runoff_invariant",
   "tests/test_synth_01_singlesim.py::test_load_system_and_analysis",
   "tests/test_synth_01_singlesim.py::test_observation_series_consolidate_into_the_one_analysis_store",
   "tests/test_synth_01_singlesim.py::test_prepare_all_scenarios",
@@ -9454,7 +9471,6 @@ nodes = [
   "tests/test_synth_02_multisim.py::test_run_multisim_concurrently",
   "tests/test_synth_04_multisim_with_snakemake.py::test_cleanup_stale_metadata_auto_applies_after_rule_rename",
   "tests/test_synth_04_multisim_with_snakemake.py::test_cleanup_stale_metadata_disabled_skips_invocation",
-  "tests/test_synth_04_multisim_with_snakemake.py::test_completed_default_run_leaves_no_scenario_directory_and_replans_nothing",
   "tests/test_synth_04_multisim_with_snakemake.py::test_errors_and_warnings_declares_exactly_validation_report",
   "tests/test_synth_04_multisim_with_snakemake.py::test_export_scenario_status_is_read_only_against_a_removed_analysis",
   "tests/test_synth_04_multisim_with_snakemake.py::test_no_html_content_in_svg_file_references",
@@ -9469,7 +9485,6 @@ nodes = [
   "tests/test_synth_04_multisim_with_snakemake.py::test_run_and_render_report",
   "tests/test_synth_04_multisim_with_snakemake.py::test_scenario_status_csv_disk_utilization_column",
   "tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_concurrency_and_process_monitoring",
-  "tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_end_to_end",
   "tests/test_synth_04_multisim_with_snakemake.py::test_synth_render_report_interactive_html",
   "tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_no_html_content_in_svg_file_references",
   "tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_plot_sources_attribution",
@@ -9484,7 +9499,6 @@ nodes = [
   "tests/test_synth_08_bundle_round_trip.py::test_bundle_round_trip[rendered_synth_multi_sim]",
   "tests/test_synth_08_bundle_round_trip.py::test_bundle_round_trip[rendered_synth_sensitivity]",
   "tests/test_synth_09_from_doi_run_proof.py::test_from_doi_reconstituted_bundle_runs_locally",
-  "tests/test_synth_09_reprex_roundtrip.py::test_analysis_reprex_bundle_degenerate_dispatch",
   "tests/test_synth_09_reprex_roundtrip.py::test_reprex_roundtrip_carries_and_resolves_every_sweep_sheet_path_cell",
   "tests/test_synth_09_reprex_roundtrip.py::test_reprex_roundtrip_native_problem_pairs_and_amendments",
   "tests/test_synth_09_reprex_roundtrip.py::test_reprex_sif_digest_match_and_mismatch",
@@ -9524,7 +9538,6 @@ nodes = [
   "tests/test_synth_manhole_table.py::test_a_coupling_node_without_a_row_refuses_at_run_entry_naming_the_toggle",
   "tests/test_synth_manhole_table.py::test_a_node_without_a_row_takes_the_constants_when_the_toggle_is_on",
   "tests/test_synth_manhole_table.py::test_a_table_of_the_constants_changes_no_raster_and_no_exchange_byte",
-  "tests/test_synth_manhole_table.py::test_a_table_with_one_node_changed_runs_carries_both_values_and_changes_the_rasters",
   "tests/test_synth_open_water_outfall_review.py::test_a_driven_outfall_changes_the_rasters",
   "tests/test_synth_open_water_outfall_review.py::test_a_driven_outfall_closes_the_domain_balance_with_the_two_new_terms",
   "tests/test_synth_open_water_outfall_review.py::test_a_driven_outfall_writes_its_stage_capture_and_the_ingested_series",
@@ -9557,16 +9570,8 @@ nodes = [
   "tests/test_doi_roundtrip_e2e.py::test_leg2_exclude_config_roundtrip_fetches_by_reference",
   "tests/test_experiments_from_doi.py::test_from_doi_happy_path_is_runnable_and_self_contained",
   "tests/test_experiments_from_doi.py::test_from_doi_missing_input_fails_closed",
-  "tests/test_experiments_from_doi.py::test_from_doi_no_main_entity_fails_closed",
   "tests/test_model_selection_end_to_end_rivanna.py::test_model_selection_procedure_end_to_end",
-  "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_cfg_output_folders",
-  "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_logs_directory",
-  "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_paths_created",
-  "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_toggles",
   "tests/test_multi_model_integration.py::TestSWMMOnlyIntegration::test_swmm_only_paths_created",
-  "tests/test_multi_model_integration.py::TestSWMMOnlyIntegration::test_swmm_only_toggles",
-  "tests/test_multi_model_integration.py::TestTRITONOnlyIntegration::test_triton_only_cfg_generation",
-  "tests/test_multi_model_integration.py::TestTRITONOnlyIntegration::test_triton_only_paths_created",
   "tests/test_publish_deposit_paths.py::test_a_synth_tier_emit_names_declared_sources_relative_and_its_configs_leak_nothing[rendered_synth_multi_sim]",
   "tests/test_publish_deposit_paths.py::test_a_synth_tier_emit_names_declared_sources_relative_and_its_configs_leak_nothing[rendered_synth_sensitivity]",
   "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[coupling]",
@@ -9577,7 +9582,6 @@ nodes = [
   "tests/test_synth_00_compile_models.py::test_compile_tritonswmm",
   "tests/test_synth_00_compile_models.py::test_process_system_level_inputs_writes_the_triton_dem",
   "tests/test_synth_00_compile_models.py::test_process_system_level_inputs_writes_the_triton_mannings",
-  "tests/test_synth_01_singlesim.py::test_hydrology_variant_local_runoff_invariant",
   "tests/test_synth_01_singlesim.py::test_load_system_and_analysis",
   "tests/test_synth_01_singlesim.py::test_observation_series_consolidate_into_the_one_analysis_store",
   "tests/test_synth_01_singlesim.py::test_prepare_all_scenarios",
@@ -9587,7 +9591,6 @@ nodes = [
   "tests/test_synth_02_multisim.py::test_run_multisim_concurrently",
   "tests/test_synth_04_multisim_with_snakemake.py::test_cleanup_stale_metadata_auto_applies_after_rule_rename",
   "tests/test_synth_04_multisim_with_snakemake.py::test_cleanup_stale_metadata_disabled_skips_invocation",
-  "tests/test_synth_04_multisim_with_snakemake.py::test_completed_default_run_leaves_no_scenario_directory_and_replans_nothing",
   "tests/test_synth_04_multisim_with_snakemake.py::test_errors_and_warnings_declares_exactly_validation_report",
   "tests/test_synth_04_multisim_with_snakemake.py::test_export_scenario_status_is_read_only_against_a_removed_analysis",
   "tests/test_synth_04_multisim_with_snakemake.py::test_no_html_content_in_svg_file_references",
@@ -9602,7 +9605,6 @@ nodes = [
   "tests/test_synth_04_multisim_with_snakemake.py::test_run_and_render_report",
   "tests/test_synth_04_multisim_with_snakemake.py::test_scenario_status_csv_disk_utilization_column",
   "tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_concurrency_and_process_monitoring",
-  "tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_end_to_end",
   "tests/test_synth_04_multisim_with_snakemake.py::test_synth_render_report_interactive_html",
   "tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_no_html_content_in_svg_file_references",
   "tests/test_synth_05_sensitivity_analysis_with_snakemake.py::test_plot_sources_attribution",
@@ -9617,7 +9619,6 @@ nodes = [
   "tests/test_synth_08_bundle_round_trip.py::test_bundle_round_trip[rendered_synth_multi_sim]",
   "tests/test_synth_08_bundle_round_trip.py::test_bundle_round_trip[rendered_synth_sensitivity]",
   "tests/test_synth_09_from_doi_run_proof.py::test_from_doi_reconstituted_bundle_runs_locally",
-  "tests/test_synth_09_reprex_roundtrip.py::test_analysis_reprex_bundle_degenerate_dispatch",
   "tests/test_synth_09_reprex_roundtrip.py::test_reprex_roundtrip_carries_and_resolves_every_sweep_sheet_path_cell",
   "tests/test_synth_09_reprex_roundtrip.py::test_reprex_roundtrip_native_problem_pairs_and_amendments",
   "tests/test_synth_09_reprex_roundtrip.py::test_reprex_sif_digest_match_and_mismatch",
@@ -9657,7 +9658,6 @@ nodes = [
   "tests/test_synth_manhole_table.py::test_a_coupling_node_without_a_row_refuses_at_run_entry_naming_the_toggle",
   "tests/test_synth_manhole_table.py::test_a_node_without_a_row_takes_the_constants_when_the_toggle_is_on",
   "tests/test_synth_manhole_table.py::test_a_table_of_the_constants_changes_no_raster_and_no_exchange_byte",
-  "tests/test_synth_manhole_table.py::test_a_table_with_one_node_changed_runs_carries_both_values_and_changes_the_rasters",
   "tests/test_synth_open_water_outfall_review.py::test_a_driven_outfall_changes_the_rasters",
   "tests/test_synth_open_water_outfall_review.py::test_a_driven_outfall_closes_the_domain_balance_with_the_two_new_terms",
   "tests/test_synth_open_water_outfall_review.py::test_a_driven_outfall_writes_its_stage_capture_and_the_ingested_series",
@@ -10202,7 +10202,6 @@ key = "tests/test_hecras_pipe_norfolk_constructs_review.py::<module>::pytest.mar
 reason = "pytestmark = pytest.mark.skipif(not NORFOLK_INP.exists(), reason=\"the Norfolk reference SWMM file is not present\")"
 nodes = [
   "tests/test_hecras_pipe_norfolk_constructs_review.py::test_a_norfolk_storage_node_keeps_swmms_volume_at_full_depth[F134155-p3-0.412]",
-  "tests/test_hecras_pipe_norfolk_constructs_review.py::test_a_norfolk_storage_node_keeps_swmms_volume_at_full_depth[S1-p2-1.524]",
   "tests/test_hecras_pipe_norfolk_constructs_review.py::test_a_norfolk_storage_node_keeps_swmms_volume_at_full_depth[T66-p1-1.657]",
   "tests/test_hecras_pipe_norfolk_constructs_review.py::test_every_swmm_link_of_norfolk_is_present_with_its_barrel_count",
   "tests/test_hecras_pipe_norfolk_constructs_review.py::test_functional_equivalent_area_matches_numerical_integration",
@@ -10212,6 +10211,7 @@ nodes = [
   "tests/test_hecras_pipe_norfolk_constructs_review.py::test_the_norfolk_model_is_translated_rather_than_refused",
   "tests/test_hecras_pipe_norfolk_constructs_review.py::test_the_norfolk_orifice_entrance_loss_is_capped_at_one_so_full_bore_head_loss_is_below_swmms",
   "tests/test_hecras_pipe_norfolk_constructs_review.py::test_the_norfolk_orifice_passes_swmms_weir_flow_over_the_depths_its_node_can_hold",
+  "tests/test_hecras_pipe_norfolk_constructs_review.py::test_the_norfolk_pond_s1_is_lowered_to_the_ratio_target_times_its_smaller_neighbour",
   "tests/test_hecras_pipe_norfolk_constructs_review.py::test_the_two_barrels_are_identical_and_join_the_same_two_nodes",
 ]
 
@@ -10462,6 +10462,14 @@ nodes = [
 
 [[unproven]]
 kind = "site"
+key = "tests/test_kill_matrix_report.py::test_the_committed_survivor_record_is_final::pytest.skip#1"
+reason = "pytest.skip(\"the survivor record is a draft built from partial data; the final build sets status measured\")"
+nodes = [
+  "tests/test_kill_matrix_report.py::test_the_committed_survivor_record_is_final",
+]
+
+[[unproven]]
+kind = "site"
 key = "tests/test_launch_command_check.py::command_check::pytest.skip#1"
 reason = "pytest.skip("
 nodes = [
@@ -10489,30 +10497,7 @@ kind = "site"
 key = "tests/test_multi_model_integration.py::<module>::pytest.mark.skipif#1"
 reason = "pytest.mark.skipif("
 nodes = [
-  "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_cfg_output_folders",
-  "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_logs_directory",
-  "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_paths_created",
-  "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_toggles",
   "tests/test_multi_model_integration.py::TestSWMMOnlyIntegration::test_swmm_only_paths_created",
-  "tests/test_multi_model_integration.py::TestSWMMOnlyIntegration::test_swmm_only_toggles",
-  "tests/test_multi_model_integration.py::TestTRITONOnlyIntegration::test_triton_only_cfg_generation",
-  "tests/test_multi_model_integration.py::TestTRITONOnlyIntegration::test_triton_only_paths_created",
-]
-
-[[unproven]]
-kind = "site"
-key = "tests/test_multi_model_integration.py::TestAllModelsIntegration.test_all_models_cfg_output_folders::pytest.skip#1"
-reason = "pytest.skip(\"SWMM compilation required but not performed - skipping prepare_scenario test\")"
-nodes = [
-  "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_cfg_output_folders",
-]
-
-[[unproven]]
-kind = "site"
-key = "tests/test_multi_model_integration.py::TestAllModelsIntegration.test_all_models_logs_directory::pytest.skip#1"
-reason = "pytest.skip(\"SWMM compilation required but not performed - skipping prepare_scenario test\")"
-nodes = [
-  "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_logs_directory",
 ]
 
 [[unproven]]
@@ -10730,6 +10715,22 @@ nodes = [
 
 [[unproven]]
 kind = "site"
+key = "tests/test_review_1a8_swmm_inventory.py::test_the_output_time_axis_of_a_run_starting_on_a_truncating_date_is_on_the_report_grid::pytest.importorskip#1"
+reason = "pytest.importorskip(\"pyswmm\")"
+nodes = [
+  "tests/test_review_1a8_swmm_inventory.py::test_the_output_time_axis_of_a_run_starting_on_a_truncating_date_is_on_the_report_grid",
+]
+
+[[unproven]]
+kind = "site"
+key = "tests/test_review_1a8_swmm_inventory.py::test_the_output_time_axis_of_a_run_starting_on_a_truncating_date_is_on_the_report_grid::pytest.importorskip#2"
+reason = "solver = pytest.importorskip(\"swmm.toolkit.solver\")"
+nodes = [
+  "tests/test_review_1a8_swmm_inventory.py::test_the_output_time_axis_of_a_run_starting_on_a_truncating_date_is_on_the_report_grid",
+]
+
+[[unproven]]
+kind = "site"
 key = "tests/test_review_1i1_vale_pmix_accept.py::test_page_has_no_pmix_spelling_alert_and_the_alert_fires_without_the_entry::pytest.mark.skipif#1"
 reason = "@pytest.mark.skipif(shutil.which(\"vale\") is None, reason=\"vale is not on PATH\")"
 nodes = [
@@ -10899,6 +10900,14 @@ key = "tests/test_selection_gap_fates.py::test_the_plugin_reports_a_selecting_jo
 reason = "pytest.importorskip(\"pytest_admission.cli\", reason=\"pytest-admission is not installed in this environment\")"
 nodes = [
   "tests/test_selection_gap_fates.py::test_the_plugin_reports_a_selecting_job_for_every_node_and_the_fated_one_for_every_row",
+]
+
+[[unproven]]
+kind = "site"
+key = "tests/test_simulation_census.py::test_a_measured_survivor_record_leaves_no_removable_node_on_the_list::pytest.skip#1"
+reason = "pytest.skip(\"the survivor record is a draft built from partial data\")"
+nodes = [
+  "tests/test_simulation_census.py::test_a_measured_survivor_record_leaves_no_removable_node_on_the_list",
 ]
 
 [[unproven]]
@@ -11326,12 +11335,4 @@ nodes = [
   "tests/test_zenodo_roundtrip_light_unit.py::test_a_byte_mismatch_is_never_swallowed_by_the_retry",
   "tests/test_zenodo_roundtrip_light_unit.py::test_a_record_that_is_not_served_yet_is_retried_until_it_appears",
   "tests/test_zenodo_roundtrip_light_unit.py::test_the_light_round_trip_passes_against_a_fake_zenodo_and_the_doi_parses_to_the_record_id",
-]
-
-[[unproven]]
-kind = "site"
-key = "tests/utils_for_testing.py::assert_model_simulation_run::pytest.skip#1"
-reason = "pytest.skip(f\"No simulations of type '{model_type}' in this analysis\")"
-nodes = [
-  "tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_end_to_end",
 ]

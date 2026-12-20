@@ -67,3 +67,5 @@ swmm-compile-script-checks-producer = "The standalone-SWMM compile script checks
 swmm-compile-script-module-block = "The standalone-SWMM compile script loads the configured modules and pins the module compiler before cmake, produces the conda library path before consuming it, and emits no module block without modules."
 version-skew-discovery = "The remote registry read degrades to nothing on any network or HTTP failure and logs the URL, and the skew discovery flags only remote fixes that affect the installed version and are absent locally."
 exchange-v3-header = "The exchange side-file readers accept the V3 header and read the same records as the V2 header."
+checkout-slug-override = "The test fixtures' cache-tier address is the value of HHEMT_CHECKOUT_SLUG when it is set to one plain segment of at most 21 characters, is refused naming the variable otherwise, and the run-dir reaper keeps the tier it names."
+survivor-rule-record = "The survivor rule's record names one verdict per listed node and removes a node only when each of its kills is covered by the other tests of its own group."

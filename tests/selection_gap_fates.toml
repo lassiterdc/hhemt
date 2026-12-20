@@ -124,11 +124,6 @@ fate = "solver-remainder"
 ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
 
 [[gap]]
-node = "tests/test_experiments_from_doi.py::test_from_doi_no_main_entity_fails_closed"
-fate = "solver-remainder"
-ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
-
-[[gap]]
 node = "tests/test_from_scratch_honesty.py::test_share_scratch_root_returns_to_slug_root_and_rearms_the_wipe"
 fate = "D"
 ground = "carries slow, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
@@ -144,42 +139,7 @@ fate = "solver-remainder"
 ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
 
 [[gap]]
-node = "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_cfg_output_folders"
-fate = "solver-remainder"
-ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
-
-[[gap]]
-node = "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_logs_directory"
-fate = "solver-remainder"
-ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
-
-[[gap]]
-node = "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_paths_created"
-fate = "solver-remainder"
-ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
-
-[[gap]]
-node = "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_toggles"
-fate = "solver-remainder"
-ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
-
-[[gap]]
 node = "tests/test_multi_model_integration.py::TestSWMMOnlyIntegration::test_swmm_only_paths_created"
-fate = "solver-remainder"
-ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
-
-[[gap]]
-node = "tests/test_multi_model_integration.py::TestSWMMOnlyIntegration::test_swmm_only_toggles"
-fate = "solver-remainder"
-ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
-
-[[gap]]
-node = "tests/test_multi_model_integration.py::TestTRITONOnlyIntegration::test_triton_only_cfg_generation"
-fate = "solver-remainder"
-ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
-
-[[gap]]
-node = "tests/test_multi_model_integration.py::TestTRITONOnlyIntegration::test_triton_only_paths_created"
 fate = "solver-remainder"
 ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
 
@@ -289,11 +249,6 @@ fate = "solver-remainder"
 ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
 
 [[gap]]
-node = "tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_end_to_end"
-fate = "solver-remainder"
-ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
-
-[[gap]]
 node = "tests/test_synth_06_report_target_predicate.py::test_report_target_predicate_excludes_summary_absent_sub"
 fate = "D"
 ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
@@ -360,11 +315,6 @@ ground = "already selected by the literal list of solver-remainder.yml when this
 
 [[gap]]
 node = "tests/test_synth_09_from_doi_run_proof.py::test_from_doi_reconstituted_bundle_runs_locally"
-fate = "solver-remainder"
-ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
-
-[[gap]]
-node = "tests/test_synth_09_reprex_roundtrip.py::test_analysis_reprex_bundle_degenerate_dispatch"
 fate = "solver-remainder"
 ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
 
@@ -445,11 +395,6 @@ ground = "already selected by the literal list of solver-remainder.yml when this
 
 [[gap]]
 node = "tests/test_synth_combine_pip2.py::test_combine_pip2_roundtrip"
-fate = "cluster"
-ground = "on the cluster list (tests/cluster_only_nodes.toml), which the `cluster` job selects by list"
-
-[[gap]]
-node = "tests/test_synth_compute_sensitivity_report.py::test_r12_combined_report_assembles_from_two_sensitivity_masters"
 fate = "cluster"
 ground = "on the cluster list (tests/cluster_only_nodes.toml), which the `cluster` job selects by list"
 
@@ -695,11 +640,6 @@ ground = "already selected by the literal list of solver-remainder.yml when this
 
 [[gap]]
 node = "tests/test_synth_manhole_table.py::test_a_table_of_the_constants_changes_no_raster_and_no_exchange_byte"
-fate = "solver-remainder"
-ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
-
-[[gap]]
-node = "tests/test_synth_manhole_table.py::test_a_table_with_one_node_changed_runs_carries_both_values_and_changes_the_rasters"
 fate = "solver-remainder"
 ground = "already selected by the literal list of solver-remainder.yml when this chunk began (a compile_tier node)"
 

@@ -73,17 +73,9 @@ jobs:
             tests/test_eda_cross_sim_identity.py::test_verdict_surfaces_in_validate_analysis \
             tests/test_experiments_from_doi.py::test_from_doi_happy_path_is_runnable_and_self_contained \
             tests/test_experiments_from_doi.py::test_from_doi_missing_input_fails_closed \
-            tests/test_experiments_from_doi.py::test_from_doi_no_main_entity_fails_closed \
             tests/test_log_concurrency.py::test_rollups_compute_on_read_and_are_not_persisted \
             tests/test_model_selection_end_to_end_rivanna.py::test_model_selection_procedure_end_to_end \
-            tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_cfg_output_folders \
-            tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_logs_directory \
-            tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_paths_created \
-            tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_toggles \
             tests/test_multi_model_integration.py::TestSWMMOnlyIntegration::test_swmm_only_paths_created \
-            tests/test_multi_model_integration.py::TestSWMMOnlyIntegration::test_swmm_only_toggles \
-            tests/test_multi_model_integration.py::TestTRITONOnlyIntegration::test_triton_only_cfg_generation \
-            tests/test_multi_model_integration.py::TestTRITONOnlyIntegration::test_triton_only_paths_created \
             'tests/test_publish_deposit_paths.py::test_a_synth_tier_emit_names_declared_sources_relative_and_its_configs_leak_nothing[rendered_synth_multi_sim]' \
             'tests/test_publish_deposit_paths.py::test_a_synth_tier_emit_names_declared_sources_relative_and_its_configs_leak_nothing[rendered_synth_sensitivity]' \
             'tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[coupling]' \
@@ -100,7 +92,6 @@ jobs:
             tests/test_synth_02_multisim.py::test_isolated_fixture_does_not_perturb_session_tree \
             tests/test_synth_02_multisim.py::test_run_multisim_concurrently \
             tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_concurrency_and_process_monitoring \
-            tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_end_to_end \
             tests/test_synth_06_sensitivity_analysis_triton_and_swmm_only.py::test_sensitivity_analysis_swmm_only_execution \
             tests/test_synth_07_reprocess_migration.py::test_reprocess_idempotent_when_current \
             tests/test_synth_07_reprocess_migration.py::test_reprocess_refuses_when_layout_outdated \
@@ -113,7 +104,6 @@ jobs:
             'tests/test_synth_08_bundle_round_trip.py::test_bundle_round_trip[rendered_synth_multi_sim]' \
             'tests/test_synth_08_bundle_round_trip.py::test_bundle_round_trip[rendered_synth_sensitivity]' \
             tests/test_synth_09_from_doi_run_proof.py::test_from_doi_reconstituted_bundle_runs_locally \
-            tests/test_synth_09_reprex_roundtrip.py::test_analysis_reprex_bundle_degenerate_dispatch \
             tests/test_synth_09_reprex_roundtrip.py::test_reprex_roundtrip_carries_and_resolves_every_sweep_sheet_path_cell \
             tests/test_synth_09_reprex_roundtrip.py::test_reprex_roundtrip_native_problem_pairs_and_amendments \
             tests/test_synth_09_reprex_roundtrip.py::test_reprex_sif_digest_match_and_mismatch \
@@ -179,7 +169,6 @@ jobs:
             tests/test_synth_manhole_table.py::test_a_coupling_node_without_a_row_refuses_at_run_entry_naming_the_toggle \
             tests/test_synth_manhole_table.py::test_a_node_without_a_row_takes_the_constants_when_the_toggle_is_on \
             tests/test_synth_manhole_table.py::test_a_table_of_the_constants_changes_no_raster_and_no_exchange_byte \
-            tests/test_synth_manhole_table.py::test_a_table_with_one_node_changed_runs_carries_both_values_and_changes_the_rasters \
             tests/test_synth_open_water_outfall_review.py::test_a_driven_outfall_changes_the_rasters \
             tests/test_synth_open_water_outfall_review.py::test_a_driven_outfall_closes_the_domain_balance_with_the_two_new_terms \
             tests/test_synth_open_water_outfall_review.py::test_a_driven_outfall_writes_its_stage_capture_and_the_ingested_series \

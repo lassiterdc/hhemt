@@ -44,6 +44,7 @@ from hhemt._filelock_compat import resolve_filelock
 from hhemt.cache import builder_provenance, finish_build, marker_state, warn_unsatisfied
 from hhemt.cache import keys as cache_keys
 from hhemt.workflow import _NON_INTERACTIVE_LOCK_CLEAR_ENV
+from tests.fixtures._triton_source_cache import checkout_slug
 from tests.fixtures.golden_trees import *  # noqa: F403 -- the golden-tree fixtures; the module's __all__ names them
 from tests.fixtures.test_case_builder import _TEST_RUNS_ROOT_OVERRIDE_ENV
 
@@ -1102,7 +1103,8 @@ def _cache_disclosure(session):
 
     started_at = getattr(session, "_hhemt_suite_session_started_at", None)
     exercised = set(getattr(session, "_hhemt_suite_fixtures_ok", set()))
-    address = cache_paths.tier_address_for(_REPO_ROOT)
+    # The fixtures' own address, so a pinned HHEMT_CHECKOUT_SLUG is the tier the disclosure names.
+    address = checkout_slug(_REPO_ROOT)
     slug_root = cache_paths.slug_runs_root(address)
     software_root = cache_paths.software_root(address)
     builds = _compiled_build_dirs(software_root, started_at)

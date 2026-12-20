@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import fnmatch
 import json
+import os
 import subprocess
 import sys
 import tomllib
@@ -245,3 +246,55 @@ def test_the_probe_reports_a_holder_through_closure_and_usefixtures_and_only_tho
     unmapped = set(found["names"]) - set(golden_trees.COMPLETED_FIXTURE_REPLACEMENTS)
     assert unmapped == {"synthetic_novel_completed_variant"}
     assert fnmatch.fnmatchcase("synthetic_sensitivity_completed_isolated", COMPLETED_PATTERN)
+
+
+# ---- the survivor rule's record agrees with the list and the census (RC-B) -----------------------------------------
+
+KILL_MATRIX_REPORT = ROOT / "tests" / "kill_matrix_report.json"
+
+
+def _survivor_section() -> dict:
+    return json.loads(KILL_MATRIX_REPORT.read_text(encoding="utf-8"))["survivor_rule"]
+
+
+def test_the_survivor_record_validates_against_the_recorded_list_length_and_the_list():
+    """Property: the survivor record carries exactly one verdict per list node and its length is the recorded one."""
+    from tests.test_kill_matrix_report import validate_survivor_rule
+
+    validate_survivor_rule(
+        _survivor_section(), json.loads(RECORD.read_text(encoding="utf-8")), SIMULATION_LIST.read_text(encoding="utf-8")
+    )
+
+
+def test_the_survivor_verdicts_name_exactly_the_census_rows_that_stay_listed():
+    """Property: a node has a survivor verdict iff the census row of that node has fate ``listed``.
+
+    Kills it: a census row marked listed that the survivor run never judged, or a verdict for a node the census moved.
+    """
+    rows = tomllib.loads(CENSUS.read_text(encoding="utf-8"))["node"]
+    listed_rows = {row["id"] for row in rows if row["fate"] == LISTED}
+    assert set(_survivor_section()["verdicts"]) == listed_rows
+
+
+def test_a_measured_survivor_record_leaves_no_removable_node_on_the_list():
+    """Final-build check, skipped while the record is a draft: every node the rule removes has left the list.
+
+    A removal is closed by the DR-8 step (list lines, census rows, admission count, rise ruling); until then a measured
+    record with a removable node on the list is red, by design. The one exception is a node the record marks
+    ``removed_from_repository: false`` with a ``kept_reason`` (another test depends on it, ruling G29 Q1): it must be
+    on the list and in the census as ``listed``, and no other removable node may be.
+    """
+    section = _survivor_section()
+    if section["status"] == "draft":
+        # The run's landing gate runs this file with HHEMT_SURVIVOR_FINAL=1, so a draft cannot close the run.
+        if os.environ.get("HHEMT_SURVIVOR_FINAL") == "1":
+            pytest.fail("the survivor record is still a draft")
+        pytest.skip("the survivor record is a draft built from partial data")
+    on_list = set(SIMULATION_LIST.read_text(encoding="utf-8").split("\n"))
+    kept = {n for n, d in section["removable_detail"].items() if not d["removed_from_repository"]}
+    still_listed = sorted(set(section["removable"]) & on_list - kept)
+    assert not still_listed, still_listed
+    listed_rows = {
+        row["id"] for row in tomllib.loads(CENSUS.read_text(encoding="utf-8"))["node"] if row["fate"] == LISTED
+    }
+    assert kept <= on_list & listed_rows, sorted(kept - (on_list & listed_rows))

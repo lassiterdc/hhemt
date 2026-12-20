@@ -34,6 +34,7 @@ WHY A CANONICAL STORE, AND WHY THIS SHAPE (every element is load-bearing):
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import warnings
 from pathlib import Path
@@ -259,8 +260,41 @@ def checkout_slug(cwd: Path) -> str:
     The `path` prefix is kept on purpose: the reaper's fail-safe for an unreadable
     `.origin` keys on it. The hyphen keeps every digest address distinct from the
     previous escaped form, which always continued `path_s`.
+
+    HHEMT_CHECKOUT_SLUG. WHEN this variable is set and non-empty (after stripping), the caller pins the
+    address and this function returns the value instead of deriving it, so copies of one checkout share one
+    tier. Only measuring jobs set it (the kill-matrix runs its tests in temporary checkout copies, and each
+    copy would otherwise compile its own solver). The value is validated because the address becomes one
+    segment of every simulation's run path and the reaper keys on it: a plain single path segment of at most
+    21 characters made of `[A-Za-z0-9._-]` that does not start with `.`, else `ValueError` naming the
+    variable. The run-dir reaper treats a tier named by the variable as live (`pinned_checkout_slug`).
     """
+    pinned = pinned_checkout_slug()
+    if pinned is not None:
+        return pinned
     return cache_paths.tier_address_for(cwd)
+
+
+#: The environment variable that pins the cache-tier address (see `checkout_slug`).
+CHECKOUT_SLUG_ENV = "HHEMT_CHECKOUT_SLUG"
+_PINNED_SLUG = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9._-]{0,20}")
+
+
+def pinned_checkout_slug() -> str | None:
+    """The address `HHEMT_CHECKOUT_SLUG` pins, or None when it is unset or empty after stripping.
+
+    Raises `ValueError` naming the variable when the value is not a plain single path segment of at most 21
+    characters from `[A-Za-z0-9._-]` that does not start with `.`.
+    """
+    value = os.environ.get(CHECKOUT_SLUG_ENV, "").strip()
+    if not value:
+        return None
+    if _PINNED_SLUG.fullmatch(value) is None:
+        raise ValueError(
+            f"{CHECKOUT_SLUG_ENV}={value!r} is not a valid cache-tier address: it must be one path segment of at most "
+            "21 characters from [A-Za-z0-9._-] that does not start with '.'"
+        )
+    return value
 
 
 def canonical_root() -> Path:

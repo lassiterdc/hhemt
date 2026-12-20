@@ -150,21 +150,6 @@ def test_reprex_sif_digest_match_and_mismatch(rendered_synth_sensitivity, tmp_pa
         bundle.reprex(_reprex_cfg(wrong), _target_profile())
 
 
-def test_analysis_reprex_bundle_degenerate_dispatch(rendered_synth_multi_sim, tmp_path: Path) -> None:
-    """R18: the flat single-analysis facade dispatches; the zero-sensitivity degenerate
-    case has no rows to cap-scan, so it is runnable with no problem pairs.
-
-    Simulation-bearing because: the bundle comes from a real rendered multi-sim analysis, not a hand-built one.
-    """
-    bundle_dir = rendered_synth_multi_sim.reprex_bundle(output_path=tmp_path / "reprex_single.zip")
-    assert bundle_dir.is_dir()
-
-    result = Bundle.from_directory(bundle_dir).reprex(_reprex_cfg(tmp_path / "unused.sif"), _target_profile())
-    assert result.sif_reference_present is False
-    assert result.problem_pairs == []
-    assert result.runnable is True
-
-
 def test_reprex_roundtrip_carries_and_resolves_every_sweep_sheet_path_cell(
     rendered_synth_sensitivity, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

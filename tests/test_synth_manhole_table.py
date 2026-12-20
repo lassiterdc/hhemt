@@ -39,7 +39,6 @@ import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 
-import numpy as np
 import pytest
 import xarray as xr
 
@@ -52,11 +51,6 @@ import xarray as xr
 pytestmark = [pytest.mark.compile_tier, pytest.mark.shared_runs_root, pytest.mark.slow]
 
 _HEADER = "node_id,manhole_diameter_m,manhole_loss_coefficient"
-#: The changed row's values, as multiples of the two constants. They give 0.6 and 0.35 against the defaults 1.2 and
-#: 0.1; whatever the constants are, the row's two values differ from each other and from both constants (checked in
-#: `_changed_row`).
-_DIAMETER_FACTOR = 0.5
-_LOSS_FACTOR = 3.5
 #: The name prefixes of the raster files the solver writes flat into `{out_tritonswmm}/bin/` as `{PREFIX}_{n}_00.out`:
 #: depth, the two fluxes, and the running maximum depth. Measured on Rivanna (the no-table run listed 1080 files per
 #: prefix). `GR_*.out` files sit beside them in that directory; they are left out because they are the solver's
@@ -169,28 +163,6 @@ def _constants(arm: _Arm) -> tuple[float, float]:
     return float(cfg.manhole_diameter), float(cfg.manhole_loss_coefficient)
 
 
-def _changed_row(arm: _Arm) -> tuple[float, float]:
-    """The one changed row's (diameter, loss): each differs from the other and from both constants."""
-    diameter_constant, loss_constant = _constants(arm)
-    diameter, loss = diameter_constant * _DIAMETER_FACTOR, loss_constant * _LOSS_FACTOR
-    assert len({diameter, loss, diameter_constant, loss_constant}) == 4, (
-        f"the fixture row ({diameter}, {loss}) is not four distinct numbers with the constants "
-        f"({diameter_constant}, {loss_constant}); a swapped column would pass"
-    )
-    return diameter, loss
-
-
-def _target_node(arm: _Arm) -> str:
-    """The coupling node with the largest absolute exchange in the no-table run, so a change there moves the water.
-
-    Must-be-nonzero control: a node whose exchange is zero throughout would let a table that the solver ignores
-    pass the rasters-differ check, so the exchange of the chosen node is asserted above zero.
-    """
-    flow = np.abs(arm.store["coupling_exchange_flow"].sel(node_id=arm.nodes)).max(dim="date_time")
-    assert float(flow.max()) > 0.0, "the no-table run exchanged no water at any coupling node"
-    return str(flow.idxmax(dim="node_id").item())
-
-
 def _by_node(arm: _Arm, variable: str) -> dict[str, float]:
     series = arm.store[variable]
     return {n: float(series.sel(node_id=n)) for n in arm.nodes}
@@ -224,18 +196,6 @@ def arm_constants(request, manhole_root, arm_none) -> _Arm:
     diameter, loss = _constants(arm_none)
     table = _write_table(manhole_root / "constants.csv", {n: (diameter, loss) for n in arm_none.nodes})
     return _run_arm(request, manhole_root, "manhole_constants", table=table)
-
-
-@pytest.fixture(scope="module")
-def arm_one_node(request, manhole_root, arm_none) -> tuple[_Arm, str, tuple[float, float]]:
-    """A table whose rows equal the constants except the target node's, which carries another pair of values."""
-    _require_chunk()
-    diameter, loss = _constants(arm_none)
-    target, changed = _target_node(arm_none), _changed_row(arm_none)
-    rows = {n: (diameter, loss) for n in arm_none.nodes}
-    rows[target] = changed
-    table = _write_table(manhole_root / "one_node.csv", rows)
-    return _run_arm(request, manhole_root, "manhole_one_node", table=table), target, changed
 
 
 def _omitting_table(manhole_root: Path, arm_none: _Arm) -> tuple[Path, str, dict[str, tuple[float, float]]]:
@@ -295,47 +255,6 @@ def test_a_table_of_the_constants_changes_no_raster_and_no_exchange_byte(arm_non
     key = "swmm_manhole_table"
     assert key not in arm_none.cfg_text
     assert arm_constants.cfg_text.count(key) == 1, "the table's cfg line is missing or repeated"
-
-
-def test_a_table_with_one_node_changed_runs_carries_both_values_and_changes_the_rasters(arm_none, arm_one_node) -> None:
-    """Property: a table that gives one node a diameter and a loss coefficient different from each other and from
-    the constants runs; the coupled node store carries both values at that node by variable and the constants at
-    every other coupling node; and the rasters differ from the no-table run.
-
-    Class: HYDRAULICS-CHANGING BY DESIGN: the manhole area and the loss multiply the exchange
-    flow, so the surface-to-sewer exchange at the node, and the depths around it, change.
-    Plausible wrong implementations: a solver build that ignores the key (every node at the constants, rasters
-    equal to the no-table run); the diameter written into the loss column or the reverse (the node store's
-    variable at the target would hold the other value); the value applied to the wrong node (the store's
-    non-target nodes would not read the constants); a reader that fills NaN at coupling nodes.
-    Reachability and control: the target is the node with the largest exchange in the no-table run (asserted
-    above zero there), so a table the solver honours moves water; the no-table run has no such variables, which
-    shows the variables come from the table.
-    Killed by: those. A second correct implementation chooses another node; the assertions are read off the
-    chosen node's name.
-
-    Simulation-bearing because: only a real solver run shows the changed row moves water and the rasters.
-    """
-    _require_chunk()
-    arm, target, (diameter, loss) = arm_one_node
-    diameter_constant, loss_constant = _constants(arm_none)
-    assert "manhole_diameter" not in arm_none.store and "manhole_loss_coefficient" not in arm_none.store
-    diameters, losses = _by_node(arm, "manhole_diameter"), _by_node(arm, "manhole_loss_coefficient")
-    assert diameters[target] == pytest.approx(diameter, rel=1e-12), "diameter at the target is not the table's"
-    assert losses[target] == pytest.approx(loss, rel=1e-12), "loss coefficient at the target is not the table's"
-    for node in set(arm.nodes) - {target}:
-        assert diameters[node] == pytest.approx(diameter_constant, rel=1e-12), node
-        assert losses[node] == pytest.approx(loss_constant, rel=1e-12), node
-    uncoupled = arm.store["is_coupling_node"].values == 0
-    assert uncoupled.any(), "the synthetic node store has no uncoupled node, so the NaN check is vacuous"
-    assert np.isnan(arm.store["manhole_diameter"].values[uncoupled]).all()
-    assert np.isnan(arm.store["manhole_loss_coefficient"].values[uncoupled]).all()
-    assert arm.rasters.keys() == arm_none.rasters.keys()
-    changed = sorted(k for k in arm.rasters if arm.rasters[k] != arm_none.rasters[k])
-    assert changed, (
-        f"every raster of the run with {target} at diameter {diameter} and loss {loss} equals the no-table run; "
-        "the solver did not apply the table, or the node moves no water"
-    )
 
 
 def test_a_coupling_node_without_a_row_refuses_at_run_entry_naming_the_toggle(request, manhole_root, arm_none) -> None:

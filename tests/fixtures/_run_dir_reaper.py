@@ -43,6 +43,7 @@ from filelock import Timeout
 from hhemt._filelock_compat import resolve_filelock
 from hhemt.cache.paths import canonical_root, synthetic_runs_root, tier_address_for
 from hhemt.utils import fast_rmtree
+from tests.fixtures._triton_source_cache import pinned_checkout_slug
 
 # Forward-compat seam (per_worker_isolation_for_test_artifact_dir_to_enable_pytest_xdist):
 # if run dirs later nest as {slug}/{worker}, change ONLY these two symbols.
@@ -222,7 +223,14 @@ def collect_live_signals(repo_root: Path, *, runs_root: Path, candidate_slugs: f
     # whose whole checkout tree was removed.
     live_path = set()
     gone_origin = set()
+    # PINNED ADDRESS. A measuring job sets HHEMT_CHECKOUT_SLUG so that temporary copies of one checkout share
+    # one tier; the tier's breadcrumb then names whichever copy built it first, which may be deleted while the
+    # job still runs, and no checkout re-derives the pinned address. The tier the variable names is live.
+    pinned = pinned_checkout_slug()
     for slug in candidate_slugs:
+        if pinned is not None and slug == pinned:
+            live_path.add(slug)
+            continue
         try:
             recorded = (runs_root / slug / ".origin").read_text().strip()
         except OSError:

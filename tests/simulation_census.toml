@@ -398,11 +398,6 @@ kind = "solver"
 fate = "listed"
 
 [[node]]
-id = "tests/test_experiments_from_doi.py::test_from_doi_no_main_entity_fails_closed"
-kind = "solver"
-fate = "listed"
-
-[[node]]
 id = "tests/test_experiments_hydroshare_bag_validation.py::test_manifest_absent_and_a_plain_md5_corruption_is_still_refused_by_full_validation"
 kind = "piece"
 fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
@@ -578,42 +573,7 @@ kind = "solver"
 fate = "listed"
 
 [[node]]
-id = "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_cfg_output_folders"
-kind = "solver"
-fate = "listed"
-
-[[node]]
-id = "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_logs_directory"
-kind = "solver"
-fate = "listed"
-
-[[node]]
-id = "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_paths_created"
-kind = "solver"
-fate = "listed"
-
-[[node]]
-id = "tests/test_multi_model_integration.py::TestAllModelsIntegration::test_all_models_toggles"
-kind = "solver"
-fate = "listed"
-
-[[node]]
 id = "tests/test_multi_model_integration.py::TestSWMMOnlyIntegration::test_swmm_only_paths_created"
-kind = "solver"
-fate = "listed"
-
-[[node]]
-id = "tests/test_multi_model_integration.py::TestSWMMOnlyIntegration::test_swmm_only_toggles"
-kind = "solver"
-fate = "listed"
-
-[[node]]
-id = "tests/test_multi_model_integration.py::TestTRITONOnlyIntegration::test_triton_only_cfg_generation"
-kind = "solver"
-fate = "listed"
-
-[[node]]
-id = "tests/test_multi_model_integration.py::TestTRITONOnlyIntegration::test_triton_only_paths_created"
 kind = "solver"
 fate = "listed"
 
@@ -1068,22 +1028,12 @@ kind = "solver"
 fate = "listed"
 
 [[node]]
-id = "tests/test_synth_01_singlesim.py::test_hydrology_variant_local_runoff_invariant"
-kind = "solver"
-fate = "listed"
-
-[[node]]
 id = "tests/test_synth_01_singlesim.py::test_load_system_and_analysis"
 kind = "solver"
 fate = "listed"
 
 [[node]]
 id = "tests/test_synth_01_singlesim.py::test_observation_series_consolidate_into_the_one_analysis_store"
-kind = "solver"
-fate = "listed"
-
-[[node]]
-id = "tests/test_synth_01_singlesim.py::test_prepare_all_scenarios"
 kind = "solver"
 fate = "listed"
 
@@ -1124,11 +1074,6 @@ fate = "listed"
 
 [[node]]
 id = "tests/test_synth_04_multisim_with_snakemake.py::test_cleanup_stale_metadata_disabled_skips_invocation"
-kind = "solver"
-fate = "listed"
-
-[[node]]
-id = "tests/test_synth_04_multisim_with_snakemake.py::test_completed_default_run_leaves_no_scenario_directory_and_replans_nothing"
 kind = "solver"
 fate = "listed"
 
@@ -1194,16 +1139,6 @@ fate = "listed"
 
 [[node]]
 id = "tests/test_synth_04_multisim_with_snakemake.py::test_scenario_status_csv_disk_utilization_column"
-kind = "solver"
-fate = "listed"
-
-[[node]]
-id = "tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_concurrency_and_process_monitoring"
-kind = "solver"
-fate = "listed"
-
-[[node]]
-id = "tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_end_to_end"
 kind = "solver"
 fate = "listed"
 
@@ -1343,11 +1278,6 @@ kind = "solver"
 fate = "listed"
 
 [[node]]
-id = "tests/test_synth_09_reprex_roundtrip.py::test_analysis_reprex_bundle_degenerate_dispatch"
-kind = "solver"
-fate = "listed"
-
-[[node]]
 id = "tests/test_synth_09_reprex_roundtrip.py::test_reprex_roundtrip_carries_and_resolves_every_sweep_sheet_path_cell"
 kind = "solver"
 fate = "listed"
@@ -1370,11 +1300,6 @@ fate = "listed"
 [[node]]
 id = "tests/test_synth_combine_pip2.py::test_combine_pip2_roundtrip"
 kind = "launch-side"
-fate = "listed"
-
-[[node]]
-id = "tests/test_synth_compute_sensitivity_report.py::test_r12_combined_report_assembles_from_two_sensitivity_masters"
-kind = "solver"
 fate = "listed"
 
 [[node]]
@@ -1563,11 +1488,6 @@ kind = "solver"
 fate = "listed"
 
 [[node]]
-id = "tests/test_synth_manhole_table.py::test_a_table_with_one_node_changed_runs_carries_both_values_and_changes_the_rasters"
-kind = "solver"
-fate = "listed"
-
-[[node]]
 id = "tests/test_synth_open_water_outfall_review.py::test_a_driven_outfall_changes_the_rasters"
 kind = "solver"
 fate = "listed"
@@ -1629,11 +1549,6 @@ fate = "listed"
 
 [[node]]
 id = "tests/test_synth_prepare_hydrology_disabled.py::test_prepare_scenario_with_hydrology_disabled_does_not_raise"
-kind = "solver"
-fate = "listed"
-
-[[node]]
-id = "tests/test_synth_reclaim_capture_and_arms.py::test_per_node_capture_is_bit_identical_to_the_written_hydrograph"
 kind = "solver"
 fate = "listed"
 
@@ -1824,5 +1739,20 @@ fate = "listed"
 
 [[node]]
 id = "tests/test_review_launch_split.py::test_submit_reprocess_workflow_forwards_every_staging_argument"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_01_singlesim.py::test_prepare_all_scenarios"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_reclaim_capture_and_arms.py::test_per_node_capture_is_bit_identical_to_the_written_hydrograph"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_concurrency_and_process_monitoring"
 kind = "solver"
 fate = "listed"

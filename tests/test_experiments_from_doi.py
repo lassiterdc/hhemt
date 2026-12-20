@@ -15,7 +15,6 @@ network fetch mocked. Coverage:
 
 from __future__ import annotations
 
-import json
 import shutil
 import zipfile
 from pathlib import Path
@@ -135,24 +134,6 @@ def test_from_doi_happy_path_is_runnable_and_self_contained(self_contained_bundl
                     checked_any = True
                     assert Path(elem).exists(), f"reconstituted input {name} does not exist: {elem}"
     assert checked_any, "no carried input was checked — self-containment not exercised"
-
-
-def test_from_doi_no_main_entity_fails_closed(self_contained_bundle, monkeypatch, tmp_path):
-    """Simulation-bearing because: it tampers a crate emitted by a real run, which a hand-built crate cannot match."""
-    _, bundle_root = self_contained_bundle
-    tampered = tmp_path / "no_main_entity"
-    shutil.copytree(bundle_root, tampered)
-    crate = tampered / "ro-crate-metadata.json"
-    doc = json.loads(crate.read_text())
-    for entity in doc["@graph"]:
-        if entity.get("@id") == "./":
-            entity.pop("mainEntity", None)
-    crate.write_text(json.dumps(doc))
-    zip_path = _rezip(tampered, tmp_path / "no_main_entity.zip")
-    _patch_fetch(monkeypatch, zip_path)
-
-    with pytest.raises(ProcessingError, match="mainEntity"):
-        TRITON_SWMM_experiment.from_doi(doi="10.5281/zenodo.1", host="zenodo", target_dir=tmp_path / "ing_b")
 
 
 def test_from_doi_missing_input_fails_closed(self_contained_bundle, monkeypatch, tmp_path):

@@ -15,10 +15,7 @@ tests/goldens/SPEC.md section 9) is used by either.
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
-
-import pytest
 
 from hhemt.report_plot_ids import canonical_plot_id, output_ext_for
 from hhemt.report_renderers._reporting_sets import get_reporting_set
@@ -75,42 +72,3 @@ def test_r11_eda_adapter_passes_provenance_audit(golden_sensitivity_analysis):
         output_path.with_suffix(".html.manifest.json").exists()
         or (output_path.parent / f"{plot_id}.manifest.json").exists()
     )
-
-
-@pytest.mark.requires_snakemake_subprocess
-def test_r12_combined_report_assembles_from_two_sensitivity_masters(golden_sensitivity_analysis, tmp_path, monkeypatch):
-    """combine_bundle accepts two sensitivity-master bundles and assembles the single combined report.
-
-    The first bundle is emitted from the sensitivity golden after the EDA facade has produced its figure manifest
-    (bundle emission needs a manifest sidecar under ``plots/``), unpacked, and the second is a filesystem copy of it.
-
-    Simulation-bearing because: the two masters are bundles emitted from a real sensitivity run.
-    """
-    import shutil
-    import sys
-    import zipfile
-
-    from hhemt.bundle import CombinedBundle, combine_bundle
-    from hhemt.bundle._combine_merge import _resolve_root_tree
-
-    monkeypatch.setenv("PATH", os.pathsep.join([str(Path(sys.executable).parent), os.environ.get("PATH", "")]))
-    analysis = golden_sensitivity_analysis.sensitivity.experiment
-    analysis.eda()
-    zip_a = tmp_path / "sens_bundle_a.zip"
-    analysis.bundle_report_data(zip_a)
-    dir_a = tmp_path / "sens_bundle_a"
-    with zipfile.ZipFile(zip_a) as zf:
-        zf.extractall(dir_a)
-    _resolve_root_tree(dir_a)  # the bundle must ship a resolvable root consolidated tree
-    dir_b = tmp_path / "sens_bundle_b"
-    shutil.copytree(dir_a, dir_b, symlinks=True)
-
-    out = tmp_path / "combined_sens"
-    combined = combine_bundle([dir_a, dir_b], output_path=out, unzipped=True)
-    assert isinstance(combined, CombinedBundle)
-    report = out / "analysis_report.html"
-    assert report.exists()
-    assert "Combine Provenance & Compatibility" in report.read_text()
-    # Regeneration from the bundle root yields a file.
-    regen = combined.regenerate_report(format="html")
-    assert regen.exists()
