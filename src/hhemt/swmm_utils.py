@@ -96,15 +96,22 @@ def _swmm_fill_values(
 
     # One series per water_level record of the external boundary, named for its record. A role keeps a row only if
     # its [OUTFALLS] read that series (rewrite_forcing decides).
-    file_paths = list(fs.items())
+    file_paths = [(f"time series {key!r}", str(val)) for key, val in fs.items()]
     if cfg_analysis.toggle_external_boundaries:
         for k, level_path in sorted((scenario.log.water_level_boundary_dats.get() or {}).items()):
             name = f"{WATER_LEVEL_SERIES_PREFIX}{k}"
             lst_tseries_section.append(f'{name} FILE "{level_path}"')
-            file_paths.append((name, level_path))
+            file_paths.append((f"time series {name!r}", str(level_path)))
     # The pointers of the base model's own series sit in every role, so SWMM opens them by the same name limit.
     file_paths.extend(
-        (f"{name} (extracted)", pointer) for name, pointer in _series_pointers(scenario._system.cfg_system).items()
+        (f"time series {name!r} (extracted)", str(pointer))
+        for name, pointer in _series_pointers(scenario._system.cfg_system).items()
+    )
+    # Every kept [TEMPERATURE] FILE and [FILES] USE row is rebased to an absolute path in the role model, so
+    # SWMM opens those by the same name limit.
+    file_paths.extend(
+        (f"[{section}] row {index}", str(pointer))
+        for (section, index), pointer in _file_pointers(scenario._system.cfg_system).items()
     )
 
     # Refuse before writing anything: SWMM truncates a FILE name longer than
@@ -112,14 +119,14 @@ def _swmm_fill_values(
     # an error that names no length. Length is the byte count SWMM's strlen sees.
     from hhemt.exceptions import ProcessingError
 
-    for key, path in file_paths:
-        n_bytes = len(os.fsencode(str(path)))
+    for label, path in file_paths:
+        n_bytes = len(os.fsencode(path))
         if n_bytes > _SWMM_MAXFNAME:
             raise ProcessingError(
                 operation="_swmm_fill_values",
                 filepath=Path(path),
                 reason=(
-                    f"SWMM input {destination}: the FILE path for time series {key!r} is {n_bytes} bytes "
+                    f"SWMM input {destination}: the FILE path for {label} is {n_bytes} bytes "
                     f"long, over SWMM's {_SWMM_MAXFNAME}-character file-name limit: {path}. SWMM cannot "
                     f"open a file name longer than {_SWMM_MAXFNAME} characters. Move the analysis "
                     f"directory to a shorter path."
@@ -216,6 +223,23 @@ def _cached_series_pointers(path: str, mtime_ns: int, system_directory: str) -> 
     from hhemt.water_level_boundary import extract_model_series
 
     return tuple(extract_model_series(Path(path), Path(system_directory)).items())
+
+
+def _file_pointers(cfg_system) -> dict[tuple[str, int], str]:
+    """Each kept ``[TEMPERATURE]`` FILE and ``[FILES]`` USE row's absolute path, keyed by ``(section, row index)``.
+
+    A relative path is resolved from the directory of ``SWMM_model``, as SWMM does when it opens the model.
+    ``[FILES]`` SAVE rows name a file the solver writes beside the per-event model and are absent.
+    """
+    path = Path(cfg_system.SWMM_model)
+    return dict(_cached_file_pointers(str(path), path.stat().st_mtime_ns))
+
+
+@lru_cache(maxsize=16)
+def _cached_file_pointers(path: str, mtime_ns: int) -> tuple[tuple[tuple[str, int], str], ...]:
+    from hhemt.swmm_runnable import input_file_pointers
+
+    return tuple(sorted(input_file_pointers(_read_model_text(Path(path)), Path(path).parent).items()))
 
 
 def open_water_outfalls(cfg_analysis) -> tuple[str, ...]:
@@ -930,6 +954,7 @@ def swmm_role_text(
         str(dem),
         dem_mtime,
         driven_stage_outfalls(cfg_analysis) if role == "hydraulics" else (),
+        tuple(sorted(_file_pointers(cfg_system).items())),
     )
 
 
@@ -945,11 +970,13 @@ def _derived_role_text(
     dem: str,
     dem_mtime_ns: int,
     driven: tuple[str, ...] = (),
+    file_pointers: tuple[tuple[tuple[str, int], str], ...] = (),
 ) -> str:
     """The cached derivation. ``dem`` and ``dem_mtime_ns`` are part of the key so a changed DEM re-derives.
 
     ``driven`` names the open-water outfalls the hydraulics role writes as FIXED outfalls (empty for every other
-    role and for every analysis that lists none, which leave the derived text untouched).
+    role and for every analysis that lists none, which leave the derived text untouched). ``file_pointers`` is
+    the absolute path each kept ``[TEMPERATURE]`` FILE and ``[FILES]`` USE row of the base model is rebased to.
     """
     text = derive_role_model(
         _read_model_text(Path(path)),
@@ -958,6 +985,7 @@ def _derived_role_text(
         node_depths=dict(depths),
         series_pointers=dict(pointers),
         stage_series=dict(stage),
+        file_pointers=dict(file_pointers),
     )
     return fixed_outfall_text(text, driven) if driven else text
 

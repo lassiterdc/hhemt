@@ -3832,17 +3832,18 @@ rule consolidate:
         """Resource block of rule ``consolidate_scenario``.
 
         With ``toggle_consolidate_timeseries`` off the rule fans in the process flags and writes one small DU sentinel,
-        so it asks for one CPU and 2 GB. With it on the rule also writes its own event's region of every series group
-        into the analysis store (``write_event_series``): the gridded variables decode in a thread pool of up to four
-        workers and the whole write measured 59-71 s and 4.26 GiB at two CPUs (job 23987771), so it asks for four CPUs,
-        16 GB and two hours. The CPU count is provisional until the run-close measurement at 2 and 4 CPUs (RC3).
+        so it asks for one CPU, 2048 MB and 10 minutes. With it on the rule also writes its own event's region of every
+        series group into the analysis store (``write_event_series``), and the resource request is read from
+        ``hpc_runtime_min_for_scenario_consolidation`` and ``hpc_mem_allocation_for_scenario_consolidation_mb``; the
+        gridded variables decode in a thread pool of up to four workers, so it asks for four CPUs. The CPU count is
+        provisional until the run-close measurement at 2 and 4 CPUs (RC3).
         """
         cfg = self.cfg_analysis
         writes_series = bool(getattr(cfg, "toggle_consolidate_timeseries", False))
         return self._build_resource_block(
             partition=cfg.hpc_setup_and_analysis_processing_partition,
-            runtime_min=120 if writes_series else 10,
-            mem_mb=16384 if writes_series else 2048,
+            runtime_min=cfg.hpc_runtime_min_for_scenario_consolidation if writes_series else 10,
+            mem_mb=cfg.hpc_mem_allocation_for_scenario_consolidation_mb if writes_series else 2048,
             nodes=1,
             tasks=1,
             cpus_per_task=4 if writes_series else 1,

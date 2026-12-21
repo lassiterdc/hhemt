@@ -980,6 +980,17 @@ class analysis_config(cfgBaseModel):
         12000,
         description="Memory allocation for consolidating simulation summaries across all scenarios.",
     )
+    hpc_mem_allocation_for_scenario_consolidation_mb: int = Field(
+        default=16384,
+        gt=0,
+        description=(
+            "Memory allocation, in MB, for each per-scenario `consolidate_scenario` SLURM rule when "
+            "toggle_consolidate_timeseries is on. The rule writes its own event's region of every series "
+            "group into the analysis store. The default 16384 reproduces the value the rule carried as a "
+            "hardcoded literal, so an analysis config that omits this field is unchanged. With "
+            "toggle_consolidate_timeseries off the rule asks for a fixed 2048 MB and this field is not read."
+        ),
+    )
     hpc_mem_allocation_for_setup_mb: int = Field(
         default=12000,
         gt=0,
@@ -1048,6 +1059,19 @@ class analysis_config(cfgBaseModel):
             "value derived from the memory allocation. The field is distinct from "
             "hpc_runtime_min_for_setup, a different rule for DEM processing and compilation, and from "
             "hpc_runtime_min_for_sim_output_processing, the per-scenario processing rule."
+        ),
+    )
+    hpc_runtime_min_for_scenario_consolidation: int = Field(
+        default=120,
+        gt=0,
+        description=(
+            "Time allocation, in minutes, for each per-scenario `consolidate_scenario` SLURM rule whose "
+            "memory is set by hpc_mem_allocation_for_scenario_consolidation_mb, when "
+            "toggle_consolidate_timeseries is on. The default 120 reproduces the value the rule carried "
+            "as a hardcoded literal, so an analysis config that omits this field is unchanged. With "
+            "toggle_consolidate_timeseries off the rule asks for a fixed 10 minutes and this field is not "
+            "read. The field is distinct from hpc_runtime_min_for_analysis_output_consolidation, which "
+            "sets the analysis-level `consolidate` rule."
         ),
     )
     hpc_max_wait_for_inflight_min: int = Field(

@@ -1970,6 +1970,110 @@ def status_command(
         _exit_on_error(exc)
 
 
+@app.command(name="status-recovery")
+def status_recovery_command(
+    analysis_dir: Path | None = typer.Option(
+        None,
+        "--analysis-dir",
+        exists=True,
+        file_okay=False,
+        dir_okay=True,
+        readable=True,
+        help="Path to an analysis directory (mutually exclusive with --system-config/--analysis-config).",
+    ),
+    system_config: Path | None = typer.Option(
+        None,
+        "--system-config",
+        exists=True,
+        file_okay=True,
+        dir_okay=False,
+        readable=True,
+        help="Path to system configuration YAML file (mutually exclusive with --analysis-dir)",
+    ),
+    analysis_config: Path | None = typer.Option(
+        None,
+        "--analysis-config",
+        exists=True,
+        file_okay=True,
+        dir_okay=False,
+        readable=True,
+        help="Path to analysis configuration YAML file (mutually exclusive with --analysis-dir)",
+    ),
+    hpc_system_config: Path | None = typer.Option(
+        None,
+        "--hpc-system-config",
+        exists=True,
+        file_okay=True,
+        dir_okay=False,
+        readable=True,
+        help="Optional path to the per-HPC-system configuration YAML file",
+    ),
+    dry_run: bool = typer.Option(
+        False,
+        "--dry-run",
+        help="Report what would be restored or listed without writing any flag",
+    ),
+) -> None:
+    """Restore verified missing completion flags and check the required source set.
+
+    A bare completion flag is written only when its phase output is verified present.
+    A payload sidecar is written only from an authoritative record holding the writing
+    process's exact slurm_job_id and written_at fields; recovery never synthesizes one.
+    Each unrestorable artifact is listed with its event, model, phase, file, and the
+    demonstrated regeneration floor or "no demonstrated path".
+    Exits 0 when the required set is complete and no artifact is unrestorable, 1 when blocked.
+    """
+    try:
+        from .analysis import TRITONSWMM_analysis
+        from .status_recovery import recover_status
+        from .system import TRITONSWMM_system
+
+        if analysis_dir is not None:
+            if system_config is not None or analysis_config is not None:
+                raise ConfigurationError(
+                    field="analysis_dir",
+                    message="--analysis-dir is mutually exclusive with --system-config/--analysis-config.",
+                )
+            resolved_system_config = analysis_dir / "cfg_system.yaml"
+            resolved_analysis_config = analysis_dir / "cfg_analysis.yaml"
+            if not resolved_system_config.exists() or not resolved_analysis_config.exists():
+                raise ConfigurationError(
+                    field="analysis_dir",
+                    message=(
+                        f"{analysis_dir} is not a valid analysis directory: "
+                        f"cfg_system.yaml and cfg_analysis.yaml must both be present."
+                    ),
+                )
+        else:
+            if system_config is None or analysis_config is None:
+                raise ConfigurationError(
+                    field="system_config",
+                    message="Provide either --analysis-dir or both --system-config and --analysis-config.",
+                )
+            resolved_system_config = system_config
+            resolved_analysis_config = analysis_config
+
+        system = TRITONSWMM_system(resolved_system_config)
+        analysis = TRITONSWMM_analysis(
+            resolved_analysis_config,
+            system,
+            hpc_system_config_yaml=hpc_system_config,
+            skip_log_update=True,
+            skip_layout_state=True,
+            verbose=False,
+        )
+        system._analysis = analysis
+        report = recover_status(analysis, dry_run=dry_run)
+        print_verbatim(report.format_text())
+        if report.blocked:
+            raise typer.Exit(1)
+        raise typer.Exit(0)
+    except typer.Exit:
+        raise
+    except Exception as exc:
+        _exit_on_error(exc)
+
+
 @app.command(name="static-plots")
 def static_plots_command(
     system_config: Path = typer.Option(

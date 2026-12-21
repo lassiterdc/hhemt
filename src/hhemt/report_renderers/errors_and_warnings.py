@@ -520,6 +520,45 @@ def _wrap_html_doc(body: str, analysis_id: str, inline_css: str) -> str:
     )
 
 
+def errors_and_warnings_figure_path(analysis: TRITONSWMM_analysis) -> Path:
+    """The analysis-tree path of this analysis's Errors-and-Warnings figure.
+
+    Path from the ONE declaration that owns this figure's stem, the ReportingSet
+    template (this figure predates the canonical plot-ID grammar in
+    ``report_plot_ids``, whose stem ``plot_output_template`` would mint is
+    ``errors_and_warnings``, NOT ``validation_report``), plus
+    ``report_plot_ids.output_ext_for`` which owns the extension.
+    """
+    from hhemt.report_plot_ids import output_ext_for
+    from hhemt.report_renderers._reporting_sets import _TMPL_ERRORS_AND_WARNINGS
+
+    cfg_report = analysis.cfg_analysis.report
+    static_backend = getattr(getattr(cfg_report, "interactive", None), "static_backend", "plotly")
+    rel = _TMPL_ERRORS_AND_WARNINGS.output_path_template.replace(
+        "__OUTPUT_EXT__",
+        output_ext_for(static_backend, _TMPL_ERRORS_AND_WARNINGS.renderer_module),
+    )
+    return Path(analysis.analysis_paths.analysis_dir) / rel
+
+
+def rerender_errors_and_warnings_figure(analysis: TRITONSWMM_analysis) -> Path | None:
+    """Re-render the analysis's Errors-and-Warnings figure in place when it exists.
+
+    The ONE helper shared by ``analysis.eda()`` and ``bundle._emit.emit_bundle``: the
+    figure TRANSCRIBES ``validation_report.json`` and never re-runs validation, so a
+    read-model re-persisted after the report DAG exited leaves it one generation behind.
+
+    Absent figure -> None and nothing written: the age guard skips an absent figure too,
+    and neither caller may create a report figure the DAG never emitted. Returns the
+    rendered path otherwise.
+    """
+    path = errors_and_warnings_figure_path(analysis)
+    if not path.exists():
+        return None
+    render(analysis, analysis.cfg_analysis.report, path)
+    return path
+
+
 def render(
     analysis: TRITONSWMM_analysis,
     report_cfg: report_config,

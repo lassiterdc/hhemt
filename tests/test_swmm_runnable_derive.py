@@ -399,3 +399,39 @@ def test_the_open_check_can_fail(tmp_path):
     assert broken != hydraulics
     with pytest.raises(Exception, match="(?i)error"):
         _opens(broken, tmp_path)
+
+
+_FILE_ROWS = """
+[FILES]
+USE RAINFALL "rain/gauge.dat"
+SAVE HOTSTART "end.hsf"
+
+[TEMPERATURE]
+FILE "climate/temp.dat" 01/01/2020
+"""
+
+
+@pytest.mark.parametrize("role", SWMM_ROLES)
+def test_kept_input_file_rows_are_rebased_to_the_base_model_directory(role, tmp_path):
+    from hhemt.swmm_runnable import input_file_pointers
+
+    source = runnable_source_text() + _FILE_ROWS
+    base = tmp_path / "base"
+    pointers = input_file_pointers(source, base)
+    assert pointers == {("FILES", 0): str(base / "rain/gauge.dat"), ("TEMPERATURE", 0): str(base / "climate/temp.dat")}
+    derived = derive_role_model(source, role, [], file_pointers=pointers)
+    assert f'USE RAINFALL "{base / "rain/gauge.dat"}"' in derived
+    assert f'"{base / "climate/temp.dat"}"' in derived
+    assert 'SAVE HOTSTART "end.hsf"' in derived
+
+
+@pytest.mark.parametrize("role", SWMM_ROLES)
+def test_a_rebased_temperature_file_row_keeps_its_start_date(role, tmp_path):
+    """SWMM reads an optional start date after the file name of a ``[TEMPERATURE]`` FILE row."""
+    from hhemt.swmm_runnable import input_file_pointers
+
+    source = runnable_source_text() + _FILE_ROWS
+    pointers = input_file_pointers(source, tmp_path)
+    derived = derive_role_model(source, role, [], file_pointers=pointers)
+    row = next(ln for ln in derived.splitlines() if ln.startswith("FILE "))
+    assert row.endswith("01/01/2020")

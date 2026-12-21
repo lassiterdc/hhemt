@@ -31,8 +31,9 @@ Everything outside a section this module changes passes through byte for byte, l
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Literal
 
 from hhemt.exceptions import ConfigurationError, ProcessingError
@@ -443,6 +444,7 @@ def derive_role_model(
     node_depths: Mapping[str, float] | None = None,
     series_pointers: Mapping[str, str] | None = None,
     stage_series: Mapping[str, str] | None = None,
+    file_pointers: Mapping[tuple[str, int], str] | None = None,
 ) -> str:
     """The text of one role model derived from the runnable source model.
 
@@ -458,6 +460,9 @@ def derive_role_model(
     ``series_pointers`` maps a case-folded series name to the file its ``[TIMESERIES]`` rows are replaced by, so a
     derived model holds no series data (every role, the full role included). ``stage_series`` maps a case-folded
     outfall name to the series its stage-data token is rewritten to, in the roles that keep the outfall.
+    ``file_pointers`` maps a ``(section, row index)`` pair of a ``[TEMPERATURE]`` FILE or ``[FILES]`` USE row to
+    the absolute path that row is rewritten to, so a role written in another directory still opens the base
+    model's file; a ``[FILES]`` SAVE row keeps its name and resolves beside the role model.
 
     Raises
     ------
@@ -472,9 +477,11 @@ def derive_role_model(
     eol = next((s.eol for s in sections if s.name is not None), "\n")
     depths = {_fold(k): v for k, v in (node_depths or {}).items()}
     stages = {_fold(k): v for k, v in (stage_series or {}).items()}
+    input_files = file_pointers or {}
     if role == "full":
         _retarget_stage_data(sections, stages)
         _externalize_series(sections, series_pointers or {}, eol)
+        _externalize_file_pointers(sections, input_files)
         return _render(sections)
 
     eol = next((s.eol for s in sections if s.name is not None), "\n")
@@ -552,6 +559,7 @@ def derive_role_model(
     _append_rows(_ensure_section(sections, "JUNCTIONS", eol), junction_rows, eol)
     _retarget_stage_data(sections, stages)
     _externalize_series(sections, series_pointers or {}, eol)
+    _externalize_file_pointers(sections, input_files)
     return _render(sections)
 
 
@@ -601,6 +609,98 @@ def _externalize_series(sections: list[_Section], pointers: Mapping[str, str], e
                 seen.add(key)
                 kept.append(f'{toks[0]} FILE "{folded[key]}"' + (eol if line.endswith(("\n", "\r")) else ""))
         section.lines = kept
+
+
+def _input_file_rows(sections: list[_Section]) -> Iterator[tuple[str, int, _Section, int, list[str]]]:
+    """Yield ``(section, row index, section object, line index, tokens)`` for each ``[TEMPERATURE]`` FILE and
+    ``[FILES]`` USE row.
+
+    ``row index`` counts the section's data rows from the model's first occurrence of that section, as
+    ``bundle._swmm_refs`` indexes the FILE rows of the carried model. A ``[FILES]`` SAVE row names a file the
+    solver writes and is not yielded.
+    """
+    for name in ("TEMPERATURE", "FILES"):
+        row_index = 0
+        for section in _all(sections, name):
+            for i, line in enumerate(section.lines):
+                if not _is_data_row(line):
+                    continue
+                index = row_index
+                row_index += 1
+                toks = _tokens(line)
+                if name == "TEMPERATURE":
+                    if len(toks) >= 2 and _prefix_match(toks[0], "FILE"):
+                        yield name, index, section, i, toks
+                elif len(toks) >= 3 and _prefix_match(toks[0], "USE"):
+                    yield name, index, section, i, toks
+
+
+def input_file_pointers(source_text: str, model_dir: str | Path) -> dict[tuple[str, int], str]:
+    """Each engine-opened input row's absolute path, keyed by ``(section, row index)``.
+
+    The rows are the ``[TEMPERATURE]`` FILE rows and the ``[FILES]`` USE rows. A relative path is resolved from
+    ``model_dir``, the directory of the base model, as SWMM does when it opens the model (``addAbsolutePath``).
+    ``[FILES]`` SAVE rows name a file the solver writes beside the per-event model and are absent.
+    """
+    model_dir = Path(model_dir)
+    pointers: dict[tuple[str, int], str] = {}
+    for name, index, _section, _line, toks in _input_file_rows(_parse(source_text)):
+        path = Path(toks[1] if name == "TEMPERATURE" else toks[2])
+        pointers[(name, index)] = str(path if path.is_absolute() else model_dir / path)
+    return pointers
+
+
+def _token_spans(line: str) -> list[tuple[int, int, str]]:
+    """``(start, end, token)`` for each token of ``line``, spans inside a quoted token's quotes.
+
+    Mirrors :func:`_tokens`: text from the first ``;`` is dropped first, even inside quotes; a token that
+    begins with ``"`` runs to the next ``"`` or the end of the line. ``start:end`` is the part a rewritten path
+    replaces, so the row keeps its own quoting, spacing, indentation, trailing tokens and comment.
+    """
+    text = line.split(";", 1)[0]
+    spans: list[tuple[int, int, str]] = []
+    i, n = 0, len(text)
+    while i < n:
+        if text[i] in " \t\r\n":
+            i += 1
+        elif text[i] == '"':
+            close = text.find('"', i + 1)
+            stop = n if close == -1 else close
+            spans.append((i + 1, stop, text[i + 1 : stop]))
+            i = stop + 1
+        else:
+            j = i
+            while j < n and text[j] not in " \t\r\n":
+                j += 1
+            spans.append((i, j, text[i:j]))
+            i = j
+    return spans
+
+
+def _externalize_file_pointers(sections: list[_Section], pointers: Mapping[tuple[str, int], str]) -> None:
+    """Rewrite each ``[TEMPERATURE]`` FILE and ``[FILES]`` USE row ``pointers`` names to its absolute path.
+
+    A role model is written in another directory than the base model, so a relative path the base model resolved
+    beside itself would resolve beside the derived model instead. Only the path token's span is replaced, so the
+    row keeps every other byte: its quoting, indentation, trailing tokens (such as the optional start date of a
+    ``[TEMPERATURE]`` FILE row), comment and line ending. A ``[FILES]`` SAVE row is left as it is and resolves
+    beside the per-event model.
+    """
+    if not pointers:
+        return
+    for name, index, section, i, _toks in _input_file_rows(sections):
+        path = pointers.get((name, index))
+        if path is None:
+            continue
+        line = section.lines[i]
+        spans = _token_spans(line)
+        token_index = 1 if name == "TEMPERATURE" else 2
+        if token_index >= len(spans):
+            continue
+        start, end, _token = spans[token_index]
+        quoted = start > 0 and line[start - 1] == '"'
+        replacement = path if quoted or not any(ch in path for ch in " \t\r\n") else f'"{path}"'
+        section.lines[i] = line[:start] + replacement + line[end:]
 
 
 def _filter_rows(name: str, role: str, lines: list[str], rain_series: set[str]) -> list[str]:

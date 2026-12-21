@@ -4936,6 +4936,8 @@ nodes = [
   "tests/test_config_validation.py::test_system_config_explicit_toggle_dependency",
   "tests/test_config_validation.py::test_system_config_forbids_unknown_keys",
   "tests/test_config_validation.py::test_toolkit_owned_output_dirs_exempt_from_existence_check",
+  "tests/test_consolidate_scenario_resources.py::test_non_positive_values_are_refused[hpc_mem_allocation_for_scenario_consolidation_mb]",
+  "tests/test_consolidate_scenario_resources.py::test_non_positive_values_are_refused[hpc_runtime_min_for_scenario_consolidation]",
   "tests/test_consolidate_zarr_metadata_migration_reviewer.py::test_a_format_2_store_without_its_zmetadata_ends_carrying_it",
   "tests/test_consolidate_zarr_metadata_migration_reviewer.py::test_a_second_run_changes_no_file_and_the_migration_changes_no_data_chunk",
   "tests/test_consolidate_zarr_metadata_migration_reviewer.py::test_the_migration_leaves_every_damaged_store_with_an_index_equal_to_its_documents[_added_group]",

@@ -285,6 +285,57 @@ def _assert_store_index_current(store, operation: str) -> None:
         raise ProcessingError(operation=operation, filepath=str(store), reason=verdict.summary)
 
 
+def _chunk_non_object_variables(ds: "xr.Dataset") -> "xr.Dataset":
+    """Chunk every non-object variable of ``ds`` as ``open_datatree(..., chunks="auto")`` does.
+
+    ``open_datatree`` with ``chunks="auto"`` refuses any object-dtype variable ("Can not use auto
+    rechunking with object dtype"), so an already-stored tree holding one (a text column written
+    before fixed-width encoding, or a cftime date column) would fail to open for every consumer.
+    Open the tree without chunking and dask-chunk each non-object variable with dask's automatic
+    sizing seeded by its stored chunk shape (the same sizing ``chunks="auto"`` applies), leaving
+    object-dtype variables as lazy unchunked arrays.
+    """
+    from dask.array.core import normalize_chunks
+
+    chunked_data_vars = {}
+    chunked_coords = {}
+    for name, variable in ds.variables.items():
+        if variable.dtype.hasobject or name in ds.xindexes:
+            continue
+        preferred = variable.encoding.get("preferred_chunks") or {}
+        previous_chunks = tuple(preferred.get(dim) for dim in variable.dims)
+        if variable.shape:
+            if any(size is None for size in previous_chunks):
+                previous_chunks = None
+            chunk_shape = normalize_chunks(
+                tuple("auto" for _ in variable.dims),
+                shape=variable.shape,
+                dtype=variable.dtype,
+                previous_chunks=previous_chunks,
+            )
+            chunks = dict(zip(variable.dims, chunk_shape, strict=True))
+        else:
+            chunks = "auto"
+        chunked = variable.chunk(chunks)
+        if name in ds.data_vars:
+            chunked_data_vars[name] = chunked
+        else:
+            chunked_coords[name] = chunked
+    if chunked_data_vars:
+        ds = ds.assign(chunked_data_vars)
+    if chunked_coords:
+        ds = ds.assign_coords(chunked_coords)
+    return ds
+
+
+def _open_datatree_object_columns_unchunked(path) -> "xr.DataTree":
+    """Open a DataTree zarr lazily, chunking every variable except object-dtype ones."""
+    tree = open_store(path, chunks=None, cache=False)
+    for _, node in tree.subtree_with_keys:
+        node.dataset = _chunk_non_object_variables(node.to_dataset(inherit=False))
+    return tree
+
+
 class TRITONSWMM_analysis_post_processing:
     """Analysis-level consolidation for one TRITONSWMM_analysis.
 
@@ -2277,7 +2328,7 @@ class TRITONSWMM_analysis_post_processing:
                 "DataTree zarr not present (log.datatree_consolidation_complete is "
                 "False or unset). Run consolidate_to_datatree() first."
             )
-        return open_store(path, chunks="auto")
+        return _open_datatree_object_columns_unchunked(path)
 
     # ------------------------------------------------------------------------------------------------
     # Consolidated per-scenario time series: the `timeseries` branches of analysis_datatree.zarr

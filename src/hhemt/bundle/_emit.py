@@ -21,6 +21,7 @@ Analysis.run() or Analysis.submit_workflow().
 from __future__ import annotations
 
 import contextlib
+import io
 import json
 import os
 import re
@@ -70,14 +71,18 @@ from hhemt.bundle._sheet import (
     nonempty_cells,
     read_sheet,
     resolve_cell,
+    rewrite_csv_text,
     rewrite_sheet_file,
+    rewrite_xlsx_bytes,
     sheet_base_dir,
     sheet_path_columns,
 )
+from hhemt.bundle._swmm_refs import SwmmModelPlan, plan_model
 from hhemt.report_renderers._figure_emission import (
     harvest_metadata_only_sources,
     harvest_source_paths,
 )
+from hhemt.report_renderers.errors_and_warnings import rerender_errors_and_warnings_figure
 from hhemt.version_migration.constants import (
     BUNDLE_BASELINE_SUBDIR,
     BUNDLE_MANIFEST_FILENAME,
@@ -584,7 +589,12 @@ def emit_bundle(
     producer's directories, interpreter, login name, and SLURM account replaced by
     the closed ``{hhemt_*}`` tokens of ``_placeholders`` as the member is written into the
     zip. Declared inputs, meaning the files ``_copy_declared_inputs`` carries, and binary
-    members are copied through byte for byte.
+    members are copied through byte for byte, except the configured ``SWMM_model``: it is
+    carried as a rewritten copy with every ``FILE`` row replaced by a toolkit-minted
+    ``hhemt_ref_{section}_{row}`` name, and every engine-opened input (``[TIMESERIES]`` FILE,
+    ``[TEMPERATURE]`` FILE, ``[FILES]`` USE) is carried beside it under that name.
+    ``bundle_manifest.json`` records the model's sha256 before and after the rewrite and each
+    carried file's name, section, row index and sha256 under ``swmm_model_refs``.
 
     Parameters
     ----------
@@ -625,6 +635,14 @@ def emit_bundle(
         )
     analysis_dir = analysis.analysis_paths.analysis_dir
     plots_dir = analysis_dir / BUNDLE_PLOTS_SUBDIR
+    # A figure older than the read-model it transcribes is redrawn in place through the
+    # SAME helper analysis.eda() calls, BEFORE the unchanged age guard runs as the
+    # post-condition (DR-6). Both files must exist and the figure be strictly older: an
+    # absent file is a skip for the guard too, and an equal tick is a correct tree.
+    _ew_figure = analysis_dir / _EW_FIGURE_REL
+    _read_model = analysis_dir / _VALIDATION_READ_MODEL_REL
+    if _ew_figure.exists() and _read_model.exists() and _ew_figure.stat().st_mtime < _read_model.stat().st_mtime:
+        rerender_errors_and_warnings_figure(analysis)
     # Shipping-time staleness gate. Placed before the harvest so a stale tree is refused
     # rather than packed; mtimes are real here and normalized to 1980-01-01 inside the zip.
     _assert_report_not_older_than_read_model(analysis_dir)
@@ -716,6 +734,16 @@ def emit_bundle(
 
         exclude_config = BundleExcludeConfig.model_validate(yaml.safe_load(Path(exclude_config).read_text()) or {})
 
+    # PLAN AND SCAN the declared inputs before staging is entered: every declared input is known
+    # now, the rewritten SWMM model included, so the zero-user-info refusal is decided before any
+    # member is staged or written. The same plan supplies the namespace check below and the
+    # carried model's manifest record.
+    declared_inputs = _plan_declared_inputs(analysis, exclude_config)
+    planned_inputs, _excluded = declared_inputs
+    _scan_planned_declared_inputs(planned_inputs, scanner, getattr(declared_inputs, "plan", None))
+    scanner.raise_if_hits(None, "bundle emit zero-user-info check")
+    swmm_model_refs = _planned_swmm_model_refs(planned_inputs)
+
     with _staging_dir(output_path.parent) as staging:
         # PLAN, never copy: harvested sources are byte-identical to their originals and
         # the zip normalizes every timestamp and mode, so materializing them under
@@ -753,10 +781,10 @@ def emit_bundle(
         _copy_bundle_baseline(analysis_dir, staging)
         _copy_reference_outputs(analysis, staging)
         aggregated_invariants, config_outputs = emit_relative_config_pair(analysis, staging)
-        # THE NAMESPACE REFUSAL, before _copy_declared_inputs writes anything. The plan is
-        # made here and again inside _copy_declared_inputs (planning copies nothing and
-        # _copy_declared_inputs keeps its signature), so what is checked is what is written.
-        planned_inputs, _excluded = _plan_declared_inputs(analysis, exclude_config)
+        # THE NAMESPACE REFUSAL, before _copy_declared_inputs writes anything. The plan made
+        # before staging is the one checked here and again inside _copy_declared_inputs (planning
+        # copies nothing and _copy_declared_inputs keeps its signature), so what is checked is
+        # what is written.
         _assert_archive_namespace(config_outputs, planned_inputs, streamed)
         _assert_no_emit_name_clobber(analysis, config_outputs, planned_inputs)
         _emit_resolved_brand_theme(analysis, staging)
@@ -786,6 +814,7 @@ def emit_bundle(
             stale_figures_included=stale_figures_included,
             declared_sources_unresolved_outside_tree=declared_sources_unresolved_outside_tree,
             zero_user_info=scanner.manifest_record(),
+            swmm_model_refs=swmm_model_refs,
         )
         # The declared inputs are the one member class the table never rewrites: leaving their
         # bytes alone keeps every recorded input digest true. Taken from the plan made above, so
@@ -1832,6 +1861,10 @@ class _PlannedInput:
     src: Path
     rel: str
     is_dir: bool
+    #: The carried bytes when they differ from ``src`` (the rewritten SWMM model), else None.
+    data: bytes | None = None
+    #: The SWMM model plan whose manifest record accompanies the carried model, else None.
+    swmm_plan: SwmmModelPlan | None = None
 
 
 @dataclass(frozen=True)
@@ -1848,6 +1881,17 @@ class _DeclaredPlan:
     sheet_rel: str | None
 
 
+class _DeclaredInputs(tuple):
+    """The ``(planned, deposits)`` pair, carrying the ``_DeclaredPlan`` it came from on ``plan``."""
+
+    plan: _DeclaredPlan
+
+    def __new__(cls, plan: _DeclaredPlan) -> _DeclaredInputs:
+        pair = super().__new__(cls, (plan.planned, plan.deposits))
+        pair.plan = plan
+        return pair
+
+
 def _plan_declared_inputs(
     analysis: TRITONSWMM_analysis,
     exclude_config: BundleExcludeConfig | None = None,
@@ -1855,10 +1899,92 @@ def _plan_declared_inputs(
     """The ``(planned, deposits)`` part of ``_plan_declared``: every input to carry and every by-reference block.
 
     What ``emit_bundle`` compares against the harvest plan, the rewritten config strings and the emit's own staged
-    names. Copies nothing.
+    names. Copies nothing. The returned pair also carries the plan on ``plan``.
     """
     plan = _plan_declared(analysis, exclude_config)
-    return plan.planned, plan.deposits
+    return _DeclaredInputs(plan)
+
+
+def _planned_swmm_model_refs(planned: list[_PlannedInput]) -> dict[str, Any] | None:
+    """The ``bundle_manifest.json`` block for the carried SWMM model plan, or None when there is none."""
+    for item in planned:
+        if item.swmm_plan is not None:
+            return item.swmm_plan.manifest_record()
+    return None
+
+
+def _sheet_bytes_from_plan(rel: str, raw: bytes, cells: dict[CellKey, str]) -> bytes | None:
+    """The carried sweep sheet's bytes after the cell rewrite ``_rewrite_carried_sheets`` applies, or None."""
+    suffix = Path(rel).suffix.lower()
+    if suffix == ".csv":
+        return rewrite_csv_text(raw.decode("utf-8"), cells).encode("utf-8")
+    if suffix == ".xlsx":
+        return rewrite_xlsx_bytes(raw, cells)
+    return None
+
+
+def _scan_planned_declared_inputs(
+    planned: list[_PlannedInput],
+    scanner: ZeroUserInfoScanner,
+    plan: _DeclaredPlan | None = None,
+) -> None:
+    """Scan every planned declared input before anything is staged.
+
+    Mirrors the decision ``_emit_bundle_zip`` makes for one member: a zarr chunk is left out; a
+    byte-order-marked or binary member goes through ``scan_binary_member``; any other member is
+    recorded whole as text. A planned input with carried bytes (the rewritten SWMM model) is
+    scanned from those bytes, the carried sweep sheet from its rewritten bytes, and every other
+    planned input from its source file.
+    """
+    metadata_names = _zarr_metadata_filenames()
+    sheet_rel = plan.sheet_rel if plan is not None and plan.cells else None
+
+    def _scan_bytes(arcname: str, data: bytes) -> None:
+        if is_zarr_chunk_member_by_name(arcname, metadata_names):
+            return
+        prefix = data[:SNIFF_BYTES]
+        if has_byte_order_mark(prefix) or not prefix_is_text(prefix):
+            scan_binary_member(scanner, arcname, io.BytesIO(data))
+            return
+        scanner.record(arcname, data)
+
+    def _scan_path(arcname: str, path: Path) -> None:
+        if is_zarr_chunk_member_by_name(arcname, metadata_names):
+            return
+        with path.open("rb") as handle:
+            prefix = handle.read(SNIFF_BYTES)
+            if has_byte_order_mark(prefix) or not prefix_is_text(prefix):
+                scan_binary_member(scanner, arcname, handle)
+                return
+            data = prefix + handle.read()
+        scanner.record(arcname, data)
+
+    planned_members: list[tuple[str, Path | bytes]] = []
+    for item in planned:
+        if item.is_dir:
+            for member in sorted(item.src.rglob("*")):
+                if member.is_file():
+                    arcname = (Path(item.rel) / member.relative_to(item.src)).as_posix()
+                    planned_members.append((arcname, member))
+        elif sheet_rel is not None and item.rel == sheet_rel:
+            raw = item.data if item.data is not None else item.src.read_bytes()
+            rewritten = _sheet_bytes_from_plan(item.rel, raw, plan.cells)
+            planned_members.append((item.rel, rewritten if rewritten is not None else raw))
+        elif item.data is not None:
+            planned_members.append((item.rel, item.data))
+        else:
+            planned_members.append((item.rel, item.src))
+
+    planned_members.sort(key=lambda pair: pair[0].split("/"))
+    # The zarr arrays of text values are decoded and scanned exactly as ``_emit_bundle_zip`` does, so
+    # a hit inside a declared zarr store refuses here rather than only after staging.
+    zarr_entries = {arcname: source for arcname, source in planned_members if isinstance(source, Path)}
+    _decode_and_scan_zarr_arrays(zarr_entries, scanner, metadata_names)
+    for arcname, source in planned_members:
+        if isinstance(source, Path):
+            _scan_path(arcname, source)
+        else:
+            _scan_bytes(arcname, source)
 
 
 def _refuse_system_config_yaml_cells(df) -> None:
@@ -1990,6 +2116,17 @@ def _plan_declared(
             return
 
         planned.append(_PlannedInput(src=src, rel=rel, is_dir=src.is_dir()))
+        if name == "SWMM_model" and not from_sheet and src.is_file():
+            # The carried model is its rewritten copy, with every FILE row under a toolkit-minted
+            # name; every engine-opened input lands under that name beside the carried model.
+            swmm_plan = plan_model(src)
+            planned[-1] = _PlannedInput(
+                src=src, rel=rel, is_dir=False, data=swmm_plan.carried_model, swmm_plan=swmm_plan
+            )
+            for ref in swmm_plan.carried:
+                ref_rel = (Path(rel).parent / ref.minted_name).as_posix()
+                planned.append(_PlannedInput(src=ref.source, rel=ref_rel, is_dir=False))
+            return
         for sidecar in shapefile_sidecars(src):
             planned.append(_PlannedInput(src=sidecar, rel=str(Path(rel).with_suffix(sidecar.suffix)), is_dir=False))
 
@@ -2061,7 +2198,8 @@ def _copy_declared_inputs(
     reconstituted config resolves every declared input on disk.
 
     Executes the plan ``_plan_declared`` makes, then rewrites the carried sweep sheet
-    (``_rewrite_carried_sheets``). Overlaps with ``_harvest_sources``
+    (``_rewrite_carried_sheets``). A planned input carrying its own bytes (the rewritten
+    SWMM model) is written from those bytes. Overlaps with ``_harvest_sources``
     (a renderer-declared input that is also a cfg field) resolve to this staged copy at the
     archive (``_emit_bundle_zip``: staging wins an archive-name collision); ``emit_bundle``
     has already refused the case where the two are DIFFERENT files. A declared-but-absent
@@ -2081,6 +2219,8 @@ def _copy_declared_inputs(
             # metadata syscalls per file on the small-file create path that bounds
             # this emit. copytree still copystats each DIRECTORY once (stdlib tail).
             shutil.copytree(item.src, dest, dirs_exist_ok=True, copy_function=shutil.copyfile)
+        elif item.data is not None:
+            dest.write_bytes(item.data)
         else:
             shutil.copyfile(item.src, dest)
     _rewrite_carried_sheets(plan, staging)
@@ -2722,6 +2862,7 @@ def _write_bundle_manifest(
     stale_figures_included: list[str] | None = None,
     declared_sources_unresolved_outside_tree: list[str] | None = None,
     zero_user_info: dict[str, str] | None = None,
+    swmm_model_refs: dict[str, Any] | None = None,
 ) -> None:
     """Write ``bundle_manifest.json`` into ``staging``.
 
@@ -2838,6 +2979,12 @@ def _write_bundle_manifest(
         # bundle certified by the generic patterns and the configs' own values alone (`private_list`
         # is `not configured`) from one that was also searched for a private list's tokens.
         manifest["zero_user_info"] = zero_user_info
+    if swmm_model_refs:
+        # The carried SWMM model's digests before and after its FILE rows are rewritten, and each
+        # carried referenced file's minted name, section, row index and sha256. No source path,
+        # file name or extension is recorded. Absent (not empty) for a model with no FILE row, so
+        # a manifest without one is byte-identical to what it was before this key existed.
+        manifest["swmm_model_refs"] = swmm_model_refs
     (staging / BUNDLE_MANIFEST_FILENAME).write_text(json.dumps(manifest, indent=2))
 
 

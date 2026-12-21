@@ -143,13 +143,14 @@ def test_the_per_user_directory_of_a_configured_path_is_searched_for_where_no_la
 
 
 def test_a_refusal_names_every_offending_member_and_no_clean_one(tmp_path, monkeypatch):
-    """Property: with a generated member, a staged baseline page and a declared input each holding an address,
-        the one refusal names all three members and not the clean ones.
+    """Property: with a generated member and a staged baseline page each holding an address, the one refusal
+        names both members and not the clean ones, the clean declared input included.
 
     Class: NEW CAPABILITY - the plausible wrong implementation raises on the first hit, so a developer fixes
         one member per emit and each emit costs a full harvest.
-    Reachability: the three members come from three different producers (the analysis directory's
-        Snakefile, ``_copy_bundle_baseline``, ``_copy_declared_inputs``), all of which the real emit stages.
+    Reachability: the two members come from two different producers (the analysis directory's Snakefile and
+        ``_copy_bundle_baseline``), both of which the real emit stages. A declared input holding an address
+        refuses earlier, before any member is staged, and is pinned in ``test_bundle_swmm_refs.py``.
     Both-states anchor: ``bundle_manifest.json`` and ``cfg_analysis.yaml`` are clean members of the same
         archive and are absent from the message.
     Invocation isolated: real configs over ``tmp_path``; the login name is pinned short and no private list
@@ -162,7 +163,7 @@ def test_a_refusal_names_every_offending_member_and_no_clean_one(tmp_path, monke
     monkeypatch.setattr(_emit, "_get_toolkit_git_sha", lambda strict=True: "deadbeef0000")
     world = _world(tmp_path)
     address = "some.one" + AT + "example.org"
-    weather = _put(world.out / "weather.csv", f"forcing {address}\n")
+    weather = _put(world.out / "weather.csv", "forcing clean\n")
     world.analysis.cfg_analysis = world.analysis.cfg_analysis.model_copy(update={"weather_timeseries": weather})
     _put(world.ad / "Snakefile", f"notify {address}\n")
     _put(world.ad / "analysis_report.html", f"<p>{address}</p>")
@@ -172,9 +173,9 @@ def test_a_refusal_names_every_offending_member_and_no_clean_one(tmp_path, monke
     with pytest.raises(ProcessingError) as info:
         _emit.emit_bundle(world.analysis, world.base / "bundles" / "b.zip")
     message = str(info.value)
-    for member in ("Snakefile.source", "bundle_baseline/analysis_report.html", "external/weather.csv"):
+    for member in ("Snakefile.source", "bundle_baseline/analysis_report.html"):
         assert member in message, member
-    for clean in ("bundle_manifest.json", "cfg_analysis.yaml"):
+    for clean in ("bundle_manifest.json", "cfg_analysis.yaml", "external/weather.csv"):
         assert clean not in message, clean
     assert address not in message
     bundles = world.base / "bundles"

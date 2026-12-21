@@ -1700,27 +1700,15 @@ class TRITONSWMM_analysis:
         # report-producing facade, so creating a report figure the DAG never emitted would
         # put an undeclared artifact under plots/. No mtime comparison is needed: the
         # re-persist immediately precedes, so the read-model is newer by construction and a
-        # freshness test here would have an unreachable false arm.
+        # freshness test here would have an unreachable false arm. The path derivation and
+        # renderer call live once, in errors_and_warnings.rerender_errors_and_warnings_figure,
+        # shared with bundle emission (DR-6).
         try:
-            from hhemt.report_plot_ids import output_ext_for
-            from hhemt.report_renderers import errors_and_warnings as _ew_renderer
-            from hhemt.report_renderers._reporting_sets import _TMPL_ERRORS_AND_WARNINGS
-
-            _cfg_report = self.cfg_analysis.report
-            _backend = _cfg_report.interactive.static_backend
-            # Path from the ONE declaration that owns this figure's stem. NOTE for a future
-            # maintainer reaching for report_plot_ids.plot_output_template instead: it mints
-            # the stem `errors_and_warnings`, NOT `validation_report`, and the string
-            # "validation_report" appears ZERO times in report_plot_ids.py -- this figure
-            # predates the canonical plot-ID grammar report_plot_ids.py mints, and its stem is
-            # declared in the ReportingSet
-            # registry template. report_plot_ids still owns the EXTENSION, via output_ext_for.
-            _ew_rel = _TMPL_ERRORS_AND_WARNINGS.output_path_template.replace(
-                "__OUTPUT_EXT__", output_ext_for(_backend, _TMPL_ERRORS_AND_WARNINGS.renderer_module)
+            from hhemt.report_renderers.errors_and_warnings import (
+                rerender_errors_and_warnings_figure,
             )
-            _ew_path = root / _ew_rel
-            if _ew_path.exists():
-                _ew_renderer.render(self, _cfg_report, _ew_path)
+
+            rerender_errors_and_warnings_figure(self)
         except Exception as _e:  # pragma: no cover - defensive, mirrors the persist above
             print(f"[eda] errors-and-warnings re-render failed (non-fatal): {_e}", flush=True)
         return EdaReportResult(

@@ -390,7 +390,14 @@ unpaired_allowlist:
       exemption expires on the next change to this renderer.
   - renderer: errors_and_warnings
     caption: src/hhemt/report_templates/captions/errors_and_warnings.rst
-    renderer_sha256: e4a7a88f8a525417fdf41c7b4bab8953e8fdc6c9e3e4920823de9f372b6d06b8
+    renderer_sha256: f2029788d22a12027ed9764fb6ae9b4472eca50d4707c87f43782469655da10f
+    justification_2026_12_20_bundle_emit_redraw: >-
+      Re-read 2026-12-20 against this renderer's diff. The only hunks add two module-level helpers,
+      errors_and_warnings_figure_path and rerender_errors_and_warnings_figure, so bundle emit and analysis.eda() can redraw
+      a stale figure in place; render() and every emitted row, column and panel are unchanged. The caption is five lines: it
+      says the page lists the validation results of the checks run once the workflow completed and names the sources, so
+      nothing it states moves and there is no caption edit to make. Digest recorded at the post-change renderer, so this
+      exemption expires on the next change to the renderer.
     justification_2026_11_17_coupling_diagnostics: >-
       Re-read 2026-11-17 against this renderer's diff. The only hunk adds one _CHECK_VOCABULARY row for the
       aggregate-level check 'coupling diagnostics captured', which validate_analysis now runs. The caption is five

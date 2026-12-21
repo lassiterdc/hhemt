@@ -292,6 +292,17 @@ def read_node_names(path: str | Path) -> tuple[str, ...]:
     return names
 
 
+def _fixed_width_names(names: tuple[str, ...] | list[str]) -> np.ndarray:
+    """Return ``names`` as a fixed-width unicode array whose width is the longest name.
+
+    A variable-width object array cannot be opened by any xarray reader asking for automatic dask
+    chunking (dask cannot estimate the byte size of an object array). The names are all known when
+    the dataset is built, so store them with numpy's fixed-width unicode dtype instead.
+    """
+    width = max(1, max((len(name) for name in names), default=1))
+    return np.asarray(names, dtype=f"<U{width}")
+
+
 def _check_regular_body(path: Path, header_bytes: int, record_bytes: int) -> int:
     """Return the whole-record count of a fixed-size-record file, refusing a partial trailing record."""
     body = path.stat().st_size - header_bytes
@@ -501,7 +512,7 @@ def read_swmm_node_path3(path: str | Path, nodes_file: str | Path) -> xr.Dataset
         },
         coords={
             "timestep": np.arange(n_records),
-            "node_id": np.asarray(names, dtype=object),
+            "node_id": _fixed_width_names(names),
             "time_s": ("timestep", np.asarray(records["t_end"])),
         },
     )
@@ -537,7 +548,7 @@ def read_swmm_node_path3_step(path: str | Path, nodes_file: str | Path) -> xr.Da
         {"path3_volume_step": (("swmm_step", "node_id"), records["volume"])},
         coords={
             "swmm_step": np.arange(n_records),
-            "node_id": np.asarray(names, dtype=object),
+            "node_id": _fixed_width_names(names),
             "simtime": ("swmm_step", np.asarray(records["simtime"])),
             "dt": ("swmm_step", np.asarray(records["dt"])),
         },
@@ -594,7 +605,7 @@ def _read_swmm_node_volume_v1(path: Path, nodes_file: str | Path) -> xr.Dataset:
         },
         coords={
             "timestep": np.arange(n_records),
-            "node_id": np.asarray(names, dtype=object),
+            "node_id": _fixed_width_names(names),
             "time_s": ("timestep", np.asarray(records["t_end"])),
         },
         attrs={"record_version": "DNV1"},
@@ -667,7 +678,7 @@ def _read_swmm_node_volume_v2(path: Path, nodes_file: str | Path) -> xr.Dataset:
         data_vars,
         coords={
             "timestep": np.arange(n_records),
-            "node_id": np.asarray(names, dtype=object),
+            "node_id": _fixed_width_names(names),
             "time_s": ("timestep", np.asarray(records["t_end"])),
         },
         attrs={"record_version": "DNV2"},
@@ -811,7 +822,7 @@ def read_swmm_node_trace(path: str | Path, nodes_file: str | Path) -> xr.Dataset
         data_vars,
         coords={
             "swmm_step": np.arange(n_records),
-            "node_id": np.asarray(names, dtype=object),
+            "node_id": _fixed_width_names(names),
             "time_s": ("swmm_step", np.asarray(records["t_end"])),
             "dt": ("swmm_step", np.asarray(records["dt"])),
             "trials": ("swmm_step", np.asarray(records["trials"])),
@@ -908,7 +919,7 @@ def read_swmm_conduit_attribution(path: str | Path, links_file: str | Path) -> x
         },
         coords={
             "timestep": np.arange(n_records),
-            "link_id": np.asarray(names, dtype=object),
+            "link_id": _fixed_width_names(names),
             "time_s": ("timestep", np.asarray(records["t_end"])),
             "n_steps": ("timestep", n_steps),
         },
@@ -1015,7 +1026,7 @@ def read_exchange_applied(path: str | Path, nodes_file: str | Path) -> xr.Datase
         coords={
             "swmm_step": np.arange(n_steps),
             "window": np.arange(n_windows),
-            "node_id": np.asarray(names, dtype=object),
+            "node_id": _fixed_width_names(names),
             "time_s": ("swmm_step", np.asarray(steps["t_end"])),
             "window_end_s": ("window", np.asarray(windows["w_end"])),
         },
@@ -1051,7 +1062,7 @@ def read_swmm_link_flow_diag(path: str | Path, links_file: str | Path) -> xr.Dat
         {"link_flow": (("swmm_step", "link_id"), np.asarray(records["flow"]) * FT3_TO_M3_FACTOR)},
         coords={
             "swmm_step": np.arange(n_records),
-            "link_id": np.asarray(names, dtype=object),
+            "link_id": _fixed_width_names(names),
             "simtime": ("swmm_step", np.asarray(records["simtime"])),
         },
     )
@@ -1080,7 +1091,7 @@ def read_edge_flux(path: str | Path) -> xr.Dataset:
         {"edge_flux": (("step", "edge"), flux)},
         coords={
             "step": np.arange(n_records),
-            "edge": np.asarray(["west", "east", "south", "north"], dtype=object),
+            "edge": _fixed_width_names(["west", "east", "south", "north"]),
             "simtime": ("step", np.asarray(records["simtime"])),
         },
     )
@@ -1182,7 +1193,7 @@ def read_outfall_stage(path: str | Path, nodes_file: str | Path) -> xr.Dataset:
         },
         coords={
             "swmm_step": np.arange(n_records),
-            "node_id": np.asarray(names, dtype=object),
+            "node_id": _fixed_width_names(names),
             "simtime": ("swmm_step", np.asarray(records["simtime"])),
             "dt": ("swmm_step", np.asarray(records["dt"])),
         },
@@ -1291,8 +1302,8 @@ def read_exchange_hold(path: str | Path, nodes_file: str | Path, outfalls_file: 
         },
         coords={
             "step": np.arange(n_records),
-            "node_id": np.asarray(node_names, dtype=object),
-            "outfall_id": np.asarray(outfall_names, dtype=object),
+            "node_id": _fixed_width_names(node_names),
+            "outfall_id": _fixed_width_names(outfall_names),
             "simtime": ("step", np.asarray(records["simtime"])),
             "dt": ("step", np.asarray(records["dt"])),
         },
