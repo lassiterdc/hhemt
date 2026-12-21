@@ -460,7 +460,7 @@ rule plot_system_overview:
         source_paths_rst = lambda w, output: __import__("hhemt.workflow", fromlist=["_sources_rst_from_manifest"])._sources_rst_from_manifest(output[0]),
     log: "logs/plots/system_overview.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
-    resources: mem_mb=2000, time_min=10
+    resources: mem_mb=2000, runtime=10
     shell:
         """
         {PYTHON} -m hhemt.report_renderers._cli system_overview \
@@ -487,7 +487,7 @@ rule plot_per_sim_event_page:
         event_iloc = lambda w: ILOC_BY_EVENT_ID[w.event_id],
     log: "logs/plots/per_sim_event_page_{event_id}.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
-    resources: mem_mb=8000, time_min=30
+    resources: mem_mb=8000, runtime=30
     shell:
         """
         {PYTHON} -m hhemt.report_renderers._cli per_sim_event_page \
@@ -514,7 +514,7 @@ rule plot_per_analysis_summary_table:
         source_paths_rst = lambda w, output: __import__("hhemt.workflow", fromlist=["_sources_rst_from_manifest"])._sources_rst_from_manifest(output[0]),
     log: "logs/plots/per_analysis_summary_table.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
-    resources: mem_mb=2000, time_min=5
+    resources: mem_mb=2000, runtime=5
     shell:
         """
         {PYTHON} -m hhemt.report_renderers._cli per_analysis_summary \
@@ -540,7 +540,7 @@ rule plot_scenario_status_appendix:
         source_paths_rst = lambda w, output: __import__("hhemt.workflow", fromlist=["_sources_rst_from_manifest"])._sources_rst_from_manifest(output[0]),
     log: "logs/plots/scenario_status_appendix.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
-    resources: mem_mb=1000, time_min=5
+    resources: mem_mb=1000, runtime=5
     shell:
         """
         {PYTHON} -m hhemt.report_renderers._cli scenario_status_appendix \
@@ -567,7 +567,7 @@ rule plot_errors_and_warnings:
         source_paths_rst = lambda w, output: __import__("hhemt.workflow", fromlist=["_sources_rst_from_manifest"])._sources_rst_from_manifest(output[0]),
     log: "logs/plots/errors_and_warnings.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
-    resources: mem_mb=1000, time_min=5
+    resources: mem_mb=1000, runtime=5
     shell:
         """
         {PYTHON} -m hhemt.report_renderers._cli errors_and_warnings \
@@ -591,7 +591,7 @@ rule plot_disk_utilization:
         source_paths_rst = lambda w, output: __import__("hhemt.workflow", fromlist=["_sources_rst_from_manifest"])._sources_rst_from_manifest(output[0]),
     log: "logs/plots/disk_utilization.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
-    resources: mem_mb=1000, time_min=5
+    resources: mem_mb=1000, runtime=5
     shell:
         """
         {PYTHON} -m hhemt.report_renderers._cli disk_utilization \
@@ -617,7 +617,7 @@ rule plot_metadata:
         source_paths_rst = lambda w, output: __import__("hhemt.workflow", fromlist=["_sources_rst_from_manifest"])._sources_rst_from_manifest(output[0]),
     log: "logs/plots/metadata.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
-    resources: mem_mb=1000, time_min=5
+    resources: mem_mb=1000, runtime=5
     shell:
         """
         {PYTHON} -m hhemt.report_renderers._cli metadata \
@@ -642,7 +642,7 @@ rule plot_workflow_performance:
         source_paths_rst = lambda w, output: __import__("hhemt.workflow", fromlist=["_sources_rst_from_manifest"])._sources_rst_from_manifest(output[0]),
     log: "logs/plots/workflow_performance.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
-    resources: mem_mb=1000, time_min=5
+    resources: mem_mb=1000, runtime=5
     shell:
         """
         {PYTHON} -m hhemt.report_renderers._cli workflow_performance \
@@ -667,7 +667,7 @@ rule plot_dem_processing:
         source_paths_rst = lambda w, output: __import__("hhemt.workflow", fromlist=["_sources_rst_from_manifest"])._sources_rst_from_manifest(output[0]),
     log: "_logs/plots/dem_processing.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
-    resources: mem_mb=1000, time_min=5
+    resources: mem_mb=1000, runtime=5
     shell:
         """
         {PYTHON} -m hhemt.report_renderers._cli dem_processing \

@@ -605,7 +605,7 @@ rule plot_system_overview:
         source_paths_rst = lambda w, output: __import__("hhemt.workflow", fromlist=["_sources_rst_from_manifest"])._sources_rst_from_manifest(output[0]),
     log: "logs/plots/system_overview.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
-    resources: mem_mb=2000, time_min=10
+    resources: mem_mb=2000, runtime=10
     shell:
         """
         {PYTHON} -m hhemt.report_renderers._cli system_overview \
@@ -631,7 +631,7 @@ rule plot_per_analysis_summary_table:
         source_paths_rst = lambda w, output: __import__("hhemt.workflow", fromlist=["_sources_rst_from_manifest"])._sources_rst_from_manifest(output[0]),
     log: "logs/plots/per_analysis_summary_table.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
-    resources: mem_mb=2000, time_min=5
+    resources: mem_mb=2000, runtime=5
     shell:
         """
         {PYTHON} -m hhemt.report_renderers._cli per_analysis_summary \
@@ -657,7 +657,7 @@ rule plot_scenario_status_appendix:
         source_paths_rst = lambda w, output: __import__("hhemt.workflow", fromlist=["_sources_rst_from_manifest"])._sources_rst_from_manifest(output[0]),
     log: "logs/plots/scenario_status_appendix.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
-    resources: mem_mb=1000, time_min=5
+    resources: mem_mb=1000, runtime=5
     shell:
         """
         {PYTHON} -m hhemt.report_renderers._cli scenario_status_appendix \
@@ -684,7 +684,7 @@ rule plot_errors_and_warnings:
         source_paths_rst = lambda w, output: __import__("hhemt.workflow", fromlist=["_sources_rst_from_manifest"])._sources_rst_from_manifest(output[0]),
     log: "logs/plots/errors_and_warnings.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
-    resources: mem_mb=1000, time_min=5
+    resources: mem_mb=1000, runtime=5
     shell:
         """
         {PYTHON} -m hhemt.report_renderers._cli errors_and_warnings \
@@ -708,7 +708,7 @@ rule plot_disk_utilization:
         source_paths_rst = lambda w, output: __import__("hhemt.workflow", fromlist=["_sources_rst_from_manifest"])._sources_rst_from_manifest(output[0]),
     log: "logs/plots/disk_utilization.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
-    resources: mem_mb=1000, time_min=5
+    resources: mem_mb=1000, runtime=5
     shell:
         """
         {PYTHON} -m hhemt.report_renderers._cli disk_utilization \
@@ -734,7 +734,7 @@ rule plot_metadata:
         source_paths_rst = lambda w, output: __import__("hhemt.workflow", fromlist=["_sources_rst_from_manifest"])._sources_rst_from_manifest(output[0]),
     log: "logs/plots/metadata.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
-    resources: mem_mb=1000, time_min=5
+    resources: mem_mb=1000, runtime=5
     shell:
         """
         {PYTHON} -m hhemt.report_renderers._cli metadata \
@@ -759,7 +759,7 @@ rule plot_workflow_performance:
         source_paths_rst = lambda w, output: __import__("hhemt.workflow", fromlist=["_sources_rst_from_manifest"])._sources_rst_from_manifest(output[0]),
     log: "logs/plots/workflow_performance.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
-    resources: mem_mb=1000, time_min=5
+    resources: mem_mb=1000, runtime=5
     shell:
         """
         {PYTHON} -m hhemt.report_renderers._cli workflow_performance \
@@ -784,7 +784,7 @@ rule plot_dem_processing:
         source_paths_rst = lambda w, output: __import__("hhemt.workflow", fromlist=["_sources_rst_from_manifest"])._sources_rst_from_manifest(output[0]),
     log: "_logs/plots/dem_processing.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
-    resources: mem_mb=1000, time_min=5
+    resources: mem_mb=1000, runtime=5
     shell:
         """
         {PYTHON} -m hhemt.report_renderers._cli dem_processing \
@@ -873,7 +873,7 @@ rule plot_per_sim_per_member_peak_flood_depth:
         event_iloc = lambda w: ILOC_BY_EVENT_ID_BY_MEMBER[w.member_id][w.event_id],
     log: "logs/plots/per_sim_per_member_peak_flood_depth_member-{member_id}_{event_id}.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
-    resources: mem_mb=4000, time_min=15
+    resources: mem_mb=4000, runtime=15
     shell:
         """
         {PYTHON} -m hhemt.report_renderers._cli per_sim_peak_flood_depth \
@@ -903,7 +903,7 @@ rule plot_per_sim_per_member_conduit_flow:
         event_iloc = lambda w: ILOC_BY_EVENT_ID_BY_MEMBER[w.member_id][w.event_id],
     log: "logs/plots/per_sim_per_member_conduit_flow_member-{member_id}_{event_id}.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
-    resources: mem_mb=4000, time_min=15
+    resources: mem_mb=4000, runtime=15
     shell:
         """
         {PYTHON} -m hhemt.report_renderers._cli per_sim_conduit_flow \
@@ -935,7 +935,7 @@ rule plot_sensitivity_benchmarking:
         source_paths_rst = lambda w, output: __import__("hhemt.workflow", fromlist=["_sources_rst_from_manifest"])._sources_rst_from_manifest(output[0]),
     log: "logs/plots/sensitivity_benchmarking_{independent_var}.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
-    resources: mem_mb=4000, time_min=10
+    resources: mem_mb=4000, runtime=10
     shell:
         """
         {PYTHON} -m hhemt.report_renderers._cli sensitivity_benchmarking \
@@ -961,7 +961,7 @@ rule plot_eda_dem_resolution_cost_error:
         source_paths_rst = lambda w, output: __import__("hhemt.workflow", fromlist=["_sources_rst_from_manifest"])._sources_rst_from_manifest(output[0]),
     log: "_logs/plots/dem_resolution_cost_error.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
-    resources: mem_mb=4000, time_min=10
+    resources: mem_mb=4000, runtime=10
     shell:
         """
         {PYTHON} -m hhemt.report_renderers._cli eda_compute_sensitivity \
@@ -986,7 +986,7 @@ rule plot_eda_dem_resolution_error_ecdf:
         source_paths_rst = lambda w, output: __import__("hhemt.workflow", fromlist=["_sources_rst_from_manifest"])._sources_rst_from_manifest(output[0]),
     log: "_logs/plots/dem_resolution_error_ecdf.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
-    resources: mem_mb=4000, time_min=10
+    resources: mem_mb=4000, runtime=10
     shell:
         """
         {PYTHON} -m hhemt.report_renderers._cli eda_compute_sensitivity \
@@ -1011,7 +1011,7 @@ rule plot_eda_dem_resolution_diff_maps:
         source_paths_rst = lambda w, output: __import__("hhemt.workflow", fromlist=["_sources_rst_from_manifest"])._sources_rst_from_manifest(output[0]),
     log: "_logs/plots/dem_resolution_diff_maps.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
-    resources: mem_mb=4000, time_min=10
+    resources: mem_mb=4000, runtime=10
     shell:
         """
         {PYTHON} -m hhemt.report_renderers._cli eda_compute_sensitivity \
@@ -1036,7 +1036,7 @@ rule plot_eda_dem_resolution_coupling_table:
         source_paths_rst = lambda w, output: __import__("hhemt.workflow", fromlist=["_sources_rst_from_manifest"])._sources_rst_from_manifest(output[0]),
     log: "_logs/plots/dem_resolution_coupling_table.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
-    resources: mem_mb=4000, time_min=10
+    resources: mem_mb=4000, runtime=10
     shell:
         """
         {PYTHON} -m hhemt.report_renderers._cli eda_compute_sensitivity \
@@ -1061,7 +1061,7 @@ rule plot_eda_compute_sensitivity:
         source_paths_rst = lambda w, output: __import__("hhemt.workflow", fromlist=["_sources_rst_from_manifest"])._sources_rst_from_manifest(output[0]),
     log: "_logs/plots/eda_compute_sensitivity.log"
     conda: "{REPO_ROOT}/workflow/envs/hhemt.yaml"
-    resources: mem_mb=4000, time_min=10
+    resources: mem_mb=4000, runtime=10
     shell:
         """
         {PYTHON} -m hhemt.report_renderers._cli eda_compute_sensitivity \

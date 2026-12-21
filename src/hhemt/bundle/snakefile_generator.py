@@ -40,7 +40,7 @@ from hhemt.workflow import (
     _output_ext_for,
 )
 
-_RENDER_REPORT_RESOURCES_YAML = "        mem_mb=2000,\n        time_min=30,\n        cpus_per_task=1,"
+_RENDER_REPORT_RESOURCES_YAML = "        mem_mb=2000,\n        runtime=30,\n        cpus_per_task=1,"
 
 
 def generate_regeneration_snakefile(

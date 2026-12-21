@@ -3565,7 +3565,7 @@ class SnakemakeWorkflowBuilder(_ReportingSetDispatchMixin):
                 "category": "System Information",
                 "labels": '{"figure": "System map"}',
             },
-            resources_yaml="mem_mb=2000, time_min=10",
+            resources_yaml="mem_mb=2000, runtime=10",
             log_path_template="logs/plots/system_overview.log",
         )
         return _emit_plot_rule(spec, ctx)
@@ -3599,7 +3599,7 @@ class SnakemakeWorkflowBuilder(_ReportingSetDispatchMixin):
                 "category": "System Information",
                 "labels": '{"figure": "Disk Utilization"}',
             },
-            resources_yaml="mem_mb=1000, time_min=5",
+            resources_yaml="mem_mb=1000, runtime=5",
             log_path_template="logs/plots/disk_utilization.log",
         )
         return _emit_plot_rule(spec, ctx)
@@ -3637,7 +3637,7 @@ class SnakemakeWorkflowBuilder(_ReportingSetDispatchMixin):
                 "category": "Metadata",
                 "labels": '{"figure": "Metadata"}',
             },
-            resources_yaml="mem_mb=1000, time_min=5",
+            resources_yaml="mem_mb=1000, runtime=5",
             log_path_template="logs/plots/metadata.log",
             # Declared so a re-fire of export_scenario_status (stamp content changed)
             # reaches this page: it reads both products, and an undeclared read gives
@@ -3686,7 +3686,7 @@ class SnakemakeWorkflowBuilder(_ReportingSetDispatchMixin):
                 "category": "Workflow Performance",
                 "labels": '{"figure": "Workflow performance"}',
             },
-            resources_yaml="mem_mb=1000, time_min=5",
+            resources_yaml="mem_mb=1000, runtime=5",
             log_path_template="logs/plots/workflow_performance.log",
             # Declared for the same reason as plot_metadata's: this page reads the
             # status CSV, and only a declared input is re-rendered when the rule that
@@ -4815,7 +4815,7 @@ rule render_report:
                 "subcategory": "Workflow Health Summary",
                 "labels": '{"figure": "Summary table"}',
             },
-            resources_yaml="mem_mb=2000, time_min=5",
+            resources_yaml="mem_mb=2000, runtime=5",
             log_path_template="logs/plots/per_analysis_summary_table.log",
             # scenario_status.csv is produced by the `export_scenario_status`
             # rule (same consolidation-flag input). Without this dependency the
@@ -4868,7 +4868,7 @@ rule render_report:
                 "subcategory": "Scenario Status",
                 "labels": '{"figure": "Per-scenario status table"}',
             },
-            resources_yaml="mem_mb=1000, time_min=5",
+            resources_yaml="mem_mb=1000, runtime=5",
             log_path_template="logs/plots/scenario_status_appendix.log",
             additional_inputs=("scenario_status.csv",),
         )
@@ -4911,7 +4911,7 @@ rule render_report:
                 "subcategory": "Validation Report",
                 "labels": '{"figure": "Validation report"}',
             },
-            resources_yaml="mem_mb=1000, time_min=5",
+            resources_yaml="mem_mb=1000, runtime=5",
             log_path_template="logs/plots/errors_and_warnings.log",
             # validation_report.json is the READ-MODEL this renderer transcribes
             # (errors_and_warnings.render -> load_validation_report; never
@@ -5048,7 +5048,7 @@ rule export_scenario_status:
                 # user-defined event labels reached the bundle path and never the source.
                 **_registry_report_kwargs("plot_per_sim_event_page"),
             },
-            resources_yaml="mem_mb=8000, time_min=30",
+            resources_yaml="mem_mb=8000, runtime=30",
             log_path_template="logs/plots/per_sim_event_page_{event_id}.log",
         )
         return _emit_plot_rule(page_spec, ctx)
@@ -11590,7 +11590,7 @@ INDEPENDENT_VARS = {independent_vars!r}
                 # benchmarking figure exists. Two strings that must agree is the condition.
                 **_registry_report_kwargs("plot_sensitivity_benchmarking"),
             },
-            resources_yaml="mem_mb=4000, time_min=10",
+            resources_yaml="mem_mb=4000, runtime=10",
             log_path_template="logs/plots/sensitivity_benchmarking_{independent_var}.log",
         )
         # plot_sensitivity_benchmarking honors the backend-resolved extension via
@@ -11654,7 +11654,7 @@ ILOC_BY_EVENT_ID_BY_MEMBER = {iloc_by_event_id_by_member!r}
                 # SOURCED from the registry -- see _registry_report_kwargs.
                 **_registry_report_kwargs("plot_per_sim_per_member_peak_flood_depth"),
             },
-            resources_yaml="mem_mb=4000, time_min=15",
+            resources_yaml="mem_mb=4000, runtime=15",
             log_path_template="logs/plots/per_sim_per_member_peak_flood_depth_member-{member_id}_{event_id}.log",
             input_label="master",
         )
@@ -11686,7 +11686,7 @@ ILOC_BY_EVENT_ID_BY_MEMBER = {iloc_by_event_id_by_member!r}
                 # SOURCED from the registry -- see _registry_report_kwargs.
                 **_registry_report_kwargs("plot_per_sim_per_member_conduit_flow"),
             },
-            resources_yaml="mem_mb=4000, time_min=15",
+            resources_yaml="mem_mb=4000, runtime=15",
             log_path_template="logs/plots/per_sim_per_member_conduit_flow_member-{member_id}_{event_id}.log",
             input_label="master",
         )

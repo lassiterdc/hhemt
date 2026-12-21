@@ -62,7 +62,7 @@ def _spec(labels: str) -> RuleSpec:
             "subcategory": "Benchmarking",
             "labels": labels,
         },
-        resources_yaml="mem_mb=4000, time_min=10",
+        resources_yaml="mem_mb=4000, runtime=10",
         log_path_template="_logs/plots/sensitivity_benchmarking_{independent_var}.log",
     )
 

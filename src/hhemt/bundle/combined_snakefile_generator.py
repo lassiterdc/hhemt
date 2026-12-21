@@ -762,7 +762,7 @@ def _harvest_per_experiment_rule_specs(bundle_root: Path) -> tuple[RuleSpec, ...
                             }
                         ),
                     },
-                    resources_yaml="mem_mb=1000, time_min=5",
+                    resources_yaml="mem_mb=1000, runtime=5",
                     log_path_template=f"_logs/plots/{rn}.log",
                 )
             )

@@ -63,7 +63,7 @@ class RuleSpecTemplate:
     output_path_template: str
     report_kwargs: dict
     wildcards: tuple[str, ...] = ()
-    resources_yaml: str = "mem_mb=2000, time_min=10"
+    resources_yaml: str = "mem_mb=2000, runtime=10"
     log_path_template: str = ""
     #: Per-TEMPLATE gate, distinct from RendererSelection.predicate_key which gates a
     #: whole selection. A selection may carry N templates that are not all applicable
@@ -172,7 +172,7 @@ _TMPL_SYSTEM_OVERVIEW = RuleSpecTemplate(
         "labels": '{"figure": "System map"}',
     },
     wildcards=(),
-    resources_yaml="mem_mb=2000, time_min=10",
+    resources_yaml="mem_mb=2000, runtime=10",
     log_path_template="_logs/plots/system_overview.log",
 )
 _TMPL_PER_ANALYSIS_SUMMARY = RuleSpecTemplate(
@@ -186,7 +186,7 @@ _TMPL_PER_ANALYSIS_SUMMARY = RuleSpecTemplate(
         "labels": '{"figure": "Summary table"}',
     },
     wildcards=(),
-    resources_yaml="mem_mb=2000, time_min=5",
+    resources_yaml="mem_mb=2000, runtime=5",
     log_path_template="_logs/plots/per_analysis_summary_table.log",
 )
 _TMPL_SCENARIO_STATUS_APPENDIX = RuleSpecTemplate(
@@ -200,7 +200,7 @@ _TMPL_SCENARIO_STATUS_APPENDIX = RuleSpecTemplate(
         "labels": '{"figure": "Per-scenario status table"}',
     },
     wildcards=(),
-    resources_yaml="mem_mb=1000, time_min=5",
+    resources_yaml="mem_mb=1000, runtime=5",
     log_path_template="_logs/plots/scenario_status_appendix.log",
 )
 _TMPL_ERRORS_AND_WARNINGS = RuleSpecTemplate(
@@ -214,7 +214,7 @@ _TMPL_ERRORS_AND_WARNINGS = RuleSpecTemplate(
         "labels": '{"figure": "Validation report"}',
     },
     wildcards=(),
-    resources_yaml="mem_mb=1000, time_min=5",
+    resources_yaml="mem_mb=1000, runtime=5",
     log_path_template="_logs/plots/errors_and_warnings.log",
 )
 # disk_utilization: facts mirror the source-side builder
@@ -230,7 +230,7 @@ _TMPL_DISK_UTILIZATION = RuleSpecTemplate(
         "labels": '{"figure": "Disk Utilization"}',
     },
     wildcards=(),
-    resources_yaml="mem_mb=1000, time_min=5",
+    resources_yaml="mem_mb=1000, runtime=5",
     log_path_template="_logs/plots/disk_utilization.log",
 )
 # metadata: the Metadata page -- RO-Crate provenance summary + data availability +
@@ -250,7 +250,7 @@ _TMPL_METADATA = RuleSpecTemplate(
         "labels": '{"figure": "Metadata"}',
     },
     wildcards=(),
-    resources_yaml="mem_mb=1000, time_min=5",
+    resources_yaml="mem_mb=1000, runtime=5",
     log_path_template="_logs/plots/metadata.log",
 )
 # workflow_performance: the run timeline + SLURM efficiency page, kept separate from
@@ -270,7 +270,7 @@ _TMPL_WORKFLOW_PERFORMANCE = RuleSpecTemplate(
         "labels": '{"figure": "Workflow performance"}',
     },
     wildcards=(),
-    resources_yaml="mem_mb=1000, time_min=5",
+    resources_yaml="mem_mb=1000, runtime=5",
     log_path_template="_logs/plots/workflow_performance.log",
 )
 # dem_processing (DR-11): how the modeling surface was built, drawn from the copy of the surface provenance
@@ -289,7 +289,7 @@ _TMPL_DEM_PROCESSING = RuleSpecTemplate(
         "labels": '{"figure": "DEM processing"}',
     },
     wildcards=(),
-    resources_yaml="mem_mb=1000, time_min=5",
+    resources_yaml="mem_mb=1000, runtime=5",
     log_path_template="_logs/plots/dem_processing.log",
 )
 # Cross-experiment templates, used only by the "combined" set below. INERT on the
@@ -308,7 +308,7 @@ _TMPL_CROSS_EXPERIMENT_COMPATIBILITY = RuleSpecTemplate(
         "labels": '{"figure": "Compatibility report"}',
     },
     wildcards=(),
-    resources_yaml="mem_mb=1000, time_min=5",
+    resources_yaml="mem_mb=1000, runtime=5",
     log_path_template="_logs/plots/cross_experiment_compatibility.log",
 )
 
@@ -326,7 +326,7 @@ _TMPL_CROSS_EXPERIMENT_INTERCOMPARISON = RuleSpecTemplate(
         "labels": '{"figure": "Clean vs resume intercomparison"}',
     },
     wildcards=(),
-    resources_yaml="mem_mb=4000, time_min=10",
+    resources_yaml="mem_mb=4000, runtime=10",
     log_path_template="_logs/plots/cross_experiment_intercomparison.log",
 )
 
@@ -346,7 +346,7 @@ _TMPL_CROSS_EXPERIMENT_INTERCOMPARISON_MAPS = RuleSpecTemplate(
         "labels": '{"figure": "Clean vs resume spatial diff maps"}',
     },
     wildcards=(),
-    resources_yaml="mem_mb=8000, time_min=15",
+    resources_yaml="mem_mb=8000, runtime=15",
     log_path_template="_logs/plots/cross_experiment_intercomparison_maps.log",
 )
 
@@ -366,7 +366,7 @@ _TMPL_CROSS_EXPERIMENT_ERRORS_AND_WARNINGS = RuleSpecTemplate(
         "labels": '{"figure": "Per-experiment health roll-up"}',
     },
     wildcards=(),
-    resources_yaml="mem_mb=1000, time_min=5",
+    resources_yaml="mem_mb=1000, runtime=5",
     log_path_template="_logs/plots/cross_experiment_errors_and_warnings.log",
 )
 
@@ -380,7 +380,7 @@ _TMPL_CROSS_EXPERIMENT_DISK_UTILIZATION = RuleSpecTemplate(
         "labels": '{"figure": "Per-experiment disk utilization"}',
     },
     wildcards=(),
-    resources_yaml="mem_mb=1000, time_min=5",
+    resources_yaml="mem_mb=1000, runtime=5",
     log_path_template="_logs/plots/cross_experiment_disk_utilization.log",
 )
 
@@ -405,7 +405,7 @@ _TMPL_CROSS_SOLVER_COMPARISON = RuleSpecTemplate(
         "labels": '{"figure": "Cross-solver comparison"}',
     },
     wildcards=(),
-    resources_yaml="mem_mb=4000, time_min=10",
+    resources_yaml="mem_mb=4000, runtime=10",
     log_path_template="_logs/plots/cross_solver_comparison.log",
 )
 
@@ -431,7 +431,7 @@ _TMPL_EDA_COMPUTE_SENSITIVITY = RuleSpecTemplate(
         "labels": '{"figure": "Config-diff maps"}',
     },
     wildcards=(),
-    resources_yaml="mem_mb=4000, time_min=10",
+    resources_yaml="mem_mb=4000, runtime=10",
     log_path_template="_logs/plots/eda_compute_sensitivity.log",
 )
 
@@ -456,7 +456,7 @@ _TMPL_DEM_RESOLUTION_COST_ERROR = RuleSpecTemplate(
         "labels": '{"figure": "Cost vs error"}',
     },
     wildcards=(),
-    resources_yaml="mem_mb=4000, time_min=10",
+    resources_yaml="mem_mb=4000, runtime=10",
     log_path_template="_logs/plots/dem_resolution_cost_error.log",
 )
 
@@ -471,7 +471,7 @@ _TMPL_DEM_RESOLUTION_ERROR_ECDF = RuleSpecTemplate(
         "labels": '{"figure": "Depth-error ECDF"}',
     },
     wildcards=(),
-    resources_yaml="mem_mb=4000, time_min=10",
+    resources_yaml="mem_mb=4000, runtime=10",
     log_path_template="_logs/plots/dem_resolution_error_ecdf.log",
 )
 
@@ -486,7 +486,7 @@ _TMPL_DEM_RESOLUTION_DIFF_MAPS = RuleSpecTemplate(
         "labels": '{"figure": "Depth-difference maps"}',
     },
     wildcards=(),
-    resources_yaml="mem_mb=4000, time_min=10",
+    resources_yaml="mem_mb=4000, runtime=10",
     log_path_template="_logs/plots/dem_resolution_diff_maps.log",
 )
 
@@ -501,7 +501,7 @@ _TMPL_DEM_RESOLUTION_COUPLING_TABLE = RuleSpecTemplate(
         "labels": '{"figure": "Resolution x coupling junctions"}',
     },
     wildcards=(),
-    resources_yaml="mem_mb=4000, time_min=10",
+    resources_yaml="mem_mb=4000, runtime=10",
     log_path_template="_logs/plots/dem_resolution_coupling_table.log",
 )
 
@@ -527,7 +527,7 @@ _STANDARD_SELECTION: tuple[RendererSelection, ...] = (
                     ),
                 },
                 wildcards=("event_id",),
-                resources_yaml="mem_mb=8000, time_min=30",
+                resources_yaml="mem_mb=8000, runtime=30",
                 log_path_template="_logs/plots/per_sim_event_page_{event_id}.log",
             ),
         ),
@@ -584,7 +584,7 @@ _SWEEP_SELECTION: tuple[RendererSelection, ...] = (
                     ),
                 },
                 wildcards=("member_id", "event_id"),
-                resources_yaml="mem_mb=4000, time_min=15",
+                resources_yaml="mem_mb=4000, runtime=15",
                 log_path_template="_logs/plots/per_sim_per_member_peak_flood_depth_member-{member_id}_{event_id}.log",
             ),
             RuleSpecTemplate(
@@ -602,7 +602,7 @@ _SWEEP_SELECTION: tuple[RendererSelection, ...] = (
                     ),
                 },
                 wildcards=("member_id", "event_id"),
-                resources_yaml="mem_mb=4000, time_min=15",
+                resources_yaml="mem_mb=4000, runtime=15",
                 log_path_template="_logs/plots/per_sim_per_member_conduit_flow_member-{member_id}_{event_id}.log",
                 predicate_key="has_swmm_link_outputs",
             ),
@@ -636,7 +636,7 @@ _BENCHMARKING_SELECTION: tuple[RendererSelection, ...] = _SWEEP_SELECTION + (
                     '"figure": "vs Total runtime"__MODEL_ARM_LABEL__}',
                 },
                 wildcards=("independent_var",),
-                resources_yaml="mem_mb=4000, time_min=10",
+                resources_yaml="mem_mb=4000, runtime=10",
                 log_path_template="_logs/plots/sensitivity_benchmarking_{independent_var}.log",
             ),
         ),
@@ -697,7 +697,7 @@ _TMPL_B4B_CLEAN_IDENTITY = RuleSpecTemplate(
         "labels": '{"figure": "Cross-hardware raw byte identity"}',
     },
     wildcards=(),
-    resources_yaml="mem_mb=4000, time_min=10",
+    resources_yaml="mem_mb=4000, runtime=10",
     log_path_template="_logs/plots/raw_byte_identity.log",
 )
 
