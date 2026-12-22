@@ -5,7 +5,7 @@ description: Explains configuration ownership, strict input-path loading, condit
 tags: [configuration, validation, preflight]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:15:16.549Z
+    at: 2026-12-22T05:21:39.245Z
 sources:
   - id: openwiki-source-7c7ce9fe78fdbc933b114210
     resource: repo://hooks/config_reference.py
@@ -49,13 +49,15 @@ sources:
     resource: repo://src/hhemt/surface/config.py
   - id: openwiki-source-37cdeaa6af1f79bff4553809
     resource: repo://src/hhemt/surface/footprints.py
+  - id: openwiki-source-26a764e36745544ab264a8b2
+    resource: repo://src/hhemt/triton_cfg.py
   - id: openwiki-source-5fee4361564019699ffd6a76
     resource: repo://src/hhemt/validation.py
   - id: openwiki-source-b0702e80b7bd8c48e4c854da
     resource: repo://src/hhemt/version_migration/versions/V0035__analysis_adapter_list.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
+generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
 ---
 
 # Configuration loading and preflight validation
@@ -124,9 +126,19 @@ Surface checks concern terrain and solver inputs, not report suitability. Prefli
 
 `swmm_threads` controls coupled SWMM; `swmm_standalone_threads` is the standalone override. An unset standalone count inherits the run mode's OpenMP count. Explicit counts above one must fit the available OpenMP count and, when the base SWMM model is available, require at least four links per thread.
 
+### Coupling captures and experiment switches
+
+Preflight rejects enabled coupling-only settings unless `adapter_keys` includes `tritonswmm`. Link selectors must be `ALL` or name an existing file; a node-trace selector must name an existing file. Exchange-hold capture additionally requires interval `1` and lag `0`.
+
+Capture settings request diagnostic files without changing hydraulic state. In contrast, `swmm_test_*` switches deliberately change node-depth or storage behavior; compare them as separate experiment arms, not as more verbose baseline runs. The coupled configuration omits these settings at their defaults. Passing preflight does not prove that the pinned solver recognizes a capture or switch; see [coupling diagnostics](coupling-diagnostics.md).
+
 ### HEC-RAS solve resources
 
 An explicit `analysis.hecras_threads` sets the HEC-RAS solver's OpenMP and MKL thread counts and makes the workflow request one CPU-only task with that many CPUs. Unset, the solver uses `n_omp_threads` or one, and the workflow retains the run-mode request. This controls resources, not which mesh, boundary, or input types an adapter accepts.
+
+### Per-scenario consolidation resources
+
+The `consolidate_scenario` SLURM rule reads the analysis's scenario-consolidation memory and runtime settings and requests four CPUs when writing event regions into the shared time-series store. With time-series consolidation off, it requests one CPU, 2048 MB, and 10 minutes instead. These settings do not size the separate analysis-level `consolidate` rule.
 
 ### Post-run setup certification
 

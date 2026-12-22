@@ -5,7 +5,7 @@ description: Install the supported environment, enter through CLI or Toolkit, pr
 tags: [quickstart, navigation, installation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:15:16.549Z
+    at: 2026-12-22T05:21:39.245Z
 sources:
   - id: openwiki-source-701ea48ca27e88217baaad35
     resource: repo://docs/_snippets/install-commands.md
@@ -47,11 +47,13 @@ sources:
     resource: repo://src/hhemt/run_plan.py
   - id: openwiki-source-42f09cf054486a12425dd94b
     resource: repo://src/hhemt/runoff.py
+  - id: openwiki-source-c6812a3675c86c4bbea877e7
+    resource: repo://src/hhemt/status_recovery.py
   - id: openwiki-source-b51a8bc30a6bc6410c75a4e0
     resource: repo://src/hhemt/surface/config.py
   - id: openwiki-source-b0507628fb9723a5ed011ffa
     resource: repo://src/hhemt/toolkit.py
-generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
+generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
 ---
 
 # Quickstart and task routing
@@ -131,6 +133,7 @@ The repository's `docs/quickstart.md` also provides a Norfolk example through `N
 | Understand object ownership and public layers | [Architecture and ownership](architecture/ownership.md) |
 | Choose solver adapters or trace how selection becomes runs | [Solver adapters and the ensemble run plan](architecture/solver-adapters.md) |
 | Diagnose flags, logs, sentinels, and persisted completion | [Durable state](architecture/durable-state.md) |
+| Phase outputs survive but completion flags are missing: preview `hhemt status-recovery --analysis-dir DIR --dry-run`. It checks evidence and proposes repairs without writing flags or rerunning phases. | [Restore missing status markers](operations/diagnostics-and-in-flight-control.md#restore-missing-status-markers) |
 | Fill system/analysis/HPC/report configs and understand validation | [Configuration and validation](concepts/configuration-and-validation.md) |
 | Read DataTrees, summaries, time series, and dimensions | [Output data model](concepts/output-data-model.md) |
 | Export native-mesh results as GeoTIFFs with `hhemt rasterize-mesh` | [Output data model: native-mesh groups and export](concepts/output-data-model.md#native-mesh-surface-results-and-geotiff-export) |

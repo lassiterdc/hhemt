@@ -5,7 +5,7 @@ description: Trace sensitivity member identities and reusable system targets, pr
 tags: [sensitivity, synthetic-models, experiments]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:15:16.549Z
+    at: 2026-12-22T05:21:39.245Z
 sources:
   - id: openwiki-source-5875ee0e4ad357ecdc2127d4
     resource: repo://docs/how-to/model-selection-procedure.md
@@ -61,7 +61,7 @@ sources:
     resource: repo://src/hhemt/validation.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
+generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
 ---
 
 # Sensitivity members and synthetic experiments
@@ -96,7 +96,9 @@ Adapter selection and runoff selection are separate. Listing `tritonloose` and `
 
 `analysis.swmm_substep` and `analysis.swmm_book_surface_flood` are coupling-class inputs: changing either can split a coupled adapter's class but does not split a surface-only adapter's class on its own. The coupled TRITON-SWMM config writes each option only when enabled.
 
-The same coupling filter covers `swmm_stock_ponding`, the node-volume and exchange-hold captures, and `require_launch_provenance`. These can separate heads even when a setting changes only diagnostics or launch checks, not the hydraulic equations. Classification is conservative: `system.hecras_mesh`, `system.hecras_mannings`, and `system.hecras_pipe_node_min_area_m2` are compared for every surface-capable adapter, and `analysis.hecras_threads` is a launch field compared for every adapter. Those fields can split classes without making a pair unsupported; skipping checks the requested parallel forms separately.
+The same coupling filter covers `swmm_stock_ponding`, the node-volume, exchange-hold, conduit-attribution and node-trace captures, the SWMM hypothesis-test switches, and `require_launch_provenance`. A diagnostics-only change can therefore split class heads without changing the hydraulic equations. The coupled TRITON config omits the new capture and test keys at defaults; a configured node trace is written as a quoted value and enabled boolean switches as `=1`.
+
+Classification is conservative: `system.hecras_mesh`, `system.hecras_mannings`, and `system.hecras_pipe_node_min_area_m2` are compared for every surface-capable adapter. Launch settings such as `analysis.hecras_threads` and setup or processing walltimes are compared for every adapter, even where they do not change solver inputs. Pair skipping is a separate check against the adapter's supported parallel forms.
 
 The main orchestrator writes `sensitivity_classes.json` and prints head, shared, and skipped pairs before launch. Member run plans, including those built by runner subprocesses, read that table and plan events only for the member's head adapters. Inspect it before launching a sweep if a requested member/adapter pair must run independently.
 

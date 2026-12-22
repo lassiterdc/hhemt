@@ -5,7 +5,7 @@ description: Traces solver outputs through scenario datasets into analysis and e
 tags: [outputs, datatree, zarr, netcdf, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-20T05:20:12.038Z
+    at: 2026-12-22T05:21:39.245Z
 sources:
   - id: openwiki-source-50e34414937b57290a25c934
     resource: repo://docs/reference/output-data-model.md
@@ -43,7 +43,7 @@ sources:
     resource: repo://src/hhemt/utils.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-20T05:20:12.038Z" }
+generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
 ---
 
 # Processed stores and consolidated DataTree
@@ -107,7 +107,7 @@ Prefer the owned reader after consolidation:
 tree = analysis.process.open_datatree()
 ```
 
-It refreshes the log, refuses an unset completion verdict, and delegates to `open_store(..., chunks="auto")`. Current publication rebuilds a consolidated-metadata index and checks its currency. The older reference's blanket statement that stores have no consolidated metadata does not describe this writer.
+The reader refreshes the log from disk and requires `datatree_consolidation_complete is True`; a directory on disk is not enough. It opens the tree with caching and initial chunking off, then Dask-auto-chunks non-object variables and non-index coordinates using the stored chunk shape when available. Object columns remain lazy and unchunked because Dask cannot infer their element size; index coordinates are left alone. Current publication rebuilds a consolidated-metadata index and checks its currency. The older reference's blanket statement that stores have no consolidated metadata does not describe this writer.
 
 ## Native-mesh surface results and GeoTIFF export
 

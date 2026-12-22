@@ -5,7 +5,7 @@ description: Follow fixed-layout event writes, verification and two-pass recover
 tags: [consolidation, zarr, recovery, snakemake]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:15:16.549Z
+    at: 2026-12-22T05:21:39.245Z
 sources:
   - id: openwiki-source-8047fbcee71830876d19eaad
     resource: repo://src/hhemt/adapters/_hecras_family.py
@@ -13,13 +13,15 @@ sources:
     resource: repo://src/hhemt/config/analysis.py
   - id: openwiki-source-60f171403b0ab391199f1a82
     resource: repo://src/hhemt/consolidate_workflow.py
+  - id: openwiki-source-51e3de6ce2768ffa36863efa
+    resource: repo://src/hhemt/process_simulation.py
   - id: openwiki-source-307087f14bd0c7a3cde6ea8d
     resource: repo://src/hhemt/processing_analysis.py
   - id: openwiki-source-3cdc0e8fd31c109cfed6a3a7
     resource: repo://src/hhemt/reprocess_snakefile_generator.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
+generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
 ---
 
 # Time-series consolidation and recovery
@@ -35,6 +37,8 @@ An analysis is configured for write-through when `toggle_consolidate_timeseries`
 - **Production:** `allocate_timeseries` waits for the first scheduled event's model-process flags, not for the whole ensemble. Each `consolidate_scenario` waits for its own model flags and, when the series toggle is on, the allocation flag. The analysis-level rule fans in on scenario consolidation flags. The scenario runner writes series before scenario reclaim and disk-use accounting.
 - **Reprocess:** starting at `process` uses process flags; starting at `consolidate` uses run flags for the selected events with existing summaries. The allocation receives the exact scheduled event positions. An event outside that set must already have a final write record or be recorded as removed; allocation will not assume that an unscheduled event is complete.
 - **Sensitivity:** an eligible member with scheduled events gets its own allocation and per-event writer rules. The member consolidate rule waits for the writer flags. The reprocess master derives the writer set from events it schedules for that member, not from the entire parameter sweep.
+
+In the production DAG, `consolidate_scenario` requests four CPUs and reads `hpc_runtime_min_for_scenario_consolidation` and `hpc_mem_allocation_for_scenario_consolidation_mb` when `toggle_consolidate_timeseries` is on (defaults: 120 minutes and 16,384 MB). With the toggle off it requests one CPU, 2,048 MB and 10 minutes for the no-series job. Resource selection follows the toggle, not whether write-through actually occurs: observation points or explicit two-pass fallback can leave series to the serial step even when the toggle is on. The analysis-level `consolidate` rule has a separate walltime setting.
 
 ## Allocation is a durable plan
 
@@ -55,6 +59,12 @@ The serial step validates final records (except for recorded removed events) and
 ## Refusal versus explicit fallback
 
 `toggle_timeseries_two_pass_fallback` defaults to `false`. A refused allocation or an event without a matching complete allocation fails rather than silently switching algorithms. The transient setting `true` makes allocation and event jobs omit their series writes. The serial step then uses two-pass consolidation if no allocation exists. For a mixed store it retains already-final events, completes a compatible provisional layout if needed, and fills unfinished regions from the remaining sources. It refuses a changed event layout or an unfinished event with missing sources; the allocated store may hold the only surviving copies. After recovery, switch the setting off to resume normal write-through.
+
+## Reopening the store and resuming raw processing
+
+Reopening `analysis_datatree.zarr` is a read path, not recovery. `open_datatree()` reloads the analysis log from disk and requires `datatree_consolidation_complete`; a directory alone is not proof. It opens lazily without automatic chunking, then auto-chunks non-object variables (except index coordinates). Existing object-dtype columns stay lazy and unchunked rather than making the entire tree fail to open.
+
+TRITON chapter recovery happens upstream, in per-model processing. If the raw directory has no processable files and final publication is not flagged, a nonempty set of flagged chapters numbered contiguously from zero allows processing to resume directly at publication without loading raw timesteps. A gapped chapter set is refused. The chapters publish to NetCDF or merge into unified Zarr according to the configured processed-output format. This does not create an analysis-level per-event done record or invoke two-pass fallback.
 
 ## HEC-RAS native-mesh peaks are not time-series writes
 

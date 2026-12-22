@@ -5,7 +5,7 @@ description: Local test selections, CI admission and execution, build venues, ca
 tags: [testing, development, cache, slurm]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-20T05:20:12.038Z
+    at: 2026-12-22T05:21:39.245Z
 sources:
   - id: openwiki-source-c76dbd374b147a4d382c3c19
     resource: repo://.github/workflows/compile-tests.yml
@@ -35,6 +35,8 @@ sources:
     resource: repo://justfile
   - id: openwiki-source-05ccef8d4cf1698187f20464
     resource: repo://pyproject.toml
+  - id: openwiki-source-11f95d99cb2007407219ae98
+    resource: repo://scripts/ci/kill_matrix/build_survivor_record.py
   - id: openwiki-source-3726d7f6ee51c134f4876b71
     resource: repo://scripts/ci/run_isolated_nodes.py
   - id: openwiki-source-46ea1595ba6af31adccb16ee
@@ -57,7 +59,7 @@ sources:
     resource: repo://src/hhemt/suite/partition.py
   - id: openwiki-source-1eb6a61d042052ba1402c2eb
     resource: repo://uv.lock
-generated: { by: "omp", at: "2026-12-20T05:20:12.038Z" }
+generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
 ---
 
 # Development checks, suite campaigns, and fixture caches
@@ -92,11 +94,11 @@ The hook-backed QA environment and conda Gate A use the same marker expression, 
 - **Simulation inventory** is separate from job selection. Admission reads exact node IDs from `tests/simulation_list.txt`; `tests/simulation_census.toml` is a hand-kept `node.id` table. The tracked census contract checks the union of listed nodes and holders of completed synthetic fixtures against pytest collection. Its `kind` and `fate` record classification and migration, not a venue or test result. The cluster catalogue is the list-backed job source; it is not the simulation census.
 - **Hosted developer (D)** uses eight fast-tier shards plus a separate `isolated-nodes` job. Shards exclude `cluster_only` and listed isolated nodes, and keep `xdist_group` tests together within each shard. The required `build (ubuntu-latest, 3.12)` fan-in checks their node IDs against an unsharded collection with the same exclusions and requires shards, admission and the gating isolated job to succeed.
 - **Process isolation** is not another shard. The gating job declares `toolchain` and selects non-cluster entries in the `gating` group. It runs one pytest process per node with xdist disabled and writes one JUnit file per node; failed or empty collection is not a pass. The same job runs a separate explicit gap selection serially in one pytest process, with failure reported but nonblocking. Dedicated Snakemake-subprocess selections belong to CI and cluster campaigns rather than the focused contributor recipes above. The separate `memory-budget.yml` check runs the fast-tier `nonrequired` isolated group one process per node. Its failures are visible but not required status checks.
-- **Hosted toolchain (H)** runs an explicit compile-bearing selection, not the whole compile tier. The workflow declares the toolchain venue and required-tier behavior; an exact pass record for the compile-relevant tree can replace a fresh run unless `force_full_run` is set. The scheduled `solver-remainder` job is separate: it runs an explicit serial selection and distinguishes selected nodes from observed outcomes.
+- **Hosted toolchain (H)** runs six named modules serially with toolchain permission and the compile tier required, not the whole compile tier. The former single-simulation hydrology continuity node is no longer selected, and H does not select the single-simulation module. The multisim concurrency-monitoring node remains explicitly deselected; the former end-to-end multisim deselection is gone with the removed node. An exact pass record for the compile-relevant tree can replace a fresh run unless `force_full_run` is set. A cache hit is prior pass evidence, not a new compile or per-node record. The scheduled `solver-remainder` runs its own explicit serial selection.
 - **Hosted solver measurement** is a separate manually dispatched diagnostic. Eight serial shards each compile independently and record the node inventory, compile and test wall times, and per-node outcomes. The report checks that the shards cover the literal selection exactly once with complete commit-bound records. It compares setup-plus-body seconds only where both the hosted and supplied Rivanna records have passing timings. Neither this comparison nor the remainder's provisional outcome file is itself release evidence.
 - **Locked gating versus diagnostics.** Developer checks use `uv sync --locked --extra test --extra docs`; the separate compile gate uses a conda toolchain and a locked test install. Determinism reruns resolve the subject to one commit before repeating the workflow and comparing artifacts. Named-node diagnostics use a separate harness checkout and run in the subject environment. They can run nodes alone or deliberately install an experimental constrained package set; the workflow checks that set against the recorded environment. That arm is not a substitute for the locked required checks.
 
-Both hosted solver workflows check `tests/cluster_only_nodes.toml` against the digest in `scripts/full_suite.py` before setting up the toolchain. That check binds the cluster catalogue; it does not select the hosted tests. Each workflow owns a separate literal pytest argument list. For example, the measurement includes `test_compile_swmm` and `test_compile_triton_only`; the scheduled remainder runs neither, though both commands select the bundle runnable-set check.
+Both solver diagnostics check `tests/cluster_only_nodes.toml` against the digest in `scripts/full_suite.py` before setting up the toolchain. That check binds the cluster catalogue; it does not select the hosted tests. Each diagnostic owns its own literal pytest node list. Both retain the bundle runnable-set and SWMM-only path checks, but no longer select the all-model or TRITON-only integration groups from the same module, or the single-simulation hydrology continuity node. The measurement includes the SWMM and TRITON-only compile nodes; the remainder does not. Use the workflow command, not the catalogue or a previous ledger, to identify either current selection.
 
 Both diagnostics produce provisional rows against a digest-checked historical `unproven` population: `selected` comes from the workflow arguments; `outcome` comes from the run records and defaults to `not evaluated` when absent. The local F runner instead reads its own digest-bound catalogue and membership evidence from the checkout. Use the declared scope and its evidence together; a provisional row does not change catalogue membership.
 
@@ -130,6 +132,12 @@ Aggregation separately tracks failed, unevaluated, absent, structurally skipped,
 `scope=array` covers the scheduler-evaluable set only. `scope=union` requires complement evidence; absent complement chunks or unattempted declared complement nodes force scope back to array. Triage reruns prior failed/unevaluated tests and is bound to `scope=triage`; tier-restricted plans are bound to `scope=tier`. File-list plans are bound to `scope=selection` and write no campaign ledger entry. None of these narrower scopes supports a whole-suite green claim.
 
 `--select-files` reads and hashes an explicit newline-separated list of tracked `test_*.py` paths, not a list of node IDs. The runner validates it before warming or collecting, rejects combining it with a restricted tier, and requires the configured tail files unless the tail is disabled.
+
+### Survivor evidence is bounded to its measured population
+
+The survivor-record builder records the measured tree, per-group kill sets and pair validity, and reasons for not measuring some simulation-list nodes. The Rivanna measurement covered test-body reach into `src/hhemt`, capped at ten mutants per file with type checking omitted. Mutants were run only against nodes in their own group, so a removal comparison is valid only within that group. Incomplete pairs do not count as kills; unmeasured nodes, nodes with no recorded kill, and parametrized cases are not removal candidates. The record separates nodes judged removable from nodes actually deleted: some stay because other tests depend on them. None of this establishes whole-suite coverage or redundancy outside the measured matrix.
+
+The [survivor landing](https://github.com/lassiterdc/hhemt/commit/5977bb3a97e80521f46f1e2dea5ec0d035be43d3) records the test-fixture-only `HHEMT_CHECKOUT_SLUG` override: a measuring job can pin one cache tier so its temporary checkout copies share a compiled solver folder. An unset or blank value uses the derived checkout address. This is not a general solver setting; the fixture implementation is omitted from this snapshot.
 
 ## Local coverage record and release evidence
 

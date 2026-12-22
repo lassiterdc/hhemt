@@ -5,12 +5,14 @@ description: Distinguishes persisted logs, dependency flags, worker markers, orc
 tags: [state, recovery, orchestration, slurm]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:15:16.549Z
+    at: 2026-12-22T05:21:39.245Z
 sources:
   - id: openwiki-source-a88bc56cd570e4f0b6a0fd60
     resource: repo://src/hhemt/adapters/triton.py
   - id: openwiki-source-8eb86505dd5d79a25ac5bae9
     resource: repo://src/hhemt/adapters/tritonloose.py
+  - id: openwiki-source-15bc8d0cbe6b4bd1d7c8f314
+    resource: repo://src/hhemt/cli.py
   - id: openwiki-source-60f171403b0ab391199f1a82
     resource: repo://src/hhemt/consolidate_workflow.py
   - id: openwiki-source-b6387de1609803d932d36116
@@ -29,13 +31,15 @@ sources:
     resource: repo://src/hhemt/slurm_liveness.py
   - id: openwiki-source-1c065800b97a0edd46afbc16
     resource: repo://src/hhemt/status_flags.py
+  - id: openwiki-source-c6812a3675c86c4bbea877e7
+    resource: repo://src/hhemt/status_recovery.py
   - id: openwiki-source-8c4a3f3fad8149d3c4c10fd2
     resource: repo://src/hhemt/summary_paths.py
   - id: openwiki-source-e026674a4e4c40d1fa882dd1
     resource: repo://src/hhemt/system.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
+generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
 ---
 
 # Durable status, liveness, and recovery
@@ -59,6 +63,16 @@ These are not interchangeable completion proofs. In particular, a successful pro
 `TRITONSWMM_log.write()` takes a per-log file lock, reloads disk state, and overlays the fields changed by that instance since its merge baseline. It publishes through `write_json`; failure to acquire the lock within 30 seconds becomes a `ProcessingError`. `deferred_writes()` batches updates and flushes on exit, including exceptional exit. Worker construction explicitly uses observer mode for shared system and analysis logs rather than rewriting them from every simulation process.
 
 `write_status_flag()` creates a missing bare flag through a temporary file and atomic replacement. An existing bare flag is left untouched: rewriting only diagnostic provenance must not advance its mtime and cascade downstream work. The JSON sidecar is replaced independently. A rebuild therefore needs the dependency flag absent, not merely a refreshed sidecar.
+
+## Recover missing completion markers
+
+Use `hhemt status-recovery --analysis-dir DIR` against an analysis with saved `cfg_system.yaml` and `cfg_analysis.yaml`, or pass `--system-config` and `--analysis-config` together. `--dry-run` reports proposed marker repairs without writing them. The command exits 1 if any artifact is unrestorable or the required source set is incomplete; a pass that restores some flags can still exit 1.
+
+- **Bare dependency flag:** Recovery writes a missing flag only when its phase-specific check accepts the surviving evidence. For example, coupled run recovery checks the SWMM report and `Simulation ends` in the model log; processing checks expected summaries or their retention records. Consolidation checks for a DataTree store, not its contents. A retained scenario record can establish a removed event's run completion without restoring the event directory.
+- **Writer sidecar:** A missing `*.flag.json` needs both a present or recoverable flag and an authoritative record containing the original `slurm_job_id` and `written_at`. The Python API accepts those records; the CLI does not supply them. A surviving output or a newly restored flag does not identify the original writer.
+- **Required sources:** Recovery checks declared sources harvested from `plots` and `eda`, plus expected per-event completion sidecars. Check the missing list even when every expected bare flag exists.
+
+Recovery does not recreate solver outputs or establish scheduler liveness. Unrestorable entries identify an event-scoped rerun stage (`simulate`, `process`, or `consolidate`) where one is demonstrated; other phases are reported as having no demonstrated path.
 
 ## Input stamps invalidate one model at a time
 

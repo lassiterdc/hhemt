@@ -5,7 +5,7 @@ description: Configuration-selected execution locus, per-rule versus single-allo
 tags: [hpc, slurm, resources, mpi, gpu]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:15:16.549Z
+    at: 2026-12-22T05:21:39.245Z
 sources:
   - id: openwiki-source-285b1969e3dfb9f60551e7ab
     resource: repo://docs/how-to/hpc-profile-setup.md
@@ -25,6 +25,12 @@ sources:
     resource: repo://src/hhemt/adapters/license.py
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
+  - id: openwiki-source-f284df848939c12549e95bd9
+    resource: repo://src/hhemt/bundle/combined_snakefile_generator.py
+  - id: openwiki-source-9c5a4300c0336bdd51577f1e
+    resource: repo://src/hhemt/bundle/snakefile_generator.py
+  - id: openwiki-source-84f2133a4654ea7ea78b4b50
+    resource: repo://src/hhemt/config/analysis.py
   - id: openwiki-source-8c5027a2ab5d04823b61b767
     resource: repo://src/hhemt/config/hpc_system.py
   - id: openwiki-source-18752212556e556350263bc4
@@ -41,7 +47,7 @@ sources:
     resource: repo://src/hhemt/validation.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
+generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
 ---
 
 # SLURM execution and resource contracts
@@ -99,6 +105,18 @@ The HEC-RAS shared geometry and event plan preprocessors each pass a six-hour Ra
 The batch-job GRES multi-GPU inner launch uses explicit `--ntasks=N --gpus-per-task=1`, drops `--overlap`, and inserts the GPU guard when the adapter supplies a record key. The same multi-GPU branch at a SLURM locus outside `batch_job` keeps `--overlap` and has no wrapper. Single-GPU and shared-allocation GRES retain `--ntasks-per-gpu=1`; the `gpus` flavor uses explicit tasks with per-task GPUs and keeps `--overlap`.
 
 Sweep class planning applies the same serial-only distinction: a serial-only adapter is eligible for every member regardless of the member's run mode. Other adapters are skipped for a member if any required parallel form is unsupported. Eligibility is separate from whether the member shares an equivalent class head.
+
+### Postprocessing and report budgets
+
+Plot, export, and render rule walltime is a Snakemake `runtime` resource in minutes, not `time_min`. For example, the system overview plot declares 10 minutes and 2,000 MB; `export_scenario_status` declares 10 minutes and 1,000 MB but is a `localrules` target, not a separate SLURM submission. The regular `render_report` rule declares 30 minutes and one CPU; the single-bundle regeneration rule declares 30 minutes, 2,000 MB and one CPU. A combined bundle declares `runtime` for its plot rules but has no `render_report` rule: it uses `snakemake --report` directly.
+
+| Consolidation boundary | Runtime and memory request | CPU request |
+|---|---|---|
+| Regular `consolidate_scenario`, series off | Fixed 10 minutes and 2,048 MB for flag fan-in and the disk-use sentinel | 1 CPU |
+| Regular `consolidate_scenario`, series on | `hpc_runtime_min_for_scenario_consolidation` (120 minutes) and `hpc_mem_allocation_for_scenario_consolidation_mb` (16,384 MB) for writing the event's region | 4 CPUs |
+| Regular analysis `consolidate` | `hpc_runtime_min_for_analysis_output_consolidation` (30 minutes) and `hpc_mem_allocation_for_analysis_output_consolidation_mb` (12,000 MB) | One task with 2 CPUs |
+
+The parent `consolidate` rule is a separate single-task request, not the per-event write-through budget. Sensitivity member and experiment consolidation also use the analysis consolidation runtime field but request one CPU per task; the member rule takes its memory request from `hpc_mem_allocation_for_sim_output_processing_mb`. See [time-series consolidation](../workflows/time-series-consolidation.md) for the data flow. These are declared requests, not observations of scheduler placement, elapsed time, or resource usage.
 
 ## Guard layers and limits
 

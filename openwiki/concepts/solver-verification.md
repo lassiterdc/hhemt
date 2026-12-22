@@ -5,7 +5,7 @@ description: Maps decoded TRITON-SWMM captures to scoped verification measures, 
 tags: [verification, triton, swmm, diagnostics, numerics]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:15:16.549Z
+    at: 2026-12-22T05:21:39.245Z
 sources:
   - id: openwiki-source-f425baa24a8f3742358b8875
     resource: repo://src/hhemt/adapters/hecras2d.py
@@ -25,11 +25,13 @@ sources:
     resource: repo://src/hhemt/verification/ledger.py
   - id: openwiki-source-e04215da7f73aa1912b74bd9
     resource: repo://src/hhemt/verification/neutrality.py
+  - id: openwiki-source-cefc2391ea17432efcb9a982
+    resource: repo://src/hhemt/verification/node_tolerance.py
   - id: openwiki-source-ddb1bb25d11bf8ad00ecac4e
     resource: repo://src/hhemt/verification/numerics.py
   - id: openwiki-source-edb1b9c44d8f37b7a83f98b1
     resource: repo://src/hhemt/verification/rows.py
-generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
+generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
 ---
 
 # Solver verification measures
@@ -61,6 +63,19 @@ For example, `read_exchange_hold()` decodes the depths the exchange kernel read,
 - **M4 interval budget:** For each print interval, compare the coupled-minus-TRITON-only storage change with the differences in sewer exchange, outfall backflow, boundary flow, rain, and clamp terms. Every interval must meet the absolute-plus-relative tolerance. Domain closure does not settle where or when the surface changed.
 - **M4 signed local grade:** Check the largest absolute depth differences against exchange in each cell's D8 contributing area. A deeper cell needs prior sewer flooding or outfall backflow; a shallower cell needs prior intake. Unrecorded divergence or potentially decisive missing exchange gives `NOT CHECKED`. A failed cell takes precedence over missing ones.
 - **M6 intervention harm:** Compare two open-loop arms replaying the same recorded series, with only `MAX_TRIALS` raised or `HEAD_TOLERANCE` lowered. At a node where nonconverged steps decrease, compare closure magnitudes against the node tolerance. A larger base closure beyond tolerance is `NOT VERIFIED`; a larger intervention closure beyond tolerance is `UNRESOLVED`; a difference within tolerance is `VERIFIED`. Missing pairs or tolerances and nodes without fewer nonconverged steps are `NOT CHECKED`.
+
+### Read the node-volume layout before selecting a tolerance
+
+The M2 node-closure formula above is the legacy `DNV1` check. It keeps the e4ee1f5 calibration (0.18 m³ floor, multiplier 48), and physical loss or creation is `NOT CHECKED` because that capture has neither `d_drop` nor `c_floor`. For `DNV2`, supply the V2 tolerance YAML: the loader requires node and conduit floors and multipliers, the solver build URL and commit, fitted events, and the fit rule. There is no fallback to the legacy calibration.
+
+| DNV2 evidence | What the grade establishes |
+| --- | --- |
+| Node update | Subtract node storage change, link-attributed storage, and booked loss from net inflow to obtain `R_node`. Grade its magnitude against `max(floor, k × G_ind)`, where `G_ind` sums the captured independent link, lateral, and exchange terms. The reconstructed `H = R_node − d_drop + c_floor` is diagnostic, not a verdict. |
+| Physical store loss or creation | Compare `d_drop` and `c_floor` separately to their accumulation roundoff bounds based on routing-step counts. One cannot cancel the other, and a passing node-update grade does not clear this separate check. |
+| Conduit-end attribution (`DCA1`) | The geometric half-volume changes must agree with the recorded conduit volume change within a roundoff bound before either end can be graded. For admitted ends, compare attribution minus half-volume change to the link floor/throughput tolerance. An admitted failure makes the row `NOT VERIFIED`; otherwise any gated-out ends make it `NOT CHECKED`. |
+| System identity | Subtract aggregate conduit residual `E_link` from aggregate node residual `R_node`. Keep interval values for inspection, but grade the magnitude of the whole-run total against the system tolerance. This is separate from the SWMM report-based continuity verdict and does not prove local closure. |
+
+The P2 reducer asks whether conduit attribution or booked loss supports the hypothesis at a failing node and interval. If any attached conduit is outside its gap bound, the attribution channel is undecided; booked loss is still tested against its own precision. Either supporting channel is sufficient for support, and both must reject for rejection. P2 is falsified only when every examined failing node-interval rejects; an undecided result is not falsification.
 
 ## Reading a verdict
 

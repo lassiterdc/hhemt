@@ -5,7 +5,7 @@ description: Follow a configured ensemble from CLI or Toolkit through generated 
 tags: [workflow, ensemble, snakemake, execution]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:15:16.549Z
+    at: 2026-12-22T05:21:39.245Z
 sources:
   - id: openwiki-source-8047fbcee71830876d19eaad
     resource: repo://src/hhemt/adapters/_hecras_family.py
@@ -45,7 +45,7 @@ sources:
     resource: repo://src/hhemt/toolkit.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
+generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
 ---
 
 # Ensemble workflow lifecycle
@@ -120,11 +120,15 @@ For a separate run rule, the simulation runner normally owns the SLURM terminal 
 
 When time-series consolidation is enabled, `allocate_timeseries` can start after the first scheduled event is processed. Each event's `consolidate_scenario` then waits for allocation and its own enabled processors before attempting to write its region of the analysis store. The serial `consolidate` rule waits for those event jobs; if processing is disabled, it waits directly for the run flags instead. See [time-series consolidation](time-series-consolidation.md) for allocation eligibility and fallback.
 
+Scenario consolidation requests four CPUs and configurable memory and runtime when time-series write-through is enabled. With it off, the rule requests one CPU, 2,048 MB, and 10 minutes for the processing-flag fan-in and disk-usage sentinel.
+
 The canonical analysis-consolidation rule does not opt into incomplete analysis processing; its generator leaves `allow_incomplete=False`. Reprocessing has a separate partial-analysis path. Consolidation and status exports feed the report tail; bundling and publishing are separate workflows rather than implied by a successful ensemble launch.
 
 HEC-RAS processing writes a per-event native-mesh store. Analysis consolidation reads each planned adapter's declared mesh-summary group, drops the output-print series, and joins the peak fields on `event_iloc` with `event_id` as a coordinate. Each `/{key}/mesh/summary` group holds one mesh: different IDs, coordinates, or connectivity refuse consolidation rather than interpolating. If a source scenario directory was removed, the existing group is preserved if present; otherwise consolidation refuses.
 
 The consolidation runner emits its completion flag after its DataTree write returns successfully. The subsequent status-export rule publishes the validation report once the scenario-status CSV can be checked; the consolidation flag is not itself a status or report publication receipt.
+
+The generated report tail declares walltime with Snakemake's `runtime` resource in minutes: for example, status export requests 10 minutes and regular report rendering requests 30. Status export is still a local rule, not a separate SLURM submission.
 
 ## Submission families and resume adoption
 

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:45c8f045219f19b32a18f013d83be364510d7ce99c4de1e304d468a073e0e220",
+  "pageVersion": "sha256:5d153f9fd10e95f3f97864ccf517da5142f73f321428378dc6478b91d5db505f",
   "claims": [
     {
       "id": "claim_c541ab370aac45898adf99e4615da7fc",
@@ -253,7 +253,7 @@
       "statement": "Required CI jobs install from the lock, with a conda toolchain for the compile job; named-node diagnostics instead can install and verify an experimental constrained set in the subject checkout using separate harness scripts.",
       "evidence": [
         {
-          "resource": "repo://.github/workflows/compile-tests.yml#L112-L151",
+          "resource": "repo://.github/workflows/compile-tests.yml#L110-L149",
           "version": "repo-lines-v1:sha256:55f380a9dc280cb1ad4873fcef253f2d396c57e6cb8ad6d1dfb2a30fb2aba94d:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRiMzI4NWM1ZDZmODY1YjM0MGNkNDYzYzlmNDg1MjNiZmZiMjUwNjM1NjZhZDgyYmNiNWU4ZmYxYzc1NzE4YjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJhNGQ3ZjdjMjkyN2JmNGZkYmU0ZmJkMTM5M2E0YzhjYmRmYjFmN2JlY2IzOGIwZjMxNjJjMDE0NTA4NmE2NzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQyY2U1NjQwMTc0NWFmMDM3YWQwN2JmZGQ2NzI2MDc3YWMxMWRiNGJlMTdlZDRkYzE1YzhmYjg1Y2M0ZjJjNDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRlYjBkZjk4ODM4ODZlODYxOWZmNjBmZDhhOWQ5Zjg3ZDExYzEyOWViZDQxZGJmMjU3OWY0YjFiYzYyYzNjMWMifQ"
         },
         {
@@ -352,19 +352,23 @@
     },
     {
       "id": "claim_e46be5984b7b4975ab0efe2c9055995a",
-      "statement": "H uses an explicit hosted compile-bearing selection, and an exact cached pass on the compile-relevant tree may replace the run unless force_full_run is set.",
+      "statement": "H runs six explicitly named compile-bearing modules serially, excludes the single-simulation module and explicitly deselects the multisim concurrency-monitoring node. An exact pass record for the compile-relevant tree can replace a fresh run unless force_full_run is set; cache reuse is not a new compile or per-test record.",
       "evidence": [
         {
-          "resource": "repo://.github/workflows/compile-tests.yml#L1-L26",
-          "version": "repo-lines-v1:sha256:eb6fb7948c35828eeac9b3c16f353c60fa002e9c02063bd2b53b6eaacd139446:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyYTMxNjQ1NjFmMmNlNzQ5ZDU5MGZlMDU3YTBiYWM1NmMyMzhlODMwZWMwOTFkMDQ0NWU0MmYyZDEzYjJlN2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNlYTRjMGZmMzQ4MWUwZGU5MTBhYTI3NWI4MDY4OGE2OWI5MmYyNTE2ZTdiMWJkMTQzZmRhYWI0YmU5MjIzYmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRmYzRhYzFhZmE3MDIyZWVjOTZhNzZkMjA2NGE0NzYxMTdmYjJiZmZiMjM5ZTRlOTRmYTk1ODFmNTExNzFiOGIifQ"
+          "resource": "repo://.github/workflows/compile-tests.yml#L1-L24",
+          "version": "repo-lines-v1:sha256:88ff213a016a5e8c661ce14083bb7413f6bf8f7e2298445ae747786b9a197401:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyYTMxNjQ1NjFmMmNlNzQ5ZDU5MGZlMDU3YTBiYWM1NmMyMzhlODMwZWMwOTFkMDQ0NWU0MmYyZDEzYjJlN2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNlYTRjMGZmMzQ4MWUwZGU5MTBhYTI3NWI4MDY4OGE2OWI5MmYyNTE2ZTdiMWJkMTQzZmRhYWI0YmU5MjIzYmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRmYzRhYzFhZmE3MDIyZWVjOTZhNzZkMjA2NGE0NzYxMTdmYjJiZmZiMjM5ZTRlOTRmYTk1ODFmNTExNzFiOGIifQ"
         },
         {
-          "resource": "repo://.github/workflows/compile-tests.yml#L209-L249",
-          "version": "repo-lines-v1:sha256:0ed470c690cd00b98b202b9d5f56ce2c80f61cf02eaf27b5fdcb62f908885227:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFjM2JmNGQzNTEzYjA0ZjBlYzg5M2UxZTNkNzM1MzU1N2ZlYWMzNmY0YjQzYWZmNTE5ZWZlOGRlNzRlMzg0MTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdlMWYxMWIyMWJiMjVkOGZkZjM1OGYyNWQ2Y2ZiMTY1MjU2N2FiZmVkNDU5Mzk0MTYyOWUyMjVmNzhkOTBlZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZjNDQ5Yjc2NDNlMzhlNjcyYWVjMzU1MTdkZjYzZmRhZTNjZThlMGUyZmE0NDYyNzE4ZGMwMDI1NjEyZTUyMWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZkODU4NGUyYzg4NzFhMTMwMWYwZDJiN2E0MDBmNDI2ZjU3NTdlZDZmMWQ2MWM5ODgwNDRlNzcxZTY4NmYzNjgifQ"
+          "resource": "repo://.github/workflows/compile-tests.yml#L207-L243",
+          "version": "repo-lines-v1:sha256:40000bde1e10bdcff5a601c5dbfb9e315b2417663eee76eb221e25f5f09e7ceb:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFjM2JmNGQzNTEzYjA0ZjBlYzg5M2UxZTNkNzM1MzU1N2ZlYWMzNmY0YjQzYWZmNTE5ZWZlOGRlNzRlMzg0MTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5YjZmNTFjMGE1MGU4Mzc2ZDQ4YWUwYWU5NWVmOWFiYjY3OTllOWNiOGFmZWUxNjRiMjFkMTRhYTUwZTgzYzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZjNDQ5Yjc2NDNlMzhlNjcyYWVjMzU1MTdkZjYzZmRhZTNjZThlMGUyZmE0NDYyNzE4ZGMwMDI1NjEyZTUyMWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ0MjhlZDM4YWU3NmY1ZjAwOTNmODQ2YmNlMTcxMzY0MzM3ZTU2NzNlYTJhOTQwMWU1ZjYzNTgyNGM0M2JlZWUifQ"
         },
         {
-          "resource": "repo://.github/workflows/compile-tests.yml#L85-L117",
-          "version": "repo-lines-v1:sha256:26c975ad5ca1c91f26b6e2dd5c802cb79f76953514c6094d0ee31e209bb5ae02:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ0MGMwZDRiNTFkMDA1MjFlNmU2YTdhNjE4NmIyNDQ0NGMwOWE2ZWE1MTNjNzFhNmUxNzQ1YjljMzBlMDJkNjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYzMDM2MGEzOTc2NzM5YWM5ZjgxYzdmMGY5MTA0NjRiNGE4ODMzMmMyOTY2M2IwNjExNmJkNDM5Y2VjOTI3ZmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM3NDJjM2Q0MjY2ODE1YzNiMThhZmE2YjE0NzhhMDk2MDcxNzBkNDYzMDg4NWIyYjQzMWQwM2IxY2Y2Yjc1ZmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIwYjA5MWMzM2UzZTViZTNmZTVjNzJjYzdiMTQ2NzFjNmU4OTE0ZmFjM2UzNmRkNWVjNTg5NzIwOTNlZmEyNDIifQ"
+          "resource": "repo://.github/workflows/compile-tests.yml#L266-L272",
+          "version": "repo-lines-v1:sha256:39708d524ddca1d85da2d876818beef1ce95d534305b6c22cacff6d5049b9bad:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjcxY2ZmZjFiOGFhYjJlM2E2MzgwOTY0YjUxMjU5YTY2MDI0MzY5MWUwZTgzN2Q2ZmFhNzQwMDFiMjNiM2M1NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjdmZDI3NWZmYjQ1MjZjYTVmN2MzYjhlNTM2MWU3OWY3ZjhiY2YwZjI5NjUwYTVhMTY3ZDQ3ODlhODNiYzYyMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDk0NDk0OWRlNzc0ZmJlODI1YjhjZWI4M2Y2MWZjOWQ4NmExNzJhNDI4Y2Q4NzUxZDcyY2YwZWE5ZGNlNDg4NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTYwMTQ3NzhkYWNjNjExNGViMmU1NjY5NjhhMTY3YWViMzk5YzkzYjc5NjliYzA4MjFkMDIwOGI4ZWQxYjY1OCJ9"
+        },
+        {
+          "resource": "repo://.github/workflows/compile-tests.yml#L83-L118",
+          "version": "repo-lines-v1:sha256:08f345e7db1428b35757a9b659a64a81da224bc60d09aac0af22b6eb8211be86:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ0MGMwZDRiNTFkMDA1MjFlNmU2YTdhNjE4NmIyNDQ0NGMwOWE2ZWE1MTNjNzFhNmUxNzQ1YjljMzBlMDJkNjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5MWExMTAxOTRmNTg5ODA4MWMwNmYwOGZlMGI2NTMzNTUxYzNjMGE1ZWVkOWRiMmE4ZGYyNmFiZGRmYzQ3MmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM3NDJjM2Q0MjY2ODE1YzNiMThhZmE2YjE0NzhhMDk2MDcxNzBkNDYzMDg4NWIyYjQzMWQwM2IxY2Y2Yjc1ZmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA5Zjc2YzM0MDYxNTI2M2U4NGRlYzcwZmEyNWE2MmQ0ZGEwMGU5YzVlNGU5MTAwNmNkMDEzZTdjY2VjY2Q3ODQifQ"
         }
       ]
     },
@@ -377,7 +381,7 @@
           "version": "repo-lines-v1:sha256:78fa320047af668b24a3cda06682dd7b8289b07346d6ebeb3ee6b32d1a979f9d:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM4YWYxNmRjNGY0MDJkNzMxNzRmYWY1MmNjNTk3YTBkN2I3NjYwMTNmMDllMzdkMTFhNmEwNGM4Njc5OGQ1NmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY3N2FkOWIwMzgxNmMyYmIwYWY3YzE2YmM3ZTc4MjIzN2I2YWRiMDllYzYzYzBiY2UwOTE3ZmU3ODliMGFhNzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ5MTdlM2U2YjRjZWJkN2M2ZTE2ZWUzY2Y4ZjkzZTVhZWFiYWU5ZjIyMWRlYzMwYmQxNTkxMjc3NTE4MzA1NzcifQ"
         },
         {
-          "resource": "repo://.github/workflows/solver-remainder.yml#L216-L246",
+          "resource": "repo://.github/workflows/solver-remainder.yml#L205-L235",
           "version": "repo-lines-v1:sha256:1b52b365d4b75cf7ec91e380aca4a1a143923cf5b03b522c58d7fda765a6f7e6:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2ODdjYmExMGRlZDUxNThjYmQ5ODFjMmJkYzVjYzViODZjMWU3MWRiYmVjOTVmMGNmYTFlOWMyYzM1ZGNlMjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2OWQ2YjRhMDUzNzVkNWM2NzQ2MTgwNzVlOTkzZDJmZWFhNGU1MTAwZWQ1YTkyMjMyODlmMWJjOGIzNzQwYzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU3ZjE1YzAzYzJhYmMzZGI5MGU3ODAyZmI5ZjJlMGI3NGY3YThlNzk5ZjdjOGU0NDFiNmFiZDk5YmY3MTlhYjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRmNWZkM2M3YTFjZmU0ODU2MjRmNmEwNzNhNzA3MDJjODgwYTIxN2FhZjYyOTUyYTlmY2NhODRlOWI0ODA4YmYifQ"
         },
         {
@@ -459,11 +463,11 @@
           "version": "repo-lines-v1:sha256:5adfc78e1ab437a197a7b2aaf37d1d3737d7448e9f4e78424271c51fc360a501:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU5NmRjNDgxNDlmNWE4M2QxZWQ2ZGJiMzliYmM3ZTJiOTAyYWEzZDM0ZDZiZDVhZTRiMjkxYjY4ZGYwY2E3OWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3Y2JmYjlhNGNlYzk0NGMwZDI5ZjRlMjYxZTY5ZmEzZWQ3NDc2YzY3NzU3ZDUwZGZmMjA5Nzg0ZTcwZTQwYTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjoyLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRmOGRmZGMzZDU3ZjQ3MDZkMWE2ODRhMGZmOGNlZmUyOTJlM2E3Y2M2NWM4YTcxNTc4Mjg4YmRiOTBlZGVkMzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVkMjA3YTcwOTVkYjIzYWRjNDZlOTU4NTc3NzhkOGE3NmIwOTEwMzdkYjlhZTI1MDkyMmFkNWFkYWM1ZWJlYjEifQ"
         },
         {
-          "resource": "repo://.github/workflows/hosted-solver-measure.yml#L374-L409",
+          "resource": "repo://.github/workflows/hosted-solver-measure.yml#L361-L396",
           "version": "repo-lines-v1:sha256:d1814edd7c15db49e0f177ef26d728909227535dc8083d62aae8dbbd04ec5017:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRiZDEyY2VmMTBlODc0NzYyYzlmNmIxYTBhMzQ1NzI3OGUzMTRjM2M0ZDNmNTlhOGRlODIzNzljYzQzYzliN2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQzOTdmNjY2MjI2ZWFiYTA1ZGY5ZDhiOTJmYjUwNjg1M2QzZTk1NmZlZGUzNjAyYWQ0YmI0YTNlYzQzYTA0ZTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJmZjY5MTg2NGE1N2VjZGVjYjVhODg3ZDVmNjExZmU1MTNkMDFkZTMyY2I3MGI5YjI5ZGQ3ODE0OTlkZGViOTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ2YzdkYzkwOTdlNTU4NGU5NWQ2ZmFlMTY4OWM0ZmIxMDU3MmE4MzkzZDZiNjI3YzZkMjUxNDEzZjM0YmUxN2QifQ"
         },
         {
-          "resource": "repo://.github/workflows/hosted-solver-measure.yml#L417-L449",
+          "resource": "repo://.github/workflows/hosted-solver-measure.yml#L404-L436",
           "version": "repo-lines-v1:sha256:33d09226615ccb9cab74f023444cde6001419c687c1f1904161009850ae0554c:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI0OWEwNWZiYTkzZThlZDE2NThhNzAxYTEyYTU1NGUxMDM5YzdiZGVhMWNjYzdmMDQyNTY0ODQ3MWU2MTk2MDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI2YjIwODc3NzFiNDRmZDZhNmU4MTg2OTgwZjAyOTM5MTA4NjZhMDUzYzVhYjdhNGFiZDc2ZDFkMTk3YjE1YzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE2NDRkZjhkNmQyZGM5NzM1NmI2YWE5ZGI0MGY0MmQ4MmJkMjE4NzY4MDViMmE1NzhkYjkxYTJhM2RhYTc1YTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE5MmFmNTY2NDg2NGM1NmRmN2Y5OGU0YWZmZmMyNDQwNTNmYTkzMWM5N2M0NTk3NzBjNTBiNjFlNjVmNjNiMzMifQ"
         },
         {
@@ -502,23 +506,23 @@
     },
     {
       "id": "claim_83ce6acd3b1e428a90d952d385f5c6c6",
-      "statement": "The hosted measurement and scheduled remainder verify the current cluster catalogue against the full-suite digest before toolchain setup, but run different explicit pytest node selections rather than selecting from the catalogue.",
+      "statement": "The hosted measurement and scheduled remainder verify the current cluster catalogue against the full-suite digest before toolchain setup, but each runs a different literal pytest node selection. Both select the bundle runnable-set and SWMM-only paths checks; only the measurement selects the SWMM and TRITON-only compile nodes.",
       "evidence": [
         {
           "resource": "repo://.github/workflows/hosted-solver-measure.yml#L36-L51",
           "version": "repo-lines-v1:sha256:d53ef868ba6f410eeaefd9e9a0d0cd10cdbca331a65c11f09683b1a0b7f70274:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJlYjY4NjFiMTljZWNmMTg2ZGZjYmIzMGMyMTY5NmQxZGQ2YjZkYjU5NTY5MjliZjY3Mzg1YTY3MmNiYzQ5NjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhiM2NkZjVjODYwZjViNzkyOWFlNjI5OGU4MDdiNTI0YWE2MTk4MjQ1MjQxNjkzMmRlNmQ1ZWUyZTA3ZTlkM2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJhMWMwNmQ1ODgxNmEzZThhYWE2NzI1M2VhNWFmY2Q0MGU4NTdmYzcyMmQ4NDYwZmM5M2VhOTk0ZDRkYjk0NTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1M2FhOGQ1YTIyNDlkYjk0NzA0MmIzZjU4NGUyOTRhZGYyMjRlMjZhNDZhMjI4MDRhNGViYTAyOTE0MGNhYTAifQ"
         },
         {
-          "resource": "repo://.github/workflows/hosted-solver-measure.yml#L75-L127",
-          "version": "repo-lines-v1:sha256:4097c06001c1dc5f82069d516462fb354ea9e962f0a145a3672b34706d8dd29b:eyJzZWxlY3RlZExpbmVDb3VudCI6NTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzODE4MDYwMWIzMzYxMTNiMGNiNjhmY2Y5NGJkNTVlZWM4MDU1MWRhMzQ1ZjY0NWQ3N2VmZWM0ZTNhMTc1NTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY3NThmYzcyZjg1YTFkZWIxYjJhM2JiMTVhYTI1ZDk2Mjc1ZTU3NjkwMTE1ZDk5YjE3ZDhhNWJlYWZkOTQzYWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk2ZTkyNmU4YzBkMjRlM2Q2MDM0NDg3MzYxMTVjZTEyZDhmNDA3ZGJkZjA1MDdlZDEyODE2ODQ3YzU1OWYxMjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI1NmFhNWQ5NTE5ZmE3OGNiMmQ4Y2RlOWE0ZjIxMjk2NzQ5N2FmNzhkNjU4N2E5Mzk1YmI2OTVkNzdlYzgwN2MifQ"
+          "resource": "repo://.github/workflows/hosted-solver-measure.yml#L75-L112",
+          "version": "repo-lines-v1:sha256:d90a9f0a1aa4e31e8f8ef8c16e5e1d546a7be2bb225fbf832aa34d805f439daa:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzODE4MDYwMWIzMzYxMTNiMGNiNjhmY2Y5NGJkNTVlZWM4MDU1MWRhMzQ1ZjY0NWQ3N2VmZWM0ZTNhMTc1NTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIxNzQzY2QxN2Q5NjFlMGZiZTViZjFkYmEyMGRlZDY2NzMwMWFkZTE0MTc0ODFiNDhhMWQ3ZDNhNTc4YjAyYTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk2ZTkyNmU4YzBkMjRlM2Q2MDM0NDg3MzYxMTVjZTEyZDhmNDA3ZGJkZjA1MDdlZDEyODE2ODQ3YzU1OWYxMjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVmODgzNGIwNWFmZjAwYmQzZDU0MmIzMzM4YzJiZGQ4NmJmYjE3NDUwZGJiMGY3Y2U0NTUzNzRiMWI2YmU4NzIifQ"
         },
         {
           "resource": "repo://.github/workflows/solver-remainder.yml#L28-L104",
-          "version": "repo-lines-v1:sha256:9101c34ffb81b7eba6c0b2a1f32697270c72925fa74f7b897adb4fc4b5d91658:eyJzZWxlY3RlZExpbmVDb3VudCI6NzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJlYjY4NjFiMTljZWNmMTg2ZGZjYmIzMGMyMTY5NmQxZGQ2YjZkYjU5NTY5MjliZjY3Mzg1YTY3MmNiYzQ5NjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIyNDhiMDY0MTBiOTQxYzZiOTlmN2QzMGVmZTc5YTk5MWFiYmI1OTY4NGY2M2YxY2NhN2FhY2M1YjQ2NGM1OGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJhMWMwNmQ1ODgxNmEzZThhYWE2NzI1M2VhNWFmY2Q0MGU4NTdmYzcyMmQ4NDYwZmM5M2VhOTk0ZDRkYjk0NTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMyMDEzZmI1YjU5MWJhY2Y4Yzk4NTgxZjUxNmVlZDE5ZGIzZWFlMzNmOTBjMGVhMDljNjE5Mzg4NTAxZjc0NGMifQ"
+          "version": "repo-lines-v1:sha256:f62d0946b478530e40c76ddf2cd064199b622df4de07005f62c0bb30b4f311c7:eyJzZWxlY3RlZExpbmVDb3VudCI6NzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJlYjY4NjFiMTljZWNmMTg2ZGZjYmIzMGMyMTY5NmQxZGQ2YjZkYjU5NTY5MjliZjY3Mzg1YTY3MmNiYzQ5NjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVkODRiOGYzZWNlMGEwNWRjYjQ1NjRiMjc4N2E0OTBmOTgxYTZmMjlkMjBhZjU4ZGYwMzNhNTk3OTI3NWJlMjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJhMWMwNmQ1ODgxNmEzZThhYWE2NzI1M2VhNWFmY2Q0MGU4NTdmYzcyMmQ4NDYwZmM5M2VhOTk0ZDRkYjk0NTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg1YzUzMjBmMWE1YzNlM2UwZjE1NmJkZTMxY2FiYzRkYmZmNWQ2NmQyYjRiOTE0YzAyY2NlZTIzODg0YTMzMjIifQ"
         },
         {
           "resource": "repo://scripts/full_suite.py#L63-L68",
-          "version": "repo-lines-v1:sha256:a44dfec22a2a5a49f5940cf3c97eccb1b79aae44c9d49c21de919209a5fd3032:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGYyOTExMWMzMGU1NWFkOWE3ZjQxZDc4NGI2ZmQ3MDhkN2RhYzMzNGRlM2NhOWY3NDc5ZWY3ZjI4NTYwOTcxYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmI4OTRjNjM4NzZkMGNiNGM4Zjc3ZjIxZWEzN2M2MTIxNjhjZGNiYTU5MDc2MTNkZTJiY2QyNDFhNTlkN2Y0NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYThmZGEyNWE1MmIyZjM2ZTA1MWRlNWU5M2NjZGFjYjkyZDg5NjhkNjdmYmVkY2YzYTAzNjQ1NjQzNmViYmJhNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmVkMzI4YWUxZTM4NTkwOWIwMTRhMTIyYjFkOTA0ODQ0ZWVmMGVhOTQ5Y2Y4OGJjYWUzYmY0YTkyZWVkMTdiYSJ9"
+          "version": "repo-lines-v1:sha256:10e41a0178122e66c3e2ddac9b47c2d47782bf0914648250c10fb7f32cb77437:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGYyOTExMWMzMGU1NWFkOWE3ZjQxZDc4NGI2ZmQ3MDhkN2RhYzMzNGRlM2NhOWY3NDc5ZWY3ZjI4NTYwOTcxYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTYzMzAwYmVkZWMwM2FlMjQzMWQ0ZmYzZmE0NDU5YTA1OWJiNTBlNzQ4MjFlMTc0YzdiZThhNjE3MWZkM2VmNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYThmZGEyNWE1MmIyZjM2ZTA1MWRlNWU5M2NjZGFjYjkyZDg5NjhkNjdmYmVkY2YzYTAzNjQ1NjQzNmViYmJhNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmVkMzI4YWUxZTM4NTkwOWIwMTRhMTIyYjFkOTA0ODQ0ZWVmMGVhOTQ5Y2Y4OGJjYWUzYmY0YTkyZWVkMTdiYSJ9"
         }
       ]
     },
@@ -527,11 +531,11 @@
       "statement": "Both hosted solver diagnostics report declared selection and observed outcomes separately for the digest-bound historical unproven rows, using not evaluated for missing outcomes; F reads digest-bound membership evidence from the current checkout instead.",
       "evidence": [
         {
-          "resource": "repo://.github/workflows/hosted-solver-measure.yml#L410-L416",
+          "resource": "repo://.github/workflows/hosted-solver-measure.yml#L397-L403",
           "version": "repo-lines-v1:sha256:d86156f98b6418e119d72f84f50c9859f723c9c2709ec8fcf77c567010f1a156:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmIzMTQ4Nzk4MGNiYzA1MzIyNjI2ZjcyM2RkNzc3M2U3OWNmZGRjOGQ2MjU0NmMwYTUyNTliZTc5MDM0OWFlZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYThmZjBhODUyZjVkNWQxN2E2YjMxMTU5ZjVkNWVkOTkyOWJmMjFjYzgxNDQyOWY1YmY3YmUxOGZmZTc3NDU3MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2MwMmMxZGZjN2U1Zjk0ODBhN2Q2OGQ0MmEwYWViMmEyZmMwMTQwOGU1MTE5NGQ2ZDBjZjhmMzc2MzAxNTFkMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWVhY2M1ZmIxODU4M2MzYmQwZjNhZGMyZTRmNzg4ZDUyYjljNmEzNjNkZDE1ZTg0ODk1MjAyODc1YmNiMWI5MSJ9"
         },
         {
-          "resource": "repo://.github/workflows/solver-remainder.yml#L216-L245",
+          "resource": "repo://.github/workflows/solver-remainder.yml#L205-L234",
           "version": "repo-lines-v1:sha256:0e65c33e0c20f49e9b604d5942e2598e89dc758b2de602983e9715aa1e07f2aa:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2ODdjYmExMGRlZDUxNThjYmQ5ODFjMmJkYzVjYzViODZjMWU3MWRiYmVjOTVmMGNmYTFlOWMyYzM1ZGNlMjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBmOTFmZDJhYmExYmFlYTYyYjhmMGM1MzExMjIyMjViNjlmMzAzMTU0M2UxNThhMDEzNTcyNTg5Yjk1N2Q4MTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU3ZjE1YzAzYzJhYmMzZGI5MGU3ODAyZmI5ZjJlMGI3NGY3YThlNzk5ZjdjOGU0NDFiNmFiZDk5YmY3MTlhYjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI3OTQ4ODc4YmEwNjg5ZTA3NGI0NGQzZGI0MWZiYzI1ODM4MjUxNzY4YjVlZDkyZWE1NGJhMGJlNGQwYWRlODcifQ"
         },
         {
@@ -557,10 +561,38 @@
           "version": "repo-lines-v1:sha256:766daeedbe1a4198d3a818685681a6098b7c2a12834bde70e743a96399378bb3:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY3NjUyNmYyN2IwYTlkYTYyYWJkMDZiOGFjNTVhYTVkMjBlZDRmOGU0YjU3YzYwZjJkYTcwZjY2NGViMzFhZTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjYmNhMzNlMTNjYmI0MmVjNmE0YjEyODhkZmEzNzg4MjcxZmE1NWYxNzJmYTUwMzI5N2ZlMGIzZjM1ZGY1NDEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFjMjVmYjRkMTcyNzcxOWRkY2RhYzZjYWNhM2Y2MjBkODMxZWE1NDQwZTE0NDE2Nzc4ZGE0Nzc0YWQ5MGQwZjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA0MGM2ZmQxZmViZDIyNDNmMTI1N2YxYjg4ZGM3Y2ZjODE2N2E2Y2E1ODcxNjZiYjY1YjdjNWY0OTY4MjlhMGMifQ"
         }
       ]
+    },
+    {
+      "id": "claim_5140ed4ce63d4f83b95b15648ae7385b",
+      "statement": "The survivor record is bounded to the measured simulation nodes, test-body reach, and a ten-mutant cap per source file with type checking omitted. Comparisons stay within each group; incomplete pairs are not kills, and unmeasured, no-kill, and parametrized cases are not candidates for removal.",
+      "evidence": [
+        {
+          "resource": "repo://scripts/ci/kill_matrix/build_survivor_record.py#L24-L32",
+          "version": "repo-lines-v1:sha256:cfb4e0732e4afea13112a5b441d6c3e75ac6159df5bec3355fb7cb80cf60fc20:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDMzNGUzZTM0Yjk4MDhlNTEwYTA3NWFiODg0Y2EzOTdmYTAyMjEyMjJlN2FjYjFiNGM1OTUxOWQ2ZGU3NWVkNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmVmOGFlYWE5M2Y0OWI3YzUyNmJlNTU4ZWZkNTg0MGYzYWY1ZWI2ZjA5MzNlMzAwOTYzYTI3ZDg3NmM5NzYzMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjE2N2NmYjcxZmNiZGFiNzEwN2Q5YTVlNTZkMDhkOGU0ODE1ZmRhMjI4NmMwYTAwNzJjODZmOGRkYWRjMjc1MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWVhNGVlN2NmMjIyZDViOGFmZjZlNDMzYjk2MjYxMmU0MmY0ODFhZWNhY2ZlZmM0MmQ4MDBlYTY3MTY0ODk2MCJ9"
+        },
+        {
+          "resource": "repo://scripts/ci/kill_matrix/build_survivor_record.py#L68-L98",
+          "version": "repo-lines-v1:sha256:4ba4e5016dbe195d4f51e7801cab31e9c9420cf9e0f407fab98dc4db559b9168:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjZTg1NDQ1NjY5MTUyNmFhYWIxNDM3OWQ2MjhlZGEzMmQ1Yjg2ODlhYWEwZWIzMmVkYzZkYjY2MDM1MjFkNjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU5YmE0ODRkYjBkYTBjMTRmNWZlMDkzMmYwMGU3NGUwZjczMjA1ZTMzZTZkNDM3NTc1MTExYmUyMjg4NDJlMDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU0NzQ0ODE5NzhjMzc0MDU5NWE1MDczNThjMmI2ZGM1ZmUyYjUwODRhNWQ3MThkMzBlYWZjZGFmNzNjYjQ4ZDIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5c9dd29d6d7948ce9956096d10279ec1",
+      "statement": "The survivor record distinguishes being judged removable from repository deletion and reports reasons for exceptions when another test depends on a removable node.",
+      "evidence": [
+        {
+          "resource": "repo://scripts/ci/kill_matrix/build_survivor_record.py#L143-L157",
+          "version": "repo-lines-v1:sha256:e54c2b4717a9e2ec4a0edb67d8d7470199eefaf75489850e1e523ee2ab84294a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyMmM1ZmM2NTk0M2MxMjA5YmRmZTFkMzY1MDE1MjEzZjg1ZjgwYzhjMWZkMjRhMDdjZDFhODFkMDkxYmRjNDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVhZTFmOTIxOThlZjNiNjE4ODVlZjRkMGJkNmI2ZGFlZGQ5YTM1MjQ1NzAyZjkzY2ZiZTM3NmE4ZWI4MzhmMzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRlNmIxY2I3MGVkMjA1OTYwOTM3MDY0NTM1Yjk0ZDQ5OWUwYmRhZjMwNGJiZWJjODk0MDkyNmRlOWZmNjYzYzAifQ"
+        },
+        {
+          "resource": "repo://scripts/ci/kill_matrix/build_survivor_record.py#L51-L66",
+          "version": "repo-lines-v1:sha256:660841c05291256474d8271830bd8de68382d89530c86bd50fedbfe476ea6ea3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA3NGMzNmJhMGZlYmIwNmFmYzUxOGRiMTBjMTZmNmNjYzFhM2Q1MTA2ZTA5ZjAwMGQwYmRkZGU3YTA3YTJiZTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM5NDQzZGJmMDY1MTExNWYzZDIxYzQ4MTI4NDZkMjc5NGEzNmI2ZWExYTQ0NDJhMTA5ZjUxZGE5ZDYzMDYzZmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkwZTM4ZGVkZjk3MWNmMzU0NGIyMmRmYmFjM2I0MDg1YzBkMTdkNWM5ODRlOTQyYmYzMjk4YjljMzY1YWJiNmIifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-20T05:20:12.038Z"
+    "at": "2026-12-22T05:21:39.245Z"
   }
 }

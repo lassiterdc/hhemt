@@ -5,7 +5,7 @@ description: Artifact-first triage, structured validation, scheduler and resume 
 tags: [diagnostics, operations, status, recovery, liveness]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:15:16.549Z
+    at: 2026-12-22T05:21:39.245Z
 sources:
   - id: openwiki-source-fcae922be8b4da21a5427bac
     resource: repo://docs/how-to/diagnosing-a-failed-run.md
@@ -21,6 +21,8 @@ sources:
     resource: repo://src/hhemt/analysis_validation.py
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
+  - id: openwiki-source-15bc8d0cbe6b4bd1d7c8f314
+    resource: repo://src/hhemt/cli.py
   - id: openwiki-source-84f2133a4654ea7ea78b4b50
     resource: repo://src/hhemt/config/analysis.py
   - id: openwiki-source-60f171403b0ab391199f1a82
@@ -43,9 +45,11 @@ sources:
     resource: repo://src/hhemt/scenario.py
   - id: openwiki-source-311c55f667b580280c8e1378
     resource: repo://src/hhemt/slurm_job_recovery.py
+  - id: openwiki-source-c6812a3675c86c4bbea877e7
+    resource: repo://src/hhemt/status_recovery.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
+generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
 ---
 
 # Diagnosing and controlling analyses
@@ -95,6 +99,14 @@ For resume triage, workflow status reports failed and pending **scenarios**, not
 Resource checking distinguishes actual mismatches from informational missing measurements and negative-signature classifications. The summary separately discloses unmeasured GPU binding and SWMM threads. A passing result with missing measurements is not a measured resource certification.
 
 After member consolidation reclaims the scenario directories, the status table can lack the `actual_*` columns entirely. Resource validation treats an absent or entirely null `actual_nTasks` column as unmeasured: it warns, returns success with no mismatch rows, and reports the examined GPU-row count as unknown (`None`), not zero. This permits experiment consolidation without requiring deleted per-scenario logs.
+
+## Restore missing status markers
+
+When phase outputs survive but completion records are missing, start with `hhemt status-recovery --analysis-dir DIR --dry-run`. `DIR` must contain `cfg_system.yaml` and `cfg_analysis.yaml`. Alternatively, pass `--system-config FILE --analysis-config FILE` together instead of `--analysis-dir`. Either form accepts `--hpc-system-config FILE`.
+
+Dry-run mode writes no recovery files; the counts headed “Restored” are proposed repairs. The report separates bare flags, sidecars, and unrestorable artifacts, gives the event, model, phase, and file for each entry, and lists missing members of the required source set. A recovery pass exits `0` only if that set passes and no artifact is unrestorable; `1` means blocked even if some flags were recoverable.
+
+Use the reported `demonstrated_path` to choose the next step: `c_run` maps to an event-scoped force rerun from `simulate`, `d_process` from `process`, and `e_consolidate` from `consolidate`. Preparation and per-scenario consolidation report `no demonstrated path`. Recovery itself does not rerun a phase or query or repair scheduler state. See [durable state](../architecture/durable-state.md#recover-missing-completion-markers) for what surviving evidence can restore and why a missing writer sidecar is different from a missing bare flag.
 
 ## Resume and allocation evidence
 

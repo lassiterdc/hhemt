@@ -5,7 +5,7 @@ description: In-process exploratory calculations, exact and magnitude comparison
 tags: [eda, sensitivity, validation, reproducibility, reporting]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:15:16.549Z
+    at: 2026-12-22T05:21:39.245Z
 sources:
   - id: openwiki-source-5875ee0e4ad357ecdc2127d4
     resource: repo://docs/how-to/model-selection-procedure.md
@@ -17,6 +17,8 @@ sources:
     resource: repo://src/hhemt/analysis_validation.py
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
+  - id: openwiki-source-ea7b56af0faf7307f82de86d
+    resource: repo://src/hhemt/bundle/_emit.py
   - id: openwiki-source-4f89e2f29a238af7aa2648fe
     resource: repo://src/hhemt/comparison.py
   - id: openwiki-source-528b694574404109ed10c3da
@@ -35,7 +37,9 @@ sources:
     resource: repo://src/hhemt/eda/two_sample.py
   - id: openwiki-source-307087f14bd0c7a3cde6ea8d
     resource: repo://src/hhemt/processing_analysis.py
-generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
+  - id: openwiki-source-630a3d49c499442e264038ab
+    resource: repo://src/hhemt/report_renderers/errors_and_warnings.py
+generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
 ---
 
 # EDA and sensitivity verification
@@ -113,7 +117,9 @@ This answers a different question from exact decoded-value identity or RMSE agai
 
 ## Reporting, bundles, and promotion
 
-The facade re-persists the whole-tree `validation_report.json` after calculations so new EDA verdicts reach Errors and Warnings. That recomputes core validation too; failure is logged non-fatally. If the Errors-and-Warnings figure already exists, the facade re-renders that single figure after refreshing the read-model, also non-fatally. Calling a report-only `render_report()` is not a substitute for executing stale figure rules.
+The facade re-persists the whole-tree `validation_report.json` after calculations so new EDA verdicts reach Errors and Warnings. That recomputes core validation too; failure is logged non-fatally. EDA then calls the shared figure renderer without checking age: it redraws an existing figure in place, never creates a missing one, and logs redraw failures non-fatally. Calling `render_report()` alone does not execute stale figure rules.
+
+[Bundle emission](reporting-and-portable-bundles.md) uses the same redraw helper only if both files exist and the figure is strictly older than the read-model. It then checks that the figure is no older than the read-model before harvesting. That refresh transcribes existing validation results; it does not run EDA.
 
 Rendering validates every enabled kind against the registry before narrowing. Missing backing artifacts ordinarily warn and skip, while enumerated report targets render degradation panels instead of leaving missing outputs. Raw identity is always-emitted; DEM-resolution renderers read the experiment tree directly and bypass the EDA-backing-store gate. `config_diff_maps` reads `eda_cross_sim_identity.zarr`, not a same-named store.
 

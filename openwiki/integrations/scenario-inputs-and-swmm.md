@@ -5,7 +5,7 @@ description: Event forcing, runnable SWMM role derivation, runoff generation, an
 tags: [scenario, swmm, forcing, coupling, preparation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:15:16.549Z
+    at: 2026-12-22T05:21:39.245Z
 sources:
   - id: openwiki-source-a6e64a9e870fd90853fbe3e5
     resource: repo://src/hhemt/adapters/_triton_family.py
@@ -21,6 +21,8 @@ sources:
     resource: repo://src/hhemt/adapters/tritonloose.py
   - id: openwiki-source-5431e03c2c45d821378132c1
     resource: repo://src/hhemt/adapters/tritonswmm.py
+  - id: openwiki-source-c7ef139d7ebf2fb02364af2e
+    resource: repo://src/hhemt/bundle/_swmm_refs.py
   - id: openwiki-source-a4d8f719ac710d6d204d0826
     resource: repo://src/hhemt/prepare_scenario_runner.py
   - id: openwiki-source-5b9f5518b8c292c67f0c089e
@@ -43,7 +45,7 @@ sources:
     resource: repo://src/hhemt/triton_cfg.py
   - id: openwiki-source-5fee4361564019699ffd6a76
     resource: repo://src/hhemt/validation.py
-generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
+generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
 ---
 
 # Scenario inputs and SWMM model preparation
@@ -89,6 +91,12 @@ Requested outfalls become junctions in hydraulics and hydrology, with supplied D
 Preparation refuses non-CMS hydraulics and standalone inputs, and US-unit hydrology inputs. Gauge rainfall files come from the event dataset using unique mapped gauge IDs. Optional hydrology execution uses `Simulation.execute()`, resets completion before running, and sets it only afterwards; the validated SWMM-stack and declared-test-venue checks run before solver execution.
 
 Thread requests are role-specific: `swmm_threads` for hydraulics, `swmm_standalone_threads` (or the run mode's OpenMP count when unset) for full. The writer clamps the effective count to one when there are fewer than four links per requested thread, writes `THREADS`, and records the written count in the scenario log. Hydrology uses kinematic-wave routing and receives no thread setting from this writer.
+
+### File references when the INP moves
+
+SWMM resolves relative input paths against the directory containing the INP. When a role is written into an event directory, hhemt rebases retained `[TEMPERATURE] FILE` and `[FILES] USE` paths to absolute paths resolved from `SWMM_model`'s directory. Base `[TIMESERIES]` entries point back to the original data files or to files extracted once from inline series. `[FILES] SAVE` is an output, not an input: derivation keeps its path text, so a relative destination resolves beside the event INP.
+
+A portable [reprex bundle](../workflows/reporting-and-portable-bundles.md) instead rewrites the carried **source** INP to use bundle-local names. It copies engine-opened `[TIMESERIES] FILE`, `[TEMPERATURE] FILE`, and `[FILES] USE` inputs, and refuses to emit when one is missing. It also rewrites, but does not copy, `[FILES] SAVE` outputs, per-event-replaced `[RAINGAGES] FILE` paths, and engine-ignored `[BACKDROP] FILE` paths.
 
 ## Loose flooding driver and prebuilt surface
 

@@ -5,7 +5,7 @@ description: How HHEMT identifies persisted layouts, plans forward migrations, r
 tags: [migration, persistence, operations, compatibility]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:15:16.549Z
+    at: 2026-12-22T05:21:39.245Z
 sources:
   - id: openwiki-source-8bbfffd92ffa0983590024a5
     resource: repo://_layout_relevant_files.yaml
@@ -47,7 +47,7 @@ sources:
     resource: repo://src/hhemt/version_migration/versions/V0037__surface_group_kind.py
   - id: openwiki-source-7c66383c290ec0150c7417e3
     resource: repo://src/hhemt/version_migration/versions/V0038__initial_condition_stanza.py
-generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
+generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
 ---
 
 # Persisted layout versions and migrations
@@ -136,7 +136,9 @@ The layout allowlist records changes that leave older analyses readable without 
 
 HEC-RAS pipe node and link summaries are separate `hecras2dpipe/swmm_node/summary` and `hecras2dpipe/swmm_link/summary` branches, not renamed TRITON-SWMM branches. Native-mesh summaries likewise use the declaring adapter's own branch. Consolidation selects planned adapters and needs producer outputs to create their groups; an older analysis or one that did not run those adapters need not have them.
 
-Defaulted settings such as `hecras_threads`, `hecras_pipe_node_min_area_m2`, `swmm_diagnostic_exchange_hold`, and `require_launch_provenance` do not require old configurations to add keys. Missing optional launch or capture evidence is not a layout-version mismatch. In particular, exchange-hold capture is opt-in and raw-only; the launch record requires an actual gated coupled launch. Bundle emission has its own artifact selection: missing renderer-declared sources are recorded rather than manufactured, and a Zarr source can be packaged metadata-only. A matching version is not evidence that a particular group, capture, or record was produced or shipped.
+`hecras_threads` and `hecras_pipe_node_min_area_m2` have defaults for older YAMLs. `swmm_diagnostic_exchange_hold` and `require_launch_provenance` default to `false` in the analysis config. These are additive settings: loading old YAML does not require rewriting it or moving persisted data. Exchange-hold capture is opt-in and raw-only; the launch record is written on the gated coupled launch path, not when a completed run is reused.
+
+Bundle emission has its own artifact selection: missing renderer-declared sources are recorded rather than manufactured, and a Zarr source can be packaged metadata-only. A matching version is not evidence that a particular group, capture, or record was produced or shipped.
 
 ## Bundle compatibility is separate
 

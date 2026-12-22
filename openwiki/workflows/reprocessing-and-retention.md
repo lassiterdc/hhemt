@@ -5,7 +5,7 @@ description: Choose a rebuild floor, understand mtime and log invalidation, and 
 tags: [reprocessing, retention, recovery]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-20T05:20:12.038Z
+    at: 2026-12-22T05:21:39.245Z
 sources:
   - id: openwiki-source-4cbe2a3b27f6672d80e091b7
     resource: repo://docs/how-to/forcing-reruns.md
@@ -17,6 +17,8 @@ sources:
     resource: repo://src/hhemt/adapters/tritonloose.py
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
+  - id: openwiki-source-15bc8d0cbe6b4bd1d7c8f314
+    resource: repo://src/hhemt/cli.py
   - id: openwiki-source-60f171403b0ab391199f1a82
     resource: repo://src/hhemt/consolidate_workflow.py
   - id: openwiki-source-51e3de6ce2768ffa36863efa
@@ -31,6 +33,8 @@ sources:
     resource: repo://src/hhemt/scenario_records.py
   - id: openwiki-source-92b126da4e4928a37957abfc
     resource: repo://src/hhemt/scenario.py
+  - id: openwiki-source-c6812a3675c86c4bbea877e7
+    resource: repo://src/hhemt/status_recovery.py
   - id: openwiki-source-8c4a3f3fad8149d3c4c10fd2
     resource: repo://src/hhemt/summary_paths.py
   - id: openwiki-source-ac6a13e3578aa4f8c67a15aa
@@ -39,7 +43,7 @@ sources:
     resource: repo://src/hhemt/wipe_guard.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-20T05:20:12.038Z" }
+generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
 ---
 
 # Reprocessing, invalidation, and data retention
@@ -91,6 +95,14 @@ Retained status is not a replacement for every live resource measurement. Consol
 Once raw output has gone, a scenario-processing correction cannot be recovered by reprocessing alone. The recompute resolver explicitly maps simulation defects to rerun, scenario-processing defects to reprocess only if raw data remains (otherwise rerun), consolidation defects to reconsolidation, and cosmetic defects to rendering. Its scope is explicit, not inferred from changed source filenames. Check available rebuild inputs before discarding the only remaining consolidated copy.
 
 Completing an interrupted publication is not a processing correction. If TRITON cleared the last processable raw files after flagging the chapters but before publishing the unified series, retry processing normally. A retry can publish the already-written chapters without rereading raw timesteps when the [chapter recovery checks](../concepts/output-data-model.md#completion-and-crash-recovery) pass. Do not force the `process` floor when those chapters are the only surviving copy: invalidation deletes them and does not rerun the solver.
+
+The shared writer accepts this empty raw frame without estimating a load chunk or reading raw timesteps, then publishes to Zarr or NetCDF according to `target_processed_output_type`. This requires the raw directory to still exist, no unified `.done` marker, and a nonempty flagged chapter sequence contiguous from zero. No usable raw files and no flagged chapters is missing input, not a successful empty publication; a gapped flagged sequence is refused.
+
+### When only a completion marker is missing
+
+Use [status recovery](../architecture/durable-state.md#recover-missing-completion-markers) when outputs already exist and a workflow dependency flag is missing. Recovery checks evidence for the specific phase: for processing, expected summaries or their retention records; for analysis consolidation, presence of a DataTree store, not validation of its contents. It does not publish surviving chapters or recreate missing outputs. If publication never completed, use the processing retry above when its inputs survive.
+
+A restored bare flag does not restore the original writer's identity or time. The Python recovery API can restore a missing `*.flag.json` only with a present or recoverable bare flag and an authoritative record containing `slurm_job_id` and `written_at`; the CLI does not supply such records. Check the missing required sources even if the dependency flags were restored.
 
 ### Loose-coupled TRITON artifacts
 

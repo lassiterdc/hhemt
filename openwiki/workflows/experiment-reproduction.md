@@ -5,7 +5,7 @@ description: Distinguish template-based case acquisition from runnable-bundle in
 tags: [reproducibility, doi, case-study, bundle, container]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:15:16.549Z
+    at: 2026-12-22T05:21:39.245Z
 sources:
   - id: openwiki-source-7a81d87b7263dea117027463
     resource: repo://docs/how-to/doi-roundtrip-e2e.md
@@ -35,7 +35,7 @@ sources:
     resource: repo://src/hhemt/run_simulation.py
   - id: openwiki-source-2ab907e5933670879507da45
     resource: repo://src/hhemt/sif/identity.py
-generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
+generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
 ---
 
 # Case studies and DOI reproduction
@@ -99,8 +99,8 @@ The reprex extractor replaces an existing extraction destination, but refuses a 
 | --- | --- |
 | Experiment | Keep `hecras_mesh`, `hecras_mannings`, and `hecras_pipe_node_min_area_m2`. Breakline and refinement-region files travel under the nested path policy above; the roughness mode and named node area floors are settings, not replacement data supplied by the cluster. |
 | Experiment | Keep `solver_images`: the per-adapter, per-stage declarations pin the executable or image digest. The declaration does not package the engine directory or guarantee the corresponding SIF exists on the target. |
-| Experiment | Keep coupled capture switches and diagnostic links, node-volume and exchange-hold settings, coupling interval/lag, substep and flood booking, report step, solver C flags, and `require_launch_provenance`. These control the run, the evidence it requires, or the outputs it produces. |
-| HPC | `hecras_threads`, `n_omp_threads`, `prepare_runtime_min`, `hpc_time_min_per_sim`, queue and retry controls are carried settings that the reproducer can revisit for the target; the real HPC profile is external. |
+| Experiment | Keep coupled capture switches and diagnostic links, node-volume and exchange-hold settings, conduit attribution and node tracing, hydraulic hypothesis switches, coupling interval/lag, substep and flood booking, report step, solver C flags, and `require_launch_provenance`. These control the run, the evidence it requires, or the outputs it produces. |
+| HPC | `hecras_threads`, `n_omp_threads`, `prepare_runtime_min`, `hpc_time_min_per_sim`, queue and retry controls are carried settings that the reproducer can revisit for the target; the real HPC profile is external. The per-scenario consolidation memory and runtime fields are also HPC settings, unlike `toggle_consolidate_timeseries`, which is an experiment setting. |
 
 Stage assets are separate from ingest's standard SIF matrix rebuild. Obtain the Wine preparation SIF externally and file it under the target `container.sif_root` with `hhemt import-image`. Supply the solve SIF the same way, or install the native engine where the solve entry can resolve it. Stage verification hashes the actual image or executable against the declared pin and reports the adapter and stage on mismatch. This requirement can apply even when the analysis is marked `native`, since a launch stage can name its own image.
 
@@ -128,7 +128,7 @@ For HDF5/NetCDF4, the privacy scan distinguishes numeric data from metadata and 
 
 ## Related pages
 
-- [Reporting and portable bundles](reporting-and-portable-bundles.md): emission and render-only use.
+- [Reporting and portable bundles](reporting-and-portable-bundles.md): emission, SWMM model-referenced files, and render-only use.
 - [Solver builds and containers](../integrations/solver-builds-and-containers.md): image identity and build machinery.
 - [Provenance and publication](../integrations/provenance-and-publication.md): deposit and evidence ownership.
 - [Surface preparation and retrieval](../integrations/surface-preparation-and-retrieval.md): submit-side descriptor retrieval and setup-side ingestion.
