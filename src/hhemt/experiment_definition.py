@@ -588,6 +588,7 @@ def run_experiment(
     override_wipe_nonempty: bool = False,
     override_force_rerun: str | dict | None = None,
     override_clean_restart_member_ids: list[str] | None = None,
+    prepare_launch_inputs: bool = False,
     debug: bool = False,
     **cli_overrides: object,
 ):
@@ -632,6 +633,35 @@ def run_experiment(
         _confirm_override_gate(reports, assume_yes=assume_yes)
 
     tk = build_case_from_definition(definition, definition_dir, cluster, hpc_system_config_yaml=hpc_system_config_yaml)
+    if prepare_launch_inputs:
+        from hhemt.config.analysis import ordered_adapter_keys
+        from hhemt.orchestration import WorkflowResult
+
+        adapter_keys = ordered_adapter_keys(tk.analysis.cfg_analysis)
+        if len(adapter_keys) != 1:
+            raise ConfigurationError(
+                field="adapter_keys",
+                message=(
+                    "--prepare-launch-inputs prepares one adapter's launch inputs, but this analysis lists "
+                    f"{list(adapter_keys)}; call analysis.prepare_launch_inputs(model_type) directly for each"
+                ),
+                fix_hint="List the single adapter whose launch inputs this prepare invocation serves",
+            )
+        model_type = adapter_keys[0]
+        if dry_run:
+            return WorkflowResult(
+                success=True,
+                mode="local",
+                message=f"dry run: launch inputs for {model_type} not prepared",
+            )
+        tk.analysis.prepare_launch_inputs(model_type, verbose=not dry_run)
+        return WorkflowResult(
+            success=True,
+            mode="local",
+            phases_completed=["prepare"],
+            events_processed=list(tk.analysis.df_sims.index),
+            message=f"launch inputs prepared for {model_type}; see launch_inputs_prepared.json",
+        )
     # Resolve the batch_job wait contract. A batch_job run launches a DETACHED tmux
     # orchestrator whose tmux-server lifetime is bounded by the node it runs on.
     # Inside an sbatch allocation ($SLURM_JOB_ID set) the tmux dies when the allocation

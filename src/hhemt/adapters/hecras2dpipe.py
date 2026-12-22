@@ -38,8 +38,13 @@ import dataclasses
 import hashlib
 import json
 import math
+import re
 import shlex
+from collections.abc import Mapping, Sequence
+from datetime import timedelta
 from pathlib import Path
+
+import numpy as np
 
 from hhemt.adapters import _hecras_family as family
 from hhemt.adapters import _hecras_pipe as pipe
@@ -48,8 +53,8 @@ from hhemt.adapters import _swmm_family as swmm_family
 from hhemt.adapters import base, registry
 from hhemt.adapters.hecras2d import Hecras2dAdapter, _clip_to_series, _computation_interval_s, _simulation_window
 from hhemt.adapters.license import LicenseDeclaration, ProgramLicense
-from hhemt.exceptions import ConfigurationError
-from hhemt.swmm_runnable import SECTION_ROLE_TABLE
+from hhemt.exceptions import ConfigurationError, ProcessingError
+from hhemt.swmm_runnable import SECTION_ROLE_TABLE, _fold
 
 KEY = "hecras2dpipe"
 LABEL = "HEC-RAS 2D with pipe network"
@@ -147,11 +152,35 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
             return family.project_file(folder, f"p{family.PLAN_NUMBER}.hdf")
         return family.tmp_hdf(folder)
 
+    def _refuse_wine_launch_controls(self, cfg_analysis) -> None:
+        if self.route == "wine" and getattr(cfg_analysis, "hecras_solve_requires_launch_manifest", False) is True:
+            raise ConfigurationError(
+                field="analysis.hecras_solve_requires_launch_manifest",
+                message=(
+                    f"adapter {KEY!r} route 'wine' replaces the solve stage with Ras.exe, so it refuses "
+                    "hecras_solve_requires_launch_manifest: the manifest check guards the native RasUnsteady stage"
+                ),
+                fix_hint="Use route 'native', or set hecras_solve_requires_launch_manifest false",
+            )
+
+    def refuse_prepare_launch_inputs(self) -> None:
+        """Route wine replaces the solve stage with Ras.exe, so the prepare-only launch operation is refused."""
+        if self.route == "wine":
+            raise ConfigurationError(
+                field="analysis.prepare_launch_inputs",
+                message=(
+                    f"adapter {KEY!r} route 'wine' replaces the solve stage with Ras.exe, so it refuses "
+                    "the prepare-launch-inputs operation"
+                ),
+                fix_hint="Use route 'native'",
+            )
+
     def compose_launch(
         self, run, *, pickup_where_leftoff: bool, debug: bool = False, verbose: bool = True, executable=None
     ):
         """The family's chain on route native; on route wine the solve stage is Ras.exe's full compute under Wine."""
         self._require_route()
+        self._refuse_wine_launch_controls(run._analysis.cfg_analysis)
         stages = super().compose_launch(
             run, pickup_where_leftoff=pickup_where_leftoff, debug=debug, verbose=verbose, executable=executable
         )
@@ -195,25 +224,33 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
         return dict(getattr(system.cfg_system, "hecras_pipe_node_min_area_m2", None) or {})
 
     @staticmethod
+    def _node_location_overrides(system) -> dict[str, tuple[float, float]]:
+        """The system's pipe-node location override table (DR-4): node name to (x, y) in the system CRS."""
+        table = getattr(system.cfg_system, "hecras_pipe_node_location_override_m", None) or {}
+        return {str(name): (float(coords[0]), float(coords[1])) for name, coords in table.items()}
+
+    @staticmethod
     def _translator_digest() -> str:
         """The SHA-256 of the translator's source, so a translator change is a new build."""
         return hashlib.sha256(Path(pipe.__file__).read_bytes()).hexdigest()
 
     def shared_stamp_extra(self, system) -> list[str]:
         """The SHA-256 of the SWMM file, of every supplementary CSV the analysis supplies and of the translator's
-        source, and the pipe-node minimum-area table (DR-3, DR-1)."""
+        source, and the pipe-node minimum-area and location-override tables (DR-3, DR-1, DR-4)."""
         swmm_model, csvs = self._pipe_inputs(system)
+        overrides = {name: list(coords) for name, coords in self._node_location_overrides(system).items()}
         digests = [
             f"SWMM_model:{hashlib.sha256(swmm_model.read_bytes()).hexdigest()}",
             f"translator:{self._translator_digest()}",
             f"min_node_area_m2:{json.dumps(self._min_node_areas(system), sort_keys=True)}",
+            f"node_location_override_m:{json.dumps(overrides, sort_keys=True)}",
         ]
         digests += [
             f"{name}:{hashlib.sha256(path.read_bytes()).hexdigest()}" for name, path in csvs.items() if path is not None
         ]
         return digests
 
-    def _translate(self, system) -> pipe.PipeNetwork:
+    def _translate(self, system, *, apply_location_overrides: bool = False) -> pipe.PipeNetwork:
         swmm_model, csvs = self._pipe_inputs(system)
         translation = pipe.translate_pipe_network(swmm_model, csvs, self._min_node_areas(system))
         if translation.network is None:
@@ -223,11 +260,15 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
                 + "; ".join(f"{finding.field}: {finding.message}" for finding in translation.findings),
                 fix_hint="; ".join(dict.fromkeys(finding.fix_hint for finding in translation.findings)),
             )
-        return translation.network
+        return _apply_node_location_overrides(
+            translation.network,
+            self._node_location_overrides(system),
+            apply=apply_location_overrides,
+        )
 
     def shared_build_options(self, system) -> dict:
         def write_network(folder: Path) -> None:
-            network = self._translate(system)
+            network = self._translate(system, apply_location_overrides=True)
             dem = Path(system.sys_paths.dem_processed)
             elevation = family.sample_dem(dem, [n.x for n in network.nodes], [n.y for n in network.nodes])
             outside = [n.name for n, z in zip(network.nodes, elevation, strict=True) if not math.isfinite(float(z))]
@@ -283,7 +324,6 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
             hyg_locs,
             cell_centre_of=lambda x, y: grid.cell_centre(*grid.cell_of(x, y)),
         )
-        boundaries, series = self._boundaries(scenario)
         settings = hp.UnsteadySettings(
             hydrograph_interval_s=hydrographs.interval_s,
             computation_interval_s=_computation_interval_s(cfg_analysis),
@@ -297,8 +337,12 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
         )
         if hydrographs.series:
             end = _clip_to_series(start, end, hydrograph_rows=steps, interval_s=settings.hydrograph_interval_s)
+        outlet_stages = _outlet_stage_series(
+            scenario, network, start=start, steps=steps, interval_s=settings.hydrograph_interval_s
+        )
+        boundaries, series = self._boundaries(scenario)
         text = hp.write_unsteady_text(settings, {}, [], boundaries, series)
-        text += "\n".join(_pipe_blocks(network, types, hydrographs, settings, start, steps)) + "\n"
+        text += "\n".join(_pipe_blocks(network, types, hydrographs, settings, start, steps, outlet_stages)) + "\n"
         prepare_params = family.event_prepare_params()
         return family.EventInputs(
             shared_build=shared.name,
@@ -373,6 +417,180 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
         super().consolidate(scenario)
 
 
+def _apply_node_location_overrides(
+    network: pipe.PipeNetwork,
+    overrides: Mapping[str, tuple[float, float]],
+    *,
+    apply: bool,
+) -> pipe.PipeNetwork:
+    """Refuse unknown override names; when ``apply``, move the named nodes to their override coordinates (DR-4).
+
+    A name that is not a node of the translated network is refused whatever ``apply`` says, so a misspelled node
+    fails the shared build and the event record alike instead of being silently ignored. The returned network is
+    the translated one when ``apply`` is false, so only the geometry write uses the moved coordinates.
+    """
+    known = {node.name for node in network.nodes}
+    unknown = sorted(name for name in overrides if name not in known)
+    if unknown:
+        named = ", ".join(repr(name) for name in unknown)
+        raise ConfigurationError(
+            field="hecras_pipe_node_location_override_m",
+            message=(
+                f"hecras_pipe_node_location_override_m names {named}, which is not a node of the translated pipe "
+                "network"
+            ),
+            fix_hint=f"Correct or remove {named}",
+        )
+    if not apply or not overrides:
+        return network
+    return dataclasses.replace(
+        network,
+        nodes=tuple(
+            dataclasses.replace(node, x=overrides[node.name][0], y=overrides[node.name][1])
+            if node.name in overrides
+            else node
+            for node in network.nodes
+        ),
+    )
+
+
+def _decode_hdf_text(value) -> str:
+    if isinstance(value, (bytes, np.bytes_)):
+        return value.decode("utf-8", "replace")
+    return str(value)
+
+
+def _connectivity_field(dtype, *candidates: str) -> str | None:
+    """The first field of ``dtype`` matching a candidate name exactly, else by case-insensitive substring."""
+    names = list(dtype.names or ())
+    folded = {name.casefold(): name for name in names}
+    for candidate in candidates:
+        if candidate.casefold() in folded:
+            return folded[candidate.casefold()]
+    for candidate in candidates:
+        needle = candidate.casefold()
+        for name in names:
+            if needle in name.casefold():
+                return name
+    return None
+
+
+def read_back_node_connection(geometry_hdf, node: str) -> tuple[int, float]:
+    """The cell HEC-RAS connects pipe ``node`` to and that cell's ``Cells Minimum Elevation`` (DR-4).
+
+    Read from a compiled HEC-RAS geometry HDF. ``Node ID`` in ``Node Surface Connectivity`` is the node's zero-based
+    row in ``Geometry/Pipe Nodes/Attributes`` (the stored schema has ``Node ID`` equal to ``Node Indices``
+    elementwise as a permutation of the row indices, so neither the row's position in the connectivity table nor
+    ``Node Indices[row]`` identifies the node). The matching record's ``Sublayer ID`` is the cell index in
+    ``Geometry/2D Flow Areas/<area>/Cells Minimum Elevation``. Returns
+    ``(connected_cell, cells_minimum_elevation)``.
+    """
+    import h5py
+
+    path = Path(geometry_hdf)
+    operation = "read back a HEC-RAS pipe node surface connection"
+    try:
+        hdf = h5py.File(path, "r")
+    except OSError as exc:
+        raise ProcessingError(operation, path, f"the file does not open as an HDF5 geometry file: {exc}") from exc
+    with hdf:
+        try:
+            table = hdf["Geometry/Pipe Nodes/Attributes"][:]
+        except KeyError:
+            raise ProcessingError(
+                operation, path, "the geometry HDF has no Geometry/Pipe Nodes/Attributes table"
+            ) from None
+        names = [_decode_hdf_text(name).strip() for name in table["Name"]]
+        if node not in names:
+            raise ProcessingError(operation, path, f"the geometry HDF has no pipe node {node!r}")
+        row = names.index(node)
+        table_fields = table.dtype.names or ()
+        system_name = _decode_hdf_text(table["System Name"][row]).strip() if "System Name" in table_fields else None
+        networks = hdf.get("Geometry/Pipe Networks")
+        if networks is None:
+            raise ProcessingError(operation, path, "the geometry HDF holds no Geometry/Pipe Networks group")
+        candidates: list[tuple[str, object]] = []
+        if system_name and system_name in networks and isinstance(networks[system_name], h5py.Group):
+            candidates.append((system_name, networks[system_name]))
+        candidates += [
+            (name, obj) for name, obj in networks.items() if isinstance(obj, h5py.Group) and name != system_name
+        ]
+        sublayer_id: int | None = None
+        for network_name, group in candidates:
+            if "Node Surface Connectivity" not in group:
+                continue
+            data = group["Node Surface Connectivity"][:]
+            node_field = _connectivity_field(data.dtype, "Node ID", "NodeID")
+            sublayer_field = _connectivity_field(data.dtype, "Sublayer ID", "Sublayer")
+            if node_field is None or sublayer_field is None:
+                continue
+            node_ids = np.asarray(data[node_field]).reshape(-1).astype("int64")
+            sublayers = np.asarray(data[sublayer_field]).reshape(-1).astype("int64")
+            # Node ID is the node's zero-based attribute row; the connectivity table is permuted, so match the
+            # record whose Node ID equals the row. A missing or duplicated record is refused, never guessed from
+            # a neighbouring row or from Node Indices[row].
+            matches = np.flatnonzero(node_ids == row)
+            if matches.size > 1:
+                raise ProcessingError(
+                    operation,
+                    path,
+                    f"pipe node {node!r} (attribute row {row}) has {matches.size} Node Surface Connectivity records "
+                    f"in pipe network {network_name!r}",
+                )
+            if matches.size == 1:
+                sublayer_id = int(sublayers[int(matches[0])])
+                break
+        if sublayer_id is None:
+            raise ProcessingError(operation, path, f"the geometry HDF has no surface connection for pipe node {node!r}")
+        areas = hdf.get("Geometry/2D Flow Areas")
+        if areas is None:
+            raise ProcessingError(operation, path, "the geometry HDF holds no Geometry/2D Flow Areas group")
+        area_names: list[str] = []
+        attributes = areas.get("Attributes")
+        if attributes is not None:
+            try:
+                table_areas = attributes[:]
+                if "Name" in (table_areas.dtype.names or ()):
+                    area_names = [_decode_hdf_text(name).strip() for name in table_areas["Name"]]
+            except (AttributeError, TypeError):
+                area_names = []
+        if not area_names:
+            area_names = [name for name, obj in areas.items() if isinstance(obj, h5py.Group)]
+        areas_with_elevation: list[tuple[str, np.ndarray]] = []
+        for area in area_names:
+            group = areas.get(area)
+            if not isinstance(group, h5py.Group):
+                continue
+            dataset = group.get("Cells Minimum Elevation")
+            if dataset is None:
+                dataset = group.get("Cells Minimum Elevations")
+            if dataset is None:
+                continue
+            areas_with_elevation.append((area, np.asarray(dataset[:]).reshape(-1)))
+        if not areas_with_elevation:
+            raise ProcessingError(operation, path, "the geometry HDF holds no 2D flow area Cells Minimum Elevation")
+        if len(areas_with_elevation) > 1:
+            in_range = [pair for pair in areas_with_elevation if 0 <= sublayer_id < pair[1].size]
+            if len(in_range) != 1:
+                named = [pair[0] for pair in areas_with_elevation]
+                raise ProcessingError(
+                    operation,
+                    path,
+                    f"the geometry HDF holds {len(named)} 2D flow areas {named} and the connected cell does not "
+                    "identify one",
+                )
+            areas_with_elevation = in_range
+        area_name, elevations = areas_with_elevation[0]
+        if not 0 <= sublayer_id < elevations.size:
+            raise ProcessingError(
+                operation,
+                path,
+                f"pipe node {node!r} connects to cell {sublayer_id}, outside 2D flow area {area_name!r}'s "
+                f"{elevations.size} cells",
+            )
+        return sublayer_id, float(elevations[sublayer_id])
+
+
 def _pipe_node_location(system_name: str, node: str) -> str:
     """The boundary location of a pipe node: seven blank leading fields, a blank BC Line field, then the node's name."""
     return (
@@ -381,8 +599,12 @@ def _pipe_node_location(system_name: str, node: str) -> str:
     )
 
 
-def _pipe_blocks(network, types, hydrographs, settings, start, steps) -> list[str]:
-    """The pipe network's unsteady-file blocks: runoff hydrographs at nodes and each outfall's boundary (ADR-24)."""
+def _pipe_blocks(network, types, hydrographs, settings, start, steps, outlet_stages) -> list[str]:
+    """The pipe network's unsteady-file blocks: runoff hydrographs at nodes and each outfall's boundary (ADR-24).
+
+    ``outlet_stages`` maps each mapped outlet to its stage series on the hydrograph clock (DR-2); that series
+    replaces the translated template boundary, including a normal-depth template, and is never a fallback.
+    """
     interval = hp._interval_text(settings.hydrograph_interval_s)
     tail = ["DSS Path=", "Use DSS=False", "Use Fixed Start Time=False"]
     lines: list[str] = []
@@ -402,7 +624,12 @@ def _pipe_blocks(network, types, hydrographs, settings, start, steps) -> list[st
         if types[outfall.node] != family.EXTERNAL_NODE_TYPE:
             continue
         lines.append(_pipe_node_location(network.node(outfall.node).system_name, outfall.node))
-        if outfall.kind == "normal_depth":
+        mapped = outlet_stages.get(outfall.node)
+        if mapped is not None:
+            stage = [float(v) for v in mapped]
+            hp._require_finite(f"outfall {outfall.node!r} stage series", stage)
+            lines += [f"Interval={interval}", f"Stage Hydrograph= {len(stage)} ", *hp._rows(stage, 8, 10)]
+        elif outfall.kind == "normal_depth":
             lines.append(f"Friction Slope={outfall.friction_slope:g},0")
         else:
             stage = outfall.stage_series_m(start, steps, settings.hydrograph_interval_s)
@@ -410,6 +637,248 @@ def _pipe_blocks(network, types, hydrographs, settings, start, steps) -> list[st
             lines += [f"Interval={interval}", f"Stage Hydrograph= {len(stage)} ", *hp._rows(stage, 8, 10)]
         lines += tail
     return lines
+
+
+def _outlet_stage_series(scenario, network, *, start, steps: int, interval_s: int) -> dict[str, list[float]]:
+    """Every mapped outlet's stage series on the hydrograph clock (DR-2).
+
+    A mapped outlet is one the analysis names in ``water_level_boundary_outfall_variables``, or one a
+    ``water_level`` record of the external-boundary layer names. Its stage is built from its record through
+    :func:`_sampled_record_stage`; a mapped outlet with no record raises a :class:`ConfigurationError` naming it.
+    An outfall outside the map and the records is absent from the result, so its translated template boundary is
+    written unchanged.
+    """
+    from hhemt import water_level_boundary as wlb
+
+    cfg_analysis = scenario._analysis.cfg_analysis
+    records, _problems = wlb.boundary_records_for(cfg_analysis, scenario._system.cfg_system)
+    variables = getattr(cfg_analysis, "water_level_boundary_outfall_variables", None) or {}
+    by_outlet: dict[str, object] = {}
+    for record in records:
+        if record.kind != "water_level":
+            continue
+        for name in record.outfalls:
+            by_outlet.setdefault(_fold(name), record)
+    mapped = set(by_outlet) | {_fold(name) for name in variables}
+    stages: dict[str, list[float]] = {}
+    for outfall in network.outfalls:
+        key = _fold(outfall.node)
+        if key not in mapped:
+            continue
+        record = by_outlet.get(key)
+        if record is None:
+            raise ConfigurationError(
+                field="analysis.water_level_boundary_outfall_variables",
+                message=f"mapped outlet {outfall.node!r} has no water_level record",
+                fix_hint="Add the outlet to a water_level record of external_boundary_gis, or remove it from the map",
+            )
+        stages[outfall.node] = _sampled_record_stage(
+            scenario, record, outfall.node, start=start, steps=steps, interval_s=interval_s
+        )
+    return stages
+
+
+def _sampled_record_stage(scenario, record, outlet: str, *, start, steps: int, interval_s: int) -> list[float]:
+    """One mapped outlet's stage on the hydrograph clock from its water-level record (DR-2).
+
+    The record is resolved through :func:`hhemt.water_level_boundary.boundary_level_series`, the same function
+    that feeds TRITON and SWMM, and sampled by linear interpolation at ``start + k * interval_s`` for
+    ``k = 0..steps-1``. An unresolved record, a series that does not cover the solver clock, or a non-finite value
+    raises a :class:`ConfigurationError` naming the outlet: there is no clamping and no template fallback.
+    """
+    from hhemt import water_level_boundary as wlb
+
+    cfg_analysis = scenario._analysis.cfg_analysis
+    if getattr(cfg_analysis, "water_level_boundary_series_source", None) == "weather_time_series":
+        variables = getattr(cfg_analysis, "water_level_boundary_outfall_variables", None) or {}
+        if _fold(outlet) not in {_fold(name) for name in variables}:
+            raise ConfigurationError(
+                field="analysis.water_level_boundary_outfall_variables",
+                message=(
+                    f"outlet {outlet!r}, record {record.index} is named by the record but missing from "
+                    "water_level_boundary_outfall_variables"
+                ),
+                fix_hint=(
+                    f"Add {outlet!r} to analysis.water_level_boundary_outfall_variables, mapping it to its weather "
+                    "variable"
+                ),
+            )
+    clock_span_s = max(steps - 1, 0) * interval_s
+    clock_end = start + timedelta(seconds=clock_span_s)
+    try:
+        level = wlb.boundary_level_series(scenario, record)
+    except ProcessingError as exc:
+        raise ConfigurationError(
+            field="analysis.external_boundary_gis",
+            message=f"outlet {outlet!r}, record {record.index}: {exc.reason or exc}",
+            fix_hint="Give the record a series that covers the event's simulation window",
+        ) from exc
+    except KeyError as exc:
+        raise ConfigurationError(
+            field="analysis.water_level_boundary_outfall_variables",
+            message=f"outlet {outlet!r}, record {record.index}: water-level series could not be resolved ({exc})",
+            fix_hint=(
+                f"Add {outlet!r} to analysis.water_level_boundary_outfall_variables and give its variable a unit and "
+                "datum offset"
+            ),
+        ) from exc
+    meters = [float(v) for v in level.meters]
+    if not meters or len(level.times) != len(meters):
+        raise ConfigurationError(
+            field="analysis.external_boundary_gis",
+            message=f"outlet {outlet!r}, record {record.index} holds no water-level series",
+        )
+    if not all(math.isfinite(v) for v in meters):
+        raise ConfigurationError(
+            field="analysis.external_boundary_gis",
+            message=f"outlet {outlet!r}, record {record.index} holds a non-finite water level",
+            fix_hint="Fill or remove the missing values in the water-level record",
+        )
+    seconds = [(t - start).total_seconds() for t in level.times]
+    if seconds[0] > 0.0 or seconds[-1] < clock_span_s:
+        raise ConfigurationError(
+            field="analysis.external_boundary_gis",
+            message=(
+                f"outlet {outlet!r}, record {record.index} covers {level.times[0].isoformat()} to "
+                f"{level.times[-1].isoformat()}, which does not span the simulation window "
+                f"{start.isoformat()} to {clock_end.isoformat()}"
+            ),
+            fix_hint="Give the record a series that spans the event's simulation window",
+        )
+    order = np.argsort(seconds, kind="stable")
+    xs = np.asarray([seconds[i] for i in order], dtype="float64")
+    ys = np.asarray([meters[i] for i in order], dtype="float64")
+    clock = np.arange(steps, dtype="float64") * interval_s
+    stage = np.interp(clock, xs, ys)
+    return [float(v) for v in stage]
+
+
+def _outlet_block_matches(location_line: str, outlet: str) -> bool:
+    """Whether a ``Boundary Location=`` line names ``outlet`` as a pipe node (``<system> [<node>]``)."""
+    field = location_line.split(",", 8)[-1].strip()
+    match = re.search(r"\[([^\[\]]+)\]\s*$", field)
+    node = match.group(1).strip() if match is not None else field
+    return _fold(node) == _fold(outlet)
+
+
+def _stage_row_tokens(line: str) -> list[str]:
+    """Split one hydrograph row: eight-character fixed fields, or whitespace tokens when it is not fixed-width."""
+    text = line.rstrip("\r\n")
+    if text.strip() and len(text) % 8 == 0:
+        chunks = [text[i : i + 8] for i in range(0, len(text), 8)]
+        if all(chunk.strip() for chunk in chunks):
+            try:
+                for chunk in chunks:
+                    float(chunk)
+            except ValueError:
+                pass
+            else:
+                return chunks
+    return text.split()
+
+
+def _stage_values(lines: Sequence[str], count: int) -> list[float]:
+    """The first ``count`` numeric values of a stage-hydrograph block, refusing a short or malformed block."""
+    values: list[float] = []
+    for line in lines:
+        if len(values) >= count:
+            break
+        if not line.strip():
+            continue
+        if line.lstrip().startswith(("DSS Path=", "Use DSS=", "Use Fixed Start Time=", "Friction Slope=")):
+            break
+        try:
+            values.extend(float(token) for token in _stage_row_tokens(line))
+        except ValueError as exc:
+            raise ValueError(f"stage hydrograph row {line!r} is not numeric") from exc
+    if len(values) < count:
+        raise ValueError(f"Stage Hydrograph declares {count} values but only {len(values)} were read")
+    return values[:count]
+
+
+def read_back_outlet_stage(unsteady_text: str, outlet: str) -> list[float] | None:
+    """The stage hydrograph HEC-RAS reads for ``outlet`` in ``unsteady_text``, or ``None`` when there is none.
+
+    The pipe network writes each outfall's block after a ``Boundary Location=`` line whose node field is
+    ``<system> [<node>]``, with ``Interval=`` and ``Stage Hydrograph= N`` followed by N values in eight-character
+    fields (ten per row, as :func:`hhemt.adapters._hecras_project._rows` writes them). A normal-depth block carries
+    ``Friction Slope=`` instead and gives ``None``. A short or malformed stage block raises :class:`ValueError`.
+    """
+    lines = unsteady_text.splitlines()
+    for index, line in enumerate(lines):
+        if not (line.startswith("Boundary Location=") and _outlet_block_matches(line, outlet)):
+            continue
+        block_end = index + 1
+        while block_end < len(lines) and not lines[block_end].startswith("Boundary Location="):
+            block_end += 1
+        block = lines[index + 1 : block_end]
+        for k, block_line in enumerate(block):
+            match = re.match(r"^\s*Stage Hydrograph\s*=\s*(\d+)\s*$", block_line)
+            if match is not None:
+                return _stage_values(block[k + 1 :], int(match.group(1)))
+        return None
+    return None
+
+
+def _series_floats(values) -> list[float]:
+    for attr in ("meters", "series", "stage_series"):
+        if hasattr(values, attr):
+            values = getattr(values, attr)
+            break
+    return [float(v) for v in values]
+
+
+def _outlet_series_pairs(records) -> list[tuple[str, list[float]]]:
+    """The ``(outlet, expected stage series)`` pairs of ``records``, in the container forms the checks accept."""
+    if isinstance(records, Mapping):
+        return [(str(outlet), _series_floats(values)) for outlet, values in records.items()]
+    pairs: list[tuple[str, list[float]]] = []
+    for item in records:
+        if isinstance(item, tuple) and len(item) == 2 and hasattr(item[0], "outfalls"):
+            expected = _series_floats(item[1])
+            pairs.extend((str(name), list(expected)) for name in item[0].outfalls)
+        elif isinstance(item, tuple) and len(item) == 2 and isinstance(item[0], str):
+            pairs.append((item[0], _series_floats(item[1])))
+        elif hasattr(item, "outfalls") and any(hasattr(item, a) for a in ("meters", "series", "stage_series")):
+            expected = _series_floats(item)
+            pairs.extend((str(name), list(expected)) for name in item.outfalls)
+        else:
+            raise TypeError(
+                "records must map each outlet to its expected stage series, or give (outlet, series) pairs; "
+                f"got {item!r}"
+            )
+    return pairs
+
+
+def check_outlet_blocks(unsteady_path, records, tol_m: float = 0.001) -> dict[str, dict[str, str]]:
+    """The DR-1 launch gate: read each outlet's written stage block back and compare it with its record.
+
+    ``records`` gives each outlet's expected stage series on the hydrograph clock: a mapping outlet to series, a
+    sequence of ``(outlet, series)`` pairs, ``(record, series)`` pairs with the record's ``outfalls`` names, or
+    record-like objects carrying ``outfalls`` and ``meters``. An outlet passes when its written block has as many
+    steps as the record and every written value is finite and within ``tol_m`` meters of the expected value.
+    Returns ``{outlet: {"verdict": "pass"|"fail", "sha256": <sha256 of unsteady_path>}}``.
+    """
+    path = Path(unsteady_path)
+    text = path.read_text(encoding="utf-8")
+    digest = family.file_sha256(path)
+    results: dict[str, dict[str, str]] = {}
+    for outlet, expected in _outlet_series_pairs(records):
+        try:
+            written = read_back_outlet_stage(text, outlet)
+        except ValueError:
+            written = None
+        passed = (
+            written is not None
+            and bool(expected)
+            and len(written) == len(expected)
+            and all(
+                math.isfinite(a) and math.isfinite(b) and abs(a - b) <= tol_m
+                for a, b in zip(written, expected, strict=True)
+            )
+        )
+        results[outlet] = {"verdict": "pass" if passed else "fail", "sha256": digest}
+    return results
 
 
 def scenario_paths(

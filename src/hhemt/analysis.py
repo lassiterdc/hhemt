@@ -2375,6 +2375,111 @@ class TRITONSWMM_analysis:
             )
         return
 
+    def prepare_launch_inputs(self, model_type: str, *, verbose: bool = False) -> bool:
+        """Prepare every scenario's launch stage 0 and record the prepared files, without starting a solver.
+
+        Builds the case as a run does (system inputs, then every scenario's inputs), runs launch stage 0 of
+        every non-removed scenario through :func:`hhemt.run_simulation.run_launch_stages` with
+        ``stop_after_stage=0`` (the same stage assembly, image and wrapping a solve uses), and writes
+        ``launch_inputs_prepared.json`` at the analysis level::
+
+            {
+              "model_type": "<model_type>",
+              "scenarios": {
+                "<scenario_id>": {
+                  "scenario": "<scenario_id>",
+                  "verdict": "COMPLETE" | "INCOMPLETE" | "FAILED",
+                  "files": {"<path relative to the scenario sim folder>": "<sha256>", ...}
+                }
+              }
+            }
+
+        The stage-0 verdict is the adapter's ``judge_completion(run, 0)`` after the call. A scenario whose
+        stage 0 is not COMPLETE makes this method raise :class:`ProcessingError` naming the scenario ids, after
+        the record is written. It never sets ``simulation_completed``, emits no runner flag and performs no
+        incomplete-run accounting; an already COMPLETE stage 0 is not re-run.
+
+        Returns
+        -------
+        bool
+            ``True`` when every scenario's stage 0 is COMPLETE.
+        """
+        import hashlib
+        import json
+
+        from hhemt.exceptions import ProcessingError
+        from hhemt.run_simulation import run_launch_stages
+
+        adapter = registry.get(model_type)
+        refuse = getattr(adapter, "refuse_prepare_launch_inputs", None)
+        if refuse is not None:
+            refuse()
+
+        self._system.process_system_level_inputs(overwrite_outputs_if_already_created=False, verbose=verbose)
+        self.run_prepare_scenarios_serially(verbose=verbose)
+
+        def sha256_file(path: Path) -> str:
+            digest = hashlib.sha256()
+            with path.open("rb") as handle:
+                for block in iter(lambda: handle.read(1 << 20), b""):
+                    digest.update(block)
+            return digest.hexdigest()
+
+        def prepared_files(run, scenario) -> dict[str, str]:
+            folder = adapter.output_dir(run)
+            if folder is None:
+                return {}
+            base = Path(scenario.scen_paths.sim_folder)
+            files: dict[str, str] = {}
+            for path in sorted(Path(folder).rglob("*")):
+                if not path.is_file():
+                    continue
+                try:
+                    key = path.relative_to(base).as_posix()
+                except ValueError:
+                    key = path.name
+                files[key] = sha256_file(path)
+            return files
+
+        scenarios: dict[str, dict] = {}
+        for event_iloc in self.df_sims.index:
+            if self._event_is_removed(event_iloc):
+                continue
+            scenario = TRITONSWMM_scenario(event_iloc, self)
+            run = scenario.run
+            run_launch_stages(
+                run,
+                model_type,
+                wait=lambda proc, _logfile, _stage_index: (proc.wait(), False),
+                stop_after_stage=0,
+                verbose=verbose,
+            )
+            verdict = adapter.judge_completion(run, 0)
+            scenarios[scenario.event_id] = {
+                "scenario": scenario.event_id,
+                "verdict": verdict.name,
+                "files": prepared_files(run, scenario),
+            }
+
+        record_path = Path(self.analysis_paths.analysis_dir) / "launch_inputs_prepared.json"
+        record_path.parent.mkdir(parents=True, exist_ok=True)
+        record_path.write_text(
+            json.dumps({"model_type": model_type, "scenarios": scenarios}, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        incomplete = sorted(
+            scenario_id
+            for scenario_id, record in scenarios.items()
+            if record["verdict"] != adapter_base.CompletionVerdict.COMPLETE.name
+        )
+        if incomplete:
+            raise ProcessingError(
+                "prepare launch inputs",
+                record_path,
+                f"launch stage 0 (prepare) was not COMPLETE for scenario(s): {', '.join(incomplete)}",
+            )
+        return True
+
     def print_logfile_for_scenario(self, event_iloc):
         """Print one scenario's PREPARATION log to stdout, for interactive triage.
 

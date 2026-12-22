@@ -5936,3 +5936,19 @@ non_breaking_allowlist:
     layout_signature: 3d09350948f32290424d7660556ef0e0971ab8212d73cd7a2cf391048c7affa2
     justification: |-
       additive: the model log gains a defaulted inputs_stamp field; prepare_scenario re-prepares an adapter whose input stamp changed. No on-disk key is renamed or removed
+  - path: src/hhemt/config/system.py
+    layout_signature: 05d49240b987d090f0ae2a7da7eb7df40966175cebc05a9ea1d62f0fd33b8b4f
+    justification: |-
+      Adds hecras_pipe_node_location_override_m to the system config: an optional field with an empty default, so an existing config loads unchanged and no on-disk layout moves.
+  - path: src/hhemt/config/analysis.py
+    layout_signature: 06a266c71442f4a4c700b3d69986cecf862d8debb5f59fc3ccbd800388227be3
+    justification: |-
+      Adds hecras_solve_requires_launch_manifest (bool, default false), a non-breaking analysis-config field: existing analysis trees and configs load unchanged and the default keeps today's run plan and launch stages.
+  - path: src/hhemt/config/reprex_taxonomy.py
+    layout_signature: 6f128706fb33a45f8fdc0efa49fa4ab969c5a5431ed40329ad5493e5e6438585
+    justification: |-
+      Buckets the new optional hecras_solve_requires_launch_manifest field as an experiment field; no on-disk layout moves.
+  - path: src/hhemt/config/reprex_taxonomy.py
+    layout_signature: 4a38a7a2542410a363891d92c1df06e8d53789e552df04cd2a51e584cc50d13f
+    justification: |-
+      Content after merging both new experiment-field buckets, hecras_pipe_node_location_override_m and hecras_solve_requires_launch_manifest; static classifier table only, no on-disk layout moves.

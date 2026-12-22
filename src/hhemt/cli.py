@@ -1285,6 +1285,15 @@ def run_experiment_command(
         help="Override the experiment definition's declared hpc_system_config for this cluster.",
     ),
     dry_run: bool = typer.Option(False, "--dry-run", help="Plan only; write nothing."),
+    prepare_launch_inputs: bool = typer.Option(
+        False,
+        "--prepare-launch-inputs",
+        help=(
+            "Prepare each scenario's launch stage 0 (the adapter's preparation stage) and write "
+            "launch_inputs_prepared.json at the analysis level, instead of running the workflow. "
+            "No solver stage starts; the command exits non-zero naming any scenario whose stage 0 is not COMPLETE."
+        ),
+    ),
     mode: RunMode = typer.Option(
         RunMode.resume,
         "--mode",
@@ -1377,6 +1386,7 @@ def run_experiment_command(
             mode=mode,
             override_wipe_nonempty=override_wipe_nonempty,
             override_force_rerun=override_force_rerun,
+            prepare_launch_inputs=prepare_launch_inputs,
             # Parsed HERE rather than in a typer callback so an empty or
             # whitespace-only value resolves to None (wipe nothing) instead of to a
             # one-element list holding the empty string, which `_clean_restart_wipe`

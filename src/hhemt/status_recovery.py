@@ -495,15 +495,16 @@ def _d_process_output_present(
 
 
 def _e_consolidate_output_present(analysis: Any | None, analysis_dir: Path) -> bool:
+    from hhemt.utils import EXPERIMENT_TREE_NAME, REGULAR_TREE_NAME
+
     candidates: list[Path] = []
     if analysis is not None:
         analysis_paths = getattr(analysis, "analysis_paths", None)
-        for attr in ("analysis_datatree_zarr", "experiment_datatree_zarr"):
-            value = getattr(analysis_paths, attr, None) if analysis_paths is not None else None
-            if value is not None:
-                candidates.append(Path(value))
-    candidates.append(analysis_dir / "analysis_datatree.zarr")
-    candidates.append(analysis_dir / "experiment_datatree.zarr")
+        value = getattr(analysis_paths, "analysis_datatree_zarr", None) if analysis_paths is not None else None
+        if value is not None:
+            candidates.append(Path(value))
+    candidates.append(analysis_dir / REGULAR_TREE_NAME)
+    candidates.append(analysis_dir / EXPERIMENT_TREE_NAME)
     return any(path.exists() for path in candidates)
 
 

@@ -460,6 +460,19 @@ class system_config(cfgBaseModel):
         ),
         json_schema_extra=field_meta(),
     )
+    hecras_pipe_node_location_override_m: dict[str, list[float]] = Field(
+        default_factory=dict,
+        description=(
+            "Location override, in the system horizontal CRS, of named SWMM nodes in the `hecras2dpipe` pipe "
+            "network, by node name as `[x, y]`. Empty by default. Applies to the HEC-RAS pipe geometry only: the "
+            "named node's point is written at `[x, y]`, its terrain elevation is sampled there, and its conduits end "
+            "there. SWMM and TRITON inputs are unchanged. A name that is not a node of the translated network is "
+            "refused when the pipe network is translated. The table enters the `hecras2dpipe` shared-build stamp, "
+            "so a changed table builds a new shared geometry. Use it to reconnect a node whose inlet lies at "
+            "another surface location."
+        ),
+        json_schema_extra=field_meta(),
+    )
     # ATTRIBUTES
     landuse_lookup_class_id_colname: str | None = Field(
         None,
@@ -638,6 +651,18 @@ class system_config(cfgBaseModel):
         for name, area in v.items():
             if not math.isfinite(area) or area <= 0.0:
                 raise ValueError(f"hecras_pipe_node_min_area_m2[{name!r}] must be a positive finite area, got {area}")
+        return v
+
+    @field_validator("hecras_pipe_node_location_override_m", mode="after")
+    @classmethod
+    def _check_hecras_pipe_node_location_override(cls, v):
+        """Refuse a location override that is not an [x, y] pair of finite numbers."""
+        for name, coords in v.items():
+            if len(coords) != 2 or not all(math.isfinite(coord) for coord in coords):
+                raise ValueError(
+                    "hecras_pipe_node_location_override_m"
+                    f"[{name!r}] must be [x, y] of two finite coordinates, got {coords}"
+                )
         return v
 
     @field_validator("hecras_mesh", mode="after")

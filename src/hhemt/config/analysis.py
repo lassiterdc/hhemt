@@ -898,6 +898,18 @@ class analysis_config(cfgBaseModel):
             "uses n_omp_threads, else 1, and the job's request is the run mode's own."
         ),
     )
+    hecras_solve_requires_launch_manifest: bool = Field(
+        False,
+        description=(
+            "Require a HEC-RAS solve to run only over launch inputs a current release approved. When true, "
+            "run_plan plans only the scenarios the analysis-level launch_release.json names as released and "
+            "reports the rest as held_scenario_ids; a storm whose launch stage 0 (prepare) is not COMPLETE gets "
+            "a refusal stage instead of preparation; and the solve stage checks launch_manifest.sha256 in the "
+            "event folder before RasUnsteady starts, refusing when the manifest is absent or any listed file "
+            "differs. Default false keeps today's launch chain and run plan unchanged."
+        ),
+        json_schema_extra=field_meta(),
+    )
     swmm_threads: int = Field(
         1,
         ge=1,

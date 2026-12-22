@@ -2440,6 +2440,7 @@ def run_launch_stages(
     debug: bool = False,
     before_launch: Callable[[int, list[str], Path], None] | None = None,
     spawn: Callable[[list[str], dict[str, str], IO], subprocess.Popen] | None = None,
+    stop_after_stage: int | None = None,
 ) -> StageChainResult | None:
     """Start the launch stages of ``model_type``'s chain, in order, and stop at the first stage that fails (DR-2).
 
@@ -2462,6 +2463,10 @@ def run_launch_stages(
     spawn
         ``spawn(cmd, env, log_handle) -> Popen``: how the stage process is started; the default is
         :func:`_spawn_stage_process`. Either way the child's environment is ``os.environ`` plus ``env``.
+    stop_after_stage
+        The position of the last launch stage this call may run, or ``None`` (the default) to run the
+        whole chain. A chain whose first incomplete stage lies past this position starts no stage and
+        returns ``None``, so an already prepared scenario is never rewritten by a stage-0-only caller.
 
     Returns
     -------
@@ -2469,6 +2474,13 @@ def run_launch_stages(
         ``None`` when the run is already complete and no stage was started.
     """
     adapter = registry.get(model_type)
+    run._launch_prepare_only = stop_after_stage is not None
+    if stop_after_stage is not None:
+        chain_total = launch_stage_count(adapter, run)
+        force_pending = run._scenario.get_log(model_type).force_rerun_pending.get() is True
+        start = 0 if force_pending or chain_total == 1 else _first_incomplete_stage(adapter, run, chain_total)
+        if start > stop_after_stage:
+            return None
     started: list[StageRun] = []
     stage: int | None = None
     stage_total = 1
@@ -2534,6 +2546,8 @@ def run_launch_stages(
                 returncode,
                 stage_total - index - 1,
             )
+            break
+        if stop_after_stage is not None and index >= stop_after_stage:
             break
         if index + 1 >= stage_total:
             break

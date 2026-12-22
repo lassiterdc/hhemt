@@ -31,6 +31,7 @@ hhemt.analysis.TRITONSWMM_analysis.globus_to_local
 hhemt.analysis.TRITONSWMM_analysis.log
 hhemt.analysis.TRITONSWMM_analysis.n_scenarios
 hhemt.analysis.TRITONSWMM_analysis.n_sims
+hhemt.analysis.TRITONSWMM_analysis.prepare_launch_inputs
 hhemt.analysis.TRITONSWMM_analysis.print_cfg
 hhemt.analysis.TRITONSWMM_analysis.print_logfile_for_scenario
 hhemt.analysis.TRITONSWMM_analysis.process_sim_timeseries

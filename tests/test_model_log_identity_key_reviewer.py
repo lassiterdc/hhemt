@@ -15,6 +15,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 import yaml
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -75,6 +76,7 @@ def _seed_log(logdir: Path, *, event_slug: str | None, ordinal: int | None, body
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.contract("model-log-rekey-scope-green")
 def test_the_three_files_the_shape_declared_out_of_scope_are_green(tmp_path):
     """Property: the chunk leaves the suite green in the files its change makes reachable.
 
@@ -137,7 +139,19 @@ def test_the_three_files_the_shape_declared_out_of_scope_are_green(tmp_path):
         "test_sensitivity_builder_emits_debug_on_every_run_shell_exactly_when_debug",
     }
     proc = subprocess.run(
-        [sys.executable, "-m", "pytest", *files, "-q", "--tb=no", "-p", "no:cacheprovider"],
+        # Its own basetemp, given last so it wins over an inherited PYTEST_ADDOPTS one: a child that shared the
+        # parent's basetemp would wipe it on start-up and break every later test of the parent session.
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            *files,
+            "-q",
+            "--tb=no",
+            "-p",
+            "no:cacheprovider",
+            f"--basetemp={tmp_path / 'child-basetemp'}",
+        ],
         cwd=_REPO_ROOT,
         # The child builds synthetic cases, so it gets its own runs root: inheriting the parent's would write
         # them under the shared free runs root the parent's guard watches.

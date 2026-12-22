@@ -7,18 +7,29 @@ successful shared step, and retypes nodes the way a given test needs (DR-4).
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from types import SimpleNamespace
 
 import h5py
+import numpy as np
+import pandas as pd
 import pytest
+import xarray as xr
 
 import hhemt.system  # noqa: F401
+from hhemt import water_level_boundary as wlb
 from hhemt.adapters import _hecras_family as family
+from hhemt.adapters import _hecras_project as hp
 from hhemt.adapters import registry
-from hhemt.adapters.hecras2dpipe import NODE_TYPES_RECORD
-from hhemt.exceptions import ConfigurationError
+from hhemt.adapters.hecras2dpipe import (
+    NODE_TYPES_RECORD,
+    check_outlet_blocks,
+    read_back_node_connection,
+    read_back_outlet_stage,
+)
+from hhemt.exceptions import ConfigurationError, ProcessingError
 
 KEY = "hecras2dpipe"
 GEOMETRY_HDF = f"{family.PROJECT_STEM}.g{family.GEOMETRY_NUMBER}.hdf"
@@ -30,10 +41,18 @@ TOP_HEADER = (
 
 
 def _network_files(
-    tmp_path: Path, *, outfall: str = "O1 5 FREE NO", storage: bool = False, inlet: bool = False, runoff: bool = False
+    tmp_path: Path,
+    *,
+    outfall: str | None = None,
+    node: str = "O1",
+    stale_template: bool = False,
+    storage: bool = False,
+    inlet: bool = False,
+    runoff: bool = False,
 ):
     """A J1 -> [S1] -> O1 SWMM file (node coordinates lie on the DEM below) and its supplementary CSVs."""
-    down = "S1" if storage else "O1"
+    outfall = outfall if outfall is not None else f"{node} 5 FREE NO"
+    down = "S1" if storage else node
     lines = ["[OPTIONS]", "FLOW_UNITS CMS", "LINK_OFFSETS DEPTH", "[JUNCTIONS]", "J1 12 3 0 0 0", "[OUTFALLS]", outfall]
     if runoff:
         lines += ["[SUBCATCHMENTS]", "SC1 RG1 J1 1 50 100 0.5 0"]
@@ -41,20 +60,22 @@ def _network_files(
         lines += ["[STORAGE]", "S1 8 2 0 FUNCTIONAL 0 0 100"]
     lines += ["[CONDUITS]", f"C1 J1 {down} 100 0.013 0 0 0 0"]
     if storage:
-        lines.append("C2 S1 O1 100 0.013 0 0 0 0")
+        lines.append(f"C2 S1 {node} 100 0.013 0 0 0 0")
     lines += ["[XSECTIONS]", "C1 CIRCULAR 1 0 0 0 1"]
     if storage:
         lines.append("C2 CIRCULAR 1 0 0 0 1")
-    lines += ["[COORDINATES]", "J1 0 0", "O1 200 0"]
+    lines += ["[COORDINATES]", "J1 0 0", f"{node} 200 0"]
     if storage:
         lines.append("S1 100 0")
+    if stale_template:
+        lines += ["[TIMESERIES]", "water_level 06/15/2001 03:00:00 0", "water_level 06/17/2001 04:34:00 0"]
     inp = tmp_path / "pipes.inp"
     inp.write_text("\n".join(lines) + "\n")
     conduits = ["C1,Base,Hydraulic,5,0.1,0.2"] + (["C2,Base,Hydraulic,5,0.1,0.2"] if storage else [])
     files = {
         "junction_node": "name,base_area\nJ1,4\n",
-        "outfall_node": "name,base_area\nO1,0\n",
-        "normal_depth_outfall": "name,friction_slope\n" + ("O1,0.001\n" if "FREE" in outfall else ""),
+        "outfall_node": f"name,base_area\n{node},0\n",
+        "normal_depth_outfall": "name,friction_slope\n" + (f"{node},0.001\n" if "FREE" in outfall else ""),
         "conduit": "\n".join([CONDUIT_HEADER, *conduits]) + "\n",
     }
     if inlet:
@@ -66,10 +87,19 @@ def _network_files(
     return inp, csvs
 
 
-def _system(tmp_path: Path, inp: Path, csvs: dict[str, Path], min_areas: dict[str, float] | None = None):
+def _system(
+    tmp_path: Path,
+    inp: Path,
+    csvs: dict[str, Path],
+    min_areas: dict[str, float] | None = None,
+    *,
+    node_overrides: dict[str, list[float]] | None = None,
+    dem_row: str | None = None,
+):
     dem = tmp_path / "dem.asc"
     header = "ncols 30\nnrows 10\nxllcorner -50.0\nyllcorner -50.0\ncellsize 10.0\nNODATA_value -9999\n"
-    dem.write_text(header + ("20 " * 30 + "\n") * 10)
+    row = dem_row if dem_row is not None else "20 " * 30
+    dem.write_text(header + (row + "\n") * 10)
 
     def entry(sha):
         return SimpleNamespace(sha256=sha, engine_dir=None)
@@ -84,6 +114,7 @@ def _system(tmp_path: Path, inp: Path, csvs: dict[str, Path], min_areas: dict[st
         SWMM_model=inp,
         supplementary_inputs={KEY: {"pipe_network": {name: str(path) for name, path in csvs.items()}}},
         hecras_pipe_node_min_area_m2=min_areas or {},
+        hecras_pipe_node_location_override_m=node_overrides or {},
     )
     system = SimpleNamespace(
         cfg_system=cfg_system,
@@ -454,3 +485,379 @@ def test_the_pipe_writer_writes_what_the_record_says_and_reads_no_other_input(tm
     params = json.loads((out / "hecras_prepare.json").read_text())
     assert {k: v for k, v in params.items() if k not in {"project_dir", "result_path"}} == record.prepare_params
     assert record.compute_params is None or (out / "hecras_compute.json").exists()
+
+
+# ---------------------------------------------------------------------------------------
+# AC-K1-1: mapped outlets take their stage series from the water-level record (DR-2)
+# ---------------------------------------------------------------------------------------
+
+
+def _outlet_scenario(
+    tmp_path: Path,
+    monkeypatch,
+    *,
+    node: str = "E143250",
+    outfall: str | None = None,
+    stale_template: bool = False,
+    mapping: dict[str, str] | None = None,
+    record_outfalls: tuple[str, ...] = (),
+    times: tuple[str, ...] | None = None,
+    levels: tuple[float, ...] = (0.2, 0.5, 1.0),
+):
+    """A scenario whose built hecras2dpipe shared build has one outlet ``node`` and a 00:00-00:30 event window."""
+    inp, csvs = _network_files(tmp_path, node=node, outfall=outfall, stale_template=stale_template, runoff=True)
+    system = _system(tmp_path, inp, csvs)
+    _build(system, _hec_stage())
+    (tmp_path / "hyg.csv").write_text("0,0.0\n0.25,1.0\n0.5,2.0\n")
+    (tmp_path / "locs.csv").write_text("5.0,-5.0\n")
+    swmm = tmp_path / "event.inp"
+    swmm.write_text("[OPTIONS]\nSTART_DATE 01/01/2020\nSTART_TIME 00:00:00\nEND_DATE 01/01/2020\nEND_TIME 00:30:00\n")
+    cfg = system._analysis.cfg_analysis
+    cfg.runoff_source, cfg.initial_condition = "swmm_hydrographs", None
+    cfg.hydraulic_timestep_s, cfg.TRITON_reporting_timestep_s = 5, 300
+    cfg.toggle_external_boundaries = True
+    cfg.external_boundary_gis = tmp_path / "bc.gpkg"
+    cfg.external_boundary_type_attribute = "type"
+    cfg.external_boundary_value_attribute = None
+    cfg.water_level_boundary_outfall_attribute = "outfalls"
+    cfg.water_level_boundary_series_source = "weather_time_series"
+    cfg.water_level_boundary_outfall_variables = mapping if mapping is not None else {node: "waterlevel_m"}
+    cfg.water_level_boundary_variable_units = {"waterlevel_m": "m"}
+    cfg.water_level_boundary_variable_datum_offsets = {"waterlevel_m": 0.0}
+    times = times if times is not None else ("2020-01-01 00:00", "2020-01-01 00:15", "2020-01-01 00:30")
+    ds = xr.Dataset(
+        {"waterlevel_m": ("timestep", list(levels))},
+        coords={"timestep": pd.to_datetime(list(times))},
+    )
+    records = ()
+    if record_outfalls:
+        records = (wlb.BoundaryRecord(0, "water_level", None, tuple(record_outfalls), ((0.0, 0.0), (1.0, 0.0))),)
+    monkeypatch.setattr(wlb, "boundary_records_for", lambda *a, **k: (records, ()))
+    return SimpleNamespace(
+        _system=system,
+        _analysis=system._analysis,
+        scen_paths=SimpleNamespace(
+            sim_folder=tmp_path / "sim", hyg_timeseries=tmp_path / "hyg.csv", hyg_locs=tmp_path / "locs.csv"
+        ),
+        _swmm_inp_for_sim_duration=lambda: swmm,
+        ds_event_ts=ds,
+    )
+
+
+@pytest.mark.contract("hecras-outlet-stage")
+def test_a_mapped_outlet_stage_is_built_from_its_record_beside_a_stale_template(tmp_path, monkeypatch):
+    scenario = _outlet_scenario(
+        tmp_path,
+        monkeypatch,
+        stale_template=True,
+        outfall="E143250 -1.079 TIMESERIES water_level NO",
+        mapping={"E143250": "waterlevel_m"},
+        record_outfalls=("E143250",),
+    )
+    adapter = registry.get(KEY)
+    record = adapter.event_inputs(scenario)
+    # The 2001 template reads 0 m at every step; the written block holds the record's levels, not the template's.
+    assert read_back_outlet_stage(record.unsteady_text, "E143250") == pytest.approx([0.2, 0.5, 1.0])
+    adapter.write_event_inputs(scenario, record)
+    path = tmp_path / "sim" / "out_hecras2dpipe" / f"{family.PROJECT_STEM}.u{family.PLAN_NUMBER}"
+    assert check_outlet_blocks(path, {"E143250": [0.2, 0.5, 1.0]}) == {
+        "E143250": {"verdict": "pass", "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+    }
+
+
+@pytest.mark.contract("hecras-outlet-stage")
+def test_a_truncated_record_for_a_mapped_outlet_is_refused_naming_the_outlet(tmp_path, monkeypatch):
+    scenario = _outlet_scenario(
+        tmp_path,
+        monkeypatch,
+        stale_template=True,
+        outfall="E143250 -1.079 TIMESERIES water_level NO",
+        mapping={"E143250": "waterlevel_m"},
+        record_outfalls=("E143250",),
+        times=("2020-01-01 00:00", "2020-01-01 00:15"),
+        levels=(0.2, 0.5),
+    )
+    with pytest.raises(ConfigurationError, match="E143250"):
+        registry.get(KEY).event_inputs(scenario)
+
+
+@pytest.mark.contract("hecras-outlet-stage")
+def test_a_mapped_outlet_with_no_record_is_refused_naming_the_outlet(tmp_path, monkeypatch):
+    scenario = _outlet_scenario(
+        tmp_path,
+        monkeypatch,
+        stale_template=True,
+        outfall="E143250 -1.079 TIMESERIES water_level NO",
+        mapping={"E143250": "waterlevel_m"},
+        record_outfalls=(),
+    )
+    with pytest.raises(ConfigurationError, match="E143250"):
+        registry.get(KEY).event_inputs(scenario)
+
+
+@pytest.mark.contract("hecras-outlet-stage")
+def test_a_non_finite_record_for_a_mapped_outlet_is_refused_naming_the_outlet(tmp_path, monkeypatch):
+    scenario = _outlet_scenario(
+        tmp_path,
+        monkeypatch,
+        stale_template=True,
+        outfall="E143250 -1.079 TIMESERIES water_level NO",
+        mapping={"E143250": "waterlevel_m"},
+        record_outfalls=("E143250",),
+        levels=(0.2, float("nan"), 1.0),
+    )
+    with pytest.raises(ConfigurationError, match="E143250"):
+        registry.get(KEY).event_inputs(scenario)
+
+
+@pytest.mark.contract("hecras-outlet-stage")
+def test_an_unmapped_static_outlet_is_written_as_before(tmp_path, monkeypatch):
+    scenario = _outlet_scenario(
+        tmp_path,
+        monkeypatch,
+        outfall="E143250 5 FIXED 2.5 NO",
+        mapping={},
+        record_outfalls=(),
+    )
+    record = registry.get(KEY).event_inputs(scenario)
+    assert read_back_outlet_stage(record.unsteady_text, "E143250") == pytest.approx([2.5, 2.5, 2.5])
+
+
+@pytest.mark.contract("hecras-outlet-stage")
+def test_a_hand_edited_zero_stage_block_fails_check_outlet_blocks(tmp_path, monkeypatch):
+    scenario = _outlet_scenario(
+        tmp_path,
+        monkeypatch,
+        stale_template=True,
+        outfall="E143250 -1.079 TIMESERIES water_level NO",
+        mapping={"E143250": "waterlevel_m"},
+        record_outfalls=("E143250",),
+    )
+    record = registry.get(KEY).event_inputs(scenario)
+    path = tmp_path / "proj.u01"
+    hp.write_text_file(path, record.unsteady_text)
+    expected = {"E143250": [0.2, 0.5, 1.0]}
+    assert check_outlet_blocks(path, expected)["E143250"]["verdict"] == "pass"
+    lines = path.read_text(encoding="utf-8").splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith("Boundary Location=") and "[E143250]" in line)
+    stage_at = next(i for i in range(start, len(lines)) if lines[i].startswith("Stage Hydrograph="))
+    count = int(lines[stage_at].split("=")[1])
+    zeros = hp._rows([0.0] * count, 8, 10)
+    edited = [*lines[: stage_at + 1], *zeros, *lines[stage_at + 1 + len(zeros) :]]
+    hp.write_text_file(path, "\n".join(edited) + "\n")
+    assert check_outlet_blocks(path, expected) == {
+        "E143250": {"verdict": "fail", "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+    }
+
+
+# ---------------------------------------------------------------------------------------
+# AC-K8-1: a pipe-node location override moves that node's HEC-RAS geometry only (DR-4)
+# ---------------------------------------------------------------------------------------
+
+
+def _connected_hec_stage():
+    """A preparation stand-in that also writes the node-surface connection tables HEC-RAS compiles (DR-4)."""
+    base_stage = _hec_stage()
+
+    def run_stage(system, key, stage, **kwargs):
+        code = base_stage(system, key, stage, **kwargs)
+        workdir = Path(kwargs["workdir"])
+        grid = family.prepared_grid(system)
+        with h5py.File(workdir / GEOMETRY_HDF, "r+") as hdf:
+            nodes = hdf["Geometry/Pipe Nodes/Attributes"][:]
+            points = hdf["Geometry/Pipe Nodes/Points"][:]
+            names = [bytes(name).decode().strip() for name in nodes["Name"]]
+            network_name = bytes(nodes["System Name"][0]).decode().strip()
+            n_cells = grid.ncols * grid.nrows
+            elevations = np.arange(n_cells, dtype="float32") + 0.5
+            areas = hdf.require_group("Geometry/2D Flow Areas")
+            area = areas.require_group("Perimeter 1")
+            area.create_dataset("Cells Minimum Elevation", data=elevations)
+            if "Attributes" not in areas:
+                areas.create_dataset("Attributes", data=np.array([(b"Perimeter 1",)], dtype=[("Name", "S15")]))
+            network = hdf["Geometry/Pipe Networks"].require_group(network_name)
+            cells = []
+            for x, y in points:
+                row, col = grid.cell_of(float(x), float(y))
+                cells.append(row * grid.ncols + col)
+            # The measured stored schema: Node ID is the node's zero-based attribute row, and Node Indices equals
+            # Node ID elementwise as a permutation of the rows (neither is the connectivity row's position).
+            order = np.arange(len(names), dtype="i4")[::-1]
+            connection = np.zeros(len(names), dtype=[("Node ID", "i4"), ("Sublayer ID", "i4")])
+            connection["Node ID"] = order
+            connection["Sublayer ID"] = np.asarray(cells, dtype="i4")[order]
+            network.create_dataset("Node Surface Connectivity", data=connection)
+            network.create_dataset("Node Indices", data=order)
+        return code
+
+    run_stage.calls = base_stage.calls
+    return run_stage
+
+
+def _written_nodes(folder: Path) -> dict[str, tuple[tuple[float, float], float]]:
+    with h5py.File(folder / GEOMETRY_HDF) as hdf:
+        table = hdf["Geometry/Pipe Nodes/Attributes"][:]
+        points = hdf["Geometry/Pipe Nodes/Points"][:]
+    return {
+        bytes(name).decode().strip(): ((float(x), float(y)), float(z))
+        for name, (x, y), z in zip(table["Name"], points, table["Terrain Elevation"], strict=True)
+    }
+
+
+@pytest.mark.contract("hecras-node-location-override")
+def test_a_node_location_override_moves_only_its_node_point_terrain_and_connected_cell(tmp_path):
+    dem_row = " ".join(str(col) for col in range(30))
+    base_dir, over_dir = tmp_path / "base", tmp_path / "over"
+    base_dir.mkdir()
+    over_dir.mkdir()
+    base_inp, base_csvs = _network_files(base_dir)
+    over_inp, over_csvs = _network_files(over_dir)
+    base_system = _system(base_dir, base_inp, base_csvs, dem_row=dem_row)
+    over_system = _system(
+        over_dir,
+        over_inp,
+        over_csvs,
+        node_overrides={"J1": [125.0, 0.0]},
+        dem_row=dem_row,
+    )
+    base_folder = _build(base_system, _connected_hec_stage())
+    over_folder = _build(over_system, _connected_hec_stage())
+
+    base_nodes = _written_nodes(base_folder)
+    over_nodes = _written_nodes(over_folder)
+    assert over_nodes["J1"][0] == pytest.approx((125.0, 0.0))
+    assert over_nodes["J1"][1] == pytest.approx(17.0)
+    assert over_nodes["O1"] == base_nodes["O1"]
+    assert {name for name in base_nodes if base_nodes[name][0] != over_nodes[name][0]} == {"J1"}
+
+    grid = family.prepared_grid(over_system)
+    j1_row, j1_col = grid.cell_of(125.0, 0.0)
+    expected_j1 = j1_row * grid.ncols + j1_col
+    j1_cell, j1_min = read_back_node_connection(over_folder / GEOMETRY_HDF, "J1")
+    assert j1_cell == expected_j1
+    assert j1_min == pytest.approx(expected_j1 + 0.5)
+    base_cells = {name: read_back_node_connection(base_folder / GEOMETRY_HDF, name)[0] for name in base_nodes}
+    over_cells = {name: read_back_node_connection(over_folder / GEOMETRY_HDF, name)[0] for name in over_nodes}
+    assert over_cells["J1"] != base_cells["J1"]
+    assert {name for name in base_cells if base_cells[name] != over_cells[name]} == {"J1"}
+
+
+def _connectivity_geometry(
+    path: Path,
+    *,
+    names: list[bytes],
+    node_ids: list[int],
+    sublayers: list[int],
+    node_indices: list[int] | None = None,
+):
+    """A minimal prepared geometry HDF with one pipe network's node-surface connection table."""
+    with h5py.File(path, "w") as hdf:
+        table = np.zeros(len(names), dtype=[("Name", "S12"), ("System Name", "S5")])
+        table["Name"] = names
+        table["System Name"] = b"Norfolk"
+        hdf.create_dataset("Geometry/Pipe Nodes/Attributes", data=table)
+        network = hdf.create_group("Geometry/Pipe Networks/Norfolk")
+        connection = np.zeros(len(node_ids), dtype=[("Node ID", "i4"), ("Sublayer ID", "i4")])
+        connection["Node ID"] = node_ids
+        connection["Sublayer ID"] = sublayers
+        network.create_dataset("Node Surface Connectivity", data=connection)
+        if node_indices is not None:
+            network.create_dataset("Node Indices", data=np.asarray(node_indices, dtype="i4"))
+        area = hdf.create_group("Geometry/2D Flow Areas/Perimeter 1")
+        area.create_dataset("Cells Minimum Elevation", data=np.arange(100, dtype="float32"))
+        hdf["Geometry/2D Flow Areas"].create_dataset(
+            "Attributes", data=np.array([(b"Perimeter 1",)], dtype=[("Name", "S16")])
+        )
+
+
+@pytest.mark.contract("hecras-node-location-override")
+def test_read_back_node_connection_refuses_a_missing_record_instead_of_a_neighbours_cell(tmp_path):
+    path = tmp_path / "g.hdf"
+    _connectivity_geometry(
+        path,
+        names=[b"A", b"B", b"C"],
+        node_ids=[0, 2],
+        sublayers=[10, 40],
+        node_indices=[0, 2],
+    )
+    assert read_back_node_connection(path, "A") == (10, 10.0)
+    assert read_back_node_connection(path, "C") == (40, 40.0)
+    with pytest.raises(ProcessingError, match="no surface connection"):
+        read_back_node_connection(path, "B")
+
+
+@pytest.mark.contract("hecras-node-location-override")
+def test_read_back_node_connection_refuses_duplicate_records_for_one_node(tmp_path):
+    path = tmp_path / "g.hdf"
+    _connectivity_geometry(
+        path,
+        names=[b"A", b"B"],
+        node_ids=[0, 1, 1],
+        sublayers=[10, 20, 30],
+        node_indices=[0, 1, 1],
+    )
+    assert read_back_node_connection(path, "A") == (10, 10.0)
+    with pytest.raises(ProcessingError, match="2 Node Surface Connectivity records"):
+        read_back_node_connection(path, "B")
+
+
+@pytest.mark.contract("hecras-node-location-override")
+def test_read_back_node_connection_matches_permuted_records_by_node_id_not_node_indices(tmp_path):
+    path = tmp_path / "g.hdf"
+    _connectivity_geometry(
+        path,
+        names=[b"A", b"B", b"C"],
+        node_ids=[2, 0, 1],
+        sublayers=[30, 10, 20],
+        node_indices=[2, 0, 1],
+    )
+    assert read_back_node_connection(path, "A") == (10, 10.0)
+    assert read_back_node_connection(path, "B") == (20, 20.0)
+    assert read_back_node_connection(path, "C") == (30, 30.0)
+
+
+@pytest.mark.contract("hecras-node-location-override")
+def test_a_node_location_override_for_an_unknown_node_is_refused_naming_it_and_builds_nothing(tmp_path):
+    inp, csvs = _network_files(tmp_path)
+    run_stage = _connected_hec_stage()
+    with pytest.raises(ConfigurationError, match="F143594X"):
+        _build(_system(tmp_path, inp, csvs, node_overrides={"F143594X": [125.0, 0.0]}), run_stage)
+    assert run_stage.calls == []
+
+
+@pytest.mark.contract("hecras-node-location-override")
+def test_two_node_location_override_tables_are_two_shared_builds(tmp_path):
+    inp, csvs = _network_files(tmp_path)
+    empty = _folder(_system(tmp_path, inp, csvs))
+    first = _folder(_system(tmp_path, inp, csvs, node_overrides={"J1": [125.0, 0.0]}))
+    second = _folder(_system(tmp_path, inp, csvs, node_overrides={"J1": [135.0, 0.0]}))
+    assert len({empty, first, second}) == 3
+    assert _folder(_system(tmp_path, inp, csvs, node_overrides={"J1": [125.0, 0.0]})) == first
+
+
+@pytest.mark.contract("hecras-node-location-override")
+def test_the_tritonswmm_inputs_are_byte_identical_with_and_without_the_override(tmp_path, monkeypatch):
+    from tests.test_scenario_boundary_guards import _scenario_for_coupled_cfg
+
+    sha = "a146fb6ed7c22790fb9a15ff854c446db4519ad2"
+    scenario, cfg = _scenario_for_coupled_cfg(
+        tmp_path,
+        monkeypatch,
+        rim_from_dem=False,
+        environment="container",
+        branch_key=sha,
+        recorded_sha=sha,
+    )
+
+    def written_cfg(overrides: dict[str, list[float]]) -> bytes:
+        # One directory for every generation: the cfg embeds absolute paths built from it, so only the
+        # override may differ between the byte strings compared.
+        scenario._system.cfg_system.hecras_pipe_node_location_override_m = overrides
+        scenario._generate_TRITON_SWMM_cfg()
+        return cfg.read_bytes()
+
+    without = written_cfg({})
+    with_override = written_cfg({"J1": [125.0, 0.0]})
+    without_again = written_cfg({})
+    assert without_again == without
+    assert with_override == without

@@ -479,15 +479,34 @@ def solve_threads(cfg_analysis) -> int:
     return int(getattr(cfg_analysis, "hecras_threads", None) or getattr(cfg_analysis, "n_omp_threads", None) or 1)
 
 
-def solve_stage_script(folder: Path, solver_dir: str, threads: int) -> str:
-    """The ``bash -c`` body of the solve stage: the native ``RasUnsteady`` run in the event folder, outside Wine."""
+def solve_stage_script(folder: Path, solver_dir: str, threads: int, *, require_launch_manifest: bool = False) -> str:
+    """The ``bash -c`` body of the solve stage: the native ``RasUnsteady`` run in the event folder, outside Wine.
+
+    When ``require_launch_manifest`` is true, the script first runs ``sha256sum -c launch_manifest.sha256`` in the
+    event folder and exits non-zero with a refusal line when the manifest is absent or any listed file differs,
+    before ``RasUnsteady`` starts. The default false is today's script, byte for byte.
+    """
     libs = ":".join(f"{solver_dir}/{sub}" for sub in ("libs", "libs/mkl", "libs/rhel_8"))
+    manifest_check = (
+        "if ! sha256sum -c launch_manifest.sha256; then "
+        'echo "REFUSED: launch_manifest.sha256 is absent or does not match the prepared launch inputs; '
+        'refusing to start RasUnsteady" >&2; exit 1; fi; '
+    )
     return (
         "set -eu; "
         f"cd {shlex.quote(str(folder))}; "
-        f'export LD_LIBRARY_PATH="{libs}:${{LD_LIBRARY_PATH:-}}" OMP_NUM_THREADS={threads} MKL_NUM_THREADS={threads}; '
+        + (manifest_check if require_launch_manifest else "")
+        + f'export LD_LIBRARY_PATH="{libs}:${{LD_LIBRARY_PATH:-}}" OMP_NUM_THREADS={threads} '
+        f"MKL_NUM_THREADS={threads}; "
         f"{shlex.quote(solver_dir + '/RasUnsteady')} {shlex.quote(tmp_hdf(folder).name)} x{PLAN_NUMBER}"
     )
+
+
+#: The stage-0 refusal script: a storm whose preparation stage 0 is not COMPLETE is refused instead of prepared.
+LAUNCH_INPUTS_INCOMPLETE_REFUSAL = (
+    'echo "REFUSED: launch stage 0 (prepare) is not COMPLETE for this scenario; refusing to prepare or solve" >&2; '
+    "exit 1"
+)
 
 
 def stage_entries(cfg_system, key: str) -> Mapping[str, object]:
@@ -626,17 +645,44 @@ class HecrasAdapter:
                 message=f"adapter {key!r}: the preparation stage runs in the Wine image and takes no engine directory",
             )
         solver_dir = NATIVE_SOLVER_IN_IMAGE if solve.engine_dir is None else str(Path(solve.engine_dir))
-        return (
-            base.LaunchStage(
+        require_launch_manifest = (
+            getattr(run._analysis.cfg_analysis, "hecras_solve_requires_launch_manifest", False) is True
+        )
+        prepare_only = getattr(run, "_launch_prepare_only", False) is True
+        if (
+            require_launch_manifest
+            and not prepare_only
+            and self.judge_completion(run, 0) is not base.CompletionVerdict.COMPLETE
+        ):
+            prepare_stage = base.LaunchStage(
+                name=PREPARE_STAGE,
+                executable="bash",
+                arguments=("-c", shlex.quote(LAUNCH_INPUTS_INCOMPLETE_REFUSAL)),
+                image=prepare.sha256,
+            )
+        else:
+            prepare_stage = base.LaunchStage(
                 name=PREPARE_STAGE,
                 executable="bash",
                 arguments=("-c", shlex.quote(prepare_stage_script(folder, "hecras_prepare.json"))),
                 image=prepare.sha256,
-            ),
+            )
+        return (
+            prepare_stage,
             base.LaunchStage(
                 name=SOLVE_STAGE,
                 executable="bash",
-                arguments=("-c", shlex.quote(solve_stage_script(folder, solver_dir, threads))),
+                arguments=(
+                    "-c",
+                    shlex.quote(
+                        solve_stage_script(
+                            folder,
+                            solver_dir,
+                            threads,
+                            require_launch_manifest=require_launch_manifest,
+                        )
+                    ),
+                ),
                 image=solve.sha256 if solve.engine_dir is None else None,
             ),
         )

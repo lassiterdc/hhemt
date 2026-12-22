@@ -68,6 +68,7 @@ class RunPlan:
     scenario_ids: tuple[str, ...]
     all_scenario_ids: tuple[str, ...]
     entries: tuple[RunPlanEntry, ...]
+    held_scenario_ids: tuple[str, ...] = ()
 
     def __iter__(self) -> Iterator[RunPlanEntry]:
         return iter(self.entries)
@@ -156,7 +157,14 @@ def run_plan(analysis: TRITONSWMM_analysis) -> RunPlan:
         compute_event_id_slug(analysis._retrieve_weather_indexer_using_integer_index(i)) for i in range(n_scenarios)
     )
     analysis_dir = Path(analysis.analysis_paths.analysis_dir)
-    scenario_ids = tuple(event_ids_for_plan(analysis_dir, list(all_scenario_ids)))
+    planned_scenario_ids = tuple(event_ids_for_plan(analysis_dir, list(all_scenario_ids)))
+    held_scenario_ids: tuple[str, ...] = ()
+    if getattr(cfg_analysis, "hecras_solve_requires_launch_manifest", False) is True:
+        released = set(launch_release_scenario_ids(analysis_dir))
+        held_scenario_ids = tuple(s for s in planned_scenario_ids if s not in released)
+        scenario_ids = tuple(s for s in planned_scenario_ids if s in released)
+    else:
+        scenario_ids = planned_scenario_ids
     entries = tuple(
         RunPlanEntry(scenario_id=scenario_id, adapter_key=adapter_key)
         for adapter_key in adapter_keys
@@ -167,7 +175,58 @@ def run_plan(analysis: TRITONSWMM_analysis) -> RunPlan:
         scenario_ids=scenario_ids,
         all_scenario_ids=all_scenario_ids,
         entries=entries,
+        held_scenario_ids=held_scenario_ids,
     )
+
+
+#: The analysis-level release record a launch writes: the release id, the sha256 of the release record
+#: and the ``released_scenario_ids`` the release approves for a solve. Every launch manifest lists it,
+#: so a later release that holds a storm invalidates the earlier manifest's file hash.
+LAUNCH_RELEASE_NAME = "launch_release.json"
+
+
+def launch_release_path(analysis_dir: Path) -> Path:
+    """The analysis-level release record path under ``analysis_dir``."""
+    return Path(analysis_dir) / LAUNCH_RELEASE_NAME
+
+
+def launch_release_scenario_ids(analysis_dir: Path) -> tuple[str, ...]:
+    """The scenario ids ``launch_release.json`` names as released; refuse an absent or malformed file.
+
+    Raises
+    ------
+    ConfigurationError
+        When ``launch_release.json`` is absent, is not a JSON object, or carries no list of
+        scenario-id strings under ``released_scenario_ids``.
+    """
+    import json
+
+    path = launch_release_path(analysis_dir)
+    if not path.is_file():
+        raise ConfigurationError(
+            field="analysis.hecras_solve_requires_launch_manifest",
+            message=(
+                f"hecras_solve_requires_launch_manifest is true but the analysis-level launch release record "
+                f"{path} is absent; no scenario is planned for a solve"
+            ),
+            fix_hint="Run the launch step that writes launch_release.json, or set the flag false",
+        )
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ConfigurationError(
+            field="analysis.hecras_solve_requires_launch_manifest",
+            message=f"the launch release record {path} is unreadable: {exc}",
+            fix_hint="Rewrite launch_release.json with the launch step",
+        ) from exc
+    released = payload.get("released_scenario_ids") if isinstance(payload, dict) else None
+    if not isinstance(released, list) or not all(isinstance(item, str) for item in released):
+        raise ConfigurationError(
+            field="analysis.hecras_solve_requires_launch_manifest",
+            message=(f"the launch release record {path} carries no released_scenario_ids list of scenario ids"),
+            fix_hint="Rewrite launch_release.json with the launch step",
+        )
+    return tuple(released)
 
 
 #: The file, under the analysis's ``_status`` directory, that records the adapter list the
