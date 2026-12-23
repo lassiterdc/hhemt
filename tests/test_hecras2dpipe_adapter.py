@@ -38,6 +38,7 @@ CONDUIT_HEADER = "name,system_name,modeling_approach,mesh_cell_length,us_backflo
 TOP_HEADER = (
     "node,name,top_inlet_elevation,weir_length,weir_coefficient,orifice_area,orifice_coefficient,surcharge_only"
 )
+SIDE_HEADER = "node,name,side_inlet_elevation,shape,rise,span,weir_coefficient,orifice_coefficient,surcharge_only"
 
 
 def _network_files(
@@ -49,11 +50,14 @@ def _network_files(
     storage: bool = False,
     inlet: bool = False,
     runoff: bool = False,
+    junction: str = "J1 12 3 0 0 0",
+    top_inlet_row: str | None = None,
+    side_inlet_row: str | None = None,
 ):
     """A J1 -> [S1] -> O1 SWMM file (node coordinates lie on the DEM below) and its supplementary CSVs."""
     outfall = outfall if outfall is not None else f"{node} 5 FREE NO"
     down = "S1" if storage else node
-    lines = ["[OPTIONS]", "FLOW_UNITS CMS", "LINK_OFFSETS DEPTH", "[JUNCTIONS]", "J1 12 3 0 0 0", "[OUTFALLS]", outfall]
+    lines = ["[OPTIONS]", "FLOW_UNITS CMS", "LINK_OFFSETS DEPTH", "[JUNCTIONS]", junction, "[OUTFALLS]", outfall]
     if runoff:
         lines += ["[SUBCATCHMENTS]", "SC1 RG1 J1 1 50 100 0.5 0"]
     if storage:
@@ -80,6 +84,10 @@ def _network_files(
     }
     if inlet:
         files["top_inlet"] = f"{TOP_HEADER}\nJ1,T1,12.5,1,3,0.5,0.67,false\n"
+    if top_inlet_row is not None:
+        files["top_inlet"] = f"{TOP_HEADER}\n{top_inlet_row}\n"
+    if side_inlet_row is not None:
+        files["side_inlet"] = f"{SIDE_HEADER}\n{side_inlet_row}\n"
     csvs = {}
     for name, text in files.items():
         csvs[name] = tmp_path / f"{name}.csv"
@@ -95,6 +103,8 @@ def _system(
     *,
     node_overrides: dict[str, list[float]] | None = None,
     dem_row: str | None = None,
+    burial_limit: float | None = None,
+    burial_exempt: list[str] | None = None,
 ):
     dem = tmp_path / "dem.asc"
     header = "ncols 30\nnrows 10\nxllcorner -50.0\nyllcorner -50.0\ncellsize 10.0\nNODATA_value -9999\n"
@@ -115,6 +125,8 @@ def _system(
         supplementary_inputs={KEY: {"pipe_network": {name: str(path) for name, path in csvs.items()}}},
         hecras_pipe_node_min_area_m2=min_areas or {},
         hecras_pipe_node_location_override_m=node_overrides or {},
+        hecras_pipe_top_inlet_burial_limit_m=burial_limit,
+        hecras_pipe_top_inlet_burial_exempt_nodes=burial_exempt or [],
     )
     system = SimpleNamespace(
         cfg_system=cfg_system,
@@ -861,3 +873,165 @@ def test_the_tritonswmm_inputs_are_byte_identical_with_and_without_the_override(
     without_again = written_cfg({})
     assert without_again == without
     assert with_override == without
+
+
+# ---------------------------------------------------------------------------------------
+# A set top-inlet burial limit refuses a top inlet buried below its node's terrain (FIX-2)
+# ---------------------------------------------------------------------------------------
+
+#: An E1520532-shaped junction: invert 0.4 m and depth 2 m, so its rim is 2.4 m, draining to an outfall at 0 m.
+_BURIAL_JUNCTION = "J1 0.4 2 0 0 0"
+_BURIAL_OUTFALL = "O1 0 FREE NO"
+#: Its top inlet at the rim, 2.4 m.
+_BURIED_TOP_INLET = "J1,T1,2.4,1,3,0.5,0.67,false"
+
+
+def _burial_dem_row(j1_terrain: float) -> str:
+    """A DEM row of 20 m cells with ``j1_terrain`` under J1 (x 0, column 5) and a 2.5 m cell at x 125 (column 17)."""
+    cells = [20.0] * 30
+    cells[5] = j1_terrain
+    cells[17] = 2.5
+    return " ".join(str(cell) for cell in cells)
+
+
+def _burial_system(
+    tmp_path: Path,
+    *,
+    burial_limit: float | None,
+    j1_terrain: float = 44.0,
+    top_inlet_row: str | None = _BURIED_TOP_INLET,
+    side_inlet_row: str | None = None,
+    node_overrides: dict[str, list[float]] | None = None,
+    burial_exempt: list[str] | None = None,
+    storage: bool = False,
+):
+    inp, csvs = _network_files(
+        tmp_path,
+        outfall=_BURIAL_OUTFALL,
+        junction=_BURIAL_JUNCTION,
+        top_inlet_row=top_inlet_row,
+        side_inlet_row=side_inlet_row,
+        storage=storage,
+    )
+    return _system(
+        tmp_path,
+        inp,
+        csvs,
+        node_overrides=node_overrides,
+        dem_row=_burial_dem_row(j1_terrain),
+        burial_limit=burial_limit,
+        burial_exempt=burial_exempt,
+    )
+
+
+@pytest.mark.contract("hecras-top-inlet-burial-limit")
+def test_a_top_inlet_buried_beyond_the_limit_is_refused_naming_the_node_and_builds_nothing(tmp_path):
+    system = _burial_system(tmp_path, burial_limit=1.0)
+    run_stage = _hec_stage()
+    with pytest.raises(ConfigurationError) as refused:
+        _build(system, run_stage)
+    text = str(refused.value)
+    for named in ("'J1'", "terrain 44.000 m", "top inlet 2.400 m", "hecras_pipe_node_location_override_m", "top_inlet"):
+        assert named in text
+    assert run_stage.calls == []
+    assert not family.shared_build_complete(_folder(system))
+
+
+@pytest.mark.contract("hecras-top-inlet-burial-limit")
+def test_a_buried_top_inlet_relocated_onto_its_surface_by_an_override_prepares(tmp_path):
+    system = _burial_system(tmp_path, burial_limit=1.0, node_overrides={"J1": [125.0, 0.0]})
+    folder = _build(system, _connected_hec_stage())
+    assert family.shared_build_complete(folder)
+    assert _written_nodes(folder)["J1"][1] == pytest.approx(2.5)
+    grid = family.prepared_grid(system)
+    row, col = grid.cell_of(125.0, 0.0)
+    assert read_back_node_connection(folder / GEOMETRY_HDF, "J1")[0] == row * grid.ncols + col
+
+
+@pytest.mark.contract("hecras-top-inlet-burial-limit")
+def test_a_side_inlet_below_the_terrain_is_not_checked(tmp_path):
+    system = _burial_system(
+        tmp_path,
+        burial_limit=1.0,
+        j1_terrain=3.6,
+        top_inlet_row=None,
+        side_inlet_row="J1,S1,2.4,Box,0.5,1,3,0.67,false",
+    )
+    assert family.shared_build_complete(_build(system, _hec_stage()))
+
+
+@pytest.mark.contract("hecras-top-inlet-burial-limit")
+def test_a_node_with_no_inlet_is_not_checked(tmp_path):
+    system = _burial_system(tmp_path, burial_limit=1.0, top_inlet_row=None)
+    assert family.shared_build_complete(_build(system, _hec_stage()))
+
+
+@pytest.mark.contract("hecras-top-inlet-burial-limit")
+def test_an_unset_burial_limit_checks_no_node(tmp_path):
+    system = _burial_system(tmp_path, burial_limit=None)
+    assert family.shared_build_complete(_build(system, _hec_stage()))
+
+
+@pytest.mark.contract("hecras-top-inlet-burial-limit")
+def test_a_set_burial_limit_enters_the_shared_build_stamp_and_an_unset_one_does_not(tmp_path):
+    inp, csvs = _network_files(tmp_path)
+    unset = _folder(_system(tmp_path, inp, csvs))
+    absent_system = _system(tmp_path, inp, csvs)
+    del absent_system.cfg_system.hecras_pipe_top_inlet_burial_limit_m
+    one = _folder(_system(tmp_path, inp, csvs, burial_limit=1.0))
+    two = _folder(_system(tmp_path, inp, csvs, burial_limit=2.0))
+    assert len({unset, one, two}) == 3
+    assert _folder(absent_system) == unset
+    assert _folder(_system(tmp_path, inp, csvs, burial_limit=1.0)) == one
+
+
+# ---------------------------------------------------------------------------------------
+# A per-node exemption list skips named nodes and keeps the check strict for the rest (G26)
+# ---------------------------------------------------------------------------------------
+
+#: J1's buried top inlet and a second one on the storage node S1 (x 100, a 20 m cell), both at 2.4 m.
+_TWO_BURIED_TOP_INLETS = f"{_BURIED_TOP_INLET}\nS1,T2,2.4,1,3,0.5,0.67,false"
+
+
+@pytest.mark.contract("hecras-top-inlet-burial-limit")
+def test_an_exempt_node_is_skipped_while_an_unlisted_buried_node_is_still_refused(tmp_path):
+    system = _burial_system(
+        tmp_path, burial_limit=1.0, storage=True, top_inlet_row=_TWO_BURIED_TOP_INLETS, burial_exempt=["J1"]
+    )
+    run_stage = _hec_stage()
+    with pytest.raises(ConfigurationError) as refused:
+        _build(system, run_stage)
+    text = str(refused.value)
+    assert "1 pipe node(s)" in text and "'S1'" in text
+    assert "'J1'" not in text
+    assert run_stage.calls == []
+
+
+@pytest.mark.contract("hecras-top-inlet-burial-limit")
+def test_an_exempt_buried_node_prepares_and_is_reported_with_its_terrain_and_inlet(tmp_path, capsys):
+    system = _burial_system(tmp_path, burial_limit=1.0, burial_exempt=["J1"])
+    assert family.shared_build_complete(_build(system, _hec_stage()))
+    out = capsys.readouterr().out
+    assert "exempt node 'J1': terrain 44.000 m, top inlet 2.400 m" in out
+
+
+@pytest.mark.contract("hecras-top-inlet-burial-limit")
+def test_an_exemption_for_an_unknown_node_is_refused_naming_it_and_builds_nothing(tmp_path):
+    system = _burial_system(tmp_path, burial_limit=1.0, burial_exempt=["J1", "J1X"])
+    run_stage = _hec_stage()
+    with pytest.raises(ConfigurationError, match="hecras_pipe_top_inlet_burial_exempt_nodes names 'J1X'"):
+        _build(system, run_stage)
+    assert run_stage.calls == []
+
+
+@pytest.mark.contract("hecras-top-inlet-burial-limit")
+def test_a_non_empty_exemption_list_enters_the_shared_build_stamp_and_an_empty_one_does_not(tmp_path):
+    inp, csvs = _network_files(tmp_path)
+    limit_only = _folder(_system(tmp_path, inp, csvs, burial_limit=1.0))
+    empty = _folder(_system(tmp_path, inp, csvs, burial_limit=1.0, burial_exempt=[]))
+    absent_system = _system(tmp_path, inp, csvs, burial_limit=1.0)
+    del absent_system.cfg_system.hecras_pipe_top_inlet_burial_exempt_nodes
+    listed = _folder(_system(tmp_path, inp, csvs, burial_limit=1.0, burial_exempt=["J1"]))
+    assert empty == limit_only == _folder(absent_system)
+    assert listed != limit_only
+    assert _folder(_system(tmp_path, inp, csvs, burial_limit=1.0, burial_exempt=["J1"])) == listed

@@ -230,13 +230,27 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
         return {str(name): (float(coords[0]), float(coords[1])) for name, coords in table.items()}
 
     @staticmethod
+    def _top_inlet_burial_limit(system) -> float | None:
+        """The system's top-inlet burial limit in m, or ``None`` when no burial check runs."""
+        limit = getattr(system.cfg_system, "hecras_pipe_top_inlet_burial_limit_m", None)
+        return None if limit is None else float(limit)
+
+    @staticmethod
+    def _top_inlet_burial_exempt_nodes(system) -> list[str]:
+        """The node names the top-inlet burial check skips, in the system's order."""
+        return [
+            str(name) for name in getattr(system.cfg_system, "hecras_pipe_top_inlet_burial_exempt_nodes", None) or []
+        ]
+
+    @staticmethod
     def _translator_digest() -> str:
         """The SHA-256 of the translator's source, so a translator change is a new build."""
         return hashlib.sha256(Path(pipe.__file__).read_bytes()).hexdigest()
 
     def shared_stamp_extra(self, system) -> list[str]:
         """The SHA-256 of the SWMM file, of every supplementary CSV the analysis supplies and of the translator's
-        source, and the pipe-node minimum-area and location-override tables (DR-3, DR-1, DR-4)."""
+        source, the pipe-node minimum-area and location-override tables (DR-3, DR-1, DR-4), the top-inlet burial
+        limit when one is set, and the burial exemption list when it is not empty."""
         swmm_model, csvs = self._pipe_inputs(system)
         overrides = {name: list(coords) for name, coords in self._node_location_overrides(system).items()}
         digests = [
@@ -245,6 +259,12 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
             f"min_node_area_m2:{json.dumps(self._min_node_areas(system), sort_keys=True)}",
             f"node_location_override_m:{json.dumps(overrides, sort_keys=True)}",
         ]
+        burial_limit = self._top_inlet_burial_limit(system)
+        if burial_limit is not None:
+            digests.append(f"top_inlet_burial_limit_m:{json.dumps(burial_limit)}")
+        exempt = self._top_inlet_burial_exempt_nodes(system)
+        if exempt:
+            digests.append(f"top_inlet_burial_exempt_nodes:{json.dumps(sorted(exempt))}")
         digests += [
             f"{name}:{hashlib.sha256(path.read_bytes()).hexdigest()}" for name, path in csvs.items() if path is not None
         ]
@@ -278,6 +298,13 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
                     message=f"pipe node(s) {outside[:5]} lie where the prepared DEM {dem.name} has no value",
                     fix_hint="move the node onto the DEM or fill its gap",
                 )
+            _refuse_buried_top_inlets(
+                network,
+                elevation,
+                self._top_inlet_burial_limit(system),
+                dem.name,
+                exempt_nodes=self._top_inlet_burial_exempt_nodes(system),
+            )
             pipe.write_pipe_network_hdf(
                 network,
                 family.project_file(folder, f"g{family.GEOMETRY_NUMBER}.hdf"),
@@ -450,6 +477,67 @@ def _apply_node_location_overrides(
             if node.name in overrides
             else node
             for node in network.nodes
+        ),
+    )
+
+
+def _refuse_buried_top_inlets(
+    network: pipe.PipeNetwork,
+    terrain_m: Sequence[float],
+    limit_m: float | None,
+    dem_name: str,
+    *,
+    exempt_nodes: Sequence[str] = (),
+) -> None:
+    """Refuse every node whose top inlet lies more than ``limit_m`` below its sampled terrain; ``None`` checks nothing.
+
+    ``terrain_m`` is the prepared DEM sampled at each node's final, override-applied position, in node order. Side
+    inlets are not checked: their elevation has its own semantics, and no measurement supports a rule for them. A node
+    named in ``exempt_nodes`` is skipped and printed with its terrain and top inlet elevation; a name that is not a node
+    of the network is refused, so a misspelled exemption cannot silently exempt nothing.
+    """
+    if limit_m is None:
+        return
+    known = {node.name for node in network.nodes}
+    unknown = sorted(name for name in exempt_nodes if name not in known)
+    if unknown:
+        named = ", ".join(repr(name) for name in unknown)
+        raise ConfigurationError(
+            field="hecras_pipe_top_inlet_burial_exempt_nodes",
+            message=(
+                f"hecras_pipe_top_inlet_burial_exempt_nodes names {named}, which is not a node of the translated pipe "
+                "network"
+            ),
+            fix_hint=f"Correct or remove {named}",
+        )
+    exempt = set(exempt_nodes)
+    buried = []
+    for node, z in zip(network.nodes, terrain_m, strict=True):
+        inlet = node.top_inlet.elevation_m if node.top_inlet is not None else None
+        if node.name in exempt:
+            shown = "no top inlet" if inlet is None else f"top inlet {inlet:.3f} m"
+            print(
+                f"[hecras2dpipe] top-inlet burial check skips exempt node {node.name!r}: "
+                f"terrain {float(z):.3f} m, {shown}",
+                flush=True,
+            )
+        elif inlet is not None and float(z) - inlet > limit_m:
+            buried.append((node.name, float(z), inlet))
+    if not buried:
+        return
+    named = "; ".join(
+        f"{name!r} (terrain {terrain:.3f} m, top inlet {inlet:.3f} m, {terrain - inlet:.3f} m below)"
+        for name, terrain, inlet in buried
+    )
+    raise ConfigurationError(
+        field="hecras_pipe_top_inlet_burial_limit_m",
+        message=(
+            f"{len(buried)} pipe node(s) carry a top inlet more than {limit_m} m below the prepared DEM {dem_name} "
+            f"terrain at the node: {named}"
+        ),
+        fix_hint=(
+            "For each node, give it a hecras_pipe_node_location_override_m entry onto the surface its inlet drains, "
+            "or remove its row from the top_inlet supplementary CSV"
         ),
     )
 

@@ -1,6 +1,7 @@
 [contracts]
 hecras-outlet-stage = "A mapped HEC-RAS outlet's written stage series equals its water-level record; an absent, truncated or non-finite record is refused naming the outlet, an unmapped outlet is unchanged, and a hand-edited 0 m stage block fails check_outlet_blocks."
 hecras-node-location-override = "A hecras2dpipe node location override moves only its node's written point, terrain elevation and connected cell, enters the shared-build stamp, refuses an unknown node name, and leaves the TRITON-SWMM inputs byte-identical."
+hecras-top-inlet-burial-limit = "A set hecras2dpipe top-inlet burial limit refuses, before preparation, every node whose top inlet lies more than the limit below its override-applied terrain, naming the node, terrain, inlet elevation and both remedies; it checks no side inlet and no inlet-free node, checks nothing when unset, and enters the shared-build stamp only when set. A node on the exemption list is skipped and printed while every unlisted node is still checked, an unknown exempt name is refused, and only a non-empty list enters the stamp."
 ci-node-isolation = "Listed nodes are selected by group and run in one process per item."
 ci-rerun-harness = "Reruns preserve the subject checkout and record effective invocations."
 ci-verdict-comparison = "Repeated runs expose differing and missing outcomes."

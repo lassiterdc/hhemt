@@ -473,6 +473,31 @@ class system_config(cfgBaseModel):
         ),
         json_schema_extra=field_meta(),
     )
+    hecras_pipe_top_inlet_burial_limit_m: float | None = Field(
+        default=None,
+        description=(
+            "Burial limit, in m, of a top inlet in the `hecras2dpipe` pipe network. Unset by default, and then no "
+            "node is checked. When set, the shared build refuses every node whose top inlet elevation lies more "
+            "than this depth below the prepared DEM's terrain at the node's final, override-applied position, "
+            "naming the node, its terrain and its inlet elevation. Side inlets are not checked. Positive when set. "
+            "A set value enters the `hecras2dpipe` shared-build stamp. Use it to catch a node whose point fell on "
+            "a building or another raised cell, so its inlet is buried far below the surface it should drain."
+        ),
+        json_schema_extra=field_meta(),
+    )
+    hecras_pipe_top_inlet_burial_exempt_nodes: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Names of SWMM nodes in the `hecras2dpipe` pipe network that the top-inlet burial check skips. Empty "
+            "by default. Each name appears once. A non-empty list is refused when "
+            "`hecras_pipe_top_inlet_burial_limit_m` is unset, because there is no check to exempt from. A name "
+            "that is not a node of the translated network is refused when the shared build writes the pipe "
+            "network. Each exempted node is printed with its terrain and top inlet elevation, and every other "
+            "node is still checked. A non-empty list enters the `hecras2dpipe` shared-build stamp. Use it for a "
+            "node whose buried top inlet is a known, accepted representation, such as an outfall into a pond."
+        ),
+        json_schema_extra=field_meta(),
+    )
     # ATTRIBUTES
     landuse_lookup_class_id_colname: str | None = Field(
         None,
@@ -665,6 +690,23 @@ class system_config(cfgBaseModel):
                 )
         return v
 
+    @field_validator("hecras_pipe_top_inlet_burial_limit_m", mode="after")
+    @classmethod
+    def _check_hecras_pipe_top_inlet_burial_limit(cls, v):
+        """Refuse a burial limit that is not a positive finite depth."""
+        if v is not None and (not math.isfinite(v) or v <= 0.0):
+            raise ValueError(f"hecras_pipe_top_inlet_burial_limit_m must be a positive finite depth, got {v}")
+        return v
+
+    @field_validator("hecras_pipe_top_inlet_burial_exempt_nodes", mode="after")
+    @classmethod
+    def _check_hecras_pipe_top_inlet_burial_exempt_nodes(cls, v):
+        """Refuse a node name listed more than once."""
+        repeated = sorted({name for name in v if v.count(name) > 1})
+        if repeated:
+            raise ValueError(f"hecras_pipe_top_inlet_burial_exempt_nodes lists {repeated} more than once")
+        return v
+
     @field_validator("hecras_mesh", mode="after")
     @classmethod
     def _check_hecras_mesh_files_exist(cls, v, info):
@@ -714,6 +756,17 @@ class system_config(cfgBaseModel):
                 f"swmm_coupling_mode is '{self.swmm_coupling_mode}'; the file is read only when "
                 "swmm_coupling_mode is 'list'. Set swmm_coupling_mode: list to use the file, or remove "
                 "swmm_coupling_nodes_file."
+            )
+        return self
+
+    @model_validator(mode="after")
+    def validate_top_inlet_burial_exemptions(self):
+        """Refuse burial exemptions when no burial limit is set, since they would exempt nothing."""
+        if self.hecras_pipe_top_inlet_burial_exempt_nodes and self.hecras_pipe_top_inlet_burial_limit_m is None:
+            raise ValueError(
+                "system_config.hecras_pipe_top_inlet_burial_exempt_nodes is set "
+                f"({self.hecras_pipe_top_inlet_burial_exempt_nodes}) but hecras_pipe_top_inlet_burial_limit_m is "
+                "unset, so no burial check runs and the list exempts nothing. Set the limit, or remove the list."
             )
         return self
 

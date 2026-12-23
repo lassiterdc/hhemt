@@ -5952,3 +5952,19 @@ non_breaking_allowlist:
     layout_signature: 4a38a7a2542410a363891d92c1df06e8d53789e552df04cd2a51e584cc50d13f
     justification: |-
       Content after merging both new experiment-field buckets, hecras_pipe_node_location_override_m and hecras_solve_requires_launch_manifest; static classifier table only, no on-disk layout moves.
+  - path: src/hhemt/config/system.py
+    layout_signature: d1bb7a46d3ae32fa240ab555e35db4f1f35a54231266207b91209908a7db51c5
+    justification: |-
+      Adds hecras_pipe_top_inlet_burial_limit_m to the system config: an optional field that is unset by default, so an existing config loads unchanged and no on-disk layout moves.
+  - path: src/hhemt/config/reprex_taxonomy.py
+    layout_signature: daf174da0851ad0fbee5a30f8dbc9317960e3679faa78b9bc8200b27447e4b21
+    justification: |-
+      Buckets the new optional hecras_pipe_top_inlet_burial_limit_m field as an experiment field; static classifier table only, no on-disk layout moves.
+  - path: src/hhemt/config/system.py
+    layout_signature: e49a760e79a73adbf944d6653fbec6426ac9b19bb59dc5076f58028a669a02c6
+    justification: |-
+      Adds hecras_pipe_top_inlet_burial_exempt_nodes to the system config: an optional list that is empty by default, so an existing config loads unchanged and no on-disk layout moves.
+  - path: src/hhemt/config/reprex_taxonomy.py
+    layout_signature: 81d2bfa9c03b6aeb94d52a58e41fb286e8bf6d89a3dceed3b112259cb17521a8
+    justification: |-
+      Buckets the new optional hecras_pipe_top_inlet_burial_exempt_nodes field as an experiment field; static classifier table only, no on-disk layout moves.

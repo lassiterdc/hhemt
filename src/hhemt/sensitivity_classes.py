@@ -35,7 +35,8 @@ _PRODUCT_FIELDS = {
         analysis.timeseries_keep_triton_gridded analysis.flood_velocity_min_depth_m analysis.TRITON_raw_output_type
         analysis.TRITON_reporting_timestep_s analysis.open_boundaries analysis.open_boundaries_by_adapter
         system.hecras_mesh system.hecras_mannings system.hecras_pipe_node_min_area_m2
-        system.hecras_pipe_node_location_override_m analysis.TRITON_courant_number
+        system.hecras_pipe_node_location_override_m system.hecras_pipe_top_inlet_burial_limit_m
+        system.hecras_pipe_top_inlet_burial_exempt_nodes analysis.TRITON_courant_number
         analysis.TRITON_hextra_m analysis.TRITON_fixed_timestep analysis.TRITON_domain_decomposition
         analysis.TRITON_domain_decomposition_check_factor analysis.TRITON_progress_print_iterations
         analysis.TRITON_kokkos_print_configuration analysis.TRITON_kokkos_disable_warnings

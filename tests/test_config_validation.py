@@ -135,6 +135,49 @@ def test_system_config_explicit_toggle_dependency(tmp_path: Path):
         system_config.model_validate(cfg)
 
 
+@pytest.mark.parametrize("limit", [0.0, -1.0])
+def test_system_config_refuses_a_top_inlet_burial_limit_that_is_not_positive(tmp_path: Path, limit: float):
+    cfg = _minimal_system_config_dict(tmp_path)
+    cfg["hecras_pipe_top_inlet_burial_limit_m"] = limit
+
+    with pytest.raises(ValidationError, match="hecras_pipe_top_inlet_burial_limit_m must be a positive finite depth"):
+        load_system_config_from_dict(cfg)
+
+
+def test_system_config_accepts_a_positive_top_inlet_burial_limit_and_leaves_it_unset_by_default(tmp_path: Path):
+    cfg = _minimal_system_config_dict(tmp_path)
+    assert load_system_config_from_dict(cfg).hecras_pipe_top_inlet_burial_limit_m is None
+    cfg["hecras_pipe_top_inlet_burial_limit_m"] = 1.0
+    assert load_system_config_from_dict(cfg).hecras_pipe_top_inlet_burial_limit_m == 1.0
+
+
+def test_system_config_refuses_a_burial_exemption_listed_twice(tmp_path: Path):
+    cfg = _minimal_system_config_dict(tmp_path)
+    cfg["hecras_pipe_top_inlet_burial_limit_m"] = 1.0
+    cfg["hecras_pipe_top_inlet_burial_exempt_nodes"] = ["P1", "P2", "P1"]
+
+    with pytest.raises(
+        ValidationError, match=r"hecras_pipe_top_inlet_burial_exempt_nodes lists \['P1'\] more than once"
+    ):
+        load_system_config_from_dict(cfg)
+
+
+def test_system_config_refuses_burial_exemptions_without_a_burial_limit(tmp_path: Path):
+    cfg = _minimal_system_config_dict(tmp_path)
+    cfg["hecras_pipe_top_inlet_burial_exempt_nodes"] = ["P1"]
+
+    with pytest.raises(ValidationError, match="hecras_pipe_top_inlet_burial_limit_m is unset"):
+        load_system_config_from_dict(cfg)
+
+
+def test_system_config_accepts_burial_exemptions_with_a_burial_limit_and_defaults_to_none(tmp_path: Path):
+    cfg = _minimal_system_config_dict(tmp_path)
+    assert load_system_config_from_dict(cfg).hecras_pipe_top_inlet_burial_exempt_nodes == []
+    cfg["hecras_pipe_top_inlet_burial_limit_m"] = 1.0
+    cfg["hecras_pipe_top_inlet_burial_exempt_nodes"] = ["P1", "P2"]
+    assert load_system_config_from_dict(cfg).hecras_pipe_top_inlet_burial_exempt_nodes == ["P1", "P2"]
+
+
 def test_analysis_config_explicit_toggle_dependency(tmp_path: Path):
     cfg = _minimal_analysis_config_dict(tmp_path)
     cfg["toggle_external_boundaries"] = True

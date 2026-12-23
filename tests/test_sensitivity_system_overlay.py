@@ -73,6 +73,7 @@ _COMPANIONS: dict[str, tuple[str, ...]] = {
     "processed_yllcorner": ("processed_xllcorner", "ncols", "nrows"),
     "ncols": ("processed_xllcorner", "processed_yllcorner", "nrows"),
     "nrows": ("processed_xllcorner", "processed_yllcorner", "ncols"),
+    "hecras_pipe_top_inlet_burial_exempt_nodes": ("hecras_pipe_top_inlet_burial_limit_m",),
 }
 
 

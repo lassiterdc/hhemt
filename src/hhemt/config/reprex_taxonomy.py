@@ -204,6 +204,8 @@ _FIELD_BUCKET: dict[str, Bucket] = {
     "hecras_mannings": "experiment",
     "hecras_pipe_node_min_area_m2": "experiment",
     "hecras_pipe_node_location_override_m": "experiment",
+    "hecras_pipe_top_inlet_burial_limit_m": "experiment",
+    "hecras_pipe_top_inlet_burial_exempt_nodes": "experiment",
     "solver_images": "experiment",
     "supplementary_inputs": "experiment",
     "swmm_coupling_mode": "experiment",
