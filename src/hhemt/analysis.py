@@ -2378,26 +2378,18 @@ class TRITONSWMM_analysis:
     def prepare_launch_inputs(self, model_type: str, *, verbose: bool = False) -> bool:
         """Prepare every scenario's launch stage 0 and record the prepared files, without starting a solver.
 
-        Builds the case as a run does (system inputs, then every scenario's inputs), runs launch stage 0 of
-        every non-removed scenario through :func:`hhemt.run_simulation.run_launch_stages` with
-        ``stop_after_stage=0`` (the same stage assembly, image and wrapping a solve uses), and writes
-        ``launch_inputs_prepared.json`` at the analysis level::
-
-            {
-              "model_type": "<model_type>",
-              "scenarios": {
-                "<scenario_id>": {
-                  "scenario": "<scenario_id>",
-                  "verdict": "COMPLETE" | "INCOMPLETE" | "FAILED",
-                  "files": {"<path relative to the scenario sim folder>": "<sha256>", ...}
-                }
-              }
-            }
+        Builds the case as a run does, with the system inputs first and then every scenario's inputs. Runs launch
+        stage 0 of every non-removed scenario through ``hhemt.run_simulation.run_launch_stages`` with
+        ``stop_after_stage=0``, so the stage assembly, the image, and the wrapping are the ones a solve uses.
+        Writes ``launch_inputs_prepared.json`` at the analysis level. The record holds ``model_type`` and a
+        ``scenarios`` mapping keyed by scenario id. Each entry holds ``scenario``, a ``verdict`` that is
+        ``COMPLETE``, ``INCOMPLETE``, or ``FAILED``, and ``files``, a mapping from a path relative to the scenario
+        sim folder to the file's sha256.
 
         The stage-0 verdict is the adapter's ``judge_completion(run, 0)`` after the call. A scenario whose
-        stage 0 is not COMPLETE makes this method raise :class:`ProcessingError` naming the scenario ids, after
-        the record is written. It never sets ``simulation_completed``, emits no runner flag and performs no
-        incomplete-run accounting; an already COMPLETE stage 0 is not re-run.
+        stage 0 is not COMPLETE makes the method raise ``ProcessingError`` naming the scenario ids, after the
+        record is written. The method never sets ``simulation_completed``, emits no runner flag, and performs no
+        incomplete-run accounting. An already COMPLETE stage 0 is not re-run.
 
         Returns
         -------

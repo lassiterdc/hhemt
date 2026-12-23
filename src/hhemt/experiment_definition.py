@@ -576,6 +576,40 @@ def _verify_toolkit_pin_sdist(
         )
 
 
+def _prepare_launch_inputs_model(adapter_keys: list[str], requested: str | None) -> str:
+    """The one adapter key a ``--prepare-launch-inputs`` invocation prepares, from the analysis's listed keys.
+
+    With one listed key, ``requested`` may be omitted. With several listed keys, ``requested`` is required. A requested
+    key outside the registry or outside the analysis's list is refused, and the refusal names the listed keys.
+    """
+    from hhemt.adapters import registry
+
+    listed = list(adapter_keys)
+    if requested is None:
+        if len(listed) == 1:
+            return listed[0]
+        raise ConfigurationError(
+            field="prepare_launch_inputs_model",
+            message=(
+                f"--prepare-launch-inputs prepares one adapter's launch inputs, but this analysis lists {listed}; "
+                "--prepare-launch-inputs-model must name the one to prepare"
+            ),
+            fix_hint=f"Add --prepare-launch-inputs-model with one of {listed}",
+        )
+    if requested in listed:
+        return requested
+    why = (
+        "is not an adapter key the toolkit registers"
+        if not registry.is_registered(requested)
+        else "is not listed by this analysis"
+    )
+    raise ConfigurationError(
+        field="prepare_launch_inputs_model",
+        message=f"--prepare-launch-inputs-model {requested!r} {why}; this analysis lists {listed}",
+        fix_hint=f"Name one of {listed}",
+    )
+
+
 def run_experiment(
     definition_dir: str | Path,
     cluster: str,
@@ -589,6 +623,7 @@ def run_experiment(
     override_force_rerun: str | dict | None = None,
     override_clean_restart_member_ids: list[str] | None = None,
     prepare_launch_inputs: bool = False,
+    prepare_launch_inputs_model: str | None = None,
     debug: bool = False,
     **cli_overrides: object,
 ):
@@ -611,12 +646,25 @@ def run_experiment(
     ``resolve_overrides`` would compare the flag against the configs of the experiment definition. Today the
     flag has one effect. A coupled clean start asks the solver to keep the snapshot files of the previous run.
 
+    prepare_launch_inputs_model : the adapter key whose launch inputs ``prepare_launch_inputs`` prepares. With
+    one listed adapter the key may be omitted, and a given key must name that adapter. With several listed adapters
+    the key is required and must name one of them. The key is refused without ``prepare_launch_inputs``.
+
     The override gate prints the side-by-side table and requires explicit confirmation when
     `resolve_overrides` returns a non-empty list. A non-TTY
     invocation without `assume_yes` REFUSES and avoids silently preferring either
     source. Silently preferring the CLI is how a bare `run_mode=gpu` ran a CUDA-only
     build in CPU mode.
     """
+    if prepare_launch_inputs_model is not None and not prepare_launch_inputs:
+        raise ConfigurationError(
+            field="prepare_launch_inputs_model",
+            message=(
+                f"--prepare-launch-inputs-model {prepare_launch_inputs_model} names the adapter that "
+                "--prepare-launch-inputs prepares, but --prepare-launch-inputs was not given"
+            ),
+            fix_hint="Add --prepare-launch-inputs, or drop --prepare-launch-inputs-model",
+        )
     definition_dir = Path(definition_dir)
     definition = load_experiment_definition(definition_dir)
     # The pin's digest is checked before anything is built: a pin that names the wrong
@@ -637,17 +685,9 @@ def run_experiment(
         from hhemt.config.analysis import ordered_adapter_keys
         from hhemt.orchestration import WorkflowResult
 
-        adapter_keys = ordered_adapter_keys(tk.analysis.cfg_analysis)
-        if len(adapter_keys) != 1:
-            raise ConfigurationError(
-                field="adapter_keys",
-                message=(
-                    "--prepare-launch-inputs prepares one adapter's launch inputs, but this analysis lists "
-                    f"{list(adapter_keys)}; call analysis.prepare_launch_inputs(model_type) directly for each"
-                ),
-                fix_hint="List the single adapter whose launch inputs this prepare invocation serves",
-            )
-        model_type = adapter_keys[0]
+        model_type = _prepare_launch_inputs_model(
+            ordered_adapter_keys(tk.analysis.cfg_analysis), prepare_launch_inputs_model
+        )
         if dry_run:
             return WorkflowResult(
                 success=True,

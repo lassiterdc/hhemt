@@ -589,12 +589,12 @@ def emit_bundle(
     producer's directories, interpreter, login name, and SLURM account replaced by
     the closed ``{hhemt_*}`` tokens of ``_placeholders`` as the member is written into the
     zip. Declared inputs, meaning the files ``_copy_declared_inputs`` carries, and binary
-    members are copied through byte for byte, except the configured ``SWMM_model``: it is
-    carried as a rewritten copy with every ``FILE`` row replaced by a toolkit-minted
-    ``hhemt_ref_{section}_{row}`` name, and every engine-opened input (``[TIMESERIES]`` FILE,
-    ``[TEMPERATURE]`` FILE, ``[FILES]`` USE) is carried beside it under that name.
-    ``bundle_manifest.json`` records the model's sha256 before and after the rewrite and each
-    carried file's name, section, row index and sha256 under ``swmm_model_refs``.
+    members are copied through byte for byte. The configured ``SWMM_model`` is the exception.
+    The bundle carries a rewritten copy of the model with every ``FILE`` row replaced by a
+    toolkit-minted ``hhemt_ref_{section}_{row}`` name. Every engine-opened input, namely a
+    ``[TIMESERIES]`` FILE, a ``[TEMPERATURE]`` FILE, or a ``[FILES]`` USE, is carried beside the
+    model under that name. ``bundle_manifest.json`` records the model's sha256 before and after the
+    rewrite and, under ``swmm_model_refs``, each carried file's name, section, row index, and sha256.
 
     Parameters
     ----------

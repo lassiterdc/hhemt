@@ -181,6 +181,104 @@ def test_dry_run_with_prepare_launch_inputs_prepares_nothing(tmp_path, monkeypat
     assert prepared == []
 
 
+# --- --prepare-launch-inputs-model: one adapter of a multi-adapter analysis (G35 Q1) ---------------------------
+
+COMBINED = ["hecras2dpipe", "tritonswmm"]
+
+
+def _prepare_seams(monkeypatch, adapter_keys: list[str]) -> dict[str, list]:
+    """Stub the definition load, the pin check, the override gate and the build; record what each saw."""
+    seen: dict[str, list] = {"prepared": [], "pin_checked": [], "gated": []}
+    analysis = SimpleNamespace(
+        cfg_analysis=SimpleNamespace(adapter_keys=list(adapter_keys)),
+        df_sims=pd.DataFrame(index=[0]),
+        prepare_launch_inputs=lambda model_type, verbose=False: seen["prepared"].append(model_type) or True,
+    )
+    monkeypatch.setattr(
+        experiment_definition, "load_experiment_definition", lambda d: SimpleNamespace(toolkit_pin="pin")
+    )
+    monkeypatch.setattr(
+        experiment_definition, "_verify_toolkit_pin_sdist", lambda pin, **k: seen["pin_checked"].append(pin)
+    )
+    monkeypatch.setattr(experiment_definition, "resolve_overrides", lambda *a, **k: seen["gated"].append(True) or [])
+    monkeypatch.setattr(
+        experiment_definition, "build_case_from_definition", lambda *a, **k: SimpleNamespace(analysis=analysis)
+    )
+    return seen
+
+
+def test_a_named_model_of_a_combined_analysis_is_the_only_one_prepared_after_the_pin_and_override_checks(
+    tmp_path, monkeypatch
+):
+    seen = _prepare_seams(monkeypatch, COMBINED)
+    result = experiment_definition.run_experiment(
+        tmp_path, "local", prepare_launch_inputs=True, prepare_launch_inputs_model="hecras2dpipe"
+    )
+    assert seen == {"prepared": ["hecras2dpipe"], "pin_checked": ["pin"], "gated": [True]}
+    assert result.success and "hecras2dpipe" in result.message
+
+
+def test_a_combined_analysis_without_a_named_model_is_refused_naming_the_option_and_the_listed_keys(
+    tmp_path, monkeypatch
+):
+    seen = _prepare_seams(monkeypatch, COMBINED)
+    with pytest.raises(ConfigurationError, match="--prepare-launch-inputs-model must name") as refused:
+        experiment_definition.run_experiment(tmp_path, "local", prepare_launch_inputs=True)
+    assert all(key in str(refused.value) for key in COMBINED)
+    assert seen["prepared"] == []
+
+
+def test_an_unknown_model_key_is_refused_as_unregistered(tmp_path, monkeypatch):
+    seen = _prepare_seams(monkeypatch, COMBINED)
+    with pytest.raises(ConfigurationError, match="'hecras2dpip' is not an adapter key the toolkit registers"):
+        experiment_definition.run_experiment(
+            tmp_path, "local", prepare_launch_inputs=True, prepare_launch_inputs_model="hecras2dpip"
+        )
+    assert seen["prepared"] == []
+
+
+def test_a_registered_model_key_the_analysis_does_not_list_is_refused_as_unlisted(tmp_path, monkeypatch):
+    from hhemt.adapters import registry
+
+    unlisted = next(key for key in registry.keys() if key not in COMBINED)
+    seen = _prepare_seams(monkeypatch, COMBINED)
+    with pytest.raises(ConfigurationError, match=f"'{unlisted}' is not listed by this analysis"):
+        experiment_definition.run_experiment(
+            tmp_path, "local", prepare_launch_inputs=True, prepare_launch_inputs_model=unlisted
+        )
+    assert seen["prepared"] == []
+
+
+@pytest.mark.parametrize("named", [None, "hecras2dpipe"], ids=["omitted", "naming-the-one-listed"])
+def test_a_single_adapter_analysis_prepares_its_adapter_with_or_without_the_option(tmp_path, monkeypatch, named):
+    seen = _prepare_seams(monkeypatch, ["hecras2dpipe"])
+    experiment_definition.run_experiment(
+        tmp_path, "local", prepare_launch_inputs=True, prepare_launch_inputs_model=named
+    )
+    assert seen["prepared"] == ["hecras2dpipe"]
+
+
+def test_a_single_adapter_analysis_refuses_an_option_naming_another_key(tmp_path, monkeypatch):
+    seen = _prepare_seams(monkeypatch, ["hecras2dpipe"])
+    with pytest.raises(ConfigurationError, match="'tritonswmm' is not listed by this analysis"):
+        experiment_definition.run_experiment(
+            tmp_path, "local", prepare_launch_inputs=True, prepare_launch_inputs_model="tritonswmm"
+        )
+    assert seen["prepared"] == []
+
+
+def test_the_model_option_without_prepare_launch_inputs_is_refused_before_anything_is_loaded(tmp_path, monkeypatch):
+    seen = _prepare_seams(monkeypatch, COMBINED)
+
+    def _load(_dir):
+        raise AssertionError("the definition must not be loaded")
+
+    monkeypatch.setattr(experiment_definition, "load_experiment_definition", _load)
+    with pytest.raises(ConfigurationError, match="--prepare-launch-inputs was not given"):
+        experiment_definition.run_experiment(tmp_path, "local", prepare_launch_inputs_model="hecras2dpipe")
+    assert seen == {"prepared": [], "pin_checked": [], "gated": []}
+
+
 @pytest.fixture(autouse=True)
 def _stub_stage_image(monkeypatch):
     """The stub solver images name no file; a stage runs as its own executable."""

@@ -378,6 +378,31 @@ def test_override_force_rerun_reaches_run_experiment(definition_dir, monkeypatch
     assert captured["override_force_rerun"] is None, "omitted means read the config field"
 
 
+# R2 exclusion: retained, not converted — the run is stubbed, so no analysis tree is consumed and no
+# completed-tree fixture applies. Evidence:
+#     monkeypatch.setattr(eb, "run_experiment", fn)
+def test_prepare_launch_inputs_model_reaches_run_experiment(definition_dir, monkeypatch):
+    """RED pre-fix: Typer refused the unknown option (exit 2). The key arrives at the seam unchanged."""
+    captured: dict = {}
+    _patch_seam(monkeypatch, _returning(WorkflowResult(success=True, mode="local"), captured))
+    argv = _base_argv(definition_dir) + ["--prepare-launch-inputs", "--prepare-launch-inputs-model", "hecras2dpipe"]
+    result = runner.invoke(app, argv)
+    assert result.exit_code == 0, result.output
+    assert captured["prepare_launch_inputs"] is True
+    assert captured["prepare_launch_inputs_model"] == "hecras2dpipe"
+
+    result = runner.invoke(app, _base_argv(definition_dir) + ["--prepare-launch-inputs"])
+    assert result.exit_code == 0
+    assert captured["prepare_launch_inputs_model"] is None, "omitted means the analysis's one adapter"
+
+
+def test_prepare_launch_inputs_model_without_the_prepare_flag_exits_2_naming_the_flag(definition_dir):
+    """The real `run_experiment` refuses the pairing before it opens the (empty) definition."""
+    result = runner.invoke(app, _base_argv(definition_dir) + ["--prepare-launch-inputs-model", "hecras2dpipe"])
+    assert result.exit_code == 2, result.output
+    assert "--prepare-launch-inputs was not given" in result.output + result.stderr
+
+
 _MAPPED_INSTANCES: list[tuple[str, Exception]] = [
     ("CLIValidationError", CLIValidationError("--x", "bad")),
     ("ConfigurationError", ConfigurationError("field", "bad")),

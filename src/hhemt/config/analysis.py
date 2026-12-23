@@ -903,10 +903,10 @@ class analysis_config(cfgBaseModel):
         description=(
             "Require a HEC-RAS solve to run only over launch inputs a current release approved. When true, "
             "run_plan plans only the scenarios the analysis-level launch_release.json names as released and "
-            "reports the rest as held_scenario_ids; a storm whose launch stage 0 (prepare) is not COMPLETE gets "
-            "a refusal stage instead of preparation; and the solve stage checks launch_manifest.sha256 in the "
-            "event folder before RasUnsteady starts, refusing when the manifest is absent or any listed file "
-            "differs. Default false keeps today's launch chain and run plan unchanged."
+            "reports the rest as held_scenario_ids. A storm whose launch stage 0, the preparation stage, is not "
+            "COMPLETE gets a refusal stage in place of preparation. The solve stage checks launch_manifest.sha256 "
+            "in the event folder before RasUnsteady starts, refusing when the manifest is absent or any listed "
+            "file differs. Default false keeps today's launch chain and run plan unchanged."
         ),
         json_schema_extra=field_meta(),
     )
@@ -997,10 +997,10 @@ class analysis_config(cfgBaseModel):
         gt=0,
         description=(
             "Memory allocation, in MB, for each per-scenario `consolidate_scenario` SLURM rule when "
-            "toggle_consolidate_timeseries is on. The rule writes its own event's region of every series "
+            "toggle_consolidate_timeseries is on. The rule writes the event's region of every series "
             "group into the analysis store. The default 16384 reproduces the value the rule carried as a "
             "hardcoded literal, so an analysis config that omits this field is unchanged. With "
-            "toggle_consolidate_timeseries off the rule asks for a fixed 2048 MB and this field is not read."
+            "toggle_consolidate_timeseries off the rule asks for a fixed 2048 MB and ignores this field."
         ),
     )
     hpc_mem_allocation_for_setup_mb: int = Field(
@@ -1081,9 +1081,9 @@ class analysis_config(cfgBaseModel):
             "memory is set by hpc_mem_allocation_for_scenario_consolidation_mb, when "
             "toggle_consolidate_timeseries is on. The default 120 reproduces the value the rule carried "
             "as a hardcoded literal, so an analysis config that omits this field is unchanged. With "
-            "toggle_consolidate_timeseries off the rule asks for a fixed 10 minutes and this field is not "
-            "read. The field is distinct from hpc_runtime_min_for_analysis_output_consolidation, which "
-            "sets the analysis-level `consolidate` rule."
+            "toggle_consolidate_timeseries off the rule asks for a fixed 10 minutes and ignores this field. "
+            "The field is distinct from hpc_runtime_min_for_analysis_output_consolidation, the field for the "
+            "analysis-level `consolidate` rule."
         ),
     )
     hpc_max_wait_for_inflight_min: int = Field(
@@ -1803,12 +1803,13 @@ class analysis_config(cfgBaseModel):
             "When True, the toolkit writes the line `swmm_diag_exchange_hold=1` into the TRITON cfg of each coupled "
             "scenario. The solver then records, for every TRITON step, the surface depth the exchange read at each "
             "coupling node and each driven outfall before the exchange applied, into exchange_hold.bin, with the "
-            "outfall names beside it in outfall_stage.nodes. The toolkit checks that the file and the name list exist "
-            "after the run. The toolkit neither ingests nor consolidates the file, and the verification measures "
-            "read it lazily from the scenario's solver output. "
-            "The solver refuses the capture with a coupling interval other than 1, with a lag and with a resume from "
-            "a checkpoint, so preflight refuses True with swmm_coupling_interval above 1 or swmm_coupling_lag of 1. "
-            "The capture is independent of toggle_coupling_diagnostics, which selects neither the key nor the file. "
+            "outfall names beside the file in outfall_stage.nodes. The toolkit checks that the file and the name "
+            "list exist after the run. The toolkit neither ingests nor consolidates the file, and the verification "
+            "measures read the file lazily from the scenario's solver output. "
+            "The solver refuses the capture with a coupling interval other than 1, with a lag, and with a resume "
+            "from a checkpoint, so preflight refuses True with swmm_coupling_interval above 1 or swmm_coupling_lag "
+            "of 1. The capture is independent of toggle_coupling_diagnostics, and toggle_coupling_diagnostics "
+            "selects neither the key nor the file. "
             "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses True when "
             "the coupled model is off. The default False appends no line, so a run that leaves the field unset "
             "emits a cfg byte-identical to a cfg emitted before the field existed. "
@@ -1822,12 +1823,12 @@ class analysis_config(cfgBaseModel):
         default=False,
         description=(
             "When True, the toolkit writes the line `swmm_diag_conduit_attribution=1` into the TRITON cfg of each "
-            "coupled scenario. The solver then records, for every conduit and every print interval, the start and "
-            "end volume snapshots, the two end areas, the two end attributions and the absolute flow volume into "
-            "swmm_conduit_attribution.bin, with the conduit names beside it in swmm_conduit_attribution.links. "
-            "The toolkit checks that the file and the name list exist after the run. The toolkit neither ingests "
-            "nor consolidates the file, and the verification measures read it lazily from the scenario's solver "
-            "output. The capture changes no hydraulic state. "
+            "coupled scenario. At each print interval the solver then records, per conduit, the start volume "
+            "snapshot, the end volume snapshot, the end areas, the end attributions, and the absolute flow volume "
+            "into swmm_conduit_attribution.bin, with the conduit names beside the file in "
+            "swmm_conduit_attribution.links. The toolkit checks that the file and the name list exist after the "
+            "run. The toolkit neither ingests nor consolidates the file, and the verification measures read the "
+            "file lazily from the scenario's solver output. The capture changes no hydraulic state. "
             "The capture is independent of toggle_coupling_diagnostics. Applies only to a coupled system with the "
             "`tritonswmm` adapter listed, and preflight refuses True when the coupled model is off. The default "
             "False appends no line, so a run that leaves the field unset emits a cfg byte-identical to a cfg "
@@ -1842,15 +1843,15 @@ class analysis_config(cfgBaseModel):
         default=None,
         description=(
             "Selects the SWMM nodes whose per-routing-step terms the solver records, into swmm_node_trace.bin, "
-            "with the traced node names in file order beside it in swmm_node_trace.nodes. The value is the "
+            "with the traced node names in file order beside the file in swmm_node_trace.nodes. The value is the "
             "absolute path of a text file that names the nodes, and the file must exist when the analysis runs. "
-            "The path is absolute because the solver reads the file from its own working directory, where a "
+            "The path is absolute because the solver reads the file from the solver's working directory, where a "
             "relative name resolves to a different file or to none. "
             'The toolkit writes the line `swmm_diag_node_trace="{path}"` into the TRITON cfg of each coupled '
             "scenario. The toolkit checks that the file and the name list exist after the run. The toolkit "
-            "neither ingests nor consolidates the file, and the verification measures read it lazily from the "
-            "scenario's solver output. The record holds 152 bytes per traced node per routing step, so name only "
-            "the nodes you need. The capture changes no hydraulic state and is independent of "
+            "neither ingests nor consolidates the file, and the verification measures read the file lazily from "
+            "the scenario's solver output. The record holds 152 bytes per traced node per routing step, so name "
+            "only the nodes you need. The capture changes no hydraulic state and is independent of "
             "toggle_coupling_diagnostics. Applies only to a coupled system with the `tritonswmm` adapter listed, "
             "and preflight refuses a value when the coupled model is off. The default None appends no line. "
             "The spelling of the key is load-bearing in the solver repository, and the solver pin is part of the "
@@ -1863,13 +1864,14 @@ class analysis_config(cfgBaseModel):
         default=False,
         description=(
             "Test switch. When True, the toolkit writes the line `swmm_test_ponded_state_consistent=1` into the "
-            "TRITON cfg of each coupled scenario, and the solver changes one term in its node-depth update so the "
-            "ponded state stays consistent with the depth. It is an experiment arm that changes the hydraulics by "
-            "design, so a run with it on is not comparable with a run with it off. "
+            "TRITON cfg of each coupled scenario. The solver then changes a single term in the solver's node-depth "
+            "update so the ponded state stays consistent with the depth. The switch is an experiment arm that "
+            "changes the hydraulics by design, so a run with the switch on is not comparable with a run with the "
+            "switch off. "
             "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses True "
             "when the coupled model is off. The default False appends no line, so a run that leaves the field "
             "unset emits a cfg byte-identical to a cfg emitted before the field existed. The spelling of the key "
-            "is load-bearing in the solver repository, and a solver that predates the key ignores it."
+            "is load-bearing in the solver repository, and a solver that predates the key ignores the key."
         ),
         json_schema_extra=field_meta(),
     )
@@ -1877,13 +1879,13 @@ class analysis_config(cfgBaseModel):
         default=False,
         description=(
             "Test switch. When True, the toolkit writes the line `swmm_test_store_drop_booked=1` into the TRITON "
-            "cfg of each coupled scenario, and the solver books the store a node releases when its depth drops "
-            "instead of discarding it. It is an experiment arm that changes the hydraulics by design, so a run "
-            "with it on is not comparable with a run with it off. "
+            "cfg of each coupled scenario. The solver then books the store a node releases when the node's depth "
+            "drops, where the stock solver discards that store. The switch is an experiment arm that changes the "
+            "hydraulics by design, so a run with the switch on is not comparable with a run with the switch off. "
             "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses True "
             "when the coupled model is off. The default False appends no line, so a run that leaves the field "
             "unset emits a cfg byte-identical to a cfg emitted before the field existed. The spelling of the key "
-            "is load-bearing in the solver repository, and a solver that predates the key ignores it."
+            "is load-bearing in the solver repository, and a solver that predates the key ignores the key."
         ),
         json_schema_extra=field_meta(),
     )
@@ -1891,13 +1893,13 @@ class analysis_config(cfgBaseModel):
         default=False,
         description=(
             "Test switch. When True, the toolkit writes the line `swmm_test_min_surfarea_off=1` into the TRITON "
-            "cfg of each coupled scenario, and the solver drops the minimum surface area term from its node-depth "
-            "update. It is an experiment arm that changes the hydraulics by design, so a run with it on is not "
-            "comparable with a run with it off. "
+            "cfg of each coupled scenario. The solver then drops the minimum surface area term from the solver's "
+            "node-depth update. The switch is an experiment arm that changes the hydraulics by design, so a run "
+            "with the switch on is not comparable with a run with the switch off. "
             "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses True "
             "when the coupled model is off. The default False appends no line, so a run that leaves the field "
             "unset emits a cfg byte-identical to a cfg emitted before the field existed. The spelling of the key "
-            "is load-bearing in the solver repository, and a solver that predates the key ignores it."
+            "is load-bearing in the solver repository, and a solver that predates the key ignores the key."
         ),
         json_schema_extra=field_meta(),
     )
@@ -1905,28 +1907,29 @@ class analysis_config(cfgBaseModel):
         default=False,
         description=(
             "Test switch. When True, the toolkit writes the line `swmm_test_relaxation_converged=1` into the "
-            "TRITON cfg of each coupled scenario, and the solver takes the relaxed depth of a node as its "
-            "converged depth. It is an experiment arm that changes the hydraulics by design, so a run with it on "
-            "is not comparable with a run with it off. "
+            "TRITON cfg of each coupled scenario. The solver then takes the relaxed depth of a node as the node's "
+            "converged depth. The switch is an experiment arm that changes the hydraulics by design, so a run "
+            "with the switch on is not comparable with a run with the switch off. "
             "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses True "
             "when the coupled model is off. The default False appends no line, so a run that leaves the field "
             "unset emits a cfg byte-identical to a cfg emitted before the field existed. The spelling of the key "
-            "is load-bearing in the solver repository, and a solver that predates the key ignores it."
+            "is load-bearing in the solver repository, and a solver that predates the key ignores the key."
         ),
         json_schema_extra=field_meta(),
     )
     require_launch_provenance: bool = Field(
         default=False,
         description=(
-            "Sets whether each coupled solver launch is bound to the build that produced it. At the default False "
-            "nothing changes: no build receipt is read, no launch record is written and no launch is refused. At "
-            "True, immediately before the toolkit spawns the coupled solver of a scenario it writes "
-            "launch_record.json into the scenario's log directory, with the resolved real path and the sha256 of the "
-            "executable (of the container image, with the executable path inside it, for a container launch) and "
-            "the build_receipt.json that the compile step wrote beside the executable. It refuses the launch, and "
-            "writes the refusal into the record, when the receipt is absent, when its executable sha256 differs from "
-            "the launched executable's, or when its commit differs from the commit that TRITONSWMM_branch_key "
-            "resolves to. A scenario already completed is reused without a spawn, and writes no launch record. "
+            "Sets whether each coupled solver launch is bound to the build that produced the launched executable. "
+            "At the default False the toolkit reads no build receipt, writes no launch record, and refuses no "
+            "launch. At True, immediately before the toolkit spawns the coupled solver of a scenario, the toolkit "
+            "writes launch_record.json into the scenario's log directory. The record holds the resolved real path "
+            "and the sha256 of the executable, and the build_receipt.json that the compile step wrote beside the "
+            "executable. For a container launch the record holds the sha256 of the container image and the "
+            "executable path inside the image. The toolkit refuses the launch, and writes the refusal into the "
+            "record, when the receipt is absent, when the receipt's executable sha256 differs from the launched "
+            "executable's, or when the receipt's commit differs from the commit that TRITONSWMM_branch_key "
+            "resolves to. A scenario already completed is reused without a spawn and writes no launch record. "
             "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses True when "
             "the coupled model is off or the system config sets no TRITONSWMM_branch_key."
         ),

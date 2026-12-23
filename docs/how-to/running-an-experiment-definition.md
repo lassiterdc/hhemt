@@ -96,6 +96,20 @@ Keep `--mode resume` and pass `--override-force-rerun` to rerun completed scenar
 hhemt run-experiment --experiment experiments/my_experiment --cluster uva --override-force-rerun all
 ```
 
+## Preparing launch inputs only
+
+`--prepare-launch-inputs` runs each scenario's preparation stage for one adapter and writes `launch_inputs_prepared.json`, and starts no solver stage. The toolkit-pin check and the override gate run first, as for a full run. When the analysis lists one adapter, the flag prepares that adapter. When the analysis lists several, `--prepare-launch-inputs-model` names the one to prepare:
+
+```bash
+hhemt run-experiment --experiment experiments/my_experiment --cluster uva --prepare-launch-inputs --prepare-launch-inputs-model hecras2dpipe
+```
+
+The command exits 2 in the following cases:
+
+- The analysis lists several adapters and the option is missing.
+- The option names a key outside the registered adapters or outside the analysis's list.
+- The option comes without `--prepare-launch-inputs`.
+
 ## Waiting for completion
 
 For an experiment dispatched through SLURM, `--wait` and `--no-wait` control whether the verb blocks until the workflow finishes. With neither flag, the verb waits inside an sbatch allocation and returns immediately on a login node. Inside an allocation `$SLURM_JOB_ID` is set, and the detached orchestrator would otherwise die with the allocation. A detached invocation exits `0` as soon as the workflow is submitted. The exit code reports the outcome of the workflow only when the verb waits.

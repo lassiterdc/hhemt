@@ -4,6 +4,10 @@
 # reason: one line stating what a search of src/hhemt shows for the field's name.
 # The test fails on an unread field with no entry and on an entry whose field is read or gone.
 entries:
+  - field: "src/hhemt/config/analysis.py::analysis_config.open_boundaries"
+    reason: "Outside src/hhemt/config/ the field is read only through effective_open_boundaries in config/analysis.py, which scenario.py and validation.py call; the test counts no read inside the config package."
+  - field: "src/hhemt/config/analysis.py::analysis_config.toggle_timeseries_two_pass_fallback"
+    reason: "Outside src/hhemt/config/ processing_analysis.py reads the field by the name held in _TWO_PASS_SETTING, and consolidate_workflow.py names the field only in message strings; the test counts neither as a read."
   - field: "src/hhemt/config/bundle_exclude.py::BundleExcludeConfig.exclusions"
     reason: "Kept by the developer's ruling of 2026-11-03 12:20 (\"agred and approved on all fronts\"). Outside src/hhemt/config/ the name appears only in a comment, docstring or message string in bundle/_emit.py, publishing.py and validation.py; no module reads it."
   - field: "src/hhemt/config/case_manifest.py::CaseManifest.resource_version"
@@ -16,8 +20,6 @@ entries:
     reason: "Kept by the developer's ruling of 2026-11-03 12:20 (\"agred and approved on all fronts\"). Outside src/hhemt/config/ the name appears only in a comment, docstring or message string in bundle/_emit.py; no module reads it."
   - field: "src/hhemt/config/experiment_definition.py::DatasetRef.local_path"
     reason: "Kept by the developer's ruling of 2026-11-03 12:20 (\"agred and approved on all fronts\"). The name appears in src/hhemt only inside the config package (experiment_definition.py); no module outside it names the field."
-  - field: "src/hhemt/config/experiment_definition.py::ExperimentConfig.inputs"
-    reason: "Kept by the developer's ruling of 2026-11-03 12:20 (\"agred and approved on all fronts\"). Outside src/hhemt/config/ the name appears only as a parameter name in report_renderers/metadata.py, workflow.py; a variable name in report_renderers/metadata.py, slurm_store.py, workflow.py; a text of a non-Python file in report_templates/captions/system_map.rst, sif/recipes/openmpi-cpu.def; the test counts none of these as a read."
   - field: "src/hhemt/config/globus.py::PostRunTransferConfig.destination_endpoint_uuid"
     reason: "Kept by the developer's ruling of 2026-11-03 12:20 (\"agred and approved on all fronts\"). The name appears in src/hhemt only inside the config package (globus.py); no module outside it names the field."
   - field: "src/hhemt/config/globus.py::PostRunTransferConfig.include_sims"

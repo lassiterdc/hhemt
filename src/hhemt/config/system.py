@@ -452,11 +452,11 @@ class system_config(cfgBaseModel):
         description=(
             "Minimum base area, in m2, of named SWMM nodes in the `hecras2dpipe` pipe network, by node name. "
             "Empty by default. After the translator lowers the larger end of a conduit whose end nodes' base "
-            "areas differ by more than a factor of 1000, it raises each named node to the larger of its "
-            "translated area and the minimum. A name that is not a node of the translated network is refused "
-            "when the pipe network is translated. The table enters the `hecras2dpipe` shared-build stamp, so "
-            "a changed table builds a new shared geometry. Use it to hold a small junction above the area at "
-            "which the HEC-RAS pipe solver goes unstable next to a large neighbour."
+            "areas differ by more than a factor of 1000, the translator raises each named node to the larger of "
+            "the node's translated area and the minimum. A name outside the translated network is refused when "
+            "the pipe network is translated. The table enters the `hecras2dpipe` shared-build stamp, so a changed "
+            "table builds a new shared geometry. Use the table to hold a small junction above the area where the "
+            "HEC-RAS pipe solver goes unstable next to a large neighbour."
         ),
         json_schema_extra=field_meta(),
     )
@@ -464,12 +464,12 @@ class system_config(cfgBaseModel):
         default_factory=dict,
         description=(
             "Location override, in the system horizontal CRS, of named SWMM nodes in the `hecras2dpipe` pipe "
-            "network, by node name as `[x, y]`. Empty by default. Applies to the HEC-RAS pipe geometry only: the "
-            "named node's point is written at `[x, y]`, its terrain elevation is sampled there, and its conduits end "
-            "there. SWMM and TRITON inputs are unchanged. A name that is not a node of the translated network is "
-            "refused when the pipe network is translated. The table enters the `hecras2dpipe` shared-build stamp, "
-            "so a changed table builds a new shared geometry. Use it to reconnect a node whose inlet lies at "
-            "another surface location."
+            "network, by node name as `[x, y]`. Empty by default. The override applies to the HEC-RAS pipe "
+            "geometry only. The named node's point is written at `[x, y]`, the node's terrain elevation is sampled "
+            "there, and the node's conduits end there. SWMM and TRITON inputs are unchanged. A name outside the "
+            "translated network is refused when the pipe network is translated. The table enters the "
+            "`hecras2dpipe` shared-build stamp, so a changed table builds a new shared geometry. Use the table to "
+            "reconnect a node whose inlet lies at another surface location."
         ),
         json_schema_extra=field_meta(),
     )
@@ -478,10 +478,11 @@ class system_config(cfgBaseModel):
         description=(
             "Burial limit, in m, of a top inlet in the `hecras2dpipe` pipe network. Unset by default, and then no "
             "node is checked. When set, the shared build refuses every node whose top inlet elevation lies more "
-            "than this depth below the prepared DEM's terrain at the node's final, override-applied position, "
-            "naming the node, its terrain and its inlet elevation. Side inlets are not checked. Positive when set. "
-            "A set value enters the `hecras2dpipe` shared-build stamp. Use it to catch a node whose point fell on "
-            "a building or another raised cell, so its inlet is buried far below the surface it should drain."
+            "than the limit below the prepared DEM's terrain at the node's final, override-applied position. The "
+            "refusal names the node, the terrain, and the inlet elevation. Side inlets are not checked. Positive "
+            "when set. A set value enters the `hecras2dpipe` shared-build stamp. Use the limit to catch a node "
+            "whose point fell on a building or another raised cell, so the node's inlet is buried far below the "
+            "surface the inlet should drain."
         ),
         json_schema_extra=field_meta(),
     )
@@ -490,11 +491,11 @@ class system_config(cfgBaseModel):
         description=(
             "Names of SWMM nodes in the `hecras2dpipe` pipe network that the top-inlet burial check skips. Empty "
             "by default. Each name appears once. A non-empty list is refused when "
-            "`hecras_pipe_top_inlet_burial_limit_m` is unset, because there is no check to exempt from. A name "
-            "that is not a node of the translated network is refused when the shared build writes the pipe "
-            "network. Each exempted node is printed with its terrain and top inlet elevation, and every other "
-            "node is still checked. A non-empty list enters the `hecras2dpipe` shared-build stamp. Use it for a "
-            "node whose buried top inlet is a known, accepted representation, such as an outfall into a pond."
+            "`hecras_pipe_top_inlet_burial_limit_m` is unset, because no burial check runs then. A name outside "
+            "the translated network is refused when the shared build writes the pipe network. Each exempted node "
+            "is printed with the node's terrain and top inlet elevation, and every other node is still checked. A "
+            "non-empty list enters the `hecras2dpipe` shared-build stamp. Use the list for a node whose buried top "
+            "inlet is a known, accepted representation, such as an outfall into a pond."
         ),
         json_schema_extra=field_meta(),
     )

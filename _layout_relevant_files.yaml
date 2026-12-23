@@ -5968,3 +5968,11 @@ non_breaking_allowlist:
     layout_signature: 81d2bfa9c03b6aeb94d52a58e41fb286e8bf6d89a3dceed3b112259cb17521a8
     justification: |-
       Buckets the new optional hecras_pipe_top_inlet_burial_exempt_nodes field as an experiment field; static classifier table only, no on-disk layout moves.
+  - path: src/hhemt/config/system.py
+    layout_signature: 46edc7b9f3ea5d85fd42e8865560eb7f61069b5ca45bfdebe5f89dd37fcd6c72
+    justification: |-
+      Rewrites the descriptions of the hecras_pipe node and top-inlet fields to the docs style brief; field names, types and defaults are unchanged, so no on-disk layout moves.
+  - path: src/hhemt/config/analysis.py
+    layout_signature: 7800c4587f3808f725ea3fdf03acb081607336943472923e1a5a36c0e1a81001
+    justification: |-
+      Rewrites field descriptions to the docs style brief; field names, types and defaults are unchanged, so no on-disk layout moves.
