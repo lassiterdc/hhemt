@@ -181,13 +181,15 @@ SWMM_STOCK_PONDING_KEY = "swmm_stock_ponding"
 SWMM_DIAG_EXCHANGE_HOLD_KEY = "swmm_diag_exchange_hold"
 SWMM_DIAG_CONDUIT_ATTRIBUTION_KEY = "swmm_diag_conduit_attribution"
 SWMM_DIAG_NODE_TRACE_KEY = "swmm_diag_node_trace"
-#: The four default-off test switches of the solver. Each cfg key is spelled as the analysis field that selects it, and
-#: the mapping placeholder is the upper-cased name without the ``swmm_`` prefix.
+#: The default-off test switches of the solver that have an analysis field. Each cfg key is spelled as the field that
+#: selects it, and the mapping placeholder is the upper-cased name without the ``swmm_`` prefix.
 SWMM_TEST_SWITCHES = (
     ("TEST_PONDED_STATE_CONSISTENT", "swmm_test_ponded_state_consistent"),
     ("TEST_STORE_DROP_BOOKED", "swmm_test_store_drop_booked"),
     ("TEST_MIN_SURFAREA_OFF", "swmm_test_min_surfarea_off"),
     ("TEST_RELAXATION_CONVERGED", "swmm_test_relaxation_converged"),
+    ("TEST_CROWN_AREA_OFF", "swmm_test_crown_area_off"),
+    ("TEST_PRINT_STEP_SHARED", "test_print_step_shared"),
 )
 SWMM_COUPLING_INTERVAL_KEY = "swmm_coupling_interval"
 SWMM_COUPLING_LAG_KEY = "swmm_coupling_lag"

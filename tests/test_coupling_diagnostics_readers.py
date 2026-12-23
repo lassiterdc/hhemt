@@ -53,6 +53,8 @@ from hhemt.coupling_diagnostics import (
 )
 from hhemt.coupling_exchange import FT3_TO_M3_FACTOR
 from hhemt.exceptions import ProcessingError
+from hhemt.verification.ledger import node_volume_rows
+from hhemt.verification.node_tolerance import NodeTolerance
 
 # The magics the tests write are spelled here as literals, not imported, so a wrong constant in
 # the module fails against the values the solver's file format fixes.
@@ -709,6 +711,50 @@ def test_node_volume_dispatches_dnv1_and_dnv2_on_the_magic(tmp_path):
         read_swmm_node_volume(unknown, nodes)
     with pytest.raises(ProcessingError, match="whole number"):
         read_swmm_node_volume(_write(tmp_path / "cut.bin", dnv2.read_bytes() + b"\x00"), nodes)
+
+
+def test_node_volume_dnv3_is_dnv2_plus_the_two_agreement_columns_at_the_end_of_each_record(tmp_path):
+    """Property: a DNV3 record reads every DNV2 column as DNV2 does, then the largest ponding disagreement in m3
+    and the count of steps above 0.003 m3, and the existing node grades accept the Dataset.
+
+    Class: a two-record DNV3 file over two nodes, so a wrong stride mis-slices the second record.
+    What kills it: the DNV2 stride, the two new columns read before the step counts, or an unconverted volume.
+    """
+    nodes = _names(tmp_path / "swmm_node_volume.nodes", ["J1", "J2"])
+
+    def record(t_end, extra_max, extra_steps):
+        body = _dnv2_body(
+            t_end,
+            [1.0, 2.0],
+            [0.5, 1.0],
+            [0.25, 0.5],
+            [3.0, 4.0],
+            [0.0, 0.0],
+            [0.125, 0.25],
+            [0.0, 0.0],
+            [0.0, 0.0],
+            [1.5, 2.5],
+            [0.75, 1.25],
+            [0.5, 0.25],
+            [(2, 0, 0), (1, 1, 0)],
+        )
+        return body + struct.pack("<2d", *extra_max) + struct.pack("<2i", *extra_steps)
+
+    path = _write(
+        tmp_path / "v3.bin",
+        struct.pack("<4i", 0x444E5633, 1, 8, 2),
+        record(120.0, [0.5, 0.0], [3, 0]),
+        record(240.0, [0.0, 0.25], [0, 7]),
+    )
+    assert node_volume_record_bytes(2, version=3) == 8 + 112 * 2
+    ds = read_swmm_node_volume(path, nodes)
+    assert ds.attrs["record_version"] == "DNV3"
+    np.testing.assert_array_equal(ds["time_s"].values, [120.0, 240.0])
+    np.testing.assert_allclose(ds["agreement_max_m3"].values, np.array([[0.5, 0.0], [0.0, 0.25]]) * FT3_TO_M3_FACTOR)
+    np.testing.assert_array_equal(ds["steps_over_agreement"].values, [[3, 0], [0, 7]])
+    np.testing.assert_allclose(ds["gind_exchange_m3"].values[1], np.array([0.5, 0.25]) * FT3_TO_M3_FACTOR)
+    rows = node_volume_rows(ds, NodeTolerance(0.5, 10.0, 0.1, 3.0, "u", "c", ("e",), {"r": 1.0}), "evidence.json")
+    assert [row.measure for row in rows] == ["M2", "M2", "M2"]
 
 
 def _trace_body(t_end, dt, trials, nodes_payload) -> bytes:

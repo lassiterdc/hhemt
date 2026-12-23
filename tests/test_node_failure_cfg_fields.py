@@ -1,4 +1,4 @@
-"""the six node-failure analysis fields (two captures, four test switches) and their wiring.
+"""the eight node-failure analysis fields (two captures, six test switches) and their wiring.
 
 Pure text and schema: no compile, no solver run. Each field writes its cfg line into the coupled cfg only, is refused
 by preflight when the coupled model is off, is a coupling-class sensitivity field and an experiment field of the
@@ -20,6 +20,8 @@ SWITCHES = (
     "swmm_test_store_drop_booked",
     "swmm_test_min_surfarea_off",
     "swmm_test_relaxation_converged",
+    "swmm_test_crown_area_off",
+    "test_print_step_shared",
 )
 NEW_BOOLS = ("swmm_diagnostic_conduit_attribution", *SWITCHES)
 NEW_FIELDS = (*NEW_BOOLS, "swmm_diagnostic_node_trace")
@@ -53,7 +55,7 @@ def test_every_field_is_declared_off_bucketed_experiment_and_a_coupling_class_fi
 def test_the_defaults_render_the_cfg_a_config_without_the_fields_renders(coupled) -> None:
     text = _render(coupled, _cfg())
     assert text == _render(coupled, _stand_in(**_real_defaults()))
-    for token in ("conduit_attribution", "node_trace", "swmm_test_"):
+    for token in ("conduit_attribution", "node_trace", "swmm_test_", "test_print_step_shared"):
         assert token not in text
 
 
@@ -66,6 +68,8 @@ def test_the_defaults_render_the_cfg_a_config_without_the_fields_renders(coupled
         ({"swmm_test_store_drop_booked": True}, ["swmm_test_store_drop_booked=1"]),
         ({"swmm_test_min_surfarea_off": True}, ["swmm_test_min_surfarea_off=1"]),
         ({"swmm_test_relaxation_converged": True}, ["swmm_test_relaxation_converged=1"]),
+        ({"swmm_test_crown_area_off": True}, ["swmm_test_crown_area_off=1"]),
+        ({"test_print_step_shared": True}, ["test_print_step_shared=1"]),
         ({name: True for name in SWITCHES}, [f"{name}=1" for name in SWITCHES]),
     ],
 )
@@ -94,6 +98,25 @@ def test_preflight_refuses_each_field_only_when_the_coupled_adapter_is_not_liste
     cfg = SimpleNamespace(**{**_real_defaults(), "adapter_keys": ["tritonswmm"] if listed else [], field: value})
     validation._validate_coupling_diagnostics(SimpleNamespace(), cfg, result)
     assert bool([e for e in result.errors if field in str(e)]) is refused
+
+
+@pytest.mark.parametrize(
+    ("field", "fixed", "refused"),
+    [
+        ("test_print_step_shared", True, True),
+        ("test_print_step_shared", False, False),
+        ("swmm_test_crown_area_off", True, False),
+    ],
+)
+def test_preflight_refuses_only_the_shared_print_step_with_a_fixed_step(field, fixed, refused) -> None:
+    from hhemt import validation
+
+    result = _result()
+    cfg = SimpleNamespace(
+        **{**_real_defaults(), "adapter_keys": ["tritonswmm"], "TRITON_fixed_timestep": fixed, field: True}
+    )
+    validation._validate_coupling_diagnostics(SimpleNamespace(), cfg, result)
+    assert bool([e for e in result.errors if "TRITON_fixed_timestep" in str(e)]) is refused
 
 
 def test_preflight_refuses_a_node_trace_file_that_does_not_exist_and_accepts_one_that_does(tmp_path) -> None:

@@ -56,6 +56,7 @@ _PRODUCT_FIELDS = {
         analysis.swmm_diagnostic_conduit_attribution analysis.swmm_diagnostic_node_trace
         analysis.swmm_test_ponded_state_consistent analysis.swmm_test_store_drop_booked
         analysis.swmm_test_min_surfarea_off analysis.swmm_test_relaxation_converged
+        analysis.swmm_test_crown_area_off analysis.test_print_step_shared
         analysis.manhole_diameter analysis.manhole_loss_coefficient analysis.manhole_table
         analysis.manhole_table_fill_with_constants analysis.swmm_node_rim_from_dem
         analysis.swmm_node_rim_swmm_fallback analysis.one_coupled_inflow_node_per_dem_cell

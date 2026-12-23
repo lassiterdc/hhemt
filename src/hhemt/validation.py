@@ -2920,6 +2920,8 @@ def _validate_coupling_diagnostics(cfg_system: system_config, cfg_analysis: anal
         "swmm_test_store_drop_booked": bool(getattr(cfg_analysis, "swmm_test_store_drop_booked", False)),
         "swmm_test_min_surfarea_off": bool(getattr(cfg_analysis, "swmm_test_min_surfarea_off", False)),
         "swmm_test_relaxation_converged": bool(getattr(cfg_analysis, "swmm_test_relaxation_converged", False)),
+        "swmm_test_crown_area_off": bool(getattr(cfg_analysis, "swmm_test_crown_area_off", False)),
+        "test_print_step_shared": bool(getattr(cfg_analysis, "test_print_step_shared", False)),
         "require_launch_provenance": bool(getattr(cfg_analysis, "require_launch_provenance", False)),
         "swmm_coupling_interval": getattr(cfg_analysis, "swmm_coupling_interval", 1) != 1,
         "swmm_coupling_lag": getattr(cfg_analysis, "swmm_coupling_lag", 0) != 0,
@@ -2950,6 +2952,14 @@ def _validate_coupling_diagnostics(cfg_system: system_config, cfg_analysis: anal
                     current_value=True,
                     fix_hint=f"Return {name} to its default, or set swmm_diagnostic_exchange_hold=False",
                 )
+    if getattr(cfg_analysis, "test_print_step_shared", False) and getattr(cfg_analysis, "TRITON_fixed_timestep", False):
+        # The solver computes no step length under a fixed step, so it refuses the pair.
+        result.add_error(
+            field="analysis.test_print_step_shared",
+            message="test_print_step_shared is refused by the solver with TRITON_fixed_timestep set",
+            current_value=True,
+            fix_hint="Set TRITON_fixed_timestep=False, or set test_print_step_shared=False",
+        )
     if getattr(cfg_analysis, "require_launch_provenance", False) and not getattr(
         cfg_system, "TRITONSWMM_branch_key", None
     ):

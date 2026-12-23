@@ -29,6 +29,7 @@ from .node_tolerance import (
 from .rows import (
     NOT_CHECKED,
     NOT_VERIFIED,
+    UNRESOLVED,
     VERIFIED,
     ResultRow,
     VerificationInputError,
@@ -38,13 +39,22 @@ from .rows import (
 )
 
 __all__ = [
+    "NODE_BALANCE_FLOOR_M3",
+    "NODE_BALANCE_FRACTION",
+    "NODE_BALANCE_MIN_THROUGHPUT_M3",
+    "NODE_BALANCE_RECORD_AGREEMENT_M3",
+    "PLANTED_LEAK_FRACTION",
+    "PLANTED_LEAK_MIN_SHARE",
     "ConduitAttributionGrade",
     "DomainLedger",
     "ExchangeConservation",
+    "IntervalLocator",
     "NodeClosureGrade",
+    "NodeRunningBalance",
     "NodeUpdateGrade",
     "P2Verdict",
     "Path3Volume",
+    "PlantedLeakCoverage",
     "StoreLossCreationGrade",
     "SwmmContinuity",
     "SystemIdentity",
@@ -57,10 +67,13 @@ __all__ = [
     "g_within_bound",
     "gap_verdict",
     "h_diagnostic_row",
+    "interval_locator",
     "ledger_row",
     "m2_rows",
     "node_closure",
     "node_closure_row",
+    "node_running_balance",
+    "node_running_balance_row",
     "node_uncaptured_row",
     "node_update_grade",
     "node_update_row",
@@ -68,6 +81,7 @@ __all__ = [
     "p2_falsified",
     "p2_reducer",
     "path3_volume",
+    "planted_leak_coverage",
     "store_loss_creation_grade",
     "store_loss_creation_row",
     "swmm_continuity",
@@ -1301,3 +1315,341 @@ def p2_falsified(verdicts: Sequence[P2Verdict]) -> bool:
     if not verdicts:
         raise VerificationInputError("p2_falsified needs at least one node-interval verdict")
     return all(verdict.total == _REJECT for verdict in verdicts)
+
+
+# ------------------------------------------------------------------------------------------------
+# The node running balance over a whole event, its planted-leak check and the 120 s locator (DR-8 to DR-11)
+
+
+NODE_BALANCE_FRACTION = 0.01  # a node fails above this share of its throughput ...
+NODE_BALANCE_FLOOR_M3 = 1.0  # ... and above this volume
+NODE_BALANCE_MIN_THROUGHPUT_M3 = 10.0  # at or below it a node that does not fail is NOT CHECKED
+NODE_BALANCE_RECORD_AGREEMENT_M3 = 1e-6  # end charges against link_storage, per record
+PLANTED_LEAK_FRACTION = 0.05
+PLANTED_LEAK_MIN_SHARE = 0.95
+
+_BALANCE_NODE_TERMS = (
+    "node_dv_m3",
+    "node_volume_change_m3",
+    "q_lost_m3",
+    "link_storage_m3",
+    "gind_link_m3",
+    "gind_lateral_m3",
+    "gind_exchange_m3",
+)
+_BALANCE_PIPE_TERMS = (
+    "half_volume_end1_start_m3",
+    "half_volume_end1_end_m3",
+    "half_volume_end2_start_m3",
+    "half_volume_end2_end_m3",
+    "attribution_end1_m3",
+    "attribution_end2_m3",
+)
+
+
+def _node_and_pipe_terms(
+    ds_node_volume: xr.Dataset,
+    ds_conduit_attribution: xr.Dataset,
+    ends: Mapping[str, Sequence[tuple[str, int]]],
+) -> tuple[dict[str, np.ndarray], tuple[str, ...], np.ndarray, np.ndarray, np.ndarray]:
+    """Return the node terms, node ids, record end times, and per (record, node) the attached half-pipe change and
+    the attached end charges.
+
+    A conduit end of ``ends`` that the attribution record does not list (a DUMMY conduit, which the solver does not
+    capture) contributes nothing; the end-charge agreement is what shows whether that was right.
+    """
+    terms, node_ids = _terms_2d(ds_node_volume, _BALANCE_NODE_TERMS, "the node volume record")
+    pipes, link_ids = _terms_2d(ds_conduit_attribution, _BALANCE_PIPE_TERMS, "the conduit attribution record")
+    for name in ("q_lost_m3", "gind_link_m3", "gind_lateral_m3", "gind_exchange_m3"):
+        if np.any(terms[name] < 0):
+            raise VerificationInputError(f"the node volume record term {name!r} carries a negative volume")
+    time_s = np.asarray(ds_node_volume["time_s"].values, dtype="float64")
+    if not np.array_equal(time_s, np.asarray(ds_conduit_attribution["time_s"].values, dtype="float64")):
+        raise VerificationInputError(
+            "the node volume record and the conduit attribution record do not cover the same print intervals"
+        )
+    changes = (
+        pipes["half_volume_end1_end_m3"] - pipes["half_volume_end1_start_m3"],
+        pipes["half_volume_end2_end_m3"] - pipes["half_volume_end2_start_m3"],
+    )
+    charges = (pipes["attribution_end1_m3"], pipes["attribution_end2_m3"])
+    column = {name: k for k, name in enumerate(link_ids)}
+    half = np.zeros_like(terms["node_dv_m3"])
+    charge = np.zeros_like(half)
+    for j, node in enumerate(node_ids):
+        for end in (1, 2):
+            attached = [column[c] for c, e in ends.get(node, ()) if e == end and c in column]
+            if attached:
+                half[:, j] += changes[end - 1][:, attached].sum(axis=1)
+                charge[:, j] += charges[end - 1][:, attached].sum(axis=1)
+    return terms, node_ids, time_s, half, charge
+
+
+@dataclass(frozen=True)
+class NodeRunningBalance:
+    """The running water balance of every node over one event (DR-8, DR-9).
+
+    ``residual_m3 = node_dv - node_volume_change - q_lost - change of the attached half-pipe volumes`` per print
+    interval and node, and ``balance_m3`` is its sum from the start of the event. A node fails when the absolute
+    value of the last balance is above both 1 percent of its throughput and 1 m3. Its throughput is half the sum of
+    ``gind_link``, ``gind_lateral`` and ``gind_exchange``.
+
+    Attributes
+    ----------
+    node_ids : tuple of str
+    time_s : numpy.ndarray
+        End of each print interval.
+    residual_m3, balance_m3 : numpy.ndarray
+        ``(interval, node)`` arrays; the whole balance series is kept.
+    throughput_m3, limit_m3 : numpy.ndarray
+        Per node; ``limit_m3 = max(1 m3, 1 percent of throughput)``.
+    record_disagreement_m3 : numpy.ndarray
+        Per node, the largest ``|attached end charges - link_storage_m3|`` of any record. Above 1e-6 m3 the node is
+        NOT CHECKED whatever its balance.
+    verdicts : tuple of str
+        Per node: ``VERIFIED``, ``NOT VERIFIED`` (fails) or ``NOT CHECKED``.
+    """
+
+    node_ids: tuple[str, ...]
+    time_s: np.ndarray
+    residual_m3: np.ndarray
+    balance_m3: np.ndarray
+    throughput_m3: np.ndarray
+    limit_m3: np.ndarray
+    record_disagreement_m3: np.ndarray
+    verdicts: tuple[str, ...]
+
+    def _nodes_with(self, verdict: str) -> tuple[str, ...]:
+        return tuple(node for node, found in zip(self.node_ids, self.verdicts, strict=True) if found == verdict)
+
+    @property
+    def failing_nodes(self) -> tuple[str, ...]:
+        return self._nodes_with(NOT_VERIFIED)
+
+    @property
+    def passing_nodes(self) -> tuple[str, ...]:
+        return self._nodes_with(VERIFIED)
+
+    @property
+    def unchecked_nodes(self) -> tuple[str, ...]:
+        """Every NOT CHECKED node: the disagreeing ones and those with too little water to grade."""
+        return self._nodes_with(NOT_CHECKED)
+
+    @property
+    def disagreeing_nodes(self) -> tuple[str, ...]:
+        """Nodes whose two pipe records disagree; they are NOT CHECKED."""
+        return tuple(
+            node
+            for node, gap in zip(self.node_ids, self.record_disagreement_m3, strict=True)
+            if gap > NODE_BALANCE_RECORD_AGREEMENT_M3
+        )
+
+
+def node_running_balance(
+    ds_node_volume: xr.Dataset,
+    ds_conduit_attribution: xr.Dataset,
+    ends: Mapping[str, Sequence[tuple[str, int]]],
+) -> NodeRunningBalance:
+    """Compute the running balance of one event from a DNV2 or DNV3 record and its DCA1 record (DR-8, DR-9).
+
+    Parameters
+    ----------
+    ds_node_volume : xarray.Dataset
+        :func:`~hhemt.coupling_diagnostics.read_swmm_node_volume` output, DNV2 or DNV3.
+    ds_conduit_attribution : xarray.Dataset
+        :func:`~hhemt.coupling_diagnostics.read_swmm_conduit_attribution` output of the same run.
+    ends : mapping of node to sequence of (conduit, end)
+        :func:`~hhemt.verification.model_ends.conduit_ends` of the model the run solved.
+
+    Raises
+    ------
+    VerificationInputError
+        If a term is absent (a DNV1 record), the terms disagree in shape or are not finite, a booked loss or a gross
+        inflow is negative, or the two records do not cover the same print intervals.
+    """
+    terms, node_ids, time_s, half, charge = _node_and_pipe_terms(ds_node_volume, ds_conduit_attribution, ends)
+    residual = terms["node_dv_m3"] - terms["node_volume_change_m3"] - terms["q_lost_m3"] - half
+    balance = np.cumsum(residual, axis=0)
+    throughput = 0.5 * (terms["gind_link_m3"] + terms["gind_lateral_m3"] + terms["gind_exchange_m3"]).sum(axis=0)
+    limit = np.maximum(NODE_BALANCE_FLOOR_M3, NODE_BALANCE_FRACTION * throughput)
+    disagreement = np.abs(charge - terms["link_storage_m3"]).max(axis=0)
+    verdicts = []
+    for gap, last, lim, through in zip(disagreement, balance[-1], limit, throughput, strict=True):
+        if gap > NODE_BALANCE_RECORD_AGREEMENT_M3:
+            verdicts.append(NOT_CHECKED)
+        elif abs(last) > lim:
+            verdicts.append(NOT_VERIFIED)
+        elif through <= NODE_BALANCE_MIN_THROUGHPUT_M3:
+            verdicts.append(NOT_CHECKED)
+        else:
+            verdicts.append(VERIFIED)
+    return NodeRunningBalance(
+        node_ids=node_ids,
+        time_s=time_s,
+        residual_m3=residual,
+        balance_m3=balance,
+        throughput_m3=throughput,
+        limit_m3=limit,
+        record_disagreement_m3=disagreement,
+        verdicts=tuple(verdicts),
+    )
+
+
+@dataclass(frozen=True)
+class PlantedLeakCoverage:
+    """How many planted 5 percent leaks the running balance catches, per event and over all events (DR-10).
+
+    ``planted`` counts the passing nodes of each event (above 10 m3 of throughput and not failing) and ``caught``
+    those that fail once 5 percent of their throughput is added to the final balance.
+    """
+
+    planted: dict[str, int]
+    caught: dict[str, int]
+
+    @property
+    def share_by_event(self) -> dict[str, float | None]:
+        """Share caught per event; ``None`` for an event with no node to plant a leak in."""
+        return {event: self.caught[event] / n if n else None for event, n in self.planted.items()}
+
+    @property
+    def share(self) -> float | None:
+        """Share caught over all events together; ``None`` when no leak was planted."""
+        n = sum(self.planted.values())
+        return sum(self.caught.values()) / n if n else None
+
+    @property
+    def shown(self) -> bool:
+        """True when the check is shown to work: at least 95 percent of the planted leaks are caught."""
+        share = self.share
+        return share is not None and share >= PLANTED_LEAK_MIN_SHARE
+
+
+def planted_leak_coverage(balances: Mapping[str, NodeRunningBalance]) -> PlantedLeakCoverage:
+    """Plant a leak of 5 percent of the throughput in every passing node of every event and count the catches.
+
+    Raises
+    ------
+    VerificationInputError
+        If no event is given.
+    """
+    if not balances:
+        raise VerificationInputError("the planted-leak coverage needs at least one event")
+    planted: dict[str, int] = {}
+    caught: dict[str, int] = {}
+    for event, balance in balances.items():
+        passing = np.asarray([verdict == VERIFIED for verdict in balance.verdicts])
+        leaked = balance.balance_m3[-1] + PLANTED_LEAK_FRACTION * balance.throughput_m3
+        planted[event] = int(passing.sum())
+        caught[event] = int(np.count_nonzero(passing & (np.abs(leaked) > balance.limit_m3)))
+    return PlantedLeakCoverage(planted=planted, caught=caught)
+
+
+def node_running_balance_row(
+    balance: NodeRunningBalance, coverage: PlantedLeakCoverage, evidence_path: str
+) -> ResultRow:
+    """Return the M2 running-balance row of one event, naming the failing nodes.
+
+    The row reads ``NOT VERIFIED`` when any node fails. Otherwise it reads ``NOT CHECKED`` when no node was graded,
+    ``UNRESOLVED`` when the planted-leak coverage over all events is below 95 percent (the check is then not shown
+    to work), and ``VERIFIED`` when it is not.
+    """
+    quantity = "SWMM node running balance over the event"
+    expectation = "no node ends the event with a running balance above both 1 percent of its throughput and 1 m3"
+    tolerance = (
+        f"|balance at end| <= max({NODE_BALANCE_FLOOR_M3:g} m3, {NODE_BALANCE_FRACTION:.0%} of throughput); "
+        f"planted {PLANTED_LEAK_FRACTION:.0%} leak caught at {PLANTED_LEAK_MIN_SHARE:.0%} or more"
+    )
+    failing = balance.failing_nodes
+    unchecked = balance.unchecked_nodes
+    disagreeing = balance.disagreeing_nodes
+    if not failing and not balance.passing_nodes:
+        return not_checked_row(
+            "M2",
+            quantity,
+            expectation,
+            tolerance,
+            f"no node could be graded: pipe records disagree at {len(disagreeing)} node(s) "
+            f"{list(disagreeing)}, and {len(unchecked) - len(disagreeing)} node(s) are at or below "
+            f"{NODE_BALANCE_MIN_THROUGHPUT_M3:g} m3 of throughput",
+            evidence_path,
+        )
+    if failing:
+        verdict = NOT_VERIFIED
+    elif coverage.shown:
+        verdict = VERIFIED
+    else:
+        verdict = UNRESOLVED
+    share = coverage.share
+    per_event = ", ".join(
+        f"{event} {'none planted' if value is None else format(value, '.1%')}"
+        for event, value in coverage.share_by_event.items()
+    )
+    measured = f"{len(failing)} of {len(balance.node_ids)} nodes fail"
+    if failing:
+        measured += f": {', '.join(failing)}"
+    measured += f"; {len(unchecked)} not checked"
+    if disagreeing:
+        measured += f" (pipe records disagree at {', '.join(disagreeing)})"
+    measured += (
+        f"; planted leak caught {'none planted' if share is None else format(share, '.1%')} over all events "
+        f"({per_event})"
+    )
+    if not coverage.shown:
+        measured += "; the check is not shown to work, so the nodes that did not fail are UNRESOLVED"
+    return ResultRow(
+        measure="M2",
+        quantity=quantity,
+        verdict=verdict,
+        expectation=expectation,
+        tolerance=tolerance,
+        measured=measured,
+        evidence_path=evidence_path,
+    )
+
+
+@dataclass(frozen=True)
+class IntervalLocator:
+    """Where in time a node's balance moves: the print-interval residual with the pipe storage chosen per record
+    (DR-11).
+
+    It carries no verdict. ``residual_m3 = node_dv - node_volume_change - q_lost - storage`` per ``(interval,
+    node)``, and ``storage_term`` names what ``storage`` was: ``link_storage`` when every step of the record was
+    normal, ``none`` when every step was surcharged, and ``half_pipes`` (the change of the attached half-pipe
+    volumes) otherwise.
+    """
+
+    node_ids: tuple[str, ...]
+    time_s: np.ndarray
+    residual_m3: np.ndarray
+    storage_term: np.ndarray
+
+
+def interval_locator(
+    ds_node_volume: xr.Dataset,
+    ds_conduit_attribution: xr.Dataset,
+    ends: Mapping[str, Sequence[tuple[str, int]]],
+) -> IntervalLocator:
+    """Compute the per-record locator from the same inputs as :func:`node_running_balance`.
+
+    It reads the EXTRAN branch marks of the record (``steps_surcharged``), so it is not to be produced for a run
+    with the slot surcharge method, which never marks a step surcharged.
+
+    Raises
+    ------
+    VerificationInputError
+        As :func:`node_running_balance`, or if a step count is absent.
+    """
+    terms, node_ids, time_s, half, _ = _node_and_pipe_terms(ds_node_volume, ds_conduit_attribution, ends)
+    missing = [name for name in _NODE_UPDATE_STEP_COUNTS if name not in ds_node_volume.variables]
+    if missing:
+        raise VerificationInputError(f"the node volume record lacks {missing}")
+    normal, surcharged, flooded = (np.asarray(ds_node_volume[name].values) for name in _NODE_UPDATE_STEP_COUNTS)
+    all_normal = (surcharged == 0) & (flooded == 0)
+    all_surcharged = (surcharged > 0) & (normal == 0) & (flooded == 0)
+    storage = np.where(all_normal, terms["link_storage_m3"], np.where(all_surcharged, 0.0, half))
+    return IntervalLocator(
+        node_ids=node_ids,
+        time_s=time_s,
+        residual_m3=terms["node_dv_m3"] - terms["node_volume_change_m3"] - terms["q_lost_m3"] - storage,
+        storage_term=np.where(all_normal, "link_storage", np.where(all_surcharged, "none", "half_pipes")),
+    )

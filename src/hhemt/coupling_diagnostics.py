@@ -21,8 +21,9 @@ and ``swmm_node_trace.bin``, the link count of ``swmm_link_flow_diag.bin`` and
 4 for ``edge_flux.bin`` and 0 for ``swmm_step_diag.bin`` and ``dt_limiter.bin``. These values are
 fixed by the solver's capture-file format.
 
-``swmm_node_volume.bin`` is written in two versions sharing one reader: DNV1 (``MAGIC_SWMM_NODE_VOLUME``,
-8 + 52n bytes per record) and DNV2 (``MAGIC_SWMM_NODE_VOLUME_V2``, 8 + 100n bytes per record).
+``swmm_node_volume.bin`` is written in three versions sharing one reader: DNV1 (``MAGIC_SWMM_NODE_VOLUME``,
+8 + 52n bytes per record), DNV2 (``MAGIC_SWMM_NODE_VOLUME_V2``, 8 + 100n bytes per record) and DNV3
+(``MAGIC_SWMM_NODE_VOLUME_V3``, 8 + 112n bytes per record: DNV2 plus the two agreement columns of a ponding run).
 The magic in the header decides the record layout, so a hold's DNV1 files stay readable.
 
 ``swmm_node_trace.bin`` (DNT1, ``24 + 152n`` bytes per routing step), ``swmm_conduit_attribution.bin``
@@ -78,6 +79,7 @@ __all__ = [
     "MAGIC_SWMM_NODE_TRACE",
     "MAGIC_SWMM_NODE_VOLUME",
     "MAGIC_SWMM_NODE_VOLUME_V2",
+    "MAGIC_SWMM_NODE_VOLUME_V3",
     "MAGIC_SWMM_STEP_DIAG",
     "MAGIC_SWMM_STEP_DIAG_V2",
     "conduit_attribution_record_bytes",
@@ -113,6 +115,7 @@ MAGIC_SWMM_NODE_PATH3 = 0x44504E33
 MAGIC_SWMM_NODE_PATH3_STEP = 0x44505333
 MAGIC_SWMM_NODE_VOLUME = 0x444E5631  # "DNV1": the per-node volume account of DR-1
 MAGIC_SWMM_NODE_VOLUME_V2 = 0x444E5632  # "DNV2": DNV1 plus q_lost, d_drop, c_floor and the gind terms
+MAGIC_SWMM_NODE_VOLUME_V3 = 0x444E5633  # "DNV3": DNV2 plus the agreement columns of the ponding switches
 MAGIC_SWMM_NODE_TRACE = 0x444E5431  # "DNT1": the per-routing-step node trace
 MAGIC_SWMM_CONDUIT_ATTRIBUTION = 0x44434131  # "DCA1": per-conduit attribution snapshots
 MAGIC_EXCHANGE_APPLIED = 0x44454131  # "DEA1": the open-loop driver's applied exchange
@@ -130,6 +133,7 @@ _EXCHANGE_APPLIED_HEADER_BYTES = 24
 _NODE_VOLUME_V1_HEADER_BYTES = 8  # f64 t_end
 _NODE_VOLUME_V1_PER_NODE_BYTES = 52  # 5 f64 and 3 i32
 _NODE_VOLUME_V2_PER_NODE_BYTES = 100  # 11 f64 and 3 i32
+_NODE_VOLUME_V3_PER_NODE_BYTES = 112  # DNV2 plus 1 f64 and 1 i32
 _NODE_TRACE_STEP_HEADER_BYTES = 24  # f64 t_end, f64 dt, i32 trials, i32 reserved
 _NODE_TRACE_PER_NODE_BYTES = 152  # 2 i32 and 18 f64
 _CONDUIT_ATTRIBUTION_HEADER_BYTES = 16  # f64 t_end, i32 n_steps, i32 reserved
@@ -139,12 +143,14 @@ _EXCHANGE_APPLIED_WINDOW_HEADER_BYTES = 8  # f64 w_end
 
 
 def node_volume_record_bytes(n_nodes: int, *, version: int = 2) -> int:
-    """Bytes of one ``swmm_node_volume.bin`` record; ``version`` 1 is DNV1 and 2 is DNV2."""
+    """Bytes of one ``swmm_node_volume.bin`` record; ``version`` 1 is DNV1, 2 is DNV2 and 3 is DNV3."""
     if version == 1:
         return _NODE_VOLUME_V1_HEADER_BYTES + _NODE_VOLUME_V1_PER_NODE_BYTES * n_nodes
     if version == 2:
         return _NODE_VOLUME_V1_HEADER_BYTES + _NODE_VOLUME_V2_PER_NODE_BYTES * n_nodes
-    raise ValueError(f"swmm_node_volume.bin version {version!r} is neither 1 nor 2")
+    if version == 3:
+        return _NODE_VOLUME_V1_HEADER_BYTES + _NODE_VOLUME_V3_PER_NODE_BYTES * n_nodes
+    raise ValueError(f"swmm_node_volume.bin version {version!r} is neither 1, 2 nor 3")
 
 
 def node_trace_record_bytes(n_nodes: int) -> int:
@@ -622,12 +628,13 @@ def _read_swmm_node_volume_v1(path: Path, nodes_file: str | Path) -> xr.Dataset:
     return ds
 
 
-def _read_swmm_node_volume_v2(path: Path, nodes_file: str | Path) -> xr.Dataset:
-    """Decode the DNV2 record layout (``MAGIC_SWMM_NODE_VOLUME_V2``); called by :func:`read_swmm_node_volume`."""
-    header = read_diag_header(path, MAGIC_SWMM_NODE_VOLUME_V2)
+def _read_swmm_node_volume_v2_v3(path: Path, nodes_file: str | Path, version: int) -> xr.Dataset:
+    """Decode the DNV2 or DNV3 record layout; called by :func:`read_swmm_node_volume`."""
+    header = read_diag_header(path, MAGIC_SWMM_NODE_VOLUME_V2 if version == 2 else MAGIC_SWMM_NODE_VOLUME_V3)
     names = read_node_names(nodes_file)
     _check_sidecar_width(path, header, names)
     n = len(names)
+    agreement_fields = [("agreement_max", "<f8", (n,)), ("steps_over_agreement", "<i4", (n,))] if version == 3 else []
     dtype = np.dtype(
         [
             ("t_end", "<f8"),
@@ -645,11 +652,12 @@ def _read_swmm_node_volume_v2(path: Path, nodes_file: str | Path) -> xr.Dataset:
             ("steps_normal", "<i4", (n,)),
             ("steps_surcharged", "<i4", (n,)),
             ("steps_flooded", "<i4", (n,)),
+            *agreement_fields,
         ]
     )
-    if dtype.itemsize != node_volume_record_bytes(n, version=2):
+    if dtype.itemsize != node_volume_record_bytes(n, version=version):
         raise ProcessingError(
-            "decode diagnostic file", path, "DNV2 record dtype disagrees with node_volume_record_bytes"
+            "decode diagnostic file", path, f"DNV{version} record dtype disagrees with node_volume_record_bytes"
         )
     n_records = _check_regular_body(path, DIAG_HEADER_BYTES, dtype.itemsize)
     if n_records:
@@ -669,10 +677,18 @@ def _read_swmm_node_volume_v2(path: Path, nodes_file: str | Path) -> xr.Dataset:
         "gind_lateral_m3": ("gind_lateral", "Gross inflow component from positive lateral inflow times dt"),
         "gind_exchange_m3": ("gind_exchange", "Gross inflow component from positive applied exchange times dt"),
     }
+    if version == 3:
+        converted["agreement_max_m3"] = (
+            "agreement_max",
+            "Largest |stored volume - A_eff x ponded depth| over the accepted steps",
+        )
     data_vars: dict[str, tuple[tuple[str, str], np.ndarray]] = {}
     for name, (field_name, _) in converted.items():
         data_vars[name] = (("timestep", "node_id"), np.asarray(records[field_name]) * FT3_TO_M3_FACTOR)
-    for count in ("steps_normal", "steps_surcharged", "steps_flooded"):
+    counts = ["steps_normal", "steps_surcharged", "steps_flooded"]
+    if version == 3:
+        counts.append("steps_over_agreement")
+    for count in counts:
         data_vars[count] = (("timestep", "node_id"), np.asarray(records[count]))
     ds = xr.Dataset(
         data_vars,
@@ -681,13 +697,15 @@ def _read_swmm_node_volume_v2(path: Path, nodes_file: str | Path) -> xr.Dataset:
             "node_id": _fixed_width_names(names),
             "time_s": ("timestep", np.asarray(records["t_end"])),
         },
-        attrs={"record_version": "DNV2"},
+        attrs={"record_version": f"DNV{version}"},
     )
     for name, (_, long_name) in converted.items():
         ds[name].attrs.update(units="m3", long_name=long_name)
     ds["steps_normal"].attrs.update(units="1", long_name="Steps the node executed on the normal branch")
     ds["steps_surcharged"].attrs.update(units="1", long_name="Steps the node executed on the surcharged branch")
     ds["steps_flooded"].attrs.update(units="1", long_name="Steps the node executed on the flooded branch")
+    if version == 3:
+        ds["steps_over_agreement"].attrs.update(units="1", long_name="Accepted steps with agreement above 0.003 m3")
     ds["time_s"].attrs.update(units="s", long_name="End of the print interval, seconds since the run start")
     return ds
 
@@ -703,13 +721,17 @@ def read_swmm_node_volume(path: str | Path, nodes_file: str | Path) -> xr.Datase
     f64[n] gind_lateral, f64[n] gind_exchange}`` before the step counts: 8 + 100n bytes per record against
     DNV1's 8 + 52n. A DNV2 Dataset additionally carries ``q_lost_m3``, ``d_drop_m3``, ``c_floor_m3``,
     ``gind_link_m3``, ``gind_lateral_m3`` and ``gind_exchange_m3``; a DNV1 Dataset carries none of them.
+    A DNV3 file (``MAGIC_SWMM_NODE_VOLUME_V3``) is DNV2 followed, after the step counts, by
+    ``{f64[n] agreement_max, i32[n] steps_over_agreement}`` (8 + 112n bytes per record): the largest
+    |stored volume - A_eff x ponded depth| over the accepted steps (ft3) and the number of accepted steps
+    above 0.003 m3. Its Dataset is the DNV2 Dataset plus ``agreement_max_m3`` and ``steps_over_agreement``.
     Returns a Dataset on dims ``(timestep, node_id)`` whose ``time_s`` coordinate is the interval end; volumes
-    are m3 and the dataset's ``record_version`` attribute names ``"DNV1"`` or ``"DNV2"``.
+    are m3 and the dataset's ``record_version`` attribute names ``"DNV1"``, ``"DNV2"`` or ``"DNV3"``.
 
     Raises
     ------
     ProcessingError
-        If the magic is neither DNV1 nor DNV2, the header n_items differs from the name count, or the file ends
+        If the magic is none of DNV1, DNV2 and DNV3, the header n_items differs from the name count, or the file ends
         inside a record.
     """
     path = Path(path)
@@ -722,12 +744,14 @@ def read_swmm_node_volume(path: str | Path, nodes_file: str | Path) -> xr.Datase
     if magic == MAGIC_SWMM_NODE_VOLUME:
         return _read_swmm_node_volume_v1(path, nodes_file)
     if magic == MAGIC_SWMM_NODE_VOLUME_V2:
-        return _read_swmm_node_volume_v2(path, nodes_file)
+        return _read_swmm_node_volume_v2_v3(path, nodes_file, 2)
+    if magic == MAGIC_SWMM_NODE_VOLUME_V3:
+        return _read_swmm_node_volume_v2_v3(path, nodes_file, 3)
     raise ProcessingError(
         "decode diagnostic file",
         path,
-        f"header has magic {magic:#010x}, expected {MAGIC_SWMM_NODE_VOLUME:#010x} (DNV1) or "
-        f"{MAGIC_SWMM_NODE_VOLUME_V2:#010x} (DNV2)",
+        f"header has magic {magic:#010x}, expected {MAGIC_SWMM_NODE_VOLUME:#010x} (DNV1), "
+        f"{MAGIC_SWMM_NODE_VOLUME_V2:#010x} (DNV2) or {MAGIC_SWMM_NODE_VOLUME_V3:#010x} (DNV3)",
     )
 
 

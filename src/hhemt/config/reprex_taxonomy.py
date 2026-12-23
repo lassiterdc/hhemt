@@ -253,6 +253,8 @@ _FIELD_BUCKET: dict[str, Bucket] = {
     "swmm_test_store_drop_booked": "experiment",
     "swmm_test_min_surfarea_off": "experiment",
     "swmm_test_relaxation_converged": "experiment",
+    "swmm_test_crown_area_off": "experiment",
+    "test_print_step_shared": "experiment",
     "require_launch_provenance": "experiment",
     "hecras_solve_requires_launch_manifest": "experiment",
     "swmm_coupling_interval": "experiment",

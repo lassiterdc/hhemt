@@ -1917,6 +1917,36 @@ class analysis_config(cfgBaseModel):
         ),
         json_schema_extra=field_meta(),
     )
+    swmm_test_crown_area_off: bool = Field(
+        default=False,
+        description=(
+            "Test switch. When True, the toolkit writes the line `swmm_test_crown_area_off=1` into the TRITON cfg of "
+            "each coupled scenario, and the solver drops the blend of the old surface area into its node-depth "
+            "update of a surcharged node just above the pipe crown. It is an experiment arm that changes the "
+            "hydraulics by design, so a run with it on is not comparable with a run with it off. "
+            "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses True "
+            "when the coupled model is off. The default False appends no line, so a run that leaves the field "
+            "unset emits a cfg byte-identical to a cfg emitted before the field existed. The spelling of the key "
+            "is load-bearing in the solver repository, and a solver that predates the key ignores it."
+        ),
+        json_schema_extra=field_meta(),
+    )
+    test_print_step_shared: bool = Field(
+        default=False,
+        description=(
+            "Test switch. When True, the toolkit writes the line `test_print_step_shared=1` into the TRITON cfg of "
+            "each coupled scenario, and the solver takes half of the time left to the next print mark as its step "
+            "when that time is longer than one step and shorter than two, so the step that reaches the mark is not "
+            "a very short one. It is an experiment arm that changes the hydraulics by design, so a run with it on "
+            "is not comparable with a run with it off. "
+            "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses True "
+            "when the coupled model is off, and with TRITON_fixed_timestep, under which the solver computes no "
+            "step length. The default False appends no line, so a run that leaves the field unset emits a cfg "
+            "byte-identical to a cfg emitted before the field existed. The spelling of the key is load-bearing in "
+            "the solver repository, and a solver that predates the key ignores it."
+        ),
+        json_schema_extra=field_meta(),
+    )
     require_launch_provenance: bool = Field(
         default=False,
         description=(
