@@ -66,7 +66,7 @@ def _decoded_names(reader_name: str) -> set[str]:
         elif is_dataset and node.args and isinstance(node.args[0], ast.Name):
             names |= _names_bound_to(reader, node.args[0].id)
     if reader_name == "read_domain_balance":
-        columns = coupling_diagnostics._DOMAIN_BALANCE_COLUMNS_WITH_OUTFALL
+        columns = [c for header in coupling_diagnostics._DOMAIN_BALANCE_HEADERS for c in header]
         names |= set(columns) - {coupling_diagnostics._DOMAIN_BALANCE_TIME_COLUMN}
     return names
 

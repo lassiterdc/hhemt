@@ -4,9 +4,9 @@ Pure functions over the Datasets and arrays the :mod:`hhemt.coupling_diagnostics
 :mod:`hhemt.coupling_exchange` readers return.
 
 M1 keeps every term of ``domain_balance.csv`` separate. The terms inside the residual are the runoff,
-inflow, external-boundary, clamp, SWMM exchange and driven-outfall backflow volumes and the four edge
-fluxes, each signed positive into the domain; the residual is the storage change minus their sum. The
-driven-outfall backflow deficit is reported beside the residual and never enters it.
+inflow, external-boundary, clamp, SWMM exchange and driven-outfall backflow volumes, the volume the flood
+head limit returned to the surface and the four edge fluxes, each signed positive into the domain; the
+residual is the storage change minus their sum. The driven-outfall backflow deficit is reported beside the residual and never enters it.
 """
 
 from __future__ import annotations
@@ -103,6 +103,7 @@ _ALWAYS_PRESENT_TERMS = (
 )
 _OUTFALL_TERMS = ("outfall_backflow_m3",)
 _DEFICIT_TERM = "outfall_backflow_deficit_m3"
+_SPILL_TERM = "swmm_spill_return_m3"
 _STORAGE = "d_storage_m3"
 _COUPLED = "coupled"
 _TRITON_ONLY = "triton_only"
@@ -190,7 +191,11 @@ def domain_ledger(
     has_backflow = _OUTFALL_TERMS[0] in ds_balance.data_vars
     if has_backflow != (_DEFICIT_TERM in ds_balance.data_vars):
         raise VerificationInputError("the domain balance carries only one of the two driven-outfall columns")
-    term_names = (*_ALWAYS_PRESENT_TERMS, *(_OUTFALL_TERMS if has_backflow else ()))
+    term_names = (
+        *_ALWAYS_PRESENT_TERMS,
+        *(_OUTFALL_TERMS if has_backflow else ()),
+        *((_SPILL_TERM,) if _SPILL_TERM in ds_balance.data_vars else ()),
+    )
     columns = {name: np.asarray(ds_balance[name].values, dtype="float64") for name in (_STORAGE, *term_names)}
     if has_backflow:
         columns[_DEFICIT_TERM] = np.asarray(ds_balance[_DEFICIT_TERM].values, dtype="float64")
@@ -226,7 +231,7 @@ def ledger_row(ledger: DomainLedger, evidence_path: str) -> ResultRow:
         measure="M1",
         quantity=f"domain volume residual ({ledger.family})",
         verdict=ledger.verdict,
-        expectation="storage change equals the sum of runoff, inflow, extbc, clamp, exchange, backflow and edge terms",
+        expectation="storage change equals the sum of runoff, inflow, extbc, clamp, exchange, backflow, spill-return and edge terms",
         tolerance=f"|interval residual| <= {ledger.abs_tol_m3:g} m3 + {ledger.rel_tol:g} * interval term scale",
         measured=ledger.residual_m3,
         evidence_path=evidence_path,

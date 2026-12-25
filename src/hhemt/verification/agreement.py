@@ -281,11 +281,11 @@ def difference_row(
 # --- M4, the coupled-against-TRITON-only surface difference graded twice (DR-7) ---------------------------------------
 
 # The domain-balance terms (m3 per print interval, positive into the surface domain) that make up the boundary flow and
-# the rain, and the sewer-side terms. A TRITON-only balance has no sewer, so its exchange and backflow default to zero.
+# the rain, and the sewer-side terms. A TRITON-only balance has no sewer, so its sewer terms default to zero.
 _BOUNDARY_TERMS = ("inflow_m3", "extbc_m3", "edge_west_m3", "edge_east_m3", "edge_south_m3", "edge_north_m3")
 _RAIN_TERMS = ("runoff_m3",)
 _STORAGE = "d_storage_m3"
-_SEWER_TERMS = ("swmm_exchange_m3", "outfall_backflow_m3")
+_SEWER_TERMS = ("swmm_exchange_m3", "outfall_backflow_m3", "swmm_spill_return_m3")
 _CLAMP = "clamp_m3"
 
 
@@ -299,8 +299,8 @@ class SurfaceBudget:
         Per interval, the coupled storage change minus the TRITON-only storage change.
     terms_m3 : dict of str to numpy.ndarray
         Per interval, the coupled-minus-TRITON-only difference of each accounted term: ``swmm_exchange``,
-        ``outfall_backflow``, ``boundary`` (inflow, external boundary and the four edges), ``rain`` (runoff) and
-        ``clamp``. The clamp is carried as a term of its own so a volume the solver added by clamping cannot hide
+        ``outfall_backflow``, ``swmm_spill_return`` (the volume the flood head limit returned to the surface),
+        ``boundary`` (inflow, external boundary and the four edges), ``rain`` (runoff) and ``clamp``. The clamp is carried as a term of its own so a volume the solver added by clamping cannot hide
         inside the residual, exactly as in the M1 ledger.
     interval_residual_m3 : numpy.ndarray
         ``surface_difference - sum(terms)`` per interval.
@@ -341,11 +341,11 @@ def _balance_series(ds: xr.Dataset, name: str, n: int, *, required: bool, label:
 def surface_budget(
     ds_coupled: xr.Dataset, ds_triton_only: xr.Dataset, *, abs_tol_m3: float, rel_tol: float
 ) -> SurfaceBudget:
-    """Grade whether sewer exchange, outfall backflow, boundary flow and rain account for the surface difference.
+    """Grade whether sewer exchange, outfall backflow, spill return, boundary flow and rain account for the surface difference.
 
     Both Datasets are :func:`~hhemt.coupling_diagnostics.read_domain_balance` output of runs with the same print
     intervals. Each interval's coupled-minus-TRITON-only storage change must equal the coupled-minus-TRITON-only
-    differences of the exchange, backflow, boundary, rain and clamp terms, within the M1 ledger tolerance form.
+    differences of the exchange, backflow, spill-return, boundary, rain and clamp terms, within the M1 ledger tolerance form.
 
     Raises
     ------
@@ -369,22 +369,25 @@ def surface_budget(
 
     tri_sewer = series(ds_triton_only, _SEWER_TERMS, "TRITON-only", required=False)
     if np.any(tri_sewer != 0.0):
-        raise VerificationInputError("a TRITON-only domain balance carries sewer exchange or outfall backflow")
+        raise VerificationInputError("a TRITON-only domain balance carries sewer exchange, outfall backflow or spill return")
     difference = _balance_series(ds_coupled, _STORAGE, n, required=True, label="coupled") - _balance_series(
         ds_triton_only, _STORAGE, n, required=True, label="TRITON-only"
     )
     groups = {
         "swmm_exchange": ("swmm_exchange_m3",),
         "outfall_backflow": ("outfall_backflow_m3",),
+        "swmm_spill_return": ("swmm_spill_return_m3",),
         "boundary": _BOUNDARY_TERMS,
         "rain": _RAIN_TERMS,
         "clamp": (_CLAMP,),
     }
-    # The coupled balance must carry every term but the outfall backflow, which only a run with a driven outfall has;
-    # the TRITON-only balance has no sewer, so its two sewer terms may be absent and are then zero.
+    # The coupled balance must carry every term but the outfall backflow (only a run with a driven outfall has it) and
+    # the spill return (only a run with the flood head limit has it); the TRITON-only balance has no sewer, so its
+    # sewer terms may be absent and are then zero.
+    optional = ("outfall_backflow", "swmm_spill_return")
     terms = {
-        key: series(ds_coupled, names, "coupled", required=key != "outfall_backflow")
-        - series(ds_triton_only, names, "TRITON-only", required=key not in ("swmm_exchange", "outfall_backflow"))
+        key: series(ds_coupled, names, "coupled", required=key not in optional)
+        - series(ds_triton_only, names, "TRITON-only", required=key not in ("swmm_exchange", *optional))
         for key, names in groups.items()
     }
     residual = difference - np.sum(list(terms.values()), axis=0)
@@ -408,8 +411,8 @@ def surface_budget_row(budget: SurfaceBudget, evidence_path: str) -> ResultRow:
         quantity="coupled minus TRITON-only surface volume budget residual",
         verdict=budget.verdict,
         expectation=(
-            "per print interval the surface volume difference equals the sewer exchange, outfall backflow, boundary "
-            "flow, rain and clamp differences"
+            "per print interval the surface volume difference equals the sewer exchange, outfall backflow, spill "
+            "return, boundary flow, rain and clamp differences"
         ),
         tolerance=f"|interval residual| <= {budget.abs_tol_m3:g} m3 + {budget.rel_tol:g} * interval term scale",
         measured=budget.max_abs_interval_residual_m3,
