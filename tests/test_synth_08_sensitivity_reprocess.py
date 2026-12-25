@@ -333,7 +333,7 @@ def test_sensitivity_reprocess_refuses_fast_with_live_orchestrator(golden_member
         # misclassified as indeterminate — deleting the discrimination this test
         # exists to provide. `liveness=ALIVE` is the semantic tag and is what R3
         # actually requires here (verified 2026-07-21: the emitted entry is
-        # `live-driver (mode=local, host=laptop, liveness=ALIVE)`).
+        # `live-driver (mode=local, host=local-workstation, liveness=ALIVE)`).
         assert "liveness=ALIVE" in excinfo.value.stderr
     finally:
         osent.remove_orchestrator_sentinel(master_dir, "live-driver")

@@ -1,7 +1,7 @@
 """Reviewer instruments for chunk 3b.3 (the multi-adapter sensitivity analysis, DR-13, AC-4.3).
 
-Laptop-safe: stand-in members, real SWMM role derivation, string checks of the keyed rule grammar and the real
-allocation parsers; no solver and no compilation. They ask what the coder's tests could still miss: members that
+Local-workstation-safe: stand-in members, real SWMM role derivation, string checks of the keyed rule grammar and the
+real allocation parsers; no solver and no compilation. They ask what the coder's tests could still miss: members that
 differ only in generated identity not sharing a class, a head and the members that share it not being named
 consistently in the class table, an adapter-key regex that disagrees with the registry's key grammar, a keyed
 token the allocation parser cannot read, and a non-sensitivity analysis whose plan moved.

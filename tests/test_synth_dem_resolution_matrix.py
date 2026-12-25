@@ -1,6 +1,6 @@
 """The DEM-resolution matrix builder, the coupling-node precheck and their wiring into the experiment matrix.
 
-VENUE: HPC-free and solver-free, so the laptop runs this file. No test here reaches a compile or a
+VENUE: HPC-free and solver-free, so the local workstation runs this file. No test here reaches a compile or a
 solver run, directly or through a fixture: the only fixture is ``tmp_path``, and the code under test
 is configuration validation, row enumeration and a geometric precheck over the synthetic-model
 placement helpers. The file name starts with ``test_synth_``, and

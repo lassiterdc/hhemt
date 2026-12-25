@@ -9,7 +9,7 @@ consolidated tree, a status CSV and a few raw-output files. The seams that need 
 config (experiment identity, the compatibility checker, the combined manifest) and the Snakemake
 render are replaced with small stand-ins; extraction, the metadata-only refusal, the root-tree
 check, the read-model writers, the working folder and the publish step are the real code. No
-solver is compiled or run, so every test runs on a laptop. Run as
+solver is compiled or run, so every test runs on a local workstation. Run as
 ``PYTHONPATH=${PWD}/src pytest tests/test_combine_zip_io.py``.
 
 Each test docstring names its property, its class (NEW CAPABILITY unless marked: the behaviour

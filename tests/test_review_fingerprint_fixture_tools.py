@@ -55,7 +55,8 @@ def test_the_1c1_launcher_gives_its_shell_every_login_profile_tool(tmp_path, too
     sibling module's direct check of the helper cannot see.
 
     Why required: the eleven Rivanna reds were this launcher's shell exiting 127 on a tool its PATH lacked, and the
-    laptop's profile calls none of the four, so only a probe that calls the tool itself shows it on the laptop.
+    local workstation's profile calls none of the four, so only a probe that calls the tool itself shows it on the local
+    workstation.
 
     What kills it: replacing the `_link_system_tools(bin_dir)` call in `_fingerprint_problems` with a loop over a
     list that omits the tool, or dropping the tool from `STUB_SYSTEM_TOOLS`.

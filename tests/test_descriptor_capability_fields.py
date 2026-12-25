@@ -1,7 +1,7 @@
 """The descriptor capability fields: defaults change no shipped adapter, and the vocabularies hold (DR-3 to DR-14).
 
-Pure declaration logic, laptop tier. Acceptance criterion AC-C2-1: a defaulted field adds no behaviour to an adapter
-that never declared it, so only the initial-water cutover differs from the earlier declarations.
+Pure declaration logic, local workstation tier. Acceptance criterion AC-C2-1: a defaulted field adds no behaviour to an
+adapter that never declared it, so only the initial-water cutover differs from the earlier declarations.
 """
 
 from __future__ import annotations

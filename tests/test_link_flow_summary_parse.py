@@ -315,8 +315,8 @@ def test_the_report_pipeline_reads_the_link_flow_summary_through_the_fixed_colum
 
     monkeypatch.setattr(swmm_output_parser, "format_link_flow_summary", spy)
     folder = _STORED_REPORT.parent
-    # The series come from a binary output the laptop cannot produce, so a stand-in holding the stored report's printed
-    # series is installed; the `.out` path is never opened, and the report beside it is the stored one.
+    # The series come from a binary output the local workstation cannot produce, so a stand-in holding the stored
+    # report's printed series is installed; the `.out` path is never opened, and the report beside it is the stored one.
     from tests.test_swmm_output_inventory import _body_series, _install_stub_pyswmm
 
     _install_stub_pyswmm(monkeypatch, *_body_series(_STORED_REPORT.read_text(encoding="latin-1")))

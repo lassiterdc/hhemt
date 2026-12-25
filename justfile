@@ -48,7 +48,7 @@ test *ARGS:
 # it `conda run` buffers the child's stdout AND stderr, so a killed run leaves an empty
 # log and pyproject's faulthandler dumps are discarded (measured: 0 bytes on disk 3s into
 # a 6s job). The JSONL ledger survives regardless -- the plugin writes its own fd.
-# This recipe does NOT set HHEMT_COMPILE_VENUE: a laptop session that runs it is not declared a permitted
+# This recipe does NOT set HHEMT_COMPILE_VENUE: a local workstation session that runs it is not declared a permitted
 # build venue. Export HHEMT_COMPILE_VENUE=toolchain yourself only on a machine that may build the solver.
 test-gated *ARGS:
     @echo "Running GATED (compile tier required) with arg: {{ARGS}}"
@@ -67,7 +67,7 @@ test-fast *ARGS:
 # test. Solver compiles and runs belong to a cluster run, so `-m "not compile_tier"` leaves them out, and
 # pytest-admission refuses any test that still reaches a declared compile sink. The tests
 # marked `requires_snakemake_subprocess` (they start Snakemake as a child process) are NOT in this tier: run serially
-# they cost several times the rest of the pool together. No laptop recipe runs them: they run in the CI
+# they cost several times the rest of the pool together. No local workstation recipe runs them: they run in the CI
 # `isolated-nodes` job (its `HHEMT_COMPILE_VENUE=toolchain` relaxes the pytest-admission refusal, which refuses a
 # Snakemake launch in every other session) and in every Rivanna whole-suite array run.
 # ONE invocation: `--dist loadgroup` spreads every selected test over every core (`-n` equal to the core count) and

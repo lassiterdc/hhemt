@@ -2,7 +2,7 @@
 flux decoded from the solver's side-file, and the order in which the side-file is read and reclaimed.
 
 SIMULATION-BEARING: each test compiles and runs TRITON-SWMM. Run it on Rivanna scratch only, serialized against the
-worktree's build cache; it is never run on a laptop. The synthetic pin (`faba2232`) writes the V2 side-file
+worktree's build cache; it is never run on a local workstation. The synthetic pin (`faba2232`) writes the V2 side-file
 (`EXCHANGE_LOG_MAGIC_V2` occurs 4 times in its `swmm_triton.h`), so no pin override is applied.
 
 Three arms, one scenario each:
@@ -34,7 +34,7 @@ import tests.utils_for_testing as tst_ut
 # "nothing was written there" check (measured on Rivanna at 60ac006d, whole file run alone). The analysis trees
 # themselves already go under `tmp_path` through `runs_root_override`; this marker only lets the compiled fixture
 # build where it always does, the shared slug root, serialised by its own per-build lock.
-# Solver-bearing: runs on the cluster; the laptop capture selects `not slow`.
+# Solver-bearing: runs on the cluster; the local workstation capture selects `not slow`.
 pytestmark = [pytest.mark.compile_tier, pytest.mark.shared_runs_root, pytest.mark.slow]
 
 _CFS_TO_CMS = 0.028316847
@@ -245,8 +245,8 @@ def test_a_gridded_keep_list_prunes_the_triton_store_and_not_the_summary(request
     lacks the unit-discharge statistics, which are computed from the removed series); pruning the summary store;
     not recording the removed names. Reachability: a real coupled run writes all four gridded series.
     Both-states anchor: the summary's variables are the same with or without the keep-list. Venue: Rivanna scratch
-    only, never on a laptop. Killed by: those. A second correct implementation prunes inside the export call after
-    the summary write; the end state is identical.
+    only, never on a local workstation. Killed by: those. A second correct implementation prunes inside the export call
+    after the summary write; the end state is identical.
     """
     _require_keep_fields()
     proc = _process_one_scenario(
@@ -286,9 +286,9 @@ def test_the_gridded_series_is_consolidated_into_the_datatree_and_the_scenario_s
     is absent and the store survives), or a clearing that runs without the read-back (the store is gone and the
     group holds NaN only). Reachability: ``consolidate_timeseries`` over the scenario a real coupled run wrote.
     Both-states anchor: the group's finite values come from the solver's own output. Venue: Rivanna scratch only,
-    serialized against the worktree's build cache, never a laptop. NOT RUN in the round that wrote it: the build
-    seat's venue rule forbids a solver compile on the laptop. Killed by: those. A second correct implementation
-    consolidates through a region write; the group is identical.
+    serialized against the worktree's build cache, never a local workstation. NOT RUN in the round that wrote it: the
+    build seat's venue rule forbids a solver compile on the local workstation. Killed by: those. A second correct
+    implementation consolidates through a region write; the group is identical.
     """
     _require_chunk()
     proc = _process_one_scenario(
@@ -327,9 +327,9 @@ def test_the_hydrology_groups_land_in_the_datatree_and_the_per_scenario_hydrolog
     coupled run prepared, the hydrology model's own ``hydro.out`` read by the real writer. Both-states anchor: the
     group's values come from the solver-free SWMM hydrology run of the same preparation, and
     ``system_total_inflow_volume`` equals the sum of ``total_inflow_volume`` over the nodes. Venue: Rivanna scratch
-    only, serialized against the worktree's build cache, never a laptop. NOT RUN in the round that wrote it: the
-    build seat's venue rule forbids a solver compile on the laptop. The consolidation is called with the two toggles
-    set explicitly, because their defaults are not the state under test. Killed by: those. A second correct
+    only, serialized against the worktree's build cache, never a local workstation. NOT RUN in the round that wrote it:
+    the build seat's venue rule forbids a solver compile on the local workstation. The consolidation is called with the
+    two toggles set explicitly, because their defaults are not the state under test. Killed by: those. A second correct
     implementation consolidates through a region write; the groups are identical.
     """
     _require_chunk()
@@ -368,8 +368,8 @@ def test_with_consolidation_off_the_hydrology_capture_is_kept_and_no_hydrology_g
 
     Class: NEW CAPABILITY. Plausible wrong implementation: a hydrology consolidation that runs whatever the toggle
     says. Reachability: the real ``consolidate_to_datatree`` over the scenario a real coupled run wrote. Both-states
-    anchor: the summary groups of the solver's output are in the tree. Venue: Rivanna scratch only, never a laptop;
-    NOT RUN in the round that wrote it. Killed by: that. A second correct implementation gates inside
+    anchor: the summary groups of the solver's output are in the tree. Venue: Rivanna scratch only, never a local
+    workstation; NOT RUN in the round that wrote it. Killed by: that. A second correct implementation gates inside
     ``consolidate_hydrology``; the tree is the same.
     """
     _require_chunk()

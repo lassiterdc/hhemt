@@ -15,7 +15,7 @@ The defect predicate, applied to EVERY target a builder returns: a target is def
 ``target.system.sys_paths.TRITONSWMM_build_dir_gpu is None`` while
 ``target.system.gpu_compilation_backend is not None``.
 
-VENUE: laptop-safe. No solver is compiled or executed and no synthetic-analysis fixture is
+VENUE: local-workstation-safe. No solver is compiled or executed and no synthetic-analysis fixture is
 used. The orchestrator is a duck-typed ``SimpleNamespace`` (the pattern
 ``tests/test_sensitivity_system_target_reads_config.py`` establishes), the primary system is
 a REAL ``TRITONSWMM_system`` because the frozen ``sys_paths`` are the thing under test, and

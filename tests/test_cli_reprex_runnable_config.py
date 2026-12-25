@@ -5,7 +5,7 @@ maps to the helper's `target_path`, `--software-dir` maps to its `software_dir`,
 printed line is the path the helper returns. The tests run the command through Typer's
 `CliRunner` on a minimal bundle directory (a `cfg_system.yaml` with bundle-relative paths)
 and compare the written file with what the helper writes for the same bundle. The bundle
-needs no solver, so the tests run on the laptop.
+needs no solver, so the tests run on the local workstation.
 """
 
 from __future__ import annotations

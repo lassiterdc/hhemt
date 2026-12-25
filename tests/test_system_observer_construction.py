@@ -11,7 +11,7 @@ logs across the four 4a3r2 synth_cc arms, 1 of 196 on 4a3r3).
 The fix is the shape ``TRITONSWMM_analysis`` already carries: a ``skip_log_update``
 constructor flag under which the process OBSERVES compile state and persists nothing.
 
-VENUE: laptop-safe. No solver is compiled or executed and no synthetic-analysis fixture is
+VENUE: local-workstation-safe. No solver is compiled or executed and no synthetic-analysis fixture is
 used -- the system config is built here from the schema's own required fields, with
 placeholder input files and every root under ``tmp_path``. The analysis fixtures are
 deliberately avoided because ``TRITONSWMM_analysis`` refuses a dirty checkout, and a

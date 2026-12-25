@@ -5,7 +5,7 @@ written through ``bundle._archive.write_zip`` under the moderate policy: DEFLATE
 entry except zarr chunk files, which are STORED. A non-directory upload is passed through untouched.
 
 Every test builds a small store under ``tmp_path`` and uses only the standard library and the function
-under test, so none compiles or runs a solver and all run on a laptop. Run from a worktree as
+under test, so none compiles or runs a solver and all run on a local workstation. Run from a worktree as
 ``PYTHONPATH=${PWD}/src pytest tests/test_publish_zip_policy.py``.
 """
 

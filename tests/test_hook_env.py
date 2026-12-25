@@ -520,7 +520,8 @@ def test_the_record_wins_over_a_stale_egg_info_in_the_tree(tmp_path):
     win under a bare `PYTHONPATH={tree}/src` (the control).
 
     Class: NEW CAPABILITY -- trees that carry a gitignored `src/*.egg-info` from an old editable install.
-    Why required: such a tree otherwise masks a missing or wrong record, so laptop and fresh clone differ.
+    Why required: such a tree otherwise masks a missing or wrong record, so a local workstation and a fresh clone
+    differ.
     What kills it: putting `{tree}/src` before the record on `PYTHONPATH`.
     Second correct implementation: deleting the stale record from the tree first would also pass, at the cost of
     writing into the tree, which the wrapper must not do.

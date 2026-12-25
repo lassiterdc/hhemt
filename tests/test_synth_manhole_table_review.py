@@ -1,6 +1,6 @@
 """A refusal test on a real synthetic case must not be able to launch a run when the refusal is gone.
 
-LAPTOP-SAFE: reads the text of the compile-tier test files and parses it; compiles and runs no solver.
+LOCAL-WORKSTATION-SAFE: reads the text of the compile-tier test files and parses it; compiles and runs no solver.
 
 The compile-tier tests build a real coupled analysis and then call an entry (`analysis.run`,
 `analysis.submit_workflow`) inside `pytest.raises` to show that the entry refuses a configuration before any job

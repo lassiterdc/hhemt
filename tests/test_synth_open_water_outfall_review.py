@@ -1,15 +1,15 @@
 """Reviewer test for chunk 4c.1: the node store's driven-outfall series are the capture's, not just finite.
 
 SIMULATION-BEARING: it reuses the coder's `outfall_arm` fixture, so it compiles and runs TRITON-SWMM. Run it on
-Rivanna scratch only; it is never run on a laptop.
+Rivanna scratch only; it is never run on a local workstation.
 
 Tests promoted from the chunk's own test file (their original description follows).
 
 Compile-tier test of the open-water outfall representations on the synthetic coupled model, end to end.
 
 SIMULATION-BEARING: the fixtures compile and run TRITON-SWMM. Run it on Rivanna scratch only, serialized against
-the worktree's build cache; it is never run on a laptop (a laptop collects it without compiling or running a
-solver).
+the worktree's build cache; it is never run on a local workstation (a local workstation collects it without compiling or
+running a solver).
 
 The solver is NOT the synthetic tier's pin. `driven_stage` needs a solver that reads the cfg key
 `swmm_driven_outfalls` and `crown_rim` under `swmm_node_rim_from_dem` needs one that reads
@@ -570,7 +570,7 @@ def test_crown_rim_runs_with_the_outlet_conduits_area_equivalent_diameter(outfal
     another node.
     Reachability and control: the expected diameter is computed from the model's own conduit table with the exact
     circle formula (within the rounding bound of `_CIRCULAR_AREA_ROUNDING_REL`; the synthetic outlet is one circular
-    barrel, so the barrel multiplication is not exercised here and the Norfolk twin barrels are the laptop
+    barrel, so the barrel multiplication is not exercised here and the Norfolk twin barrels are the local workstation
     test's), and asserted different from the constant so a node left at the constant fails; the table's other rows
     are the constants, so a row written for the wrong node fails on that node.
     Not distinguished: the area-equivalent rule against the rejected perimeter-equivalent rule or `Geom1`: for a

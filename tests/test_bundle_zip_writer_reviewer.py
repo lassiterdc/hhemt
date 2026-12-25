@@ -1,7 +1,7 @@
 """Reviewer tests for ``hhemt.bundle._archive`` (work chunk 1a.1).
 
 Each test builds small files under ``tmp_path`` with the standard library only, so none
-compiles or runs a solver and all run on a laptop as
+compiles or runs a solver and all run on a local workstation as
 ``PYTHONPATH=${PWD}/src pytest tests/test_bundle_zip_writer_reviewer.py``. The module is
 new, so no test here has a pre-change tree to be red on; each names the wrong
 implementation it reds under and a second correct implementation it passes under.
@@ -90,7 +90,7 @@ def test_write_zip_writes_an_entry_over_the_zip64_limit_so_it_reads_back(tmp_pat
     is opened, from the size it is told then. An entry streamed with no size known up
     front, once it passes the limit, raises ``RuntimeError`` mid-write, so the writer must
     state each entry's size before streaming. The limit is lowered to 1000 bytes so a
-    laptop file stands in for a 2 GiB one; ``zipfile`` reads the limit at call time.
+    local workstation file stands in for a 2 GiB one; ``zipfile`` reads the limit at call time.
 
     Class: NEW CAPABILITY, held green. Plausible wrong implementation: ``_write_entry``
     that no longer sets ``info.file_size`` before opening the entry; red under it

@@ -834,7 +834,7 @@ def _check_a_range(from_ref: str, to_ref: str) -> int:
 
     THE POPULATION is the pushed commits, normally the `PRE_COMMIT_FROM_REF`/`PRE_COMMIT_TO_REF`
     pair pre-commit exports to a pre-push hook (see `_resolve_push_population`), exactly as
-    `_check_b_range` takes it. MEASURED DEFECT this replaces (laptop, a checkout whose HEAD was
+    `_check_b_range` takes it. MEASURED DEFECT this replaces (local workstation, a checkout whose HEAD was
     423c5d6d, the release commit taking LAYOUT_VERSION 31 -> 34): the previous range arm read its
     head version at the literal `HEAD` and its entry carried a literal `HEAD~1`, so the verdict
     followed the tree the push ran from and printed `jumped from 31 to 34` for a push that carried

@@ -15,7 +15,7 @@ What this file pins, and why each instrument is the one here:
   it compiles and verifies when this invocation was asked to produce the build
   (``system.requested_builds``) and asserts the tier otherwise. Both halves are exercised
   against stand-in systems, so no compile and no solver is reached -- the AC tier is the
-  laptop checkout.
+  local workstation checkout.
 
 No test here reaches a solver or a compile: every system is a stand-in whose ``compile_*``
 methods only record that they were called, and every scenario is either a bare

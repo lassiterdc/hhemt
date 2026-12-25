@@ -1,7 +1,7 @@
 """Reviewer tests for the TRITON inputs folded into the single-sim Rivanna tier.
 
-The ``test_synth_`` name sends this file to the Rivanna selector. It is not run on the laptop: the last test drives the
-single-sim pipeline, and the static tests below share the venue with it so the file is one unit.
+The ``test_synth_`` name sends this file to the Rivanna selector. It is not run on the local workstation: the last test
+drives the single-sim pipeline, and the static tests below share the venue with it so the file is one unit.
 
 What the five tests guard, in the words of the design of the simulation-test folds: the overlay is applied
 in ``synth_all_models_analysis_cached`` alone, the shared case builder and the sibling fixture are untouched, no outfall
@@ -83,7 +83,7 @@ def test_the_overlay_writes_only_triton_input_fields():
     Input class: every key stored by the overlay function. Why required: a SWMM or system-geometry key reaches the
     two consumers (``test_synth_01_singlesim.py`` and ``test_version_migration_state.py``) and, for an outfall, adds
     the conversion arm that ``tests/test_swmm_runnable_derive.py`` and ``tests/test_runnable_norfolk_preflight.py``
-    already pin on the laptop, against a synthetic model whose only outfall has no link. Killed by: adding
+    already pin on the local workstation, against a synthetic model whose only outfall has no link. Killed by: adding
     ``swmm_outfalls_to_couple`` to the ``system_cfg`` store. A second correct implementation also sets
     ``TRITON_initial_qx_raster``, which the allowlist admits.
     Invocation: not isolatable from this tree (Rivanna-only file) - discrimination shown instead: adding the key

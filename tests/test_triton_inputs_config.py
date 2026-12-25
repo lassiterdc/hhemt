@@ -1,6 +1,6 @@
 """The optional TRITON inputs a user supplies: observation points and initial-condition rasters.
 
-Pure text and tiny arrays, laptop tier, no solver and no compile. A two-point CSV and a few-cell DEM header
+Pure text and tiny arrays, local workstation tier, no solver and no compile. A two-point CSV and a few-cell DEM header
 stand in for a study site, so every assertion here reads a rendered cfg line, a written location file or a
 refusal message rather than a solver run. Each test is held to 0.15 s over setup, call and teardown.
 

@@ -27,7 +27,7 @@ the real 4,411-line manifest, and by probes over mixed block styles and interlea
 comments — and are NOT duplicated here: one class, one test, and the coder's arms
 already own them.
 
-VENUE. Laptop-safe and nothing else: every root is under `tmp_path`, the checker is
+VENUE. Local-workstation-safe and nothing else: every root is under `tmp_path`, the checker is
 copied into `<repo>/scripts/` so that its `REPO_ROOT = Path(__file__).resolve().parent.parent`
 resolves to the fixture, and nothing here compiles a solver, runs a simulation,
 touches the network, or needs git.

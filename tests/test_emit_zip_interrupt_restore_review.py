@@ -3,7 +3,7 @@
 ``test_an_interrupt_mid_emit_leaves_the_old_destination_and_no_partial`` installs a SIGALRM
 handler and restores what ``signal.signal`` returned. Where a C-level handler was installed before
 Python started (a site-wide ``LD_PRELOAD`` library does this on the Rivanna cluster), the install
-returns ``None``, and ``signal.signal(SIGALRM, None)`` raises ``TypeError``. On a laptop the
+returns ``None``, and ``signal.signal(SIGALRM, None)`` raises ``TypeError``. On a local workstation the
 previous disposition is ``SIG_DFL``, so that branch never runs and the test is green there while
 red on the cluster. This file reaches the branch on any machine by running the REAL test with
 ``signal.signal`` wrapped so that its first SIGALRM call still installs the handler and returns
@@ -11,7 +11,7 @@ red on the cluster. This file reaches the branch on any machine by running the R
 
 The file runs the driven test twice (``first`` and ``last``) and does not copy the install and
 restore pair, because a copy would test the copy. It writes only under ``tmp_path`` and runs no
-solver, so it runs on a laptop.
+solver, so it runs on a local workstation.
 """
 
 from __future__ import annotations

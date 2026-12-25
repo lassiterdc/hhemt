@@ -6,7 +6,7 @@ runs on a GPU partition, the single compile target IS ``analysis._system``, that
 GPU ``sys_paths`` are non-None, and a log write made through the target is readable through
 ``analysis._system`` (the reader is ``analysis.workflow_status``, ``self._system.log``).
 
-VENUE: laptop-safe. No solver is compiled or executed; the "compile" is one
+VENUE: local-workstation-safe. No solver is compiled or executed; the "compile" is one
 ``log.dem_processed.set(True)``, what ``surface.runner.prepare_surface`` ends with. The orchestrator
 is a duck-typed namespace and the real ``__init__`` runs with the setup table, member
 construction and the workflow builder stubbed (the pattern ``test_per_member_system_configs.py``

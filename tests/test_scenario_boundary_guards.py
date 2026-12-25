@@ -8,7 +8,7 @@ steps had a defect that produced a wrong coupled set, a wrong value, or an unnam
 the tests below each pin one property of the repaired behaviour.
 
 Every test here generates inputs or calls a pure function; none compiles or runs a solver,
-so the file runs on a laptop. The helpers under test are imported INSIDE each test so a run
+so the file runs on a local workstation. The helpers under test are imported INSIDE each test so a run
 against code that predates them collects every test and fails each one on its own.
 """
 

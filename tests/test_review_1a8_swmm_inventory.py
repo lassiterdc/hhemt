@@ -1,7 +1,7 @@
 """Reviewer tests for the SWMM output inventory, written by the reviewing seat.
 
-Every test here runs on the laptop. The two tests that need a binary output run ONE tiny stock SWMM 5.2.4 model
-(three nodes, two conduits, a few seconds) through ``swmm.toolkit.solver`` in the test's own temporary directory;
+Every test here runs on the local workstation. The two tests that need a binary output run ONE tiny stock SWMM 5.2.4
+model (three nodes, two conduits, a few seconds) through ``swmm.toolkit.solver`` in the test's own temporary directory;
 nothing coupled, no TRITON-SWMM compile or run.
 
 Each test names, in its own docstring, the input CLASS it quantifies over, the property and why it is required, the

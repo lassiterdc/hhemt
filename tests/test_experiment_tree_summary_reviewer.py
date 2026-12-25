@@ -8,7 +8,7 @@ array, an implicit group with no ``zarr.json``, a member directory that is not a
 only look like members, a consolidated root, and non-ASCII and nested attributes.
 
 Every test writes a small zarr store under ``tmp_path``; none compiles or runs a solver, so all run on
-a laptop. Run as ``PYTHONPATH=${PWD}/src pytest tests/test_experiment_tree_summary_reviewer.py``.
+a local workstation. Run as ``PYTHONPATH=${PWD}/src pytest tests/test_experiment_tree_summary_reviewer.py``.
 """
 
 from __future__ import annotations

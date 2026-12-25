@@ -6,7 +6,7 @@ it reads any trigger when no sim was resumed. ``check_known_solver_defects`` res
 registry's ``coupled`` entries against the analysis's producing TRITON sha, and scopes the
 US-unit rim entry per scenario from that scenario's prepared ``hydraulics.inp``, so a CMS model is
 never told it carries a US-unit defect. Every test here builds a fake analysis and writes its
-``.inp`` fixtures as text; none compiles or runs a solver, so the file runs on a laptop.
+``.inp`` fixtures as text; none compiles or runs a solver, so the file runs on a local workstation.
 """
 
 from __future__ import annotations

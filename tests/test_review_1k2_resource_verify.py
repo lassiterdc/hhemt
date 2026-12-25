@@ -7,7 +7,7 @@ validates the bag by default, so a default fetch raises ``hydroshare_bag_validat
 the sha256 case manifest verifies every declared file.
 
 These tests reproduce that on a synthetic bag, with a fake HydroShare resource object. None compiles
-or runs a solver, none touches the network, and all run on a laptop. Run from the chunk worktree as
+or runs a solver, none touches the network, and all run on a local workstation. Run from the chunk worktree as
 ``PYTHONPATH=${PWD}/src pytest tests/test_review_1k2_resource_verify.py``.
 
 Two groups. The CHARACTERIZATION tests pin what the code does and pass. The one TARGET test pins the

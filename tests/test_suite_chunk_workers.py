@@ -20,7 +20,9 @@ import pytest
 
 import hhemt.suite._runner as R
 
-pytest.importorskip("xdist", reason="pytest-xdist is the laptop recipe's dependency and the subject of this file")
+pytest.importorskip(
+    "xdist", reason="pytest-xdist is the local workstation recipe's dependency and the subject of this file"
+)
 
 _FILE = """\
 import os

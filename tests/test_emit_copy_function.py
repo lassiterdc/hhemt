@@ -9,7 +9,7 @@ calls on the small-file create path that bounds the emit. Both sites now copy wi
 
 Every test builds small files under ``tmp_path`` and calls the two private helpers on a
 ``SimpleNamespace`` stand-in for the analysis, so none compiles or runs a solver and all run on a
-laptop. Run from a worktree as ``PYTHONPATH=${PWD}/src pytest tests/test_emit_copy_function.py``.
+local workstation. Run from a worktree as ``PYTHONPATH=${PWD}/src pytest tests/test_emit_copy_function.py``.
 """
 
 from __future__ import annotations

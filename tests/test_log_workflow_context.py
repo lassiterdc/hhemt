@@ -3,7 +3,7 @@
 Problem: the context block at the head of each runner log printed the SLURM
 account under the label "Master SLURM job ID", so a reader correlating logs
 chased the wrong identifier. These tests pin the repaired lines (chunk 1b.1,
-decision D-B1 form 3). Laptop-safe: ``monkeypatch`` and ``caplog`` only, no
+decision D-B1 form 3). Local-workstation-safe: ``monkeypatch`` and ``caplog`` only, no
 solver, no compile, no synth fixture.
 """
 

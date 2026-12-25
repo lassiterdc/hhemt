@@ -259,8 +259,8 @@ def _assert_matched_outfall_coupled_through_one_water_level_row(analysis) -> Non
     boundary layer's water-level record names it; the location file ``extbc/loc.extbc`` holds one data row, of type 1
     (a water level that varies with time), and that row names a series file that exists. Why required: this is the only
     end-to-end proof that a record-converted outfall reaches the solver as a coupled node and that the layer's record
-    reaches the solver as one boundary row, and the laptop tests read text only. Killed by: a conversion that leaves
-    the outfall out of the list, a record written with another type code, a layer that writes no row or two rows.
+    reaches the solver as one boundary row, and the local workstation tests read text only. Killed by: a conversion that
+    leaves the outfall out of the list, a record written with another type code, a layer that writes no row or two rows.
     A second correct implementation reads the cfg dump the solver wrote. Not established: that the solver exchanged
     water at the node; the run's completion and the processed outputs show the run got through its inputs.
     """
@@ -419,8 +419,9 @@ def test_observation_series_consolidate_into_the_one_analysis_store(synth_all_mo
     developer's ruling is that observation points end up in the one analysis-level zarr and in no extra zarr, and
     ``toggle_consolidate_timeseries`` is off in this fixture, so the groups must appear without it. Killed by: a
     consolidation that writes a store of its own, one that appends only under the toggle, a group on other dimensions.
-    A second correct implementation compares to the set of stores of a points-free run, as the laptop file does.
-    Not established: the group content across events, which the laptop file covers on a golden tree.
+    A second correct implementation compares to the set of stores of a points-free run, as the local workstation file
+    does.
+    Not established: the group content across events, which the local workstation file covers on a golden tree.
 
     The analysis directory is shared, so the test removes the top-level entries it added; the consolidated tree it
     leaves carries no layout record, and the version-state tests refuse such a tree.

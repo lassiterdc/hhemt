@@ -1,4 +1,4 @@
-"""RC2: run explicitly on Rivanna scratch, never in the laptop acceptance selection.
+"""RC2: run explicitly on Rivanna scratch, never in the local workstation acceptance selection.
 
 Each counterfactual is prepared at the SAME private destination, sequentially, so
 this is a byte comparison of solver inputs, not a comparison of output-location

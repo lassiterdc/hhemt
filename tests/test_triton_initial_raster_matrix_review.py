@@ -1,8 +1,8 @@
 """Review of the initial-condition rasters reach TRITON in the form it reads.
 
-The inputs are ones the coder's tests do not position. Laptop tier, no solver and no compile. Each test is held to
-0.15 s over setup, call and teardown. The tests reuse the coder's helpers (``_inputs``, ``_raster``) so a fixture
-change lands in one place.
+The inputs are ones the coder's tests do not position. Local workstation tier, no solver and no compile. Each test is
+held to 0.15 s over setup, call and teardown. The tests reuse the coder's helpers (``_inputs``, ``_raster``) so a
+fixture change lands in one place.
 
 One test is RED on the reviewed tip by design (the decode test) and three are held green: a characterization each,
 with the change that reds it named in its own docstring.

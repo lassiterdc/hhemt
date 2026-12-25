@@ -150,8 +150,8 @@ def pd_numeric(series):
 def reference_parse():
     """The real assembly on the reference report and a stand-in binary output holding that report's series.
 
-    The series come from ``hydraulics.out``, which a laptop cannot produce; the stand-in carries the printed series
-    and the ``.out`` path is never opened. The summary variables this module checks come from the report itself.
+    The series come from ``hydraulics.out``, which a local workstation cannot produce; the stand-in carries the printed
+    series and the ``.out`` path is never opened. The summary variables this module checks come from the report itself.
     """
     from tests.test_swmm_output_inventory import _body_series, _install_stub_pyswmm
 

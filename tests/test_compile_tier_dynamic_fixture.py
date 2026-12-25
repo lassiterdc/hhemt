@@ -2,7 +2,8 @@
 
 `tests/conftest.py::pytest_collection_modifyitems` marks a test `compile_tier` when `tritonswmm_cpu_compiled` is in
 its fixture closure. A test that calls `request.getfixturevalue(fixture_name)` with a `parametrize` value does not
-list that fixture in its closure, so without the per-node extension it would escape the mark and run on the laptop.
+list that fixture in its closure, so without the per-node extension it would escape the mark and run on the local
+workstation.
 
 Each case plants a small test module in a throwaway pytest rootdir, collects it with the real hook, and reads the
 marks the hook gave each node. The planted modules define their own stand-in fixtures, so no solver is compiled

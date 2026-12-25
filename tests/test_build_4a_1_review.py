@@ -2,7 +2,7 @@
 
 Each test asks whether the walk compared the right POPULATION: the modules it visited, the shapes
 its matcher counts, and the real core measured by a second, independent reading of DR-9's site
-definition. Laptop-safe: temporary modules and the real source tree, no solver.
+definition. Local-workstation-safe: temporary modules and the real source tree, no solver.
 """
 
 from __future__ import annotations

@@ -592,7 +592,7 @@ def test_sdist_pin_index_failure_that_is_not_an_oserror_still_refuses_naming_the
 #
 # The tests above call the helpers directly, so a deleted call from `render()`, `preflight_validate()`,
 # `run_experiment()` or `reprex()` would leave them green. The tests below reach each read site THROUGH the
-# entry point and go red when that one call is deleted. All the groups run on the laptop; the
+# entry point and go red when that one call is deleted. All the groups run on the local workstation; the
 # render groups read a golden tree, so they compile and run no solver.
 
 

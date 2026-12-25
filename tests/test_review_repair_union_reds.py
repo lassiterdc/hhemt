@@ -1,7 +1,7 @@
 """Reviewer tests for change 1117-REPAIR1 (the repair of the union-suite reds of the 0.3.0 release).
 
-Nothing here compiles or runs a solver. Every test is a laptop-tier check over a population the coder's own file
-(``tests/test_repair_union_reds_unit.py``) samples by hand-built stand-ins; these draw the population from the
+Nothing here compiles or runs a solver. Every test is a local-workstation-tier check over a population the coder's own
+file (``tests/test_repair_union_reds_unit.py``) samples by hand-built stand-ins; these draw the population from the
 toolkit's own derivation and from the two instruments that compute the same thread expectation, so a stand-in that
 drifts from the real object is visible here.
 

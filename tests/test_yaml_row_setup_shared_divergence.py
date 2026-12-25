@@ -13,8 +13,8 @@ YAML row that shares a compile target with a master row or an overlay row and di
 is refused with the overlay arm's wording, whichever of the two rows comes first; a YAML row that differs only in a
 member-reaching field, or in a compile-key field (so it builds apart), or in nothing, is not refused.
 
-VENUE: laptop-safe. The preflight function is run over a matrix frame and real YAML files under ``tmp_path``; no solver
-is compiled or run and no ``TRITONSWMM_system`` is constructed.
+VENUE: local-workstation-safe. The preflight function is run over a matrix frame and real YAML files under ``tmp_path``;
+no solver is compiled or run and no ``TRITONSWMM_system`` is constructed.
 """
 
 from __future__ import annotations

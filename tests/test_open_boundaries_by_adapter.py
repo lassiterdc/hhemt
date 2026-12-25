@@ -1,7 +1,7 @@
 """The per-adapter open-edge value, and the capability refusals that read a descriptor (DR-3, DR-8, DR-14).
 
-Pure config and preflight logic, laptop tier. A descriptor that declares a capability the shipped adapters do not
-(no open edge, a restricted boundary-kind set, a mesh mode) stands in for the registered ``triton`` key through
+Pure config and preflight logic, local workstation tier. A descriptor that declares a capability the shipped adapters do
+not (no open edge, a restricted boundary-kind set, a mesh mode) stands in for the registered ``triton`` key through
 ``_licensed_adapter_descriptors``, the one function the capability checks read descriptors through.
 """
 

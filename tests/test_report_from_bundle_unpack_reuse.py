@@ -3,7 +3,7 @@
 ``unpack_member_zip`` is what ``hhemt report-from-bundle {member}.zip`` calls. A repeat call reuses a
 folder it unpacked from the same zip, restores a missing or resized file, and starts over for a record
 that is absent or names another zip. Every case builds a small zip under ``tmp_path`` with the standard
-library, so no solver runs and all run on a laptop. Run as
+library, so no solver runs and all run on a local workstation. Run as
 ``PYTHONPATH=${PWD}/src pytest tests/test_report_from_bundle_unpack_reuse.py``.
 
 Each docstring names its property, class (NEW CAPABILITY: the record and reuse did not exist), the

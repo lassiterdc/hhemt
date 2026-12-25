@@ -7,7 +7,7 @@ the defect beforehand. A merge that brings in a table written before the refusal
 covers: the table merges cleanly and fails at construction.
 
 The test calls `_retrieve_df_setup` on a stand-in that holds only the path of the table, so it constructs no
-analysis, compiles no solver and runs no simulation, and it runs on the laptop.
+analysis, compiles no solver and runs no simulation, and it runs on the local workstation.
 
 Two sets are read:
 

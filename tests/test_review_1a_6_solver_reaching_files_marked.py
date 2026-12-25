@@ -1,7 +1,8 @@
-"""Review of the solver-reaching test files: they are excluded from the laptop tier and selected as `rivanna_only`.
+"""Review of the solver-reaching test files: they are excluded from the local workstation tier and selected as
+`rivanna_only`.
 
 Three of the nine files first checked here (the two reprocess modules and the launch-environment guard) no longer hold a
-test that needs a solver, so they left the set (DR-4) and are checked below to be on the laptop tier instead.
+test that needs a solver, so they left the set (DR-4) and are checked below to be on the local workstation tier instead.
 
 Each check is a collection-only pytest run in a child process (`--collect-only`), so no solver is compiled or run and
 no test body executes. The node ids the child prints say which items each marker expression selects.
@@ -34,7 +35,7 @@ MOVED_OFF_RIVANNA = (
 # A file the chunk does not mark: the negative control that shows the expressions discriminate.
 UNMARKED_CONTROL = "tests/test_cli_01_validation.py"
 
-LAPTOP_EXPRESSION = "not (compile_tier or rivanna_only)"
+LOCAL_WORKSTATION_EXPRESSION = "not (compile_tier or rivanna_only)"
 
 
 def _selected_files(marker_expression: str, files: tuple[str, ...]) -> set[str]:
@@ -63,8 +64,8 @@ def _selected_files(marker_expression: str, files: tuple[str, ...]) -> set[str]:
 
 
 @pytest.fixture(scope="module")
-def laptop_selected() -> set[str]:
-    return _selected_files(LAPTOP_EXPRESSION, (*NINE_FILES, *MOVED_OFF_RIVANNA, UNMARKED_CONTROL))
+def local_workstation_selected() -> set[str]:
+    return _selected_files(LOCAL_WORKSTATION_EXPRESSION, (*NINE_FILES, *MOVED_OFF_RIVANNA, UNMARKED_CONTROL))
 
 
 @pytest.fixture(scope="module")
@@ -73,8 +74,8 @@ def rivanna_selected() -> set[str]:
 
 
 @pytest.mark.parametrize("relative", NINE_FILES)
-def test_file_is_excluded_from_the_laptop_tier(relative, laptop_selected):
-    assert relative not in laptop_selected
+def test_file_is_excluded_from_the_local_workstation_tier(relative, local_workstation_selected):
+    assert relative not in local_workstation_selected
 
 
 @pytest.mark.parametrize("relative", NINE_FILES)
@@ -83,11 +84,13 @@ def test_file_is_selected_as_rivanna_only(relative, rivanna_selected):
 
 
 @pytest.mark.parametrize("relative", MOVED_OFF_RIVANNA)
-def test_moved_file_is_on_the_laptop_tier_and_not_rivanna_only(relative, laptop_selected, rivanna_selected):
-    assert relative in laptop_selected
+def test_moved_file_is_on_the_local_workstation_tier_and_not_rivanna_only(
+    relative, local_workstation_selected, rivanna_selected
+):
+    assert relative in local_workstation_selected
     assert relative not in rivanna_selected
 
 
-def test_unmarked_control_stays_on_the_laptop_tier(laptop_selected, rivanna_selected):
-    assert UNMARKED_CONTROL in laptop_selected
+def test_unmarked_control_stays_on_the_local_workstation_tier(local_workstation_selected, rivanna_selected):
+    assert UNMARKED_CONTROL in local_workstation_selected
     assert UNMARKED_CONTROL not in rivanna_selected

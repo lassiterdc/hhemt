@@ -7,7 +7,7 @@ height above the geoid), and states in the provenance text that `max_flood_depth
 not a maximum over prints. These tests hold that from the outside: each one names the input class it quantifies
 over, why the property is required, and the change to production code that turns it red.
 
-Every test here neither compiles nor executes a solver, so all of them run on the laptop.
+Every test here neither compiles nor executes a solver, so all of them run on the local workstation.
 """
 
 from __future__ import annotations

@@ -92,8 +92,8 @@ def test_from_doi_takes_its_steps_in_the_base_order_with_the_base_arguments(tmp_
     Class: REGRESSION - green on the base commit and on the chunk's tree; the plausible wrong refactor reorders two
         steps (the input check before the workflow gate), drops the default software directory, or constructs the
         experiment before the checks. It is red under that.
-    Reachability: ``from_doi`` is the DOI entry point and its three round-trip tests cannot run on a laptop (compile
-        guard), so no other local test orders these steps; artifact: the recorder below.
+    Reachability: ``from_doi`` is the DOI entry point and its three round-trip tests cannot run on a local workstation
+        (compile guard), so no other local test orders these steps; artifact: the recorder below.
     Both-states anchor: the assertion turns on the recorded sequence, a property of the code at both commits.
     Invocation: not isolatable from this tree - discrimination shown instead: swapping the two reconstitute calls in
         ``_reconstitute_from_bundle_root`` reorders the log and reds this (measured by the reviewer).

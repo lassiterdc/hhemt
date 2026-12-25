@@ -4,9 +4,9 @@ Problem this file solves. The coder's own tests for the removal drive it through
 patched scenario constructor, a fake master). Under the defaults the removal really runs inside
 ``consolidate_to_datatree`` and ``consolidate_sensitivity_datatree`` and every later reader then meets a tree whose
 scenario and member directories are gone. These tests run the REAL objects: the golden multi-sim and sensitivity
-analyses (no solver, no Snakemake, no compile; laptop-admissible), remove their directories through the real pipeline,
-and then exercise the consumers a removed analysis must still serve: a second consolidation, a resume after a kill,
-the validation checks, the master Snakefile generators and the reprocess entry.
+analyses (no solver, no Snakemake, no compile; local-workstation-admissible), remove their directories through the real
+pipeline, and then exercise the consumers a removed analysis must still serve: a second consolidation, a resume after a
+kill, the validation checks, the master Snakefile generators and the reprocess entry.
 
 Each test quantifies over a CLASS (every reader of an analysis whose directories are all removed), not over one site.
 """

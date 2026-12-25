@@ -22,8 +22,8 @@ that does not read the cfg keys the toolkit writes would ignore them without a w
 With the list empty every byte the toolkit writes is the byte it wrote before the field existed.
 
 Every test reads files, builds stand-ins or calls a pure function. None compiles or runs a solver, so the file
-runs on a laptop. The conduit table is the Norfolk one (twin rectangular barrels, both pipes), and every fixture
-value that a wrong reader could swap differs from its neighbour (the two diameters, the two crowns).
+runs on a local workstation. The conduit table is the Norfolk one (twin rectangular barrels, both pipes), and every
+fixture value that a wrong reader could swap differs from its neighbour (the two diameters, the two crowns).
 """
 
 from __future__ import annotations

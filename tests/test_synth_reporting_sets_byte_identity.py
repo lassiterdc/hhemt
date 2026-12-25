@@ -48,7 +48,7 @@ _SYNTH_MODELS_ROOT = cache_paths.synthetic_models_root()
 # invoker, not discoverable by pattern: the Rivanna suite harness passes an explicit
 # `--basetemp=$TMPDIR/hhemt-suite-{run_id}-{cid}`, which no `pytest-of-*/pytest-N`
 # pattern can ever match, so a shape-matching mask leaves the whole basetemp unmasked
-# off-laptop. A shape mask is stale-by-construction for a value another program picks:
+# off the local workstation. A shape mask is stale-by-construction for a value another program picks:
 # the harness may rename that directory at any time. `getbasetemp()` is the authority
 # pytest itself uses to build every `tmp_path`, so masking its literal string tracks
 # whatever the invoker chose. It is also always RESOLVED, which a mask built from
@@ -78,7 +78,7 @@ def _capture_pytest_basetemp(tmp_path_factory: pytest.TempPathFactory) -> None:
 # its anchor text is already gone. Anchoring on ``{SYNTH_MODELS}`` and running AFTER the
 # absolute replace strips whatever ``../`` climb and resolved-home descent precedes the
 # token, which is the only part that differs between a symlinked-$HOME cluster
-# (``../../..{RESOLVED_HOME_SEGMENTS}{SYNTH_MODELS}``) and a non-symlinked laptop
+# (``../../..{RESOLVED_HOME_SEGMENTS}{SYNTH_MODELS}``) and a non-symlinked local workstation
 # (``../../..{SYNTH_MODELS}``). The FILENAME and the content-hash dir are preserved, and
 # a ``../`` path carrying no ``{SYNTH_MODELS}`` token is left untouched.
 _SYNTH_MODELS_PREFIX_RE = re.compile(r"(?:\.\./)+[^'\"\s]*?(?=\{SYNTH_MODELS\})")
@@ -336,17 +336,17 @@ def test_synth_models_mask_converges_across_a_symlinked_home() -> None:
     """
     root_rel = str(_SYNTH_MODELS_ROOT).lstrip("/")
     key = "abc0123456789def"
-    laptop = f"watershed_rel_path='../../../../../../../{root_rel}/{key}/watershed.geojson',"
+    local_workstation = f"watershed_rel_path='../../../../../../../{root_rel}/{key}/watershed.geojson',"
     cluster = f"watershed_rel_path='../../../../../../../sfs/gpfs/tardis/{root_rel}/{key}/watershed.geojson',"
 
-    got_laptop = _normalize_volatile(laptop)
+    got_local_workstation = _normalize_volatile(local_workstation)
     got_cluster = _normalize_volatile(cluster)
-    assert got_laptop == got_cluster, (
+    assert got_local_workstation == got_cluster, (
         "the normalizer did not converge across homes, so the byte-identity comparison "
-        f"is machine-bound. laptop={got_laptop!r} cluster={got_cluster!r}"
+        f"is machine-bound. local_workstation={got_local_workstation!r} cluster={got_cluster!r}"
     )
-    assert "{SYNTH_MODELS}/{MODEL_KEY}/watershed.geojson" in got_laptop, (
-        f"the synth-models mask did not fire. got={got_laptop!r}"
+    assert "{SYNTH_MODELS}/{MODEL_KEY}/watershed.geojson" in got_local_workstation, (
+        f"the synth-models mask did not fire. got={got_local_workstation!r}"
     )
     assert "gpfs" not in got_cluster, f"a machine-specific segment leaked. got={got_cluster!r}"
     assert "../" not in got_cluster, f"a relative-climb residual survived. got={got_cluster!r}"

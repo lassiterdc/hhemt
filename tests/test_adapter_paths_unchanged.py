@@ -7,7 +7,7 @@ declarations (DR-6), so this file pins the one thing that must not move: the spe
 ``BASE_PATHS`` is the base's literal spelling of every ``ScenarioPaths`` field, typed from the
 pre-split constructor rather than derived from the new code -- a table computed from the
 implementation could not fail. The builder is exercised directly, with no analysis, no
-solver and no fixture, so the check runs on the laptop in the AC-2.1 tier.
+solver and no fixture, so the check runs on the local workstation in the AC-2.1 tier.
 """
 
 from __future__ import annotations

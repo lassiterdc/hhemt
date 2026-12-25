@@ -564,7 +564,7 @@ def test_check_a_range_mode_ignores_an_uncommitted_migration_module(tmp_path: Pa
 # ---------------------------------------------------------------------------------------------
 # `check-a --range` GRADES THE PUSHED RANGE, not the tree's HEAD (change 1117-HOOK).
 #
-# MEASURED DEFECT (laptop, 2026-11-17, a checkout whose HEAD is 423c5d6d, the release commit that
+# MEASURED DEFECT (local workstation, 2026-11-17, a checkout whose HEAD is 423c5d6d, the release commit that
 # takes LAYOUT_VERSION 31 -> 34): `check_layout_version.py check-a --range HEAD~1` printed
 # `check-a: FAIL - LAYOUT_VERSION jumped from 31 to 34; each bump must be exactly +1` and exited 1.
 # The pre-push entry carried a literal `HEAD~1` and the range arm read its head version at the

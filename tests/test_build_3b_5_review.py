@@ -1,7 +1,7 @@
 """Reviewer instruments for chunk 3b.5 (G28, the adapter declarations for the T7 residue).
 
-Laptop-safe: descriptor reads, stand-in call arguments and string checks; no solver, no compilation. Each test
-states the BASE behaviour of a converted site as a literal and asks the declarations to reproduce it, so a
+Local-workstation-safe: descriptor reads, stand-in call arguments and string checks; no solver, no compilation. Each
+test states the BASE behaviour of a converted site as a literal and asks the declarations to reproduce it, so a
 declaration that is wrong or over-broad (a defect trigger that widens a candidate population, a software source
 list that moves the refusal text, a status key that moves a label) fails here rather than in a later run.
 """

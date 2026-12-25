@@ -17,7 +17,7 @@ THE TWO ARMS.
 * J  the same history, but the merge hand-edits `src/foo.py` to a content in NEITHER parent
      -> must fire (separates "grade what the merge introduces" from "skip merges")
 
-VENUE. Laptop-safe: every root is under `tmp_path`, the checker is copied into `<repo>/scripts/` so
+VENUE. Local-workstation-safe: every root is under `tmp_path`, the checker is copied into `<repo>/scripts/` so
 its `REPO_ROOT` resolves to the fixture, and nothing here compiles, runs a solver or touches the
 network.
 """

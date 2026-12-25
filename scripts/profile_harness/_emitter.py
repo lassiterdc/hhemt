@@ -1,7 +1,7 @@
 """Render the permanent profile-results Markdown doc from RunArtifacts.
 
 Statistical-reporting discipline: median + IQR everywhere. Mean and stddev are
-intentionally NOT used at any rollup site. Heavy-tailed laptop noise
+intentionally NOT used at any rollup site. Heavy-tailed local workstation noise
 (background apps, GC pauses, frequency scaling, thermal throttling, page-cache
 state) does not produce a Gaussian residual distribution; mean+stddev under
 that noise reports a centroid biased toward the tail and a "standard deviation"

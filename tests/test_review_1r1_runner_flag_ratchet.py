@@ -148,7 +148,7 @@ def test_dummy_argv_does_not_depend_on_any_version_divergent_parameter_attribute
 
     Class: each public attribute that a Typer option has in one validated Typer line and lacks in the
     other (15 names, measured above). Why it is required: the ratchet failed on CI because the helper
-    read `param.type`, which Typer 0.29 removed, while the same read passed on the Typer the laptop
+    read `param.type`, which Typer 0.29 removed, while the same read passed on the Typer the local workstation
     resolves; so a regression of this kind is invisible to every run on the installed Typer and shows
     only on the other line. Withholding the attribute makes the installed Typer behave as the line
     that lacks it. Reachability: Typer 0.29.1 lacks `type` (CI log AttributeError "'TyperOption' object

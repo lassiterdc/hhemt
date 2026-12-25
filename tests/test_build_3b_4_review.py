@@ -2,7 +2,7 @@
 
 Each test compares the chunk against the OTHER object it could have been compared with: the base
 tables the renderer arms replaced, the descriptor a renderer should have asked, or the class table
-the page should have read. Laptop-safe: stand-in analyses and in-memory trees, no solver.
+the page should have read. Local-workstation-safe: stand-in analyses and in-memory trees, no solver.
 """
 
 from __future__ import annotations

@@ -6,10 +6,10 @@ one value per point). The processing step reads them into the EXISTING per-scena
 and the analysis consolidation appends them to ``{family}/triton_observation/timeseries`` and ``/summary`` of the one
 ``analysis_datatree.zarr``. No zarr store other than the existing ones is created.
 
-Every file here is hand-written and the tree is the committed multi-sim golden, unzipped once per module. Laptop tier:
-no solver, no compile, no Snakemake. The series files carry, on purpose, a resume duplication (rows between the
-checkpoint and the interruption appear twice) and periodic rows at an off-nominal ``simtime``, which TRITON records as
-the actual step time of the first step at or after each period.
+Every file here is hand-written and the tree is the committed multi-sim golden, unzipped once per module. Local
+workstation tier: no solver, no compile, no Snakemake. The series files carry, on purpose, a resume duplication (rows
+between the checkpoint and the interruption appear twice) and periodic rows at an off-nominal ``simtime``, which TRITON
+records as the actual step time of the first step at or after each period.
 """
 
 from __future__ import annotations

@@ -24,7 +24,7 @@ the child environment:
 * G  the first-push shape pre-commit produces, over a merge of a pushed `develop`
      -> must NOT fire
 
-VENUE. Laptop-safe: every root is under `tmp_path`, the checker is copied into `<repo>/scripts/`
+VENUE. Local-workstation-safe: every root is under `tmp_path`, the checker is copied into `<repo>/scripts/`
 so its `REPO_ROOT` resolves to the fixture, and nothing here compiles or runs a solver or touches
 the network (the remotes are bare repositories on local disk).
 """

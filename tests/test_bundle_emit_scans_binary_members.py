@@ -19,7 +19,7 @@ scanned by the repository's anonymization guard, which refuses a literal that ma
 Venue of the setup-table chain (open item O2 of the approved shape): Test 3 drives ``_emit_bundle_zip``
 over a store written by the same expression that ``sensitivity_analysis.py`` uses for the ``parameters``
 node. It needs no ``SimpleNamespace`` analysis (``tests.test_publish_deposit_paths._world``), because the
-check lives in ``_emit_bundle_zip``, which takes a staging directory; it is a laptop test.
+check lives in ``_emit_bundle_zip``, which takes a staging directory; it is a local workstation test.
 
 Each test docstring states Property, Class, Reachability, Both-states anchor, Invocation isolated, What
 kills it, and a second correct implementation under which it still passes.

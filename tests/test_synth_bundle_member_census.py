@@ -16,7 +16,7 @@ from the fixture's own configs and the running login name, plus the private list
 
 The synthetic-fixture arms build and run the solver, so they run on Rivanna scratch only, with
 ``HHEMT_COMPILE_VENUE=toolchain``; the fixture is requested inside the module fixture AFTER the venue
-check, so collecting this module on a laptop builds nothing. The census helper is exercised by
+check, so collecting this module on a local workstation builds nothing. The census helper is exercised by
 solver-free arms over hand-built archives, which run anywhere.
 
 Producer-looking values (per-user paths, a Windows home, an address) are BUILT FROM FRAGMENTS below,
@@ -241,7 +241,7 @@ def test_the_census_finds_a_private_list_token_only_when_a_list_is_loaded(tmp_pa
 def emitted(request, tmp_path_factory):
     """Emit the fixture's full bundle twice: as the toolkit emits it, and with substitution switched off.
 
-    The synthetic fixture is requested HERE, after the venue check, so a laptop that collects this module
+    The synthetic fixture is requested HERE, after the venue check, so a local workstation that collects this module
     builds nothing. The second emit replaces the placeholder table with an empty one and lets the emit's
     own refusal pass, which is the only way to obtain an archive that still holds the producer's values.
     """

@@ -10,7 +10,7 @@ dict literals. This file closes the populations that file does not reach and the
 - A config a run writes (``model_dump`` then YAML) states both keys, including the ``None`` one, so a member or a
   reloaded copy loads; a stored config lacking a key is refused, which pins the behaviour for older copies.
 
-No solver, no Snakemake and no synthetic analysis is built, so every test is laptop-admissible.
+No solver, no Snakemake and no synthetic analysis is built, so every test is local-workstation-admissible.
 """
 
 from __future__ import annotations

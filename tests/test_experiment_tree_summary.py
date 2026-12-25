@@ -7,7 +7,7 @@ which reads the ``zarr.json`` of every node. The maps renderer's loader is split
 serves every event of a child (``_open_experiment_tree`` and ``_load_subs_from_tree``).
 
 Every test writes a small zarr store under ``tmp_path`` and uses only xarray, numpy and the code
-under test, so none compiles or runs a solver and all run on a laptop. Run from a worktree as
+under test, so none compiles or runs a solver and all run on a local workstation. Run from a worktree as
 ``PYTHONPATH=${PWD}/src pytest tests/test_experiment_tree_summary.py``. Expected values come from
 ``xr.open_datatree`` read in the test (the oracle) or from literals, never from the function under test.
 """

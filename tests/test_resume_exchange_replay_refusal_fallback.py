@@ -465,7 +465,7 @@ def test_the_runner_repairs_before_it_records_the_failure_and_still_fails_the_at
 
     Class: NEW CAPABILITY. Plausible wrong implementation: call the fallback after ``_bump_terminal_failures``
     (a raise inside it would then skip the repair) or return 0 after repairing (which would mark a
-    simulation that did not finish as done). A source-shape test, because no solver runs on the laptop;
+    simulation that did not finish as done). A source-shape test, because no solver runs on the local workstation;
     the behaviour of the method is pinned above. Second correct implementation: the call sited inside a
     helper that the branch calls, which this test would need adjusting for.
     """

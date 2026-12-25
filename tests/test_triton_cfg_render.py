@@ -1,7 +1,7 @@
 """The TRITON cfg the toolkit renders (``hhemt.triton_cfg``), and the TRITON settings that are config fields.
 
-Pure text, laptop tier. Two kinds of constant were recorded at base commit ``0a6b2dc0``, for the coupled and the
-TRITON-ONLY cfg, each from the fixed mapping below, before any edit to ``scenario.py``: (1) the sha256 of the whole
+Pure text, local workstation tier. Two kinds of constant were recorded at base commit ``0a6b2dc0``, for the coupled and
+the TRITON-ONLY cfg, each from the fixed mapping below, before any edit to ``scenario.py``: (1) the sha256 of the whole
 text ``utils.create_from_template`` wrote from the synthetic ``_TEMPLATE`` (the renderer carries that text, so it
 reproduces it byte for byte); (2) the sha256 of that text with comment and blank lines removed, which is the set of
 lines TRITON reads. The Norfolk example's published cfg template holds the same keys and values with comments

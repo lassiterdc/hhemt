@@ -1,5 +1,5 @@
 """Reviewer measurements for change 1118-0359 (the union-red fixes).
-LAPTOP-SAFE: nothing clones, compiles or runs a solver.
+LOCAL-WORKSTATION-SAFE: nothing clones, compiles or runs a solver.
 
 Two groups.
 

@@ -3,9 +3,9 @@
 Problem this file pins. Typer decides once, when `typer.rich_utils` is first imported, whether to force a colour
 terminal: it does so when any of `GITHUB_ACTIONS`, `FORCE_COLOR` or `PY_COLORS` is set, unless
 `_TYPER_FORCE_DISABLE_TERMINAL` is set. On an Actions runner that put ANSI escapes into the help and usage-error
-text that three CLI tests compare as plain text, so they passed on a laptop and failed in CI. `tests/conftest.py`
-now sets `_TYPER_FORCE_DISABLE_TERMINAL` before anything imports typer. No test in the suite runs with a trigger
-set, so removing that line is invisible everywhere except on the runner.
+text that three CLI tests compare as plain text, so they passed on a local workstation and failed in CI.
+`tests/conftest.py` now sets `_TYPER_FORCE_DISABLE_TERMINAL` before anything imports typer. No test in the suite runs
+with a trigger set, so removing that line is invisible everywhere except on the runner.
 """
 
 from __future__ import annotations

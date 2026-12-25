@@ -1,4 +1,4 @@
-"""RC3: explicitly run on Rivanna scratch; never select for laptop acceptance.
+"""RC3: explicitly run on Rivanna scratch; never select for local workstation acceptance.
 
 A real synthetic workflow crosses two network files, two DEM resolutions and two
 compute configurations (including serial), lists all three production adapters,

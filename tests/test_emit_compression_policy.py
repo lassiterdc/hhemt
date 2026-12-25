@@ -6,7 +6,7 @@ for every entry except zarr chunk files, which stay STORED. What must NOT change
 entry set, the entry order, the per-entry stamps and every entry's content bytes.
 
 Every test builds a small staging tree under ``tmp_path`` and uses only the standard library
-and the function under test, so none compiles or runs a solver and all run on a laptop. Run
+and the function under test, so none compiles or runs a solver and all run on a local workstation. Run
 from a worktree as ``PYTHONPATH=${PWD}/src pytest tests/test_emit_compression_policy.py``.
 
 Expected values are written as literals or recomputed with ``zlib`` and ``zipfile`` directly;

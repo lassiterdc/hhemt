@@ -1,6 +1,6 @@
 """Reviewer tests for chunk 1k.1: the Norfolk case dataset chosen from a reprex bundle.
 
-The dataset itself lives outside the repository. What a laptop run can hold is the
+The dataset itself lives outside the repository. What a local workstation run can hold is the
 dataset's FILE LIST (12 files under ``data/contents/external/``: the two map layers are
 GeoPackage files), against the production surfaces that name dataset files: the Norfolk config
 templates and every tracked text file under ``tests``, ``docs``, ``src`` and ``test_data``.

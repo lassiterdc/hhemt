@@ -1,12 +1,12 @@
 """Compile-tier test of the per-node manhole table on the synthetic coupled model, end to end.
 
 SIMULATION-BEARING: the fixtures compile and run TRITON-SWMM. Run it on Rivanna scratch only, serialized against
-the worktree's build cache; it is never run on a laptop (a laptop collects it without compiling or running a
-solver). The synthetic pin (`TRITON_PIN`, `deefa6e6`) reads the cfg key `swmm_manhole_table`, so no pin override
-is applied and preparation's build guard passes.
+the worktree's build cache; it is never run on a local workstation (a local workstation collects it without compiling or
+running a solver). The synthetic pin (`TRITON_PIN`, `deefa6e6`) reads the cfg key `swmm_manhole_table`, so no pin
+override is applied and preparation's build guard passes.
 
-The laptop tests of the same feature (`tests/test_manhole_table.py`, `tests/test_manhole_table_ingest.py`) judge
-the rule, the written file and the readers on stand-ins. This file answers what they cannot: that the solver
+The local workstation tests of the same feature (`tests/test_manhole_table.py`, `tests/test_manhole_table_ingest.py`)
+judge the rule, the written file and the readers on stand-ins. This file answers what they cannot: that the solver
 reads the table, that a table of the constants changes nothing it writes, and that a table of other values
 does. Four coupled scenarios of the synthetic model are run once each and shared by the tests:
 
@@ -46,8 +46,8 @@ import xarray as xr
 # as a fixture parameter, so the collection-time closure sees the compile, and the marker states outright that this
 # file builds under the shared slug root. The analysis trees themselves go under the module's own temporary
 # directory through `runs_root_override`; the marker only lets the compiled fixture build where it always does, the
-# shared slug root, serialised by its own per-build lock. Solver-bearing: runs on the cluster; the laptop capture
-# selects `not slow`.
+# shared slug root, serialised by its own per-build lock. Solver-bearing: runs on the cluster; the local workstation
+# capture selects `not slow`.
 pytestmark = [pytest.mark.compile_tier, pytest.mark.shared_runs_root, pytest.mark.slow]
 
 _HEADER = "node_id,manhole_diameter_m,manhole_loss_coefficient"

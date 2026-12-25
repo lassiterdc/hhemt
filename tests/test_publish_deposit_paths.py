@@ -1414,7 +1414,7 @@ def test_a_relative_value_is_rewritten_the_way_an_absolute_one_is(tmp_path, valu
 
 
 # --------------------------------------------------------------------------------------
-# OWED on Rivanna scratch: the synth-tier emit (solver-bearing fixtures, never run on the laptop)
+# OWED on Rivanna scratch: the synth-tier emit (solver-bearing fixtures, never run on the local workstation)
 # --------------------------------------------------------------------------------------
 
 
@@ -1429,7 +1429,7 @@ def test_a_synth_tier_emit_names_declared_sources_relative_and_its_configs_leak_
     renderers' real declarations, where the declared-source count is the thing an absence assertion over an
     EMPTY map would otherwise hide (every committed fixture carries an empty map). OWED on Rivanna scratch:
     the fixtures build and run the solver. The fixture is requested INSIDE the body, after the venue check,
-    so collecting this module on the laptop builds nothing and a skip there is silent about the solver.
+    so collecting this module on the local workstation builds nothing and a skip there is silent about the solver.
 
     Run: ``HHEMT_COMPILE_VENUE=toolchain pytest tests/test_publish_deposit_paths.py -k synth_tier_emit -q``.
     The union blocklist carrier is read from ``HHEMT_CENSUS_BLOCKLIST`` when set (the reprex and anonymization

@@ -6,8 +6,8 @@ tests pin the properties that make that safe: the record precedes the delete, a 
 directory, only the conjunction of three switches removes a directory, a predicate reads the record path-only, and a
 removed sensitivity member answers only through a read-only view that fails loudly on any attribute it lacks.
 
-No solver, no Snakemake and no synthetic analysis is built, so every test is laptop-admissible. The rows that need a
-generated Snakefile or a constructed sensitivity master are in the compile tier on Rivanna
+No solver, no Snakemake and no synthetic analysis is built, so every test is local-workstation-admissible. The rows that
+need a generated Snakefile or a constructed sensitivity master are in the compile tier on Rivanna
 (``tests/test_synth_04_multisim_with_snakemake.py``) and are NOT covered here.
 """
 

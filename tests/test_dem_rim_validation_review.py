@@ -10,7 +10,7 @@ appear in) is read from the outside.
 The rule under review, in the developer's words: with ``swmm_node_rim_from_dem`` true every coupled node's DEM cell is
 at or above the minimum depth SWMM would assign; the floor is the invert plus the crown of the highest connecting
 conduit; the SWMM-depth fallback is an override that is not a default. No test compiles or runs a solver, so the file
-runs on a laptop.
+runs on a local workstation.
 """
 
 from __future__ import annotations

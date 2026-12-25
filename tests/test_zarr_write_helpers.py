@@ -451,7 +451,7 @@ def test_n_appends_inside_one_deferred_block_consolidate_once(tmp_path, monkeypa
     plausible wrong implementation: a block whose appends still consolidate per call (N calls), the
     quadratic cost approved shape D13A removes. Must-fire control in the same test: the same N appends
     outside a block, each consolidating, call it N times, so the spy is counting what it claims to.
-    Why: the cost of N consolidating appends grows with the square of N (the build's laptop-disk
+    Why: the cost of N consolidating appends grows with the square of N (the build's local-workstation-disk
     measurement: 200 appends 1.5 s unconsolidated against 20.7 s consolidating). Kills it: passing
     ``consolidate=True`` inside the block or consolidating in ``append_zarr``. A second correct
     implementation: a block that rebuilds through ``zarr.consolidate_metadata`` directly.

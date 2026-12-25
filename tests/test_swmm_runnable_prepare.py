@@ -1,6 +1,6 @@
 """Scenario preparation writes the runnable-model roles with the same forcing the template path wrote.
 
-Laptop tier, stub scenario, no solver. The forcing VALUES ``create_swmm_inp_from_template`` wrote for a
+Local workstation tier, stub scenario, no solver. The forcing VALUES ``create_swmm_inp_from_template`` wrote for a
 fixed stub scenario (the two-step event of ``tests/test_swmm_inp_file_path_length.py``) were recorded at base commit
 ``0a6b2dc0`` by running that function; they are the constants below. After the cut-over the runnable path
 (``swmm_utils._swmm_fill_values`` then ``swmm_runnable.rewrite_forcing``) must write those same values into the sections
