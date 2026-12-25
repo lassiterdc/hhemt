@@ -10,7 +10,7 @@ Three tests, each over a CLASS the coder's own tests sample at one point:
   covers the coupled family only).
 
 All three need no solver and no compile, and their goldens are extracted into ``tmp_path``. The ``df_status`` test
-starts a Snakemake dry run, so it is ``rivanna_only``; the other two are laptop-admissible.
+starts a Snakemake dry run, so it is ``rivanna_only``; the other two are local-workstation-admissible.
 """
 
 from __future__ import annotations

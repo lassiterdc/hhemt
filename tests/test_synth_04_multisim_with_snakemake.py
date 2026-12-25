@@ -985,10 +985,10 @@ def test_generated_snakefile_plans_no_rule_for_a_removed_event(synth_multi_sim_a
 @pytest.mark.slow
 @pytest.mark.usefixtures("tritonswmm_cpu_compiled")
 def test_export_scenario_status_is_read_only_against_a_removed_analysis(synth_multi_sim_new_defaults_analysis):
-    """Compile tier (Rivanna; NOT run on the laptop). Property: ``export_scenario_status.main`` run against an analysis
-    whose scenarios were removed by a completed run with the package defaults returns one row per event and model with
-    ``run_completed`` as captured, and creates no path under ``sims/`` (a before/after walk). Class: NEW CAPABILITY.
-    The analysis is run first, so its scenario directories are removed before the walk.
+    """Compile tier (Rivanna; NOT run on the local workstation). Property: ``export_scenario_status.main`` run against
+    an analysis whose scenarios were removed by a completed run with the package defaults returns one row per event and
+    model with ``run_completed`` as captured, and creates no path under ``sims/`` (a before/after walk). Class: NEW
+    CAPABILITY. The analysis is run first, so its scenario directories are removed before the walk.
 
     Simulation-bearing because: it reads the status of a real run whose scenarios the run itself removed.
     """
