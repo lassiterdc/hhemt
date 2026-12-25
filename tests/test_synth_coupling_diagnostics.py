@@ -4,8 +4,9 @@ consolidated tree with the names, units and attributes the decoders define, and 
 (row H7) leaves the TRITON rasters and the exchange side-file byte for byte unchanged.
 
 SIMULATION-BEARING: each arm compiles (through `tritonswmm_cpu_compiled`) and runs TRITON-SWMM. Run it on Rivanna
-scratch only, serialized against the worktree's build cache; it is never run on a laptop, where it only collects.
-The solver is the one `TRITON_PIN` names in `tests/fixtures/_triton_source_cache.py`; no pin override is applied.
+scratch only, serialized against the worktree's build cache; it is never run on a local workstation, where it only
+collects. The solver is the one `TRITON_PIN` names in `tests/fixtures/_triton_source_cache.py`; no pin override is
+applied.
 
 Four arms, one scenario each, built once per module and shared by the tests below:
 
@@ -41,7 +42,7 @@ import xarray as xr
 
 # `shared_runs_root` is declared HERE as `tests/test_synth_coupling_flux.py` declares it: the compiled software lives
 # under the shared slug root and is built once, serialized by its own per-build lock, while the analysis trees go
-# under `tmp_path_factory`. Solver-bearing: runs on the cluster; the laptop capture selects `not slow`.
+# under `tmp_path_factory`. Solver-bearing: runs on the cluster; the local workstation capture selects `not slow`.
 pytestmark = [pytest.mark.compile_tier, pytest.mark.shared_runs_root, pytest.mark.slow]
 
 _CAPTURE_NAMES = (

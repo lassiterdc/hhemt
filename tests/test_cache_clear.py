@@ -386,7 +386,7 @@ def test_non_compile_bearing_plan_is_never_refused(no_compile_conjuncts):
     because this call would raise.
 
     Why required: the gate is about what a run was asked to COVER, so a suite subset
-    that touches no compile node must remain runnable on a laptop.
+    that touches no compile node must remain runnable on a local workstation.
 
     What kills it: a refusal keyed on the environment rather than on coverage.
 

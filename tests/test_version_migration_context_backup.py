@@ -2,7 +2,7 @@
 
 The method moves ``.snakemake/metadata`` to ``.snakemake/metadata.bak.{label}``. Each test builds a
 small tree under ``tmp_path`` and uses only the standard library and the context class, so none runs
-a solver and all run on a laptop. Run as
+a solver and all run on a local workstation. Run as
 ``PYTHONPATH=${PWD}/src pytest tests/test_version_migration_context_backup.py``.
 
 Each docstring names its property, class, the wrong implementation that turns it red and a second

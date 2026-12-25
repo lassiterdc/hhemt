@@ -8,8 +8,8 @@ and scenario preparation, against the exact set TRITON couples. A build that doe
 ignore the table without a word, so preparation refuses it.
 
 Every test here reads files, builds stand-ins or calls a pure function. None compiles or runs a solver, so the
-file runs on a laptop. Every fixture table gives a row two values that differ from each other and from the two
-constants (`J1 0.6 0.35` against the constants 1.2 and 0.1), and the assertions read them by position in the
+file runs on a local workstation. Every fixture table gives a row two values that differ from each other and from the
+two constants (`J1 0.6 0.35` against the constants 1.2 and 0.1), and the assertions read them by position in the
 written file or by name, so a reader that swaps the two columns fails.
 """
 

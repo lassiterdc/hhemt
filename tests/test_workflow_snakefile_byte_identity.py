@@ -164,7 +164,7 @@ def _normalize_volatile(text: str) -> str:
     # (every Lustre/GPFS cluster home): ``os.path.relpath`` climbs to ``/`` and then
     # descends through the RESOLVED path, so the ``../`` run is followed by the real
     # home segments (``gpfs/tardis/home/u/``) rather than by ``.local/share/`` directly.
-    # Anchoring straight onto ``.local/share/`` therefore masks nothing off-laptop and
+    # Anchoring straight onto ``.local/share/`` therefore masks nothing off the local workstation and
     # the machine path survives into the comparison. Lazy + quote/space-excluding so it
     # cannot cross a string boundary, and it matches empty where home is not a symlink,
     # which keeps the primary-tree output byte-identical to the pre-fix form.
@@ -642,8 +642,8 @@ def _emitted_from_golden(golden: str, case: str, runs_dir: str) -> tuple[str, Pa
 def runs_dir_for_emission(request, tmp_path, monkeypatch) -> str:
     """The directory a reconstructed emission puts its case directories in, with the override variable to match.
 
-    "exported" is a harness chunk's isolation root; "unset" is a laptop session, where a slug directory under the
-    cache root holds them."""
+    "exported" is a harness chunk's isolation root; "unset" is a local workstation session, where a slug directory under
+    the cache root holds them."""
     if request.param == "exported":
         monkeypatch.setenv(_RUNS_ROOT_OVERRIDE_ENV, str(tmp_path))
         return f"{tmp_path}/synthetic_test_runs"
@@ -662,7 +662,7 @@ def test_a_golden_compares_equal_to_its_re_emission_under_any_runs_root(golden_n
 
     Why it is required, checkable against the code: `_canonical_forms` is the only place the override root and the
     hop count are reconciled, and the byte-identity tests reach it only when the variable is exported, which no
-    laptop run does.
+    local workstation run does.
 
     What kills it: dropping the runs-root mask, or resolving the golden's path against the wrong directory.
 
@@ -735,7 +735,7 @@ def test_home_data_dir_mask_survives_a_symlinked_home() -> None:
     """The ``{HOME_REL}`` mask must fire whether or not ``$HOME`` is a symlink.
 
     Two arms, because one arm alone cannot distinguish a working mask from a mask that
-    happens to match this machine. Where ``$HOME`` resolves to itself (a laptop),
+    happens to match this machine. Where ``$HOME`` resolves to itself (a local workstation),
     ``os.path.relpath`` climbs only to the shared prefix and the ``../`` run is followed
     directly by ``.local/share/``. Where ``$HOME`` is a symlink onto another filesystem
     (every Lustre/GPFS cluster home), relpath climbs to ``/`` and descends through the
@@ -746,10 +746,10 @@ def test_home_data_dir_mask_survives_a_symlinked_home() -> None:
     like golden staleness and was environment sensitivity. This test is the falsifiable
     guard, and it needs no cluster to run.
     """
-    laptop = "'../../../.local/share/hhemt/examples/norfolk/x.shp'"
+    local_workstation = "'../../../.local/share/hhemt/examples/norfolk/x.shp'"
     cluster = "'../../../../../../../../../gpfs/tardis/home/u/.local/share/hhemt/examples/norfolk/x.shp'"
 
-    for arm, text in (("laptop", laptop), ("symlinked-home", cluster)):
+    for arm, text in (("local-workstation", local_workstation), ("symlinked-home", cluster)):
         got = _normalize_volatile(text)
         assert "{HOME_REL}/.local/share/" in got, (
             f"{arm} arm: the home-data-dir mask did not fire, so a machine-specific path "

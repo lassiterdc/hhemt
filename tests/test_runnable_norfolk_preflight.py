@@ -10,7 +10,7 @@ conduit ends that the config converts, one outfall it does not, and no ``[INFLOW
 derived with the outfalls the analysis template maps to a water-level variable, so a change to that map in the
 template reaches the judge.
 
-Laptop tier. No solver, no network, no clone of TRITON.
+Local workstation tier. No solver, no network, no clone of TRITON.
 """
 
 from __future__ import annotations

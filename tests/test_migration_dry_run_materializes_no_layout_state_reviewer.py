@@ -48,7 +48,7 @@ Three things it does not decide, all of them silent if wrong, and this file supp
    error it used to invite. ``test_the_two_axes_are_independent`` pins the repaired contract, so a
    later convenience-forwarding change reds here rather than silently re-creating the claim.
 
-VENUE: laptop-safe. No solver is compiled or executed; every root is under ``tmp_path``, the
+VENUE: local-workstation-safe. No solver is compiled or executed; every root is under ``tmp_path``, the
 configs are built from the schemas' own required fields with placeholder inputs, the running-identity
 gate (which sits ABOVE the ``sims/`` mkdir) is satisfied by stubbing both identity seams, and the
 analysis construction is EXPECTED to raise after the sites under test so its exception is suppressed

@@ -121,7 +121,7 @@ def _validate_harness(harness: dict) -> None:
     if argv[argv.index("--package") + 1] != "hhemt":
         raise ValueError("harness.argv --package must be hhemt")
     if harness.get("venue") != "rivanna-scratch":
-        raise ValueError("harness.venue must be rivanna-scratch: the matrix never runs on the laptop")
+        raise ValueError("harness.venue must be rivanna-scratch: the matrix never runs on the local workstation")
 
 
 def _validate_measured(group: dict, name: str) -> None:
@@ -273,7 +273,7 @@ def test_a_listed_node_that_still_collects_needs_no_removable_verdict(salvage):
         ("unregistered_contract", "not in tests/contracts.toml"),
         ("rebuilt_file_without_the_marker", "rebuilt_files"),
         ("harness_without_a_flag", "exactly once"),
-        ("harness_on_the_laptop", "rivanna-scratch"),
+        ("harness_on_the_local_workstation", "rivanna-scratch"),
         ("second_initial_group", "initial rebuilt contract group"),
     ],
 )
@@ -302,8 +302,8 @@ def test_a_record_that_could_license_an_early_deletion_is_rejected(salvage, dama
         group["rebuilt_files"] = ["tests/test_kill_matrix_report.py"]
     elif damage == "harness_without_a_flag":
         record["harness"]["argv"].remove("--cache")
-    elif damage == "harness_on_the_laptop":
-        record["harness"]["venue"] = "laptop"
+    elif damage == "harness_on_the_local_workstation":
+        record["harness"]["venue"] = "local-workstation"
     else:
         record["groups"].append(
             {

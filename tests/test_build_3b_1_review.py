@@ -2,7 +2,7 @@
 
 Each test compares the cutover against the OTHER object it could have been compared with: the
 base's behaviour for the same input, a second derivation of the same set, or the shape's own
-sentence. Laptop-safe: YAML trees under ``tmp_path``, stand-in systems, no solver and no compile.
+sentence. Local-workstation-safe: YAML trees under ``tmp_path``, stand-in systems, no solver and no compile.
 """
 
 from __future__ import annotations

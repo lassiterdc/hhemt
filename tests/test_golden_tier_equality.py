@@ -46,7 +46,7 @@ division is the shape's ruling G16, which keeps the readers where they are, and 
 a green run does not conclude the acts themselves were executed.
 
 VENUE. No cell compiles or runs a solver: the driver only reads the raw outputs the zip stores and writes the
-summary layers from them. The whole module runs on the laptop, and none of it is deferred to Rivanna.
+summary layers from them. The whole module runs on the local workstation, and none of it is deferred to Rivanna.
 
 AC-2.4: the golden tier test passes, with every decoded array equal between base and head for the three arms.
 """

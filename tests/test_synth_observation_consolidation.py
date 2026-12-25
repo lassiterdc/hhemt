@@ -1,12 +1,12 @@
 """Observation-point consolidation arms that need a tree of their own (Rivanna venue only).
 
 The three arms here (a points-free baseline, the clearing run and the sensitivity graft) each consolidate a golden
-tree, which costs 7 to 22 s of fixture build apiece, so the developer ruled them out of the laptop file
+tree, which costs 7 to 22 s of fixture build apiece, so the developer ruled them out of the local workstation file
 ``tests/test_observation_processing.py``. The ``test_synth_`` name sends this file to the Rivanna selector; it is not
-run on the laptop. Helpers and the two shared constants come from the laptop file.
+run on the local workstation. Helpers and the two shared constants come from the local workstation file.
 """
 
-# ruff: noqa: F811  (a fixture imported from the laptop file is used as a test argument)
+# ruff: noqa: F811  (a fixture imported from the local workstation file is used as a test argument)
 from __future__ import annotations
 
 from pathlib import Path

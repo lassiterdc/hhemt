@@ -9,7 +9,7 @@ signed components, float32 storage and its strict boundary, lazy chunked (dask) 
 partly missing discharge, ties, the configuration surface and its classifier, the call site, the CF and
 provenance entries, the documentation rows, and the committed golden re-derived with this file's own code.
 
-Every test here neither compiles nor executes a solver, so all of them run on the laptop.
+Every test here neither compiles nor executes a solver, so all of them run on the local workstation.
 """
 
 from __future__ import annotations

@@ -1,8 +1,8 @@
 """The TRITON settings that are environment variables reach the launch (``run_simulation``), and a default adds nothing.
 
-Laptop tier: ``prepare_simulation_command`` is driven on a stub run (mocked scenario and analysis, as the existing
-launch-form tests do), and no solver is compiled or started. Each field is shown arriving in the env export string
-at a non-default value, and absent at its default. The command line stays ``{exe} {cfg}``.
+Local workstation tier: ``prepare_simulation_command`` is driven on a stub run (mocked scenario and analysis, as the
+existing launch-form tests do), and no solver is compiled or started. Each field is shown arriving in the env export
+string at a non-default value, and absent at its default. The command line stays ``{exe} {cfg}``.
 """
 
 from __future__ import annotations

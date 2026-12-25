@@ -5,7 +5,7 @@ items. It is NOT a copy of the coder's ``tests/test_swmm_marker_producer_check.p
 every fixture, fake and instrument here is authored from the criterion, so a shared
 mistake in the coder's file cannot make both suites green.
 
-VENUE: laptop-safe. Every fixture is a text file. ``subprocess.run`` is stubbed for
+VENUE: local-workstation-safe. Every fixture is a text file. ``subprocess.run`` is stubbed for
 the script-generation arms and, for the arms that EXECUTE the emitted fragment,
 only ``bash`` runs -- no solver is compiled or executed, no network, no ``uv sync``.
 

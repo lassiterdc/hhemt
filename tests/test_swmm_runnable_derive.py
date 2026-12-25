@@ -1,7 +1,7 @@
 """Derivation of the three SWMM role models from one runnable model (``hhemt.swmm_runnable``).
 
-Pure text, laptop tier. The engine-open arms at the end open a derived role in SWMM (``swmm_open`` and
-``swmm_start`` with no routing step, never ``swmm_step``), which the developer ruled admissible on the laptop
+Pure text, local workstation tier. The engine-open arms at the end open a derived role in SWMM (``swmm_open`` and
+``swmm_start`` with no routing step, never ``swmm_step``), which the developer ruled admissible on the local workstation
 while each arm takes under 0.15 s (DR-10).
 """
 

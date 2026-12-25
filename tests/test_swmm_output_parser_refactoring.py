@@ -137,7 +137,7 @@ def _require_reference_out():
     """Fail, naming the producing step, while the reference binary output is not committed."""
     assert REF_HYDRAULICS_OUT.exists(), (
         f"{REF_HYDRAULICS_OUT} is not committed. Produce it with `python make_reference.py` in "
-        f"{BINARY_REFERENCE_DIR.name}/ (one stock SWMM run of {REF_INP.name}; laptop-runnable)."
+        f"{BINARY_REFERENCE_DIR.name}/ (one stock SWMM run of {REF_INP.name}; local-workstation-runnable)."
     )
 
 

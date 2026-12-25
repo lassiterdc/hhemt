@@ -11,7 +11,7 @@ one file was opened in append mode.
 
 NO SOLVER RUNS HERE. Every test drives ``hhemt.resume_events`` directly with a tmp_path
 and text; nothing reaches ``system.compile_*``, ``TRITONSWMM_run``, ``analysis.run()`` or
-a ``test_synth_*`` fixture, so this module is laptop-safe by construction.
+a ``test_synth_*`` fixture, so this module is local-workstation-safe by construction.
 """
 
 from __future__ import annotations

@@ -5,7 +5,7 @@ It now comes from ``_tree_file_bytes``, which uses each ``DirEntry``'s own stat.
 must not change for any tree, including symlinks, and the walk must cost one stat per entry.
 
 Every test builds a tree under pytest's ``tmp_path`` and deletes only that tree; none compiles or
-runs a solver and all run on a laptop. Run from a worktree as
+runs a solver and all run on a local workstation. Run from a worktree as
 ``PYTHONPATH=${PWD}/src pytest tests/test_fast_rmtree_walk.py``. The expected counts are literals
 or come from the reference walk written out in this file (the pre-change algorithm), never from
 the function under test.

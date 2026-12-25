@@ -10,8 +10,8 @@ toolkit's parser) is compared with every node and every link of the tracked refe
 each parser rule is also driven end to end through the real entry point on a report whose header says the opposite of
 the tracked one.
 
-Every test neither compiles nor executes a solver, so all of them run on the laptop. The two real parses of the
-3 MB reference report take about twenty seconds each.
+Every test neither compiles nor executes a solver, so all of them run on the local workstation. The two real parses of
+the 3 MB reference report take about twenty seconds each.
 """
 
 from __future__ import annotations
@@ -161,7 +161,7 @@ def test_independent_text_reading_equals_the_tracked_reference_node_store(expect
 def _parse_with_stand_in_binary_output(inp, rpt):
     """The parser's real entry point on ``rpt`` and a stand-in binary output holding that report's series.
 
-    The parser reads its series from the binary output beside the report (``hydraulics.out``), which a laptop
+    The parser reads its series from the binary output beside the report (``hydraulics.out``), which a local workstation
     cannot produce; the stand-in carries the printed series so the SUMMARY variables this module checks go
     through the real assembly. The ``.out`` path is never opened, so it need not exist.
     """

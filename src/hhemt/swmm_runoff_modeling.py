@@ -101,7 +101,7 @@ def _refuse_swmm_in_undeclared_test_venue() -> None:
             f"engine, set {COMPILE_VENUE_ENV}=toolchain before running pytest. "
             "The isolated-nodes job of test.yml and the compile-bearing step of compile-tests.yml set it "
             "themselves, and so do the cluster suite scripts of the project's harness (submit_suite_uva.sh "
-            "and rerun.sh); a laptop session does not. "
+            "and rerun.sh); a local workstation session does not. "
             "See the compile-venue note in docs/contributing.md."
         )
 

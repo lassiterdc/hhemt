@@ -1,7 +1,7 @@
 """Tests for ``hhemt.bundle._archive``: reproducible zip writing and threaded extraction.
 
 Every test builds small files under ``tmp_path`` and uses only the standard library plus
-the module under test, so none compiles or runs a solver and all run on a laptop. They are
+the module under test, so none compiles or runs a solver and all run on a local workstation. They are
 run from a worktree as ``PYTHONPATH=${PWD}/src pytest tests/test_bundle_archive.py``.
 
 Each test docstring names its property, its class (NEW CAPABILITY: the module is new, so

@@ -1,8 +1,8 @@
 """SIMULATION-BEARING: the stored flood velocity equals |q| / h recomputed from the solver's raw BIN rasters.
 
 This module consumes `synthetic_multisim_completed`, whose closure compiles and runs TRITON, so the conftest
-marks it `compile_tier` and the project's venue rule puts it on Rivanna scratch and never on the laptop. It is
-collected everywhere and runs on Rivanna only.
+marks it `compile_tier` and the project's venue rule puts it on Rivanna scratch and never on the local workstation. It
+is collected everywhere and runs on Rivanna only.
 
 The oracle is independent of the toolkit's summary code: it reads the raw `H*`, `QX*` and `QY*` files of each
 print with `np.fromfile` (a 2-value float64 header, then rows x cols float64 values; the format
@@ -18,7 +18,7 @@ print's depth, would have given a different answer on at least one wet cell); al
 function (one event per arm, recomputed from the stored timeseries at 0.05 m). It does NOT prove the strict
 threshold rule: whether any cell-print lies in (0, threshold] depends on the data the solver produced, so this
 module RECORDS that count (`cell_prints_in_0_threshold`, via `record_property`) and does not fail on zero; when
-it is zero, the strict `h > threshold` rule is covered only by the laptop tests in
+it is zero, the strict `h > threshold` rule is covered only by the local workstation tests in
 `tests/test_flood_velocity_derivation.py` and by the golden. The config-to-caller plumbing of the default
 threshold is covered statically by the reviewer's call-site test, not here.
 

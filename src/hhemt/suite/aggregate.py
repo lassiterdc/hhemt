@@ -476,12 +476,12 @@ def classify_solver_setup(node_ids: list[str], signals: dict[str, list[str]]) ->
     `NO` IS NEVER ASSERTED. These signals detect a DECLARATION, while the project's rule
     for where a simulation-bearing test may run defines membership by BEHAVIOUR: a test that
     compiles or executes a solver, "directly or through a fixture", runs on UVA Rivanna and
-    never on a developer laptop. The two extensions provably diverge: a test drawing a
+    never on a developer's local workstation. The two extensions provably diverge: a test drawing a
     compile fixture through `request.getfixturevalue()` is simulation-bearing by that rule
     and emits no signal, because a run-time fixture request never enters the
     collection-time closure. That is why the field is named for the EVIDENCE. A field
     named "simulation-bearing" would carry the rule's authority without its extension, and
-    a reader meeting an unsignalled member would read it as cleared for a laptop run, which
+    a reader meeting an unsignalled member would read it as cleared for a local workstation run, which
     the rule does not grant.
 
     Both counts are BOUNDS. `signalled` is a floor and `unsignalled` bounds this
@@ -1975,8 +1975,8 @@ def render_summary_md(result: dict) -> str:
     # PRESENT means the member almost certainly compiles or runs a solver; NO SIGNALS
     # ESTABLISHES NOTHING. Where such a test may run is decided by what it does, not by
     # these signals: a test that compiles or executes a solver, directly or through a
-    # fixture, runs on UVA Rivanna and never on a developer laptop. An unsignalled member is
-    # therefore not cleared for a laptop run, and no signal-derived field may read as if it
+    # fixture, runs on UVA Rivanna and never on a developer's local workstation. An unsignalled member is
+    # therefore not cleared for a local workstation run, and no signal-derived field may read as if it
     # were.
     #
     # Every member is a test carrying a structural gate that this run did not attempt, so

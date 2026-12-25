@@ -19,7 +19,7 @@ not weaken into a softer "not owed", it returns owed together with the uncovered
 
 WHAT A RUNS ROOT IS, stated because it bounds the multi-machine property. The ledger lives
 at ``{runs_root}/_ledger.jsonl``, and a runs root is per-machine unless it sits on shared
-scratch. On the HPC venue it does, so one venue's runs answer for each other; on a laptop
+scratch. On the HPC venue it does, so one venue's runs answer for each other; on a local workstation
 they do not. That is a property of the substrate rather than a defect this module can
 repair, and the alternative -- a central store -- would put a network dependency inside the
 release gate, which is the one place that must answer offline and unattended.

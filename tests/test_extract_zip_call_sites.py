@@ -8,7 +8,7 @@ directories, the removal of a stale destination, and the refusal of a bag with s
 folders.
 
 Every test builds a small zip under ``tmp_path`` and uses a fake HydroShare resource object, so
-none compiles or runs a solver, none touches the network, and all run on a laptop. Run from a
+none compiles or runs a solver, none touches the network, and all run on a local workstation. Run from a
 worktree as ``PYTHONPATH=${PWD}/src pytest tests/test_extract_zip_call_sites.py``.
 """
 

@@ -1,6 +1,6 @@
 """Review of the optional TRITON inputs, probed with inputs the coder's tests do not position.
 
-Laptop tier, no solver and no compile. Each test is held to 0.15 s over setup, call and teardown.
+Local workstation tier, no solver and no compile. Each test is held to 0.15 s over setup, call and teardown.
 """
 
 from __future__ import annotations

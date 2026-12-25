@@ -14,7 +14,7 @@ step provisions is not the tier the chunk looks for. This module is that single 
 fixtures and `tests/test_synth_00_compile_models.py::test_provision_the_open_water_outfall_solver_tier` both
 consume it.
 
-Provisioning clones a solver source tree and so belongs on Rivanna scratch, never on a laptop.
+Provisioning clones a solver source tree and so belongs on Rivanna scratch, never on a local workstation.
 """
 
 from __future__ import annotations

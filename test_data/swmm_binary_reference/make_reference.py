@@ -4,7 +4,7 @@ The coupled run that wrote ``../swmm_refactoring_reference/hydraulics.rpt`` kept
 cannot be reproduced from the model file alone (its External Inflow came from the TRITON exchange). So the equivalence
 tests of the binary-output reader use this pair instead: ONE stock SWMM run of the committed ``hydraulics.inp``,
 which yields a report WITH both time-series sections and the binary output of the same run. Stock SWMM only, no TRITON,
-no compile; it takes under a second on a laptop.
+no compile; it takes under a second on a local workstation.
 
 ``swmm_run`` is not used: it prints no time series into the report. The loop below is the stepwise equivalent.
 

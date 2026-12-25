@@ -54,7 +54,7 @@ the controls that keep both files honest:
   document parses to ``None`` and the loader raises ``ValueError``; a schema-invalid one
   raises ``ConfigurationError``. A test for one does not cover the other.
 
-VENUE: laptop-safe. No solver is compiled or executed. Every root is under ``tmp_path``,
+VENUE: local-workstation-safe. No solver is compiled or executed. Every root is under ``tmp_path``,
 following ``tests/test_system_observer_construction.py``'s stated pattern.
 """
 

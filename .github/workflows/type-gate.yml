@@ -16,7 +16,7 @@ jobs:
   type-gate:
     runs-on: ubuntu-latest
     # Sized for the cache-MISS run, which is the only slow one: the solve (measured
-    # on a laptop at 14m56s on the file's own channels; the old CI solve ran about
+    # on a local workstation at 14m56s on the file's own channels; the old CI solve ran about
     # 29m, with `defaults` searched as well, see the setup step) + download and
     # install of 433 conda packages (counted in the dry-run output) and the pip
     # block (~10m together, estimated, not measured) + the three gate commands
@@ -48,7 +48,7 @@ jobs:
           # ROOT CAUSE of the 30-minute cancel: conda appends its implicit `defaults`
           # channel (anaconda.org/main + r) below the two channels environment.yaml
           # names, and the solver then searches three channels' repodata. Measured on
-          # a laptop, conda 26.1.1, libmamba, dry-run of this file: file channels
+          # a local workstation, conda 26.1.1, libmamba, dry-run of this file: file channels
           # only 14m56s; with `defaults` added 61m17s; the two resolved the same 433
           # packages. (That CI carries `defaults` is inferred from those timings; the
           # probe in the solve step below prints it.) environment.yaml names

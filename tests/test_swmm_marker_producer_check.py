@@ -17,7 +17,7 @@ Item 3 of the criterion needs no test here by design: ``system_config``'s ``SWMM
 ``tests/test_resume_event_ledger.py::test_the_swmm_defaults_are_the_ones_the_recorded_measurement_covers``,
 which this chunk leaves untouched.
 
-VENUE: laptop-safe. Every fixture is a text file, no solver is compiled or run, and
+VENUE: local-workstation-safe. Every fixture is a text file, no solver is compiled or run, and
 the script-generation arms call ``_write_swmm_compile_script``, the step of ``_compile_SWMM_locked`` that writes the
 script and starts nothing.
 """

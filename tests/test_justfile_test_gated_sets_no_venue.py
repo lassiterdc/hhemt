@@ -1,7 +1,7 @@
 """Property: no body line of the justfile's `test-gated` recipe sets HHEMT_COMPILE_VENUE.
 
-Class: REGRESSION -- a recipe that exports the venue token declares every laptop session that runs it a permitted
-build venue, which is the declaration the compile guard exists to withhold.
+Class: REGRESSION -- a recipe that exports the venue token declares every local workstation session that runs it a
+permitted build venue, which is the declaration the compile guard exists to withhold.
 What kills it: any body line of `test-gated` that carries the token, as an inline assignment or an `export`.
 A pure-text test over the justfile; it runs no solver and no compile.
 """

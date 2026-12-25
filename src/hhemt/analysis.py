@@ -6148,7 +6148,7 @@ class TRITONSWMM_analysis:
         returns "stale"), but its remedy is `run(from_scratch=False)`, a RESUME -- and the
         toolkit source digest is not a Snakemake rerun trigger, so every plot rule whose output
         already exists is skipped and the sidecars keep the old sha through a rebuild that
-        reports success. Measured 2026-08-25 on the laptop fixture cache: both completion
+        reports success. Measured 2026-08-25 on the local workstation fixture cache: both completion
         markers carried `toolkit_sha=20176303ebb1` while 10/10 `synth_multi_sim` sidecars
         still carried the earlier `b62cc6d0ae86`.
 

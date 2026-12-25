@@ -1,8 +1,8 @@
 """Cluster-only membership: the readers, the verdicts, the summary writer and the entry points.
 
-The problem: the hosted and laptop test jobs need one reviewed list of the tests that need a scheduler, a GPU, more
-than one node or module-provided MPI, and a cluster test that is absent from such a list skips instead of failing, so
-an omission is silent. This module computes, from one collecting child's report
+The problem: the hosted and local workstation test jobs need one reviewed list of the tests that need a scheduler, a
+GPU, more than one node or module-provided MPI, and a cluster test that is absent from such a list skips instead of
+failing, so an omission is silent. This module computes, from one collecting child's report
 (``tests/test_build_request_census.py``), whether that list is complete: it accounts the population of collected
 tests (DR-1), finds every gate site and every path the walk cannot follow (DR-3, DR-5), checks the evidence
 table that classifies them (DR-4), checks each exemption (DR-6), reads the list itself (DR-7), writes the verdict

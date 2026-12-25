@@ -1,8 +1,8 @@
 """AC-L5-2: a prebuilt model directory copied unchanged from a prepared run's TRITON inputs reproduces that run (DR-15).
 
 Runs the compiled TRITON binary twice, so it belongs to the compile tier (Rivanna scratch); it is not run on the
-laptop. The first run is the reference: its system-level ``elevation_{res}.dem`` and ``mannings_{res}.dem`` are the
-prepared TRITON inputs. The prebuilt directory holds byte copies of exactly those files, and the second analysis
+local workstation. The first run is the reference: its system-level ``elevation_{res}.dem`` and ``mannings_{res}.dem``
+are the prepared TRITON inputs. The prebuilt directory holds byte copies of exactly those files, and the second analysis
 names it for ``triton``. The test then requires, for every scenario of the second run:
 
 - the cfg's ``dem_filename`` (and ``n_infile``, unless Manning's is constant) names a file under the scenario's

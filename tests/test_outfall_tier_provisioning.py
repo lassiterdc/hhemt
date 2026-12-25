@@ -1,7 +1,8 @@
 """The work-branch solver tier of the open-water outfall tests is provisioned by the warm step and not by a chunk.
 
-LAPTOP-SAFE: nothing here clones a solver, compiles or runs one. The provisioning call is stubbed at the clone (the
-`subprocess.run` of `provision_borrower`) or at `provision_borrower` itself, and every path is a temporary directory.
+LOCAL-WORKSTATION-SAFE: nothing here clones a solver, compiles or runs one. The provisioning call is stubbed at the
+clone (the `subprocess.run` of `provision_borrower`) or at `provision_borrower` itself, and every path is a temporary
+directory.
 
 The defect these tests grade: under the suite harness a chunk never provisions a shared solver tier, the harness's
 warm step (`tests/test_synth_00_compile_models.py`, run outside a chunk) provisioned only the standard tier, and so

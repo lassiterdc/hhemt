@@ -7,7 +7,7 @@ and replaces only the page's bytes. The input here is built the way Snakemake bu
 file entries only, no folder entries, every entry dated a fixed past date.
 
 Every test builds its zip under ``tmp_path``; none compiles or runs a solver and all run on a
-laptop. Run from a worktree as ``PYTHONPATH=${PWD}/src pytest tests/test_react_surgery_zip_rewrite.py``.
+local workstation. Run from a worktree as ``PYTHONPATH=${PWD}/src pytest tests/test_react_surgery_zip_rewrite.py``.
 """
 
 from __future__ import annotations

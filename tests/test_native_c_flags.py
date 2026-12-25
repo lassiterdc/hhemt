@@ -7,9 +7,9 @@ makes two builds distinct. Its validator (the single-quote refusal) and the pref
 This is a one-time test, to be deleted at the landing or promoted: it guards the compile-script rendering of
 ``hhemt.system`` and the compile-target key of ``hhemt.sensitivity_analysis``.
 
-VENUE: laptop-safe. No solver is compiled or run. ``subprocess.run`` inside ``hhemt.system`` is replaced by a stand-in
-that only writes the completion marker, so the compile methods write their bash script and stop; the script text is the
-object under test. No synthetic-analysis fixture is used and every root is under ``tmp_path``.
+VENUE: local-workstation-safe. No solver is compiled or run. ``subprocess.run`` inside ``hhemt.system`` is replaced by a
+stand-in that only writes the completion marker, so the compile methods write their bash script and stop; the script
+text is the object under test. No synthetic-analysis fixture is used and every root is under ``tmp_path``.
 
 What the file decides, as properties:
 

@@ -7,7 +7,7 @@ reach: mixed-case and non-ASCII names, entry sizes either side of the 1 MiB stre
 interrupt that is not an ``Exception``, and a ``.partial`` left behind by a killed earlier emit.
 
 Every test builds files under ``tmp_path`` and calls the one private function, so none compiles
-or runs a solver and all run on a laptop. Run from a worktree as
+or runs a solver and all run on a local workstation. Run from a worktree as
 ``PYTHONPATH=${PWD}/src pytest tests/test_emit_zip_policy_reviewer.py``.
 
 Expected values are written as literals, or recomputed with ``sorted``, ``zipfile`` and ``os``

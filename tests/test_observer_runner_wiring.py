@@ -34,7 +34,7 @@ is weaker still on ``report_renderers/_cli.py``, whose module docstring names
 keyword's VALUE, which is the only form that separates "the string appears somewhere in
 the file" from "THIS construction is an observer".
 
-VENUE: laptop-safe. No solver is compiled or executed, no synthetic-analysis fixture is
+VENUE: local-workstation-safe. No solver is compiled or executed, no synthetic-analysis fixture is
 constructed, and every filesystem root is under ``tmp_path``. The system config is built
 here from the schema's own required fields rather than from a ``TRITONSWMM_analysis``
 fixture, because ``TRITONSWMM_analysis`` refuses a dirty checkout and a builder's

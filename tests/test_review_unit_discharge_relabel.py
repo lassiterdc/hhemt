@@ -6,7 +6,7 @@ velocity (a real conduit velocity) is the only holder of the name `max_velocity`
 outside: each one names the input class it quantifies over, why the property is required, and the change to
 production code that turns it red.
 
-Every test here neither compiles nor executes a solver, so all of them run on the laptop.
+Every test here neither compiles nor executes a solver, so all of them run on the local workstation.
 """
 
 from __future__ import annotations

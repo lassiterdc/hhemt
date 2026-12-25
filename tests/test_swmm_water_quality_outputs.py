@@ -13,7 +13,7 @@ Every test states, in its own docstring, the standard of stage-build B4/B5: its 
 here is NEW CAPABILITY, with the plausible wrong implementation named and the red it produces), the
 REACHABILITY artifact for its input class, the property it turns on that is present in both the
 old and the new code, an INVOCATION-ISOLATION statement, and a SECOND CORRECT implementation under
-which it still passes. The tests run on the laptop: they parse text and call pure functions; none
+which it still passes. The tests run on the local workstation: they parse text and call pure functions; none
 compiles or runs a solver.
 """
 

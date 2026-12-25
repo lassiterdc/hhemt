@@ -25,7 +25,7 @@ the resolver depends on -- including an absent ``event_iloc`` raising out of ``.
 the production ones. Re-implementing it would let this file and the producer disagree about
 that failure mode while both stayed green.
 
-Laptop-safe: no solver is compiled or executed and every path is under ``tmp_path``.
+Local-workstation-safe: no solver is compiled or executed and every path is under ``tmp_path``.
 """
 
 from __future__ import annotations

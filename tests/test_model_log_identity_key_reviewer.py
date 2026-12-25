@@ -4,7 +4,7 @@ This file is the reviewing seat's deliverable. Nothing here was written by the a
 change under review. Every FFinding test below is RED against the chunk as it stands; the single
 HELD test is GREEN now and must remain green, and its named mutation is recorded beside it.
 
-Laptop-safe: no solver compiled or executed, no network, no `uv sync`; every path is under
+Local-workstation-safe: no solver compiled or executed, no network, no `uv sync`; every path is under
 `tmp_path`.
 """
 

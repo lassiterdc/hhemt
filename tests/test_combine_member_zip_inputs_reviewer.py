@@ -1,7 +1,7 @@
 """Reviewer tests for chunk 1a.2: the combine reads member zips or bundle directories.
 
 Each test builds small files under ``tmp_path`` with the standard library and the module under test, so
-none compiles or runs a solver and all run on a laptop as
+none compiles or runs a solver and all run on a local workstation as
 ``PYTHONPATH=${PWD}/src pytest tests/test_combine_member_zip_inputs_reviewer.py``. The module paths under
 test are new in this chunk, so no test has a pre-change tree to be red on; each names the wrong
 implementation it reds under and a second correct implementation it passes under.

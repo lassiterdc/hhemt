@@ -1,4 +1,4 @@
-"""Laptop-safe review of `tests/test_synth_coupling_diagnostics.py`: can its identity tests fail, and why.
+"""Local-workstation-safe review of `tests/test_synth_coupling_diagnostics.py`: can its identity tests fail, and why.
 
 The reviewed file runs a compiled solver and is run on Rivanna only, so a red there costs a queue round trip and a
 green there says nothing about whether its assertions would have caught a wrong decoder. This file answers the second

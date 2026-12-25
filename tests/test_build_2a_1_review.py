@@ -1,6 +1,6 @@
 """Reviewer probes for chunk 2a.1 (the launch cut and the command check).
 
-Everything here runs on the laptop and reaches no solver. Each probe compares the head with the
+Everything here runs on the local workstation and reaches no solver. Each probe compares the head with the
 design's measurement commit in one process per tree, the way ``tests/test_launch_command_check.py``
 does, but over a surface that harness does not reach or reaches thinly.
 

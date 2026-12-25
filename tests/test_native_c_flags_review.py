@@ -8,7 +8,7 @@ same compile target but differ" on a field outside it. This file asserts the two
 This is a one-time test, to be deleted at the landing: it guards ``_validate_per_member_system_configs`` in
 ``hhemt.validation`` and the key of ``_build_unique_system_targets`` in ``hhemt.sensitivity_analysis``.
 
-VENUE: laptop-safe; no solver is compiled or run; every root is under ``tmp_path``.
+VENUE: local-workstation-safe; no solver is compiled or run; every root is under ``tmp_path``.
 """
 
 from __future__ import annotations

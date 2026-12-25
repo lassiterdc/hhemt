@@ -31,7 +31,7 @@ which is re-performed at the per-target construction; that test pins the refusal
 rather than deleted, and ``test_schema_invalid_row_yaml_is_still_refused_at_the_read`` is the
 must-fire control for the alternative repair of making the arm tolerate an unparseable file.
 
-VENUE: laptop-safe. No solver is compiled or executed, and no synthetic-analysis fixture is
+VENUE: local-workstation-safe. No solver is compiled or executed, and no synthetic-analysis fixture is
 used: every root is under ``tmp_path`` and the builder is driven through a duck-typed
 ``SimpleNamespace`` standing in for the sensitivity orchestrator (the pattern
 ``tests/test_system_observer_construction.py`` establishes for construction-level tests).

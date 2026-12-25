@@ -95,7 +95,7 @@ def test_a_zip64_sized_entry_keeps_one_zip64_record_and_reads_back(tmp_path, mon
     """Property: an entry that needs zip64 is rewritten into a zip that reads back with the same payload.
 
     Input class: the zip64 threshold lowered to 1000 bytes so a 5 KB entry carries a zip64 extra record
-    in the central directory (a real 4 GiB entry is not built on a laptop). Approved-shape row: section
+    in the central directory (a real 4 GiB entry is not built on a local workstation). Approved-shape row: section
     5.1 row 2b.5 and its "zip64 boundary" check. Reachability: a combined report bundle over 4 GiB.
     Why required: copying the old extra field and then letting the writer append its own zip64 record
     leaves two, which some readers refuse. The oracle is the payload read back and the count of zip64

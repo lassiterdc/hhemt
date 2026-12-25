@@ -17,7 +17,7 @@ import os
 # Typer decides at its own import whether to force a colour terminal: it does so when
 # GITHUB_ACTIONS (or FORCE_COLOR / PY_COLORS) is set, unless _TYPER_FORCE_DISABLE_TERMINAL
 # is set. On an Actions runner that put ANSI escapes into every `--help` and usage-error
-# text a CLI test asserts on, so three plain-text assertions passed on a laptop and failed
+# text a CLI test asserts on, so three plain-text assertions passed on a local workstation and failed
 # in CI. The setting goes here, above every other import, because the variable is read
 # once when typer.rich_utils is first imported and an import chain that reaches typer
 # earlier would make a later assignment a silent no-op. `setdefault` leaves a value the
@@ -114,9 +114,9 @@ _RUNS_ROOT_OVERRIDE_UNSET = object()
 
 
 # FREE TESTS GET A SESSION DIRECTORY AS THEIR RUNS ROOT. A test that `shared_runs_root` did not mark builds nothing
-# under the shared slug runs root, so on the laptop it can run in any xdist worker. To PROVE that rather than assume
-# it, each such test runs with HHEMT_TEST_RUNS_ROOT_OVERRIDE pointing at one empty session directory, and a test that
-# writes into it has been mis-derived as free: the fixture below fails that test. A marked test keeps the variable
+# under the shared slug runs root, so on the local workstation it can run in any xdist worker. To PROVE that rather than
+# assume it, each such test runs with HHEMT_TEST_RUNS_ROOT_OVERRIDE pointing at one empty session directory, and a test
+# that writes into it has been mis-derived as free: the fixture below fails that test. A marked test keeps the variable
 # unset, because one process-wide export reds the marked tests (the layout-bound byte-identity goldens read the
 # override root into their relative paths). The fixture acts ONLY when the variable was unset at session start: a
 # harness chunk's isolation root, or a developer's own export, is left exactly as exported.
@@ -280,9 +280,10 @@ _ISOLATED_NODE_GROUPS = ("gating", "nonrequired")
 _ISOLATED_NODE_REASONS = ("memory", "time", "varies", "launch")
 
 # RIVANNA-ONLY TESTS (DR-23). A test that reaches a solver-execution callable (`analysis.run()`, `TRITONSWMM_run`) does
-# not run on a laptop. It carries `rivanna_only`, and this module skips it unless the session's `HHEMT_COMPILE_VENUE`
-# is the value pytest-admission's `[tool.pytest-admission.relax]` table permits, which only the compile and Rivanna
-# venues and the CI `isolated-nodes` job set. The skip is given a condition, which pytest-admission's skip arm admits.
+# not run on a local workstation. It carries `rivanna_only`, and this module skips it unless the session's
+# `HHEMT_COMPILE_VENUE` is the value pytest-admission's `[tool.pytest-admission.relax]` table permits, which only the
+# compile and Rivanna venues and the CI `isolated-nodes` job set. The skip is given a condition, which
+# pytest-admission's skip arm admits.
 _VENUE_ENV = "HHEMT_COMPILE_VENUE"
 _RIVANNA_VENUE = "toolchain"
 
@@ -462,9 +463,9 @@ def _parametrized_fixture_reaches_compile(item, cache: dict[str, bool]) -> bool:
 #
 # PROBLEM. The synthetic builders write their analysis trees under one per-worktree "slug" runs root unless
 # HHEMT_TEST_RUNS_ROOT_OVERRIDE points them elsewhere. Two tests that build the same tree there, one of them with
-# `start_from_scratch=True`, wipe each other's tree if they run in different xdist workers at once. The laptop lane
-# therefore has to know which tests touch that root, and a hand-kept list drifts the first time someone adds a
-# fixture. So the set is a PROPERTY computed at collection from two sources:
+# `start_from_scratch=True`, wipe each other's tree if they run in different xdist workers at once. The local
+# workstation lane therefore has to know which tests touch that root, and a hand-kept list drifts the first time someone
+# adds a fixture. So the set is a PROPERTY computed at collection from two sources:
 #   * the fixture closure: a fixture whose source calls a `retrieve_*` builder before any runs-root override is
 #     set, or the parametrized fixture a test fetches by name;
 #   * the test function's own source, scanned the same way.
@@ -750,15 +751,15 @@ def _tree_group_names(tree_sets) -> dict[str, str]:
 def _group_of_item(trees: set[str], group_of: dict[str, str]) -> str:
     """The group for a test reaching `trees`: its component's group, or the bare group when it has none.
 
-    The bare group is what a laptop session (`group_of` empty) gives every marked test, and what a per-tree session
-    gives a test whose only tree could not be resolved."""
+    The bare group is what a local workstation session (`group_of` empty) gives every marked test, and what a per-tree
+    session gives a test whose only tree could not be resolved."""
     resolved = sorted(trees - {_UNRESOLVED_TREE})
     return group_of[resolved[0]] if resolved and group_of else _SHARED_GROUP
 
 
 # These test files call a solver directly in their own bodies, so no fixture closure marks them `compile_tier`. The
-# laptop tier excludes them and Rivanna runs them. Members are matched by the test file's path relative to the
-# repository root, and the collection hook below gives each item in one of them the `rivanna_only` marker.
+# local workstation tier excludes them and Rivanna runs them. Members are matched by the test file's path relative to
+# the repository root, and the collection hook below gives each item in one of them the `rivanna_only` marker.
 _SOLVER_REACHING_RIVANNA_ONLY_FILES = frozenset(
     {
         "tests/test_workflow_rerun_triggers_empirical.py",
@@ -865,10 +866,10 @@ def pytest_collection_modifyitems(config, items):
 
 
 # FAIL, NEVER SKIP, INSIDE THE CREDENTIALED JOB. The credential-gated tests (marker `publish_e2e`) skip when a
-# credential is missing, which is right on a laptop and wrong in `.github/workflows/credentialed.yml`, where a skip
-# would read as a pass. That job sets this variable to `1`, and a skipped `publish_e2e` test then reports `failed`
-# with the skip reason, whichever mechanism skipped it (`skipif`, `pytest.skip`, a fixture). An expected failure is
-# left alone, and no other session sets the variable.
+# credential is missing, which is right on a local workstation and wrong in `.github/workflows/credentialed.yml`, where
+# a skip would read as a pass. That job sets this variable to `1`, and a skipped `publish_e2e` test then reports
+# `failed` with the skip reason, whichever mechanism skipped it (`skipif`, `pytest.skip`, a fixture). An expected
+# failure is left alone, and no other session sets the variable.
 _FAIL_NOT_SKIP_ENV = "HHEMT_CREDENTIALED_FAIL_NOT_SKIP"
 
 
@@ -2266,7 +2267,7 @@ def synth_case_hydrology_disabled(tritonswmm_cpu_compiled, tmp_path, monkeypatch
 
     `tritonswmm_cpu_compiled` is a compile-only gate (it returns None): `prepare_scenario` checks that the coupled
     CPU build exists, and the build lives in the shared slug `_software` tree this gate fills. Requesting it also
-    puts the consuming test in the compile tier, so the laptop tier leaves it out.
+    puts the consuming test in the compile tier, so the local workstation tier leaves it out.
 
     Constructed through `additional_system_configs` rather than by mutating
     `cfg_system` on a built analysis: the runners read the PERSISTED

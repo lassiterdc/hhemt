@@ -9,7 +9,7 @@ is refused at load, naming the field. Two properties follow and each test below 
   dict literal in a tracked test or script that builds one.
 - A config that omits either key is refused at load, and the refusal names the field.
 
-No solver, no Snakemake and no synthetic analysis is built, so every test is laptop-admissible.
+No solver, no Snakemake and no synthetic analysis is built, so every test is local-workstation-admissible.
 """
 
 from __future__ import annotations

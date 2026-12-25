@@ -1,4 +1,5 @@
-"""Laptop-tier checks for the repair of the union-suite reds caused by the 0.3.0 release (change 1117-REPAIR1).
+"""Local-workstation-tier checks for the repair of the union-suite reds caused by the 0.3.0 release (change
+1117-REPAIR1).
 
 Each test asserts the absence of one defect over the population the item names, and each was red before its
 repair. Nothing here compiles or runs a solver.

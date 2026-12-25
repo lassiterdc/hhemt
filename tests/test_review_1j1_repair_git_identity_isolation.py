@@ -1,7 +1,7 @@
 """Reviewer tests for the 1j.1 repair round: the stamp-release tests must not depend on host git config.
 
 The problem: tests/test_review_k1_release_stamp.py runs `git commit` inside throwaway repositories,
-and a CI runner has no global git identity, so a host-dependent test passes on a laptop and fails
+and a CI runner has no global git identity, so a host-dependent test passes on a local workstation and fails
 there with `Author identity unknown`. These tests run that module in a child pytest whose HOME and
 git configuration are controlled, so the host's own identity cannot mask the dependence.
 """
@@ -40,7 +40,7 @@ def test_stamp_module_is_green_on_a_host_with_no_git_identity_anywhere(tmp_path:
     temporary repository, directly or through a recipe body run under bash. REGRESSION: red on the tree
     before the repair, where the stamp test died with `Author identity unknown`.
     Why required: the CI runner has no global identity, and a module that reads the developer's own
-    config passes locally and fails there, so the laptop can never reveal the defect.
+    config passes locally and fails there, so the local workstation can never reveal the defect.
     What kills it: dropping the identity from the environment of any git process the module starts,
     for example returning `_run` to inheriting only the host environment.
     A second correct implementation that still passes: a per-repository `git config user.name` and
@@ -54,7 +54,7 @@ def test_stamp_module_is_green_on_a_host_with_no_git_identity_anywhere(tmp_path:
 
 
 def test_stamp_module_is_green_when_the_host_carries_a_global_identity(tmp_path: Path) -> None:
-    """Property: the same four tests pass on a host that does have a global identity, as the laptop does.
+    """Property: the same four tests pass on a host that does have a global identity, as the local workstation does.
 
     Class: the same module, in the other correct host state. Why required: a repair that removed the
     dependence on host config by also forbidding it, for instance by making git ignore global config

@@ -114,8 +114,8 @@ def session_environment(base: Mapping[str, str], *, permitted: bool) -> dict[str
 
     The whole-suite command (``scripts/full_suite.py``) is the only caller. It returns a COPY of ``base`` and never
     touches ``os.environ``, so the declaration reaches the child pytest process it is handed to and nothing else: not
-    the invoking shell, not a sibling process, not a later run. That is what keeps a laptop session that ran the
-    command from being a permitted build venue afterwards.
+    the invoking shell, not a sibling process, not a later run. That is what keeps a local workstation session that ran
+    the command from being a permitted build venue afterwards.
 
     ``permitted=True`` declares the toolchain venue. ``permitted=False`` REMOVES any value the invoking shell already
     exported, because a refusal that an inherited ``toolchain`` quietly overrides would not be a refusal: the session

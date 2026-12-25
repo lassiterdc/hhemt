@@ -266,7 +266,7 @@ def _checkout_mints_digest_address(origin: Path) -> bool:
 
     Reads `tests/fixtures/_triton_source_cache.py` AT `origin` only, never above it.
     `origin` is the cwd the builder recorded, which is the checkout root in every tier
-    measured (Rivanna 79 of 79, laptop 5 of 5 that hold a toolkit). Walking upward
+    measured (Rivanna 79 of 79, local workstation 5 of 5 that hold a toolkit). Walking upward
     would let a non-toolkit cwd nested inside a NEWER checkout borrow that checkout's
     answer and release a tier that older code elsewhere still uses.
 

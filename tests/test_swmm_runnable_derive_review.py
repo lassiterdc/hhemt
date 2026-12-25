@@ -1,7 +1,7 @@
 """Reviewer tests for ``hhemt.swmm_runnable``.
 
-Pure text, laptop tier, each test far under 0.15 s. Every test here is GREEN on the reviewed tree and must STAY
-green: each is a held test that pins a property the coder's own tests pass without ever stating, because they
+Pure text, local workstation tier, each test far under 0.15 s. Every test here is GREEN on the reviewed tree and must
+STAY green: each is a held test that pins a property the coder's own tests pass without ever stating, because they
 read the answer from the module under test (the dummy-chain prefix) or fix one input position (canonical
 upper-case headers, single-space rows). The requirement each one enforces, and the mutation that reds
 it, are in the reviewer's round file.

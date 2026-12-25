@@ -12,7 +12,7 @@ from what the code reads, and asserts the OUTCOME over every field of ``system_c
 * The instrument for "a field that names a different build" is the real ``TRITONSWMM_system`` constructor: two configs
   that differ in a field and yield different ``sys_paths`` name different build or input paths.
 
-Venue: laptop-safe. No solver is compiled or run. Real ``TRITONSWMM_system`` objects are constructed under
+Venue: local-workstation-safe. No solver is compiled or run. Real ``TRITONSWMM_system`` objects are constructed under
 ``tmp_path`` (the constructor writes ``system_log.json`` and ``_version.json`` there); no test calls a compile method.
 """
 

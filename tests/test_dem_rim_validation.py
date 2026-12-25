@@ -11,8 +11,8 @@ nothing is read and nothing is written.
 
 Every test runs the pre-existing coupled-cfg generator on stand-ins over a 10 by 10 DEM of 10 m cells and a small
 SWMM model whose nodes differ in the rule that sets their depth. None compiles or runs a solver, so the file runs on
-a laptop. It is a chunk test: it proves the change once and belongs with the scenario preparation tests at the
-landing (module guarded: ``hhemt.scenario.check_dem_rim_against_swmm_depth``).
+a local workstation. It is a chunk test: it proves the change once and belongs with the scenario preparation tests at
+the landing (module guarded: ``hhemt.scenario.check_dem_rim_against_swmm_depth``).
 """
 
 from __future__ import annotations

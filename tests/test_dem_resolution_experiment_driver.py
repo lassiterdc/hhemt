@@ -1,6 +1,6 @@
 """The DEM-resolution experiment's route: the `dem` subcommand of the synthetic-experiment driver and the CLI dry run.
 
-VENUE: HPC-free and solver-free, so the laptop runs this file. No test here compiles or executes a
+VENUE: HPC-free and solver-free, so the local workstation runs this file. No test here compiles or executes a
 solver, directly or through a fixture. `retrieve_synth_TRITON_SWMM_test_case` is replaced by a
 recorder, so no model is materialized and no TRITON source is cloned, and `_emit_bundle` is replaced
 by a recorder, so no analysis is constructed. The CLI arm runs `hhemt synth-experiment --dry-run`,

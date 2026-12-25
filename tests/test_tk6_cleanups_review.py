@@ -9,8 +9,8 @@ What this file decides, beyond the coder's own file (``test_yaml_row_setup_share
 * a YAML row that cannot be read neither raises nor hides a divergence between two rows that can;
 * no module under ``src/`` or ``scripts/`` still names one of the two deleted helpers.
 
-VENUE: laptop-safe. No solver is compiled or run and no ``TRITONSWMM_system`` is constructed; the preflight function
-runs over a matrix frame and YAML files under ``tmp_path``.
+VENUE: local-workstation-safe. No solver is compiled or run and no ``TRITONSWMM_system`` is constructed; the preflight
+function runs over a matrix frame and YAML files under ``tmp_path``.
 """
 
 from __future__ import annotations

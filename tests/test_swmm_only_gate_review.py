@@ -4,7 +4,7 @@ judges the TRITON build or the DEM rim for it, and a coupled system still does b
 The reviewing seat wrote these against commit 31a7adc2 without reading the coder's list of guards. The population of
 guards is read from ``scenario.py`` itself, by a call-graph closure (not a name pattern) from the two functions that
 open the TRITON build's sources, so a guard added later joins every test below unasked. None compiles or runs a
-solver; every collaborator is a stand-in, so the file runs on a laptop.
+solver; every collaborator is a stand-in, so the file runs on a local workstation.
 """
 
 from __future__ import annotations

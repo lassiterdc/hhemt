@@ -3,7 +3,7 @@
 Written by the reviewing seat against the entry in the scope document, not against the coder's tests. No
 solver, no SLURM and no Snakemake run: the analysis is built with ``object.__new__`` and ``subprocess.run``
 is stubbed. ``REAL_SNAKEMAKE_STDERR`` is the text ``snakemake --cleanup-metadata x.txt y.txt`` printed on
-exit 1 when captured once on the laptop (stdout empty, stderr below, the ``WorkflowError:`` header first).
+exit 1 when captured once on the local workstation (stdout empty, stderr below, the ``WorkflowError:`` header first).
 
 Module guarded: ``hhemt.analysis`` (one-time review test, uncommitted, for the landing decision).
 """

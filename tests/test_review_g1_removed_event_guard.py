@@ -10,7 +10,7 @@ already reads ``captured['swmm_total_elapsed']`` for a removed MEMBER; the guard
 the same branch.
 
 The trees are the committed sensitivity golden converted to a SWMM-only arm by two toggles in its system config.
-Nothing here compiles or runs a solver, so it runs on the laptop.
+Nothing here compiles or runs a solver, so it runs on the local workstation.
 """
 
 from __future__ import annotations

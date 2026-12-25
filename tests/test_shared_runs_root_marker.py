@@ -1,10 +1,10 @@
 """The `shared_runs_root` marker is derived from fixture closures and test bodies, never from a hand-kept list.
 
 Problem this file pins. The synthetic builders write their analysis trees under one per-worktree runs root unless
-`HHEMT_TEST_RUNS_ROOT_OVERRIDE` points elsewhere. The laptop lane has to keep the tests that touch that root off the
-pool's per-test override directory, and a hand-kept list of those tests drifts the first time a fixture is added.
-`tests/conftest.py::pytest_collection_modifyitems` therefore computes the set at collection (a fixture in the closure
-calls a `retrieve_*` builder before any override is set, or the test's own body does) and gives each member an
+`HHEMT_TEST_RUNS_ROOT_OVERRIDE` points elsewhere. The local workstation lane has to keep the tests that touch that root
+off the pool's per-test override directory, and a hand-kept list of those tests drifts the first time a fixture is
+added. `tests/conftest.py::pytest_collection_modifyitems` therefore computes the set at collection (a fixture in the
+closure calls a `retrieve_*` builder before any override is set, or the test's own body does) and gives each member an
 `xdist_group`. These tests plant small modules in a throwaway rootdir, collect them with the real hook, and read the
 marks it gave each node. The planted fixtures are stand-ins that are never executed, so no solver runs and no tree is
 built.
@@ -194,8 +194,8 @@ def test_compile_body_builder(tritonswmm_cpu_compiled):
 _BARE = "shared_runs_root"
 
 # name -> (carries shared_runs_root, carries compile_tier, xdist_group names). One row per planted test. This is the
-# table for a session that keeps both tiers (no `-m`): every marked test is grouped by tree. `LAPTOP_EXPECTED` below is
-# the same project under `-m "not compile_tier"`.
+# table for a session that keeps both tiers (no `-m`): every marked test is grouped by tree.
+# `LOCAL_WORKSTATION_EXPECTED` below is the same project under `-m "not compile_tier"`.
 EXPECTED: dict[str, tuple[bool, bool, tuple[str, ...]]] = {
     "test_closure_wiper": (True, False, (f"{_BARE}:synth_all_models+synth_sensitivity",)),
     "test_closure_names_tree_directly": (True, False, (f"{_BARE}:named_tree",)),
@@ -218,9 +218,9 @@ EXPECTED: dict[str, tuple[bool, bool, tuple[str, ...]]] = {
 }
 
 
-# The laptop session (`-m "not compile_tier"`): no compile_tier test is selected, so every marked test outside that
-# tier keeps the bare group and the compile_tier rows (deselected by pytest) carry none.
-LAPTOP_EXPECTED: dict[str, tuple[bool, bool, tuple[str, ...]]] = {
+# The local workstation session (`-m "not compile_tier"`): no compile_tier test is selected, so every marked test
+# outside that tier keeps the bare group and the compile_tier rows (deselected by pytest) carry none.
+LOCAL_WORKSTATION_EXPECTED: dict[str, tuple[bool, bool, tuple[str, ...]]] = {
     name: (marked, tier, () if tier else ((_BARE,) if marked else ()))
     for name, (marked, tier, _groups) in EXPECTED.items()
 }
@@ -494,8 +494,8 @@ def test_a_builder_reached_through_a_same_module_helper_marks_the_test(collect_t
     `tests/test_debug_flag_keep_previous_snapshots.py` (2), each unmarked and each writing into an exported override
     directory when run alone.
 
-    Why it is required: the free tests' override directory is asserted EMPTY after the laptop run, and an unmarked
-    test that builds through a helper fills it, so the 1a Definition of Done reds on exactly these tests.
+    Why it is required: the free tests' override directory is asserted EMPTY after the local workstation run, and an
+    unmarked test that builds through a helper fills it, so the 1a Definition of Done reds on exactly these tests.
 
     What kills it: resolving the called helper's own source (a `Name` call that resolves in the function's globals to a
     function) before declaring a test free. A second correct implementation, wrapping the builder at collection and
@@ -512,8 +512,9 @@ def test_a_helper_that_sets_the_override_or_builds_nothing_leaves_the_test_free(
     helper-following scan that marks any test calling a function whose body mentions a builder name. Green before and
     after the coder's next turn; the mutation that reds it is dropping the keyword check on the helper's call.
 
-    Why it is required: over-marking pins a free test to the shared group and costs the laptop lane its parallelism.
-    A second correct implementation that follows helpers by tracing the builder at runtime also leaves both free."""
+    Why it is required: over-marking pins a free test to the shared group and costs the local workstation lane its
+    parallelism. A second correct implementation that follows helpers by tracing the builder at runtime also leaves both
+    free."""
     marks = collect_text(_HELPER_TESTS)
     assert (marks["test_body_via_overridden_helper"], marks["test_body_via_nonbuilding_helper"]) == (
         (False, False, ()),
@@ -556,25 +557,26 @@ def test_the_session_expression_decides_between_tree_groups_and_the_bare_group(c
     """Property: a session whose `-m` keeps a marked compile_tier test names groups by tree; one that keeps none gives
     every marked test outside compile_tier the bare group, and compile_tier tests get none.
 
-    Class: NEW CAPABILITY. Three expressions are collected: none, one that selects both tiers, and the laptop's
-    `not compile_tier`. The wrong implementation this reds under keys the naming on something else than the
-    expression (the environment, or a constant), which gives the laptop expression tree groups or the both-tier
-    expressions the bare group; the two mutant tests below run those. A second correct implementation, evaluating
-    the expression with a hand-written parser instead of pytest's matcher, passes unchanged."""
+    Class: NEW CAPABILITY. Three expressions are collected: none, one that selects both tiers, and the local
+    workstation's `not compile_tier`. The wrong implementation this reds under keys the naming on something else than
+    the expression (the environment, or a constant), which gives the local workstation expression tree groups or the
+    both-tier expressions the bare group; the two mutant tests below run those. A second correct implementation,
+    evaluating the expression with a hand-written parser instead of pytest's matcher, passes unchanged."""
     assert collect_planted() == EXPECTED
     assert collect_planted("compile_tier or not compile_tier") == EXPECTED
-    assert collect_planted("not compile_tier") == LAPTOP_EXPECTED
+    assert collect_planted("not compile_tier") == LOCAL_WORKSTATION_EXPECTED
 
 
-def test_a_naming_that_ignores_the_expression_gives_the_laptop_tree_groups(collect_planted, monkeypatch):
-    """Must-fire: answering "a compile_tier test is kept" whatever the expression gives the laptop tree groups.
+def test_a_naming_that_ignores_the_expression_gives_the_local_workstation_tree_groups(collect_planted, monkeypatch):
+    """Must-fire: answering "a compile_tier test is kept" whatever the expression gives the local workstation tree
+    groups.
 
-    Class: NEW CAPABILITY. Control first: the unmutated laptop collection equals `LAPTOP_EXPECTED`, so a red below
-    comes from the mutation and not from the planted project."""
-    assert collect_planted("not compile_tier") == LAPTOP_EXPECTED
+    Class: NEW CAPABILITY. Control first: the unmutated local workstation collection equals
+    `LOCAL_WORKSTATION_EXPECTED`, so a red below comes from the mutation and not from the planted project."""
+    assert collect_planted("not compile_tier") == LOCAL_WORKSTATION_EXPECTED
     monkeypatch.setattr(suite_conftest, "_session_keeps_compile_tier", lambda config, marked: True)
     mutated = collect_planted("not compile_tier")
-    assert mutated != LAPTOP_EXPECTED
+    assert mutated != LOCAL_WORKSTATION_EXPECTED
     assert mutated["test_closure_wiper"][2] == EXPECTED["test_closure_wiper"][2]
 
 
@@ -636,7 +638,7 @@ def test_the_group_naming_is_the_same_whether_or_not_the_override_is_exported(co
     else:
         monkeypatch.setenv("HHEMT_TEST_RUNS_ROOT_OVERRIDE", override)
     assert collect_planted() == EXPECTED
-    assert collect_planted("not compile_tier") == LAPTOP_EXPECTED
+    assert collect_planted("not compile_tier") == LOCAL_WORKSTATION_EXPECTED
 
 
 _FIXTURE_PROJECT_CONFTEST = """
@@ -744,7 +746,7 @@ def test_an_unmarked_test_that_writes_into_its_runs_root_is_failed_naming_what_i
     unmarked. Control: the previous test passes with the same project.
 
     Why it is required, checkable against the code: a mis-derived free test would otherwise write into a directory
-    nobody reads, and the laptop lane would stay green while the test still touches a shared tree.
+    nobody reads, and the local workstation lane would stay green while the test still touches a shared tree.
 
     What kills it: removing the before/after comparison in the autouse fixture. The session-end assertion in
     `_free_test_runs_root` is redundant with it for a write made during a test and is not exercised here.
@@ -839,7 +841,7 @@ def run_under_loadgroup(pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPat
 
 def test_a_group_reaches_the_node_id_only_when_the_naming_runs_in_the_tryfirst_hook(run_under_loadgroup):
     """Property: at `-n 2 --dist loadgroup` a both-tier session suffixes both planted node ids with
-    `@shared_runs_root:synth_multi_sim`, and the laptop expression suffixes the non-compile one with
+    `@shared_runs_root:synth_multi_sim`, and the local workstation expression suffixes the non-compile one with
     `@shared_runs_root`.
 
     Class: REGRESSION against placing the naming in a later hook. pytest-xdist's worker hook appends each node's
@@ -852,8 +854,8 @@ def test_a_group_reaches_the_node_id_only_when_the_naming_runs_in_the_tryfirst_h
     `pytest_collection` wrapper, passes: the assertion reads the node ids and not the hook."""
     tree = "shared_runs_root:synth_multi_sim"
     assert run_under_loadgroup(_TRYFIRST_IMPORT) == {"test_with_compile": tree, "test_without_compile": tree}
-    laptop = run_under_loadgroup(_TRYFIRST_IMPORT, "-m", "not compile_tier")
-    assert laptop == {"test_without_compile": "shared_runs_root"}
+    local_workstation = run_under_loadgroup(_TRYFIRST_IMPORT, "-m", "not compile_tier")
+    assert local_workstation == {"test_without_compile": "shared_runs_root"}
     assert run_under_loadgroup(_TRYLAST_DEFINE) == {"test_with_compile": None, "test_without_compile": None}
 
 

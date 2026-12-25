@@ -218,7 +218,7 @@ def test_resident_memory_of_the_verification_grows_with_the_span_and_not_with_th
     1 GiB span, so it holds one span per variable; this test shrinks slice, span and chunk by the same factor
     (measured on the repaired tree with the single-threaded scheduler: 10.6 / 22.4 / 126.2 MB at spans of 2.0 / 8.2 /
     61 MB, where the pre-change per-block verification is flat; the threaded scheduler gave 22.5 / 29.2 / 100.5 MB on
-    the laptop and a higher peak on a node with more cores). Why required: the Phase A
+    the local workstation and a higher peak on a node with more cores). Why required: the Phase A
     run peaked at 55.8 GB of 64 GB, and a verification whose peak grew with the slice would exceed the allocation on a
     longer event. Both-states anchor: tracemalloc peak, a property of the allocations. Must-fire control: the
     whole-slice span peaks well above the small span, so the instrument sees span-sized allocations; on the

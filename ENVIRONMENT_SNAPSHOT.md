@@ -152,7 +152,7 @@ Then commit both files to version control to track environment changes over time
 
 ## Best Practices
 
-1. **Local and HPC provisioning:** use `environment.yaml` (plus the two `--no-deps` post-create steps) for laptop, cluster and Docker environments. `environment-lock.yaml` is an *inspection snapshot* of a known-good env, NOT a portable lockfile: it is single-platform, and creating from it still runs its `pip:` block. CI's D and H gates use `uv.lock` for Python packages instead, as described below.
+1. **Local and HPC provisioning:** use `environment.yaml` (plus the two `--no-deps` post-create steps) for local workstation, cluster and Docker environments. `environment-lock.yaml` is an *inspection snapshot* of a known-good env, NOT a portable lockfile: it is single-platform, and creating from it still runs its `pip:` block. CI's D and H gates use `uv.lock` for Python packages instead, as described below.
 2. **Track Versions:** Commit lock files to git to track when dependencies changed
 3. **Test After Updates:** Test your code after updating the environment
 4. **Document Changes:** When updating, add a note about what changed and why

@@ -12,9 +12,9 @@ runs the same script on an A100 allocation.
 This is a one-time test, to be deleted at the landing or promoted: it guards the compile-script rendering of
 ``hhemt.system`` for the CUDA backend.
 
-VENUE: laptop-safe. No solver is compiled or run. ``subprocess.run`` inside ``hhemt.system`` is replaced by a stand-in
-that only writes the completion marker, so the compile method writes its bash script and stops; the script text is the
-object under test. Every root is under ``tmp_path``; no synthetic-analysis fixture is used.
+VENUE: local-workstation-safe. No solver is compiled or run. ``subprocess.run`` inside ``hhemt.system`` is replaced by a
+stand-in that only writes the completion marker, so the compile method writes its bash script and stops; the script text
+is the object under test. Every root is under ``tmp_path``; no synthetic-analysis fixture is used.
 
 What the file decides, as properties of the rendered A100 script:
 

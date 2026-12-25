@@ -1,7 +1,8 @@
 """The binary-output series of both model families, on the synthetic model (compile tier; Rivanna scratch only).
 
 The synthetic multisim is run by the solver, so a test that reaches ``synthetic_multisim_completed`` compiles and runs
-TRITON-SWMM and belongs on Rivanna scratch (the venue rule), never on the laptop. This module asserts, on that tree:
+TRITON-SWMM and belongs on Rivanna scratch (the venue rule), never on the local workstation. This module asserts, on
+that tree:
 
 * each family's node store carries ``volume`` and ``lateral_inflow`` and its link store ``link_volume``, on the
   ``date_time`` axis of ``depth``;
@@ -90,7 +91,7 @@ def _processed(analysis, event_iloc: int = 0):
     return analysis._retrieve_sim_run_processing_object(event_iloc)
 
 
-@pytest.mark.slow  # solver-bearing: runs on the cluster; the laptop capture selects `not slow`
+@pytest.mark.slow  # solver-bearing: runs on the cluster; the local workstation capture selects `not slow`
 def test_both_families_carry_the_binary_output_series_on_the_axis_of_depth(synthetic_multisim_completed):
     """Property: each enabled SWMM family's node store carries ``volume`` and ``lateral_inflow`` and its link store
     ``link_volume``, each on the dimensions and ``date_time`` axis of ``depth``.
@@ -122,7 +123,7 @@ def test_both_families_carry_the_binary_output_series_on_the_axis_of_depth(synth
         assert capacity in links and other not in links, family
 
 
-@pytest.mark.slow  # solver-bearing: runs on the cluster; the laptop capture selects `not slow`
+@pytest.mark.slow  # solver-bearing: runs on the cluster; the local workstation capture selects `not slow`
 def test_the_coupled_inflow_series_come_from_the_binary_output_not_the_report(synthetic_multisim_completed):
     """Property: the coupled ``inflow_flow`` is within 0.0005 m3/s of the report's printed value at every node and
     time, and at least one value differs from its printed value by more than 0.

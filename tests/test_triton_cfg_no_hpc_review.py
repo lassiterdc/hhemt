@@ -1,6 +1,6 @@
 """Review tests: a run with no HPC system config behaves as one whose HPC config holds its defaults.
 
-Laptop tier. Two properties the coder's own tests do not hold:
+Local workstation tier. Two properties the coder's own tests do not hold:
 
 1. The None branch of ``triton_launch_env`` and ``triton_cfg_settings`` agrees with the REAL field defaults of
    ``hpc_system_config`` (the coder's comparisons use a hand-written ``SimpleNamespace`` of the four defaults, so a

@@ -9,8 +9,8 @@ is a class a natural wrong implementation gets wrong while those arms stay green
 * a stamp taken while the working tree holds content that is not the commit the row must cover, followed by the
   separate-push route the range venue's failure text itself prescribes.
 
-Laptop-safe: every root is under `tmp_path`, the checker is copied into `<repo>/scripts/` so that its `REPO_ROOT`
-resolves to the fixture, and nothing here compiles a solver, runs a simulation or touches the network.
+Local-workstation-safe: every root is under `tmp_path`, the checker is copied into `<repo>/scripts/` so that its
+`REPO_ROOT` resolves to the fixture, and nothing here compiles a solver, runs a simulation or touches the network.
 """
 
 from __future__ import annotations

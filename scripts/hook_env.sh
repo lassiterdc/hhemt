@@ -6,7 +6,7 @@
 #
 # WHAT PROBLEM THIS SOLVES. Every local pre-commit hook and several justfile recipes ran
 # `uv run`, which creates and fills a `.venv/` inside whichever tree it runs in: about 1.6 GiB
-# per tree on a laptop whose disk is nearly full, never removed. This wrapper keeps the
+# per tree on a local workstation whose disk is nearly full, never removed. This wrapper keeps the
 # dependencies in one environment per (uv.lock, Python version, extras) under a root held
 # outside every tree, so no commit and no recipe creates an environment in a tree.
 #

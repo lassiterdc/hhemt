@@ -19,7 +19,7 @@ explicit literal, every path is derived from the cell's own fixture directory, a
 prints its own root as ``$ROOT`` so the two trees' absolute paths compare equal.
 
 VENUE. No cell compiles or runs a solver: the driver only builds a run's launch command over a
-throwaway scenario directory. Every cell therefore runs on the laptop, and none is deferred.
+throwaway scenario directory. Every cell therefore runs on the local workstation, and none is deferred.
 
 AC-1.2b: on the T6 directory "newest unusable, earlier usable", the ``tritonswmm`` command, its
 cfg file bytes, the checkpoint listing and the log fields are equal at base and head.

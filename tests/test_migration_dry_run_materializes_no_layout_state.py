@@ -18,7 +18,7 @@ those two sites, and the planning construction passes ``skip_layout_state=self.d
 is True exactly on the planning path. The apply path is untouched: it keeps the default, so a
 real migration materialises layout state by design.
 
-VENUE: laptop-safe. No solver is compiled or executed; every root is under ``tmp_path``, the
+VENUE: local-workstation-safe. No solver is compiled or executed; every root is under ``tmp_path``, the
 system config is built from the schema's own required fields with placeholder inputs, and the
 running-identity gate (which sits ABOVE the ``sims/`` mkdir) is satisfied by stubbing both
 identity seams, and the analysis construction is EXPECTED to raise after the site under test (see the first test's

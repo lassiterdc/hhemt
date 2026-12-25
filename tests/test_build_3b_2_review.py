@@ -1,6 +1,6 @@
 """Reviewer instruments for chunk 3b.2 (the run plan and the capability preflight, DR-12, AC-4.2).
 
-Laptop-safe: stand-in analyses and source walks only; no solver, no compile, no simulation. They ask what the
+Local-workstation-safe: stand-in analyses and source walks only; no solver, no compile, no simulation. They ask what the
 coder's tests could still miss: a plan ordered by the user's list rather than by registration, a removed
 scenario in the ``pending`` state, an unregistered key reaching a family lookup with a keep list stated, the
 ``--model`` check reading a registry other than the live one, and a DR-12 reader that still enumerates adapters.

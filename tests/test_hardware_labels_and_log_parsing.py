@@ -24,7 +24,7 @@ from hhemt.utils import parse_triton_log_file
 #: markdown deliverable, and a column-0 `# ` reads as an H1 to a line-based
 #: heading scan, truncating the surrounding document at this line.)
 _LOG_WITHOUT_GPU_LINE = """TRITON
-Machine : laptop
+Machine : local workstation
 CPU : AMD Ryzen 5 4600H with Radeon Graphics
 nTasks : 1
 OMP threads per task : 1

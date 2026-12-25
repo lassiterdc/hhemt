@@ -8,7 +8,7 @@ the same exception on a bad archive, and replacement of a file already on disk. 
 contract at input positions the coder's own tests do not reach, with the stdlib call as the oracle.
 
 Every test builds files under ``tmp_path`` and uses a fake HydroShare resource, so none compiles or runs a
-solver, none touches the network, and all run on a laptop. Run from a worktree as
+solver, none touches the network, and all run on a local workstation. Run from a worktree as
 ``PYTHONPATH=${PWD}/src pytest tests/test_extract_zip_sites_reviewer.py``.
 """
 

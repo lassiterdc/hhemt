@@ -16,8 +16,8 @@ The three sets are a closed partition of ``system_config.model_fields``, asserte
 partition test until it is classified, and a field in the third set is exercised by the parametrised test below without
 the test being edited.
 
-VENUE: laptop-safe. No solver is compiled or run and no ``TRITONSWMM_system`` is constructed: the constructor is
-replaced by one that reads the YAML the builder wrote for it and returns a stand-in carrying the loaded config, so a
+VENUE: local-workstation-safe. No solver is compiled or run and no ``TRITONSWMM_system`` is constructed: the constructor
+is replaced by one that reads the YAML the builder wrote for it and returns a stand-in carrying the loaded config, so a
 value that reaches a member only through the member's written YAML is observed as the runner subprocess would read
 it. Every root is under ``tmp_path``.
 """

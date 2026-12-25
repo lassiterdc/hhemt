@@ -1061,8 +1061,8 @@ def test_assembly_reproduces_the_reference_series_from_a_stand_in_binary_output(
     """Property: the assembled series equal the committed reference series stores within the report's print
     rounding, for the coupled family.
 
-    Class: the four node and four link series the reference stores hold. Why: this is the laptop-side check that
-    ids, dimensions, names and ordering of the new assembly match the stores the report reader produced; the same
+    Class: the four node and four link series the reference stores hold. Why: this is the local-workstation-side check
+    that ids, dimensions, names and ordering of the new assembly match the stores the report reader produced; the same
     comparison against the REAL binary output waits on `hydraulics.out` (see
     `tests/test_swmm_output_parser_refactoring.py`). What kills it: a transposed or mislabelled series. Second correct
     implementation: comparing through pandas. Control: one value offset by 0.001 fails.

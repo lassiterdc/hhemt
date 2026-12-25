@@ -5,7 +5,7 @@ intermediate output, and the machinery that does so (the removal keyed on three 
 discharged by consolidation, the hydrograph rebuild from the capture) must hold at that default. Each test below pins
 one of those properties against the real code, with a must-fire control that varies the property under test.
 
-No solver, no Snakemake and no synthetic analysis is built, so every test is laptop-admissible. The
+No solver, no Snakemake and no synthetic analysis is built, so every test is local-workstation-admissible. The
 completed-default-run rows (a real run leaves no ``sims/`` child) are in the compile tier on Rivanna and are NOT
 covered here.
 """

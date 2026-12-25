@@ -13,7 +13,7 @@ The chunk's own test file positions both of its observer arms on the ``set`` bra
 implementation that gates only ``set`` while leaving ``clear()`` ungated passes all four
 of those tests and still writes here, so this file adds the differently-positioned arm.
 
-VENUE: laptop-safe. Construction only -- no solver is compiled or executed, and no
+VENUE: local-workstation-safe. Construction only -- no solver is compiled or executed, and no
 synthetic-analysis fixture is used (which is also why the system config is reused from
 the sibling file rather than rebuilt: one hand-maintained copy of a schema-valid minimal
 config, not two that can drift apart).

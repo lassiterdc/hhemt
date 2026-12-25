@@ -5,7 +5,7 @@ The models refuse an unknown key, so a written analysis directory that still hol
 load until V0029 removes it. The removal is by PATH: `tabulator_js_mode` is also the live report
 setting `report.interactive.tabulator_js_mode`, and a written `cfg_analysis.yaml` holds both.
 
-No test here compiles or runs a solver, directly or through a fixture, so all run on the laptop.
+No test here compiles or runs a solver, directly or through a fixture, so all run on the local workstation.
 """
 
 from __future__ import annotations
