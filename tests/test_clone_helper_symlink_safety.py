@@ -85,3 +85,21 @@ def test_clone_preserves_a_live_build_link_as_a_link(tmp_path: Path) -> None:
         "a live shared-tier link was dereferenced and deep-copied into the clone; the "
         "clone would then carry a private copy of the compile tier per test"
     )
+
+
+def test_a_fresh_run_clone_leaves_out_the_cached_analysis_directory(tmp_path: Path) -> None:
+    """``fresh_run`` drops the completion state of the shared case, and only that.
+
+    The default clone keeps it, which the consolidation and report tests rely on.
+    """
+    src = _seed_system_dir(tmp_path)
+    record = src / "synth_multi_sim" / "sims" / "0" / "log_triton.json"
+    record.parent.mkdir(parents=True)
+    record.write_text('{"simulation_completed": true}')
+
+    kept = prepare_clone_dir(_stub_analysis(src), tmp_path / "kept")
+    fresh = prepare_clone_dir(_stub_analysis(src), tmp_path / "fresh", fresh_run=True)
+
+    assert (kept["analysis_dir"] / "sims" / "0" / "log_triton.json").is_file()
+    assert not fresh["analysis_dir"].exists()
+    assert fresh["analysis_yaml"].is_file() and (fresh["system_dir"] / "sims").is_dir()

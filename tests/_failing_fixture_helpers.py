@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from hhemt.analysis import TRITONSWMM_analysis
 
 
-def prepare_clone_dir(cached_analysis: TRITONSWMM_analysis, tmp_path: Path) -> dict:
+def prepare_clone_dir(cached_analysis: TRITONSWMM_analysis, tmp_path: Path, *, fresh_run: bool = False) -> dict:
     """Copy the cached analysis's system_directory to tmp_path; write modified
     YAML configs that point at the copy. Does NOT construct the analysis.
 
@@ -33,6 +33,11 @@ def prepare_clone_dir(cached_analysis: TRITONSWMM_analysis, tmp_path: Path) -> d
     ``analysis_dir`` (all under tmp_path) so callers can mutate the on-disk
     state BEFORE constructing the analysis (which loads logs/state into
     memory at construction-time and would otherwise cache the unmutated state).
+
+    With ``fresh_run`` the clone leaves out the cached analysis directory, which holds
+    every record of work done on the shared case: scenario and model logs, ``_status``
+    flags and solver outputs. A test that runs the solver itself needs it: a clone that
+    inherits an earlier test's completion record makes the run skip the solver.
     """
     cached_sys = cached_analysis._system
     src_system_dir = Path(cached_sys.cfg_system.system_directory)
@@ -45,6 +50,12 @@ def prepare_clone_dir(cached_analysis: TRITONSWMM_analysis, tmp_path: Path) -> d
         )
 
     dst_system_dir = tmp_path / "system"
+    ana_cfg_dict = yaml.safe_load(src_analysis_yaml.read_text())
+    analysis_id = ana_cfg_dict["analysis_id"]
+
+    def _omit_analysis_dir(folder: str, names: list[str]) -> list[str]:
+        return [analysis_id] if fresh_run and Path(folder) == src_system_dir and analysis_id in names else []
+
     # symlinks=True: copy links AS links instead of following them -- the same remedy,
     # for the same reason, as the two `copytree` sites in `tests/conftest.py`. Each
     # scenario dir carries `build -> {_software}/triton/build_tritonswmm_cpu`, a link
@@ -56,7 +67,7 @@ def prepare_clone_dir(cached_analysis: TRITONSWMM_analysis, tmp_path: Path) -> d
     # `test_synth_static_plots` errors are exactly that read. The clone does not own the
     # compile tier and has no business dereferencing it; copying the link preserves the
     # scenario's structure and is insensitive to whether the target currently exists.
-    shutil.copytree(src_system_dir, dst_system_dir, symlinks=True)
+    shutil.copytree(src_system_dir, dst_system_dir, symlinks=True, ignore=_omit_analysis_dir)
 
     # Drop inherited ORCHESTRATOR sentinels. A clone is a NEW run by definition, so it
     # can never legitimately inherit another driver's claim -- orchestration state is
@@ -100,11 +111,9 @@ def prepare_clone_dir(cached_analysis: TRITONSWMM_analysis, tmp_path: Path) -> d
     dst_system_yaml = dst_system_dir / "system_config.yaml"
     dst_system_yaml.write_text(yaml.safe_dump(sys_cfg_dict, sort_keys=False))
 
-    ana_cfg_dict = yaml.safe_load(src_analysis_yaml.read_text())
     dst_analysis_yaml = dst_system_dir / "analysis_config.yaml"
     dst_analysis_yaml.write_text(yaml.safe_dump(ana_cfg_dict, sort_keys=False))
 
-    analysis_id = ana_cfg_dict["analysis_id"]
     return {
         "system_yaml": dst_system_yaml,
         "analysis_yaml": dst_analysis_yaml,

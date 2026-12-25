@@ -47,7 +47,8 @@ def test_solver_reads_the_zone_map_completes_with_non_zero_depth(
     cfg_attr, out_attr = _ARMS[key]
     # The settings go into the cloned YAMLs BEFORE the analysis is constructed: scenario preparation runs in a
     # subprocess that reloads configuration from disk, so an in-memory assignment never reaches the cfg writer.
-    paths = prepare_clone_dir(synth_all_models_analysis_cached, tmp_path)
+    # fresh_run: an earlier test's completion record on the shared case would make the run below skip the solver.
+    paths = prepare_clone_dir(synth_all_models_analysis_cached, tmp_path, fresh_run=True)
     ana = yaml.safe_load(paths["analysis_yaml"].read_text())
     ana.update(
         adapter_keys=[key], runoff_source="rain_on_grid", run_mode="serial", n_mpi_procs=1, n_omp_threads=1, n_gpus=0
