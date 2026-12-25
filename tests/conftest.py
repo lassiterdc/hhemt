@@ -809,8 +809,11 @@ def pytest_collection_modifyitems(config, items):
     """
     repository_root = Path(__file__).resolve().parent.parent
     for item in items:
-        relative = Path(str(item.path)).resolve().relative_to(repository_root).as_posix()
-        if relative in _SOLVER_REACHING_RIVANNA_ONLY_FILES:
+        path = Path(str(item.path)).resolve()
+        # A file outside the repository (a project a test plants under tmp_path) is none of these members.
+        if not path.is_relative_to(repository_root):
+            continue
+        if path.relative_to(repository_root).as_posix() in _SOLVER_REACHING_RIVANNA_ONLY_FILES:
             item.add_marker(pytest.mark.rivanna_only)
     venue = os.environ.get(_VENUE_ENV)
     for item in items:

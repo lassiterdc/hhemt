@@ -217,7 +217,7 @@ class ResultRecordPlugin:
         if workeroutput is not None:
             workeroutput[_WORKER_KEY] = {"universe": self.universe, "selected": self.selected}
             return
-        path = config.getoption("--result-record")
+        path = config.getoption("--result-record", default=None)
         if not path:
             return
         findings = list(self.harness_findings)
