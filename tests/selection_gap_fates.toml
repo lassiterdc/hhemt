@@ -1,7 +1,8 @@
 # The fate of every node the admission record listed as a gap before the `cluster` job was declared (DR-8).
 # `fate` is a job declared under [[tool.pytest-admission.jobs]] in pyproject.toml, or `removed` with its ground (no row
 # is `removed`: no gap here was a test to delete). tests/test_selection_gap_fates.py checks each row against the
-# plugin's own `jobs` report, so a fate names the job that really selects the node.
+# plugin's own `jobs` report, so a fate names the job that really selects the node. A node that later leaves the cluster
+# list and that job D's ordinary shards select is no longer a gap, and its row is removed.
 
 [[gap]]
 node = "tests/test_bundle.py::test_reprex_bundle_carries_runnable_set"
@@ -62,11 +63,6 @@ ground = "already selected by the literal list of solver-remainder.yml when this
 node = "tests/test_cleanup_orphans_on_run.py::test_run_no_orphans_proceeds_silently"
 fate = "D"
 ground = "carries requires_snakemake_subprocess, which the shard expression leaves out; the step 'Run the gap nodes' of the `isolated-nodes` job of test.yml runs it, serially in one pytest process"
-
-[[gap]]
-node = "tests/test_combine_child_rerender.py::test_child_rerender_erases_a_planted_sentinel"
-fate = "cluster"
-ground = "on the cluster list (tests/cluster_only_nodes.toml), which the `cluster` job selects by list"
 
 [[gap]]
 node = "tests/test_compile_lock.py::test_gate_runs_inside_the_lock"
