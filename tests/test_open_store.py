@@ -205,11 +205,25 @@ def test_open_store_rejects_an_unknown_kind(tmp_path):
 # ---- the reader census, as a fitness function over the source tree ---------------------------------
 
 
-def _calls_with_consolidated_false(source: str) -> list[int]:
+def _calls_with_consolidated_false(source: str, *, helper_file: bool = False) -> list[int]:
+    """Lines of the calls passing ``consolidated=False``.
+
+    With ``helper_file`` (the source is utils.py), the ``.to_zarr(`` call inside ``write_region`` is exempt: it is
+    a writer into a store that carries no index, not a reader.
+    """
+    tree = ast.parse(source)
+    exempt = {
+        id(call)
+        for function in ast.walk(tree)
+        if helper_file and isinstance(function, ast.FunctionDef) and function.name == "write_region"
+        for call in ast.walk(function)
+        if isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute) and call.func.attr == "to_zarr"
+    }
     return [
         node.lineno
-        for node in ast.walk(ast.parse(source))
+        for node in ast.walk(tree)
         if isinstance(node, ast.Call)
+        and id(node) not in exempt
         and any(
             k.arg == "consolidated" and isinstance(k.value, ast.Constant) and k.value.value is False
             for k in node.keywords
@@ -218,7 +232,7 @@ def _calls_with_consolidated_false(source: str) -> list[int]:
 
 
 def test_no_reader_in_src_opens_a_store_with_consolidated_false_directly():
-    """No call under ``src/hhemt`` passes ``consolidated=False`` as a keyword except ``open_store`` itself.
+    """No call under ``src/hhemt`` passes ``consolidated=False`` but ``open_store`` and ``write_region``'s writer.
 
     Property: every zarr read goes through ``open_store``, so a store's index is used wherever it exists.
     Class: REGRESSION against the pre-change tree, which had 38 such call lines (measured over
@@ -228,9 +242,15 @@ def test_no_reader_in_src_opens_a_store_with_consolidated_false_directly():
     correct implementation: a grep for the string, which would also flag the prose; the AST form is exact.
     """
     assert _calls_with_consolidated_false("import xarray as xr\nxr.open_zarr('p', consolidated=False)\n") == [2]
+    writer = "def write_region(ds, p):\n    ds.to_zarr(p, consolidated=False)\n"
+    assert _calls_with_consolidated_false(writer, helper_file=True) == []
+    assert _calls_with_consolidated_false(writer) == [2]
+    reader = "def write_region(p):\n    xr.open_zarr(p, consolidated=False)\n"
+    assert _calls_with_consolidated_false(reader, helper_file=True) == [2]
     root = Path(hhemt.__file__).resolve().parent
     offenders = []
     for path in sorted(root.rglob("*.py")):
-        for line in _calls_with_consolidated_false(path.read_text(encoding="utf-8")):
-            offenders.append(f"{path.relative_to(root).as_posix()}:{line}")
+        relpath = path.relative_to(root).as_posix()
+        for line in _calls_with_consolidated_false(path.read_text(encoding="utf-8"), helper_file=relpath == "utils.py"):
+            offenders.append(f"{relpath}:{line}")
     assert not offenders, "readers that bypass utils.open_store:\n" + "\n".join(offenders)

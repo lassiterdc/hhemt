@@ -8,7 +8,7 @@ data or metadata must sit inside ``utils.write_zarr``, ``utils.write_datatree_za
 written through ``zarr`` itself), inside a function that ENDS by rebuilding the index. The one
 other writer is ``utils.write_region``, which writes only the chunk files of a region into a
 store that carries no index: it must refuse an indexed store before it writes, and its
-``.to_zarr(`` must state ``mode="r+"`` and ``region``.
+``.to_zarr(`` must state ``mode="r+"``, ``region`` and ``consolidated=False``.
 
 The routes covered are open-ended, which is why the checker looks at what a call does
 instead of matching a fixed set of files: ``.to_zarr(``; ``zarr.open``, ``zarr.open_group``
@@ -128,6 +128,16 @@ def _is_deferred_with(node: ast.With) -> bool:
     )
 
 
+def _rebuilds_on_exit(node: ast.With) -> bool:
+    """True for a deferred block that does not pass ``rebuild_index``: its normal exit rebuilds the index."""
+    return any(
+        isinstance(item.context_expr, ast.Call)
+        and _call_name(item.context_expr) == DEFERRED_BLOCK
+        and not any(keyword.arg == "rebuild_index" for keyword in item.context_expr.keywords)
+        for item in node.items
+    )
+
+
 class _Scope(ast.NodeVisitor):
     """Collects the store-changing calls of ONE function (or of module level) and the calls that rebuild an index."""
 
@@ -155,7 +165,7 @@ class _Scope(ast.NodeVisitor):
         for statement in node.body:
             self.visit(statement)
         self.block_depth -= deferred
-        if deferred:
+        if _rebuilds_on_exit(node):
             # The block's normal exit rebuilds the index: everything inside it is followed by a rebuild.
             self.rebuild_lines.append(node.end_lineno or node.lineno)
 
@@ -247,7 +257,14 @@ def _region_writer_breaks(function: ast.FunctionDef, relpath: str) -> list[str]:
             continue
         keywords = {k.arg: k.value for k in call.keywords}
         mode = keywords.get("mode")
-        if not (isinstance(mode, ast.Constant) and mode.value == "r+" and "region" in keywords):
+        consolidated = keywords.get("consolidated")
+        if not (
+            isinstance(mode, ast.Constant)
+            and mode.value == "r+"
+            and "region" in keywords
+            and isinstance(consolidated, ast.Constant)
+            and consolidated.value is False
+        ):
             found.append(f"{relpath}:{call.lineno}: region-writer-not-a-region-write: in {function.name}")
         if not any(line < call.lineno for line in refusal_lines):
             found.append(f"{relpath}:{call.lineno}: region-writer-without-index-refusal: in {function.name}")
@@ -517,7 +534,7 @@ def test_the_lint_refuses_invalidate_outside_deferred_consolidation():
 
 
 def test_the_region_writer_must_refuse_an_indexed_store_and_write_only_a_region():
-    """``write_region``'s own rule: an index refusal before the write, and a ``mode="r+"`` region write.
+    """``write_region``'s own rule: an index refusal before the write, and an unindexed ``mode="r+"`` region write.
 
     Property: the one writer that leaves the index alone cannot change an indexed store or a whole group.
     Class: NEW CAPABILITY -- plausible wrong implementation: allowing the function by name alone. Kills it:
@@ -525,13 +542,16 @@ def test_the_region_writer_must_refuse_an_indexed_store_and_write_only_a_region(
     ``if zarr_store_has_index(store):`` directly, which the rule also accepts.
     """
     refusal = "    if zarr_store_has_index(p):\n        raise ValueError\n"
-    write = "    ds.to_zarr(p, mode='r+', region=r)\n"
+    write = "    ds.to_zarr(p, mode='r+', region=r, consolidated=False)\n"
     head = "def write_region(ds, p, r):\n"
     assert find_violations(head + refusal + write, HELPER_FILE) == []
     assert any("without-index-refusal" in v for v in find_violations(head + write, HELPER_FILE))
     assert any("without-index-refusal" in v for v in find_violations(head + write + refusal, HELPER_FILE))
     whole = head + refusal + "    ds.to_zarr(p, mode='w')\n"
     assert any("not-a-region-write" in v for v in find_violations(whole, HELPER_FILE))
+    for flag in (", consolidated=True", ", consolidated=flag", ""):
+        indexing = head + refusal + f"    ds.to_zarr(p, mode='r+', region=r{flag})\n"
+        assert any("not-a-region-write" in v for v in find_violations(indexing, HELPER_FILE)), flag
     assert any(": to_zarr:" in v for v in find_violations(head + refusal + write, "elsewhere.py"))
 
 
@@ -555,6 +575,10 @@ def test_an_unindexed_append_does_not_count_as_a_rebuild_and_a_deferred_block_do
     )
     assert find_violations(unindexed, "x.py") == []  # the block closes after the write
     assert find_violations(after_block, "x.py") == []
+    left_unindexed = after_block.replace(
+        "deferred_consolidation(p):", "deferred_consolidation(p, rebuild_index=False):"
+    )
+    assert any(": attrs-put:" in v for v in find_violations(left_unindexed, "x.py"))
     only_unindexed = (
         "import zarr\nfrom hhemt.utils import append_zarr\n"
         "def f(ds, p):\n    n = zarr.open(p)\n    n.attrs.put({})\n"

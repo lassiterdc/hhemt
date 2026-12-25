@@ -31,15 +31,26 @@ SRC_ROOT = Path(hhemt.__file__).resolve().parent
 MIGRATIONS = SRC_ROOT / "version_migration" / "versions"
 
 
-def _literal_false_consolidated(source: str) -> list[str]:
+def _literal_false_consolidated(source: str, *, helper_file: bool = False) -> list[str]:
     """Spellings that hand a zarr opener a LITERAL ``consolidated`` False.
 
     Three: the keyword ``consolidated=False``; a subscript assignment ``kw["consolidated"] = False``;
     a dict literal ``{"consolidated": False}``. A variable (``consolidated=flag``) is not a literal.
+    With ``helper_file`` (the source is utils.py), the keywords of the ``.to_zarr(`` call inside ``write_region``
+    are exempt: it is a writer into a store that carries no index, not a reader.
     """
+    tree = ast.parse(source)
+    exempt = {
+        id(keyword)
+        for function in ast.walk(tree)
+        if helper_file and isinstance(function, ast.FunctionDef) and function.name == "write_region"
+        for call in ast.walk(function)
+        if isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute) and call.func.attr == "to_zarr"
+        for keyword in call.keywords
+    }
     found: list[str] = []
-    for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.keyword) and node.arg == "consolidated":
+    for node in ast.walk(tree):
+        if isinstance(node, ast.keyword) and node.arg == "consolidated" and id(node) not in exempt:
             if isinstance(node.value, ast.Constant) and node.value.value is False:
                 found.append("keyword consolidated=False")
         elif isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant) and node.value.value is False:
@@ -85,14 +96,20 @@ def test_no_zarr_reader_in_src_hands_an_opener_a_literal_consolidated_false():
     for source, spelling in controls.items():
         assert spelling in _literal_false_consolidated(source), f"control: census did not fire on {spelling!r}"
     assert _literal_false_consolidated("xr.open_zarr(p, consolidated=flag)\n") == [], "control: a variable fired"
+    writer = "def write_region(ds, p):\n    ds.to_zarr(p, consolidated=False)\n"
+    assert _literal_false_consolidated(writer, helper_file=True) == [], "control: the region writer fired"
+    assert _literal_false_consolidated(writer), "control: the exemption reached another file"
+    reader = "def write_region(p):\n    xr.open_zarr(p, consolidated=False)\n"
+    assert _literal_false_consolidated(reader, helper_file=True), "control: the exemption reached a reader"
 
     offenders: dict[str, list[str]] = {}
     for path in sorted(SRC_ROOT.rglob("*.py")):
         if "__pycache__" in path.parts:
             continue
-        found = _literal_false_consolidated(path.read_text(encoding="utf-8"))
+        relpath = str(path.relative_to(SRC_ROOT))
+        found = _literal_false_consolidated(path.read_text(encoding="utf-8"), helper_file=relpath == "utils.py")
         if found:
-            offenders[str(path.relative_to(SRC_ROOT))] = found
+            offenders[relpath] = found
     assert offenders == {}, f"readers that opt out of the index in a form the census cannot see: {offenders}"
 
 

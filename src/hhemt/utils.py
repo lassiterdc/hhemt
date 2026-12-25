@@ -2508,8 +2508,7 @@ def write_region(ds, store, *, group: str, region: dict) -> None:
     been through the allocation that removes it, and a region write would leave the index describing arrays whose
     contents it never saw. Every array and coordinate the region names must already exist at its final shape.
     """
-    indexed = zarr_store_has_index(store)
-    if indexed:
+    if zarr_store_has_index(store):
         from hhemt.exceptions import ProcessingError
 
         raise ProcessingError(
@@ -2522,7 +2521,7 @@ def write_region(ds, store, *, group: str, region: dict) -> None:
         )
     with warnings.catch_warnings():
         _silence_zarr_write_warnings()
-        ds.to_zarr(store, group=group, mode="r+", consolidated=indexed, region=region)
+        ds.to_zarr(store, group=group, mode="r+", consolidated=False, region=region)
 
 
 def write_zarr_then_netcdf(ds, fname_out, compression_level: int = 5, chunks: str | dict = "auto"):
