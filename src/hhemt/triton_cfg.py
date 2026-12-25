@@ -178,6 +178,7 @@ SWMM_DIAG_LINKS_KEY = "swmm_diag_links"
 SWMM_DIAG_NODE_PATH3_KEY = "swmm_diag_node_path3_per_step"
 SWMM_DIAG_NODE_VOLUME_KEY = "swmm_diag_node_volume"
 SWMM_STOCK_PONDING_KEY = "swmm_stock_ponding"
+SWMM_FLOOD_HEAD_CAP_KEY = "swmm_flood_head_cap"
 SWMM_DIAG_EXCHANGE_HOLD_KEY = "swmm_diag_exchange_hold"
 SWMM_DIAG_CONDUIT_ATTRIBUTION_KEY = "swmm_diag_conduit_attribution"
 SWMM_DIAG_NODE_TRACE_KEY = "swmm_diag_node_trace"
@@ -210,8 +211,8 @@ def render_triton_cfg(mapping: dict, *, coupled: bool) -> str:
     input line is commented out, and ``mapping["SWMM"]`` must be ``#DISABLED_FOR_TRITON_ONLY``.
 
     Beyond the placeholders, the mapping may carry the optional keys ``DIAG_CAPTURES``, ``DIAG_LINKS``,
-    ``DIAG_NODE_PATH3``, ``DIAG_NODE_VOLUME``, ``STOCK_PONDING``, ``COUPLING_INTERVAL`` and ``COUPLING_LAG``
-    (see ``triton_cfg_settings``). Each adds a
+    ``DIAG_NODE_PATH3``, ``DIAG_NODE_VOLUME``, ``STOCK_PONDING``, ``FLOOD_HEAD_CAP``, ``COUPLING_INTERVAL`` and
+    ``COUPLING_LAG`` (see ``triton_cfg_settings``). Each adds a
     line to a COUPLED cfg only when it departs from the solver's default, except ``DIAG_CAPTURES``, whose three
     surface keys (``DIAG_SURFACE_CAPTURE_KEYS``) go into the TRITON-only cfg too. A mapping without them renders
     the cfg it always rendered.
@@ -272,6 +273,8 @@ def render_triton_cfg(mapping: dict, *, coupled: bool) -> str:
             extra.append(f"{SWMM_DIAG_NODE_VOLUME_KEY}=1")
         if values.get("STOCK_PONDING"):
             extra.append(f"{SWMM_STOCK_PONDING_KEY}=1")
+        if values.get("FLOOD_HEAD_CAP"):
+            extra.append(f"{SWMM_FLOOD_HEAD_CAP_KEY}={values['FLOOD_HEAD_CAP']}")
         if values.get("DIAG_EXCHANGE_HOLD"):
             extra.append(f"{SWMM_DIAG_EXCHANGE_HOLD_KEY}=1")
         if values.get("DIAG_CONDUIT_ATTRIBUTION"):
@@ -340,6 +343,9 @@ def _coupling_diagnostic_settings(cfg_analysis) -> dict:
         settings["DIAG_NODE_VOLUME"] = 1
     if getattr(cfg_analysis, "swmm_stock_ponding", False):
         settings["STOCK_PONDING"] = 1
+    head_cap = getattr(cfg_analysis, "swmm_flood_head_cap", 0)
+    if head_cap > 0:
+        settings["FLOOD_HEAD_CAP"] = head_cap
     if getattr(cfg_analysis, "swmm_diagnostic_exchange_hold", False):
         settings["DIAG_EXCHANGE_HOLD"] = 1
     if getattr(cfg_analysis, "swmm_diagnostic_conduit_attribution", False):

@@ -2911,6 +2911,7 @@ def _validate_coupling_diagnostics(cfg_system: system_config, cfg_analysis: anal
         ),
         "swmm_diagnostic_node_volume": bool(getattr(cfg_analysis, "swmm_diagnostic_node_volume", False)),
         "swmm_stock_ponding": bool(getattr(cfg_analysis, "swmm_stock_ponding", False)),
+        "swmm_flood_head_cap": getattr(cfg_analysis, "swmm_flood_head_cap", 0) != 0,
         "swmm_diagnostic_exchange_hold": bool(getattr(cfg_analysis, "swmm_diagnostic_exchange_hold", False)),
         "swmm_diagnostic_conduit_attribution": bool(
             getattr(cfg_analysis, "swmm_diagnostic_conduit_attribution", False)
@@ -2951,6 +2952,25 @@ def _validate_coupling_diagnostics(cfg_system: system_config, cfg_analysis: anal
                     f"{name}={getattr(cfg_analysis, name)}",
                     current_value=True,
                     fix_hint=f"Return {name} to its default, or set swmm_diagnostic_exchange_hold=False",
+                )
+    if getattr(cfg_analysis, "swmm_flood_head_cap", 0) != 0:
+        # Each of these sets the rule at the rim, books the coupled exchange as flooding, or moves the head to
+        # another step than the limit, so the solver refuses the pair. The solver's other refused test switches
+        # have no analysis field.
+        for name, default in (
+            ("swmm_stock_ponding", False),
+            ("swmm_test_ponded_state_consistent", False),
+            ("swmm_test_store_drop_booked", False),
+            ("swmm_book_surface_flood", False),
+            ("swmm_coupling_lag", 0),
+        ):
+            value = getattr(cfg_analysis, name, default)
+            if value != default:
+                result.add_error(
+                    field="analysis.swmm_flood_head_cap",
+                    message=f"swmm_flood_head_cap is refused by the solver with {name} set: {name}={value}",
+                    current_value=cfg_analysis.swmm_flood_head_cap,
+                    fix_hint=f"Return {name} to its default, or set swmm_flood_head_cap=0",
                 )
     if getattr(cfg_analysis, "test_print_step_shared", False) and getattr(cfg_analysis, "TRITON_fixed_timestep", False):
         # The solver computes no step length under a fixed step, so it refuses the pair.

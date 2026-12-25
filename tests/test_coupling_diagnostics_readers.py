@@ -497,6 +497,48 @@ def test_domain_balance_requires_the_e2_percent_header_and_names_each_term(tmp_p
         read_domain_balance(path)
 
 
+@pytest.mark.parametrize("outfall", [False, True])
+@pytest.mark.parametrize("spill", [False, True])
+def test_domain_balance_reads_each_of_its_four_headers_by_name(tmp_path, outfall, spill):
+    """The two outfall columns and the returned-water column are independent; every value lands on its own name."""
+    columns = list(BALANCE_COLUMNS)
+    edge = columns.index("edge_west_m3")
+    columns[edge:edge] = (["outfall_backflow_m3", "outfall_backflow_deficit_m3"] if outfall else []) + (
+        ["swmm_spill_return_m3"] if spill else []
+    )
+    values = [float(i) for i in range(1, len(columns) + 1)]
+    path = tmp_path / "domain_balance.csv"
+    path.write_text("%" + ", ".join(columns) + "\n" + ",".join(map(str, values)) + "\n")
+    ds = read_domain_balance(path)
+    assert set(ds.data_vars) == set(columns[1:])
+    assert {name: float(ds[name].values[0]) for name in columns[1:]} == dict(zip(columns[1:], values[1:], strict=True))
+    if spill:
+        assert ds["swmm_spill_return_m3"].attrs["units"] == "m3"
+        assert "long_name" in ds["swmm_spill_return_m3"].attrs
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        # the returned water before the outfall columns, which is none of the four headers
+        [
+            *BALANCE_COLUMNS[:7],
+            "swmm_spill_return_m3",
+            "outfall_backflow_m3",
+            "outfall_backflow_deficit_m3",
+            *BALANCE_COLUMNS[7:],
+        ],
+        # the returned water at the end
+        [*BALANCE_COLUMNS, "swmm_spill_return_m3"],
+    ],
+)
+def test_domain_balance_refuses_any_other_header(tmp_path, header):
+    path = tmp_path / "domain_balance.csv"
+    path.write_text("%" + ", ".join(header) + "\n" + ",".join("1.0" for _ in header) + "\n")
+    with pytest.raises(ProcessingError, match="expected"):
+        read_domain_balance(path)
+
+
 def test_wet_cells_pivots_rows_to_a_rank_by_interval_grid_in_any_file_order(tmp_path):
     """Property: rows land on ``(Rank, timestep)`` by their own ``rank`` and ``print_id``, whatever
     order the file holds them in, and a hole in the grid is refused.

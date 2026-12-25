@@ -1797,6 +1797,28 @@ class analysis_config(cfgBaseModel):
         ),
         json_schema_extra=field_meta(),
     )
+    swmm_flood_head_cap: int = Field(
+        default=0,
+        ge=0,
+        le=1,
+        description=(
+            "Sets whether the SWMM head at a coupling junction is limited by the flood surface above it, in the "
+            "coupled model only. 0, the default, is off. 1 limits the head to the water depth in the junction's "
+            "surface cell, and the solver returns the water that does not fit to that cell. A value of 1 changes "
+            "hydraulic results by design, so the value joins the consolidation fingerprint and the sensitivity "
+            "class `coupling`, and domain_balance.csv gains the column swmm_spill_return_m3. "
+            "The toolkit writes the line `swmm_flood_head_cap=1` into the TRITON cfg of each coupled scenario only "
+            "when the value is above 0, so a run that leaves the field at 0 emits a cfg byte-identical to a cfg "
+            "emitted before the field existed. Applies only to a coupled system with the `tritonswmm` adapter "
+            "listed, and preflight refuses a value above 0 when the coupled model is off. The solver also refuses "
+            "the value together with swmm_stock_ponding, swmm_book_surface_flood, "
+            "swmm_test_ponded_state_consistent, swmm_test_store_drop_booked or a swmm_coupling_lag other than 0, "
+            "and preflight refuses the same combinations. "
+            "The spelling of the key is load-bearing in the solver repository, and the solver pin is part of the "
+            "contract with no check on the pin. A solver that predates the key ignores the key and applies no limit."
+        ),
+        json_schema_extra=field_meta(),
+    )
     swmm_diagnostic_exchange_hold: bool = Field(
         default=False,
         description=(
