@@ -21,6 +21,8 @@ from hhemt.version_migration.versions import (
 )
 
 FIXTURE_ROOT = Path(__file__).parent / "fixtures" / "legacy_layouts" / "v0005_unit_test"
+#: The source report config path the fixture Snakefiles name; each test repoints it into its own ``tmp_path``.
+_FIXTURE_CFG_PATH = "/tmp/v0005_fixture_source_cfg.yaml"
 
 
 def _run_upgrade(target_dir: Path) -> None:
@@ -33,20 +35,26 @@ def _run_upgrade(target_dir: Path) -> None:
     ctx.execute()
 
 
+def _write_source_cfg(analysis_dir: Path, tmp_path: Path, backend: str) -> None:
+    """Write the source report config under `tmp_path` and point the copied fixture Snakefile at it."""
+    src_cfg = tmp_path / "v0005_fixture_source_cfg.yaml"
+    src_cfg.write_text(yaml.safe_dump({"interactive": {"static_backend": backend}}))
+    snakefile = analysis_dir / "Snakefile"
+    text = snakefile.read_text()
+    assert _FIXTURE_CFG_PATH in text
+    snakefile.write_text(text.replace(_FIXTURE_CFG_PATH, str(src_cfg)))
+
+
 def test_v0005_upgrades_recoverable_snakefile(tmp_path):
     """Snakefile carries `--report-config {existing-path}` -> inline the
     referenced YAML into cfg_analysis.yaml::report."""
     src = FIXTURE_ROOT / "recoverable"
     dst = tmp_path / "recoverable"
     shutil.copytree(src, dst)
-    src_cfg = Path("/tmp/v0005_fixture_source_cfg.yaml")
-    src_cfg.write_text(yaml.safe_dump({"interactive": {"static_backend": "matplotlib"}}))
-    try:
-        _run_upgrade(dst)
-        result = yaml.safe_load((dst / "cfg_analysis.yaml").read_text())
-        assert result["report"]["interactive"]["static_backend"] == "matplotlib"
-    finally:
-        src_cfg.unlink(missing_ok=True)
+    _write_source_cfg(dst, tmp_path, "matplotlib")
+    _run_upgrade(dst)
+    result = yaml.safe_load((dst / "cfg_analysis.yaml").read_text())
+    assert result["report"]["interactive"]["static_backend"] == "matplotlib"
 
 
 def test_v0005_raises_when_no_snakefile(tmp_path):
@@ -84,15 +92,11 @@ def test_v0005_idempotent(tmp_path):
     src = FIXTURE_ROOT / "v5_recoverable"
     dst = tmp_path / "v5_recoverable"
     shutil.copytree(src, dst)
-    src_cfg = Path("/tmp/v0005_fixture_source_cfg.yaml")
-    src_cfg.write_text(yaml.safe_dump({"interactive": {"static_backend": "plotly"}}))
-    try:
-        before = (dst / "cfg_analysis.yaml").read_text()
-        _run_upgrade(dst)
-        after = (dst / "cfg_analysis.yaml").read_text()
-        assert before == after
-    finally:
-        src_cfg.unlink(missing_ok=True)
+    _write_source_cfg(dst, tmp_path, "plotly")
+    before = (dst / "cfg_analysis.yaml").read_text()
+    _run_upgrade(dst)
+    after = (dst / "cfg_analysis.yaml").read_text()
+    assert before == after
 
 
 def test_v0005_re_raises_on_blocked_target(tmp_path):

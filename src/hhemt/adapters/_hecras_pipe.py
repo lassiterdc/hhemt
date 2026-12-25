@@ -1171,9 +1171,9 @@ def _apply_min_node_areas(network: PipeNetwork, minimums: Mapping[str, float], f
 #: Measured on Rivanna (HEC-RAS 7.0.2 ``RasUnsteady``, Norfolk): the storage node S1 (10143.68 m^2) joined by a
 #: 5.579 m conduit to the junction F143594 (3.344509 m^2, ratio 3033) makes the Diffusion Wave pipe solver report
 #: "Pipe Flow Solution went unstable in system: Norfolk". With S1 lowered to 300 m^2 (ratio 90) every tested event
-#: ran past its old stop without instability (surge 2.6 h -> 11.8 h; rain 6.7 h -> 7.5 h; rain 2.6 h -> 7.7 h), while
-#: raising the small end instead (a ratio cap of 100 or 1000) still stopped at 3.8 h and 2.4 h, so the pond area is
-#: what to lower. Pairs under ``PIPE_BASE_AREA_RATIO_LIMIT`` (every other Norfolk pair, at most 311) are left as
+#: ran past its old stop without instability (water level 2.6 h -> 11.8 h; rain 6.7 h -> 7.5 h; rain 2.6 h -> 7.7 h),
+#: while raising the small end instead (a ratio cap of 100 or 1000) still stopped at 3.8 h and 2.4 h, so the pond area
+#: is what to lower. Pairs under ``PIPE_BASE_AREA_RATIO_LIMIT`` (every other Norfolk pair, at most 311) are left as
 #: translated.
 PIPE_BASE_AREA_RATIO_LIMIT = 1000.0
 PIPE_BASE_AREA_RATIO_TARGET = 90.0

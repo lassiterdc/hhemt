@@ -5,7 +5,10 @@ An index is only trustworthy if nothing changes a store behind it, so the rule i
 a property over ROUTES rather than as a list of call sites: a call that can change a store's
 data or metadata must sit inside ``utils.write_zarr``, ``utils.write_datatree_zarr`` or
 ``utils.append_zarr`` -- or, for the routes that cannot go through them (a group or attribute
-written through ``zarr`` itself), inside a function that ENDS by rebuilding the index.
+written through ``zarr`` itself), inside a function that ENDS by rebuilding the index. The one
+other writer is ``utils.write_region``, which writes only the chunk files of a region into a
+store that carries no index: it must refuse an indexed store before it writes, and its
+``.to_zarr(`` must state ``mode="r+"`` and ``region``.
 
 The routes covered are open-ended, which is why the checker looks at what a call does
 instead of matching a fixed set of files: ``.to_zarr(``; ``zarr.open``, ``zarr.open_group``
@@ -42,6 +45,9 @@ SRC_ROOT = Path(hhemt.__file__).resolve().parent
 
 #: The helpers a ``.to_zarr(`` call may sit in, all defined at module level in utils.py.
 WRITE_HELPERS = frozenset({"write_zarr", "write_datatree_zarr", "append_zarr"})
+#: The writer for concurrent event jobs, also in utils.py. It cannot consolidate, because writers of disjoint
+#: regions must not write the root document; ``_region_writer_breaks`` states what it must do instead.
+REGION_WRITER = "write_region"
 HELPER_FILE = "utils.py"
 #: The one function allowed to call ``zarr.consolidate_metadata``.
 CONSOLIDATOR = "consolidate_zarr_store"
@@ -219,6 +225,35 @@ def _functions(tree: ast.Module) -> list[tuple[str | None, list[ast.stmt]]]:
     return scopes
 
 
+def _region_writer_breaks(function: ast.FunctionDef, relpath: str) -> list[str]:
+    """``REGION_WRITER`` must raise on an indexed store before it writes, and write only a region in ``r+`` mode."""
+    indexed: set[str] = set()
+    refusal_lines: list[int] = []
+    for node in ast.walk(function):
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call):
+            if _call_name(node.value) == "zarr_store_has_index":
+                indexed.update(t.id for t in node.targets if isinstance(t, ast.Name))
+    for node in ast.walk(function):
+        if not (isinstance(node, ast.If) and any(isinstance(s, ast.Raise) for s in node.body)):
+            continue
+        test = node.test
+        if (isinstance(test, ast.Name) and test.id in indexed) or (
+            isinstance(test, ast.Call) and _call_name(test) == "zarr_store_has_index"
+        ):
+            refusal_lines.append(node.lineno)
+    found: list[str] = []
+    for call in (c for c in ast.walk(function) if isinstance(c, ast.Call)):
+        if not (isinstance(call.func, ast.Attribute) and call.func.attr == "to_zarr"):
+            continue
+        keywords = {k.arg: k.value for k in call.keywords}
+        mode = keywords.get("mode")
+        if not (isinstance(mode, ast.Constant) and mode.value == "r+" and "region" in keywords):
+            found.append(f"{relpath}:{call.lineno}: region-writer-not-a-region-write: in {function.name}")
+        if not any(line < call.lineno for line in refusal_lines):
+            found.append(f"{relpath}:{call.lineno}: region-writer-without-index-refusal: in {function.name}")
+    return found
+
+
 def find_violations(source: str, relpath: str) -> list[str]:
     """Every rule break in ``source``, as ``"{relpath}:{line}: {kind}: {detail}"``; empty when the file complies."""
     tree = ast.parse(source)
@@ -230,7 +265,7 @@ def find_violations(source: str, relpath: str) -> list[str]:
         for lineno, kind, detail in scope.changes:
             where = f"{relpath}:{lineno}: {kind}: {detail}"
             if kind == "to_zarr":
-                if not (in_helper_file and function in WRITE_HELPERS):
+                if not (in_helper_file and function in WRITE_HELPERS | {REGION_WRITER}):
                     found.append(f"{where} -- `.to_zarr(` outside {sorted(WRITE_HELPERS)}")
             elif kind == "consolidate_metadata":
                 if not (in_helper_file and function == CONSOLIDATOR):
@@ -245,6 +280,8 @@ def find_violations(source: str, relpath: str) -> list[str]:
     # Inside a helper, every `.to_zarr(` must state consolidated=True as a literal.
     if relpath == HELPER_FILE:
         for node in ast.walk(tree):
+            if isinstance(node, ast.FunctionDef) and node.name == REGION_WRITER:
+                found.extend(_region_writer_breaks(node, relpath))
             if isinstance(node, ast.FunctionDef) and node.name in WRITE_HELPERS:
                 for call in (c for c in ast.walk(node) if isinstance(c, ast.Call)):
                     if (
@@ -477,6 +514,25 @@ def test_the_lint_refuses_invalidate_outside_deferred_consolidation():
     assert any(
         "invalidate-index" in v for v in find_violations(body.format(name="deferred_consolidation"), "elsewhere.py")
     )
+
+
+def test_the_region_writer_must_refuse_an_indexed_store_and_write_only_a_region():
+    """``write_region``'s own rule: an index refusal before the write, and a ``mode="r+"`` region write.
+
+    Property: the one writer that leaves the index alone cannot change an indexed store or a whole group.
+    Class: NEW CAPABILITY -- plausible wrong implementation: allowing the function by name alone. Kills it:
+    dropping ``_region_writer_breaks``. A second correct implementation: a refusal that raises from
+    ``if zarr_store_has_index(store):`` directly, which the rule also accepts.
+    """
+    refusal = "    if zarr_store_has_index(p):\n        raise ValueError\n"
+    write = "    ds.to_zarr(p, mode='r+', region=r)\n"
+    head = "def write_region(ds, p, r):\n"
+    assert find_violations(head + refusal + write, HELPER_FILE) == []
+    assert any("without-index-refusal" in v for v in find_violations(head + write, HELPER_FILE))
+    assert any("without-index-refusal" in v for v in find_violations(head + write + refusal, HELPER_FILE))
+    whole = head + refusal + "    ds.to_zarr(p, mode='w')\n"
+    assert any("not-a-region-write" in v for v in find_violations(whole, HELPER_FILE))
+    assert any(": to_zarr:" in v for v in find_violations(head + refusal + write, "elsewhere.py"))
 
 
 def test_an_unindexed_append_does_not_count_as_a_rebuild_and_a_deferred_block_does():

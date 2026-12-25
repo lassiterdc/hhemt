@@ -48,8 +48,13 @@ def test_report_sensitivity_block_with_mode_key_fails_to_load():
 
 
 def _sensitivity_stub(csv_path: Path) -> SimpleNamespace:
-    """The only attribute `_retrieve_df_setup` reads off `self`: the sensitivity table path."""
-    return SimpleNamespace(experiment=SimpleNamespace(cfg_analysis=SimpleNamespace(sensitivity_analysis=csv_path)))
+    """The attributes `_retrieve_df_setup` reads off `self`: the sensitivity table path and the analysis directory."""
+    return SimpleNamespace(
+        experiment=SimpleNamespace(
+            cfg_analysis=SimpleNamespace(sensitivity_analysis=csv_path),
+            analysis_paths=SimpleNamespace(analysis_dir=csv_path.parent),
+        )
+    )
 
 
 def test_bare_name_sensitivity_column_raises_naming_the_prefixed_form(tmp_path):

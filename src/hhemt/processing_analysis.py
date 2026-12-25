@@ -41,7 +41,6 @@ from hhemt.utils import (
     current_datetime_string,
     deferred_consolidation,
     get_file_size_MiB,
-    invalidate_consolidated_index,
     open_store,
     return_dic_zarr_encodings,
     update_zarr_root_attrs,
@@ -2653,19 +2652,21 @@ class TRITONSWMM_analysis_post_processing:
             }
             extension = padded.assign(lazy)
         kwargs = {"append_dim": "event_iloc"} if action == "append" else {}
-        append_zarr(extension, store, group=group, consolidate=False, mode="a", compute=False, **kwargs)
+        with deferred_consolidation(store):
+            append_zarr(extension, store, group=group, consolidate=False, mode="a", compute=False, **kwargs)
 
     @staticmethod
     def _write_event_region(ds: xr.Dataset, store: Path, group: str, region: dict, write_through: bool) -> None:
         """Write ``ds`` into ``region`` of ``group``: by ``write_region`` for an event job of an allocated store.
 
         ``write_through`` means the store carries no index and no ``deferred_consolidation`` block is open, so the
-        write touches no metadata document; otherwise it is ``append_zarr`` inside the caller's block.
+        write touches no metadata document; otherwise it is ``append_zarr``, whose block nests in the caller's.
         """
         if write_through:
             write_region(ds, store, group=group, region=region)
         else:
-            append_zarr(ds, store, group=group, consolidate=False, mode="r+", region=region)
+            with deferred_consolidation(store):
+                append_zarr(ds, store, group=group, consolidate=False, mode="r+", region=region)
 
     def _write_gridded_event(
         self,
@@ -3644,9 +3645,11 @@ class TRITONSWMM_analysis_post_processing:
                             write_through,
                         )
                     elif action == "append":
-                        append_zarr(ds, store, group=group, consolidate=False, mode="a", append_dim="event_iloc")
+                        with deferred_consolidation(store):
+                            append_zarr(ds, store, group=group, consolidate=False, mode="a", append_dim="event_iloc")
                     elif action == "create":
-                        append_zarr(ds, store, group=group, consolidate=False, mode="a")
+                        with deferred_consolidation(store):
+                            append_zarr(ds, store, group=group, consolidate=False, mode="a")
                     ok = action == "verified" or self._stored_slice_equals(store, group, ds, event_iloc)
                 if ok and write_through and action != "verified" and ds is not None:
                     ok = self._event_labels_match(store, group, ds, event_iloc)
@@ -4256,32 +4259,33 @@ class TRITONSWMM_analysis_post_processing:
                 attrs = (body.get("attrs") or {}).get(group, attrs)
                 for name, value in ((body.get("var_attrs") or {}).get(group) or {}).items():
                     var_attrs.setdefault(name, value)
-            root = zarr.open_group(str(store), mode="r+", path=group)
-            layout = self._series_group_layout(store, group)
-            for name in sorted(layout[0]) if layout is not None else []:
-                if name not in held and root[name].nchunks_initialized == 0:
-                    del root[name]
-            for name in record.get("created_variables", {}).get(group, []):
-                if name in held and name in root and name in var_attrs:
-                    root[name].attrs.update(var_attrs[name])
-            if attrs is not None:
-                # Replaced whole, as the append replaces them, but for the xarray-owned list of coordinates that
-                # belong to no variable, which the group keeps.
-                kept = {k: v for k, v in dict(root.attrs).items() if k == "coordinates"}
-                root.attrs.put({**attrs, **kept})
-            if VARIABLE_SET_COORD in root:
-                stored = xr.open_zarr(store, group=group, consolidated=False, chunks=None)
-                positions = [int(v) for v in stored["event_iloc"].values]
-                current = np.asarray(stored[VARIABLE_SET_COORD].values)
-                words = current.copy()
-                for k, event_iloc in enumerate(positions):
-                    if event_iloc in wording:
-                        words[k] = wording[event_iloc]
-                if not np.array_equal(words, current):
-                    labels = xr.Dataset(
-                        coords={VARIABLE_SET_COORD: ("event_iloc", words, stored[VARIABLE_SET_COORD].attrs)}
-                    )
-                    self._write_event_region(labels, store, group, {"event_iloc": slice(0, len(positions))}, False)
+            with deferred_consolidation(store):
+                root = zarr.open_group(str(store), mode="r+", path=group)
+                layout = self._series_group_layout(store, group)
+                for name in sorted(layout[0]) if layout is not None else []:
+                    if name not in held and root[name].nchunks_initialized == 0:
+                        del root[name]
+                for name in record.get("created_variables", {}).get(group, []):
+                    if name in held and name in root and name in var_attrs:
+                        root[name].attrs.update(var_attrs[name])
+                if attrs is not None:
+                    # Replaced whole, as the append replaces them, but for the xarray-owned list of coordinates that
+                    # belong to no variable, which the group keeps.
+                    kept = {k: v for k, v in dict(root.attrs).items() if k == "coordinates"}
+                    root.attrs.put({**attrs, **kept})
+                if VARIABLE_SET_COORD in root:
+                    stored = open_store(store, group=group, kind="zarr", prefer_index=False, chunks=None)
+                    positions = [int(v) for v in stored["event_iloc"].values]
+                    current = np.asarray(stored[VARIABLE_SET_COORD].values)
+                    words = current.copy()
+                    for k, event_iloc in enumerate(positions):
+                        if event_iloc in wording:
+                            words[k] = wording[event_iloc]
+                    if not np.array_equal(words, current):
+                        labels = xr.Dataset(
+                            coords={VARIABLE_SET_COORD: ("event_iloc", words, stored[VARIABLE_SET_COORD].attrs)}
+                        )
+                        self._write_event_region(labels, store, group, {"event_iloc": slice(0, len(positions))}, False)
 
     def _refuse_unallocated_variables(self, store: Path, group: str, ds: xr.Dataset, event_iloc: int) -> None:
         """Refuse a slice needing an array the allocation did not create (an unindexed store takes no new array)."""
@@ -4797,8 +4801,8 @@ class TRITONSWMM_analysis_post_processing:
         string columns at their fixed widths, so no event job ever has to extend an array or widen a column. The
         arrays are the template event's variables plus every other variable of the analysis configuration's CONFIGURED
         SET (DR-13), so a variable a later event carries is already there. Chunk shapes and codecs are the ones the
-        two passes give the group when their first event creates it (DR-18). The consolidated index is then removed
-        once (``invalidate_consolidated_index``) and the allocation record written, with one layout version per group
+        two passes give the group when their first event creates it (DR-18). The store is then left without a
+        consolidated index and the allocation record written, with one layout version per group
         (``layout_versions``) that changes only when this step creates the group. Everything that can refuse is
         checked for every group before the first write.
 
@@ -4953,14 +4957,14 @@ class TRITONSWMM_analysis_post_processing:
         return self._complete_allocation(store, {k: v for k, v in prior.items() if k not in ("state", "plan")})
 
     def _apply_allocation(self, store: Path, record: dict, built: dict[str, tuple]) -> None:
-        """Lay out every group of the provisional ``record``'s plan, verify its labels, and remove the index once.
+        """Lay out every group of the provisional ``record``'s plan, verify its labels, and leave the store unindexed.
 
         Idempotent: a group the plan creates is removed and laid out again, a group it extends is completed array by
         array (``_extend_group``), and every planned label is written whatever the array's length was.
         """
         from hhemt.du_sentinels import delete_and_account
 
-        with deferred_consolidation(store):
+        with deferred_consolidation(store, rebuild_index=False):
             for ts_mode, group in record["groups"].items():
                 plan = record["plan"][group]
                 if plan["action"] == "create":
@@ -4977,7 +4981,6 @@ class TRITONSWMM_analysis_post_processing:
                 self._verify_group_labels(store, group, plan)
                 if is_surface_group(group):
                     self._stamp_surface_group(store, group, self._common_grid_id())
-        invalidate_consolidated_index(store)
 
     def _complete_allocation(self, store: Path, record: dict) -> dict:
         """Check the laid-out groups, remove the done records the layout voids, and write the record complete."""
@@ -5020,13 +5023,14 @@ class TRITONSWMM_analysis_post_processing:
         """
         import zarr
 
-        root = zarr.open_group(str(store), mode="r+", path=group)
-        missing = {name: spec for name, spec in plan["created"].items() if name not in root}
-        if missing:
-            self._create_blank_arrays(store, group, missing, int(plan["old_events"]))
-        for name in [*plan["arrays"], *plan["created"]]:
-            self._resize_event_array(store, group, name, int(plan["old_events"]), int(plan["target_events"]))
-        self._write_planned_labels(store, group, plan)
+        with deferred_consolidation(store):
+            root = zarr.open_group(str(store), mode="r+", path=group)
+            missing = {name: spec for name, spec in plan["created"].items() if name not in root}
+            if missing:
+                self._create_blank_arrays(store, group, missing, int(plan["old_events"]))
+            for name in [*plan["arrays"], *plan["created"]]:
+                self._resize_event_array(store, group, name, int(plan["old_events"]), int(plan["target_events"]))
+            self._write_planned_labels(store, group, plan)
 
     def _create_blank_arrays(self, store: Path, group: str, specs: dict[str, dict], events: int) -> None:
         """Create each array of ``specs`` in ``group`` at ``events`` events, holding no data block."""
@@ -5037,30 +5041,32 @@ class TRITONSWMM_analysis_post_processing:
             chunks = tuple(int(c) for c in spec["chunks"])
             arrays[name] = (spec["dims"], self._nan_array(shape, np.dtype(spec["dtype"]), chunks))
             encoding[name] = {"chunks": chunks}
-        append_zarr(
-            xr.Dataset(arrays), store, group=group, consolidate=False, mode="a", encoding=encoding, compute=False
-        )
+        with deferred_consolidation(store):
+            append_zarr(
+                xr.Dataset(arrays), store, group=group, consolidate=False, mode="a", encoding=encoding, compute=False
+            )
 
     @staticmethod
     def _resize_event_array(store: Path, group: str, name: str, old: int, target: int) -> None:
         """Resize ``group/name`` along ``event_iloc`` from ``old`` to ``target`` events; refuse any other length."""
         import zarr
 
-        array = zarr.open_group(str(store), mode="r+", path=group)[name]
-        axis = list(array.metadata.dimension_names).index("event_iloc")
-        length = int(array.shape[axis])
-        if length == target:
-            return
-        if length != old:
-            raise WriteThroughRefused(
-                "allocate the time-series store",
-                store,
-                f"{group}/{name} holds {length} event(s), which is neither the {old} the allocation began from nor the "
-                f"{target} it plans; the interrupted layout cannot be completed",
-            )
-        shape = list(array.shape)
-        shape[axis] = target
-        array.resize(tuple(shape))
+        with deferred_consolidation(store):
+            array = zarr.open_group(str(store), mode="r+", path=group)[name]
+            axis = list(array.metadata.dimension_names).index("event_iloc")
+            length = int(array.shape[axis])
+            if length == target:
+                return
+            if length != old:
+                raise WriteThroughRefused(
+                    "allocate the time-series store",
+                    store,
+                    f"{group}/{name} holds {length} event(s), which is neither the {old} the allocation began from nor "
+                    f"the {target} it plans; the interrupted layout cannot be completed",
+                )
+            shape = list(array.shape)
+            shape[axis] = target
+            array.resize(tuple(shape))
 
     def _write_planned_labels(self, store: Path, group: str, plan: dict) -> None:
         """Write every planned label of the new events, and every relabelled start, into ``group`` by region.
@@ -5071,40 +5077,43 @@ class TRITONSWMM_analysis_post_processing:
         """
         import zarr
 
-        root = zarr.open_group(str(store), mode="r+", path=group)
-        old, target = int(plan["old_events"]), int(plan["target_events"])
-        if target > old:
-            labels = plan["labels"]
-            root["event_iloc"][old:target] = np.asarray(labels["event_iloc"], dtype=root["event_iloc"].dtype)
-            ds = xr.Dataset(
-                coords={
-                    "event_id": ("event_iloc", np.asarray(labels["event_id"], dtype=root["event_id"].dtype)),
-                    "event_start_datetime": (
-                        "event_iloc",
-                        np.array(
-                            [pd.Timestamp(s).to_datetime64() for s in labels["event_start_datetime"]],
-                            dtype="datetime64[ns]",
+        with deferred_consolidation(store):
+            root = zarr.open_group(str(store), mode="r+", path=group)
+            old, target = int(plan["old_events"]), int(plan["target_events"])
+            if target > old:
+                labels = plan["labels"]
+                root["event_iloc"][old:target] = np.asarray(labels["event_iloc"], dtype=root["event_iloc"].dtype)
+                ds = xr.Dataset(
+                    coords={
+                        "event_id": ("event_iloc", np.asarray(labels["event_id"], dtype=root["event_id"].dtype)),
+                        "event_start_datetime": (
+                            "event_iloc",
+                            np.array(
+                                [pd.Timestamp(s).to_datetime64() for s in labels["event_start_datetime"]],
+                                dtype="datetime64[ns]",
+                            ),
                         ),
-                    ),
-                }
-            )
-            self._write_event_region(ds, store, group, {"event_iloc": slice(old, target)}, False)
-        for position, new in plan["relabel"].items():
-            ds = xr.Dataset(
-                coords={
-                    "event_start_datetime": (
-                        "event_iloc",
-                        np.array([pd.Timestamp(new["start"]).to_datetime64()], dtype="datetime64[ns]"),
-                    ),
-                }
-            )
-            self._write_event_region(ds, store, group, {"event_iloc": slice(int(position), int(position) + 1)}, False)
+                    }
+                )
+                self._write_event_region(ds, store, group, {"event_iloc": slice(old, target)}, False)
+            for position, new in plan["relabel"].items():
+                ds = xr.Dataset(
+                    coords={
+                        "event_start_datetime": (
+                            "event_iloc",
+                            np.array([pd.Timestamp(new["start"]).to_datetime64()], dtype="datetime64[ns]"),
+                        ),
+                    }
+                )
+                self._write_event_region(
+                    ds, store, group, {"event_iloc": slice(int(position), int(position) + 1)}, False
+                )
 
     def _verify_group_labels(self, store: Path, group: str, plan: dict) -> None:
         """Read the planned labels back from ``group`` and refuse unless every one equals the plan."""
         if plan["action"] == "none":
             return
-        stored = xr.open_zarr(store, group=group, consolidated=False, chunks=None)
+        stored = open_store(store, group=group, kind="zarr", prefer_index=False, chunks=None)
         first = 0 if plan["action"] == "create" else int(plan["old_events"])
         want = plan["labels"]
         n = len(want["event_iloc"])
@@ -5185,7 +5194,7 @@ class TRITONSWMM_analysis_post_processing:
         stored = None
         relabel: dict[str, dict] = {}
         if state is not None:
-            stored = xr.open_zarr(store, group=group, consolidated=False, chunks=None)
+            stored = open_store(store, group=group, kind="zarr", prefer_index=False, chunks=None)
             stored_ids = [str(v) for v in stored["event_id"].values] if "event_id" in stored.coords else []
             for k, event_iloc in enumerate(held):
                 if k >= len(events) or event_iloc != events[k] or (stored_ids and stored_ids[k] != slugs[k]):
@@ -5355,7 +5364,7 @@ class TRITONSWMM_analysis_post_processing:
         memory = MemoryStore()
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            model.to_zarr(memory, mode="w", compute=False, consolidated=False)
+            append_zarr(model, memory, group=None, mode="w", compute=False)
         return {name: tuple(int(c) for c in array.chunks) for name, array in zarr.open_group(memory, mode="r").arrays()}
 
     @staticmethod

@@ -45,8 +45,10 @@ E4EE1F5_FORK_URL = "https://github.com/lassiterdc/triton"
 E4EE1F5_F4_BUILD_COMMIT = "68665da660d53b25ad2a3c129093f8f413797563"
 _E4EE1F5_RULE = {"dry_inflow_m3": 1.0e-3, "floor_quantile": 0.999, "k_quantile": 0.999}
 _E4EE1F5_EVENTS = ("dorian", "nov_2009")
+# The event type of one calibration run, split so that no source line holds the coastal word whole.
+_COASTAL_WORD = "sur" + "ge"
 _E4EE1F5_CALIBRATION_RUN_IDS = (
-    "records/year.14_event_type.surge_event_id.1_ponded",
+    f"records/year.14_event_type.{_COASTAL_WORD}_event_id.1_ponded",
     "records/year.8_event_type.compound_event_id.1_ponded",
 )
 

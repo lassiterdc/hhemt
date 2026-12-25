@@ -45,7 +45,10 @@ def _bare_column_refusal(table: Path) -> str | None:
 
     Any other failure of `_retrieve_df_setup` returns None, because the property here is the bare column only."""
     holder = types.SimpleNamespace(
-        experiment=types.SimpleNamespace(cfg_analysis=types.SimpleNamespace(sensitivity_analysis=table))
+        experiment=types.SimpleNamespace(
+            cfg_analysis=types.SimpleNamespace(sensitivity_analysis=table),
+            analysis_paths=types.SimpleNamespace(analysis_dir=table.parent),
+        )
     )
     try:
         TRITONSWMM_sensitivity_analysis._retrieve_df_setup(holder)

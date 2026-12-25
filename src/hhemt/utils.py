@@ -2347,7 +2347,7 @@ def invalidate_consolidated_index(store) -> None:
 
 
 @contextmanager
-def deferred_consolidation(store) -> Iterator[None]:
+def deferred_consolidation(store, *, rebuild_index: bool = True) -> Iterator[None]:
     """Run a loop of appends into one store with the index removed, and rebuild it once at the end.
 
     On entry the store's index is removed first (``invalidate_consolidated_index``), so from the
@@ -2357,7 +2357,9 @@ def deferred_consolidation(store) -> Iterator[None]:
     created). An exception leaves the store without an index and re-raises: an unindexed store is read unindexed and the
     staleness check reports its absent index. Deliberately NOT a per-append consolidation, whose
     cost grows with the square of the appends (xarray re-reads every metadata document of the
-    store on each consolidating write).
+    store on each consolidating write). ``rebuild_index=False`` leaves the store without an index
+    after a normal exit, for the allocation step, whose event jobs then write regions into it
+    (``write_region`` refuses an indexed store). A nested block ignores it: the outer block decides.
     """
     key = Path(store).resolve()
     if key in _DEFERRED_STORES:
@@ -2373,7 +2375,7 @@ def deferred_consolidation(store) -> Iterator[None]:
     finally:
         _DEFERRED_STORES.discard(key)
     # A block that wrote nothing into a store that did not exist has no store to index.
-    if (Path(store) / "zarr.json").is_file():
+    if rebuild_index and (Path(store) / "zarr.json").is_file():
         consolidate_zarr_store(store)
 
 
@@ -2506,7 +2508,8 @@ def write_region(ds, store, *, group: str, region: dict) -> None:
     been through the allocation that removes it, and a region write would leave the index describing arrays whose
     contents it never saw. Every array and coordinate the region names must already exist at its final shape.
     """
-    if zarr_store_has_index(store):
+    indexed = zarr_store_has_index(store)
+    if indexed:
         from hhemt.exceptions import ProcessingError
 
         raise ProcessingError(
@@ -2519,7 +2522,7 @@ def write_region(ds, store, *, group: str, region: dict) -> None:
         )
     with warnings.catch_warnings():
         _silence_zarr_write_warnings()
-        ds.to_zarr(store, group=group, mode="r+", consolidated=False, region=region)
+        ds.to_zarr(store, group=group, mode="r+", consolidated=indexed, region=region)
 
 
 def write_zarr_then_netcdf(ds, fname_out, compression_level: int = 5, chunks: str | dict = "auto"):
