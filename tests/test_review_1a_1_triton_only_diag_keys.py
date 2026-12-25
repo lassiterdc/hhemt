@@ -103,7 +103,14 @@ def _header(magic: int) -> bytes:
 def _write_surface_files(root: Path) -> None:
     root.mkdir(parents=True, exist_ok=True)
     lim = np.zeros(3, dtype=cd._DT_LIMITER_DTYPE)
-    lim["simtime"], lim["dt"], lim["grow"], lim["gcol"], lim["h"], lim["celerity"] = [1.0, 2.0, 3.0], 1.0, 3, 4, 0.1, 3.0
+    lim["simtime"], lim["dt"], lim["grow"], lim["gcol"], lim["h"], lim["celerity"] = (
+        [1.0, 2.0, 3.0],
+        1.0,
+        3,
+        4,
+        0.1,
+        3.0,
+    )
     (root / "dt_limiter.bin").write_bytes(_header(cd.MAGIC_DT_LIMITER) + lim.tobytes())
     (root / "wet_cells.csv").write_text(
         "%print_id, simtime, rank, wet_mean, wet_at_print\n1, 1.5, 0, 10.5, 11\n2, 3.0, 0, 12, 12\n"
@@ -123,6 +130,7 @@ class _Log:
 
 def _triton_only_proc(tmp_path: Path, *, coupled_too: bool = False) -> TRITONSWMM_sim_post_processing:
     proc = TRITONSWMM_sim_post_processing.__new__(TRITONSWMM_sim_post_processing)
+    proc._current_model_type = "triton"  # read on the capture path; __new__ skips the __init__ that sets it
     processed = tmp_path / "processed"
     processed.mkdir(parents=True)
     proc.scen_paths = SimpleNamespace(

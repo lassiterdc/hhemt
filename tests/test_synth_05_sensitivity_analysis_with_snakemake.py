@@ -343,6 +343,7 @@ def test_snakemake_sensitivity_workflow_config_generation(synth_sensitivity_anal
     )
 
 
+@pytest.mark.rivanna_only
 def test_snakemake_sensitivity_workflow_dry_run(
     synth_sensitivity_analysis,
 ):
@@ -441,6 +442,7 @@ def test_snakemake_sensitivity_workflow_execution(synth_sensitivity_analysis):
 # Property: reprocess(start_with="process") self-heals a summary deleted under a surviving
 # d_process flag at the default regenerate_existing=False, leaves healthy flag mtimes untouched,
 # and emits zero process_tritonswmm_member_* rules on the second pass.
+@pytest.mark.rivanna_only
 def test_reprocess_process_self_heals_deleted_summary(
     golden_sensitivity_analysis_keeping_scenarios, golden_reprocess_env
 ):
@@ -1061,6 +1063,7 @@ def test_build_unique_system_targets_skips_purge_in_runner_subprocess(
 # Property: reprocess(start_with="render") over a partial-completion suite reads
 # Snakefile.reprocess, whose report targets are filtered to completed subs, so snakemake --report
 # never enumerates a deleted figure.
+@pytest.mark.rivanna_only
 def test_reprocess_render_report_over_partial_completion(golden_planned):
     """Behavioral regression: a render-stage reprocess over a partial-completion suite must succeed.
 

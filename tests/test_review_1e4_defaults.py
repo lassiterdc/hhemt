@@ -9,7 +9,8 @@ Three tests, each over a CLASS the coder's own tests sample at one point:
 * the cleared-but-kept scenario state read by ``df_status`` for every model family (the coder's regression test
   covers the coupled family only).
 
-All three are laptop-admissible: no solver, no compile, goldens extracted into ``tmp_path``.
+All three need no solver and no compile, and their goldens are extracted into ``tmp_path``. The ``df_status`` test
+starts a Snakemake dry run, so it is ``rivanna_only``; the other two are laptop-admissible.
 """
 
 from __future__ import annotations
@@ -155,6 +156,8 @@ def test_the_runner_under_the_default_policy_deletes_no_summary_and_no_series_st
     assert stores() == before, sorted(before ^ stores())
 
 
+@pytest.mark.requires_snakemake_subprocess
+@pytest.mark.rivanna_only
 @pytest.mark.parametrize("family", ["tritonswmm", "triton", "swmm"])
 def test_df_status_of_a_kept_scenario_whose_summaries_were_cleared_matches_the_uncleared_reading(
     golden_extractor, _pin_clean_build, family

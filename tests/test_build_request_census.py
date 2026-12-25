@@ -235,6 +235,7 @@ _EXCUSES: tuple[_Excuse, ...] = (
             "tests/test_cli_05_run_experiment.py::test_success_result_prints_detail_lines",
             "tests/test_cli_05_run_experiment.py::test_run_and_run_experiment_share_the_result_reporter",
             "tests/test_cli_05_run_experiment.py::test_override_force_rerun_reaches_run_experiment",
+            "tests/test_cli_05_run_experiment.py::test_prepare_launch_inputs_model_reaches_run_experiment",
             "tests/test_cli_05_run_experiment.py::test_exception_class_maps_to_documented_code[CLIValidationError]",
             "tests/test_cli_05_run_experiment.py::test_exception_class_maps_to_documented_code[ConfigurationError]",
             "tests/test_cli_05_run_experiment.py::test_exception_class_maps_to_documented_code[WorkflowPlanningError]",
@@ -463,6 +464,64 @@ _EXCUSES: tuple[_Excuse, ...] = (
         (
             "tests/test_workflow_single_job_wait.py::TestSubmitWorkflowIntegration::test_submit_workflow_passes_wait_parameter",
             "tests/test_workflow_single_job_wait.py::TestSubmitWorkflowIntegration::test_submit_workflow_default_no_wait",
+        ),
+    ),
+    _Excuse(
+        _REFUSES,
+        "tests/test_cli_05_run_experiment.py",
+        'assert "--prepare-launch-inputs was not given" in result.output + result.stderr',
+        (
+            "tests/test_cli_05_run_experiment.py::test_prepare_launch_inputs_model_without_the_prepare_flag_exits_2_naming_the_flag",
+        ),
+    ),
+    # A prepare-only `run_experiment` returns before it reaches `tk.run`, and the built case is a stand-in.
+    _Excuse(
+        _STUBBED,
+        "tests/test_review_1a3_launch_phases.py",
+        'experiment_definition, "build_case_from_definition", lambda *a, **k: SimpleNamespace(analysis=analysis)',
+        (
+            "tests/test_review_1a3_launch_phases.py::test_dry_run_with_prepare_launch_inputs_prepares_nothing",
+            "tests/test_review_1a3_launch_phases.py::test_a_named_model_of_a_combined_analysis_is_the_only_one_prepared_after_the_pin_and_override_checks",
+            "tests/test_review_1a3_launch_phases.py::test_a_single_adapter_analysis_prepares_its_adapter_with_or_without_the_option[omitted]",
+            "tests/test_review_1a3_launch_phases.py::test_a_single_adapter_analysis_prepares_its_adapter_with_or_without_the_option[naming-the-one-listed]",
+        ),
+    ),
+    _Excuse(
+        _REFUSES,
+        "tests/test_review_1a3_launch_phases.py",
+        'with pytest.raises(ConfigurationError, match="--prepare-launch-inputs-model must name") as refused:',
+        (
+            "tests/test_review_1a3_launch_phases.py::test_a_combined_analysis_without_a_named_model_is_refused_naming_the_option_and_the_listed_keys",
+        ),
+    ),
+    _Excuse(
+        _REFUSES,
+        "tests/test_review_1a3_launch_phases.py",
+        "with pytest.raises(ConfigurationError, match=\"'hecras2dpip' is not an adapter key the toolkit registers\"):",
+        ("tests/test_review_1a3_launch_phases.py::test_an_unknown_model_key_is_refused_as_unregistered",),
+    ),
+    _Excuse(
+        _REFUSES,
+        "tests/test_review_1a3_launch_phases.py",
+        "with pytest.raises(ConfigurationError, match=f\"'{unlisted}' is not listed by this analysis\"):",
+        (
+            "tests/test_review_1a3_launch_phases.py::test_a_registered_model_key_the_analysis_does_not_list_is_refused_as_unlisted",
+        ),
+    ),
+    _Excuse(
+        _REFUSES,
+        "tests/test_review_1a3_launch_phases.py",
+        "with pytest.raises(ConfigurationError, match=\"'tritonswmm' is not listed by this analysis\"):",
+        (
+            "tests/test_review_1a3_launch_phases.py::test_a_single_adapter_analysis_refuses_an_option_naming_another_key",
+        ),
+    ),
+    _Excuse(
+        _REFUSES,
+        "tests/test_review_1a3_launch_phases.py",
+        'with pytest.raises(ConfigurationError, match="--prepare-launch-inputs was not given"):',
+        (
+            "tests/test_review_1a3_launch_phases.py::test_the_model_option_without_prepare_launch_inputs_is_refused_before_anything_is_loaded",
         ),
     ),
     # The `.run()` of these rows is the stand-in master of tests/test_sensitivity_store_no_redundancy.py: it builds

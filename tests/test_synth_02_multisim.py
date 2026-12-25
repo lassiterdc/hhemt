@@ -100,6 +100,8 @@ def test_concurrently_process_scenario_timeseries(golden_extractor):
     )
 
 
+@pytest.mark.requires_snakemake_subprocess
+@pytest.mark.rivanna_only
 @pytest.mark.contract("multisim-processing-and-clone-isolation")
 def test_isolated_fixture_does_not_perturb_session_tree(golden_multisim_analysis, tmp_path):
     """States the copy-on-read contract: a destructive op on a clone made by ``clone_analysis_to_tmp``

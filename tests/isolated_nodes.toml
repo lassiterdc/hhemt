@@ -144,3 +144,8 @@ reason = "launch"
 id = "tests/test_synth_delete.py::test_delete_removes_analysis_dir"
 group = "gating"
 reason = "launch"
+
+[[node]]
+id = "tests/test_review_1e4_defaults.py::test_df_status_of_a_kept_scenario_whose_summaries_were_cleared_matches_the_uncleared_reading"
+group = "gating"
+reason = "launch"

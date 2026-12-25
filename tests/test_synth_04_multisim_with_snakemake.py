@@ -190,6 +190,7 @@ def test_snakemake_multiple_configurations(synth_multi_sim_analysis, config, exp
         assert flag not in snakefile_content
 
 
+@pytest.mark.rivanna_only
 def test_snakemake_workflow_dry_run(synth_multi_sim_analysis):
     """
     Test Snakemake dry-run (--dry-run flag).
