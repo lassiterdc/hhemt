@@ -13,6 +13,11 @@ record is reproducible and final numbers drop in with one command:
 Without ``--final`` the section is marked ``"status": "draft"``; ``--final`` marks it ``"measured"``. The nodes of
 the list that no group measured are named in ``NOT_MEASURED`` with the ground. It runs with the repository's python and
 needs no cluster.
+
+A node added to the list later is measured in a group of its own by ``measure_group.py``, and ``--add`` folds that
+result into the committed record, whose earlier groups are read back from the record itself:
+
+    python scripts/ci/kill_matrix/build_survivor_record.py GROUP_RESULT.json --add --final
 """
 
 from __future__ import annotations
@@ -29,7 +34,7 @@ MEASURED_TREE = "02431527efa88e05a0ca69e37418de60ea8d22d5"
 READING = "call-phase reach: every src/hhemt file a listed test body calls; mutants capped at 10 per file"
 CAP_PER_FILE = 10
 TYPE_GATE = "omitted (the type-check command was `true`)"
-GROUP_LABELS = {"5": "open-water-outfall", "6": "main", "7": "compile-models"}
+GROUP_LABELS = {"5": "open-water-outfall", "6": "main", "7": "compile-models", "8": "reporting-split-oracles"}
 
 #: List nodes no group measured, and why. The ground vocabulary is the validator's (tests/test_kill_matrix_report.py).
 _GPU = "tests/test_native_gpu_link_rivanna.py::test_"
@@ -73,8 +78,9 @@ NOT_MEASURED_TEXT = {
 
 SCOPE = (
     "The survivor rule was run over the final simulation list on the call-phase reach of each listed test body: every "
-    "src/hhemt file the body calls, with at most 10 mutants per file, the type gate omitted. The nodes fall in three "
-    "measured groups plus eight nodes that were not measured (node_group names the group of each measured node; "
+    "src/hhemt file the body calls, with at most 10 mutants per file, the type gate omitted. The nodes fall in four "
+    "measured groups (a group added after the first three records its own measured_tree) "
+    "plus eight nodes that were not measured (node_group names the group of each measured node; "
     "not_measured_reason names the ground of each of the others). Kill sets are only comparable within a group: the "
     "mutants of one group were never run against another group's nodes, so a node is judged for removal only against "
     "the tests of its same group, which is conservative. Each pair was measured once per (mutant, node) identity. "
@@ -127,6 +133,7 @@ def build_section(rcb: dict, list_text: str, *, final: bool) -> dict:
             "mutants": group["mutants"],
             "pairs_measured": group["pairs_measured"],
             "pair_validity": dict(sorted(group["pair_validity"].items())),
+            **({"measured_tree": group["measured_tree"]} if "measured_tree" in group else {}),
         }
     for node in NOT_MEASURED:
         verdicts[node] = "ungradable:not_measured"
@@ -158,16 +165,38 @@ def build_section(rcb: dict, list_text: str, *, final: bool) -> dict:
     return section
 
 
+def rcb_from_section(section: dict) -> dict:
+    """The aggregator result a committed ``survivor_rule`` section was built from, one entry per measured group."""
+    groups = {}
+    for key, group in section["groups"].items():
+        kills = {node: ids for node, ids in section["kills"].items() if section["node_group"][node] == key}
+        removable = [node for node in section["removable"] if node in kills]
+        # A removed node has no verdict, so the keepers and the ungradable nodes are exactly the other verdicts.
+        verdicts = {node: section["verdicts"][node] for node in kills if node not in removable}
+        groups[key] = {
+            **{field: value for field, value in group.items() if field != "label"},
+            "kills": kills,
+            "removable": removable,
+            "incomplete_pairs": {node: section["removable_detail"][node]["incomplete_pairs"] for node in removable},
+            "keep": [node for node, verdict in verdicts.items() if verdict == "keep"],
+            "ungradable": {node: verdict.partition(":")[2] for node, verdict in verdicts.items() if verdict != "keep"},
+        }
+    return {"groups": groups}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").partition("\n")[0])
     parser.add_argument("rcb_result", type=Path, help="the aggregator's rcb_result.json")
     parser.add_argument("--final", action="store_true", help='mark the section "measured" instead of "draft"')
+    parser.add_argument("--add", action="store_true", help="add the file's groups to the committed record's groups")
     parser.add_argument("--report", type=Path, default=REPORT)
     parser.add_argument("--list", type=Path, default=SIMULATION_LIST, dest="list_path")
     args = parser.parse_args(argv)
     rcb = json.loads(args.rcb_result.read_text(encoding="utf-8"))
-    section = build_section(rcb, args.list_path.read_text(encoding="utf-8"), final=args.final)
     report = json.loads(args.report.read_text(encoding="utf-8"))
+    if args.add:
+        rcb = {"groups": {**rcb_from_section(report["survivor_rule"])["groups"], **rcb["groups"]}}
+    section = build_section(rcb, args.list_path.read_text(encoding="utf-8"), final=args.final)
     report["survivor_rule"] = section
     args.report.write_text(json.dumps(report, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     counts: dict[str, int] = {}

@@ -5062,6 +5062,19 @@
      "observed/no kill": 235
     },
     "pairs_measured": 602
+   },
+   "8": {
+    "label": "reporting-split-oracles",
+    "measured_tree": "82924d31586129d7327eb59cbd07fe48b00b14d8",
+    "mutants": 232,
+    "nodes": 35,
+    "pair_validity": {
+     "incomplete/no kill": 37,
+     "invalid/no kill": 242,
+     "observed/kill": 16,
+     "observed/no kill": 271
+    },
+    "pairs_measured": 566
    }
   },
   "kills": {
@@ -5135,6 +5148,67 @@
    "tests/test_review_launch_split.py::test_submit_reprocess_workflow_continues_with_the_staged_path_and_mode[local]": [],
    "tests/test_review_launch_split.py::test_submit_reprocess_workflow_continues_with_the_staged_path_and_mode[slurm]": [],
    "tests/test_review_launch_split.py::test_submit_reprocess_workflow_forwards_every_staging_argument": [],
+   "tests/test_review_reporting_moves.py::test_combined_render_hands_the_surgery_fixed_then_child_categories": [],
+   "tests/test_review_reporting_moves.py::test_compile_swmm_locked_skips_when_already_compiled": [],
+   "tests/test_review_reporting_moves.py::test_compile_swmm_locked_writes_the_script_then_runs_it": [],
+   "tests/test_review_reporting_moves.py::test_connect_to_hydroshare_reads_the_module_level_client_and_tiers": [
+    "g8:src/hhemt/experiments.py#8"
+   ],
+   "tests/test_review_reporting_moves.py::test_download_tritonswmm_source_clones_the_configured_url_and_checks_out_the_pin": [],
+   "tests/test_review_reporting_moves.py::test_fetch_deposit_files_lands_a_downloaded_bag_and_removes_the_zip": [],
+   "tests/test_review_reporting_moves.py::test_fetch_deposit_files_never_ready_bag_ends_at_the_env_deadline": [],
+   "tests/test_review_reporting_moves.py::test_fetch_deposit_files_refuses_a_bad_deadline_before_any_request[-5]": [
+    "g8:src/hhemt/experiments.py#4"
+   ],
+   "tests/test_review_reporting_moves.py::test_fetch_deposit_files_refuses_a_bad_deadline_before_any_request[0]": [
+    "g8:src/hhemt/experiments.py#4"
+   ],
+   "tests/test_review_reporting_moves.py::test_fetch_deposit_files_refuses_a_bad_deadline_before_any_request[inf]": [
+    "g8:src/hhemt/experiments.py#4"
+   ],
+   "tests/test_review_reporting_moves.py::test_fetch_deposit_files_refuses_a_bad_deadline_before_any_request[nan]": [
+    "g8:src/hhemt/experiments.py#4"
+   ],
+   "tests/test_review_reporting_moves.py::test_fetch_deposit_files_refuses_a_bad_deadline_before_any_request[soon]": [
+    "g8:src/hhemt/experiments.py#4"
+   ],
+   "tests/test_review_reporting_moves.py::test_fetch_deposit_files_refuses_a_bag_with_two_top_level_folders": [],
+   "tests/test_review_reporting_moves.py::test_fetch_remote_registry_degrades_through_the_real_urlopen_and_returns_text": [
+    "g8:src/hhemt/invalidating_fixes_skew.py#6"
+   ],
+   "tests/test_review_reporting_moves.py::test_hydroshare_publish_connects_with_env_credentials_and_deposits": [],
+   "tests/test_review_reporting_moves.py::test_hydroshare_publish_missing_credentials_refuses_before_the_client": [],
+   "tests/test_review_reporting_moves.py::test_hydroshare_publish_warns_about_creators_at_the_callers_line": [],
+   "tests/test_review_reporting_moves.py::test_main_complement_appends_the_chunk_then_runs_it": [],
+   "tests/test_review_reporting_moves.py::test_main_complement_refuses_a_run_without_a_declared_complement_and_writes_nothing": [],
+   "tests/test_review_reporting_moves.py::test_main_refuses_complement_and_chunk_without_a_run_dir": [],
+   "tests/test_review_reporting_moves.py::test_main_select_files_refusal_comes_from_plan_before_the_warm": [],
+   "tests/test_review_reporting_moves.py::test_plan_passes_the_selected_ids_to_the_duration_table": [],
+   "tests/test_review_reporting_moves.py::test_regenerate_report_runs_snakemake_then_surgery_and_returns_the_report[benchmarking-html]": [],
+   "tests/test_review_reporting_moves.py::test_regenerate_report_runs_snakemake_then_surgery_and_returns_the_report[benchmarking-zip]": [],
+   "tests/test_review_reporting_moves.py::test_regenerate_report_runs_snakemake_then_surgery_and_returns_the_report[combined-html]": [
+    "g8:src/hhemt/config/report.py#1",
+    "g8:src/hhemt/config/report.py#8",
+    "g8:src/hhemt/config/report.py#9",
+    "g8:src/hhemt/report_renderers/_reporting_sets.py#2"
+   ],
+   "tests/test_review_reporting_moves.py::test_regenerate_report_runs_snakemake_then_surgery_and_returns_the_report[combined-zip]": [
+    "g8:src/hhemt/config/report.py#1",
+    "g8:src/hhemt/config/report.py#8",
+    "g8:src/hhemt/config/report.py#9",
+    "g8:src/hhemt/report_renderers/_reporting_sets.py#2"
+   ],
+   "tests/test_review_reporting_moves.py::test_run_chunk_builds_the_command_from_the_chunks_own_workers[1-False]": [],
+   "tests/test_review_reporting_moves.py::test_run_chunk_builds_the_command_from_the_chunks_own_workers[None-True]": [],
+   "tests/test_review_reporting_moves.py::test_run_snakemake_local_result_dict_for_exit_1_and_0": [
+    "g8:src/hhemt/workflow.py#5"
+   ],
+   "tests/test_review_reporting_moves.py::test_sensitivity_render_report_declared_stale_continues_to_the_snakefile_check": [],
+   "tests/test_review_reporting_moves.py::test_sensitivity_render_report_refuses_a_stale_master_before_the_snakefile_check[every_figure_from_another_build]": [],
+   "tests/test_review_reporting_moves.py::test_sensitivity_render_report_refuses_a_stale_master_before_the_snakefile_check[only_a_per_member_figure_from_another_build]": [],
+   "tests/test_review_reporting_moves.py::test_sensitivity_render_report_reprocess_refuses_a_stale_master": [],
+   "tests/test_review_reporting_moves.py::test_zenodo_publish_reads_token_and_base_url_from_the_environment": [],
+   "tests/test_review_reporting_moves.py::test_zenodo_publish_without_a_token_refuses_before_a_session_exists": [],
    "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[coupling]": [
     "g6:src/hhemt/adapters/_triton_family.py#2",
     "g6:src/hhemt/config/analysis.py#5",
@@ -5700,7 +5774,7 @@
     "g6:src/hhemt/workflow.py#7"
    ]
   },
-  "list_length": 125,
+  "list_length": 160,
   "measured_tree": "02431527efa88e05a0ca69e37418de60ea8d22d5",
   "node_group": {
    "tests/test_bundle.py::test_reprex_bundle_carries_runnable_set": "6",
@@ -5740,6 +5814,41 @@
    "tests/test_review_launch_split.py::test_submit_reprocess_workflow_continues_with_the_staged_path_and_mode[local]": "6",
    "tests/test_review_launch_split.py::test_submit_reprocess_workflow_continues_with_the_staged_path_and_mode[slurm]": "6",
    "tests/test_review_launch_split.py::test_submit_reprocess_workflow_forwards_every_staging_argument": "6",
+   "tests/test_review_reporting_moves.py::test_combined_render_hands_the_surgery_fixed_then_child_categories": "8",
+   "tests/test_review_reporting_moves.py::test_compile_swmm_locked_skips_when_already_compiled": "8",
+   "tests/test_review_reporting_moves.py::test_compile_swmm_locked_writes_the_script_then_runs_it": "8",
+   "tests/test_review_reporting_moves.py::test_connect_to_hydroshare_reads_the_module_level_client_and_tiers": "8",
+   "tests/test_review_reporting_moves.py::test_download_tritonswmm_source_clones_the_configured_url_and_checks_out_the_pin": "8",
+   "tests/test_review_reporting_moves.py::test_fetch_deposit_files_lands_a_downloaded_bag_and_removes_the_zip": "8",
+   "tests/test_review_reporting_moves.py::test_fetch_deposit_files_never_ready_bag_ends_at_the_env_deadline": "8",
+   "tests/test_review_reporting_moves.py::test_fetch_deposit_files_refuses_a_bad_deadline_before_any_request[-5]": "8",
+   "tests/test_review_reporting_moves.py::test_fetch_deposit_files_refuses_a_bad_deadline_before_any_request[0]": "8",
+   "tests/test_review_reporting_moves.py::test_fetch_deposit_files_refuses_a_bad_deadline_before_any_request[inf]": "8",
+   "tests/test_review_reporting_moves.py::test_fetch_deposit_files_refuses_a_bad_deadline_before_any_request[nan]": "8",
+   "tests/test_review_reporting_moves.py::test_fetch_deposit_files_refuses_a_bad_deadline_before_any_request[soon]": "8",
+   "tests/test_review_reporting_moves.py::test_fetch_deposit_files_refuses_a_bag_with_two_top_level_folders": "8",
+   "tests/test_review_reporting_moves.py::test_fetch_remote_registry_degrades_through_the_real_urlopen_and_returns_text": "8",
+   "tests/test_review_reporting_moves.py::test_hydroshare_publish_connects_with_env_credentials_and_deposits": "8",
+   "tests/test_review_reporting_moves.py::test_hydroshare_publish_missing_credentials_refuses_before_the_client": "8",
+   "tests/test_review_reporting_moves.py::test_hydroshare_publish_warns_about_creators_at_the_callers_line": "8",
+   "tests/test_review_reporting_moves.py::test_main_complement_appends_the_chunk_then_runs_it": "8",
+   "tests/test_review_reporting_moves.py::test_main_complement_refuses_a_run_without_a_declared_complement_and_writes_nothing": "8",
+   "tests/test_review_reporting_moves.py::test_main_refuses_complement_and_chunk_without_a_run_dir": "8",
+   "tests/test_review_reporting_moves.py::test_main_select_files_refusal_comes_from_plan_before_the_warm": "8",
+   "tests/test_review_reporting_moves.py::test_plan_passes_the_selected_ids_to_the_duration_table": "8",
+   "tests/test_review_reporting_moves.py::test_regenerate_report_runs_snakemake_then_surgery_and_returns_the_report[benchmarking-html]": "8",
+   "tests/test_review_reporting_moves.py::test_regenerate_report_runs_snakemake_then_surgery_and_returns_the_report[benchmarking-zip]": "8",
+   "tests/test_review_reporting_moves.py::test_regenerate_report_runs_snakemake_then_surgery_and_returns_the_report[combined-html]": "8",
+   "tests/test_review_reporting_moves.py::test_regenerate_report_runs_snakemake_then_surgery_and_returns_the_report[combined-zip]": "8",
+   "tests/test_review_reporting_moves.py::test_run_chunk_builds_the_command_from_the_chunks_own_workers[1-False]": "8",
+   "tests/test_review_reporting_moves.py::test_run_chunk_builds_the_command_from_the_chunks_own_workers[None-True]": "8",
+   "tests/test_review_reporting_moves.py::test_run_snakemake_local_result_dict_for_exit_1_and_0": "8",
+   "tests/test_review_reporting_moves.py::test_sensitivity_render_report_declared_stale_continues_to_the_snakefile_check": "8",
+   "tests/test_review_reporting_moves.py::test_sensitivity_render_report_refuses_a_stale_master_before_the_snakefile_check[every_figure_from_another_build]": "8",
+   "tests/test_review_reporting_moves.py::test_sensitivity_render_report_refuses_a_stale_master_before_the_snakefile_check[only_a_per_member_figure_from_another_build]": "8",
+   "tests/test_review_reporting_moves.py::test_sensitivity_render_report_reprocess_refuses_a_stale_master": "8",
+   "tests/test_review_reporting_moves.py::test_zenodo_publish_reads_token_and_base_url_from_the_environment": "8",
+   "tests/test_review_reporting_moves.py::test_zenodo_publish_without_a_token_refuses_before_a_session_exists": "8",
    "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[coupling]": "6",
    "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[outfalls]": "6",
    "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[role-text]": "6",
@@ -5944,7 +6053,7 @@
    }
   },
   "schema": 1,
-  "scope": "The survivor rule was run over the final simulation list on the call-phase reach of each listed test body: every src/hhemt file the body calls, with at most 10 mutants per file, the type gate omitted. The nodes fall in three measured groups plus eight nodes that were not measured (node_group names the group of each measured node; not_measured_reason names the ground of each of the others). Kill sets are only comparable within a group: the mutants of one group were never run against another group's nodes, so a node is judged for removal only against the tests of its same group, which is conservative. Each pair was measured once per (mutant, node) identity. Seconds were uniform (1.0), so the sequential removal broke ties by ascending node id and recomputed after each removal; the removable nodes are the sequential result of that rule and are recorded in removable. A parametrized case is never removable (OD-17, S2), and a node with no recorded kill (instrument-blind, no reaching mutant, no kill observed) or not measured is ungradable and is never removed (OD-12). A pair that ended incomplete (its worker did not complete all phases; this includes the pairs a cluster-side reaper ended after the worker slept more than five minutes with no child process and under 3% CPU) is never a kill and never a removal ground; group pair_validity counts them, and removable_detail names, per removable node, how many of its pairs ended incomplete (incomplete_pairs), so the reader sees how much unobserved ground each removal rests on. A removable node that has left the list is recorded in removable and removable_detail, in node_group and kills (the rule is evaluated over the full kill sets), and has no verdict, because verdicts name the nodes that stay on the list. A removal is a proposal until the DR-8 close (list lines, census rows, admission count) has been made. Under ruling G29 Q1 the removable nodes were then deleted from the repository (removed_from_repository true in removable_detail; they remain in git history at 730f864de0), except the nodes whose deletion another test blocks: those carry removed_from_repository false and a kept_reason naming the dependant, and stay on the list and in the census.",
+  "scope": "The survivor rule was run over the final simulation list on the call-phase reach of each listed test body: every src/hhemt file the body calls, with at most 10 mutants per file, the type gate omitted. The nodes fall in four measured groups (a group added after the first three records its own measured_tree) plus eight nodes that were not measured (node_group names the group of each measured node; not_measured_reason names the ground of each of the others). Kill sets are only comparable within a group: the mutants of one group were never run against another group's nodes, so a node is judged for removal only against the tests of its same group, which is conservative. Each pair was measured once per (mutant, node) identity. Seconds were uniform (1.0), so the sequential removal broke ties by ascending node id and recomputed after each removal; the removable nodes are the sequential result of that rule and are recorded in removable. A parametrized case is never removable (OD-17, S2), and a node with no recorded kill (instrument-blind, no reaching mutant, no kill observed) or not measured is ungradable and is never removed (OD-12). A pair that ended incomplete (its worker did not complete all phases; this includes the pairs a cluster-side reaper ended after the worker slept more than five minutes with no child process and under 3% CPU) is never a kill and never a removal ground; group pair_validity counts them, and removable_detail names, per removable node, how many of its pairs ended incomplete (incomplete_pairs), so the reader sees how much unobserved ground each removal rests on. A removable node that has left the list is recorded in removable and removable_detail, in node_group and kills (the rule is evaluated over the full kill sets), and has no verdict, because verdicts name the nodes that stay on the list. A removal is a proposal until the DR-8 close (list lines, census rows, admission count) has been made. Under ruling G29 Q1 the removable nodes were then deleted from the repository (removed_from_repository true in removable_detail; they remain in git history at 730f864de0), except the nodes whose deletion another test blocks: those carry removed_from_repository false and a kept_reason naming the dependant, and stay on the list and in the census.",
   "status": "measured",
   "type_gate": "omitted (the type-check command was `true`)",
   "verdicts": {
@@ -5979,6 +6088,41 @@
    "tests/test_review_launch_split.py::test_submit_reprocess_workflow_continues_with_the_staged_path_and_mode[local]": "ungradable:no_reaching_mutant",
    "tests/test_review_launch_split.py::test_submit_reprocess_workflow_continues_with_the_staged_path_and_mode[slurm]": "ungradable:no_reaching_mutant",
    "tests/test_review_launch_split.py::test_submit_reprocess_workflow_forwards_every_staging_argument": "ungradable:no_reaching_mutant",
+   "tests/test_review_reporting_moves.py::test_combined_render_hands_the_surgery_fixed_then_child_categories": "ungradable:no_kill_observed",
+   "tests/test_review_reporting_moves.py::test_compile_swmm_locked_skips_when_already_compiled": "ungradable:no_reaching_mutant",
+   "tests/test_review_reporting_moves.py::test_compile_swmm_locked_writes_the_script_then_runs_it": "ungradable:no_kill_observed",
+   "tests/test_review_reporting_moves.py::test_connect_to_hydroshare_reads_the_module_level_client_and_tiers": "keep",
+   "tests/test_review_reporting_moves.py::test_download_tritonswmm_source_clones_the_configured_url_and_checks_out_the_pin": "ungradable:no_kill_observed",
+   "tests/test_review_reporting_moves.py::test_fetch_deposit_files_lands_a_downloaded_bag_and_removes_the_zip": "ungradable:no_kill_observed",
+   "tests/test_review_reporting_moves.py::test_fetch_deposit_files_never_ready_bag_ends_at_the_env_deadline": "ungradable:no_kill_observed",
+   "tests/test_review_reporting_moves.py::test_fetch_deposit_files_refuses_a_bad_deadline_before_any_request[-5]": "keep",
+   "tests/test_review_reporting_moves.py::test_fetch_deposit_files_refuses_a_bad_deadline_before_any_request[0]": "keep",
+   "tests/test_review_reporting_moves.py::test_fetch_deposit_files_refuses_a_bad_deadline_before_any_request[inf]": "keep",
+   "tests/test_review_reporting_moves.py::test_fetch_deposit_files_refuses_a_bad_deadline_before_any_request[nan]": "keep",
+   "tests/test_review_reporting_moves.py::test_fetch_deposit_files_refuses_a_bad_deadline_before_any_request[soon]": "keep",
+   "tests/test_review_reporting_moves.py::test_fetch_deposit_files_refuses_a_bag_with_two_top_level_folders": "ungradable:no_kill_observed",
+   "tests/test_review_reporting_moves.py::test_fetch_remote_registry_degrades_through_the_real_urlopen_and_returns_text": "keep",
+   "tests/test_review_reporting_moves.py::test_hydroshare_publish_connects_with_env_credentials_and_deposits": "ungradable:no_kill_observed",
+   "tests/test_review_reporting_moves.py::test_hydroshare_publish_missing_credentials_refuses_before_the_client": "ungradable:no_reaching_mutant",
+   "tests/test_review_reporting_moves.py::test_hydroshare_publish_warns_about_creators_at_the_callers_line": "ungradable:no_reaching_mutant",
+   "tests/test_review_reporting_moves.py::test_main_complement_appends_the_chunk_then_runs_it": "ungradable:no_kill_observed",
+   "tests/test_review_reporting_moves.py::test_main_complement_refuses_a_run_without_a_declared_complement_and_writes_nothing": "ungradable:no_kill_observed",
+   "tests/test_review_reporting_moves.py::test_main_refuses_complement_and_chunk_without_a_run_dir": "ungradable:no_kill_observed",
+   "tests/test_review_reporting_moves.py::test_main_select_files_refusal_comes_from_plan_before_the_warm": "ungradable:no_kill_observed",
+   "tests/test_review_reporting_moves.py::test_plan_passes_the_selected_ids_to_the_duration_table": "ungradable:no_kill_observed",
+   "tests/test_review_reporting_moves.py::test_regenerate_report_runs_snakemake_then_surgery_and_returns_the_report[benchmarking-html]": "ungradable:no_kill_observed",
+   "tests/test_review_reporting_moves.py::test_regenerate_report_runs_snakemake_then_surgery_and_returns_the_report[benchmarking-zip]": "ungradable:no_kill_observed",
+   "tests/test_review_reporting_moves.py::test_regenerate_report_runs_snakemake_then_surgery_and_returns_the_report[combined-html]": "keep",
+   "tests/test_review_reporting_moves.py::test_regenerate_report_runs_snakemake_then_surgery_and_returns_the_report[combined-zip]": "keep",
+   "tests/test_review_reporting_moves.py::test_run_chunk_builds_the_command_from_the_chunks_own_workers[1-False]": "ungradable:no_kill_observed",
+   "tests/test_review_reporting_moves.py::test_run_chunk_builds_the_command_from_the_chunks_own_workers[None-True]": "ungradable:no_kill_observed",
+   "tests/test_review_reporting_moves.py::test_run_snakemake_local_result_dict_for_exit_1_and_0": "keep",
+   "tests/test_review_reporting_moves.py::test_sensitivity_render_report_declared_stale_continues_to_the_snakefile_check": "ungradable:no_kill_observed",
+   "tests/test_review_reporting_moves.py::test_sensitivity_render_report_refuses_a_stale_master_before_the_snakefile_check[every_figure_from_another_build]": "ungradable:no_kill_observed",
+   "tests/test_review_reporting_moves.py::test_sensitivity_render_report_refuses_a_stale_master_before_the_snakefile_check[only_a_per_member_figure_from_another_build]": "ungradable:no_kill_observed",
+   "tests/test_review_reporting_moves.py::test_sensitivity_render_report_reprocess_refuses_a_stale_master": "ungradable:no_kill_observed",
+   "tests/test_review_reporting_moves.py::test_zenodo_publish_reads_token_and_base_url_from_the_environment": "ungradable:no_kill_observed",
+   "tests/test_review_reporting_moves.py::test_zenodo_publish_without_a_token_refuses_before_a_session_exists": "ungradable:no_kill_observed",
    "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[coupling]": "keep",
    "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[outfalls]": "keep",
    "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[role-text]": "keep",
