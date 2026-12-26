@@ -5,7 +5,7 @@ description: Describes ordered coupling nodes, signed exchange decoding, interva
 tags: [coupling, hydraulics, diagnostics, outputs]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:21:39.245Z
+    at: 2026-12-26T05:24:47.952Z
 sources:
   - id: openwiki-source-aba496d9ed9e3f204d80eb3e
     resource: repo://docs/how-to/open-water-outfalls.md
@@ -17,6 +17,8 @@ sources:
     resource: repo://src/hhemt/adapters/triton.py
   - id: openwiki-source-8eb86505dd5d79a25ac5bae9
     resource: repo://src/hhemt/adapters/tritonloose.py
+  - id: openwiki-source-5431e03c2c45d821378132c1
+    resource: repo://src/hhemt/adapters/tritonswmm.py
   - id: openwiki-source-84f2133a4654ea7ea78b4b50
     resource: repo://src/hhemt/config/analysis.py
   - id: openwiki-source-61d64405d5956ae8ea9a2d7c
@@ -39,7 +41,7 @@ sources:
     resource: repo://src/hhemt/validation.py
   - id: openwiki-source-24c628094e8ac37c9ddce72a
     resource: repo://src/hhemt/verification/__init__.py
-generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
+generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
 ---
 
 # Coupled exchange and hydraulic diagnostics
@@ -93,6 +95,8 @@ Capture discovery searches recursively under the active model's output directory
 
 Analysis consolidation joins each capture on `event_iloc`, aligning ragged step or interval indexes and padding with NaN. If a scenario store is missing, consolidation preserves the existing analysis group rather than dropping that scenario's slice. If neither source nor group exists, it refuses the rebuild.
 
+`domain_balance.csv` accepts four exact percent headers: the base columns, optionally both driven-outfall columns, and independently an optional `swmm_spill_return_m3` before the edge terms. The spill column is emitted by a supporting solver when `swmm_flood_head_cap=1`; it is the interval volume returned from the sewer, positive into the surface domain and included in the residual. The reader exposes it only when the header contains it, in m³, and the coupled vocabulary recognizes it for consolidation.
+
 ### Raw-only captures
 
 These have separate switches and do not depend on `toggle_coupling_diagnostics`:
@@ -100,7 +104,7 @@ These have separate switches and do not depend on `toggle_coupling_diagnostics`:
 | Analysis setting | Raw file and name lists | Decoded axes and contents |
 | --- | --- | --- |
 | `swmm_diagnostic_node_path3_per_step` | `swmm_node_path3_step.bin`, `swmm_node_diag.nodes` | Coupled step and non-outfall node; signed path-3 volume in ft³. |
-| `swmm_diagnostic_node_volume` | `swmm_node_volume.bin`, `swmm_node_volume.nodes` | Print interval and ordered non-outfall node. Both layouts expose an SI volume account and normal, surcharged, and flooded step counts. `DNV2` adds lost-flow, depth-drop, floor-creation, and split link/lateral/exchange terms that `DNV1` does not contain. The magic selects the layout and `record_version` labels it. |
+| `swmm_diagnostic_node_volume` | `swmm_node_volume.bin`, `swmm_node_volume.nodes` | Print interval and ordered non-outfall node. `DNV1` has an SI volume account and normal, surcharged, and flooded step counts. `DNV2` adds lost-flow, depth-drop, floor-creation, and split link/lateral/exchange terms. `DNV3` appends the maximum ponded volume/depth disagreement in m³ and the accepted-step count above 0.003 m³. The magic selects the layout and `record_version` labels it. |
 | `swmm_diagnostic_exchange_hold` | `exchange_hold.bin`, `coupling_nodes.txt`, `outfall_stage.nodes` | TRITON step × coupling node or driven outfall; SI depths and shared-cell exchange scale factors. |
 | `swmm_diagnostic_conduit_attribution` | `swmm_conduit_attribution.bin`, `swmm_conduit_attribution.links` | `DCA1`: print interval and conduit; SI storage snapshots, end-node attribution, and absolute throughput. |
 | `swmm_diagnostic_node_trace` | `swmm_node_trace.bin`, `swmm_node_trace.nodes` | `DNT1`: routing step and selected node; last-trial branch, state and clamp flags, and update terms in engine units. |

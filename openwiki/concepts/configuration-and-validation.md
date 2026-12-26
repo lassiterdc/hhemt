@@ -5,7 +5,7 @@ description: Explains configuration ownership, strict input-path loading, condit
 tags: [configuration, validation, preflight]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:21:39.245Z
+    at: 2026-12-26T05:24:47.952Z
 sources:
   - id: openwiki-source-7c7ce9fe78fdbc933b114210
     resource: repo://hooks/config_reference.py
@@ -57,7 +57,7 @@ sources:
     resource: repo://src/hhemt/version_migration/versions/V0035__analysis_adapter_list.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
+generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
 ---
 
 # Configuration loading and preflight validation
@@ -119,6 +119,8 @@ Preflight rejects unregistered adapters and reports the system fields needed whe
 - `open_boundaries_by_adapter` overrides `open_boundaries` for the named registered adapter only. Preflight rejects an effective value of `1` for adapters that cannot give an open edge; for a mixed ensemble, override those adapters to `0` without closing the edge for the others. See [HEC-RAS adapters](../integrations/hec-ras-adapters.md).
 - With nonconstant roughness, `system.hecras_mannings: refuse` (the default) fails preflight for HEC-RAS. `raster_mean` reduces the prepared raster to one value; `land_cover_raster` preserves spatial variation as roughness classes and uses the mean as the base value where no valid roughness is available.
 - `system.hecras_pipe_node_min_area_m2` sets positive, finite base-area floors by translated node name. The pipe translator applies these floors after the base-area ratio cap and refuses unknown names. The table contributes to the shared-build stamp, so changing a floor selects a new shared geometry build.
+- `system.hecras_pipe_node_location_override_m` takes finite `[x, y]` pairs in the system CRS. Translation refuses unknown names; only HEC-RAS geometry moves. The shared build samples the prepared DEM at the moved node and refuses locations without a terrain value.
+- `system.hecras_pipe_top_inlet_burial_limit_m` is an optional positive depth. The shared build checks top inlets against terrain at their final locations, not side inlets. `hecras_pipe_top_inlet_burial_exempt_nodes` requires a limit and unique names; the build refuses unknown names and logs known exemptions while still checking other nodes. The location table, configured limit, and nonempty exemption list enter the shared-build stamp.
 
 Surface checks concern terrain and solver inputs, not report suitability. Preflight checks renderer dependencies when given a report config; the analysis run separately validates each selected reporting set against the analysis shape and required sensitivity axes before composing the sets.
 
@@ -132,9 +134,13 @@ Preflight rejects enabled coupling-only settings unless `adapter_keys` includes 
 
 Capture settings request diagnostic files without changing hydraulic state. In contrast, `swmm_test_*` switches deliberately change node-depth or storage behavior; compare them as separate experiment arms, not as more verbose baseline runs. The coupled configuration omits these settings at their defaults. Passing preflight does not prove that the pinned solver recognizes a capture or switch; see [coupling diagnostics](coupling-diagnostics.md).
 
+`analysis.swmm_flood_head_cap` accepts `0` (off) or `1` (limit head by the surface depth and return spill to the surface cell). Preflight rejects the cap with stock ponding, surface flood booking, either ponded-state consistency or storage-drop booking switch, or nonzero coupling lag. The repair experiments are also hydraulic changes: `swmm_test_crown_area_off` removes crown-area blending, and `test_print_step_shared` changes adaptive steps near output times and is refused with fixed stepping.
+
 ### HEC-RAS solve resources
 
 An explicit `analysis.hecras_threads` sets the HEC-RAS solver's OpenMP and MKL thread counts and makes the workflow request one CPU-only task with that many CPUs. Unset, the solver uses `n_omp_threads` or one, and the workflow retains the run-mode request. This controls resources, not which mesh, boundary, or input types an adapter accepts.
+
+The HEC-RAS `solver_images` prepare entry supplies the Wine image for both shared geometry and per-event preparation. The solve entry is separate: the native route uses its image or a configured engine directory, whereas the pipe Wine route requires an image for its compute stage.
 
 ### Per-scenario consolidation resources
 

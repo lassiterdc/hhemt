@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:d6c0bc472f8dcc7dcd89030dfd61b3a4e6a857117b00555f8244b83b19829dd2",
+  "pageVersion": "sha256:31c55817546a90f76b227f311c282550c41b62a2c20dd9b94e0bdc8de2d76c35",
   "claims": [
     {
       "id": "claim_966ed46410344115aa1d34f7a0a24b19",
@@ -302,15 +302,11 @@
     },
     {
       "id": "claim_fd431595cd324ebc986b013fc4850d3c",
-      "statement": "The reprex taxonomy preserves HEC-RAS mesh, roughness, node-area floors and stage-image declarations as experiment settings, but classifies solver threads, preparation and simulation wall times, queue limits and retries as target-revisable HPC settings.",
+      "statement": "The reprex taxonomy keeps HEC-RAS mesh, roughness, node-area floors, node-location overrides, top-inlet burial rules, and stage-image declarations as experiment settings, but classifies solver threads, preparation and simulation wall times, queue limits, and retries as target-revisable HPC settings.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/bundle/_emit.py#L1427-L1430",
-          "version": "repo-lines-v1:sha256:a9f64427ae7d1ebeda1298f4f4c0888e70dec4a3deaf81ccaf629e0b439e816d:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTIyMDU4ZDQ4ZTI3YmQ0NDIxN2Y4ZGI2MzE2ZDdhY2EwNzIyOWIxZTgzNDZkOWJlNDI2NWM5MmM0NzFlMzFkYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzA5MTA2MmUwYzVhZDBlMmE5M2YzMTk5YjI3MWM4OWU5MTVjMGFkM2Y5NWY3N2JkMDdjZDc0MGI0YzM2OTIzYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmY5YjIxMzk1ZDQwMGRmYzg2ZDgyYTllODJjYTJlZjM3MzI5NTRiMDUzNWE1MzU0NDRhZjZjNDNhNmRjNWNkMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWRjYzgwNDBkMTg3MTIyYmVkODdmNzMwZTllMGFkNmRiNjIyNTQ5M2M1N2JhM2NhNGM4YzZiZTU0NDViNzlkOSJ9"
-        },
-        {
-          "resource": "repo://src/hhemt/config/reprex_taxonomy.py#L203-L206",
-          "version": "repo-lines-v1:sha256:dc9c2384ef65498077c40167bee77980a6386075c04404b1301f8ba1b25fe611:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTM2NzViNjMwZjFhYTI5Y2JiODYyOGJjNTZjN2Y0NTdhYmI1MWQ1MzIxZTI4YmRmZjk3MmViNjA2YjVlNjg1MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDk1YzM1YTdlMzNhNWI1NWRlYmRhNzE4MDhjMjRhZjQzMzI1ZjYxNTQ2YzA3NmViNjJiMjFmNmU5Njc3MWE4OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTg1ZDA4ZDRmYjhmN2Q3ZjRmMzRhYzU5NTY5OWY1ZjQyNGUwODgzNzYxZjQ4OTBjYjgwNWU2MjFjMDc0MGU1ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTQ5N2YwNzc4NjMyNWZhYzM0Y2Q4MzI0NGUwYjg2OGQzNmY4OWNjZjg2NWVmMDgwMTg0NWM0MjEzMTkxMDZmMCJ9"
+          "resource": "repo://src/hhemt/config/reprex_taxonomy.py#L203-L209",
+          "version": "repo-lines-v1:sha256:9b796fc63440ce3f9d350647b4c54c5f638e028712cf827cbf254a5180704f27:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTM2NzViNjMwZjFhYTI5Y2JiODYyOGJjNTZjN2Y0NTdhYmI1MWQ1MzIxZTI4YmRmZjk3MmViNjA2YjVlNjg1MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDk1YzM1YTdlMzNhNWI1NWRlYmRhNzE4MDhjMjRhZjQzMzI1ZjYxNTQ2YzA3NmViNjJiMjFmNmU5Njc3MWE4OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTg1ZDA4ZDRmYjhmN2Q3ZjRmMzRhYzU5NTY5OWY1ZjQyNGUwODgzNzYxZjQ4OTBjYjgwNWU2MjFjMDc0MGU1ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTQ5N2YwNzc4NjMyNWZhYzM0Y2Q4MzI0NGUwYjg2OGQzNmY4OWNjZjg2NWVmMDgwMTg0NWM0MjEzMTkxMDZmMCJ9"
         },
         {
           "resource": "repo://src/hhemt/config/reprex_taxonomy.py#L65-L100",
@@ -320,25 +316,21 @@
     },
     {
       "id": "claim_e713f16ec63a47c99df72998906c7de5",
-      "statement": "Coupled diagnostics (including conduit attribution and node trace), hydraulic hypothesis switches, launch attestation, coupling timing and substep/booking settings, report step, and coupled build C flags are experiment settings, not HPC amendments.",
+      "statement": "Coupled diagnostics, hydraulic hypothesis switches including stock ponding and the flood head cap, launch evidence requirements, coupling timing and substep/booking settings, report step, and coupled build C flags are experiment settings, not HPC amendments.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/config/reprex_taxonomy.py#L236-L259",
-          "version": "repo-lines-v1:sha256:9b8e437639137280277b5435b72259aab163a6d1e9daa3bcc54bd3e8b16e9667:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkMjlmYjk2MGJhMzc4Y2QxZDU2OWM3Y2U2ZmMwZWNjOThhZTFlMTY3NDg1ZGNlYjFkZGRmNjg4MDY5MzQyNGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZjYzBkZDcyNDlkYzU4NWQ1YTg2ZGU2YjM3ZDM4NjQ4Y2EwMDNmZjJhMTA2MDk0ODk3MDQ4NWQ0MWI4MzU4YmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJjZTM5ODMyZjM2OGFiNzY3YzQ3NTUzNTNkOWNjMDM1NGRjZjZlZWM1MzBmZTZhNTlhMmIyNmRkZGUyMWIwZTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZhZDExNWFkZmYxYmZkYzkzM2Q3NmUwNDg5M2IzNTFjNGE5NjRlZjNjYTM4YzQ5NzU2NjE1MTJmZGZhNDY5ZGQifQ"
-        },
-        {
-          "resource": "repo://src/hhemt/run_simulation.py#L2499-L2511",
-          "version": "repo-lines-v1:sha256:c6dc6622c5a031a9e74d3cc6c04ace0b8adc8840eb4e80c6562aed936f1a1f33:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRmZmMzMWUyM2FhNDNjNGFiYzY3NDZkM2M1NWM5ZTg1ZWQxYjY0NDMxNDkxZmYyODFiODBkNjk5ZjQ5MDAxZmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNiMzAyNzM1MTdhNTU5ODFjMDMxYWNkZDAyYzMwNDFhOTkzYzRkZWJmODMzNGQ1NGQzOTQxZTliYTdiZTliMWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZjNmJiMDc3Y2FmNjQzOWQ5YmVhOTdlZTk3ZDY1MzY0NWFiZGE3MDMxZDNhZTJiODU3NTBkMDhiZDg3ZDkxMTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMyZDhhMTFjNTc2MzkwNDQ2YzhiOWFiZjE3NzEwYTBlZWE1NWMwODU1NGU0NjIzNzIzZTExNDg1NmVmMTBhZTcifQ"
+          "resource": "repo://src/hhemt/config/reprex_taxonomy.py#L239-L266",
+          "version": "repo-lines-v1:sha256:2e6195433dfc748e5f6339b2ab8cbc555c34ea3e572667f6e6104e9c9fda36bc:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkMjlmYjk2MGJhMzc4Y2QxZDU2OWM3Y2U2ZmMwZWNjOThhZTFlMTY3NDg1ZGNlYjFkZGRmNjg4MDY5MzQyNGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZjYzBkZDcyNDlkYzU4NWQ1YTg2ZGU2YjM3ZDM4NjQ4Y2EwMDNmZjJhMTA2MDk0ODk3MDQ4NWQ0MWI4MzU4YmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJjZTM5ODMyZjM2OGFiNzY3YzQ3NTUzNTNkOWNjMDM1NGRjZjZlZWM1MzBmZTZhNTlhMmIyNmRkZGUyMWIwZTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZhZDExNWFkZmYxYmZkYzkzM2Q3NmUwNDg5M2IzNTFjNGE5NjRlZjNjYTM4YzQ5NzU2NjE1MTJmZGZhNDY5ZGQifQ"
         }
       ]
     },
     {
       "id": "claim_c57adf1d9fd84a3f8ad5b82547c2488a",
-      "statement": "HEC-RAS stage asset declarations do not supply the external assets: preparation needs an imported Wine image, and solve needs an image or installed engine, verified against its declared digest. Stage images can be required independently of container-mode bundle ingest and its matrix rebuild.",
+      "statement": "HEC-RAS stage asset declarations do not supply the external assets: preparation needs a Wine image and solve needs an image or installed engine, verified against the declared digest. Stage images can be required independently of container-mode bundle ingest and its matrix rebuild.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/adapters/_hecras_family.py#L614-L642",
-          "version": "repo-lines-v1:sha256:a2cafb14ef7d90c031514fc44dd35057c85f12705c85a83c03827980379c49ee:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdjNDExNTQzNjAxMjExMGZiODI1MzQyMzZlZGVmM2U1NzYzYmJjMmEwZjljYTk3MTVkZDg5YzA5NTBhNzBhYTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJhMmQ1MmJjZjExYWYxNTY1NDQyYTFlYjI4MTUzZmEwZWU3NDI5ZDEwNzJlMTRlNWFkMmIxZmI1ZjI4Njc4N2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVkNmM5MmMxMGYxY2Y5MDA3MzllYTNkMGQ0YzRkZTNlYjM3ZWE5ZGVlZmFmY2JiYjcxZTg4YmE5MDYyZmM0ZjkifQ"
+          "resource": "repo://src/hhemt/adapters/_hecras_family.py#L633-L688",
+          "version": "repo-lines-v1:sha256:bc44ef0b76aed462c1c6e1da183a17ee2ccc7906d1d4aae85413ed0a13356826:eyJzZWxlY3RlZExpbmVDb3VudCI6NTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdjNDExNTQzNjAxMjExMGZiODI1MzQyMzZlZGVmM2U1NzYzYmJjMmEwZjljYTk3MTVkZDg5YzA5NTBhNzBhYTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJhMmQ1MmJjZjExYWYxNTY1NDQyYTFlYjI4MTUzZmEwZWU3NDI5ZDEwNzJlMTRlNWFkMmIxZmI1ZjI4Njc4N2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVkNmM5MmMxMGYxY2Y5MDA3MzllYTNkMGQ0YzRkZTNlYjM3ZWE5ZGVlZmFmY2JiYjcxZTg4YmE5MDYyZmM0ZjkifQ"
         },
         {
           "resource": "repo://src/hhemt/config/system.py#L383-L394",
@@ -363,7 +355,7 @@
       "statement": "Reprex classifies per-scenario consolidation memory and walltime as target-revisable HPC settings but treats the time-series consolidation toggle itself as an experiment setting.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/config/reprex_taxonomy.py#L222-L229",
+          "resource": "repo://src/hhemt/config/reprex_taxonomy.py#L225-L232",
           "version": "repo-lines-v1:sha256:09e3b6a4f9a802882e34a6f1c09e04965a6e201d979dbbe36a3cd89aa4b99ef5:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDE3M2UyNzg5YjVlZWMxNTBhNGQ3NzY2ODk4YjA0YjY5MWZkY2M5NmEwZDkxMjMzYjBmNTA1YWRlOWFjNzUyOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzMyYjFiNWRlZjFjYTkyZDU0YmIwNWUzMzU4NTE3ZmM4YWViMzk1ZTRjZTQ0YTU0M2JkN2U4ZWRkMzhhMjM4ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTBjYmFmOWM3Y2MxNDYyMDYwMzYyNjc1NDYzNTcwNTdkY2FiYzhjZDYwOTE4MDlmY2JiZWU3YmE4OGEzMTdmMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWNjMjBkOTI2YjBjMmE1OTNhYWQ2YmFhZjc5MTc1ZTA3MDBiZWY5MDIyOTkzYmMxZmE1MGI5OWUwN2FiM2ExYSJ9"
         },
         {
@@ -371,10 +363,60 @@
           "version": "repo-lines-v1:sha256:722f8f67efe33cd0410a17a6c1e009f28a5e070c8a480e4d3e68be0c9ba7bb56:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzU5NWU0MWU3YzcwYmVlNzlkNTU3MmM3OGIzYzEwZWM4NTIzYTBlMThmOGQ4MDUwN2YwYzQ3ZDg0YTViYWY3ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWM0MWFiYmJkNzgyZTkzYzVmM2Q3Y2ZjNGRhOGM1MDJmMzkzYTIxZTMyNGRlNzdhNThiM2ZmMzIxNTBlMjczYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmFhNWRjYzIyMDY0Mzc4Y2YzZDg5NTEzY2Q4MjMzMDE5MDliYTQ0MmY4ZWUwNTQ5NGU2MDNjYWNlYzgyMTA3YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDcyZTc2ODRiMTFjODRkZGM1MzM3NWQ4ZTMzNDliZjhiMGU2MmRlMTdkMWFkMDU4ZGY5NTY1ZWIwMDgzZTVjMiJ9"
         }
       ]
+    },
+    {
+      "id": "claim_1f7b6220b1854060bab021966a34274b",
+      "statement": "An experiment definition declares system and analysis configs, inputs, cluster profiles, container provenance, and toolkit pin; run-experiment checks the pin and requires confirmation for descriptor overrides before building the case.",
+      "evidence": [
+        {
+          "resource": "repo://docs/how-to/running-an-experiment-definition.md#L33-L53",
+          "version": "repo-lines-v1:sha256:b1f7fd3cd0019be2d58d70d309a1251f402f99aa1aeb56330c9f02b708dde174:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU3ZjQyY2JkNjA2NjUxNGVlYjA5ZDFlMTA0MTFjOTRiOGZmNjYyN2FkYmI1NGRhNGRmMmFlOWQ4ZGM0MDAxY2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkNDM2MTQxNzU1ZjM4MmQ0MTFhOTk1ZGU5Y2M2YmFjYmZlYmJmNGY1Y2MyNTI3ZmVlZTIwMmI2NjFhMTg2ZTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQwYjkxMGQ1ZjYxODM4NmY0ZWIxZGM0YTc3ZjI5ZjczNzM5ZDdjMjI1ZTA2YWQwZGUzYjNhOWRiN2RhODVkOTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ0MWUxMmNmMzQxMWNjMDU1MWZkZTI5OWEzYTk0Njc5Y2M4NGE5NTc1NTY3YmRiMGNmYTZhNDJkYjMyMDA1NjIifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/experiment_definition.py#L668-L683",
+          "version": "repo-lines-v1:sha256:5d0cec0aec600c1e4def6d40d5f64f50550f4aea96df88d0885db9fa335fde1b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJjMGQ4NzE4YWU2YWQ0ZWUwZDBhNzA4MGJjNzczODg0ZGQ0OGI1OGE5MzdmNzJkMTYxOWNlZTAxNmViNTQ3MjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyZGY5YWNmNjFiM2M2NzgxNzcxNTcwZjE3ODc2Y2FiNTNhNjg1ZmI1ZWY0YWZkMzc5NzVhZGFiZWQ4OTk0ZTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVhZmIxMzNhOTI1MDljNzU0NmIxMTEyMTgzZTU4YzBhNTQ0NDcxZjg0Nzk0ZjQ5ZWUyYmUwNmMyNjE3OWE1YTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMwMjQ2MDA2ZWEzZWM1YjMxNDMxYTgzYjhmZDRhYzBiMDcwNDE0ZTQ0ZjBjYTdjNDhhMzM1ZDE4YzhhNTU4ZjcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3053078c7f0d42bdbe0c8bee25a6f6bf",
+      "statement": "Preparation-only selects exactly one configured adapter after the pin and override checks; a selector is mandatory with several adapters, cannot name an unlisted adapter, and is rejected without the preparation flag before loading the descriptor.",
+      "evidence": [
+        {
+          "resource": "repo://docs/how-to/running-an-experiment-definition.md#L99-L111",
+          "version": "repo-lines-v1:sha256:201d36c27b3b8375cadd5806a23db871fdb2597e45efce254cf77508e97530a0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzYThiZjFhYjFjYjZkZTYzZTkwMThkNWE3ZGQ0NDcwYmNiOWNiMjdkZGUyY2JmMDk1MDcyZGM4MzZlMDkyZmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjExNzcxNjlkMGQzN2Y3NjUxYmFiZGRlMzE2NjEwMjk1YjIxN2IyODNkNjc2NmZmYzQyZTFlZjg5ZTljMmMxMTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM3NTU0Y2JlZTNmM2QyNjBhYzI3YWQ5OTcyZTU5NGQ2MzAxMTNjOWVhZjA0Zjg3OWViMjU3N2Q4ZDE5NjU2YTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJiNzQyYWNkNzNhYTI5ZGZiNzc2ODg2NmNhMDk0NjU3YTg1YmEyNDY2NzBiZDUxMTJiOTE5YWMyZTZiZGFjMWEifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/experiment_definition.py#L579-L610",
+          "version": "repo-lines-v1:sha256:254fdddb07dcf1c1e12b080f469fcbf468e7f75306a240ab9662b8df48fc5e93:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0YmRjM2U1YjA0ZGRjZWYxZTZkNDk2MjdmMGMxNjg4NWRkM2U2YTU3YWI3YjM3ZTkzODc4YTk1NTA1ZDhkOTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzZGYyYWNmMDZlOGMzZjAzYzcxMzVjNmU4YWM1YTljYTU0MzJhYmUwNmE3NGFjYTBmZGQ5YTUzYTAwOGY5ODciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlhNDg2MTI3MDA2YTQzZTM0OGZkNTE0ZjZlZmY0Yzk0ZDQ1Y2Q4NGRhYTFmMDFlZDJhODM3ZTRmZjE0ZTRiNWQifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/experiment_definition.py#L659-L704",
+          "version": "repo-lines-v1:sha256:a1908cc64c2ad78f5e38e4e381b366da4d6da631c925cc37e8d3565f470fc040:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVlYTgxMWUyY2E2YmJhMTQ3OTM4NjBhZmY3MDk2MGZjZGJkNzlhOTc4YWQxYWRkODhiYmY5MDJkZDk1NjFmMGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNkM2ZmZjJiMzJiNzgxMzdjYmM4MDFkZGM1MTk1N2I4ZTI3NmRkZTQ4ZDcyNzMzNjA0NzI3ZGJiMTRlMTFjZDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEzZDYxMGE1MjRlMTcwYjc5ZGVlY2IxYTA4YzYxODM1OWJkY2NiNmNhNjdkNzBhYTYyYjBlZmRhZTJiZGE4NDMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f47a017202fe4c4d8e1161c70f367062",
+      "statement": "Preparation-only executes stage zero on non-removed scenarios, writes adapter, verdicts, and file hashes to the analysis-level preparation record without marking simulations complete, and skips stage execution under dry-run.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/analysis.py#L2378-L2392",
+          "version": "repo-lines-v1:sha256:75c0eea4356084fc79e3fff742bae03ee60ddd7bb5811aba6943d37ff71479f7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFiZjlhNzhlYTUzZGEzMzExNDZkY2FhMTg2NGU2OTJkMjA4Yjg5MzVjZmM0MTk0MDhkNDMyNjkwMmQyNzE3MWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEwYWE1NjA0M2YyZWExYzcyZmQyMDI0ZmY5NzI5YmM2ZGUxNDNkNjNhNjExYWYwZTA2ZmNjY2E5NDJjMzBkZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZhYzlmN2JmMjYyNTE1ZTcwOWIyNTk3NWM5N2IyN2NhZWQ1NWNkODdjYzY0Y2UyNDg5YmQxNGMwODJkNzE3YzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUwNmVhMjliMDM3OTdhOGYwZmUwMjFhMGQxZjUwMGYwYTNkYzI1OTYyYTRmZDEyMjE2Y2E3MTNkMjRmNmMwZDYifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/analysis.py#L2436-L2461",
+          "version": "repo-lines-v1:sha256:688d56df3f312c010d355a8f08b937285aece8aefbff7e51c80aa4643ced9a51:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk5M2Y5NjFjYTBhYzNlNDcwMGMzN2YxNWVkZjMzMThkZWQ5MmRjYTI4OWYzODhkMzI5YTMyNzZkZDdmZjkyMjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZmZDRkZGFiNjUzOTk4YTczMTVkZDYwNjg1MDQ2OGRiZmFhYmU5MzU4NTE3MGVhNTAzNTRkMTk5N2EwODA4OWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk0NWQ0NDM0MTNlZDAwYTA3MzkxOWJlZmMxNGM5NzU3NjU0OTIwZWFmNDYyNTBmYjg3ZWJiMWI1OGMxYTEzZDcifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/experiment_definition.py#L688-L704",
+          "version": "repo-lines-v1:sha256:0187fc4efa40465b76436469a844544199c646289e669cb8b3edc83fcb5006f9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI0MWQ0YWRkNjBiMmZhMTk0NTgyZjVkMjgyZjE1ZjM0ZDVjZDFkZmNhYTc0ZWUyZWU1NTVjZDZkMDNmYWFmZDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZjMmQ3Y2RiOTQzM2MwOGVhNzQ2MWI1M2UxY2M1ZmNhNjEwYmQ2YWFmNDkzMzQ4ODIxMGU1OTJjNjk0MDAzYjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEzZDYxMGE1MjRlMTcwYjc5ZGVlY2IxYTA4YzYxODM1OWJkY2NiNmNhNjdkNzBhYTYyYjBlZmRhZTJiZGE4NDMifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-22T05:21:39.245Z"
+    "at": "2026-12-26T05:24:47.952Z"
   }
 }

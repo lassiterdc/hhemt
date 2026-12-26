@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:5d3a34cff130c72e5718f3f282cbf15d24a75e15cb5e332e5537bfde32f733bd",
+  "pageVersion": "sha256:938f67bcf9002cd2feb3d7d5bf0c7145f4b1f6e84611417f7ad8cec6e51e891f",
   "claims": [
     {
       "id": "claim_7a85f631104240b08b3662757df47821",
@@ -207,11 +207,11 @@
       "statement": "Consolidation selects summary groups by planned output family and time-series groups by owning adapter rather than assuming every solver is enabled.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/processing_analysis.py#L3508-L3524",
+          "resource": "repo://src/hhemt/processing_analysis.py#L3511-L3527",
           "version": "repo-lines-v1:sha256:0ac1199eb1c895c98560ac990d5ba4f92f8227fcb2d45e783511c952851b68c5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZiYTJmOWM1NmVhNjY1MjViYjYxNjA4Y2VmOGEzNDhkYzY0MDFkMTM0YzdhY2U2M2FlMTUxNzUzYTNhNGQ4NzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJhYWU4YTBjYTc2Zjk4ZjdiN2RjNzk4NDk1MWQ2M2U1N2RiM2M2NDU1NzljYTUxYmFkNmE1MzlkNjE0ZWRiYmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjczYmVmZDhiOTZlZjAyODBkOTY3NDQ0Y2FjYTdlNDRlZGFkN2NkOGNjYTkyODg5ZmZkZWFmYWMzMjk5YWI5NzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdiMGZiM2U2ZjI0NWU2ZDZiNmQ5NTExMzBlMTFhOWUyNWRkOGNkN2ZlZDExNjY0NDdhOTY0MTA5Mjg3ZjcxZTcifQ"
         },
         {
-          "resource": "repo://src/hhemt/processing_analysis.py#L857-L875",
+          "resource": "repo://src/hhemt/processing_analysis.py#L858-L876",
           "version": "repo-lines-v1:sha256:2efa25dfb6ca5a92fdbc39e78d8f25153cf4cfbe1f7a458dae099ced6ac35ea2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlMjkyODUyZjI5Y2I5NDM3ODliODhhYzg3OTA0MTlhMjg0ODAzMGUyMjBjMTY0ZmQ1ODQ3MzIwOTAzYmY4YzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUwNDkzZmQwMmQyYWZkNDFhMWZkZTE5OTI1MDM1N2M5YjhmZGNhOGZmNzJhZGMyYzYzZTRhMjAwMTA3ZTcxOWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk1N2I5MzRmZjgyZjRmNmZjNjA0MmNiNjEyYzAxZjlkNTE2MWMxNGFkZjc2ZTMxMTFjYmFkY2ViYTkxYWE4OTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg3OGEwYzYxNmEwZmZhMWEwNGFjZWE1ZDc1ODczNmNjZDcxOGFiNzYzOTkzY2U2YTU0M2RhNTQ0ZTAyNGExMTYifQ"
         }
       ]
@@ -235,7 +235,7 @@
       "statement": "The cross-solver surface reader checks grid identity, projects native mesh fields to the prepared grid, and derives missing water-surface elevation or flood depth against the adapter's verified terrain.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/comparison.py#L160-L192",
+          "resource": "repo://src/hhemt/comparison.py#L162-L194",
           "version": "repo-lines-v1:sha256:32255455f6ba94bb8f116ec5278b7df328a1276c41198e2adfb85304087f0bc8:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUwNjlhMzdhNzdkNjA3MTJiZGU1MmE4NzM1YmU2NzMzMmNlOTVhNDI3NDM5N2U3MGVmNDUxM2YzYTJmNWZkZDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwZjkxMWMwMmNjMzQwZGY4YTM3MWFkNWUyZTdhZTU3YWY5NmMwZDI1YTdmNzY5YzMxOTAzYjBiYjQ1MGVmMWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRhNDBkOGQ0ZjhkMjkwYmMzMGMzZWJiODZhMjM0MzhkYzkxODRjYzk3NWVlOTA5YjA0MDQzNGY2Mjc4ZDIyY2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkyZmMxMTFkZTExYjNkYTFlMzE4MDRlMmQ2ZWY1MzI3M2ZmOGM0Mjc4Yzk5NTFkMGYzMDZhNWFmYzY0ZjQ4OGIifQ"
         }
       ]
@@ -245,7 +245,7 @@
       "statement": "Cross-solver comparison requires matching mode-specific definitions, not merely matching variable names.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/comparison.py#L202-L220",
+          "resource": "repo://src/hhemt/comparison.py#L204-L222",
           "version": "repo-lines-v1:sha256:ededf2a8c0d66098405b553ecbbff126ce06279d73f88b9e0fdbb57f9c4b52c5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwMDBkNDAyNTc5YzNjZjM4NTNmMDUxMDc2M2FjN2QxMWUxZDQzMWMyOTVkOTBiMmE1NWJhM2M5MDA4NzMzNDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiYzQzNzM5MDkxYjBlZWVmMTc0ZjJjN2MxOTRkZmMxOWQ0ZTU4MzgxM2U5ZDUyNWMwZDY0OWY2NmU2OGQ4NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIxYWQzZjZhZTI3YzQyOWFhMDFhMmQ3NDI4ZDFkZDNlMDY4ZjYxNzA4NTMzYjc2ZWEwZDE3YjJjMTFiYmUzMzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVmMzkwNTI1Mzc4MmViZGVkMThmYjUwMTZjODUwMWU5MWU4YjMxNjI5NTVhZDQ0NTg0YWM5MTAxNWM5MDVlMjQifQ"
         }
       ]
@@ -331,10 +331,68 @@
           "version": "repo-lines-v1:sha256:6ac5bec55bc5afbf7eebdb15d1029d807d6cc6292dcabd4ca98a10f75620ccd9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2MDE0N2RhN2Y1OThiZDMzYjAwYTVjYzBlMDAyZGE2NGZmZDM2NWVmOGU2OTU2MzY3MGZmYTc4Mzk2ZDJlNDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhY2JjMjU0NDU0OWNmOTY4OGUzZjIwNjhhNmFjY2Y3YWEzMmMzOGQ2YjFkMDRhYTY1Y2IzM2ZiMTU2ZTE1N2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjljZWUxMDdiMGQ3OTUyMjUzNWViNTdmYzY2MzgwZTk3YWIxMWQ3NGI1Y2I5MjM5MGVlYTcyNDE0NjU1ZmFiZjEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZmZjY0MjFlM2FkNjczODIyYzEzOWY5ZjUzMDg5YTBjMDMxZjExY2FhNmI5MWFhZDU0ODgyNDE2NTBmYzRkM2YifQ"
         }
       ]
+    },
+    {
+      "id": "claim_b594fab85f3f4362821b9f74787f70c1",
+      "statement": "Cross-analysis surface comparison joins unique storm keys rather than positional event indices and refuses different key schemas or storms missing from either analysis.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/comparison.py#L248-L248",
+          "version": "repo-lines-v1:sha256:25f39d74729b0603d2e0a5307e707ea00b494bbf8408b2fa778295e596e50986:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjVmMzlkNzQ3MjliMDYwM2QyZTBhNTMwN2U3MDdlYTAwYjQ5NGJiZjg0MDhiMmZhNzc4Mjk1ZTU5NmU1MDk4NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjVmMzlkNzQ3MjliMDYwM2QyZTBhNTMwN2U3MDdlYTAwYjQ5NGJiZjg0MDhiMmZhNzc4Mjk1ZTU5NmU1MDk4NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzM0NzVlMTZlYTc4NGZlMDkxMzliYjQwOWZiMGY4NWJmMGI3NGEzZDc1MTQxNDA5ZTkxZjA0MzYyNTFjZmJiNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzgwNmJlOGU5YThlMjc3NjMxNjRkNzk2ZjZkMjdmNGZhMTExMDNlOTc5ZGU3ZGU2ODQ3YjhlOWYyM2IzZmEwZCJ9"
+        },
+        {
+          "resource": "repo://src/hhemt/comparison.py#L290-L325",
+          "version": "repo-lines-v1:sha256:cea82e5c407113f88890ec05751a08bc2089f457ad7377609e88238e4c5b0b03:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5NjE1MmI2ZTNiZWNhZGEyZTRhYzczYmQ0ZDc5MzIxOWJkZDczNmEyY2EyNGYwMjdmZjY5NTMwMGQ4OTA1YTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYzZmJhZjJlOGJhNjRkNGU3YzQwZWNiMDkyM2Y2YTZlMjdkMzBjYWU5ZWVmOGQzMmQ5NjdjN2E1ZGU1ZjFlNDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI2NzAyNGZiODA0NDUwMjgxNmUzMjc4MzBhOTkxODczYTBjZjE0NGI5YzQ5YjAzMmYwYjc4ZDUxNTdjYmRkNTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBhYTE4MTE1MGE0NTQ4ZmVjYTFlMmQ1OTNhOTMzNWY4YmZmYzRjNzUxY2JjMzMzMDY2NzhhZDliYWU4ZDUwZTAifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/comparison.py#L509-L526",
+          "version": "repo-lines-v1:sha256:090b040ae9de1848a2c0571e4842da3801b04bf2b2101c56241277d57966dcc9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyZTIzMGFkNWI0ZTZhZGI0MmQyZWMyYTkwNjE4ODNjNzdiMDZiNjljMDViNGZhZWFlMGYyM2Q4MTEwMTg2ODMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE3N2MxNDM1NTA1MDM5MWEwNTBhOWQzNGIwNTBmNGU4OTk1NDkwYzhjNjFmODMzZDAyMzYxZmI4NzM1NmNkN2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQyMDQ3ZmQxZjE0ZjUyNTZiNzM5ZTYyZTdkY2IwNGQzNGNmOWQwMDQ4YjY2YWE0MGRiN2EyZTEzY2ViNzMwOTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ5ZjQwM2NiYzg3ZjJjMTI3Mjk1MmYwYjc2N2Q1M2RlNGFhNDhkZDExYjA2NjlhZGFmYjAyN2ZkMmUwOTNjZmQifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/comparison.py#L580-L590",
+          "version": "repo-lines-v1:sha256:84a589778320df19e01b36f5015bce16cbf78b2507374a5cd84ddf8eaa508db2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVjNjQ3YjY0MWU0OGNlNmQ0YWFjNGM2YTYyNDEyYzMzNTQ2NjZkZjA4YWE2NzhmYzk1OWQyODJlNjcyMjY1NjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEzY2U3YWY2MDk5NDc1YWIzNWVlODU3MzM2NWQ3M2JiZmY1M2M5ZTBmZTlhNzZlN2Q1NTJjMGIyM2I3ZjNmOTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYwZjU5ZWE3NDkzZGU5NzEzNmRlZDNhZmQ1Mjg3Yzg5YjZkOGYxZTA2YjVjYWQ3ZTgyZGRjZDE0MTU4YzBmMmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNmMzliNzNhMDQ0NTYwZmRjMTFkY2M2NzRkNTg3MTQxMWU2N2MzMjA1MDJlNWNjMWIwYWRkYTk1NzVmY2ZmMjAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3b503631a0af4921a09ede31664210a0",
+      "statement": "Cross-analysis surface comparison recomputes each prepared-grid digest, and when they differ requires externally resampled fields on the opposite grid, verified from field coordinates and CRS instead of trusting declared destination digests.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/comparison.py#L252-L287",
+          "version": "repo-lines-v1:sha256:c7113652fa7c1a01920034031496ec8129b1869d02f0e0481e38f97b61d7a77c:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2OWExMzk3NWMyNTZlYzgzMjBlMjAxNjA4M2M5NmRmNjM3Y2EzZDM1YmViZGUyMzE0YmVlM2E0NzExYjU2Y2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4Yjg4ZDljMTk4YjhlYjIwNWViNmY5OTkwMTA0YmZhYjY2NTI3Y2YyOGNlMTRkYTI4YjJlZWVlZmI3ZjdjYmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM4MDZiZThlOWE4ZTI3NzYzMTY0ZDc5NmY2ZDI3ZjRmYTExMTAzZTk3OWRlN2RlNjg0N2I4ZTlmMjNiM2ZhMGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVmYzQ2OWE0ZmJjMmNkODcxNGI3MmVjODM5ZTM2NzVkODYzMDYwOWRlMGQwOTdhZjdjNzdlNjY0NDI5NmQxYzUifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/comparison.py#L328-L379",
+          "version": "repo-lines-v1:sha256:040839014a4817cfb994d78d63ea4e7fb677fe5ea5a219176872ad7b3375c1c7:eyJzZWxlY3RlZExpbmVDb3VudCI6NTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ0M2MzZWU3NTdmZjJmZDY2ZDdmYzE5OTU4MjMwNTdlMTE3YTQyZTQ5MzE5ZjFiMTY0ZTI0ZTc1ZjczZjYwOWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhiNzQ1NzZhNDNlN2UxYzIxZWFmNGQwYjVhZDNhNmM2ODc0YTFmNzA4OGU4MGFiZjdjMDZkZGNhZmQ2ODZiNzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJjZjJiMjVmNDY3MGExZjMxYzg2NmMzNGMwMDZhZWMxODczYTE1MDEwMTYzODdjNGYxZmI4MmFiZTRmY2E2YjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM2ZWQ2ZjcyNGM4MjBlMGU5NzAyMGMzMjk1ZGZhZTExMDUwZTMxMzFjNDVmNTBlNWQ5NDRlMjljZWJhOTNkOGYifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/comparison.py#L532-L577",
+          "version": "repo-lines-v1:sha256:aec0169a70b4463f5dc79ff962003cf55c39a307c3e54fe7c75cc7fcf113f88a:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJiNzkzZjU1MzliOWI5MGU3YmZhMzM4ODU4ZjdlOTRlNDhmZmJhMTg0NzUxMGY5MDEwZWVlZmQyNjNmZjhkMDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ0ZjQ5OGJlNDg4ODY2YjJlOWEwMmIxZTFkODMwNjI3ZDI0ZmFhZjdlOWNlZWNjMzM4MjgxMjFlZmU4ODViYjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgyYWJhY2YzNDI0ZGUyYWJjN2FlN2UxM2FhM2E4MmNiYTM0NWRhMWNhNjlmOTQ4ZjdjYTMzOTkzMThmNDRhMjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZjMGM0OTgwODgyYWFiODNjYTlkMWNiOTQ3NGU3NWFmZWMwNjdmYWQ4MGQ3NjQyYjkzMjZkYzFmNGM3MjkyZDEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e3e67d92618942648eb7ebe11ef51aaf",
+      "statement": "Per-storm surface comparison reports wet counts and areas, A-minus-B biases, RMSEs, and maximum absolute depth difference over the finite wet union, with undefined errors when the union is empty.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/comparison.py#L426-L479",
+          "version": "repo-lines-v1:sha256:43f791366767e455239a541b30efaeddeec6484ef99a5e4090eac640527be650:eyJzZWxlY3RlZExpbmVDb3VudCI6NTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMyNTkxNmU2NmY2ZjEwMjJjNmU0ZWUwNzdjMDIzYWM0NWE0ZTRhOWM0YjM2NDFmMzljNDM0NzA1ZmUzNzMxNjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg1YjE1NGI3NTViZjJmNmZjZDFkNjJiY2Q3OWRmNzE3YTZkMThmZjM5YTc4Zjc2NDRkYjI2YTBlNWMxYjQwYTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY2Y2M4ZTY3OWQxMThhN2Q3Njk1ZjhiZmNkNTVkZmFjY2E1Nzk3MDk4ODg0NmQ0Y2FmYWQ5MmEzZGRlYTk3YzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUwZjNlY2VlZTZkNzc3YWEwNzkxNzEyMDQ4ZWI0MzdkODg5MDE2MDUwYjg4ZWMwNDdjNzVmYzU5NDIwZWUxYTMifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/comparison.py#L482-L489",
+          "version": "repo-lines-v1:sha256:5d8bf104f1542ac33d5ee03b0d09cf55ae6e5cfa41066bea63942efcacdcbf2e:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWNiNTViYjVmYWRhNDI1ODQzZjhhOGRhZDY1YmI3MmJhZDgwNjBlN2ZkOTMxMmUyYWVkMTQ3YWE2NDFlYjMwYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGIwZGE0MjhkMThiMzA3MzAyNDk5YTJhMDlhNjEwYjMwN2EzZGY5NmVjMGIxOGU1MDk4YmU5Y2MyM2Y4YzI3OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWQ1ZDgzMDcxNDE0OTBmMjZmYWM2OTczMmQ1MjFjMjQ3NTgxZWE1ZGMxYjVmNjUxZTkwMDE2MWUxZTYxMzIzYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTY2OWI5MjdkNTU2NDdjNmE1YWI5MGFhZGRmMzBjMjg3Mjk2NDk2N2IzZjhkYmVhNzY0OTNmM2ZmYzczMTJlYSJ9"
+        },
+        {
+          "resource": "repo://src/hhemt/comparison.py#L578-L599",
+          "version": "repo-lines-v1:sha256:e48b6d1c28c9e2ebe2bacb9c0f4a9f25edd89b6c815b74c49463ed4d2d63bbaf:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyZGExNTYzYjJiOTdhMTY0MzVmMWYxOWYyZDQzMWViNWIwMDM2M2Q3OWQyNTEyZTk0MjM1MjllYjljNjQ5ZWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwZTRmYjRkNDIzZWMzZTYwYTFkMDNkYjA4OGU1N2U4YjM1MjIxZDkxMzg0OTM2YTg4ZmQ5Mzg5NzllZDlkOTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEzMmJiZDQ2ZjVjNTlkZmNkYmU4YTFiZDNkYWMzMTVhZmYwZjIzMGFmODg0ZGYzNDdjZWUyOWZjOWRlMDk4MWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-22T05:21:39.245Z"
+    "at": "2026-12-26T05:24:47.952Z"
   }
 }

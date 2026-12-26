@@ -5,18 +5,22 @@ description: Distinguishes persisted logs, dependency flags, worker markers, orc
 tags: [state, recovery, orchestration, slurm]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:21:39.245Z
+    at: 2026-12-26T05:24:47.952Z
 sources:
   - id: openwiki-source-a88bc56cd570e4f0b6a0fd60
     resource: repo://src/hhemt/adapters/triton.py
   - id: openwiki-source-8eb86505dd5d79a25ac5bae9
     resource: repo://src/hhemt/adapters/tritonloose.py
+  - id: openwiki-source-21b9d8cf4c93042742d6c138
+    resource: repo://src/hhemt/analysis.py
   - id: openwiki-source-15bc8d0cbe6b4bd1d7c8f314
     resource: repo://src/hhemt/cli.py
   - id: openwiki-source-60f171403b0ab391199f1a82
     resource: repo://src/hhemt/consolidate_workflow.py
   - id: openwiki-source-b6387de1609803d932d36116
     resource: repo://src/hhemt/log.py
+  - id: openwiki-source-7fd07cc22d36c0fc9ee2b50c
+    resource: repo://src/hhemt/run_plan.py
   - id: openwiki-source-cbb6b02e668804cc97a4e3d1
     resource: repo://src/hhemt/run_simulation_runner.py
   - id: openwiki-source-76507eb2d2ecd573f79f8fd2
@@ -39,7 +43,7 @@ sources:
     resource: repo://src/hhemt/system.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
+generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
 ---
 
 # Durable status, liveness, and recovery
@@ -54,6 +58,8 @@ generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
 | `_queued`, `_submitted`, `_completed`, `_failed` | Where is a scheduler-backed worker in its handoff? |
 | `_status/_orchestrator/*.json` | Is an orchestration driver protecting this analysis? |
 | `attempt_lock_{adapter_key}.json` in the simulation folder | Which SLURM job holds this scenario's solver attempt for this adapter? |
+| `launch_release.json` | Which events are eligible to solve when launch release is required? |
+| `launch_inputs_prepared.json` | What did stage 0 produce for the selected adapter, and what was its verdict? |
 | Scenario/member records | What remains authoritative after directories are removed? |
 
 These are not interchangeable completion proofs. In particular, a successful process exit does not replace model-specific completion checking.
@@ -89,6 +95,12 @@ The runner records `simulation_completed` from `model_run_completed(model_type)`
 The terminal log update reloads the model log and batches `simulation_completed` with elapsed minutes, preserving intervening writes such as the resume count. An incomplete return counts against `consecutive_terminal_failures`; completion resets the counter. That budget is separate from `force_rerun_pending`: a failing GPU-binding verdict can set the latter to request a fresh next attempt.
 
 `model_run_completed(model_type)` is a scenario-level read: every launch stage must receive `COMPLETE` from the adapter's `judge_completion(run, stage)`. It uses the optional `stage_count(run)` (one stage by default), not `compose_launch()`, which can prune checkpoints and write launch settings. This verdict does not establish analysis-level output readiness: for example, sensitivity consolidation separately checks that every event in a member has all required scenario summaries.
+
+## Release and preparation precede completion
+
+With `hecras_solve_requires_launch_manifest` enabled, the run plan intersects the non-removed events with the analysis-level `launch_release.json` list of `released_scenario_ids`. It records the rest as held and excludes them from the adapter–scenario pairs. A missing or malformed release record is a configuration error, not an empty successful run.
+
+Preparation runs or reuses stage 0 for the selected adapter on each non-removed scenario, without starting the solver. `launch_inputs_prepared.json` records the adapter, per-scenario verdicts, and file hashes. A non-complete verdict is reported as an error after the record is written; preparation neither sets `simulation_completed` nor emits a runner completion flag.
 
 ## Launch attestation is not completion evidence
 

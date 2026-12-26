@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:c0515be7b711eb1f1e5dad57711e9d0ce96768592c978c3052266af4e7a9fd1a",
+  "pageVersion": "sha256:9e79f3b3968474d7eaee905c364232f111c0912e446ae3aa9cabc10aa82824e5",
   "claims": [
     {
       "id": "claim_f589f5ad178a4abab35e862d521d3e60",
@@ -331,7 +331,7 @@
           "version": "repo-lines-v1:sha256:941dce3a4bc05d4fc08285bf9e4cc83e17384b5e63f9d01d7344b48322b24090:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIxNjJkZTk0ZjZjOWY4ZDJkMGM0MTgyZjI3MzYwNjYzMDU5ODdiNzgxNjRiZTRmMTNjZWYzNTUxZjYzM2FkY2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFmNDllZjk3YTY3ZDg5YmI5NjkwM2RlY2ExYjM0MzY5MWRjMzg1YWZlNjFjMzM2YTVjN2E0MmUxZTJiM2NkOTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNhN2IzNDU5ZTM2ODYxOGQyNzJmN2MyODRlYmU1N2Y3NzdjMzNjODI1Yzk2MzgwYzc0ZTZjOGQxOTJjYmYxZWEifQ"
         },
         {
-          "resource": "repo://src/hhemt/run_simulation.py#L2483-L2512",
+          "resource": "repo://src/hhemt/run_simulation.py#L2495-L2524",
           "version": "repo-lines-v1:sha256:32fc12d05f2ce65647350531ff3a0e4270e66ef62c6096bc73e6829eeb11aa73:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBhNDhiNGQwMThjODVlY2I2ZTIwYzgxZjFiMDAxYjVlMjE3MGIyMTAxYTM5YzVlNTAyNDAxNzdjYzM4ZTY5OGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImExMTllNzU5MTIxNWNhYThkOTYxNTAzNWY3YTFhM2VmNzZkY2E3YmZlZmRlYmFjNmY3M2RjM2M3N2RmMmExNGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBkOTlkZGNmZGZiMjZkNGZiNzAzNjIxMWRiYzdlMjJlMDc5MjE2MzZjN2E2MGNhYjU1YTMyYmViY2YyNzViY2YifQ"
         }
       ]
@@ -355,11 +355,11 @@
       "statement": "Status recovery restores a missing bare flag only when its phase accepts surviving evidence, which can include retained records; it does not recreate outputs or check scheduler liveness.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/status_recovery.py#L529-L561",
+          "resource": "repo://src/hhemt/status_recovery.py#L530-L562",
           "version": "repo-lines-v1:sha256:20f77b66fcb1e44f8335109e2a1c8eb86b83c5ccf5054c4fef2d136be2ae360f:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3NjkwYjdlODk4NDA3ZGE3MTYwZGJkZjgxNzU4ODYwZmM2MGIyYmU1NWZhODFjZmNhYTUxMmM0MjJjZmNhOGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1YmM0NzExZWNjYTA0NTBhZmM4MzI3NzlhODg2NzZhN2M2OTYwZmEzZGE1YWY0MTBlZTAyZDFlMDE1MTU5MWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY5OWVmZWRmZDJkOTcwNmQ4OTFjN2JhOTgzZTdmODRlMDVhZDBlMDE5MWMxMzI3OThiZTVlM2MxY2M1MzA0MjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI3MDMzMjA1ODgzZmE1YjVkZDljNTFkMTMxMGQ1ZWVkYmI5MWQ2ZTdkOGU5MThmOTVlMDRkMGFhMWJhOTJiZGMifQ"
         },
         {
-          "resource": "repo://src/hhemt/status_recovery.py#L760-L781",
+          "resource": "repo://src/hhemt/status_recovery.py#L761-L782",
           "version": "repo-lines-v1:sha256:787fdb21f49a92ebe27a224150792e811924581ac5b5818d4ce2fb22b5e89f6e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE3M2E0Y2Q1MDhlNWI2MGY4OWUwMGQyMDkxZWEwODc5YjVmZjcwMmJiMzdjNWY4NzQwNTFhOTQ3NDAyYjIzOWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUxMDM0ODFjNTdkMGYwZGMwZjc2Y2QyY2M4YjM2MDRjNGU4Mjk2ZGE0MTIyYWRkMTllODE3NDVkYzdlMzMxYTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlhZDAxYTY1ZGU3YzVlNDhhZWQ5NTJkZmRlYzNjYTExZmNmMzE0OWMwNjdhMGEwODAyMTJiZWVjOGUxNjhjNzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY3N2NhOWY2NWMwNmUzZDE0NjM5NDVlOGNiNTMxMTIyOTIzMjI5M2E0OTkxZTliZGE0ODFiNmRmM2YxZjg4NTQifQ"
         }
       ]
@@ -369,19 +369,19 @@
       "statement": "Restoring a writer sidecar requires a present or recoverable flag and an authoritative record with the original slurm_job_id and written_at; the Python API accepts such records, but the CLI supplies none.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/cli.py#L2056-L2070",
+          "resource": "repo://src/hhemt/cli.py#L2077-L2091",
           "version": "repo-lines-v1:sha256:cb0c9fbc9673ca38d6501578a975ba778afc520208ed48a308930892409299ca:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjExMmIxNjRhYThkNWNkNWZjODU0Nzc2ZjBhNDY1Y2U0YWFjZmVkZWRlMWNmNzcyMGM5MTM5OTI3ZjczZWNkYWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3NzJjMDJkOTgyNzUzNTBiNDZlYjlmZWQ3OGNkYjYzYjQ5MDM5MjMzY2Y0YmQxMDk4YTExMmY4YmUyZTNiNGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVmOGFmN2JlMzljNGZhODk2ZDkxNTJkYWNmNTlmMjM4MmY4YmRhZWQ2MTE0NmQ1NzU3YTE0NGQzMWZhNzk5YjEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVhNmJiM2RlNGZjZDRkM2U5M2NiZjI4ZDdiZWNjMmI4MTFiNjllYzczYThjYTU4YmMxZWMxMWMxYWMzZjcwZjgifQ"
         },
         {
-          "resource": "repo://src/hhemt/status_recovery.py#L578-L609",
+          "resource": "repo://src/hhemt/status_recovery.py#L579-L610",
           "version": "repo-lines-v1:sha256:f10ccf87e2f596955689d2bf9b65d0d47a42b38f56bf34dc7262d46d1786b254:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMzZTU2YzIzZWNjOTQ2ODk5YmYzMjU4OGE2ZWJmZTI4NjJiYWI3NTRhMmY2YjZiMTdiMDVmMzc1NTZmZjY1MTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTYwMGE3M2QyZTAyZjM1MmI5MGZlZjFkOGQ2MzgxMWJhNGE4ZWUwYzFiZWFhN2FlNDY1OGYzNmFhMmUxOTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5ZWZkOWUxNzJlNTE2NDhjYzY1N2RiZWEwNDYxM2ZiNzc5M2Q2ZjZjYmViOTIyZjE2YWVkYTZmZDRhMTlmNTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMzNmU4ZjJiMmIxMmU1OGJjYzZlZjA2Yjg2Njc4MzEzMmYzZWZlNmM2NzI2ZDdjZDY2Nzg2NDY4MjAwZjVmYjAifQ"
         },
         {
-          "resource": "repo://src/hhemt/status_recovery.py#L719-L739",
+          "resource": "repo://src/hhemt/status_recovery.py#L720-L740",
           "version": "repo-lines-v1:sha256:11fab0c1a96a6c9ba02aab88b07058912a7f64985dce2f2772e57f712411a18f:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyMDNhOTVhYzU1MDZlOTFkZDExNzg0ZDQyNTkxNTAyZWJlYzdjZTZjNzE2MzMzYzhmY2I5YmRmYTc5YzRmOWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5MGZkZTVhMTFlOTllMTA1YmQ4NzAwMzkyY2FlOGUwMGVlNjAxNTJhNDg4NTBkZGU5MzVmN2QyMDYwODBkOWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJmMjBkZDNlOWUxZjE5YTQwYjk2NzY3YjA3N2FiNGY2YzY4NjE4ZDNmOGM4MDFhNzJjMjFlNWQ5NWViMThhMjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU3YTliY2Y2YmFlMjNjMTg1MjAxNjBkN2RjZGZlNDgzMzBmN2MxNTkzYWI5M2ZlZTRlMjgwOTViZmY3OGY0MDAifQ"
         },
         {
-          "resource": "repo://src/hhemt/status_recovery.py#L783-L800",
+          "resource": "repo://src/hhemt/status_recovery.py#L784-L801",
           "version": "repo-lines-v1:sha256:20f33e9b6f5dc93b9c1c5c239be264c3a768a4768e51b7457b0b672cf8fca269:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIzNTU0NGE4ZTJiMTA3M2EwMzU1NWZkM2U0ZmE4MTJkM2QwNTExYmE5MmY5ZTgzYjc1YzM0ZTdiMTQzYTljNmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUxMDM0ODFjNTdkMGYwZGMwZjc2Y2QyY2M4YjM2MDRjNGU4Mjk2ZGE0MTIyYWRkMTllODE3NDVkYzdlMzMxYTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc2M2ViNWM3M2RiMzI3OTc3N2MxMGUzNjNiNWQ5MWRhNmNmMmUyMjljM2ExZDlkZTg2YTA5MmY5MGNhMDYzMmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhiNmJmNjIyMDE0NWRiNTA3ZjI0ODFhYjI3MWI1OWJkMDI3NmIxMTRhOWYwZWI1MTk5OWRmMzYzMmNmNzhjNDYifQ"
         }
       ]
@@ -391,7 +391,7 @@
       "statement": "Status recovery checks declared plot and EDA sources and expected per-event sidecars, independently of whether the bare flags are present.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/status_recovery.py#L619-L705",
+          "resource": "repo://src/hhemt/status_recovery.py#L620-L706",
           "version": "repo-lines-v1:sha256:e6230ba9be1955fd9349367bf24554853d89f3b4a526a711047196927052ab39:eyJzZWxlY3RlZExpbmVDb3VudCI6ODcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2ZjJhZGE1ODg1NGNkYTAwYzc4MzFjMTIwODc4ZWVlM2VhMWMxZTBiZGE2MDU5YmQwM2MzZjlkNWQ1MGY1NzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllYTFmZGY2NTI1MGRjYjExZGIyNWEwZWExNGE2OGMxM2M0MGMyYmIyOTU4ZjE1Zjk4OWM1ZDRjNTVmOTQ4NjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUwYmViOTBjMDM4OTIyZmViYTZlOWYxYjViMmUzZTA0YjIzY2IyYmRiZjE3NTA4YjVmOTExYmM5NDMxZGY5MjcifQ"
         }
       ]
@@ -401,11 +401,11 @@
       "statement": "The status-recovery CLI accepts an analysis directory containing saved system and analysis configs or the two config paths, supports a no-write recovery dry run, and returns 1 when the required set is incomplete or any artifact is unrestorable.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/cli.py#L2011-L2070",
+          "resource": "repo://src/hhemt/cli.py#L2032-L2091",
           "version": "repo-lines-v1:sha256:6b69016905881ec8f1a2fca2fc6a2328ae1594a5236536b93466c36d8e427305:eyJzZWxlY3RlZExpbmVDb3VudCI6NjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYzYjk5ZmViMmVmZDE3MjYwMzZjZjU5YjFjMzJkZWYxZDY4MjA1NmI1MjM4YjViYjMwNmFhOGJjM2FmZjU4ZGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3NzJjMDJkOTgyNzUzNTBiNDZlYjlmZWQ3OGNkYjYzYjQ5MDM5MjMzY2Y0YmQxMDk4YTExMmY4YmUyZTNiNGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNiNWRlNGRkMjMyMGI4NTZhMjM4MzQ0NWVjZDUzZDI4MGRmYmUzOThlZGYzOTY3YzY5ZDRmZGI4N2MxNTMwYmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVhNmJiM2RlNGZjZDRkM2U5M2NiZjI4ZDdiZWNjMmI4MTFiNjllYzczYThjYTU4YmMxZWMxMWMxYWMzZjcwZjgifQ"
         },
         {
-          "resource": "repo://src/hhemt/status_recovery.py#L760-L809",
+          "resource": "repo://src/hhemt/status_recovery.py#L761-L810",
           "version": "repo-lines-v1:sha256:2c83d4ff9cdd592b1b66f12139c025027b10998824d2dcc9772ad886f29c039d:eyJzZWxlY3RlZExpbmVDb3VudCI6NTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE3M2E0Y2Q1MDhlNWI2MGY4OWUwMGQyMDkxZWEwODc5YjVmZjcwMmJiMzdjNWY4NzQwNTFhOTQ3NDAyYjIzOWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlhZDAxYTY1ZGU3YzVlNDhhZWQ5NTJkZmRlYzNjYTExZmNmMzE0OWMwNjdhMGEwODAyMTJiZWVjOGUxNjhjNzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
@@ -423,14 +423,42 @@
           "version": "repo-lines-v1:sha256:ab8ccf5422b1e6905999219bbc857d06e88bb01bf8bdfac64cf862e8fb459230:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFlNTliMGI5ZjIzODM2ZTg4OWRlMzNjNTRkYzg1NjZmYjAzYzM2NDdkYjZlNDk1ZDRhNTdiZjZiZmI4ZjM3NDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJjNjVkOWRkNzk0Mjk5NDI2NDdkMWM2MDFkNzMwOTlkZTA3NzI2YTIzOTNlYWM3NjcxNTBiYzRlYTQxZTRiMGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUyNTE1ZTc2YTA4NzdjZWFjNDMzOTY3NWE5YTQ1OTZhN2NjOWFkNDQzZGEyYmRmNTJhN2FjODkxM2JjZGZlNzAifQ"
         },
         {
-          "resource": "repo://src/hhemt/status_recovery.py#L773-L799",
+          "resource": "repo://src/hhemt/status_recovery.py#L774-L800",
           "version": "repo-lines-v1:sha256:c63342de1ea841b80089d7a110a1625f4049f595a23ac6bba36a7cb34032daaf:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAwODAzMjQzYTI0NWQyODFiNzY1MjFkNmEyYjRjNWNlMWRiZGM0ZDJlNWQ4NjI4MGEwMzQxNDg4ODY5ZTU3YzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQwMDEwNWUwYTY4NTIxYzNkMzMyNjE1MzkwZTg1OWUzOWNmMjQxMjc0YTdkNzgxZDE5NmEzYWRhMDdiMTBmZDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFjOGI0MjE5OGIzODQ4NmVlZjJhZWEwODI2MmI3OTkwYWQ1ODk3NDE5YTIyZmM5ZjdjMWNmYjQyNTE5ZjA0M2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIzNzVhZDJlZDNjNDM0MjI4NGYyZWY2N2U2NzVhZThhOTRlNThhZTNhYjgwNTVhY2UzNjQ4OWNkNzQ1MmU2OTkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_fa427527e9e04c84bbeadd32303d653f",
+      "statement": "With launch release required, the run plan fails on a missing or malformed release record and holds non-removed scenarios omitted from the released list rather than producing solver entries for them.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/run_plan.py#L155-L179",
+          "version": "repo-lines-v1:sha256:13e15f2311fe88676db8d8038b3239a554d4d3d9f68182a98ab41b002f896ffe:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM3MzFjMmQ5MjNjZDY3ZjJmNTdmNzE2NTAwZmM0NDRjNzJlNTBkNzY5MDM2YmRlN2UyOTEzMWFlZTI4MjdjNDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmZGVjMmQxODU4YjM3OWZmZDZlNDBlMWQwOWQ4ZmUzZTMxNzNlZTAwMjY5NGU3NzM5YjFkMzBjMGQ0ZTI5ZmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZmOTc3YjdlOGQxZmYwMzdlNGZhNzE1NWY2OWYzN2NjM2FjNjkyYjQ3ZGM2NWJmNTAwOGJkMmNhMDQ1MWFhM2UifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/run_plan.py#L193-L229",
+          "version": "repo-lines-v1:sha256:25d777e1fe36ef311b2452a3e866833c464b5b3d83842cea5de931eb12215907:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM2YzBmOWZlZGYzYzI2NGViOWIzOWIzOTczYjg0NDFmMzU5ZDQ5NTk5YTMyZmJiMmI4ODhmYWQyMjA4NTBkZmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJhNGYyMDFmZTNmNWI3MmFjOTMzMTU2ZjYwNGZkYmQ5MDZkZmM4NzZkY2I1YTdmZjhmNmYyM2ZjMDZiYWFiOTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjljM2NlNWI1MmQzZjUzMzViM2RiYmY1M2RmZGQzOGRkMzI0NDAxMzc5ZWU2YjczMzIzYzBmMTUzZGQ1MzE1NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc3NGVkYzkxMjAwNzdmOTk5MTMwZjcyZTU1Njk4OWJlMmRlOTlkODQxYzIxZTU1OTk4YWFiMWIyNjE0MjJmMWMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f45c5678154249c2b58a09ad59894e77",
+      "statement": "Preparation records the selected adapter's stage-0 verdicts and prepared file hashes for non-removed scenarios, reports incomplete verdicts after writing the record, and publishes no simulation completion state.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/analysis.py#L2378-L2392",
+          "version": "repo-lines-v1:sha256:75c0eea4356084fc79e3fff742bae03ee60ddd7bb5811aba6943d37ff71479f7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFiZjlhNzhlYTUzZGEzMzExNDZkY2FhMTg2NGU2OTJkMjA4Yjg5MzVjZmM0MTk0MDhkNDMyNjkwMmQyNzE3MWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEwYWE1NjA0M2YyZWExYzcyZmQyMDI0ZmY5NzI5YmM2ZGUxNDNkNjNhNjExYWYwZTA2ZmNjY2E5NDJjMzBkZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZhYzlmN2JmMjYyNTE1ZTcwOWIyNTk3NWM5N2IyN2NhZWQ1NWNkODdjYzY0Y2UyNDg5YmQxNGMwODJkNzE3YzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUwNmVhMjliMDM3OTdhOGYwZmUwMjFhMGQxZjUwMGYwYTNkYzI1OTYyYTRmZDEyMjE2Y2E3MTNkMjRmNmMwZDYifQ"
+        },
+        {
+          "resource": "repo://src/hhemt/analysis.py#L2420-L2473",
+          "version": "repo-lines-v1:sha256:a7a67b209c361bb2773fb7ba5d9f53522a1dddcf65316cf612ec81dd7541fcbc:eyJzZWxlY3RlZExpbmVDb3VudCI6NTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM1ZTk5YTUwMWM0MmY0ODliNDVhNzY5MTBlNzI5NGVkYzhmNWMyMmMxYWY3OWVkYjM2NmQ2NzE0ZGNkYjJhZWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxMDQyNGJkZTNhZDkxZmY4ZGFlYTgxYTRhYTUwNGIyZmU5ZDM3OTIzZjU5Mzc5MTUyZDU0M2Q3YjRkZWFmNzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYxMjBhZTk1MmJiZDg5ODY5NjE5NzBkMDAzNTYzMGY4NWU4ZDkyZjY1NjIzZDdiZjY4YjdkNDZkMmI3MTgyODMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY4MDQyMWMyZDllYjM5ZjYwMGE5OTQwOGI0YWY2NjA4ZjY2ZTMzMDM5ZDgwYTc2MmIyMDIxMTZhMGEzYjU0NTcifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-22T05:21:39.245Z"
+    "at": "2026-12-26T05:24:47.952Z"
   }
 }

@@ -5,7 +5,7 @@ description: In-process exploratory calculations, exact and magnitude comparison
 tags: [eda, sensitivity, validation, reproducibility, reporting]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:21:39.245Z
+    at: 2026-12-26T05:24:47.952Z
 sources:
   - id: openwiki-source-5875ee0e4ad357ecdc2127d4
     resource: repo://docs/how-to/model-selection-procedure.md
@@ -39,7 +39,7 @@ sources:
     resource: repo://src/hhemt/processing_analysis.py
   - id: openwiki-source-630a3d49c499442e264038ab
     resource: repo://src/hhemt/report_renderers/errors_and_warnings.py
-generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
+generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
 ---
 
 # EDA and sensitivity verification
@@ -86,6 +86,14 @@ The cross-simulation check normally compares sensitivity members against a refer
 Summary checks read through each member's combined-output retrieval, which can resolve a verified consolidated summary slice after per-scenario stores were reclaimed. They label the instrument `summary_tier`, with float32 epsilon as the coarsest disclosed floor when depth is included. They cannot establish raw double-precision identity below that floor.
 
 Cross-solver hydraulic comparison is not an exact-equality check. Its reader checks grid identity, projects native mesh fields onto the prepared DEM grid, and derives missing depth or elevation against the verified terrain used by that adapter. Matching variable names are not sufficient: the comparison also checks that their mode-specific definitions agree.
+
+## Compare surface results across analyses
+
+`hhemt.comparison.compare_analyses(analysis_a, key_a, analysis_b, key_b)` joins the two simulation tables by `(year, event_type, event_id)`, or by configured `weather_event_indices` when the standard columns are unavailable. Both sides must use the same key columns and contain exactly one row per storm. A storm missing from either side or duplicated within one side raises a `ProcessingError`. Each matched key resolves to its own `event_iloc` on each side, so table or output event order need not agree.
+
+The comparator computes each prepared-grid digest from its system's actual CRS, affine transform, and shape. Matching digests permit direct comparison. Otherwise pass a `ResamplingRecord` containing already-resampled fields; the comparator does not perform the resampling. Its source digest must match one analysis, and the resampled fields must carry that analysis's `event_iloc` labels. The comparator recomputes the destination digest from the supplied fields' CRS, cell centres, and shape and rejects a mismatch against the other analysis's grid, regardless of digest strings declared in the record.
+
+For each storm, a cell enters the comparison only if depth and water-surface elevation are finite on both sides and either depth is strictly above `wet_threshold_m` (default 0.10 m). Results keyed by storm include the number of cells compared, wet counts for each side and their intersection, flood area for each side, signed A-minus-B bias and RMSE for both fields, and maximum absolute depth difference. An empty wet union gives zero counts and areas and `None` for the error statistics.
 
 ## Raw identity versus clean/resume comparison
 

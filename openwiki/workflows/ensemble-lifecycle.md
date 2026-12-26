@@ -5,7 +5,7 @@ description: Follow a configured ensemble from CLI or Toolkit through generated 
 tags: [workflow, ensemble, snakemake, execution]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:21:39.245Z
+    at: 2026-12-26T05:24:47.952Z
 sources:
   - id: openwiki-source-8047fbcee71830876d19eaad
     resource: repo://src/hhemt/adapters/_hecras_family.py
@@ -15,6 +15,8 @@ sources:
     resource: repo://src/hhemt/cli.py
   - id: openwiki-source-60f171403b0ab391199f1a82
     resource: repo://src/hhemt/consolidate_workflow.py
+  - id: openwiki-source-d09e93f9eb5acb46f8a03c17
+    resource: repo://src/hhemt/experiment_definition.py
   - id: openwiki-source-92e2fc947ca4b9baa7efe321
     resource: repo://src/hhemt/orchestration.py
   - id: openwiki-source-a4d8f719ac710d6d204d0826
@@ -45,7 +47,7 @@ sources:
     resource: repo://src/hhemt/toolkit.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
+generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
 ---
 
 # Ensemble workflow lifecycle
@@ -88,6 +90,8 @@ The generator uses event IDs in wildcarded flags and maps them to integer event 
 
 `RunPlan` enumerates adapter–event pairs in adapter registration order and supplies the keyed run tokens and stage flags. Events with a pending or completed removal record are omitted from per-event work without changing their original integer indices; report page targets still include those events. Sensitivity members use the persisted class table to plan only their head adapters.
 
+With `hecras_solve_requires_launch_manifest` enabled, `RunPlan` intersects the non-removed event set with `released_scenario_ids` in the analysis-level `launch_release.json`. It records the remaining non-removed events in `held_scenario_ids`; those events get no launch entries, but stay in the full event list used for report targets and runner indices. A missing, unreadable, or malformed release record refuses planning. Release membership admits work; it does not certify that preparation or solve has completed.
+
 ### Setup and preparation
 
 Generated setup calls each enabled adapter's provision step to assert its native build; it does not request compilation into shared software directories. Build native solver targets before launching. Container execution skips the native build assertion because solver executables live in SIF images.
@@ -100,6 +104,10 @@ Preparation asks the runoff interface for the sources selected by the enabled ad
 
 On a non-overwrite preparation of an already prepared scenario, each enabled adapter that supplies an input stamp is compared with its recorded stamp. A mismatch reruns only that adapter's input writer, resets its simulation completion, failure budget and processing output records, and removes its event's run/process flags and terminal sentinels. Other models and analysis-level consolidation flags are not reset here. The new stamp is written last, so an interruption before that write leaves the adapter eligible for re-preparation. Missing stamps, including those on older scenarios, are not compared. For HEC-RAS this input writer replaces the event run directory with a copy of the shared build before writing the new plan and unsteady inputs.
 
+#### Prepare launch inputs without submitting solve
+
+`hhemt run-experiment --prepare-launch-inputs` takes a separate branch after toolkit-pin verification and override confirmation. Specify `--prepare-launch-inputs-model KEY` when the analysis lists multiple adapters; a single listed key can be inferred. The branch prepares system and scenario inputs, then runs at most stage zero of the selected adapter for each non-removed event, reusing complete preparation. It writes `launch_inputs_prepared.json` with per-event preparation verdicts and file digests, then raises if any event was not judged complete. It does not set simulation completion or emit a run flag. This record describes preparation, not release approval.
+
 ### Model execution and processing
 
 The model runner asks the selected adapter to check its native build; container mode skips that check. The solver process exiting is not enough: the runner applies the model's completion check before emitting `c_run`. Processing refuses models that have not completed, checks processing and summary log fields, verifies that expected model summary stores exist and can be loaded, then runs guarded reclaim before emitting `d_process`.
@@ -108,7 +116,9 @@ The shared launch loop starts at the first unfinished stage when resuming, asks 
 
 With `require_launch_provenance` enabled, the TRITON-SWMM launch is attested just before spawning. A native launch requires a build receipt matching the executable digest and configured solver commit; an image launch records the image identity and in-image executable instead. A reused completed run does not spawn and does not receive a new launch record.
 
-The two HEC-RAS event stages are inside one model/event run rule, not separate DAG rules. `prepare` uses its configured Wine image and requires a successful preparation record and solver input files. `solve` uses native `RasUnsteady`, configured either in an image or through an engine directory, and requires the solver finish line and a plan HDF with results. A retry can reuse completed preparation unless an unfinished solve has already written a `Results` group into the input plan HDF; then preparation runs again to replace it. The launcher builds each command separately; serial-only launch removes the inner MPI/SLURM launcher, not image wrapping or the scheduler job that hosts the rule. See [HEC-RAS adapters](../integrations/hec-ras-adapters.md).
+The two HEC-RAS event stages are inside one model/event run rule, not separate DAG rules. `prepare` uses its configured Wine image and requires a successful preparation record and solver input files. `solve` uses native `RasUnsteady`, configured either in an image or through an engine directory, and requires the solver finish line and a plan HDF with results. In the default ungated chain, a retry reuses completed preparation unless an unfinished solve has already written a `Results` group into the input plan HDF; then preparation runs again to replace it. The launcher builds each command separately; serial-only launch removes the inner MPI/SLURM launcher, not image wrapping or the scheduler job that hosts the rule. See [HEC-RAS adapters](../integrations/hec-ras-adapters.md).
+
+On the gated native solve path, an incomplete stage zero is a refusal rather than permission to regenerate inputs in the solve job. Even for a released event with complete preparation, the solve command verifies `launch_manifest.sha256` in the event directory before starting `RasUnsteady`; a missing manifest or a failed file check refuses startup. Neither a release record nor a matching manifest substitutes for the finish marker and result HDF.
 
 In a sensitivity master Snakefile, each head adapter has its own run and process rules. For analysis-wide `which="both"`, the process rule receives the descriptor's own scope: `both` for coupled adapters, `TRITON` for surface-input adapters, and `SWMM` otherwise. A narrower explicitly requested scope is passed through unchanged. The rule depends on its own run flag and member inputs, so a standalone SWMM process step does not implicitly wait for a surface solver. Serial-only simulation rules have priority 20 versus 0 for other simulation rules; this is scheduling preference, not an additional dependency.
 

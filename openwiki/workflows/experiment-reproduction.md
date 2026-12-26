@@ -1,16 +1,20 @@
 ---
 type: workflow
 title: Case studies and DOI reproduction
-description: Distinguish template-based case acquisition from runnable-bundle ingest, including input materialization, schema checks, external HPC profiles, image rebuilding, and reprex validation limits.
+description: Run a portable experiment definition or reproduce a published bundle, from toolkit pins and launch preparation to input materialization, target HPC profiles, and validation limits.
 tags: [reproducibility, doi, case-study, bundle, container]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:21:39.245Z
+    at: 2026-12-26T05:24:47.952Z
 sources:
   - id: openwiki-source-7a81d87b7263dea117027463
     resource: repo://docs/how-to/doi-roundtrip-e2e.md
+  - id: openwiki-source-dd57620d9cc3d063f1be32a1
+    resource: repo://docs/how-to/running-an-experiment-definition.md
   - id: openwiki-source-8047fbcee71830876d19eaad
     resource: repo://src/hhemt/adapters/_hecras_family.py
+  - id: openwiki-source-21b9d8cf4c93042742d6c138
+    resource: repo://src/hhemt/analysis.py
   - id: openwiki-source-1e6bf8fb0554c9f030b787ad
     resource: repo://src/hhemt/bundle/__init__.py
   - id: openwiki-source-a894331b70fe7231b86aa5ca
@@ -29,16 +33,26 @@ sources:
     resource: repo://src/hhemt/config/reprex_taxonomy.py
   - id: openwiki-source-88825e64a5247cf5e2aa69d7
     resource: repo://src/hhemt/config/system.py
+  - id: openwiki-source-d09e93f9eb5acb46f8a03c17
+    resource: repo://src/hhemt/experiment_definition.py
   - id: openwiki-source-4acf236050b6b0f83a798bc5
     resource: repo://src/hhemt/experiments.py
   - id: openwiki-source-76507eb2d2ecd573f79f8fd2
     resource: repo://src/hhemt/run_simulation.py
   - id: openwiki-source-2ab907e5933670879507da45
     resource: repo://src/hhemt/sif/identity.py
-generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
+generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
 ---
 
 # Case studies and DOI reproduction
+
+## Run an experiment definition
+
+`hhemt run-experiment --experiment DIR --cluster CLUSTER` reads `DIR/experiment.yaml` for the system and analysis configs, declared inputs, cluster-specific HPC profile, container declaration, and toolkit pin. It checks the pin before building the case and requires explicit confirmation for descriptor overrides; use `--yes` for a non-interactive override.
+
+For preparation without solve, add `--prepare-launch-inputs`. With one configured adapter, the key is optional; with several, add `--prepare-launch-inputs-model KEY`. Omitting a required key, naming an unregistered or unlisted key, or passing the selector without the preparation flag is a configuration error (exit 2). The last case is rejected before loading the definition; selection against the configured adapter list follows the pin check and override gate.
+
+Preparation runs stage 0 for the selected adapter on each non-removed scenario and records its verdict and file hashes in the analysis-level `launch_inputs_prepared.json`, without marking the scenario solved. With `--dry-run`, the command still checks the definition, overrides, and adapter selection but skips stage preparation.
 
 ## Two acquisition paths
 
@@ -97,9 +111,9 @@ The reprex extractor replaces an existing extraction destination, but refuses a 
 
 | Reprex bucket | Fields and reproduction consequence |
 | --- | --- |
-| Experiment | Keep `hecras_mesh`, `hecras_mannings`, and `hecras_pipe_node_min_area_m2`. Breakline and refinement-region files travel under the nested path policy above; the roughness mode and named node area floors are settings, not replacement data supplied by the cluster. |
+| Experiment | Keep `hecras_mesh`, `hecras_mannings`, `hecras_pipe_node_min_area_m2`, `hecras_pipe_node_location_override_m`, `hecras_pipe_top_inlet_burial_limit_m`, and `hecras_pipe_top_inlet_burial_exempt_nodes`. Breakline and refinement-region files travel under the nested path policy above; roughness, node area floors, explicit node placements, and burial rules are experiment settings, not target-cluster amendments. |
 | Experiment | Keep `solver_images`: the per-adapter, per-stage declarations pin the executable or image digest. The declaration does not package the engine directory or guarantee the corresponding SIF exists on the target. |
-| Experiment | Keep coupled capture switches and diagnostic links, node-volume and exchange-hold settings, conduit attribution and node tracing, hydraulic hypothesis switches, coupling interval/lag, substep and flood booking, report step, solver C flags, and `require_launch_provenance`. These control the run, the evidence it requires, or the outputs it produces. |
+| Experiment | Keep coupled capture switches and diagnostic links, node-volume and exchange-hold settings, conduit attribution and node tracing, hydraulic hypothesis switches including `swmm_stock_ponding` and `swmm_flood_head_cap`, coupling interval/lag, substep and flood booking, report step, solver C flags, and launch-evidence settings `require_launch_provenance` and `hecras_solve_requires_launch_manifest`. These control the run, the evidence it requires, or the outputs it produces. |
 | HPC | `hecras_threads`, `n_omp_threads`, `prepare_runtime_min`, `hpc_time_min_per_sim`, queue and retry controls are carried settings that the reproducer can revisit for the target; the real HPC profile is external. The per-scenario consolidation memory and runtime fields are also HPC settings, unlike `toggle_consolidate_timeseries`, which is an experiment setting. |
 
 Stage assets are separate from ingest's standard SIF matrix rebuild. Obtain the Wine preparation SIF externally and file it under the target `container.sif_root` with `hhemt import-image`. Supply the solve SIF the same way, or install the native engine where the solve entry can resolve it. Stage verification hashes the actual image or executable against the declared pin and reports the adapter and stage on mismatch. This requirement can apply even when the analysis is marked `native`, since a launch stage can name its own image.

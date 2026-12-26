@@ -5,7 +5,7 @@ description: Local test selections, CI admission and execution, build venues, ca
 tags: [testing, development, cache, slurm]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:21:39.245Z
+    at: 2026-12-26T05:24:47.952Z
 sources:
   - id: openwiki-source-c76dbd374b147a4d382c3c19
     resource: repo://.github/workflows/compile-tests.yml
@@ -23,6 +23,8 @@ sources:
     resource: repo://.github/workflows/solver-remainder.yml
   - id: openwiki-source-4f2678f93d3fd3835f9f2909
     resource: repo://.github/workflows/test.yml
+  - id: openwiki-source-ec50205dadc31ac04ae975c2
+    resource: repo://.github/workflows/type-gate.yml
   - id: openwiki-source-5fd879e8b1a9ca380f062f2d
     resource: repo://conftest.py
   - id: openwiki-source-193053215eb2d471ac4f675e
@@ -59,7 +61,7 @@ sources:
     resource: repo://src/hhemt/suite/partition.py
   - id: openwiki-source-1eb6a61d042052ba1402c2eb
     resource: repo://uv.lock
-generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
+generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
 ---
 
 # Development checks, suite campaigns, and fixture caches
@@ -79,7 +81,7 @@ Supported recipes, for a checkout with its test sources restored:
 | Recipe | Population / consequence |
 | --- | --- |
 | `just test path/to/test.py` | Passes a narrow pytest selection through the Python 3.12 hook environment. |
-| `just test-fast` | Conda-backed Gate A: excludes slow, compile-tier, and Snakemake-subprocess tests; forbids compile. |
+| `just test-fast` | Conda-backed Gate A: excludes slow, compile-tier, and Snakemake-subprocess tests; it does not grant venue permission. |
 | `just test-no-compile-no-subprocess` | Includes non-slow and slow tests outside those two special tiers; xdist uses all cores with `loadgroup`. |
 | `just test-gated` | Gate B: no built-in marker filter, requires the compile tier, writes a JSONL ledger, and inherits rather than declares the build venue. |
 | `just test-full` | Runs F via `scripts/full_suite.py`: disk-checked local selection with per-test evidence, not a release gate. |
@@ -97,6 +99,7 @@ The hook-backed QA environment and conda Gate A use the same marker expression, 
 - **Hosted toolchain (H)** runs six named modules serially with toolchain permission and the compile tier required, not the whole compile tier. The former single-simulation hydrology continuity node is no longer selected, and H does not select the single-simulation module. The multisim concurrency-monitoring node remains explicitly deselected; the former end-to-end multisim deselection is gone with the removed node. An exact pass record for the compile-relevant tree can replace a fresh run unless `force_full_run` is set. A cache hit is prior pass evidence, not a new compile or per-node record. The scheduled `solver-remainder` runs its own explicit serial selection.
 - **Hosted solver measurement** is a separate manually dispatched diagnostic. Eight serial shards each compile independently and record the node inventory, compile and test wall times, and per-node outcomes. The report checks that the shards cover the literal selection exactly once with complete commit-bound records. It compares setup-plus-body seconds only where both the hosted and supplied Rivanna records have passing timings. Neither this comparison nor the remainder's provisional outcome file is itself release evidence.
 - **Locked gating versus diagnostics.** Developer checks use `uv sync --locked --extra test --extra docs`; the separate compile gate uses a conda toolchain and a locked test install. Determinism reruns resolve the subject to one commit before repeating the workflow and comparing artifacts. Named-node diagnostics use a separate harness checkout and run in the subject environment. They can run nodes alone or deliberately install an experimental constrained package set; the workflow checks that set against the recorded environment. That arm is not a substitute for the locked required checks.
+- **Certified-stack type gate** is separate from `just qa` and the pytest tiers. It caches the Conda environment by `environment.yaml`, installs the pinned SWMM packages without dependencies on every run, and points `HHEMT_TY_ENV` at that activated prefix. It checks the generated type overrides, verifies that they are in force, then runs `ty check --error-on-warning`. Reusing the environment does not reuse a type-check verdict.
 
 Both solver diagnostics check `tests/cluster_only_nodes.toml` against the digest in `scripts/full_suite.py` before setting up the toolchain. That check binds the cluster catalogue; it does not select the hosted tests. Each diagnostic owns its own literal pytest node list. Both retain the bundle runnable-set and SWMM-only path checks, but no longer select the all-model or TRITON-only integration groups from the same module, or the single-simulation hydrology continuity node. The measurement includes the SWMM and TRITON-only compile nodes; the remainder does not. Use the workflow command, not the catalogue or a previous ledger, to identify either current selection.
 
@@ -110,7 +113,7 @@ The isolated launcher also accepts `--nodes` to bypass collection and run explic
 
 ## Two independent compile declarations
 
-`HHEMT_COMPILE_VENUE=toolchain` permits guarded launches in tests; an unknown or absent venue does not grant permission. `HHEMT_REQUIRE_COMPILE_TIER=1` is a separate anti-silence requirement: compile-tier skips must not count as a gated success. `just test-gated` sets only the requirement. The isolated CI job, compile-bearing CI step, and cluster suite scripts supply venue permission.
+`HHEMT_COMPILE_VENUE=toolchain` permits guarded launches in tests; an unknown or absent venue does not grant permission. `HHEMT_REQUIRE_COMPILE_TIER=1` is a separate anti-silence requirement: only the exact value `1` makes a compile-tier skip a hard failure. `just test-gated` sets only the requirement. The isolated CI job, compile-bearing CI step, and cluster suite scripts supply venue permission.
 
 The `pytest-admission` launch guard replaces the former root collection fixture guard. Its configured sinks include compilation, image-stage execution, and workflow launches; its executable and module lists cover build tools, solver binaries, MPI, scheduler and container launchers, and Snakemake. The toolchain token relaxes those launch refusals. Independently, the application refuses guarded compilation and SWMM execution during a pytest test phase without permission; ordinary non-pytest runs are outside that predicate.
 

@@ -5,7 +5,7 @@ description: Traces solver outputs through scenario datasets into analysis and e
 tags: [outputs, datatree, zarr, netcdf, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:21:39.245Z
+    at: 2026-12-26T05:24:47.952Z
 sources:
   - id: openwiki-source-50e34414937b57290a25c934
     resource: repo://docs/reference/output-data-model.md
@@ -25,6 +25,8 @@ sources:
     resource: repo://src/hhemt/cf_conventions.py
   - id: openwiki-source-4f89e2f29a238af7aa2648fe
     resource: repo://src/hhemt/comparison.py
+  - id: openwiki-source-61d64405d5956ae8ea9a2d7c
+    resource: repo://src/hhemt/coupling_diagnostics.py
   - id: openwiki-source-8d801180266bd00dab7027f9
     resource: repo://src/hhemt/eda/raw_byte_identity.py
   - id: openwiki-source-51e3de6ce2768ffa36863efa
@@ -43,7 +45,7 @@ sources:
     resource: repo://src/hhemt/utils.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
+generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
 ---
 
 # Processed stores and consolidated DataTree
@@ -108,6 +110,10 @@ tree = analysis.process.open_datatree()
 ```
 
 The reader refreshes the log from disk and requires `datatree_consolidation_complete is True`; a directory on disk is not enough. It opens the tree with caching and initial chunking off, then Dask-auto-chunks non-object variables and non-index coordinates using the stored chunk shape when available. Object columns remain lazy and unchunked because Dask cannot infer their element size; index coordinates are left alone. Current publication rebuilds a consolidated-metadata index and checks its currency. The older reference's blanket statement that stores have no consolidated metadata does not describe this writer.
+
+Coupling diagnostic identifiers, such as decoded node and link labels, use fixed-width Unicode sized to the names rather than object dtype. The object-column handling still matters for existing stores and decoded dates that use object dtype.
+
+Metadata indexing and analysis completion are separate. The underlying `open_store()` uses the Zarr index when the root advertises one, or reads group metadata directly when no index exists. `prefer_index=False` forces a direct read even if an index exists. This fallback permits opening an older unindexed store; it does not bypass the analysis reader's completion gate.
 
 ## Native-mesh surface results and GeoTIFF export
 

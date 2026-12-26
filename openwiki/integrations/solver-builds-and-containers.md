@@ -5,7 +5,7 @@ description: Native TRITON and SWMM builds, HEC-RAS geometry preparation and sta
 tags: [solver, compilation, containers, apptainer, identity]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:15:16.549Z
+    at: 2026-12-26T05:24:47.952Z
 sources:
   - id: openwiki-source-9b00d480292dea607c832ef8
     resource: repo://containers/README.md
@@ -59,7 +59,7 @@ sources:
     resource: repo://src/hhemt/system.py
   - id: openwiki-source-5fee4361564019699ffd6a76
     resource: repo://src/hhemt/validation.py
-generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
+generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
 ---
 
 # Solver builds and container identity
@@ -86,9 +86,9 @@ With `require_launch_provenance` enabled, a `tritonswmm` launch checks provenanc
 
 In native setup, `--build-hecras2d`, `--build-hecras2dloose`, and `--build-hecras2dpipe` request terrain and preprocessed geometry for their respective adapters, not compilation of HEC-RAS. Without a request, provisioning checks for a successful shared preparation record and the geometry HDF, and names the flag if those are missing. Events reuse the shared artifacts and preprocess their own plans.
 
-The shared directory is keyed by mesh mode and variable-mesh settings where applicable, prepared grid, HEC-RAS release, inflow source, effective roughness identity, and the shipped preparation-script digest. The land-cover roughness identity includes the prepared roughness raster's hash and class step. The pipe adapter also keys the directory on the SWMM model, supplied supplementary CSVs, pipe translator source, and configured node minimum areas.
+The shared directory is keyed by mesh mode and variable-mesh settings where applicable, prepared grid, HEC-RAS release, inflow source, effective roughness identity, and the shipped preparation-script digest. The land-cover roughness identity includes the prepared roughness raster's hash and class step. The pipe adapter also keys the directory on the SWMM model, supplied supplementary CSVs, pipe translator source, node minimum areas and location overrides, any burial limit, and any nonempty exemption list.
 
-The shared build and per-event plan preprocessing run in the user-provisioned Wine `prepare` image. On the native route the event's `solve` stage runs `RasUnsteady` in a separate image or a user-installed engine directory. These per-adapter `solver_images` entries identify execution artifacts, not shared geometry freshness; they also differ from the partition-derived TRITON SIF. The native solve recipe takes the user-supplied Linux solver and adds two MKL vector-math libraries from a pinned, checksum-verified wheel. The [HEC-RAS adapters](hec-ras-adapters.md) page covers the supported routes and event artifacts.
+The shared build and per-event plan preprocessing run in the user-provisioned Wine `prepare` image. A new shared build requires both `solver_images.<key>` stage entries to be configured, but it executes only `prepare`. An event's native `solve` stage runs `RasUnsteady` in a separate image or a user-installed engine directory; the alternate pipe Wine route runs Ras.exe and refuses an engine directory for that stage. These per-adapter entries identify execution artifacts, not shared geometry freshness, and are distinct from the partition-derived TRITON SIF. The native solve recipe takes the user-supplied Linux solver and adds two MKL vector-math libraries from a pinned, checksum-verified wheel. See [HEC-RAS adapters](hec-ras-adapters.md) for the stage completion checks.
 
 ## Images are resolved from identity
 

@@ -5,7 +5,7 @@ description: How consolidated analyses acquire RO-Crate provenance, how publicat
 tags: [provenance, ro-crate, publication, licensing, globus]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:15:16.549Z
+    at: 2026-12-26T05:24:47.952Z
 sources:
   - id: openwiki-source-d6a9eb56960e984a3cd0cce3
     resource: repo://CITATION.cff
@@ -43,7 +43,7 @@ sources:
     resource: repo://src/hhemt/system.py
   - id: openwiki-source-5fee4361564019699ffd6a76
     resource: repo://src/hhemt/validation.py
-generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
+generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
 ---
 
 # Provenance, licenses, publication, and transfers
@@ -67,7 +67,7 @@ Set `require_launch_provenance: true` in the analysis to check actual `tritonswm
 - **Host:** Records the executable's resolved path and SHA-256 and includes its adjacent build receipt. A missing executable or receipt, a digest mismatch, or a receipt commit that differs from the resolved pin refuses the spawn. An absent or unresolvable pin also refuses it. The record holds the refusal reasons.
 - **Container:** Records the resolved SIF path and SHA-256 and the executable path inside it. A missing image or unresolvable pin refuses the spawn. The gate does not hash the executable inside the image, compare it with a host receipt, or verify that the image was built from the pinned commit.
 
-These are local build and launch records. The normal RO-Crate emitter does not read them, and the default data-deposit set does not select either JSON file. A launch record is evidence of the attempted spawn, not a solver completion verdict.
+The build receipt and launch record document the local executable build and attempted spawn, not solver completion. They are not inputs to the normal RO-Crate emitter and are not selected by the default data deposit. For archive and deposit evidence, consult the crate and the published record, respectively.
 
 ## License is an archived contract
 

@@ -5,7 +5,7 @@ description: Configuration-selected execution locus, per-rule versus single-allo
 tags: [hpc, slurm, resources, mpi, gpu]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:21:39.245Z
+    at: 2026-12-26T05:24:47.952Z
 sources:
   - id: openwiki-source-285b1969e3dfb9f60551e7ab
     resource: repo://docs/how-to/hpc-profile-setup.md
@@ -33,6 +33,8 @@ sources:
     resource: repo://src/hhemt/config/analysis.py
   - id: openwiki-source-8c5027a2ab5d04823b61b767
     resource: repo://src/hhemt/config/hpc_system.py
+  - id: openwiki-source-d09e93f9eb5acb46f8a03c17
+    resource: repo://src/hhemt/experiment_definition.py
   - id: openwiki-source-18752212556e556350263bc4
     resource: repo://src/hhemt/gpu_bind_guard.py
   - id: openwiki-source-92e2fc947ca4b9baa7efe321
@@ -47,7 +49,7 @@ sources:
     resource: repo://src/hhemt/validation.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
+generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
 ---
 
 # SLURM execution and resource contracts
@@ -99,6 +101,8 @@ The HEC-RAS family declares only the serial launch form. Both `prepare` and `sol
 The serial `prepare` stage still runs under Apptainer in its own Wine image. In the current native solve route, `solve` runs the Linux engine in a separate image or, for a `solve` engine entry, directly from the installed engine directory. The shared geometry build uses the same digest-based image resolution through a setup helper rather than an event launch. Neither an image nor a host engine entry changes the workflow's scheduler locus. See [HEC-RAS adapters](../integrations/hec-ras-adapters.md) for the stage and route details.
 
 An explicit `hecras_threads` also changes the regular and sensitivity simulation rules: they request the CPU simulation partition, one task on one node, that many CPUs per task, no GPUs, and at least 32,000 MB. Without it, the rules keep the run mode's resource request even though the HEC-RAS launch remains serial.
+
+`hhemt run-experiment --prepare-launch-inputs` bypasses that workflow submission path. It runs stage zero for the selected adapter through the same stage assembly and image wrapping, without starting solve or writing simulation completion evidence. Its preparation record is not evidence that a SLURM simulation rule ran.
 
 The HEC-RAS shared geometry and event plan preprocessors each pass a six-hour Ras.exe timeout. The alternate pipe Wine compute route has its own six-hour Ras.exe limit; the shipped native solve route invokes `RasUnsteady` without that script timeout. These internal limits do not extend the simulation job's allocation: the event rule's runtime is based on `hpc_time_min_per_sim` (30 minutes if unset), with any applicable in-rule allowance in the regular workflow. Size that budget for the whole event chain, not just the native solve.
 
