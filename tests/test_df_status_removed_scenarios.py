@@ -12,7 +12,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from tests.fixtures.golden_trees import construct_golden_analysis, dry_run_plan
+from tests.fixtures.golden_trees import construct_golden_analysis
 
 
 @pytest.fixture(autouse=True)
@@ -31,12 +31,13 @@ def _slug(analysis, event_iloc) -> str:
 
 def _removed_tree(golden_extractor):
     """The multi-sim golden with scenario 0 removed through the real recorded-before-delete removal and the other
-    scenarios left live, and the Snakefile planned (the status table reads its allocations)."""
+    scenarios left live, and the Snakefile written but not planned (the status table parses its allocations)."""
     from hhemt.scenario_records import capture_system_overview_inps, remove_scenario_directory
 
     system_dir = golden_extractor("multisim")
     analysis = construct_golden_analysis(system_dir)
-    dry_run_plan(analysis)
+    snakefile = Path(analysis.analysis_paths.analysis_dir) / "Snakefile"
+    snakefile.write_text(analysis._workflow_builder.generate_snakefile_content())
     models = list(analysis._get_enabled_model_types())
     evt = _slug(analysis, 0)
     sim = Path(analysis.analysis_paths.simulation_directory) / evt
@@ -59,6 +60,8 @@ def test_df_status_returns_the_captured_row_of_a_removed_scenario_and_the_export
     from hhemt.export_scenario_status import export_scenario_status_to_csv
 
     a = _removed_tree(golden_extractor)
+    allocations, parse_error = a._retrieve_snakemake_allocations()
+    assert parse_error is None and allocations, "control: the status table joins real allocations"
     removed = [i for i in a.df_sims.index if a._event_is_removed(i)]
     assert [int(i) for i in removed] == [0]
     assert len(a.df_sims) > 1, "control: a live scenario sits beside the removed one"

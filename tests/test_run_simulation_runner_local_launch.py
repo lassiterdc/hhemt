@@ -1,0 +1,50 @@
+"""The simulation runner reaches its launch outside a SLURM job.
+
+No solver starts: the runner runs over the committed multi-sim golden and only the stage loop is replaced.
+"""
+
+from __future__ import annotations
+
+import sys
+
+from tests.fixtures.golden_trees import construct_golden_analysis
+
+
+def test_a_runner_started_outside_a_slurm_job_reaches_the_launch(golden_extractor, monkeypatch):
+    """Property: with no ``SLURM_JOB_ID`` (a local or serial run) ``run_simulation_runner.main`` hands the scenario's
+    run to the core stage loop and returns 0 when the loop reports the simulation already complete.
+
+    Kills it: a name the launch needs that is bound only inside the SLURM-only block, which exits the runner 1 before
+    any launch (``UnboundLocalError``) while the same code passes inside an allocation.
+    """
+    import hhemt.run_simulation as run_simulation
+    from hhemt import run_simulation_runner
+
+    system_dir = golden_extractor("multisim")
+    analysis = construct_golden_analysis(system_dir)
+    model_type = analysis._get_enabled_model_types()[0]
+    launched: list[str] = []
+
+    def already_complete(run, model, **_kwargs):
+        launched.append(model)
+
+    monkeypatch.setattr(run_simulation, "run_launch_stages", already_complete)
+    monkeypatch.delenv("SLURM_JOB_ID", raising=False)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "run_simulation_runner",
+            "--event-iloc",
+            "0",
+            "--model-type",
+            model_type,
+            "--system-config",
+            str(system_dir / "system_config.yaml"),
+            "--analysis-config",
+            str(system_dir / "analysis_config.yaml"),
+        ],
+    )
+
+    assert run_simulation_runner.main() == 0
+    assert launched == [model_type]
