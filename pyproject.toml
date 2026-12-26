@@ -3526,6 +3526,12 @@ include = ["tests/test_supplementary_input_gate.py"]
 invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_surcharge_method_field.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_surface_compare.py"]
 
 [tool.ty.overrides.rules]
