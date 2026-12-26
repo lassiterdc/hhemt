@@ -90,3 +90,16 @@ def test_the_field_is_bucketed_classed_and_fingerprinted() -> None:
 
     assert fingerprint() == {}
     assert fingerprint(**{FIELD: 1}) == {FIELD: 1}
+
+
+def test_preflight_warns_that_the_released_solver_lacks_the_switch() -> None:
+    from hhemt import validation
+
+    def warned(value: int) -> list[str]:
+        result = _result()
+        cfg = SimpleNamespace(**{**_real_defaults(), "adapter_keys": ["tritonswmm"], FIELD: value})
+        validation._validate_coupling_diagnostics(SimpleNamespace(), cfg, result)
+        return [str(w) for w in result.warnings if FIELD in str(w)]
+
+    assert warned(0) == []
+    assert len(warned(1)) == 1

@@ -2966,6 +2966,15 @@ def _validate_coupling_diagnostics(cfg_system: system_config, cfg_analysis: anal
                     fix_hint=f"Return {name} to its default, or set swmm_diagnostic_exchange_hold=False",
                 )
     if getattr(cfg_analysis, "swmm_flood_head_cap", 0) != 0:
+        result.add_warning(
+            field="analysis.swmm_flood_head_cap",
+            message=(
+                "swmm_flood_head_cap needs a solver that carries the switch; the solver fork's develop branch "
+                "does not, and a solver without it runs as if the value were 0"
+            ),
+            current_value=cfg_analysis.swmm_flood_head_cap,
+            fix_hint="Set swmm_flood_head_cap=0 unless the solver was built from a branch that carries the switch",
+        )
         # Each of these sets the rule at the rim, books the coupled exchange as flooding, or moves the head to
         # another step than the limit, so the solver refuses the pair. The solver's other refused test switches
         # have no analysis field.
