@@ -3263,6 +3263,7 @@ _ANALYSIS_FIELD_UNITS: dict[str, str] = {
     "swmm_coupling_interval": "1",
     # A count of TRITON steps (0 or 1) by which the exchange reads SWMM behind, so dimensionless like the interval.
     "swmm_coupling_lag": "1",
+    "swmm_flood_head_cap": "1",
     "swmm_report_step_s": "s",
 }
 

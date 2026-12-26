@@ -344,7 +344,7 @@ def _coupling_diagnostic_settings(cfg_analysis) -> dict:
     if getattr(cfg_analysis, "swmm_stock_ponding", False):
         settings["STOCK_PONDING"] = 1
     head_cap = getattr(cfg_analysis, "swmm_flood_head_cap", 0)
-    if head_cap > 0:
+    if head_cap != 0:
         settings["FLOOD_HEAD_CAP"] = head_cap
     if getattr(cfg_analysis, "swmm_diagnostic_exchange_hold", False):
         settings["DIAG_EXCHANGE_HOLD"] = 1
