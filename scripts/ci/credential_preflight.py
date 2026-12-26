@@ -128,7 +128,7 @@ def check_expiry(expiry: Mapping[str, object], today: dt.date) -> list[Finding]:
         if name not in credentials
     ]
     stores = expiry.get("stores")
-    refresh = f" Refresh both stores: {'; '.join(stores)}." if isinstance(stores, list) and stores else ""
+    refresh = f" Refresh both stores: {'; '.join(map(str, stores))}." if isinstance(stores, list) and stores else ""
     for name, row in credentials.items():
         raw = row.get("expires") if isinstance(row, Mapping) else None
         if not isinstance(raw, str) or not raw.strip():
@@ -341,7 +341,7 @@ def _record_main(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").partition("\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
     check = sub.add_parser("check", help="side-effect-free pre-flight; exit 1 on any failure")
     check.add_argument("--expiry", default=str(EXPIRY_FILE))

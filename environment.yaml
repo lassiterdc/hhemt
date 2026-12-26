@@ -168,3 +168,5 @@ dependencies:
       # RO-Crate provenance core dependency (ADR-5/6/7); pinned for byte-determinism.
       - rocrate==0.15.0
       - pytest-admission==0.7.0
+      # Imported by scripts/ci/kill_matrix/gen_mutants.py, which the type gate checks; same pin as pyproject.toml.
+      - mutmut==3.8.1

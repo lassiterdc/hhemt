@@ -159,7 +159,7 @@ def build_section(rcb: dict, list_text: str, *, final: bool) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").partition("\n")[0])
     parser.add_argument("rcb_result", type=Path, help="the aggregator's rcb_result.json")
     parser.add_argument("--final", action="store_true", help='mark the section "measured" instead of "draft"')
     parser.add_argument("--report", type=Path, default=REPORT)
