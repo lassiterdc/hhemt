@@ -488,6 +488,16 @@ kind = "piece"
 fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
 
 [[node]]
+id = "tests/test_hecras_launch_patches.py::test_run_image_stage_falls_back_to_the_linked_analysis_hpc_config"
+kind = "launch-side"
+fate = "listed"
+
+[[node]]
+id = "tests/test_hecras_launch_patches.py::test_run_image_stage_prefers_the_systems_own_hpc_config"
+kind = "launch-side"
+fate = "listed"
+
+[[node]]
 id = "tests/test_hydroshare_fetch_bounded.py::test_a_bad_deadline_setting_is_refused_and_names_the_variable[-5]"
 kind = "piece"
 fate = "experiments.TRITON_SWMM_experiment._hydroshare_bag_timeout_s"

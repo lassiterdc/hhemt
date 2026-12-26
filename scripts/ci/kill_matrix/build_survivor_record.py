@@ -34,7 +34,13 @@ MEASURED_TREE = "02431527efa88e05a0ca69e37418de60ea8d22d5"
 READING = "call-phase reach: every src/hhemt file a listed test body calls; mutants capped at 10 per file"
 CAP_PER_FILE = 10
 TYPE_GATE = "omitted (the type-check command was `true`)"
-GROUP_LABELS = {"5": "open-water-outfall", "6": "main", "7": "compile-models", "8": "reporting-split-oracles"}
+GROUP_LABELS = {
+    "5": "open-water-outfall",
+    "6": "main",
+    "7": "compile-models",
+    "8": "reporting-split-oracles",
+    "9": "image-stage-hpc-config",
+}
 
 #: List nodes no group measured, and why. The ground vocabulary is the validator's (tests/test_kill_matrix_report.py).
 _GPU = "tests/test_native_gpu_link_rivanna.py::test_"
@@ -78,7 +84,7 @@ NOT_MEASURED_TEXT = {
 
 SCOPE = (
     "The survivor rule was run over the final simulation list on the call-phase reach of each listed test body: every "
-    "src/hhemt file the body calls, with at most 10 mutants per file, the type gate omitted. The nodes fall in four "
+    "src/hhemt file the body calls, with at most 10 mutants per file, the type gate omitted. The nodes fall in five "
     "measured groups (a group added after the first three records its own measured_tree) "
     "plus eight nodes that were not measured (node_group names the group of each measured node; "
     "not_measured_reason names the ground of each of the others). Kill sets are only comparable within a group: the "
