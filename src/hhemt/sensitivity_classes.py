@@ -339,6 +339,7 @@ def carry_removed_member_pairs(
         for mid in (str(m) for m in member_order):
             old = stored.get((mid, key))
             if mid in removed or (old is not None and old.status == "shared" and old.head in removed):
+                assert old is not None  # the check above refused a removed pair with no stored class
                 pairs.append(old)
             else:
                 pairs.append(planned[(mid, key)])

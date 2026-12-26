@@ -349,7 +349,10 @@ def local_cell_size(mesh: MeshSettings, refinement_regions: Sequence[RefinementR
     import shapely
 
     sizes = [r.cell_size_m for r in refinement_regions if shapely.contains_xy(r.polygons, x, y)]
-    return min(sizes) if sizes else float(mesh.nominal_cell_size_m)
+    if sizes:
+        return min(sizes)
+    assert mesh.nominal_cell_size_m is not None  # __post_init__ refuses a variable mesh without one
+    return float(mesh.nominal_cell_size_m)
 
 
 def variable_mesh_points(
@@ -379,6 +382,7 @@ def variable_mesh_points(
 
     if mesh.mode != "variable":
         raise ConfigurationError("hecras_mesh.mode", "variable_mesh_points places the points of mode variable only")
+    assert mesh.nominal_cell_size_m is not None  # __post_init__ refuses a variable mesh without one
     nominal = float(mesh.nominal_cell_size_m)
     x0, x1, y0, y1 = grid.x_min, grid.x_max, grid.y_min, grid.y_max
     region_sizes = sorted({float(r.cell_size_m) for r in refinement_regions}, reverse=True)
@@ -635,6 +639,7 @@ def write_geometry_text(
     perimeter = (*grid.perimeter(), grid.perimeter()[0])
     flat_perimeter = [coordinate for vertex in perimeter for coordinate in vertex]
     cell = mesh.nominal_cell_size_m if mesh.mode == "variable" else grid.cell_size_m
+    assert cell is not None  # __post_init__ refuses a variable mesh without a nominal size
     if mesh.mode == "variable":
         points = variable_mesh_points(grid, mesh, refinement_regions, breaklines)
     else:
@@ -909,8 +914,8 @@ def write_initial_condition_hdf(
     path = Path(path)
     stamp = f"{_date_text(when).split(',')[0]} {when:%H:%M:%S}".encode("ascii")
     with h5py.File(path, "w") as hdf:
-        hdf.attrs["File Type"] = np.bytes_("HEC-RAS Results")
-        hdf.attrs["File Version"] = np.bytes_("HEC-RAS 6.6")
+        hdf.attrs["File Type"] = np.bytes_(b"HEC-RAS Results")
+        hdf.attrs["File Version"] = np.bytes_(b"HEC-RAS 6.6")
         series = hdf.create_group(_HDF_BASE_OUTPUT)
         series.create_dataset("Time Date Stamp", data=np.array([stamp], dtype="S22"))
         series.create_dataset("Time", data=np.zeros(1, dtype="f8"))

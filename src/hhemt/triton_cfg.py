@@ -965,7 +965,7 @@ def triton_input_settings(cfg_system, cfg_analysis, *, dem_path, observation_fil
                 continue
             source = Path(source)
             is_depth = placeholder == "H_INFILE"
-            seeded = is_depth and condition.source == "seed_from_open_water"
+            seeded = is_depth and condition is not None and condition.source == "seed_from_open_water"
             options = depth_options if is_depth else dict(_NO_OPTIONS)
             label = f"{field} ({source.name})"
             target = _initial_raster_file(field, source, options, dem_path, dem_header)
@@ -991,6 +991,7 @@ def triton_input_settings(cfg_system, cfg_analysis, *, dem_path, observation_fil
                 fields.append(field)
                 problems += raster_problems
                 continue
+            assert values is not None  # every path to a missing array reported a problem above
             target.parent.mkdir(parents=True, exist_ok=True)
             write_triton_ascii_grid(target, values)
             print(f"[TRITON inputs] {field}: wrote {target.name}" + (f"; {note}" if note else ""), flush=True)

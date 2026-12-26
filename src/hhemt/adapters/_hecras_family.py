@@ -26,11 +26,15 @@ from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from hhemt.adapters import _hecras_project as hp
 from hhemt.adapters import base
 from hhemt.adapters.license import PROVISION_ROUTES, LicenseDeclaration, ProgramLicense
 from hhemt.exceptions import ConfigurationError
+
+if TYPE_CHECKING:
+    from hhemt.config.system import SolverImageEntry
 
 #: The HEC-RAS release the license reading, the plan text and the preparation flags name (G17).
 HECRAS_VERSION = "7.0.2"
@@ -375,7 +379,7 @@ def shared_build_dir(
     ``extra`` is a key's further build inputs (DR-3: the SHA-256 of the SWMM file and of each supplementary CSV for
     ``hecras2dpipe``, and its pipe-node minimum-area table); a key with none adds nothing.
     """
-    stamped = [
+    stamped: list[object] = [
         mesh.mode,
         grid.__dict__,
         HECRAS_VERSION,
@@ -509,7 +513,7 @@ LAUNCH_INPUTS_INCOMPLETE_REFUSAL = (
 )
 
 
-def stage_entries(cfg_system, key: str) -> Mapping[str, object]:
+def stage_entries(cfg_system, key: str) -> Mapping[str, SolverImageEntry]:
     """The ``solver_images`` entries of ``key`` by stage name; a stage with none refuses, naming it."""
     entries = (getattr(cfg_system, "solver_images", None) or {}).get(key) or {}
     missing = [name for name in (PREPARE_STAGE, SOLVE_STAGE) if name not in entries]
@@ -1271,7 +1275,7 @@ def flooding_inflow_nodes(swmm_model: Path, grid: hp.PreparedGrid) -> list[tuple
     model = swmmio.Model(str(swmm_model))
     nodes = inp_node_table(model)
     coordinates = model.inp.coordinates
-    coordinates = coordinates.copy() if coordinates is not None else pd.DataFrame(columns=["X", "Y"])
+    coordinates = coordinates.copy() if coordinates is not None else pd.DataFrame(columns=pd.Index(["X", "Y"]))
     coordinates.index = coordinates.index.astype(str)
     xs = grid.x_min + (np.arange(grid.ncols) + 0.5) * grid.cell_size_m
     ys = grid.y_max - (np.arange(grid.nrows) + 0.5) * grid.cell_size_m

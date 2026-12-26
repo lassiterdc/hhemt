@@ -880,6 +880,7 @@ def translate_pipe_network(
             ("downstream", row[6] if len(row) > 6 else "0", ds),
         ):
             offsets.append(_offset_m(name, end, token, node, inverts.get(node), offsets_mode, length_factor, findings))
+        us_offset, ds_offset = offsets
         for label, token in (
             ("initial flow", row[7] if len(row) > 7 else "0"),
             ("maximum flow", row[8] if len(row) > 8 else "0"),
@@ -955,8 +956,8 @@ def translate_pipe_network(
         if (
             not ok
             or shape is None
-            or offsets[0] is None
-            or offsets[1] is None
+            or us_offset is None
+            or ds_offset is None
             or None in (system_name, approach, cell, us_back, ds_back)
             or entry is None
             or exit_ is None
@@ -964,7 +965,6 @@ def translate_pipe_network(
             continue
         assert length is not None and roughness is not None and system_name is not None and approach is not None
         assert cell is not None and us_back is not None and ds_back is not None and barrels is not None
-        us_offset, ds_offset = offsets
         conduit_system[name] = system_name
         for barrel in range(1, barrels + 1):
             built_conduits.append(
@@ -1455,7 +1455,7 @@ def _orifice_conduits(
     """One short equivalent conduit per ``[ORIFICES]`` row (module docstring), or a finding naming the orifice."""
     controlled = _controlled_orifices(sections)
     label = "[ORIFICES] object"
-    pending: list[tuple[str, str, str, dict[str, object]]] = []
+    pending: list[PipeConduit] = []
     for row in sections.get("ORIFICES", []):
         name = row[0]
         if len(row) < 6:
@@ -1528,29 +1528,31 @@ def _orifice_conduits(
             area, opening = shape[1] * shape[2], shape[1]
         surrogate_span, surrogate_rise, entrance = orifice_surrogate(area, opening, discharge)
         flap = len(row) > 6 and row[6].upper() in ("YES", "TRUE")
+        # The system is unknown until the end nodes' systems are read below.
         pending.append(
-            (
-                name,
-                us,
-                ds,
-                {
-                    "modeling_approach": "Hydraulic",
-                    "length_m": ORIFICE_SURROGATE_LENGTH_M,
-                    "max_cell_length_m": ORIFICE_SURROGATE_LENGTH_M,
-                    "shape": "Box",
-                    "rise_m": surrogate_rise,
-                    "span_m": surrogate_span,
-                    "mannings_n": ORIFICE_SURROGATE_MANNINGS_N,
-                    "us_offset_m": offset,
-                    "ds_offset_m": ds_offset,
-                    "us_elevation_m": crest,
-                    "ds_elevation_m": crest,
-                    "us_entrance_loss": entrance,
-                    "ds_exit_loss": 1.0,
-                    "us_backflow_loss": 1.0,
-                    "ds_backflow_loss": entrance,
-                    "flap_gate": flap,
-                },
+            PipeConduit(
+                name=name,
+                system_name="",
+                us_node=us,
+                ds_node=ds,
+                modeling_approach="Hydraulic",
+                length_m=ORIFICE_SURROGATE_LENGTH_M,
+                max_cell_length_m=ORIFICE_SURROGATE_LENGTH_M,
+                shape="Box",
+                rise_m=surrogate_rise,
+                span_m=surrogate_span,
+                mannings_n=ORIFICE_SURROGATE_MANNINGS_N,
+                us_offset_m=offset,
+                ds_offset_m=ds_offset,
+                us_elevation_m=crest,
+                ds_elevation_m=crest,
+                us_entrance_loss=entrance,
+                ds_exit_loss=1.0,
+                us_backflow_loss=1.0,
+                ds_backflow_loss=entrance,
+                flap_gate=flap,
+                swmm_link=name,
+                swmm_kind="orifice",
             )
         )
 
@@ -1561,7 +1563,7 @@ def _orifice_conduits(
     while pending and progress:
         progress = False
         for item in list(pending):
-            name, us, ds, values = item
+            name, us, ds = item.name, item.us_node, item.ds_node
             ends = {systems[node] for node in (us, ds) if node in systems}
             if len(ends) > 1:
                 findings.add(
@@ -1575,20 +1577,11 @@ def _orifice_conduits(
                 (system,) = ends
                 systems.setdefault(us, system)
                 systems.setdefault(ds, system)
-                built.append(
-                    PipeConduit(
-                        name=name,
-                        system_name=system,
-                        us_node=us,
-                        ds_node=ds,
-                        swmm_link=name,
-                        swmm_kind="orifice",
-                        **values,  # type: ignore[arg-type]
-                    )
-                )
+                built.append(replace(item, system_name=system))
                 pending.remove(item)
                 progress = True
-    for name, _us, _ds, _values in pending:
+    for item in pending:
+        name = item.name
         findings.add(
             _SWMM_FIELD,
             f"{label} {name!r} joins no node of a pipe system, so its system is unknown",
@@ -1874,7 +1867,7 @@ def _structured(fields: Sequence[tuple[str, str]], rows: Sequence[Sequence[objec
     data = np.zeros(len(rows), dtype=dtype)
     for index, (name, code) in enumerate(fields):
         values = [r[index] for r in rows]
-        data[name] = [v.encode() if code == "S" else v for v in values] if rows else []
+        data[name] = [str(v).encode() if code == "S" else v for v in values] if rows else []
     return data
 
 

@@ -50,7 +50,11 @@ def build(cfg_system: Any, merged: MergedSurface, products: SurfaceProducts) -> 
     mapping = table.set_index(class_column)[n_column].to_dict()
     overrides = getattr(cfg_system, "landuse_class_mannings_overrides", None) or {}
     mapping.update({pd.to_numeric(key): value for key, value in overrides.items()})
-    with rioxarray.open_rasterio(cfg_system.landuse_raster, masked=True) as source:
+    import xarray as xr
+
+    opened = rioxarray.open_rasterio(cfg_system.landuse_raster, masked=True)
+    assert isinstance(opened, xr.DataArray)  # a single-file raster opens as one array
+    with opened as source:
         landuse = source.squeeze("band", drop=True).load()
     values = landuse.values
     classes = np.unique(values[~np.isnan(values)])

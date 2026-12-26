@@ -548,7 +548,7 @@ def _decode_hdf_text(value) -> str:
     return str(value)
 
 
-def _connectivity_field(dtype, *candidates: str) -> str | None:
+def _connectivity_field(dtype: np.dtype, *candidates: str) -> str | None:
     """The first field of ``dtype`` matching a candidate name exactly, else by case-insensitive substring."""
     names = list(dtype.names or ())
     folded = {name.casefold(): name for name in names}
@@ -597,7 +597,7 @@ def read_back_node_connection(geometry_hdf, node: str) -> tuple[int, float]:
         networks = hdf.get("Geometry/Pipe Networks")
         if networks is None:
             raise ProcessingError(operation, path, "the geometry HDF holds no Geometry/Pipe Networks group")
-        candidates: list[tuple[str, object]] = []
+        candidates: list[tuple[str, h5py.Group]] = []
         if system_name and system_name in networks and isinstance(networks[system_name], h5py.Group):
             candidates.append((system_name, networks[system_name]))
         candidates += [

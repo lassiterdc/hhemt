@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
     from affine import Affine
-    from rasterio.crs import CRS
+    from rasterio import CRS
     from shapely.geometry.base import BaseGeometry
 
 
@@ -68,6 +68,7 @@ class LoadedSource:
 
 def _manifest_files(entry: SurfaceSource, cfg: Any) -> Iterator[tuple[Path, int]]:
     """Read the retrieval writer's single per-file checksum/reference contract."""
+    assert entry.descriptor is not None  # a source has exactly one of path and descriptor
     directory = Path(cfg.system_directory) / "surface" / "retrieved" / entry.descriptor
     manifest_path = directory / "manifest.json"
     if not manifest_path.is_file():
@@ -176,7 +177,8 @@ def fetch_area_4326(cfg_system: Any) -> tuple[float, float, float, float]:
         west, south, east, north = watershed.to_crs(epsg).total_bounds
         west, south, east, north = west - buffer, south - buffer, east + buffer, north + buffer
     box = Transformer.from_crs(epsg, 4326, always_xy=True).transform_bounds(west, south, east, north)
-    return tuple(float(value) for value in box)
+    west, south, east, north = box
+    return float(west), float(south), float(east), float(north)
 
 
 def _cache_is_current(directory: Path, key: str, bbox: tuple[float, ...], options: dict[str, Any]) -> bool:
@@ -262,13 +264,16 @@ def load_source(entry: SurfaceSource, system: Any) -> LoadedSource:
             message=f"Source {entry.name!r}: vertical_epsg must be filled before ingestion",
         )
     paths = ((entry.path, entry.horizontal_epsg),) if entry.path is not None else _manifest_files(entry, cfg)
-    files = tuple(reconcile(_load_file(entry, path, horizontal, cfg), cfg) for path, horizontal in paths)
-    return LoadedSource(entry, files)
+    files = []
+    for path, horizontal in paths:
+        assert horizontal is not None  # a path source requires horizontal_epsg; the manifest records one per file
+        files.append(reconcile(_load_file(entry, path, horizontal, cfg), cfg))
+    return LoadedSource(entry, tuple(files))
 
 
 def _load_file(entry: SurfaceSource, path: Path, horizontal_epsg: int, cfg: Any) -> SourceRaster:
     import rasterio
-    from rasterio.crs import CRS
+    from rasterio import CRS
     from rasterio.warp import Resampling, calculate_default_transform, reproject
 
     declared = CRS.from_epsg(horizontal_epsg)

@@ -992,6 +992,7 @@ def _solver_license_records(analysis, keys, user_supplied_binaries):
     entities = []
     for key in sorted(keys):
         declaration = registry.get(key).declare().license_declaration
+        assert declaration is not None  # DR-13: every adapter an analysis can list declares its licenses
         programs = [
             {
                 "program": program.program,

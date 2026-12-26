@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 
     import xarray as xr
     from affine import Affine
-    from rasterio.crs import CRS
+    from rasterio import CRS
 
     from hhemt.surface.locator import SurfaceProducts
     from hhemt.surface.merge import MergedSurface
@@ -26,8 +26,11 @@ if TYPE_CHECKING:
 def read_product(path: Path) -> xr.DataArray:
     """Load product values and validity in their stored continuous dtype."""
     import rioxarray
+    import xarray as xr
 
-    with rioxarray.open_rasterio(path, masked=True) as source:
+    opened = rioxarray.open_rasterio(path, masked=True)
+    assert isinstance(opened, xr.DataArray)  # a single-file raster opens as one array
+    with opened as source:
         return source.squeeze("band", drop=True).load()
 
 

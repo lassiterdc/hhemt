@@ -88,6 +88,8 @@ class CallTimeSequence(tuple):
     test double registered must not fail, and a later registration must be seen.
     """
 
+    _builder: Callable[[], Any]
+
     def __new__(cls, builder):
         obj = super().__new__(cls, ())
         obj._builder = builder

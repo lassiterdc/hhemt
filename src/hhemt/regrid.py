@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 
     import xarray as xr
     from affine import Affine
-    from rasterio.crs import CRS
+    from rasterio import CRS
 
 #: A starting value for ``min_valid_fraction``; a caller configures its own.
 DEFAULT_MIN_VALID_FRACTION = 0.5
@@ -234,7 +234,7 @@ def rasterize_mesh(
     A target cell takes the value of the face that contains its centre; a cell no face contains has no value.
     ``mesh`` must already satisfy ``check_mesh_store``.
     """
-    from rasterio.crs import CRS
+    from rasterio import CRS
     from rasterio.features import rasterize
 
     if field.dims[-1] != MESH_FACE_DIM or field.sizes[MESH_FACE_DIM] != mesh.sizes[MESH_FACE_DIM]:
@@ -265,7 +265,7 @@ def rasterize_mesh(
 def mesh_face_fields(mesh: xr.Dataset) -> list[str]:
     """The numeric data variables of ``mesh`` whose last dimension is ``mesh_face``, excluding the mesh itself."""
     return [
-        name
+        str(name)
         for name, var in mesh.data_vars.items()
         if name not in _MESH_VARIABLES and var.dims and var.dims[-1] == MESH_FACE_DIM and var.dtype.kind in "fiub"
     ]

@@ -205,7 +205,7 @@ def tally_verdicts(rows: Sequence[ResultRow]) -> VerdictTally:
 
 def rows_to_frame(rows: list[ResultRow]) -> pd.DataFrame:
     """Return the rows as a DataFrame with one column per field, in the field order."""
-    return pd.DataFrame([row.as_dict() for row in rows], columns=list(ResultRow.__dataclass_fields__))
+    return pd.DataFrame([row.as_dict() for row in rows], columns=pd.Index(list(ResultRow.__dataclass_fields__)))
 
 
 # The columns M8 adds from the production distribution; ``context_available`` is the explicit empty marker.
@@ -298,4 +298,4 @@ def event_table(
             if key not in by_key:
                 raise VerificationInputError(f"event {event!r} lacks the scalar {key}")
             records.append({"event": event, **by_key[key].as_dict(), **stats[key]})
-    return pd.DataFrame(records, columns=["event", *ResultRow.__dataclass_fields__, *CONTEXT_COLUMNS])
+    return pd.DataFrame(records, columns=pd.Index(["event", *ResultRow.__dataclass_fields__, *CONTEXT_COLUMNS]))

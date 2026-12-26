@@ -3647,7 +3647,7 @@ class _LicenseItem(NamedTuple):
 def _hhemt_license() -> str:
     """hhemt's own license as its installed distribution declares it (PEP 639), ``unknown`` when it declares none."""
     try:
-        declared = importlib.metadata.metadata("hhemt").get("License-Expression")
+        declared = (importlib.metadata.metadata("hhemt").get_all("License-Expression") or [None])[0]
     except importlib.metadata.PackageNotFoundError:
         return _UNKNOWN_LICENSE
     return declared or _UNKNOWN_LICENSE

@@ -238,7 +238,7 @@ def read_plan_hdf(
         source = terrain_source or "minimum of the plan HDF's facepoint elevations of the cell"
     else:
         terrain = np.asarray(
-            terrain_m(centres[:, 0], centres[:, 1]) if callable(terrain_m) else terrain_m, dtype="float64"
+            terrain_m if isinstance(terrain_m, np.ndarray) else terrain_m(centres[:, 0], centres[:, 1]), dtype="float64"
         )
         if terrain.shape != (count,):
             raise _refuse(path, f"{terrain.size} terrain heights were given for {count} real cells")

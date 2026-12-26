@@ -80,7 +80,7 @@ def _dimension_names(array: zarr.Array) -> tuple[str, ...] | None:
     names = getattr(array.metadata, "dimension_names", None)
     if names is None:
         names = array.attrs.get("_ARRAY_DIMENSIONS")
-    return None if names is None else tuple(names)
+    return tuple(names) if isinstance(names, (list, tuple)) else None
 
 
 def _array_differences(path: str, a: zarr.Array, b: zarr.Array) -> list[str]:
@@ -128,6 +128,7 @@ def _value_differences(path: str, a: zarr.Array, b: zarr.Array) -> list[str]:
             first = first or region
     if not differing:
         return []
+    assert first is not None  # set with the first differing block
     where = "the whole array" if first == (Ellipsis,) else f"the block starting at {tuple(s.start for s in first)}"
     return [
         f"Array {path!r} holds different values in {differing} block(s) of the first store and the second, "

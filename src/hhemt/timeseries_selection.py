@@ -211,7 +211,7 @@ def _domain_tables() -> tuple[dict[tuple[str, str], tuple[str, ...]], dict[tuple
                     excluded[(kind, family)] = ("flooding",)
             elif kind == "swmm_link":
                 capacity = declared["capacity_name"]
-                domain[(kind, family)] = (*_LINK_COMMON, capacity) if capacity else _LINK_COMMON
+                domain[(kind, family)] = (*_LINK_COMMON, str(capacity)) if capacity else _LINK_COMMON
             elif kind == "swmm_system":
                 domain[(kind, family)] = _SYSTEM
             elif kind == "triton_gridded":

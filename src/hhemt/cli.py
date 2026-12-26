@@ -2157,7 +2157,7 @@ def _named_grid(crs: str | None, transform: str | None, shape: str | None):
     if crs is None or transform is None or shape is None:
         raise typer.BadParameter("--grid-crs, --grid-transform and --grid-shape name one grid and are given together")
     from affine import Affine
-    from rasterio.crs import CRS
+    from rasterio import CRS
     from rasterio.errors import CRSError
 
     try:

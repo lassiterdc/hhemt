@@ -58,6 +58,8 @@ OpKind = Literal[
     "netcdf_attrs_to_scalar_variables",
     "datatree_branch_layout",
     "record_applied",
+    "surface_group_kind",
+    "surface_clearing_record",
 ]
 
 
@@ -88,6 +90,10 @@ class MigrationContext:
     plan: list[PlannedOp] = field(default_factory=list)
 
     # ---- Public helpers ----
+
+    def register_handler(self, op_kind: OpKind, handler: Callable[..., None]) -> None:
+        """Bind the ``_apply_{op_kind}`` handler a migration module supplies for an operation of its own."""
+        setattr(self, f"_apply_{op_kind}", handler)
 
     def collect_sims_dirs(self) -> list[Path]:
         out = []

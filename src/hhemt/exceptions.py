@@ -145,13 +145,13 @@ class ProcessingError(TRITONSWMMError):
     ----------
     operation : str
         Description of the operation that failed.
-    filepath : Path or None
-        Path to the file being processed, when one was given.
+    filepath : Path or str or None
+        The file, store or store group being processed, when one was given.
     reason : str
         Detailed error reason. Empty when none was given.
     """
 
-    def __init__(self, operation: str, filepath: Path | None = None, reason: str = ""):
+    def __init__(self, operation: str, filepath: Path | str | None = None, reason: str = ""):
         self.operation = operation
         self.filepath = filepath
         self.reason = reason

@@ -84,6 +84,7 @@ def check_data_years(rows: Iterable[SurfaceInput], stanza: SurfacePreparation) -
         if row.data_year_origin == "unknown":
             continue
         try:
+            assert row.data_year is not None  # an absent year was refused above
             known.append((row, calendar_interval(row.data_year)))
         except ValueError as exc:
             raise ConfigurationError(

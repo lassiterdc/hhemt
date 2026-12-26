@@ -122,7 +122,7 @@ class CompletionVerdict(StrEnum):
     FAILED = "failed"
 
 
-def _require_non_empty(name: str, value: str) -> None:
+def _require_non_empty(name: str, value: object) -> None:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{name} must be a non-empty string; got {value!r}")
 

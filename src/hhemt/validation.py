@@ -276,13 +276,14 @@ def _validate_system_paths(cfg: system_config, result: ValidationResult):
 
     stanza = getattr(cfg, "surface_preparation", None)
     sources = list(stanza.sources) if stanza is not None else []
+    listed_sources = len(sources)
     if stanza is not None and stanza.footprints is not None:
         sources.append(stanza.footprints)
     for index, entry in enumerate(sources):
         if entry.path is not None and not Path(entry.path).exists():
             label = (
                 f"surface_preparation.sources[{index}].path"
-                if index < len(stanza.sources)
+                if index < listed_sources
                 else ("surface_preparation.footprints.path")
             )
             result.add_error(
@@ -3487,7 +3488,7 @@ def _validate_surface_resampling(cfg_system: Any, result: ValidationResult) -> N
     earlier source, as ``surface.merge.validate_sources`` decides it at run time.
     """
     import rasterio
-    from rasterio.crs import CRS
+    from rasterio import CRS
     from rasterio.warp import calculate_default_transform
 
     sources = cfg_system.surface_preparation.sources
@@ -3737,6 +3738,7 @@ def _validate_open_water_seeding(
 
     problems = seeding_problems(cfg_system, cfg_analysis)
     if problems:
+        assert cfg_analysis.initial_condition is not None  # only a seeding condition yields problems
         result.add_error(
             field="analysis.initial_condition",
             message="Open-water seeding cannot run:\n  " + "\n  ".join(problems),

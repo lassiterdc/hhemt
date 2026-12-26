@@ -78,7 +78,7 @@ class Hecras2dAdapter(family.HecrasAdapter):
             vocabulary_extension=_hecras_results.VOCABULARY_EXTENSION,
         )
 
-    def event_inputs(self, scenario) -> family.EventInputs:
+    def event_inputs(self, scenario) -> family.EventInputs | None:
         """The record of this event's input files (DR-2), from the hydrograph pair this key's runoff source writes."""
         timeseries_attr, locs_attr = _HYDROGRAPH_ATTRS[self.inflow_source()]
         return self._event_inputs(scenario, hyg_timeseries_attr=timeseries_attr, hyg_locs_attr=locs_attr)

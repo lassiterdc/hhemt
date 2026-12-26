@@ -375,7 +375,7 @@ def expected_coupling_raw_captures(cfg_analysis) -> tuple[CouplingCapture, ...]:
     ``COUPLING_RAW_ONLY_CAPTURES`` order. Read with ``getattr`` and a falsy default, like
     ``expected_coupling_captures``, so a stand-in config asks for none.
     """
-    return tuple(c for c in COUPLING_RAW_ONLY_CAPTURES if getattr(cfg_analysis, c.field, False))
+    return tuple(c for c in COUPLING_RAW_ONLY_CAPTURES if c.field is not None and getattr(cfg_analysis, c.field, False))
 
 
 #: The ``"captures"`` captures the TRITON-only cfg also asks for (``DIAG_SURFACE_CAPTURE_KEYS``): the solver's own

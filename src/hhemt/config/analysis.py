@@ -20,7 +20,7 @@ import re
 import warnings
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -166,7 +166,7 @@ def adapter_listed(cfg_analysis: object, key: str) -> bool:
     return key in stated
 
 
-def effective_open_boundaries(cfg_analysis: object, key: str) -> int:
+def effective_open_boundaries(cfg_analysis: Any, key: str) -> int:
     """The ``open_boundaries`` value adapter ``key`` runs with: its ``open_boundaries_by_adapter`` entry, else the base.
 
     The one core function every reader of the per-adapter value calls (DR-14): the TRITON cfg writers and

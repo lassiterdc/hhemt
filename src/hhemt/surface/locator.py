@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from affine import Affine
-    from rasterio.crs import CRS
+    from rasterio import CRS
 
     from hhemt.adapters.base import Descriptor
 
@@ -41,7 +41,7 @@ def anchored_grid(
     epsg: int, resolution: float, x: float, y: float, rows: int, cols: int
 ) -> tuple[CRS, Affine, tuple[int, int]]:
     """Use the lower-left system anchors to construct the canonical north-up grid."""
-    from rasterio.crs import CRS
+    from rasterio import CRS
     from rasterio.transform import from_origin
 
     return CRS.from_epsg(epsg), from_origin(x, y + rows * resolution, resolution, resolution), (rows, cols)
@@ -125,7 +125,7 @@ class SurfaceProducts:
         choosing the smallest native cell area, with precedence-order tie breaking.
         """
         import rasterio
-        from rasterio.crs import CRS
+        from rasterio import CRS
         from rasterio.warp import calculate_default_transform
 
         cfg = self._system

@@ -47,7 +47,7 @@ from hhemt.utils import zarr_store_has_index
 
 if TYPE_CHECKING:
     from affine import Affine
-    from rasterio.crs import CRS
+    from rasterio import CRS
 
 WATER_SURFACE_ELEVATION = "max_water_surface_elevation"
 FLOOD_DEPTH = "max_flood_depth"
@@ -189,7 +189,7 @@ def surface_fields(analysis, key: str, *, min_valid_fraction: float = DEFAULT_MI
             fields[FLOOD_DEPTH] = (fields[WATER_SURFACE_ELEVATION] - terrain).clip(min=0)
         else:
             fields[WATER_SURFACE_ELEVATION] = fields[FLOOD_DEPTH] + terrain
-    fields = fields[[WATER_SURFACE_ELEVATION, FLOOD_DEPTH]].load()
+    fields = xr.Dataset({name: fields[name] for name in (WATER_SURFACE_ELEVATION, FLOOD_DEPTH)}).load()
     fields.attrs = {"common_grid_id": expected, "adapter_key": key}
     return fields
 
@@ -326,7 +326,7 @@ def _storm_table(analysis, label: str) -> tuple[tuple[str, ...], dict[tuple, int
 
 
 def _field_crs(fields: xr.Dataset):
-    from rasterio.crs import CRS
+    from rasterio import CRS
 
     attrs = fields.attrs
     if isinstance(attrs.get("crs_wkt"), str):

@@ -124,7 +124,7 @@ def step_series(ds_dt_limiter: xr.Dataset) -> StepSeries:
         }
     )
     if len(cells):
-        counts = cells.groupby(["rank", "row", "col"]).size().rename("n_steps").reset_index()
+        counts = cells.value_counts(["rank", "row", "col"]).reset_index(name="n_steps")
         counts = counts.sort_values(["n_steps", "rank", "row", "col"], ascending=[False, True, True, True])
         counts["share"] = counts["n_steps"] / counts["n_steps"].sum()
         counts = counts.reset_index(drop=True)

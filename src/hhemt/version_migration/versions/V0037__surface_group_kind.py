@@ -10,7 +10,7 @@ import numpy as np
 import xarray as xr
 import yaml
 import zarr
-from rasterio.crs import CRS
+from rasterio import CRS
 from rasterio.errors import CRSError
 
 from hhemt.adapters import registry
@@ -50,8 +50,8 @@ def _configured_grid(*directories: Path):
                 continue
             cfg = yaml.safe_load(config_path.read_text()) or {}
             epsg = (cfg.get("crs") or {}).get("horizontal_epsg")
-            values = tuple(cfg.get(name) for name in _GRID_FIELDS)
-            if epsg is None or any(value is None for value in values):
+            values = [cfg[name] for name in _GRID_FIELDS if cfg.get(name) is not None]
+            if epsg is None or len(values) != len(_GRID_FIELDS):
                 return None
             return anchored_grid(epsg, *values)
     return None
@@ -112,16 +112,16 @@ def _tree_nodes(directory: Path) -> Iterator[tuple[Path, Path, tuple[Path, ...]]
 
 
 def _rewrite_tree(store: str, moves: dict[str, dict[str, str | None]], unstamped: list[str]) -> None:
-    store = Path(store)
-    v2_index = store / ".zmetadata"
+    store_path = Path(store)
+    v2_index = store_path / ".zmetadata"
     had_v2_index = v2_index.is_file()
     v2_index.unlink(missing_ok=True)  # EXEMPT-DU: migration-primitive
-    with deferred_consolidation(store):
-        root = zarr.open_group(store, mode="r+", use_consolidated=False)
+    with deferred_consolidation(store_path):
+        root = zarr.open_group(store_path, mode="r+", use_consolidated=False)
         for kind, branches in moves.items():
-            old = store / kind
+            old = store_path / kind
             new_kind = str(Path(kind).with_name("surface"))
-            new = store / new_kind
+            new = store_path / new_kind
             for branch, digest in branches.items():
                 attrs = root[f"{kind}/{branch}"].attrs
                 if digest is not None:
@@ -138,13 +138,13 @@ def _rewrite_tree(store: str, moves: dict[str, dict[str, str | None]], unstamped
                     (old / branch).rename(new / branch)
         if unstamped:
             if root.metadata.zarr_format == 3:
-                update_zarr_root_attrs(store, remove=CONSOLIDATION_STAMP_ATTRS)
+                update_zarr_root_attrs(store_path, remove=CONSOLIDATION_STAMP_ATTRS)
             else:
                 root.attrs.put(
                     {key: value for key, value in root.attrs.items() if key not in CONSOLIDATION_STAMP_ATTRS}
                 )
     if had_v2_index:
-        consolidate_zarr_store(store)
+        consolidate_zarr_store(store_path)
 
 
 def _rewrite_stems(payload: dict, renames: dict[str, str]) -> bool:
@@ -205,7 +205,7 @@ def upgrade(ctx: MigrationContext) -> None:
                 stores.setdefault(store, {})[kind.relative_to(store).as_posix()] = stamps
 
     # The runner prints the unstamped destinations as part of each store's migration report.
-    ctx._apply_surface_group_kind = _rewrite_tree  # type: ignore[attr-defined]
+    ctx.register_handler("surface_group_kind", _rewrite_tree)
     for store, moves in stores.items():
         unstamped = [
             f"{Path(kind).with_name('surface').as_posix()}/{branch}"
@@ -214,7 +214,7 @@ def upgrade(ctx: MigrationContext) -> None:
             if stamp is None
         ]
         args = {"store": str(store), "moves": moves, "unstamped": unstamped}
-        ctx.plan.append(PlannedOp("surface_group_kind", args))  # type: ignore[arg-type]
+        ctx.plan.append(PlannedOp("surface_group_kind", args))
 
     # Also repair records on a retry after the store move succeeded but writing its logs was interrupted.
     renames = {f"{family}/triton/{branch}": f"{family}/surface/{branch}" for family in families for branch in _BRANCHES}
@@ -223,10 +223,10 @@ def upgrade(ctx: MigrationContext) -> None:
     def apply_record(path: Path) -> None:
         _atomic_write_json(path, updates.pop(path))
 
-    ctx._apply_surface_clearing_record = apply_record  # type: ignore[attr-defined]
+    ctx.register_handler("surface_clearing_record", apply_record)
     for directory in directories:
         record_dirs = (directory, *sorted((directory / MEMBER_RECORDS_SUBDIR).glob("member_*")))
         for records in record_dirs:
             for path, payload in _log_updates(records, renames):
                 updates[path] = payload
-                ctx.plan.append(PlannedOp("surface_clearing_record", {"path": path}))  # type: ignore[arg-type]
+                ctx.plan.append(PlannedOp("surface_clearing_record", {"path": path}))

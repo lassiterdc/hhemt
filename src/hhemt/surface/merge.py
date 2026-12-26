@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
 
     from affine import Affine
-    from rasterio.crs import CRS
+    from rasterio import CRS
     from rasterio.windows import Window
 
     from hhemt.surface.ingest import LoadedSource, SourceRaster
@@ -51,7 +51,7 @@ def grid_windows(shape: tuple[int, int]) -> Iterator[Window]:
     rows, cols = shape
     for row in range(0, rows, WINDOW_SIZE):
         for col in range(0, cols, WINDOW_SIZE):
-            yield Window(col, row, min(WINDOW_SIZE, cols - col), min(WINDOW_SIZE, rows - row))
+            yield Window.from_slices((row, min(row + WINDOW_SIZE, rows)), (col, min(col + WINDOW_SIZE, cols)))
 
 
 def _integer_edge(value: float) -> float:
@@ -202,6 +202,7 @@ def merge_sources(
                 for index, source in enumerate(sources):
                     method = "nearest" if index == finest_index else source.entry.resampling
                     for file in source.files:
+                        assert method is not None  # every source but the finest is validated to name one
                         sampled = _sample_file(file, affine, window_shape, method)
                         take = (ranks == 0) & ~np.ma.getmaskarray(sampled)
                         values[take] = sampled.data[take]

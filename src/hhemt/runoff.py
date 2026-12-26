@@ -24,7 +24,7 @@ is not gated by that switch.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, NamedTuple, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, NamedTuple, Protocol, runtime_checkable
 
 import pandas as pd
 
@@ -103,6 +103,7 @@ class SWMMFloodingRunoff:
         from hhemt.swmm_utils import write_swmm_role_model
 
         scenario = self._scenario
+        assert scenario.scen_paths.swmm_loose_inp is not None  # set for every listed adapter of this source
         destination = Path(scenario.scen_paths.swmm_loose_inp)
         write_swmm_role_model(scenario, "full", destination)
         text = destination.read_text(encoding="utf-8")
@@ -135,6 +136,10 @@ class SWMMFloodingRunoff:
 
         scenario = self._scenario
         paths = scenario.scen_paths
+        # The core spells all five paths for every listed adapter that declares this source.
+        assert paths.swmm_loose_inp is not None and paths.swmm_loose_out_file is not None
+        assert paths.swmm_loose_rpt_file is not None
+        assert paths.hyg_loose_timeseries is not None and paths.hyg_loose_locs is not None
         loose_inp = Path(paths.swmm_loose_inp)
         loose_out = Path(paths.swmm_loose_out_file)
         loose_rpt = Path(paths.swmm_loose_rpt_file)
@@ -193,7 +198,11 @@ class RainOnGridRunoff:
         dem_processed = Path(scenario._system.sys_paths.dem_processed)
         zone_ids = {_fold_name(gauge): i for i, gauge in enumerate(rain_zone_gauges(cfg_system))}
         polygons = subcatchment_zone_polygons(Path(cfg_system.SWMM_model), zone_ids)
-        with rxr.open_rasterio(dem_processed) as rds_dem:
+        import xarray as xr
+
+        opened = rxr.open_rasterio(dem_processed)
+        assert isinstance(opened, xr.DataArray)  # a single-file raster opens as one array
+        with opened as rds_dem:
             xs, ys = rds_dem.x.values, rds_dem.y.values
         zones = zone_raster(xs, ys, polygons, outside_id=outside_zone_id(cfg_system))
         zone_file = rain_on_grid_paths(scenario).zone_raster
@@ -229,6 +238,7 @@ class RainOnGridRunoff:
             rates = rain.to_numpy(dtype="float64") / (_weather_step_seconds(ds, tdim) / 3600.0)
         else:
             rates = rain.to_numpy(dtype="float64")
+        assert cfg_system.rain_on_grid_outside_rate_mm_per_hr is not None  # preflight requires it for rain on grid
         outside = np.full((len(rates), 1), float(cfg_system.rain_on_grid_outside_rate_mm_per_hr))
         table = np.column_stack([hours, rates, outside])
         rate_file = rain_on_grid_paths(scenario).rate_file
@@ -252,10 +262,10 @@ def rain_on_grid_paths(scenario: TRITONSWMM_scenario) -> RainOnGridPaths:
     return RainOnGridPaths(zone_raster=folder / "zones.asc", rate_file=folder / "rain_rates.txt")
 
 
-def rain_zone_gauges(cfg_system: object) -> list[str]:
+def rain_zone_gauges(cfg_system: Any) -> list[str]:
     """The gauge ids of ``subcatchment_raingage_mapping``, once each, in file order; a gauge's zone id is its index."""
-    mapping = pd.read_csv(cfg_system.subcatchment_raingage_mapping)  # type: ignore[attr-defined]
-    return [str(g) for g in mapping[cfg_system.subcatchment_raingage_mapping_gage_id_colname].unique()]  # type: ignore[attr-defined]
+    mapping = pd.read_csv(cfg_system.subcatchment_raingage_mapping)
+    return [str(g) for g in mapping[cfg_system.subcatchment_raingage_mapping_gage_id_colname].unique()]
 
 
 def outside_zone_id(cfg_system: object) -> int:

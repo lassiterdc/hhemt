@@ -888,7 +888,7 @@ def store_loss_creation_grade(ds_node_volume: xr.Dataset) -> StoreLossCreationGr
         n_over_d=int(over_d.sum()),
         n_over_c=int(over_c.sum()),
         worst_node=node_ids[worst_index],
-        worst_interval=worst_interval,
+        worst_interval=int(worst_interval),
         worst_term=term_name,
         worst_value_m3=float(worst_value),
         worst_ratio=float(ratio[worst_term_index, worst_interval, worst_index]),
@@ -1095,7 +1095,7 @@ def conduit_attribution_grade(ds_conduit_attribution: xr.Dataset, tolerance: Nod
         e_end2_m3=e_end2,
         gap_m3=gap,
         bound_g_m3=bound_g,
-        gap_valid=gap_valid,
+        gap_valid=np.asarray(gap_valid),
         tolerance_m3=tolerance_m3,
         e_link_m3=e_link,
         dvol_link_m3=dvol_link,
@@ -1235,7 +1235,9 @@ class P2Verdict:
 
 
 def _float_sequence(values: float | Sequence[float], name: str) -> tuple[float, ...]:
-    items = (values,) if isinstance(values, (int, float)) and not isinstance(values, bool) else tuple(values)
+    if isinstance(values, bool):
+        raise TypeError(f"{name} must be a number or a sequence of numbers, not a bool")
+    items = (values,) if isinstance(values, (int, float)) else tuple(values)
     if not items:
         raise VerificationInputError(f"p2_reducer needs at least one {name}")
     result = []

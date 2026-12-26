@@ -14,7 +14,7 @@ from __future__ import annotations
 import math
 import tempfile
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 
@@ -31,7 +31,8 @@ if TYPE_CHECKING:
     from hhemt.surface.merge import MergedSurface
     from hhemt.surface.record import SurfaceRecord
 
-CAUSES = ("inside_source", "between_sources", "outside_sources")
+Cause = Literal["inside_source", "between_sources", "outside_sources"]
+CAUSES: tuple[Cause, ...] = ("inside_source", "between_sources", "outside_sources")
 
 
 def classify_missing(array: np.ma.MaskedArray, transform: Affine, extents: Sequence[BaseGeometry]) -> np.ndarray:
@@ -66,7 +67,7 @@ def validate_mask_support(policies: MissingValues, descriptors: Sequence[Any]) -
         )
 
 
-def audit_missing(merged: MergedSurface) -> dict[str, MissingAudit]:
+def audit_missing(merged: MergedSurface) -> dict[Cause, MissingAudit]:
     """Measure counts, areas and largest 8-connected component for every cause."""
     import rasterio
     from rasterio.windows import transform as window_transform
@@ -106,7 +107,7 @@ def audit_missing(merged: MergedSurface) -> dict[str, MissingAudit]:
     return audit
 
 
-def print_audit(audit: dict[str, MissingAudit]) -> None:
+def print_audit(audit: dict[Cause, MissingAudit]) -> None:
     """Share the same audit text between preflight and the preparing runner."""
     for cause in CAUSES:
         item = audit[cause]
@@ -124,9 +125,12 @@ def _interpolate(raster: Any, merged: MergedSurface, window: Any, policy: Any) -
     cell_size = math.sqrt(abs(merged.transform.determinant))
     search = policy.max_search_distance_m / cell_size
     halo = math.ceil(search) + policy.smoothing_iterations + 1
-    expanded = Window(
-        window.col_off - halo, window.row_off - halo, window.width + 2 * halo, window.height + 2 * halo
-    ).intersection(Window(0, 0, merged.shape[1], merged.shape[0]))
+    # The window plus its halo, clipped to the grid.
+    rows, cols = merged.shape
+    expanded = Window.from_slices(
+        (max(window.row_off - halo, 0), min(window.row_off + window.height + halo, rows)),
+        (max(window.col_off - halo, 0), min(window.col_off + window.width + halo, cols)),
+    )
     image = raster.read(1, window=expanded, masked=True)
     dtype = np.result_type(image.dtype, np.float32)
     filled = fillnodata(
@@ -145,7 +149,7 @@ def treat_missing(
     policies: MissingValues,
     *,
     record: SurfaceRecord | None = None,
-) -> dict[str, MissingAudit]:
+) -> dict[Cause, MissingAudit]:
     """Audit, print, optionally record, then atomically treat the native product.
 
     Artificially filled cells retain supplying_source=0 because no source supplied

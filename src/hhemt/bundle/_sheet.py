@@ -426,7 +426,9 @@ def rewrite_xlsx_bytes(data: bytes, mapping: Mapping[CellKey, str]) -> bytes:
             if _attrs(attrs).get("t") == "inlineStr":
                 inline = f"<is><t>{_xml_escape(new)}</t></is>"
                 return f"<c{attrs}>{re.sub(r'<is>.*?</is>', lambda _m: inline, inner, flags=re.DOTALL)}</c>"
-            old_index = int(_V_RE.search(inner).group(1))
+            value_element = _V_RE.search(inner)
+            assert value_element is not None  # a cell without inlineStr that matched a path holds a <v> index
+            old_index = int(value_element.group(1))
             repointed.add(old_index)
             return f"<c{attrs}>{_V_RE.sub(lambda _m: f'<v>{shared_index(new)}</v>', inner, count=1)}</c>"
 

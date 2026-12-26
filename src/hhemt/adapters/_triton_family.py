@@ -540,7 +540,7 @@ def triton_dem_path(system, analysis=None, key=None) -> Path:
         descriptor = registry.descriptor(key)
         if descriptor.is_coupled and SurfaceProducts.uses_storage_fill(system.cfg_system, descriptor):
             system_file = Path(system.sys_paths.dem_storage_filled_processed)
-    if footprint_treatment_for(analysis, key) is None:
+    if analysis is None or key is None or footprint_treatment_for(analysis, key) is None:
         return system_file
     return Path(analysis.analysis_paths.analysis_dir) / "adapter_inputs" / key / system_file.name
 

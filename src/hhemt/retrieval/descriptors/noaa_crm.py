@@ -73,8 +73,8 @@ def fetch(bbox_4326: BBox, dest_dir: Path, options: Mapping[str, Any]) -> list[P
     positions = root.findall(".//wcs:lonLatEnvelope/gml:pos", ns)
     if len(positions) != 2:
         raise ValueError(f"NOAA product {options['variant']!r} has no unambiguous geographic coverage")
-    west, south = map(float, positions[0].text.split())
-    east, north = map(float, positions[1].text.split())
+    west, south = map(float, (positions[0].text or "").split())
+    east, north = map(float, (positions[1].text or "").split())
     if not (west <= bbox_4326[0] < bbox_4326[2] <= east and south <= bbox_4326[1] < bbox_4326[3] <= north):
         raise ValueError(f"bbox is outside coverage of NOAA variant {options['variant']!r}; no fallback is available")
     return [download(url, dest_dir / Path(url).name)]

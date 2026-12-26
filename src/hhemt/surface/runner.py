@@ -11,7 +11,13 @@ import hashlib
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
-from hhemt.surface.record import SurfaceInput, SurfaceOutput, SurfaceRecord, SurfaceStage
+from hhemt.surface.record import (
+    SurfaceInput,
+    SurfaceOperation,
+    SurfaceOutput,
+    SurfaceRecord,
+    SurfaceStage,
+)
 from hhemt.surface.years import YEAR_TRACKED_ROLES, check_data_years
 
 if TYPE_CHECKING:
@@ -77,7 +83,7 @@ def record_stage(
         SurfaceStage(
             stage=stage,
             inputs=list(inputs),
-            operations=list(operations),
+            operations=[SurfaceOperation.model_validate(operation) for operation in operations],
             outputs=[
                 SurfaceOutput(product=product, path=Path(path), sha256=checksum(path))
                 for product, path in outputs.items()
