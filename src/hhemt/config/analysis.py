@@ -2073,6 +2073,29 @@ class analysis_config(cfgBaseModel):
         ),
         json_schema_extra=field_meta(),
     )
+    swmm_surcharge_method: Literal["auto", "EXTRAN", "SLOT"] = Field(
+        default="auto",
+        description=(
+            "The SURCHARGE_METHOD of the coupled SWMM model, the [OPTIONS] value that selects how dynamic-wave "
+            "routing treats a full pipe. At the default auto, a method the SWMM model states is kept, and a model "
+            "that states none gets SLOT at swmm_coupling_interval 1 and EXTRAN above 1. EXTRAN or SLOT overrides "
+            "the model. SLOT with swmm_coupling_interval above 1 is allowed and preflight warns, because SLOT at "
+            "interval 4 blew up in 3 storms. A value of EXTRAN or SLOT joins the consolidation fingerprint and the "
+            "sensitivity class `coupling`, and each sensitivity member resolves auto from its own interval. The "
+            "value is written when a scenario is prepared, so a scenario prepared earlier keeps its model. Applies "
+            "only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses EXTRAN or SLOT "
+            "when the coupled model is off."
+        ),
+        json_schema_extra=field_meta(
+            options={
+                "auto": "A method the SWMM model states is kept. A model that states none gets SLOT at "
+                "swmm_coupling_interval 1 and EXTRAN above 1.",
+                "EXTRAN": "SURCHARGE_METHOD EXTRAN is written over whatever the model states.",
+                "SLOT": "SURCHARGE_METHOD SLOT is written over whatever the model states. Preflight warns when "
+                "swmm_coupling_interval is above 1.",
+            }
+        ),
+    )
     swmm_report_step_s: int | None = Field(
         default=None,
         ge=1,

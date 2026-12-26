@@ -837,6 +837,26 @@ def set_threads(role_text: str, threads: int) -> str:
     return _render(sections)
 
 
+def set_surcharge_method(role_text: str, method: str | None, default: str) -> str:
+    """Set ``SURCHARGE_METHOD`` in the ``[OPTIONS]`` of a role model.
+
+    ``method`` is written over whatever the model states. With ``method`` None a stated method is kept, and
+    ``default`` is added when the model states none.
+    """
+    sections = _parse(role_text)
+    eol = next((s.eol for s in sections if s.name is not None), "\n")
+    _ensure_section(sections, "OPTIONS", eol)
+    options = _all(sections, "OPTIONS")
+    if method is None and any(
+        _is_data_row(line) and _fold((_tokens(line) or [""])[0]) == "SURCHARGE_METHOD"
+        for section in options
+        for line in section.lines
+    ):
+        return role_text
+    _set_option(options, "SURCHARGE_METHOD", method or default, eol)
+    return _render(sections)
+
+
 def link_count(source_text: str) -> int:
     """The number of links (conduits, pumps, orifices, weirs, outlets) of a SWMM model, for the V25 bound."""
     sections = _parse(source_text)
