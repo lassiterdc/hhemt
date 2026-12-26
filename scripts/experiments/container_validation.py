@@ -137,7 +137,7 @@ def build_case(
     return retrieve_synth_TRITON_SWMM_test_case(
         analysis_name=f"container_validation_{cluster}",
         sensitivity_csv=_SUITE,
-        adapter_keys=["tritonswmm"],
+        adapter_keys=("tritonswmm",),
         start_from_scratch=start_from_scratch,
         # SHARED-FILESYSTEM STAGING. `run_and_verdict` reaches `analysis.run(execution_mode=
         # _CLUSTER[cluster]["execution_mode"])`, which for uva is "slurm" -- an EXPLICIT

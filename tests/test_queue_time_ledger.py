@@ -17,6 +17,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from hhemt.run_simulation import read_queue_ledger_seconds, read_walltime_ledger_total_s
 
 
@@ -198,6 +200,7 @@ def test_record_queue_time_reports_unavailable_when_probe_returns_none(tmp_path,
     assert not (log.parent / "_walltime").exists()
 
 
+@pytest.mark.contract("queue-time-write-failure")
 def test_record_queue_time_never_raises_on_write_failure(tmp_path, monkeypatch):
     """A reporting nicety must not be able to fail a simulation.
 
@@ -207,12 +210,12 @@ def test_record_queue_time_never_raises_on_write_failure(tmp_path, monkeypatch):
     from hhemt import run_simulation_runner as rsr
 
     monkeypatch.setattr("hhemt.run_simulation.probe_slurm_planned_seconds", lambda jobid: 7.0)
-
-    def _deny(*_a, **_kw):
-        raise OSError("Disk quota exceeded")
-
-    monkeypatch.setattr("pathlib.Path.mkdir", _deny)
     log = tmp_path / "logs" / "sims" / "model_swmm_evt0.log"
+    # A file where the ledger directory belongs makes the write fail on a real filesystem.
+    # Patching `pathlib.Path.mkdir` would also break every other caller in the process while
+    # the test runs, including the outcome recorder that pytest calls before teardown.
+    log.parent.mkdir(parents=True)
+    (log.parent / "_walltime").write_text("not a directory")
 
     assert (
         rsr._record_queue_time(model_logfile=log, jobid="5004", run_method="batch_job", event_iloc=0) == "write-failed"

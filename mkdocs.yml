@@ -151,6 +151,7 @@ nav:
       - Combining experiments: how-to/combining-experiments.md
       - Running a synthetic compute-sensitivity experiment: how-to/synthetic-compute-sensitivity-experiment.md
       - Run the exploratory analysis: how-to/running-eda.md
+      - Select a model: how-to/model-selection-procedure.md
       - Publishing and fetching: how-to/publishing.md
       - Reprex round-trip: how-to/reprex-roundtrip.md
       - DOI round-trip for operators: how-to/doi-roundtrip-e2e.md

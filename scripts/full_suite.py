@@ -213,7 +213,7 @@ def load_partition(repo_root: Path, collect: Collector) -> Partition:
     evidence = tomllib.loads(_digest_checked(repo_root / EVIDENCE_PATH, EVIDENCE_SHA256).decode())
     unproven = frozenset(node for row in evidence.get("unproven", []) for node in row["nodes"])
 
-    from pytest_admission.config import read_config
+    from pytest_admission.config import Source, read_config
     from pytest_admission.workflow_args import source_invocations
 
     config = read_config(repo_root)
@@ -223,7 +223,12 @@ def load_partition(repo_root: Path, collect: Collector) -> Partition:
             raise FullSuiteError(f"pytest-admission job {name!r} is not configured; the hosted partition is unreadable")
 
     def invocations(name: str) -> list:
-        return [inv for source in jobs[name].sources for inv in source_invocations(repo_root, source, config.launchers)]
+        found = []
+        for source in jobs[name].sources:
+            if not isinstance(source, Source):
+                raise FullSuiteError(f"pytest-admission job {name!r} must select through workflow sources")
+            found.extend(source_invocations(repo_root, source, config.launchers))
+        return found
 
     hosted: set[str] = set()
     for invocation in invocations(HOSTED_JOB):
@@ -453,7 +458,7 @@ def main(
     checkouts: Callable[[Path], Sequence[Path]] = counted_checkouts,
     base_env: Mapping[str, str] | None = None,
 ) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").partition("\n")[0])
     parser.add_argument("--free-bytes", type=int, help="a supplied free-byte reading, in place of the measured one")
     parser.add_argument("--record", type=Path, default=None, help="where the per-test record is written")
     args = parser.parse_args(argv)

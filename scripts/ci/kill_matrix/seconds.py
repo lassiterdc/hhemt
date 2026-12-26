@@ -16,7 +16,7 @@ for case in ET.parse(junit).getroot().iter("testcase"):
         continue
     path = "/".join(file_parts[: module_end + 1]) + ".py"
     classes = file_parts[module_end + 1 :]
-    node = "::".join([path, *classes, case.get("name")])
+    node = "::".join([path, *classes, case.get("name", "")])
     seconds[node] = seconds.get(node, 0.0) + float(case.get("time", 0.0))
 for line in collected.read_text().splitlines():
     if "::" in line:

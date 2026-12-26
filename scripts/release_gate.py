@@ -144,6 +144,8 @@ def tail_files(policy: Path = TAIL_POLICY) -> frozenset[str]:
     """The test files holding the suite tail's node ids, which the planner requires in every file-list selection."""
     spec = importlib.util.spec_from_file_location("_release_gate_suite_policy", policy)
     try:
+        if spec is None or spec.loader is None:
+            raise ImportError(f"no import spec for {policy}")
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         return frozenset(node.split("::", 1)[0] for node in module.TAIL_NODE_IDS)
@@ -261,7 +263,7 @@ def resolve_commit(ref: str) -> str:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="release_gate", description=__doc__.split("\n\n")[0])
+    parser = argparse.ArgumentParser(prog="release_gate", description=(__doc__ or "").partition("\n\n")[0])
     parser.add_argument("--candidate", default="HEAD", help="the commit to release (resolved to a full sha)")
     parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY"), help="owner/name for the API reads")
     parser.add_argument("--credentialed-result", type=Path, required=True, help="the credentialed job's result.json")
