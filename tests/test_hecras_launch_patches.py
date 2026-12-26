@@ -213,38 +213,28 @@ def test_roughness_on_another_grid_is_refused_and_one_on_the_prepared_grid_is_re
         family._roughness_on_grid(cfg, _GRID, 32147)
 
 
-# --- run_image_stage reads the hpc config from the linked analysis -----------------------------------------------
+# --- an image stage outside a run reads the hpc config from the linked analysis ----------------------------------
 
 
-class _Resolved(Exception):
-    pass
-
-
-def _spec_seen_by_run_image_stage(monkeypatch, system):
+def _cfg_seen_for_image_stage(monkeypatch, system):
     seen = []
-
-    def record(cfg_hpc):
-        seen.append(cfg_hpc)
-        raise _Resolved
-
-    monkeypatch.setattr(run_simulation, "resolve_container_spec", record)
-    with pytest.raises(_Resolved):
-        run_simulation.run_image_stage(
-            system, "hecras2d", "prepare", image="a" * 64, executable="x", logfile=Path("l"), workdir=Path("w")
-        )
+    monkeypatch.setattr(run_simulation, "resolve_container_spec", seen.append)
+    run_simulation.image_stage_container_spec(system)
     return seen
 
 
-def test_run_image_stage_falls_back_to_the_linked_analysis_hpc_config(monkeypatch):
+@pytest.mark.contract("image-stage-hpc-config")
+def test_image_stage_container_spec_falls_back_to_the_linked_analysis_hpc_config(monkeypatch):
     hpc = object()
     system = SimpleNamespace(cfg_system=None, _analysis=SimpleNamespace(cfg_hpc_system=hpc))
-    assert _spec_seen_by_run_image_stage(monkeypatch, system) == [hpc]
+    assert _cfg_seen_for_image_stage(monkeypatch, system) == [hpc]
 
 
-def test_run_image_stage_prefers_the_systems_own_hpc_config(monkeypatch):
+@pytest.mark.contract("image-stage-hpc-config")
+def test_image_stage_container_spec_prefers_the_systems_own_hpc_config(monkeypatch):
     own, linked = object(), object()
     system = SimpleNamespace(cfg_hpc_system=own, _analysis=SimpleNamespace(cfg_hpc_system=linked))
-    assert _spec_seen_by_run_image_stage(monkeypatch, system) == [own]
+    assert _cfg_seen_for_image_stage(monkeypatch, system) == [own]
 
 
 # --- the preparation stage ----------------------------------------------------------------------------------------

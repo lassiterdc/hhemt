@@ -2133,7 +2133,6 @@ include = ["tests/test_hecras_launch_patches.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
-unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_hecras_launch_patches11.py"]
@@ -3221,7 +3220,6 @@ include = ["tests/test_review_reporting_moves.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
-unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_review_swmm_tier_names.py"]
