@@ -782,7 +782,6 @@ no-matching-overload = "ignore"
 include = ["src/hhemt/experiments.py"]
 
 [tool.ty.overrides.rules]
-invalid-argument-type = "ignore"
 invalid-assignment = "ignore"
 
 [[tool.ty.overrides]]
@@ -826,7 +825,6 @@ invalid-argument-type = "ignore"
 invalid-assignment = "ignore"
 invalid-return-type = "ignore"
 unresolved-attribute = "ignore"
-unsupported-operator = "ignore"
 unused-type-ignore-comment = "ignore"
 
 [[tool.ty.overrides]]
@@ -852,7 +850,6 @@ invalid-argument-type = "ignore"
 include = ["src/hhemt/provenance.py"]
 
 [tool.ty.overrides.rules]
-invalid-argument-type = "ignore"
 invalid-assignment = "ignore"
 
 [[tool.ty.overrides]]
@@ -1001,7 +998,6 @@ invalid-assignment = "ignore"
 no-matching-overload = "ignore"
 unresolved-attribute = "ignore"
 unsupported-operator = "ignore"
-unused-type-ignore-comment = "ignore"
 
 [[tool.ty.overrides]]
 include = ["src/hhemt/setup_workflow.py"]
@@ -1067,7 +1063,6 @@ unused-type-ignore-comment = "ignore"
 include = ["src/hhemt/swmm_runoff_modeling.py"]
 
 [tool.ty.overrides.rules]
-invalid-argument-type = "ignore"
 invalid-return-type = "ignore"
 unresolved-attribute = "ignore"
 unused-type-ignore-comment = "ignore"
@@ -1097,7 +1092,6 @@ include = ["src/hhemt/system.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
-missing-argument = "ignore"
 unresolved-attribute = "ignore"
 unsupported-operator = "ignore"
 unused-type-ignore-comment = "ignore"
@@ -1183,9 +1177,33 @@ no-matching-overload = "ignore"
 unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/_cluster_membership.py"]
+
+[tool.ty.overrides.rules]
+invalid-return-type = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/adapter_double/double_adapter.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/adapter_double/surface_double.py"]
+
+[tool.ty.overrides.rules]
+invalid-method-override = "ignore"
+not-iterable = "ignore"
+unresolved-attribute = "ignore"
+unresolved-import = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/conftest.py"]
 
 [tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+invalid-assignment = "ignore"
 unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
@@ -1289,6 +1307,19 @@ include = ["tests/fixtures/_triton_source_cache.py"]
 invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/fixtures/hecras/measure_driver.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+invalid-assignment = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/fixtures/hecras/pipe_measure_driver.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/fixtures/synthetic_model/test_generator_smoke.py"]
 
 [tool.ty.overrides.rules]
@@ -1303,10 +1334,64 @@ invalid-argument-type = "ignore"
 unused-type-ignore-comment = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/fixtures/test_case_catalog.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/goldens/generator/summary.py"]
 
 [tool.ty.overrides.rules]
 invalid-assignment = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_4b_1_review.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
+unsupported-operator = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_adapter_build_inputs.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+invalid-assignment = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_adapter_conformance.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+no-matching-overload = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_adapter_import_licenses.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_adapter_license_declaration.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+invalid-assignment = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_adapter_paths_unchanged.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_adapter_registry.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_analysis_log_lazy.py"]
@@ -1334,10 +1419,80 @@ include = ["tests/test_b4b_rule_written_set_matches_both_sensitivity_snakefiles.
 invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_build_2b_1_review.py"]
+
+[tool.ty.overrides.rules]
+invalid-assignment = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_build_2c_1_review.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_build_3a_3_review.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_build_3b_1_review.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_build_3b_2_review.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_build_3b_3_review.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+no-matching-overload = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_build_hecras_seam_1b_1_review.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unknown-argument = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_build_hecras_seam_2a_2_review.py"]
+
+[tool.ty.overrides.rules]
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_build_hecras_seam_2a_3_review.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_build_hecras_seam_2a_4_review.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_build_hecras_seam_3a_1_review.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_build_request_census.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
+invalid-assignment = "ignore"
 unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
@@ -1353,6 +1508,12 @@ include = ["tests/test_bundle_below_version_message_names_no_transition.py"]
 
 [tool.ty.overrides.rules]
 unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_bundle_emit_redraws_stale_ew_figure.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_bundle_exclude_config.py"]
@@ -1402,6 +1563,12 @@ include = ["tests/test_bundle_stale_figures.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_bundle_swmm_refs.py"]
+
+[tool.ty.overrides.rules]
+not-subscriptable = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_bundle_zip_writer_reviewer.py"]
@@ -1553,6 +1720,14 @@ include = ["tests/test_clone_helper_symlink_safety.py"]
 invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_cluster_membership.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+no-matching-overload = "ignore"
+unsupported-operator = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_combine_bundle.py"]
 
 [tool.ty.overrides.rules]
@@ -1565,6 +1740,13 @@ include = ["tests/test_combine_colocation.py"]
 [tool.ty.overrides.rules]
 not-subscriptable = "ignore"
 unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_comparison_reader.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-import = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_compile_tier_dynamic_fixture.py"]
@@ -1598,9 +1780,30 @@ include = ["tests/test_consecutive_failure_budget_gate.py"]
 invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_consolidate_family_registry.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_consolidate_scenario_resources.py"]
+
+[tool.ty.overrides.rules]
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_consolidate_zarr_metadata_migration_reviewer.py"]
 
 [tool.ty.overrides.rules]
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_consolidation_kill_resume.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+not-iterable = "ignore"
 unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
@@ -1622,6 +1825,12 @@ include = ["tests/test_consolidation_store_preservation.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_core_boundary.py"]
+
+[tool.ty.overrides.rules]
 unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
@@ -1649,6 +1858,12 @@ include = ["tests/test_coupling_diagnostics_ingest_review.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_cross_analysis_comparison.py"]
+
+[tool.ty.overrides.rules]
+unresolved-import = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_cross_solver_direct_render_gate.py"]
@@ -1689,6 +1904,12 @@ include = ["tests/test_defaults_clear_everything.py"]
 invalid-argument-type = "ignore"
 missing-argument = "ignore"
 unsupported-operator = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_dem_processing_report.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_dem_rim_validation_review.py"]
@@ -1776,6 +1997,12 @@ unresolved-attribute = "ignore"
 unsupported-operator = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_eda_two_sample.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_emit_copy_function.py"]
 
 [tool.ty.overrides.rules]
@@ -1834,6 +2061,18 @@ no-matching-overload = "ignore"
 unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_flood_head_cap_field.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_footprint_apply.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_force_rerun_and_clean_restart_thread.py"]
 
 [tool.ty.overrides.rules]
@@ -1842,10 +2081,137 @@ unresolved-attribute = "ignore"
 unsupported-operator = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_full_suite_disk_check.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_golden_migration_list.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_gpu_bind_guard.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_hecras2d_adapter.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+invalid-assignment = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_hecras2dloose_adapter.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_hecras2dpipe_adapter.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+not-subscriptable = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_hecras_boundary_line_fine_mesh.py"]
+
+[tool.ty.overrides.rules]
+not-subscriptable = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_hecras_launch_patches.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_hecras_launch_patches11.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_hecras_launch_patches2.py"]
+
+[tool.ty.overrides.rules]
+unresolved-import = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_hecras_launch_patches2_review.py"]
+
+[tool.ty.overrides.rules]
+unresolved-import = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_hecras_launch_patches3.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_hecras_launch_patches3_review.py"]
+
+[tool.ty.overrides.rules]
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_hecras_launch_patches5.py"]
+
+[tool.ty.overrides.rules]
+invalid-assignment = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_hecras_launch_patches7.py"]
+
+[tool.ty.overrides.rules]
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_hecras_launch_phases.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_hecras_mesh_consolidation.py"]
+
+[tool.ty.overrides.rules]
+not-subscriptable = "ignore"
+unresolved-attribute = "ignore"
+unresolved-import = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_hecras_pipe_measurement_record.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_hecras_prepare_landcover.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_hecras_project_writer.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unknown-argument = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_hpc_system_config.py"]
@@ -1867,6 +2233,12 @@ include = ["tests/test_in_rule_processing_snakefile.py"]
 unresolved-import = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_initial_condition_stanza.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_invalidating_fixes_registry.py"]
 
 [tool.ty.overrides.rules]
@@ -1886,6 +2258,13 @@ invalid-argument-type = "ignore"
 invalid-assignment = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_kill_matrix_report.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_known_solver_defects.py"]
 
 [tool.ty.overrides.rules]
@@ -1896,6 +2275,19 @@ include = ["tests/test_kr_b_resume_reporting_tsteps.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_launch_side_on_double.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_launch_stage_chain.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_license_details_file.py"]
@@ -1910,6 +2302,18 @@ include = ["tests/test_license_field_required.py"]
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
 invalid-assignment = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_license_gate.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_licensing_report.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_load_mode.py"]
@@ -1956,6 +2360,13 @@ invalid-argument-type = "ignore"
 not-subscriptable = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_model_selection_report.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_native_c_flags.py"]
 
 [tool.ty.overrides.rules]
@@ -1981,6 +2392,18 @@ include = ["tests/test_nc_gridded_refusal_and_summary_kind_gate.py"]
 unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_node_failure_cfg_fields.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_node_running_balance.py"]
+
+[tool.ty.overrides.rules]
+unsupported-operator = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_observation_processing.py"]
 
 [tool.ty.overrides.rules]
@@ -1991,6 +2414,20 @@ include = ["tests/test_observer_runner_wiring.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_open_boundaries_by_adapter.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_open_datatree_object_dtype.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+not-iterable = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_open_store.py"]
@@ -2025,6 +2462,12 @@ call-non-callable = "ignore"
 invalid-argument-type = "ignore"
 missing-argument = "ignore"
 not-subscriptable = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_open_water_seeding.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_optional_path_existence_at_load.py"]
@@ -2095,6 +2538,14 @@ include = ["tests/test_plot_build_check_skips_unregenerable_subtrees.py"]
 invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_prebuilt_model_entry.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+missing-argument = "ignore"
+unknown-argument = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_prep_inputs_reclaim_waits_for_runs.py"]
 
 [tool.ty.overrides.rules]
@@ -2114,6 +2565,13 @@ include = ["tests/test_prepare_retry_restores_inflow_capture_review.py"]
 invalid-return-type = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_processing_analysis_object_columns.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+not-iterable = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_provenance_completeness_absence_categories.py"]
 
 [tool.ty.overrides.rules]
@@ -2121,6 +2579,12 @@ invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_provenance_discipline.py"]
+
+[tool.ty.overrides.rules]
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_provenance_license_record.py"]
 
 [tool.ty.overrides.rules]
 unresolved-attribute = "ignore"
@@ -2147,6 +2611,12 @@ include = ["tests/test_queued_rekey_and_cancel_set.py"]
 invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_rasterize_mesh_export.py"]
+
+[tool.ty.overrides.rules]
+unresolved-import = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_realised_ceiling_disclosure.py"]
 
 [tool.ty.overrides.rules]
@@ -2157,6 +2627,20 @@ include = ["tests/test_recompute_resolver.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_regrid_kernel.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-import = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_release_gate.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_renderer_data_keys_and_clean_slate.py"]
@@ -2306,6 +2790,18 @@ invalid-argument-type = "ignore"
 unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_resource_validation_without_measured_actuals.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_result_record.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_resume_event_ledger.py"]
 
 [tool.ty.overrides.rules]
@@ -2323,9 +2819,49 @@ include = ["tests/test_resume_stepback_from_cut_off_snapshot.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_resume_verdict_disclosed_denominator.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_retrieval_fetcher.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_retrieval_prefetch.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_review_1_2_tritonloose_adapter.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_review_1_3_runoff_source.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+no-matching-overload = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_review_1a1_outlet_stage_series.py"]
+
+[tool.ty.overrides.rules]
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_review_1a3_launch_phases.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
@@ -2364,6 +2900,54 @@ include = ["tests/test_review_1a8_swmm_inventory.py"]
 unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_review_1a_1_store_equality.py"]
+
+[tool.ty.overrides.rules]
+unsupported-operator = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_review_1a_1_triton_only_diag_keys.py"]
+
+[tool.ty.overrides.rules]
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_review_1a_2_gridded_single_decode.py"]
+
+[tool.ty.overrides.rules]
+invalid-assignment = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_review_1a_3_write_through.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+invalid-assignment = "ignore"
+unsupported-operator = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_review_1b1_cross_analysis_comparison.py"]
+
+[tool.ty.overrides.rules]
+unresolved-import = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_review_1b_1_verification_measures.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_review_1b_2_verification_figures.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+no-matching-overload = "ignore"
+not-subscriptable = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_review_1d10_landing_repairs.py"]
 
 [tool.ty.overrides.rules]
@@ -2395,6 +2979,13 @@ invalid-argument-type = "ignore"
 invalid-assignment = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_review_1d_1.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_review_1e17_capture_reads_every_period.py"]
 
 [tool.ty.overrides.rules]
@@ -2414,11 +3005,25 @@ include = ["tests/test_review_1e2_performance_and_outer_join.py"]
 invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_review_1e3_scenario_directory_removal.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_review_1e5_string_coordinate_width.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
 invalid-assignment = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_review_1h_1.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+invalid-method-override = "ignore"
 unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
@@ -2432,6 +3037,19 @@ include = ["tests/test_review_1j3_memory_budget_review.py"]
 
 [tool.ty.overrides.rules]
 unresolved-import = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_review_1j_1.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_review_1j_2.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_review_1k1_dataset_selection.py"]
@@ -2491,6 +3109,12 @@ include = ["tests/test_review_1s1_repair_run_mode_instrument.py"]
 unused-ignore-comment = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_review_2_1_tritonloose_consolidation.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_review_6b1_pass.py"]
 
 [tool.ty.overrides.rules]
@@ -2507,6 +3131,13 @@ invalid-assignment = "ignore"
 include = ["tests/test_review_a3_ci_shard.py"]
 
 [tool.ty.overrides.rules]
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_review_c1_compile_workflow.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
 unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
@@ -2535,6 +3166,12 @@ include = ["tests/test_review_flood_depth_relabel.py"]
 unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_review_launch_split.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_review_meters_spelling.py"]
 
 [tool.ty.overrides.rules]
@@ -2561,7 +3198,26 @@ invalid-argument-type = "ignore"
 missing-argument = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_review_repair_cfg_fields.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_review_repair_union_reds.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_review_repin_s2.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_review_reporting_moves.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
@@ -2576,6 +3232,24 @@ unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_review_synth_factory_failure_budget.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_review_t1_node_volume.py"]
+
+[tool.ty.overrides.rules]
+unsupported-operator = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_review_t4_cfg_options.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_review_t5_launch_record.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
@@ -2620,6 +3294,13 @@ include = ["tests/test_run_dir_reaper.py"]
 invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_run_plan.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_run_simulation.py"]
 
 [tool.ty.overrides.rules]
@@ -2627,6 +3308,18 @@ invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_runnable_norfolk_preflight.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_runoff_source.py"]
+
+[tool.ty.overrides.rules]
+no-matching-overload = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_runoff_source_selection.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
@@ -2678,6 +3371,13 @@ include = ["tests/test_sensitivity_gpu_target_paths_review.py"]
 invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_sensitivity_multi_adapter.py"]
+
+[tool.ty.overrides.rules]
+unknown-argument = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_sensitivity_render_report_refuses_stale_plots.py"]
 
 [tool.ty.overrides.rules]
@@ -2723,7 +3423,6 @@ invalid-argument-type = "ignore"
 include = ["tests/test_setup_workflow_compile_tier_message.py"]
 
 [tool.ty.overrides.rules]
-invalid-assignment = "ignore"
 unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
@@ -2756,6 +3455,18 @@ include = ["tests/test_slurm_job_recovery.py"]
 
 [tool.ty.overrides.rules]
 unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_stage_routes.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_store_equality.py"]
+
+[tool.ty.overrides.rules]
+possibly-missing-submodule = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_submit_driver_claim_and_snakefile_write.py"]
@@ -2801,18 +3512,132 @@ include = ["tests/test_suite_runner_flag_ratchet.py"]
 unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
-include = ["tests/test_summary_completeness_gate.py"]
-
-[tool.ty.overrides.rules]
-invalid-argument-type = "ignore"
-
-[[tool.ty.overrides]]
 include = ["tests/test_summary_store_clearing.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
 invalid-assignment = "ignore"
 unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_supplementary_input_gate.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_surface_compare.py"]
+
+[tool.ty.overrides.rules]
+not-subscriptable = "ignore"
+unsupported-operator = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_surface_config.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
+unresolved-import = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_surface_data_years.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_surface_footprints.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_surface_merge.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+possibly-missing-submodule = "ignore"
+unresolved-import = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_surface_missing_values.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-import = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_surface_preflight.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+invalid-assignment = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_surface_resolution_products.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_surface_runner.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+invalid-context-manager = "ignore"
+no-matching-overload = "ignore"
+unknown-argument = "ignore"
+unresolved-attribute = "ignore"
+unsupported-operator = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_surface_storage_dispositions.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_surface_storage_fill.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_surface_vertical.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+possibly-missing-submodule = "ignore"
+too-many-positional-arguments = "ignore"
+unresolved-import = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_sweep_plan_printer_overlay.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_sweep_process_rule_scope.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_sweep_sheet_carriage.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_sweep_sheet_reader.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_swmm_binary_period_count.py"]
@@ -2874,6 +3699,12 @@ include = ["tests/test_swmm_runnable_derive.py"]
 unsupported-operator = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_swmm_standalone_threads.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_swmm_threads_config.py"]
 
 [tool.ty.overrides.rules]
@@ -2901,14 +3732,7 @@ unresolved-attribute = "ignore"
 include = ["tests/test_synth_01_singlesim.py"]
 
 [tool.ty.overrides.rules]
-invalid-argument-type = "ignore"
 not-iterable = "ignore"
-
-[[tool.ty.overrides]]
-include = ["tests/test_synth_04_multisim_with_snakemake.py"]
-
-[tool.ty.overrides.rules]
-invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_synth_07_validation_report.py"]
@@ -2967,6 +3791,12 @@ invalid-argument-type = "ignore"
 invalid-assignment = "ignore"
 invalid-return-type = "ignore"
 invalid-type-form = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_synth_coupling_flux.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_synth_delete.py"]
@@ -3033,7 +3863,7 @@ unsupported-operator = "ignore"
 include = ["tests/test_synth_manhole_table.py"]
 
 [tool.ty.overrides.rules]
-no-matching-overload = "ignore"
+invalid-argument-type = "ignore"
 unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
@@ -3060,6 +3890,7 @@ unresolved-attribute = "ignore"
 include = ["tests/test_synth_open_water_outfall_review.py"]
 
 [tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
 no-matching-overload = "ignore"
 unresolved-attribute = "ignore"
 
@@ -3116,6 +3947,7 @@ invalid-argument-type = "ignore"
 include = ["tests/test_synth_sensitivity_csv_row_rerun.py"]
 
 [tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
 unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
@@ -3176,6 +4008,12 @@ invalid-return-type = "ignore"
 not-subscriptable = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_translatability_preflight.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_triage_1m1_src_repairs.py"]
 
 [tool.ty.overrides.rules]
@@ -3201,12 +4039,37 @@ include = ["tests/test_triton_launch_env_wiring.py"]
 invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_triton_rain_on_grid.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_triton_rain_on_grid_rivanna.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_triton_timeseries_consolidation.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
 invalid-assignment = "ignore"
 unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_tritonloose_adapter.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_tritonloose_consolidation.py"]
+
+[tool.ty.overrides.rules]
+no-matching-overload = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_tutorial_job_count_caveat.py"]
@@ -3241,6 +4104,47 @@ invalid-argument-type = "ignore"
 unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_verification_agreement.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_verification_figures.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+not-subscriptable = "ignore"
+unresolved-attribute = "ignore"
+unsupported-operator = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_verification_known_answer.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
+unsupported-operator = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_verification_ledger.py"]
+
+[tool.ty.overrides.rules]
+unsupported-operator = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_verification_numerics.py"]
+
+[tool.ty.overrides.rules]
+unsupported-operator = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_verification_rows.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_version_migration_V0022_direction.py"]
 
 [tool.ty.overrides.rules]
@@ -3248,6 +4152,12 @@ invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_version_migration_primitives.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_version_migration_surface_group.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
@@ -3296,6 +4206,12 @@ include = ["tests/test_version_provenance_stamp.py"]
 invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_vocabulary_gate.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_water_level_boundary_norfolk_review.py"]
 
 [tool.ty.overrides.rules]
@@ -3310,17 +4226,16 @@ unresolved-attribute = "ignore"
 unsupported-operator = "ignore"
 
 [[tool.ty.overrides]]
-include = ["tests/test_wipe_guard.py"]
+include = ["tests/test_water_level_boundary_outfalls_review.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
-include = ["tests/test_workflow_local_failure_message.py"]
+include = ["tests/test_wipe_guard.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
-unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_workflow_performance_job_set.py"]
@@ -3345,6 +4260,13 @@ include = ["tests/test_wp2b_resume_mechanism_review.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_write_through_consolidation.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_zarr_write_discipline.py"]

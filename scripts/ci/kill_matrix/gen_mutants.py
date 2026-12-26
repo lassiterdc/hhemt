@@ -29,11 +29,12 @@ _GOT = "got_piece = got_piece.copy(data=got_piece.data.persist())"
 
 
 class _Fill(cst.CSTTransformer):
-    def __init__(self, node):
+    def __init__(self, node: cst.BaseExpression):
+        super().__init__()
         self.node = node
 
-    def leave_Name(self, original, updated):
-        return self.node if original.value == "__KM_M__" else updated
+    def leave_Name(self, original_node: cst.Name, updated_node: cst.Name) -> cst.BaseExpression:
+        return self.node if original_node.value == "__KM_M__" else updated_node
 
 
 def _target_position(parent, node):
@@ -80,8 +81,10 @@ def mutants_for(root: Path, rel: str, funcs, cap: int, covered: set[int]):
     out = []
     for n, mutation in enumerate(kept):
         slot = cst.parse_expression(f"(\n__KM_M__,\n{WITNESS},\n)[0]")
-        slot = slot.visit(_Fill(mutation.mutated_node))
-        new_module = module.deep_replace(mutation.original_node, slot)
+        filled = slot.visit(_Fill(mutation.mutated_node))
+        assert isinstance(filled, cst.BaseExpression)  # _Fill only swaps one name for an expression
+        new_module = module.deep_replace(mutation.original_node, filled)
+        assert isinstance(new_module, cst.Module)  # replacing below a module keeps the module
         replacement = new_module.code + "\n\n\ndef _km_w():\n    return None\n"
         try:
             ast.parse(replacement)
