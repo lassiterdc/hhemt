@@ -5,7 +5,7 @@ description: Maps decoded TRITON-SWMM captures to scoped verification measures, 
 tags: [verification, triton, swmm, diagnostics, numerics]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:21:39.245Z
+    at: 2026-12-26T05:24:47.952Z
 sources:
   - id: openwiki-source-f425baa24a8f3742358b8875
     resource: repo://src/hhemt/adapters/hecras2d.py
@@ -23,6 +23,8 @@ sources:
     resource: repo://src/hhemt/verification/known_answer.py
   - id: openwiki-source-864036417ba785cf137ef626
     resource: repo://src/hhemt/verification/ledger.py
+  - id: openwiki-source-28b6490021a64db19d3e4986
+    resource: repo://src/hhemt/verification/model_ends.py
   - id: openwiki-source-e04215da7f73aa1912b74bd9
     resource: repo://src/hhemt/verification/neutrality.py
   - id: openwiki-source-cefc2391ea17432efcb9a982
@@ -31,7 +33,7 @@ sources:
     resource: repo://src/hhemt/verification/numerics.py
   - id: openwiki-source-edb1b9c44d8f37b7a83f98b1
     resource: repo://src/hhemt/verification/rows.py
-generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
+generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
 ---
 
 # Solver verification measures
@@ -46,8 +48,8 @@ For example, `read_exchange_hold()` decodes the depths the exchange kernel read,
 
 | Measure | Interpretation |
 | --- | --- |
-| M1 — TRITON domain ledger | Storage change minus signed inflows and outflows, checked per interval against an absolute-plus-relative tolerance. Driven-outfall backflow deficit is reported separately, not counted as a flux. |
-| M2 — SWMM continuity | The system verdict uses report continuity scalars alone. Node percentages are context (litre entries are excluded); the separate node verdict uses captured local volume closure. |
+| M1 — TRITON domain ledger | Storage change minus signed inflows and outflows, including flood-head-limit spill return when recorded, checked per interval against an absolute-plus-relative tolerance. Driven-outfall backflow deficit is reported separately, not counted as a flux. |
+| M2 — SWMM continuity | The system verdict uses report continuity scalars alone. Node percentages are context (litre entries are excluded); the whole-event node verdict uses captured node and conduit volumes. |
 | M3 — Exchange conservation | Integrates mean node flows over the report interval and checks the sum against the oppositely signed TRITON ledger term. Path-3 volume is summarized separately from the decoded step diagnostic. |
 | M4 — Model agreement | Compares coupled fields or node values with standalone results. Wet-cell overlap uses a chosen depth threshold and only jointly finite cells. For the surface difference, the interval budget and signed local check have separate grades. |
 | M5 — Outfall transfer | Tests two hops separately: boundary forcing to outfall-cell water surface, then surface to stage supplied to SWMM. Both the measure and figure align them at SWMM step midpoints. |
@@ -59,14 +61,16 @@ For example, `read_exchange_hold()` decodes the depths the exchange kernel read,
 
 ## What decides the separate grades
 
-- **M2 node closure:** At every node and print interval, subtract node volume change and link-attributed storage from summed net inflow. Compare the absolute residual to `max(floor, k × gross inflow)`. The row names the node and interval with the worst residual-to-tolerance ratio. Without the node-volume capture, the node term is `NOT CHECKED`; the system grade is unchanged.
-- **M4 interval budget:** For each print interval, compare the coupled-minus-TRITON-only storage change with the differences in sewer exchange, outfall backflow, boundary flow, rain, and clamp terms. Every interval must meet the absolute-plus-relative tolerance. Domain closure does not settle where or when the surface changed.
+- **M2 whole-event node balance:** With paired DNV2 or DNV3 and DCA1 captures on the same print clock, accumulate net inflow less node storage change, booked loss, and attached half-pipe volume change. Throughput is half the event sum of independent link, lateral, and exchange volumes. A node fails when its absolute final balance exceeds both 1 m³ and 1% of throughput. An end-charge versus booked link-storage difference above $10^{-6}$ m³ in any record makes the node `NOT CHECKED` even if the balance would fail. A non-failing node at or below 10 m³ throughput is also `NOT CHECKED`.
+- **M2 planted-leak check:** Add 5% of throughput to the final balance of each passing node and count threshold crossings. An event with a failed node remains `NOT VERIFIED`; an event with no graded nodes is `NOT CHECKED`. Otherwise its row is `VERIFIED` only if at least 95% of planted leaks are caught across the supplied events, and `UNRESOLVED` otherwise.
+- **M2 120-second locator:** The EXTRAN print-interval residual uses booked link storage for all-normal steps, no pipe storage for all-surcharged steps, and geometric half-pipe volume change otherwise. It has no verdict and is not for the slot surcharge method.
+- **M4 interval budget:** For each print interval, compare the coupled-minus-TRITON-only storage change with the differences in sewer exchange, outfall backflow, spill return, boundary flow, rain, and clamp terms. Every interval must meet the absolute-plus-relative tolerance. Domain closure does not settle where or when the surface changed.
 - **M4 signed local grade:** Check the largest absolute depth differences against exchange in each cell's D8 contributing area. A deeper cell needs prior sewer flooding or outfall backflow; a shallower cell needs prior intake. Unrecorded divergence or potentially decisive missing exchange gives `NOT CHECKED`. A failed cell takes precedence over missing ones.
 - **M6 intervention harm:** Compare two open-loop arms replaying the same recorded series, with only `MAX_TRIALS` raised or `HEAD_TOLERANCE` lowered. At a node where nonconverged steps decrease, compare closure magnitudes against the node tolerance. A larger base closure beyond tolerance is `NOT VERIFIED`; a larger intervention closure beyond tolerance is `UNRESOLVED`; a difference within tolerance is `VERIFIED`. Missing pairs or tolerances and nodes without fewer nonconverged steps are `NOT CHECKED`.
 
 ### Read the node-volume layout before selecting a tolerance
 
-The M2 node-closure formula above is the legacy `DNV1` check. It keeps the e4ee1f5 calibration (0.18 m³ floor, multiplier 48), and physical loss or creation is `NOT CHECKED` because that capture has neither `d_drop` nor `c_floor`. For `DNV2`, supply the V2 tolerance YAML: the loader requires node and conduit floors and multipliers, the solver build URL and commit, fitted events, and the fit rule. There is no fallback to the legacy calibration.
+The legacy `DNV1` local-closure check compares each interval's net inflow less node volume change and booked link storage with `max(floor, k × gross inflow)`. It keeps the e4ee1f5 calibration (0.18 m³ floor, multiplier 48) and names the node and interval with the worst residual-to-tolerance ratio. Without the node capture the local check is `NOT CHECKED`; the system grade is unchanged. Physical loss or creation is also `NOT CHECKED` for DNV1 because the capture has neither `d_drop` nor `c_floor`. For the DNV2 update and attribution checks below, supply the V2 tolerance YAML: it requires node and conduit floors and multipliers, the solver build URL and commit, fitted events, and the fit rule. There is no legacy fallback.
 
 | DNV2 evidence | What the grade establishes |
 | --- | --- |
@@ -75,7 +79,13 @@ The M2 node-closure formula above is the legacy `DNV1` check. It keeps the e4ee1
 | Conduit-end attribution (`DCA1`) | The geometric half-volume changes must agree with the recorded conduit volume change within a roundoff bound before either end can be graded. For admitted ends, compare attribution minus half-volume change to the link floor/throughput tolerance. An admitted failure makes the row `NOT VERIFIED`; otherwise any gated-out ends make it `NOT CHECKED`. |
 | System identity | Subtract aggregate conduit residual `E_link` from aggregate node residual `R_node`. Keep interval values for inspection, but grade the magnitude of the whole-run total against the system tolerance. This is separate from the SWMM report-based continuity verdict and does not prove local closure. |
 
+DNV3 adds the maximum stored-volume versus effective-area-times-ponded-depth difference and the count of accepted steps above 0.003 m³. The running balance uses the fields it shares with DNV2. Derive the conduit-end mapping from the solved SWMM input: a conduit laid against its slope has end numbers swapped relative to the input row, except for `DUMMY` sections. The mapper refuses `LINK_OFFSETS ELEVATION`.
+
 The P2 reducer asks whether conduit attribution or booked loss supports the hypothesis at a failing node and interval. If any attached conduit is outside its gap bound, the attribution channel is undecided; booked loss is still tested against its own precision. Either supporting channel is sufficient for support, and both must reject for rejection. P2 is falsified only when every examined failing node-interval rejects; an undecided result is not falsification.
+
+## Surface-flooding measures
+
+For the three Courant levels, `map_change()` averages successive absolute maximum-depth changes over cells wet in any of the three maps and counts cells changing by more than 0.05 m at each refinement. From the domain balance, `largest_surface_volume()` takes the peak cumulative storage increase above the start at print times, or zero if there is no increase. `net_exchange()` totals signed SWMM exchange plus any spill return, with positive volume entering the surface.
 
 ## Reading a verdict
 

@@ -5,7 +5,7 @@ description: Choose a rebuild floor, understand mtime and log invalidation, and 
 tags: [reprocessing, retention, recovery]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:21:39.245Z
+    at: 2026-12-26T05:24:47.952Z
 sources:
   - id: openwiki-source-4cbe2a3b27f6672d80e091b7
     resource: repo://docs/how-to/forcing-reruns.md
@@ -29,6 +29,8 @@ sources:
     resource: repo://src/hhemt/recompute.py
   - id: openwiki-source-3cdc0e8fd31c109cfed6a3a7
     resource: repo://src/hhemt/reprocess_snakefile_generator.py
+  - id: openwiki-source-7fd07cc22d36c0fc9ee2b50c
+    resource: repo://src/hhemt/run_plan.py
   - id: openwiki-source-0b4adb1ce413cf639f14defe
     resource: repo://src/hhemt/scenario_records.py
   - id: openwiki-source-92b126da4e4928a37957abfc
@@ -43,7 +45,7 @@ sources:
     resource: repo://src/hhemt/wipe_guard.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
+generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
 ---
 
 # Reprocessing, invalidation, and data retention
@@ -82,6 +84,8 @@ Build-stamp reconciliation promotes stale figure builds to a render floor. Repor
 
 ## Retention changes recovery options
 
+For non-sensitivity reprocessing that would clear raw output, the completion gate requires a canonical `c_run` flag for every adapter in the run plan crossed with every event in the analysis, even removed events. A missing flag or any `_status/_submitted/*.json` sentinel causes refusal before downstream invalidation or clearing. The sensitivity primary does not authorize raw clearing through this entrypoint.
+
 The consolidated DataTree is canonical, not a disposable convenience copy. Reuse requires presence, a complete log, matching input fingerprint, and matching consolidation build stamp. Per-scenario summary stores can be cleared after every corresponding consolidated slice has been read back equal. A mismatch raises and retains the source stores. Clearing records progress through `pending` to `done`; a resumed pending deletion finishes from verified consolidated state rather than reading partly deleted sources.
 
 Some derived groups in the consolidated tree also become irreplaceable when scenario sources are reclaimed. Reconsolidation leaves an existing coupling-capture or per-rank performance group intact when a scenario's source is gone. If the group is also missing, coupling-capture consolidation raises, while per-rank performance consolidation warns and omits the group instead of writing a partial event axis.
@@ -101,6 +105,8 @@ The shared writer accepts this empty raw frame without estimating a load chunk o
 ### When only a completion marker is missing
 
 Use [status recovery](../architecture/durable-state.md#recover-missing-completion-markers) when outputs already exist and a workflow dependency flag is missing. Recovery checks evidence for the specific phase: for processing, expected summaries or their retention records; for analysis consolidation, presence of a DataTree store, not validation of its contents. It does not publish surviving chapters or recreate missing outputs. If publication never completed, use the processing retry above when its inputs survive.
+
+For a removed event, simulation-flag recovery uses the retained per-model completion verdict when the analysis is available; it does not require the deleted solver directory. If that evidence is unavailable, recovery reports the missing flag as unrestorable rather than creating it.
 
 A restored bare flag does not restore the original writer's identity or time. The Python recovery API can restore a missing `*.flag.json` only with a present or recoverable bare flag and an authoritative record containing `slurm_job_id` and `written_at`; the CLI does not supply such records. Check the missing required sources even if the dependency flags were restored.
 
@@ -124,7 +130,7 @@ Ordinary summary clearing does not delete the per-event mesh stores. If an event
 
 ### When a HEC-RAS build input changes
 
-Reprocessing existing results does not rebuild geometry or rerun the solver. If a changed input selects a new shared-build stamp, provision that build with the adapter's setup compile flag and rerun the affected events at the `simulate` floor before regenerating downstream output. The stamp includes the mesh/grid, HEC-RAS release, inflow source, effective roughness and preparation script; `hecras2dpipe` also keys on the SWMM input, supplied supplementary CSVs, translator source and pipe-node area floors.
+Reprocessing existing results does not rebuild geometry or rerun the solver. If a changed input selects a new shared-build stamp, provision that build with the adapter's setup compile flag and rerun the affected events at the `simulate` floor before regenerating downstream output. The stamp includes the mesh/grid, HEC-RAS release, inflow source, effective roughness and preparation script; `hecras2dpipe` also keys on the SWMM input, supplied supplementary CSVs, translator source, pipe-node area floors and location overrides, and configured top-inlet burial limits and exemptions.
 
 ## Resume is not a fresh wipe
 

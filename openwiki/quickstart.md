@@ -5,7 +5,7 @@ description: Install the supported environment, enter through CLI or Toolkit, pr
 tags: [quickstart, navigation, installation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:21:39.245Z
+    at: 2026-12-26T05:24:47.952Z
 sources:
   - id: openwiki-source-701ea48ca27e88217baaad35
     resource: repo://docs/_snippets/install-commands.md
@@ -43,6 +43,8 @@ sources:
     resource: repo://src/hhemt/config/analysis.py
   - id: openwiki-source-88825e64a5247cf5e2aa69d7
     resource: repo://src/hhemt/config/system.py
+  - id: openwiki-source-d09e93f9eb5acb46f8a03c17
+    resource: repo://src/hhemt/experiment_definition.py
   - id: openwiki-source-7fd07cc22d36c0fc9ee2b50c
     resource: repo://src/hhemt/run_plan.py
   - id: openwiki-source-42f09cf054486a12425dd94b
@@ -53,7 +55,7 @@ sources:
     resource: repo://src/hhemt/surface/config.py
   - id: openwiki-source-b0507628fb9723a5ed011ffa
     resource: repo://src/hhemt/toolkit.py
-generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
+generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
 ---
 
 # Quickstart and task routing
@@ -87,7 +89,7 @@ Select the solver in `analysis.yaml` with the required top-level `adapter_keys` 
 adapter_keys: [tritonswmm]
 ```
 
-Use `triton` for surface-only flow, `swmm` for standalone drainage, or explicitly list `tritonloose` for one-way forcing of TRITON by flooding from a separate SWMM run. The internal fallback for callers without a selection still contains only `triton`, `tritonswmm`, and `swmm`; it does not make `adapter_keys` optional in analysis YAML. A regular ensemble plans one run per event for each listed adapter. The system YAML supplies inputs and solver source paths; it does not select which adapters run.
+Use `triton` for surface-only flow, `swmm` for standalone drainage, or explicitly list `tritonloose` for one-way forcing of TRITON by flooding from a separate SWMM run. The internal fallback for callers without a selection still contains only `triton`, `tritonswmm`, and `swmm`; it does not make `adapter_keys` optional in analysis YAML. A regular ensemble plans one run per active event for each listed adapter. When `hecras_solve_requires_launch_manifest` is enabled, only events released in `launch_release.json` enter the run plan; unreleased active events are held, not removed or counted as launched. The system YAML supplies inputs and solver source paths; it does not select which adapters run.
 
 The HEC-RAS keys are also opt-in: `hecras2d` uses SWMM hydrology hydrographs, `hecras2dloose` uses flooding from a separate SWMM run, and `hecras2dpipe` translates the SWMM network for a coupled HEC-RAS solve. Check the [HEC-RAS integration guide](integrations/hec-ras-adapters.md) for mesh, solver-image, and result limits before choosing one.
 
@@ -116,9 +118,13 @@ For native builds, use `python -m hhemt.setup_workflow` with the same `--system-
 
 For HEC-RAS, use the same setup entrypoint with `--build-hecras2d`, `--build-hecras2dloose`, or `--build-hecras2dpipe` for the selected adapter. These flags provision shared terrain and preprocessed geometry, not a solver executable. Configure `solver_images.<adapter>.prepare` and `solver_images.<adapter>.solve`; ordinary setup checks for the shared build and names the build flag if it is missing.
 
+To prepare without starting a solver, use `hhemt run-experiment --prepare-launch-inputs` with the experiment and cluster arguments. If the analysis lists several adapters, add `--prepare-launch-inputs-model KEY` to select one listed adapter. The preparation record `launch_inputs_prepared.json` is not a release and does not launch held storms. See [Run an experiment definition](workflows/experiment-reproduction.md#run-an-experiment-definition) and [HEC-RAS launch preparation](integrations/hec-ras-adapters.md#build-once-prepare-each-event).
+
 ## Development checks
 
 The standard `just qa` workflow uses the separate uv-backed hook environment (`scripts/hook_env.sh --python 3.12`) for fast checks; it is not the production conda runtime. The compile gate uses the `hhemt` conda environment and the native toolchain.
+
+For a focused test, use `just test tests/path_to_test.py::test_name` in the hook environment. Use `just test-fast` for the conda-backed fast tier, which excludes slow, compile-tier, and Snakemake-subprocess tests. `just docs-check` runs the documentation gates in the hook environment.
 
 For tests, venue permission and the requirement to run the compile tier are independent. On a permitted toolchain machine, export `HHEMT_COMPILE_VENUE=toolchain` to admit solver compilation and SWMM execution in pytest. `HHEMT_REQUIRE_COMPILE_TIER=1` makes compile-tier skips fail. `just test-gated` sets the requirement but does not declare the venue. See [Testing and development](operations/testing-and-development.md) for the local checks and release gates.
 

@@ -5,7 +5,7 @@ description: Event forcing, runnable SWMM role derivation, runoff generation, an
 tags: [scenario, swmm, forcing, coupling, preparation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:21:39.245Z
+    at: 2026-12-26T05:24:47.952Z
 sources:
   - id: openwiki-source-a6e64a9e870fd90853fbe3e5
     resource: repo://src/hhemt/adapters/_triton_family.py
@@ -45,7 +45,7 @@ sources:
     resource: repo://src/hhemt/triton_cfg.py
   - id: openwiki-source-5fee4361564019699ffd6a76
     resource: repo://src/hhemt/validation.py
-generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
+generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
 ---
 
 # Scenario inputs and SWMM model preparation
@@ -121,6 +121,8 @@ Open-water declarations also depend on the selected coupling set. A `driven_stag
 External-boundary records generate `extbc/loc.extbc` in record order. Supported types are water level, free outflow, normal slope, and Froude number. Water-level records additionally write a series in meters with hours relative to the first level timestamp. Slopes and Froude numbers write scalar values. With the toggle off, only the location header is written.
 
 Generation snaps records against the processed DEM and checks matched outfalls, refusing collected placement/distance problems before writing. Scenario logs retain record types, transformed endpoints, snapped cells, and outfall distances. Under weather-sourced boundaries, SWMM water-level `.dat` files and TRITON level files call the same `boundary_level_series` function, so they share the converted values. Under model-sourced boundaries, the SWMM model keeps its own series rather than generating weather-source `.dat` files.
+
+The HEC-RAS pipe writer also calls `boundary_level_series` for each mapped outfall, then interpolates the converted values at the event's hydrograph timestamps. A weather-sourced record needs the outlet's variable mapping. Missing records or variables, non-finite values, and records that do not cover the full clock fail by outlet name. Only an unmapped outlet keeps its translated template boundary. To check the written unsteady file, `check_outlet_blocks()` compares each expected series against the parsed stage values, requiring equal lengths and finite values within 0.001 m by default; it reports a verdict and the file digest per outlet.
 
 The [runnable SWMM guide](../../docs/how-to/using-a-runnable-swmm-model.md) explains outfall keep/convert decisions, unit/datum mappings, DEM rim resolution, and validation remedies. Run `analysis.validate()` before submission; see [configuration and validation](../concepts/configuration-and-validation.md) and [ensemble lifecycle](../workflows/ensemble-lifecycle.md).
 

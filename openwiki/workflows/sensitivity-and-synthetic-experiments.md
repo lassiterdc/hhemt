@@ -5,7 +5,7 @@ description: Trace sensitivity member identities and reusable system targets, pr
 tags: [sensitivity, synthetic-models, experiments]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:21:39.245Z
+    at: 2026-12-26T05:24:47.952Z
 sources:
   - id: openwiki-source-5875ee0e4ad357ecdc2127d4
     resource: repo://docs/how-to/model-selection-procedure.md
@@ -61,7 +61,7 @@ sources:
     resource: repo://src/hhemt/validation.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
+generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
 ---
 
 # Sensitivity members and synthetic experiments
@@ -96,11 +96,13 @@ Adapter selection and runoff selection are separate. Listing `tritonloose` and `
 
 `analysis.swmm_substep` and `analysis.swmm_book_surface_flood` are coupling-class inputs: changing either can split a coupled adapter's class but does not split a surface-only adapter's class on its own. The coupled TRITON-SWMM config writes each option only when enabled.
 
-The same coupling filter covers `swmm_stock_ponding`, the node-volume, exchange-hold, conduit-attribution and node-trace captures, the SWMM hypothesis-test switches, and `require_launch_provenance`. A diagnostics-only change can therefore split class heads without changing the hydraulic equations. The coupled TRITON config omits the new capture and test keys at defaults; a configured node trace is written as a quoted value and enabled boolean switches as `=1`.
+The same coupling filter covers `swmm_stock_ponding`, `swmm_flood_head_cap`, the node-volume, exchange-hold, conduit-attribution and node-trace captures, the SWMM hypothesis-test switches, and `require_launch_provenance`. A diagnostics-only change can split class heads without changing the hydraulic equations. The coupled TRITON config omits these capture and test keys at defaults; a configured node trace is quoted, enabled boolean switches are written as `=1`, and the flood head cap is emitted only at `1`, not at its default `0`.
 
-Classification is conservative: `system.hecras_mesh`, `system.hecras_mannings`, and `system.hecras_pipe_node_min_area_m2` are compared for every surface-capable adapter. Launch settings such as `analysis.hecras_threads` and setup or processing walltimes are compared for every adapter, even where they do not change solver inputs. Pair skipping is a separate check against the adapter's supported parallel forms.
+Classification is conservative: HEC-RAS mesh, roughness, pipe-node area floors and location overrides, and top-inlet burial limits and exemptions are compared for every surface-capable adapter. Launch settings such as HEC-RAS threads, the launch-manifest requirement, and setup or processing walltimes are compared for every adapter, even where they do not change solver inputs. Pair skipping is a separate check against the adapter's supported parallel forms.
 
 The main orchestrator writes `sensitivity_classes.json` and prints head, shared, and skipped pairs before launch. Member run plans, including those built by runner subprocesses, read that table and plan events only for the member's head adapters. Inspect it before launching a sweep if a requested member/adapter pair must run independently.
+
+The class filter answers which adapter a member owns; it does not release storms. When `hecras_solve_requires_launch_manifest` is enabled, the run plan also holds events absent from `launch_release.json` out of its scheduled entries.
 
 When the master has removed a member directory after a verified copy, reconstruction carries forward that member's persisted pairs and the persisted pairs that share its heads. It refuses to proceed if a removed member has no stored pair for a selected adapter.
 
@@ -146,6 +148,8 @@ hhemt run-experiment --experiment experiments/my_experiment --cluster uva
 `experiment.yaml` supplies config paths, inputs, per-cluster HPC profile, toolkit pin, and optional container declaration. The directory names the definition; the analysis configuration supplies analysis identity. The runner loads/validates the descriptor, verifies its toolkit source-archive digest when specified, gates descriptor overrides, constructs a Toolkit, and runs it. An overriding noninteractive invocation must explicitly accept the override table; that acceptance is separate from authorizing a fresh wipe.
 
 Before Toolkit construction, system and analysis `${VAR}` placeholders expand into resolved copies under `$SCRATCH_DIR/resolved_configs`, falling back to a temporary directory if scratch is unset. Unresolved placeholders fail. Shared visibility matters for dispatched compute-node rules; the HPC profile itself is passed through without this expansion. Account and declared-container root prerequisites fail early.
+
+For preparation without solving, see [Run an experiment definition](experiment-reproduction.md#run-an-experiment-definition), including how to select one adapter from a multi-adapter analysis.
 
 Resume is the default. Unless explicitly overridden, execution waits inside a SLURM allocation and detaches on a login node; a detached success reports submission, not completion. No generation command, solver job, remote API, or tests were executed to produce this page.
 

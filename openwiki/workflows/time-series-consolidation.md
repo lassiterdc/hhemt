@@ -5,7 +5,7 @@ description: Follow fixed-layout event writes, verification and two-pass recover
 tags: [consolidation, zarr, recovery, snakemake]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:21:39.245Z
+    at: 2026-12-26T05:24:47.952Z
 sources:
   - id: openwiki-source-8047fbcee71830876d19eaad
     resource: repo://src/hhemt/adapters/_hecras_family.py
@@ -19,9 +19,11 @@ sources:
     resource: repo://src/hhemt/processing_analysis.py
   - id: openwiki-source-3cdc0e8fd31c109cfed6a3a7
     resource: repo://src/hhemt/reprocess_snakefile_generator.py
+  - id: openwiki-source-62130579e62e37fb95f361a6
+    resource: repo://src/hhemt/utils.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
+generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
 ---
 
 # Time-series consolidation and recovery
@@ -46,15 +48,21 @@ Allocation uses one template event for dimensions, fixed coordinates and dtypes,
 
 `_status/timeseries_allocation.json` records the event identities, mode-to-group mapping, axes and per-group layout versions. Allocation records the plan as `provisional` before touching the groups. A retry with the same events and groups resumes array by array and verifies labels before marking it `complete`; a mismatched provisional plan is refused. When re-planning a complete allocation, the allocator first marks it `withdrawn`, keeping its versions for existing event records while preventing writers from taking it as current. Layout and label checks precede publishing `complete`, and invalidated event records are removed.
 
+Allocation removes any consolidated Zarr metadata index before changing the layout and deliberately leaves the store unindexed for the event jobs.
+
 ## The done record is the proof, not the scheduler flag
 
 An event writer needs a complete allocation matching the analysis's ordered event positions and IDs. It validates the event's variables and fixed axes against the layout, writes its own region without updating shared metadata, and reads the result back against its source. Before rewriting a stale event, it removes the previous done record so that an interrupted write cannot look complete.
+
+`write_region` refuses an indexed store rather than removing its index. It writes only chunk data in an existing region, so concurrent writers for disjoint event chunks do not share metadata writes.
 
 `_status/g_timeseries_written_evt-{event_id}.json` binds that read-back to each group's layout version, elapsed-time step and length, and stored event labels. The writer also checks source signatures when sources still exist; the signature uses file paths, sizes and modification times so that an in-place source rewrite need not change the Zarr directory timestamp to invalidate the record.
 
 With source clearing enabled, the writer persists read-back proof **before** deleting any source. If interrupted during deletion, it resumes the logged pending clearing from the proof rather than rereading a partly deleted source. In this mode the event is final only after the record marks clearing complete.
 
 The serial step validates final records (except for recorded removed events) and group layout even before reusing an indexed store. Finalization drops empty arrays no event emitted and canonicalizes variable-set labels and attributes from the event records; it does not rewrite the series payload. The enclosing serial consolidation rebuilds the consolidated metadata index.
+
+For serial metadata changes, `deferred_consolidation` removes the index before the first mutation. The outermost block owns the rebuild; nested writes do not rebuild it. A successful exit rebuilds it once unless explicitly disabled, while an exception leaves it absent. `open_store` then reads physical group metadata directly. That low-level read can see an interrupted store; it does not certify publication.
 
 ## Refusal versus explicit fallback
 

@@ -5,7 +5,7 @@ description: Select report renderer sets, consume portable bundles without rerun
 tags: [reporting, bundles, portability]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:21:39.245Z
+    at: 2026-12-26T05:24:47.952Z
 sources:
   - id: openwiki-source-5875ee0e4ad357ecdc2127d4
     resource: repo://docs/how-to/model-selection-procedure.md
@@ -49,7 +49,9 @@ sources:
     resource: repo://src/hhemt/report_renderers/per_sim_conduit_flow.py
   - id: openwiki-source-c6812a3675c86c4bbea877e7
     resource: repo://src/hhemt/status_recovery.py
-generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
+  - id: openwiki-source-704d4ea412eaff2fb1236809
+    resource: repo://src/hhemt/workflow.py
+generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
 ---
 
 # Reporting, render bundles, and experiment combination
@@ -61,6 +63,8 @@ generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
 Run-entry validation checks each set's analysis shape and required varied axes, then composes the selection. `combined` belongs to cross-experiment reporting and cannot be selected on an analysis. Unknown disabled renderer keys fail against the composed selection. Benchmarking validation runs once when required by the composed set. These checks prevent an unsuitable report configuration from silently proceeding to compute.
 
 Composition merges a shared renderer once and rejects sets that gate it on different conditions. For example, `compute_config_byte_identity` cannot be composed with `compute_sensitivity` or `dem_resolution`: they gate the same EDA renderer on different inputs.
+
+Generated plot and export rules declare scheduler walltime in minutes through Snakemake's `runtime` resource. Report-only regeneration uses the same resource key: its `render_report` rule requests 30 minutes, separate from the budgets of individual figure rules.
 
 Renderer selection and source declarations serve different purposes. The bundle harvest reads the manifests under `plots/` and `eda/` for declared inputs; status recovery uses the same harvest to check whether those inputs still exist. See [recover missing completion markers](../architecture/durable-state.md#recover-missing-completion-markers) for the operator procedure.
 

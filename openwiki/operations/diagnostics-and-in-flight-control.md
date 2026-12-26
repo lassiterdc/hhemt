@@ -5,7 +5,7 @@ description: Artifact-first triage, structured validation, scheduler and resume 
 tags: [diagnostics, operations, status, recovery, liveness]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:21:39.245Z
+    at: 2026-12-26T05:24:47.952Z
 sources:
   - id: openwiki-source-fcae922be8b4da21a5427bac
     resource: repo://docs/how-to/diagnosing-a-failed-run.md
@@ -37,6 +37,8 @@ sources:
     resource: repo://src/hhemt/orchestrator_sentinels.py
   - id: openwiki-source-d02496128facc6814b55a337
     resource: repo://src/hhemt/resume_events.py
+  - id: openwiki-source-7fd07cc22d36c0fc9ee2b50c
+    resource: repo://src/hhemt/run_plan.py
   - id: openwiki-source-cbb6b02e668804cc97a4e3d1
     resource: repo://src/hhemt/run_simulation_runner.py
   - id: openwiki-source-76507eb2d2ecd573f79f8fd2
@@ -49,7 +51,7 @@ sources:
     resource: repo://src/hhemt/status_recovery.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
+generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
 ---
 
 # Diagnosing and controlling analyses
@@ -58,7 +60,7 @@ generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
 
 Use `hhemt run --system-config my_system.yaml --analysis-config my_analysis.yaml --status`, then inspect the first incomplete phase's artifacts. A green solver exit, SLURM `COMPLETED`, or an exited batch-job tmux session does not establish solver completion. The adapter judges completion from its own evidence. TRITON-only requires `Simulation ends` and `performance.txt`; standalone SWMM uses `EPA SWMM completed` without a same-line error as its log fallback and requires a finalized, error-free report. Coupled TRITON-SWMM requires a finalized, error-free `hydraulics.rpt`; missing `performance.txt` there can warn without invalidating execution completion. Use `.snakemake/slurm_logs/` for attempt history: stage zero truncates the model log, while later stages append.
 
-For a model with a launch chain, a stage verdict is not a whole-run verdict. The runner stops at the first stage judged failed or incomplete and names it and the stages not started. Whole-run status requires every stage to read complete. A retry starts at the first stage not already complete; a pending force-rerun starts at stage zero.
+For a model with a launch chain, a stage verdict is not a whole-run verdict. The runner stops at the first stage judged failed or incomplete and names it and the stages not started. Whole-run status requires every stage to read complete. A retry starts at the first stage not already complete; a pending force-rerun starts at stage zero. A preparation-only caller stops at its configured stage boundary; if the first incomplete stage is past that boundary, it starts nothing.
 
 The verbose local concurrent executor prints `[Local] Simulation N/M completed` when a future finishes, before checking its result. A raised launch or finalization exception then prints `[Local] Simulation failed with error: …` and records `failed`; quiet mode suppresses those messages, not the failed result. The progress line alone is not success evidence.
 
@@ -83,6 +85,8 @@ These are routing rules from the [failed-run guide](../../docs/how-to/diagnosing
 - **Shared setup:** Start with the setup log and the `system_directory/hecras/<stamp>/` directory it names. `shared_build.log` contains stage output; `shared_result.json` contains step verdicts. The geometry HDF and a nonempty, all-successful step record are required. If the adapter's post-preparation check rejects the build, inspect `shared_build_refusal.txt`.
 - **Event preparation:** In the model's event output directory, read `prepare_result.json` for the failed step and the model log for Wine or Ras.exe output. Event plan preprocessing passes a six-hour Ras.exe timeout; that is neither a solve timeout nor the scheduler walltime. A missing record does not establish a timeout: the script writes it after running the steps and may not have reached that write. A successful record alone is insufficient; the plan `.tmp.hdf`, `.b01`, and `.x01` inputs must also exist.
 - **Solve:** Check the solve finish marker and the `Results` group in the adapter's result HDF. On the native route, a partially solved `.tmp.hdf` can already contain `Results` without the finish marker. The adapter then marks preparation incomplete so that retry writes a fresh plan HDF rather than submitting the partially solved file again.
+
+When the analysis requires HEC-RAS launch manifests for solve, the run plan lists unreleased planned events as held and omits them from the event/model launch entries. Held means outside the released plan, not a failed solver attempt or a scheduler job state.
 
 For `tritonswmm` with `require_launch_provenance`, inspect the scenario's `logs/launch_record.json` and the rule error before reading a model log as evidence of a new attempt. Refusal occurs before the solver starts and before the runner opens that attempt's model log. The record distinguishes pin resolution failures and missing or mismatched host receipts from a missing partition image. See [solver builds](../integrations/solver-builds-and-containers.md) for the evidence recorded by each route.
 

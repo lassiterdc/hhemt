@@ -5,7 +5,7 @@ description: How HHEMT identifies persisted layouts, plans forward migrations, r
 tags: [migration, persistence, operations, compatibility]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:21:39.245Z
+    at: 2026-12-26T05:24:47.952Z
 sources:
   - id: openwiki-source-8bbfffd92ffa0983590024a5
     resource: repo://_layout_relevant_files.yaml
@@ -19,6 +19,10 @@ sources:
     resource: repo://src/hhemt/bundle/_emit.py
   - id: openwiki-source-84f2133a4654ea7ea78b4b50
     resource: repo://src/hhemt/config/analysis.py
+  - id: openwiki-source-88825e64a5247cf5e2aa69d7
+    resource: repo://src/hhemt/config/system.py
+  - id: openwiki-source-61d64405d5956ae8ea9a2d7c
+    resource: repo://src/hhemt/coupling_diagnostics.py
   - id: openwiki-source-b6387de1609803d932d36116
     resource: repo://src/hhemt/log.py
   - id: openwiki-source-307087f14bd0c7a3cde6ea8d
@@ -27,6 +31,8 @@ sources:
     resource: repo://src/hhemt/run_simulation.py
   - id: openwiki-source-92b126da4e4928a37957abfc
     resource: repo://src/hhemt/scenario.py
+  - id: openwiki-source-26a764e36745544ab264a8b2
+    resource: repo://src/hhemt/triton_cfg.py
   - id: openwiki-source-2308e05998320ea9be66f713
     resource: repo://src/hhemt/version_migration/__main__.py
   - id: openwiki-source-5625a6ae130efaad51f81621
@@ -47,7 +53,7 @@ sources:
     resource: repo://src/hhemt/version_migration/versions/V0037__surface_group_kind.py
   - id: openwiki-source-7c66383c290ec0150c7417e3
     resource: repo://src/hhemt/version_migration/versions/V0038__initial_condition_stanza.py
-generated: { by: "omp", at: "2026-12-22T05:21:39.245Z" }
+generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
 ---
 
 # Persisted layout versions and migrations
@@ -137,6 +143,8 @@ The layout allowlist records changes that leave older analyses readable without 
 HEC-RAS pipe node and link summaries are separate `hecras2dpipe/swmm_node/summary` and `hecras2dpipe/swmm_link/summary` branches, not renamed TRITON-SWMM branches. Native-mesh summaries likewise use the declaring adapter's own branch. Consolidation selects planned adapters and needs producer outputs to create their groups; an older analysis or one that did not run those adapters need not have them.
 
 `hecras_threads` and `hecras_pipe_node_min_area_m2` have defaults for older YAMLs. `swmm_diagnostic_exchange_hold` and `require_launch_provenance` default to `false` in the analysis config. These are additive settings: loading old YAML does not require rewriting it or moving persisted data. Exchange-hold capture is opt-in and raw-only; the launch record is written on the gated coupled launch path, not when a completed run is reused.
+
+`hecras_solve_requires_launch_manifest` also defaults to `false`. Enabling it adds release prerequisites for a future solve; it does not migrate prior analysis trees. `swmm_flood_head_cap` defaults to `0` and does not change the emitted coupled cfg at that value. Enabling it changes hydraulic results and adds `swmm_spill_return_m3` to the raw balance file; the reader accepts both the old and extended headers. Reading old balance files therefore needs no conversion, but a migration cannot produce results for the new setting.
 
 Bundle emission has its own artifact selection: missing renderer-declared sources are recorded rather than manufactured, and a Zarr source can be packaged metadata-only. A matching version is not evidence that a particular group, capture, or record was produced or shipped.
 

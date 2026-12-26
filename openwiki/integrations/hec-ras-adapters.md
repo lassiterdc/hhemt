@@ -5,7 +5,7 @@ description: Compares the three opt-in HEC-RAS adapters and traces system geomet
 tags: [hec-ras, swmm, coupling, solvers, outputs]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:15:16.549Z
+    at: 2026-12-26T05:24:47.952Z
 sources:
   - id: openwiki-source-8047fbcee71830876d19eaad
     resource: repo://src/hhemt/adapters/_hecras_family.py
@@ -23,9 +23,15 @@ sources:
     resource: repo://src/hhemt/adapters/hecras2dpipe.py
   - id: openwiki-source-6d908241e06edc8c89a26aeb
     resource: repo://src/hhemt/adapters/registry.py
+  - id: openwiki-source-21b9d8cf4c93042742d6c138
+    resource: repo://src/hhemt/analysis.py
+  - id: openwiki-source-d09e93f9eb5acb46f8a03c17
+    resource: repo://src/hhemt/experiment_definition.py
   - id: openwiki-source-307087f14bd0c7a3cde6ea8d
     resource: repo://src/hhemt/processing_analysis.py
-generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
+  - id: openwiki-source-7fd07cc22d36c0fc9ee2b50c
+    resource: repo://src/hhemt/run_plan.py
+generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
 ---
 
 # HEC-RAS preparation, coupling, and results
@@ -46,7 +52,7 @@ The current descriptors accept `grid_matched` and `variable` meshes, water-level
 
 Use `--build-hecras2d`, `--build-hecras2dloose`, or `--build-hecras2dpipe` with setup. This is a terrain and geometry build, not compilation of the solver. Normal provisioning checks the build and names the corresponding flag if it is missing. Configure `solver_images.<key>.prepare` with the Wine preparation image and `solver_images.<key>.solve` with a native solve image or engine directory. The preparation stage does not take an engine directory.
 
-The build lives under `<system_directory>/hecras/<stamp>`. Its key includes the prepared grid, HEC-RAS version, mesh mode, inflow source, effective Manning roughness, and shipped preparation script digest. Variable meshes add layer digests, spacings and the point-placement version; pipe builds add the SWMM and supplied CSV digests, translator digest and node area floors. Changes to those inputs select a new directory rather than reusing the old one. The shared stage pads the DEM by two cells around the grid and preprocesses terrain and geometry. Completion requires all recorded steps in `shared_result.json` to succeed and the geometry HDF to exist.
+The build lives under `<system_directory>/hecras/<stamp>`. Its key includes the prepared grid, HEC-RAS version, mesh mode, inflow source, effective Manning roughness, and shipped preparation script digest. Variable meshes add layer digests, spacings and the point-placement version; pipe builds add the SWMM and supplied CSV digests, translator digest, node area floors and location overrides, any burial limit, and any nonempty exemption list. Changes to those inputs select a new directory rather than reusing the old one. The shared stage pads the DEM by two cells around the grid and preprocesses terrain and geometry. Completion requires all recorded steps in `shared_result.json` to succeed and the geometry HDF to exist.
 
 In `grid_matched` mode, hhemt writes a computation point at every prepared-DEM cell centre. In `variable` mode, it writes a nominal lattice with finer points in refinement polygons and rows along breaklines, culling nearby points at transitions. Both write the points directly into geometry text rather than invoking the HEC-RAS mesher under Wine.
 
@@ -56,15 +62,23 @@ Each event copies the shared build and writes its own plan, unsteady text and pr
 
 The shipped pipe route is `native`, based on the Davis pipe example. The alternate `wine` route uses Ras.exe full compute and writes `.p01.hdf` instead of `tmp.hdf`; `none` refuses the solve stage. Davis has no pipe-node boundary. Separate Wine preprocessing accepted the generated pipe-node record, which is evidence for that text format, not a numerical verdict. See [solver verification](../concepts/solver-verification.md).
 
+`run-experiment --prepare-launch-inputs` runs only stage 0 for non-removed scenarios and writes `launch_inputs_prepared.json` with per-scenario verdicts and file digests, without declaring a simulation complete. For a multi-adapter analysis, name one listed adapter with `--prepare-launch-inputs-model`. This record is not a launch release or a per-event manifest. With `hecras_solve_requires_launch_manifest` enabled, normal planning includes only scenarios released in `launch_release.json`; the launch refuses incomplete preparation rather than rebuilding it, and native solve refuses missing or mismatched `launch_manifest.sha256` before starting `RasUnsteady`. The pipe Wine solve route refuses both preparation-only and manifest-gated operation.
+
 ## Pipe network preparation
 
 Supply the SWMM description and `supplementary_inputs.hecras2dpipe.pipe_network` CSVs for junctions, outfalls, conduits and normal-depth outfalls. Top- and side-inlet kinds may be absent or empty. The translator reports unsupported SWMM objects and invalid supplementary values rather than silently dropping them. Once geometry text exists, the adapter samples the prepared DEM at network nodes and writes the translated network into the geometry HDF before the preparation image preprocesses it. A node without finite terrain is refused.
 
+`hecras_pipe_node_location_override_m` moves named nodes in the system CRS when writing the shared geometry; the event runoff mapping still uses their translated, unshifted coordinates. Unknown override names are refused in both paths. Set `hecras_pipe_top_inlet_burial_limit_m` to refuse top inlets deeper than the limit below the DEM sampled at the final geometry coordinates; side inlets are not checked. `hecras_pipe_top_inlet_burial_exempt_nodes` skips named nodes, logs their elevations, and rejects unknown names when the check runs.
+
 The translator maps barrels to parallel conduits, supported orifices to equivalent short conduits, and depth-varying storage to volume-equivalent base area. To limit instability, it lowers the larger end of non-outfall pairs with base-area ratios above 1000 toward a ratio of 90, reducing storage. It then applies named `hecras_pipe_node_min_area_m2` floors and rejects unknown names. These adjustments change the translated hydraulics, not just the solver settings.
+
+If more than one conduit enters an outfall, the translator routes those conduits through a new confluence junction and adds one stub to the outfall. This keeps the outfall boundary at the original node while avoiding multiple conduits directly attached there.
 
 The adapter then reads the node types HEC-RAS actually assigned. An outfall may be `External`; `Culvert Opening` is allowed only for normal depth because it cannot carry a stage boundary. Inlet and runoff nodes must be `Junction`, `Start` or `Closed`; translated storage must be a `Junction`. Failure records the refusal beside the build and marks its completion record failed, blocking event preparation. Success records the assigned types in `pipe_node_types.json`.
 
 Event preparation uses the recorded types when writing pipe boundaries. It maps hydrology columns from DEM-cell centres to runoff-receiving nodes and refuses a column with no receiving node. If several nodes share a cell, they split the cell's summed discharge equally: the volume is preserved, not each node's own runoff. An empty locations file leaves zeros at every receiving node. See [scenario inputs and SWMM](scenario-inputs-and-swmm.md).
+
+An outlet mapped by `water_level_boundary_outfall_variables` or named in an external `water_level` record gets stage from that record, interpolated onto the event hydrograph clock. A mapped outlet without a usable record, with non-finite stages, or with insufficient time coverage is refused by name, not clamped or silently replaced. An unmapped outlet keeps its translated template boundary.
 
 ## Result and log ownership
 
