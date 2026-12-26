@@ -669,7 +669,11 @@ unpaired_allowlist:
       change, so the exemption expires on the next change to this renderer.
   - renderer: metadata
     caption: src/hhemt/report_templates/captions/metadata.rst
-    renderer_sha256: 4afaa45969705895f8a7e0b13d9f4ce4b0b5200ed82bd56558eeb4823701961d
+    renderer_sha256: 5e9f9e0cd34764c12a119611e1684c987d02efee4aaee35a5dd235fc5c48cfad
+    justification_2026_12_26_type_fix: >-
+      Type-error repair 5fc864e2 changes only how _hhemt_license reads the package metadata (get to get_all).
+      Caption RE-READ IN FULL by a reviewer who is not the author and stays true; it needs no change. Digest
+      recorded after the change, so the exemption expires on the next change to this renderer.
     justification_2026_12_01_3b3_keyed_rule_grammar: >-
       Chunk 3b.3 changes one regex in this renderer, _MEMBER_RULE_FAMILIES, so the simulation and process
       rule names that DR-13 keys by adapter still yield their member id (prepare stays unkeyed). Caption
