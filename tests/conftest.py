@@ -1254,6 +1254,21 @@ def _pytest_uses_non_interactive_snakemake_lock_clear():
         os.environ[_NON_INTERACTIVE_LOCK_CLEAR_ENV] = prior
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _child_pytest_sessions_record_no_tier():
+    """Keep the hosted job's tier-record settings out of the processes a test starts.
+
+    A tier job exports ``PYTEST_ADMISSION_*``, and pytest-admission's recorder reads them when a session is
+    configured. A test that starts its own pytest session (on a planted project or a copy of this tree with no
+    commit) would inherit them: the child exits with a usage error from ``git rev-parse HEAD``, or writes the
+    planted tests into the job's tier records. The outer recorder has read them before any fixture runs.
+    """
+    with pytest.MonkeyPatch.context() as patch:
+        for name in [name for name in os.environ if name.startswith("PYTEST_ADMISSION_")]:
+            patch.delenv(name)
+        yield
+
+
 # ========== Synthetic Test Fixtures ==========
 
 
