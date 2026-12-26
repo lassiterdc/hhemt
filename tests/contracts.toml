@@ -77,3 +77,4 @@ hecras-launch-phases = "The HEC-RAS launch-manifest flag defaults off and leaves
 model-log-rekey-scope-green = "The model-log re-key leaves the three files whose tests its change makes reachable green, allowing only the two named dirty-tree hhemt_sha reds, and its nested pytest run takes its own basetemp."
 queue-time-write-failure = "A queue-time ledger that cannot be written is reported as write-failed and never raises into the simulation."
 image-stage-hpc-config = "An image stage run outside a simulation launches under the system's own hpc config, or under the linked analysis's when the system carries none."
+reporting-split-wiring = "Each public entry point of the split reporting, publishing, fetch, build and suite code keeps its signature, output and call order and stays wired to the step split out of it."

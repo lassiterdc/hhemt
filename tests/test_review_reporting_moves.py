@@ -54,6 +54,8 @@ from tests.test_suite_complement_runner_review import _run_dir
 from tests.test_suite_tail_element import _stand_in_repo
 from tests.test_workflow_local_failure_message import _block, _log
 
+pytestmark = pytest.mark.contract("reporting-split-wiring")
+
 # --------------------------------------------------------------------------- bundle / combine
 
 
