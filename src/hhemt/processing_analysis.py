@@ -697,6 +697,8 @@ class TRITONSWMM_analysis_post_processing:
             out["swmm_substep"] = True
         if getattr(cfg, "swmm_stock_ponding", False):
             out["swmm_stock_ponding"] = True
+        if getattr(cfg, "swmm_flood_head_cap", 0) > 0:
+            out["swmm_flood_head_cap"] = int(cfg.swmm_flood_head_cap)
         return out
 
     def _coupling_captures(self) -> tuple:

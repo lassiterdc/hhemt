@@ -171,6 +171,7 @@ _COUPLING_DIAGNOSTICS_VOCABULARY: dict[str, dict[str, str | None]] = {
     "swmm_exchange_m3": _entry("m3", "Volume exchanged with SWMM over the print interval"),
     "outfall_backflow_m3": _entry("m3", "Volume the backflow into driven open-water outfalls added to the surface"),
     "outfall_backflow_deficit_m3": _entry("m3", "Backflow volume the surface could not supply at driven outfalls"),
+    "swmm_spill_return_m3": _entry("m3", "Volume the flood head limit returned from the sewer to the surface"),
     "edge_west_m3": _entry("m3", "Volume through the west domain edge over the print interval"),
     "edge_east_m3": _entry("m3", "Volume through the east domain edge over the print interval"),
     "edge_south_m3": _entry("m3", "Volume through the south domain edge over the print interval"),

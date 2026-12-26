@@ -222,6 +222,18 @@ _DOMAIN_BALANCE_COLUMNS_WITH_OUTFALL = (
     *_OUTFALL_BALANCE_COLUMNS,
     *_DOMAIN_BALANCE_COLUMNS[_DOMAIN_BALANCE_COLUMNS.index("swmm_exchange_m3") + 1 :],
 )
+# The volume a flood head limit (``swmm_flood_head_cap``) returned to the surface, signed positive into the domain.
+# With the key on the solver writes it before the edge terms, with and without the outfall columns.
+_SPILL_RETURN_COLUMN = "swmm_spill_return_m3"
+#: The four headers ``domain_balance.csv`` can carry.
+_DOMAIN_BALANCE_HEADERS = (
+    _DOMAIN_BALANCE_COLUMNS,
+    _DOMAIN_BALANCE_COLUMNS_WITH_OUTFALL,
+    *(
+        (*columns[: columns.index("edge_west_m3")], _SPILL_RETURN_COLUMN, *columns[columns.index("edge_west_m3") :])
+        for columns in (_DOMAIN_BALANCE_COLUMNS, _DOMAIN_BALANCE_COLUMNS_WITH_OUTFALL)
+    ),
+)
 
 
 @dataclass(frozen=True)
@@ -1491,14 +1503,18 @@ def read_domain_balance(path: str | Path) -> xr.Dataset:
     residual), between ``swmm_exchange_m3`` and ``edge_west_m3``. They are read by those names and the Dataset gains the
     two variables; without them the header is the list above and the Dataset is the one it always was.
 
+    With ``swmm_flood_head_cap`` on the solver writes ``swmm_spill_return_m3`` (the volume returned to the surface,
+    signed positive into the domain and included in the residual) before ``edge_west_m3``, after the outfall columns
+    when there are any.
+
     Raises
     ------
     ProcessingError
-        If the header row is missing or its names are neither the list above nor that list with both outfall columns
-        (one of the two alone is refused).
+        If the header row is missing or its names are not one of the four headers: the list above, with or without
+        both outfall columns (one of the two alone is refused), with or without ``swmm_spill_return_m3``.
     """
     path = Path(path)
-    frame = _read_percent_header_csv(path, (_DOMAIN_BALANCE_COLUMNS, _DOMAIN_BALANCE_COLUMNS_WITH_OUTFALL))
+    frame = _read_percent_header_csv(path, _DOMAIN_BALANCE_HEADERS)
     values = frame.drop(columns=[_DOMAIN_BALANCE_TIME_COLUMN])
     ds = xr.Dataset(
         {c: ("timestep", values[c].to_numpy(dtype="float64")) for c in values.columns},
@@ -1517,6 +1533,10 @@ def read_domain_balance(path: str | Path) -> xr.Dataset:
         ds["outfall_backflow_deficit_m3"].attrs["long_name"] = (
             "Backflow volume the surface could not supply at the driven open-water outfalls, positive and not in the "
             "residual"
+        )
+    if _SPILL_RETURN_COLUMN in ds.data_vars:
+        ds[_SPILL_RETURN_COLUMN].attrs["long_name"] = (
+            "Volume the flood head limit returned from the sewer to the surface domain, signed positive into the domain"
         )
     ds["time_s"].attrs.update(units="s", long_name="End of the print interval, seconds since the start of the run")
     return ds

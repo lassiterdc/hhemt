@@ -8,6 +8,10 @@ a declared intervention is graded per node over open-loop pairs (DR-13).
 M7 reports, for a scalar computed at the three Courant levels, the differences ``d1 = |x(0.25) - x(0.5)|`` and
 ``d2 = |x(0.125) - x(0.25)|`` and their ratio ``d1 / d2``. Coupling-interval members are an exchange-frequency
 sensitivity, labelled so, and are refused by the convergence function.
+
+The flood measures are three further readings of a surface-flooding run: the change of the maximum-depth map over
+the Courant levels (:func:`map_change`), the largest rise of the stored surface volume
+(:func:`largest_surface_volume`) and the net exchange with the sewer (:func:`net_exchange`).
 """
 
 from __future__ import annotations
@@ -35,11 +39,13 @@ from .rows import (
 
 __all__ = [
     "COURANT_LEVELS",
+    "MAP_CHANGE_CELL_THRESHOLD_M",
     "SENSITIVITY_LABEL",
     "CoLocation",
     "ConvergenceResult",
     "InterventionPair",
     "LevelSeries",
+    "MapChange",
     "Nonconvergence",
     "OpenLoopArm",
     "SensitivityResult",
@@ -50,7 +56,10 @@ __all__ = [
     "coupling_interval_sensitivity",
     "courant_convergence",
     "intervention_harm_rows",
+    "largest_surface_volume",
+    "map_change",
     "missing_pair_rows",
+    "net_exchange",
     "nonconvergence",
     "nonconvergence_diagnostic_row",
     "step_series",
@@ -59,6 +68,8 @@ __all__ = [
 # The refinement sequence of DR-6, coarse to fine.
 COURANT_LEVELS = (0.5, 0.25, 0.125)
 SENSITIVITY_LABEL = "exchange-frequency sensitivity"
+#: A cell counts as changed by one halving of the Courant number when its maximum depth moves by more than this.
+MAP_CHANGE_CELL_THRESHOLD_M = 0.05
 
 
 @dataclass(frozen=True)
@@ -204,6 +215,13 @@ class ConvergenceResult:
     ratio: float
 
 
+def _refinement_ratio(d1: float, d2: float) -> float:
+    """``d1 / d2``; ``inf`` when only ``d2`` is zero and ``nan`` when both are."""
+    if d2 == 0.0:
+        return math.nan if d1 == 0.0 else math.inf
+    return d1 / d2
+
+
 def courant_convergence(series: LevelSeries) -> ConvergenceResult:
     """Compute M7's d1, d2 and d1/d2 for a Courant refinement sequence.
 
@@ -228,11 +246,7 @@ def courant_convergence(series: LevelSeries) -> ConvergenceResult:
         raise VerificationInputError(f"a Courant level value of {series.quantity!r} is not finite")
     d1 = abs(levels[0.25] - levels[0.5])
     d2 = abs(levels[0.125] - levels[0.25])
-    if d2 == 0.0:
-        ratio = math.nan if d1 == 0.0 else math.inf
-    else:
-        ratio = d1 / d2
-    return ConvergenceResult(quantity=series.quantity, d1=d1, d2=d2, ratio=ratio)
+    return ConvergenceResult(quantity=series.quantity, d1=d1, d2=d2, ratio=_refinement_ratio(d1, d2))
 
 
 @dataclass(frozen=True)
@@ -268,6 +282,116 @@ def coupling_interval_sensitivity(series: LevelSeries) -> SensitivityResult:
         difference_from_reference=diffs,
         max_abs_difference=max(abs(d) for d in diffs.values()),
     )
+
+
+@dataclass(frozen=True)
+class MapChange:
+    """The change of the maximum-depth map over the Courant levels 0.5, 0.25 and 0.125.
+
+    Attributes
+    ----------
+    d1_m, d2_m : float
+        Mean absolute change from 0.5 to 0.25 and from 0.25 to 0.125, over the same ``n_cells`` cells.
+    ratio : float
+        ``d1_m / d2_m``; ``inf`` when ``d2_m`` is zero and ``d1_m`` is not, ``nan`` when both are zero.
+    n_cells : int
+        Cells wet in at least one of the three maps.
+    n_cells_over_d1, n_cells_over_d2 : int
+        Cells among them that change by more than :data:`MAP_CHANGE_CELL_THRESHOLD_M` at each halving.
+    """
+
+    d1_m: float
+    d2_m: float
+    ratio: float
+    n_cells: int
+    n_cells_over_d1: int
+    n_cells_over_d2: int
+
+
+def map_change(
+    max_depth_c050_m: np.ndarray,
+    max_depth_c025_m: np.ndarray,
+    max_depth_c0125_m: np.ndarray,
+    *,
+    wet_depth_m: float,
+) -> MapChange:
+    """Compare three maps of maximum depth, computed at Courant 0.5, 0.25 and 0.125.
+
+    A cell is wet in a map when its depth is above ``wet_depth_m``. Both means are taken over the cells wet in at
+    least one of the three maps.
+
+    Raises
+    ------
+    VerificationInputError
+        If the maps differ in shape, a depth or ``wet_depth_m`` is not finite, or no cell is wet in any map.
+    """
+    maps = [np.asarray(m, dtype="float64") for m in (max_depth_c050_m, max_depth_c025_m, max_depth_c0125_m)]
+    coarse, middle, fine = maps
+    if not coarse.shape == middle.shape == fine.shape:
+        raise VerificationInputError(f"the three depth maps differ in shape: {[m.shape for m in maps]}")
+    if not all(np.all(np.isfinite(m)) for m in maps):
+        raise VerificationInputError("a depth map holds a value that is not finite")
+    if not math.isfinite(wet_depth_m):
+        raise VerificationInputError(f"the wet depth {wet_depth_m!r} is not finite")
+    wet = (coarse > wet_depth_m) | (middle > wet_depth_m) | (fine > wet_depth_m)
+    n_cells = int(wet.sum())
+    if n_cells == 0:
+        raise VerificationInputError(f"no cell is deeper than {wet_depth_m:g} m in any of the three depth maps")
+    change1 = np.abs(middle[wet] - coarse[wet])
+    change2 = np.abs(fine[wet] - middle[wet])
+    d1 = float(change1.mean())
+    d2 = float(change2.mean())
+    return MapChange(
+        d1_m=d1,
+        d2_m=d2,
+        ratio=_refinement_ratio(d1, d2),
+        n_cells=n_cells,
+        n_cells_over_d1=int((change1 > MAP_CHANGE_CELL_THRESHOLD_M).sum()),
+        n_cells_over_d2=int((change2 > MAP_CHANGE_CELL_THRESHOLD_M).sum()),
+    )
+
+
+def _balance_series(ds_balance: xr.Dataset, name: str) -> np.ndarray:
+    """The finite per-interval series ``name`` of a decoded ``domain_balance.csv``."""
+    if name not in ds_balance.data_vars:
+        raise VerificationInputError(f"the domain balance lacks the column {name!r}")
+    values = np.asarray(ds_balance[name].values, dtype="float64")
+    if values.size == 0:
+        raise VerificationInputError("the domain balance holds no print interval")
+    if not np.all(np.isfinite(values)):
+        raise VerificationInputError(f"the domain balance column {name!r} holds a value that is not finite")
+    return values
+
+
+def largest_surface_volume(ds_balance: xr.Dataset) -> float:
+    """The largest rise of the stored surface volume since the start, in m3, read at the print times.
+
+    ``ds_balance`` is :func:`~hhemt.coupling_diagnostics.read_domain_balance` output. The value is the largest running
+    sum of ``d_storage_m3``, and 0 when the storage never rises above its start.
+
+    Raises
+    ------
+    VerificationInputError
+        If ``d_storage_m3`` is absent, empty or not finite.
+    """
+    return max(0.0, float(np.cumsum(_balance_series(ds_balance, "d_storage_m3")).max()))
+
+
+def net_exchange(ds_balance: xr.Dataset) -> float:
+    """The net exchange of the run in m3, signed positive into the surface domain.
+
+    The sum of ``swmm_exchange_m3``, plus the sum of ``swmm_spill_return_m3`` with its sign when the balance carries
+    that column (a run with ``swmm_flood_head_cap`` on).
+
+    Raises
+    ------
+    VerificationInputError
+        If ``swmm_exchange_m3`` is absent, or a column read is empty or not finite.
+    """
+    total = float(_balance_series(ds_balance, "swmm_exchange_m3").sum())
+    if "swmm_spill_return_m3" in ds_balance.data_vars:
+        total += float(_balance_series(ds_balance, "swmm_spill_return_m3").sum())
+    return total
 
 
 def convergence_row(result: ConvergenceResult, evidence_path: str) -> ResultRow:
