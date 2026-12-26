@@ -1795,6 +1795,10 @@ module = "pyogrio"
 witness = "locked"
 
 [[external]]
+module = "pyflwdir"
+witness = "locked"
+
+[[external]]
 module = "pyproj"
 witness = "locked"
 
@@ -5090,6 +5094,7 @@ nodes = [
   "tests/test_filelock_compat.py::test_resolve_creates_missing_parent",
   "tests/test_filelock_compat.py::test_resolve_falls_back_to_soft_when_flock_unsupported",
   "tests/test_filelock_compat.py::test_resolve_returns_hard_lock_where_flock_works",
+  "tests/test_flood_head_cap_field.py::test_the_field_accepts_0_and_1_and_defaults_off",
   "tests/test_force_rerun_subject_vocabulary.py::test_the_rejected_key_is_still_rejected",
   "tests/test_force_rerun_subject_vocabulary.py::test_the_validator_messages_name_an_admitted_key",
   "tests/test_full_suite_disk_check.py::test_a_catalogue_off_its_bound_digest_is_refused",
