@@ -823,6 +823,181 @@ kind = "piece"
 fate = "experiments.TRITON_SWMM_experiment._land_hydroshare_bag"
 
 [[node]]
+id = "tests/test_review_reporting_moves.py::test_combined_render_hands_the_surgery_fixed_then_child_categories"
+kind = "launch-side"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_compile_swmm_locked_skips_when_already_compiled"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_compile_swmm_locked_writes_the_script_then_runs_it"
+kind = "solver"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_connect_to_hydroshare_reads_the_module_level_client_and_tiers"
+kind = "piece"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_download_tritonswmm_source_clones_the_configured_url_and_checks_out_the_pin"
+kind = "piece"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_fetch_deposit_files_lands_a_downloaded_bag_and_removes_the_zip"
+kind = "piece"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_fetch_deposit_files_never_ready_bag_ends_at_the_env_deadline"
+kind = "piece"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_fetch_deposit_files_refuses_a_bad_deadline_before_any_request[-5]"
+kind = "piece"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_fetch_deposit_files_refuses_a_bad_deadline_before_any_request[0]"
+kind = "piece"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_fetch_deposit_files_refuses_a_bad_deadline_before_any_request[inf]"
+kind = "piece"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_fetch_deposit_files_refuses_a_bad_deadline_before_any_request[nan]"
+kind = "piece"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_fetch_deposit_files_refuses_a_bad_deadline_before_any_request[soon]"
+kind = "piece"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_fetch_deposit_files_refuses_a_bag_with_two_top_level_folders"
+kind = "piece"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_fetch_remote_registry_degrades_through_the_real_urlopen_and_returns_text"
+kind = "piece"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_hydroshare_publish_connects_with_env_credentials_and_deposits"
+kind = "piece"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_hydroshare_publish_missing_credentials_refuses_before_the_client"
+kind = "piece"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_hydroshare_publish_warns_about_creators_at_the_callers_line"
+kind = "piece"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_main_complement_appends_the_chunk_then_runs_it"
+kind = "launch-side"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_main_complement_refuses_a_run_without_a_declared_complement_and_writes_nothing"
+kind = "launch-side"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_main_refuses_complement_and_chunk_without_a_run_dir"
+kind = "launch-side"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_main_select_files_refusal_comes_from_plan_before_the_warm"
+kind = "launch-side"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_plan_passes_the_selected_ids_to_the_duration_table"
+kind = "launch-side"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_regenerate_report_runs_snakemake_then_surgery_and_returns_the_report[benchmarking-html]"
+kind = "launch-side"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_regenerate_report_runs_snakemake_then_surgery_and_returns_the_report[benchmarking-zip]"
+kind = "launch-side"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_regenerate_report_runs_snakemake_then_surgery_and_returns_the_report[combined-html]"
+kind = "launch-side"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_regenerate_report_runs_snakemake_then_surgery_and_returns_the_report[combined-zip]"
+kind = "launch-side"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_run_chunk_builds_the_command_from_the_chunks_own_workers[1-False]"
+kind = "launch-side"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_run_chunk_builds_the_command_from_the_chunks_own_workers[None-True]"
+kind = "launch-side"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_run_snakemake_local_result_dict_for_exit_1_and_0"
+kind = "launch-side"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_sensitivity_render_report_declared_stale_continues_to_the_snakefile_check"
+kind = "launch-side"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_sensitivity_render_report_refuses_a_stale_master_before_the_snakefile_check[every_figure_from_another_build]"
+kind = "launch-side"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_sensitivity_render_report_refuses_a_stale_master_before_the_snakefile_check[only_a_per_member_figure_from_another_build]"
+kind = "launch-side"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_sensitivity_render_report_reprocess_refuses_a_stale_master"
+kind = "launch-side"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_zenodo_publish_reads_token_and_base_url_from_the_environment"
+kind = "piece"
+fate = "listed"
+
+[[node]]
+id = "tests/test_review_reporting_moves.py::test_zenodo_publish_without_a_token_refuses_before_a_session_exists"
+kind = "piece"
+fate = "listed"
+
+[[node]]
 id = "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[coupling]"
 kind = "solver"
 fate = "listed"

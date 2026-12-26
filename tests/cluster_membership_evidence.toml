@@ -1427,6 +1427,18 @@ category = "stubbed"
 quote = "monkeypatch.setattr(subprocess, \"run\", _scheduler_binaries_absent)"
 
 [[exemption]]
+id = "tests/test_review_reporting_moves.py::test_run_snakemake_local_result_dict_for_exit_1_and_0"
+site = "src/hhemt/slurm_liveness.py::_sacct_states_batched::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(workflow.subprocess, \"run\", fake_run)"
+
+[[exemption]]
+id = "tests/test_review_reporting_moves.py::test_run_snakemake_local_result_dict_for_exit_1_and_0"
+site = "src/hhemt/workflow.py::_squeue_live_jobids::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(workflow.subprocess, \"run\", fake_run)"
+
+[[exemption]]
 id = "tests/test_slurm_job_recovery.py::test_recovery_with_sacct_on_the_path_queries_it_and_returns_its_rows"
 site = "src/hhemt/slurm_job_recovery.py::recover_rows::subprocess.run#1"
 category = "stubbed"
