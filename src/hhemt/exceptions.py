@@ -146,7 +146,7 @@ class ProcessingError(TRITONSWMMError):
     operation : str
         Description of the operation that failed.
     filepath : Path or str or None
-        The file, store or store group being processed, when one was given.
+        The file, store, or store group being processed, when one was given.
     reason : str
         Detailed error reason. Empty when none was given.
     """
