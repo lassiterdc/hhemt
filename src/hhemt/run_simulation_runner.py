@@ -683,6 +683,7 @@ def main():
         from hhemt.analysis import TRITONSWMM_analysis
         from hhemt.config.hpc_system import resolve_additional_modules, resolve_gpu_target
         from hhemt.config.loaders import load_hpc_system_config
+        from hhemt.run_simulation import run_launch_stages
         from hhemt.scenario import TRITONSWMM_scenario
         from hhemt.system import TRITONSWMM_system
 
@@ -770,7 +771,7 @@ def main():
             # All branching lives in _record_queue_time so it is unit-testable; the outcome
             # token is logged rather than discarded so an operator can tell a
             # not-applicable run from a probe failure without reading the ledger.
-            from hhemt.run_simulation import model_logfile_for, run_launch_stages
+            from hhemt.run_simulation import model_logfile_for
 
             _q_outcome = _record_queue_time(
                 model_logfile=model_logfile_for(analysis, event_iloc, model_type),
