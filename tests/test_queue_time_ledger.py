@@ -17,6 +17,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from hhemt.run_simulation import read_queue_ledger_seconds, read_walltime_ledger_total_s
 
 
@@ -198,6 +200,7 @@ def test_record_queue_time_reports_unavailable_when_probe_returns_none(tmp_path,
     assert not (log.parent / "_walltime").exists()
 
 
+@pytest.mark.contract("queue-time-write-failure")
 def test_record_queue_time_never_raises_on_write_failure(tmp_path, monkeypatch):
     """A reporting nicety must not be able to fail a simulation.
 
