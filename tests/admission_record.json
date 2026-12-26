@@ -1,6 +1,5 @@
 {
   "gaps": [],
-  "simulation_listed": 126,
-  "simulation_listed_rise_ruling": "developer standing instruction, 2026-12-26 (run hhemt_12-24_1250, package H6): fast-tier regression test for the local-launch UnboundLocalError of b4c04d6d; it calls run_simulation_runner.main with the stage loop replaced, so no solver starts",
+  "simulation_listed": 125,
   "unmarked_tests": 14936
 }
