@@ -2928,6 +2928,7 @@ def _validate_coupling_diagnostics(cfg_system: system_config, cfg_analysis: anal
         "swmm_coupling_lag": getattr(cfg_analysis, "swmm_coupling_lag", 0) != 0,
         "swmm_substep": bool(getattr(cfg_analysis, "swmm_substep", False)),
         "swmm_book_surface_flood": bool(getattr(cfg_analysis, "swmm_book_surface_flood", False)),
+        "swmm_surcharge_method": getattr(cfg_analysis, "swmm_surcharge_method", "auto") in ("EXTRAN", "SLOT"),
     }
     if not adapter_listed(cfg_analysis, "tritonswmm"):
         for name, is_set in settings.items():
@@ -2938,6 +2939,16 @@ def _validate_coupling_diagnostics(cfg_system: system_config, cfg_analysis: anal
                     current_value=getattr(cfg_analysis, name),
                     fix_hint=f"Add tritonswmm to adapter_keys, or return {name} to its default",
                 )
+    interval = getattr(cfg_analysis, "swmm_coupling_interval", 1)
+    if getattr(cfg_analysis, "swmm_surcharge_method", "auto") == "SLOT" and interval != 1:
+        from hhemt.swmm_utils import slot_above_interval_1_message
+
+        result.add_warning(
+            field="analysis.swmm_surcharge_method",
+            message=slot_above_interval_1_message(interval),
+            current_value="SLOT",
+            fix_hint="Set swmm_surcharge_method to auto or EXTRAN, or swmm_coupling_interval to 1",
+        )
     if getattr(cfg_analysis, "swmm_diagnostic_exchange_hold", False):
         # The solver refuses the capture with a coupling interval other than 1 or a lag, so the refusal is made
         # here, before an allocation is spent.

@@ -263,6 +263,7 @@ _FIELD_BUCKET: dict[str, Bucket] = {
     "swmm_substep": "experiment",
     "swmm_book_surface_flood": "experiment",
     "swmm_report_step_s": "experiment",
+    "swmm_surcharge_method": "experiment",
     "TRITONSWMM_extra_c_flags": "experiment",
     # Gates whether the per-scenario time-series stores survive the consolidation, so it decides WHAT LANDS on disk.
     "toggle_clear_scenario_timeseries_after_consolidation": "experiment",

@@ -6,12 +6,19 @@ These functions are used across multiple SWMM model creation modules to avoid co
 """
 
 import os
+import warnings
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from hhemt.swmm_runnable import WATER_LEVEL_SERIES_PREFIX, derive_role_model, rewrite_forcing, set_threads
+from hhemt.swmm_runnable import (
+    WATER_LEVEL_SERIES_PREFIX,
+    derive_role_model,
+    rewrite_forcing,
+    set_surcharge_method,
+    set_threads,
+)
 
 if TYPE_CHECKING:
     from .scenario import TRITONSWMM_scenario
@@ -1045,6 +1052,27 @@ def role_text_with_effective_threads(role_text: str, cfg_analysis, role: str) ->
     return set_threads(role_text, effective), effective
 
 
+def slot_above_interval_1_message(interval: int) -> str:
+    return (
+        f"swmm_surcharge_method=SLOT with swmm_coupling_interval={interval}: SLOT at a coupling interval above 1 "
+        "blew up (interval 4, 3 storms); use EXTRAN or auto, or set swmm_coupling_interval=1"
+    )
+
+
+def _coupled_surcharge_method(role_text: str, cfg_analysis) -> str:
+    """The coupled model's text with the surcharge method ``analysis.swmm_surcharge_method`` resolves to.
+
+    auto keeps a method the model states, and otherwise writes SLOT at coupling interval 1 and EXTRAN above it.
+    """
+    value = getattr(cfg_analysis, "swmm_surcharge_method", "auto")
+    explicit = value if value in ("EXTRAN", "SLOT") else None
+    interval = getattr(cfg_analysis, "swmm_coupling_interval", 1)
+    every_step = interval == 1
+    if explicit == "SLOT" and not every_step:
+        warnings.warn(slot_above_interval_1_message(interval), stacklevel=2)
+    return set_surcharge_method(role_text, explicit, "SLOT" if every_step else "EXTRAN")
+
+
 def write_swmm_role_model(scenario: "TRITONSWMM_scenario", role: str, destination: Path) -> None:
     """Write the ``role`` model of this scenario: the derived role with the scenario's forcing rewritten in.
 
@@ -1052,11 +1080,15 @@ def write_swmm_role_model(scenario: "TRITONSWMM_scenario", role: str, destinatio
     records the count written; the hydrology role routes by kinematic wave over one link, so a thread count there is
     inert and none is written.
     """
+    from hhemt.config.analysis import adapter_listed
+
     cfg_analysis = scenario._analysis.cfg_analysis
     text = rewrite_forcing(
         swmm_role_text(scenario._system.cfg_system, role, cfg_analysis, strict_depths=True),
         _swmm_fill_values(scenario, destination),
     )
+    if role == "hydraulics" and adapter_listed(cfg_analysis, "tritonswmm"):
+        text = _coupled_surcharge_method(text, cfg_analysis)
     if role in ("hydraulics", "full"):
         text, effective = role_text_with_effective_threads(text, cfg_analysis, role)
         scenario.log.swmm_threads_written.set({role: effective})
