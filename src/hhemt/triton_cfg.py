@@ -313,6 +313,10 @@ SOLVER_OPTIONS = (
     ),
     # No listed commit reads this key, so a container run that sets it is refused.
     SolverOption("NODE_AREA_MEAN", "swmm_node_area_mean", "swmm_node_area_mean", 0, True, frozenset()),
+    # No listed commit reads this key, so a container run that sets it is refused.
+    SolverOption(
+        "EXCHANGE_END_OF_STEP", "swmm_exchange_end_of_step", "swmm_exchange_end_of_step", 0, True, frozenset()
+    ),
 )
 
 # TRITON's `print_option`/`inp_filename` handling for a TRITON-only cfg: the coupled input is commented out.

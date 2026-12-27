@@ -2116,6 +2116,27 @@ class analysis_config(cfgBaseModel):
         ),
         json_schema_extra=field_meta(),
     )
+    swmm_exchange_end_of_step: int = Field(
+        default=0,
+        ge=0,
+        le=1,
+        description=(
+            "Sets whether the coupled solver computes the exchange between the surface and the sewer from the "
+            "sewer level at the end of the step, in the coupled model only. 0, the default, is off. At 1, all "
+            "junctions of a cell are solved together for the one water depth of the cell at the end of the step, "
+            "and SWMM books the exchange as flow times the step. A value of 1 changes hydraulic results by "
+            "design, so the value joins the consolidation fingerprint and the sensitivity class `coupling`. The "
+            "toolkit writes the line `swmm_exchange_end_of_step=1` into the TRITON cfg of each coupled scenario "
+            "only when the value is 1, so a run that leaves the field at 0 emits a cfg byte-identical to a cfg "
+            "emitted before the field existed. Applies only to a coupled system with the `tritonswmm` adapter "
+            "listed. Preflight refuses a value of 1 when the coupled model is off, with swmm_coupling_interval "
+            "above 1, with swmm_coupling_lag set, with swmm_substep set, with swmm_flood_head_cap set, and with "
+            "hpc_restart_times_simulate above 0, because a start from a checkpoint lacks the last step state. "
+            "Scenario preparation refuses a run on a container image and on a native solver build that ignores "
+            "the key."
+        ),
+        json_schema_extra=field_meta(),
+    )
     swmm_report_step_s: int | None = Field(
         default=None,
         ge=1,

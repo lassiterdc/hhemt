@@ -53,6 +53,7 @@ _PRODUCT_FIELDS = {
         analysis.swmm_substep analysis.swmm_book_surface_flood
         analysis.swmm_diagnostic_node_volume analysis.swmm_stock_ponding analysis.swmm_flood_head_cap
         analysis.swmm_surcharge_method analysis.swmm_head_tolerance_m analysis.swmm_node_area_mean
+        analysis.swmm_exchange_end_of_step
         analysis.swmm_diagnostic_exchange_hold analysis.require_launch_provenance
         analysis.swmm_diagnostic_conduit_attribution analysis.swmm_diagnostic_node_trace
         analysis.swmm_test_ponded_state_consistent analysis.swmm_test_store_drop_booked

@@ -3268,6 +3268,7 @@ _ANALYSIS_FIELD_UNITS: dict[str, str] = {
     "swmm_report_step_s": "s",
     "swmm_head_tolerance_m": "m",
     "swmm_node_area_mean": "1",
+    "swmm_exchange_end_of_step": "1",
 }
 
 
