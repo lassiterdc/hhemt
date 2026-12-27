@@ -743,11 +743,11 @@ _TRITON_REPLAY_MARKER = "SWMM exchange history replayed to t="
 #: ``run_simulation.py``, one in ``TRITONSWMM_run.model_run_completed``'s raw-marker fallback
 #: and one in its coupled-report gate -- so a rename must change all three. The marker-parity
 #: test in ``tests/test_resume_event_ledger.py`` reads this constant against the solver source
-#: at ``TRITON_PIN``. Used here as the replay arm's COMPLETION GATE: because the model log is
-#: opened ``"w"`` on every exec (``run_simulation_runner.py``) it holds ONLY the last exec,
-#: so a last exec that was walltime-killed BEFORE its replay legitimately carries neither
-#: marker. Gating on this literal -- read from the SAME log, in the SAME read, as the
-#: replay marker -- keeps both predicates derived from one artifact, so they cannot skew.
+#: at ``TRITON_PIN``. Used here as the replay arm's COMPLETION GATE: because the model log
+#: holds one launch attempt (``run_simulation.py`` sets an earlier one aside), it holds ONLY
+#: the last exec, so a last exec that was walltime-killed BEFORE its replay legitimately
+#: carries neither marker. Gating on this literal -- read from the SAME log, in the SAME read,
+#: as the replay marker -- keeps both predicates derived from one artifact, so they cannot skew.
 #: (``df_status.run_completed`` was rejected for this gate: it resolves from the model-log
 #: JSON or the coupled rpt -- DIFFERENT artifacts with DIFFERENT exec granularity than the
 #: last-exec-only log -- and it couples this detector to model_run_completed's
@@ -757,7 +757,7 @@ _TRITON_COMPLETION_MARKER = "Simulation ends"
 #: The PER-EXEC RESUME DISCRIMINATOR. TRITON prints ``[..] Reading checkpoint files`` then
 #: ``[OK] Checkpoint files read`` BEFORE the replay marker, on every exec that resumed from
 #: a hotstart cfg. This is what makes the replay arm's claim exact rather than approximate:
-#: the log is last-exec-only (opened ``"w"`` per exec) while ``n_resumes`` is CUMULATIVE and
+#: the log is last-exec-only (one launch attempt) while ``n_resumes`` is CUMULATIVE and
 #: is NEVER reset (``run_simulation.py``'s increment is its only writer), so
 #: ``n_resumes >= 1`` proves only that the sim resumed at SOME point. Without an in-log
 #: per-exec signal, a sim that resumed, lost its checkpoints (clear_raw / delete /
@@ -803,7 +803,7 @@ _TRITON_CHECKPOINT_ATTEMPT_MARKER = "Reading checkpoint files"
 #: success path (the statement immediately precedes its ``return true``), and the replay
 #: runs only when that call returned false. The refusal path prints a DIFFERENT line
 #: (``SWMM state snapshot not used (...)``) that is not this literal. Because the model log
-#: is opened ``"w"`` per exec it holds exactly one resume attempt, so at most one of the two
+#: holds one launch attempt, it holds exactly one resume attempt, so at most one of the two
 #: can appear.
 _TRITON_SNAPSHOT_RESTORE_MARKER = "SWMM state restored from snapshot to t="
 
@@ -1621,7 +1621,7 @@ def check_coupled_resume_validity(analysis: TRITONSWMM_analysis, *, df_status=No
         ``ScenarioPaths.log_run_*`` path nothing writes), so every read raised, every row was
         skipped, and the arm passed VACUOUSLY on every experiment.
 
-        THREE PREDICATES, ONE READ, ONE FILE. The log is opened ``"w"`` per exec and holds
+        THREE PREDICATES, ONE READ, ONE FILE. The log holds one launch attempt, which is
         ONLY the last one, so every predicate must describe THAT exec or they skew:
         resumed-this-exec (``"Checkpoint files read"``), completed-this-exec
         (``"Simulation ends"``), replayed-this-exec (the replay marker) — all from a single
@@ -1866,8 +1866,8 @@ def check_coupled_resume_validity(analysis: TRITONSWMM_analysis, *, df_status=No
         #
         # THREE PREDICATES, ONE READ, ONE FILE. resumed-this-exec / completed-this-exec /
         # replayed-this-exec all come from a single read_text() of a single log, so none can
-        # skew against the others. That atomicity is the whole design: the log is opened "w"
-        # on every runner exec (run_simulation_runner.py) and therefore describes ONLY the
+        # skew against the others. That atomicity is the whole design: the log holds one
+        # launch attempt (run_simulation.py sets an earlier one aside) and therefore describes ONLY the
         # last exec, so any predicate sourced from a DIFFERENT artifact (df_status.
         # run_completed resolves from the model-log JSON or the coupled rpt; n_resumes is
         # cumulative) is a statement about a different exec granularity and can disagree.
@@ -1887,7 +1887,7 @@ def check_coupled_resume_validity(analysis: TRITONSWMM_analysis, *, df_status=No
         # None key. str-normalized because member_id values are cast to string, mirroring
         # per_analysis_summary.py's `astype(str) == str(member_id)` precedent.
         subs = {(str(k) if k is not None else None): v for k, v in _iter_members_or_self(analysis)}
-        # DURABLE FALLBACK: the model log is opened "w" per exec and can be purged/cleared,
+        # DURABLE FALLBACK: the model log holds only the last attempt and can be purged/cleared,
         # so when read_text() below raises we consult the per-sub replay evidence stamped onto the
         # consolidated tree ROOT at consolidation time (_stamp_coupled_resume_evidence). Read once,
         # best-effort; keyed identically to the log-path branch (str(member_id) else scenario_directory).

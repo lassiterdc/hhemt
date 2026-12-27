@@ -903,10 +903,12 @@ class analysis_config(cfgBaseModel):
         description=(
             "Require a HEC-RAS solve to run only over launch inputs a current release approved. When true, "
             "run_plan plans only the scenarios the analysis-level launch_release.json names as released and "
-            "reports the rest as held_scenario_ids. A storm whose launch stage 0, the preparation stage, is not "
-            "COMPLETE gets a refusal stage in place of preparation. The solve stage checks launch_manifest.sha256 "
-            "in the event folder before RasUnsteady starts, refusing when the manifest is absent or any listed "
-            "file differs. Default false keeps today's launch chain and run plan unchanged."
+            "reports the rest as held_scenario_ids. Only the prepare-launch-inputs operation prepares. In any "
+            "other launch, the preparation stage is launch stage 0 and changes no file. The stage exits 0 on a "
+            "COMPLETE verdict and refuses on any other verdict. The solve stage checks launch_manifest.sha256 in the "
+            "event folder before "
+            "RasUnsteady starts, refusing when the manifest is absent or any listed file differs. Default false "
+            "keeps today's launch chain and run plan unchanged."
         ),
         json_schema_extra=field_meta(),
     )
@@ -1300,7 +1302,10 @@ class analysis_config(cfgBaseModel):
             "TERMINAL failure is a failure that the runner itself concluded, with the runner writing "
             "`_status/_failed/{rule_token}.json`. A WALLTIME KILL is NOT terminal and is not counted, so a "
             "hotstart-resume sweep is unaffected however many times the sweep resumes. The count resets on "
-            "a completing attempt and on a forced re-run, because the count is era-relative. Reaching the "
+            "a completing attempt and on a forced re-run, because the count is era-relative. An unstable HEC-RAS "
+            "solve is a failure that a retry would repeat. While the budget is enabled, such a failure raises the "
+            "count to the budget at once, so no further launch starts. With a budget of 0, such a failure adds 1 "
+            "to the count like any other. Reaching the "
             "budget writes the failed marker and exits non-zero WITHOUT launching, a terminal state that "
             "an operator then clears. Set 0 to DISABLE the gate entirely. Default 3."
         ),
@@ -1707,12 +1712,7 @@ class analysis_config(cfgBaseModel):
             "SWMM coupling and has no counterpart there. The default False appends no "
             "line, so a run that leaves the field unset emits a cfg byte-identical to a cfg emitted before the "
             "field existed. "
-            "The spelling of each key is load-bearing in the solver repository. The solver reads each key "
-            'through `argsd(key, argmap, "0")`, so only the value 1 switches a capture on, and a misspelt key '
-            "switches no capture on and gives no message. The solver pin is part of the contract and no check "
-            "covers the pin. A solver that predates the keys ignores the keys, and no TRITON cfg parse rejects "
-            "an unknown key, so the field then emits the lines and the run writes no capture file. Verify that "
-            "the keys appear in the argsd table of the solver at the pin you run."
+            "Scenario preparation refuses a run on a solver build that ignores any of the keys."
         ),
         json_schema_extra=field_meta(),
     )
@@ -1729,9 +1729,8 @@ class analysis_config(cfgBaseModel):
             "holds 8 bytes per link per coupled step, so ALL on a model with 1000 links writes about 8 kilobytes "
             "every step. Name only the links you need. "
             "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses a value "
-            "when the coupled model is off. The default None appends no line. The spelling of the key is "
-            "load-bearing in the solver repository, and the solver pin is part of the contract with no check on "
-            "the pin, as toggle_coupling_diagnostics states."
+            "when the coupled model is off. The default None appends no line. "
+            "Scenario preparation refuses a run on a solver build that ignores the key."
         ),
         json_schema_extra=field_meta(),
     )
@@ -1750,9 +1749,7 @@ class analysis_config(cfgBaseModel):
             "the `tritonswmm` adapter listed, and preflight refuses True when the coupled model is off. The default "
             "False appends no line, so a run that leaves the field unset emits a cfg byte-identical to a cfg "
             "emitted before the field existed. "
-            "The spelling of the key is load-bearing in the solver repository, and the solver pin is part of the "
-            "contract with no check on the pin. A solver that predates the key ignores the key, and only the "
-            "missing file after the run shows the failure."
+            "Scenario preparation refuses a run on a solver build that ignores the key."
         ),
         json_schema_extra=field_meta(),
     )
@@ -1773,9 +1770,7 @@ class analysis_config(cfgBaseModel):
             "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses True when "
             "the coupled model is off. The default False appends no line, so a run that leaves the field unset "
             "emits a cfg byte-identical to a cfg emitted before the field existed. "
-            "The spelling of the key is load-bearing in the solver repository, and the solver pin is part of the "
-            "contract with no check on the pin. A solver that predates the key ignores the key, and only the "
-            "missing file after the run shows the failure."
+            "Scenario preparation refuses a run on a solver build that ignores the key."
         ),
         json_schema_extra=field_meta(),
     )
@@ -1791,9 +1786,7 @@ class analysis_config(cfgBaseModel):
             "when the value is True, so a run that leaves the field at False emits a cfg byte-identical to a cfg "
             "emitted before the field existed. Applies only to a coupled system with the `tritonswmm` adapter "
             "listed, and preflight refuses True when the coupled model is off. "
-            "The spelling of the key is load-bearing in the solver repository, and the solver pin is part of the "
-            "contract with no check on the pin. A solver that predates the key ignores the key and forces "
-            "canPond to 1."
+            "Scenario preparation refuses a run on a solver build that ignores the key."
         ),
         json_schema_extra=field_meta(),
     )
@@ -1802,9 +1795,9 @@ class analysis_config(cfgBaseModel):
         ge=0,
         le=1,
         description=(
-            "Sets whether the SWMM head at a coupling junction is limited by the flood surface above it, in the "
+            "Sets whether the flood surface above a coupling junction limits the SWMM head at the junction, in the "
             "coupled model only. 0, the default, is off. 1 limits the head to the water depth in the junction's "
-            "surface cell, and the solver returns the water that does not fit to that cell. A value of 1 changes "
+            "surface cell, and the solver returns the excess water to that cell. A value of 1 changes "
             "hydraulic results by design, so the value joins the consolidation fingerprint and the sensitivity "
             "class `coupling`, and domain_balance.csv gains the column swmm_spill_return_m3. "
             "The toolkit writes the line `swmm_flood_head_cap=1` into the TRITON cfg of each coupled scenario only "
@@ -1812,10 +1805,9 @@ class analysis_config(cfgBaseModel):
             "emitted before the field existed. Applies only to a coupled system with the `tritonswmm` adapter "
             "listed, and preflight refuses a value above 0 when the coupled model is off. The solver also refuses "
             "the value together with swmm_stock_ponding, swmm_book_surface_flood, "
-            "swmm_test_ponded_state_consistent, swmm_test_store_drop_booked or a swmm_coupling_lag other than 0, "
+            "swmm_test_ponded_state_consistent, swmm_test_store_drop_booked, or a swmm_coupling_lag other than 0, "
             "and preflight refuses the same combinations. "
-            "The spelling of the key is load-bearing in the solver repository, and the solver pin is part of the "
-            "contract with no check on the pin. A solver that predates the key ignores the key and applies no limit."
+            "Scenario preparation refuses a run on a solver build that ignores the key."
         ),
         json_schema_extra=field_meta(),
     )
@@ -1826,8 +1818,9 @@ class analysis_config(cfgBaseModel):
             "scenario. The solver then records, for every TRITON step, the surface depth the exchange read at each "
             "coupling node and each driven outfall before the exchange applied, into exchange_hold.bin, with the "
             "outfall names beside the file in outfall_stage.nodes. The toolkit checks that the file and the name "
-            "list exist after the run. The toolkit neither ingests nor consolidates the file, and the verification "
-            "measures read the file lazily from the scenario's solver output. "
+            "list exist after the run. With no driven outfall the solver writes no name list, and the toolkit "
+            "accepts the file without the list. The toolkit neither ingests nor consolidates the file, and the "
+            "verification measures read the file lazily from the scenario's solver output. "
             "The solver refuses the capture with a coupling interval other than 1, with a lag, and with a resume "
             "from a checkpoint, so preflight refuses True with swmm_coupling_interval above 1 or swmm_coupling_lag "
             "of 1. The capture is independent of toggle_coupling_diagnostics, and toggle_coupling_diagnostics "
@@ -1835,9 +1828,7 @@ class analysis_config(cfgBaseModel):
             "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses True when "
             "the coupled model is off. The default False appends no line, so a run that leaves the field unset "
             "emits a cfg byte-identical to a cfg emitted before the field existed. "
-            "The spelling of the key is load-bearing in the solver repository, and the solver pin is part of the "
-            "contract. A solver that predates the key ignores the key, and only the missing file after the run "
-            "shows the failure."
+            "Scenario preparation refuses a run on a solver build that ignores the key."
         ),
         json_schema_extra=field_meta(),
     )
@@ -1855,9 +1846,7 @@ class analysis_config(cfgBaseModel):
             "`tritonswmm` adapter listed, and preflight refuses True when the coupled model is off. The default "
             "False appends no line, so a run that leaves the field unset emits a cfg byte-identical to a cfg "
             "emitted before the field existed. "
-            "The spelling of the key is load-bearing in the solver repository, and the solver pin is part of the "
-            "contract. A solver that predates the key ignores the key, and only the missing file after the run "
-            "shows the failure."
+            "Scenario preparation refuses a run on a solver build that ignores the key."
         ),
         json_schema_extra=field_meta(),
     )
@@ -1876,9 +1865,7 @@ class analysis_config(cfgBaseModel):
             "only the nodes you need. The capture changes no hydraulic state and is independent of "
             "toggle_coupling_diagnostics. Applies only to a coupled system with the `tritonswmm` adapter listed, "
             "and preflight refuses a value when the coupled model is off. The default None appends no line. "
-            "The spelling of the key is load-bearing in the solver repository, and the solver pin is part of the "
-            "contract. A solver that predates the key ignores the key, and only the missing file after the run "
-            "shows the failure."
+            "Scenario preparation refuses a run on a solver build that ignores the key."
         ),
         json_schema_extra=field_meta(),
     )
@@ -1892,8 +1879,8 @@ class analysis_config(cfgBaseModel):
             "switch off. "
             "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses True "
             "when the coupled model is off. The default False appends no line, so a run that leaves the field "
-            "unset emits a cfg byte-identical to a cfg emitted before the field existed. The spelling of the key "
-            "is load-bearing in the solver repository, and a solver that predates the key ignores the key."
+            "unset emits a cfg byte-identical to a cfg emitted before the field existed. "
+            "Scenario preparation refuses a run on a solver build that ignores the key."
         ),
         json_schema_extra=field_meta(),
     )
@@ -1906,8 +1893,8 @@ class analysis_config(cfgBaseModel):
             "hydraulics by design, so a run with the switch on is not comparable with a run with the switch off. "
             "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses True "
             "when the coupled model is off. The default False appends no line, so a run that leaves the field "
-            "unset emits a cfg byte-identical to a cfg emitted before the field existed. The spelling of the key "
-            "is load-bearing in the solver repository, and a solver that predates the key ignores the key."
+            "unset emits a cfg byte-identical to a cfg emitted before the field existed. "
+            "Scenario preparation refuses a run on a solver build that ignores the key."
         ),
         json_schema_extra=field_meta(),
     )
@@ -1920,8 +1907,8 @@ class analysis_config(cfgBaseModel):
             "with the switch on is not comparable with a run with the switch off. "
             "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses True "
             "when the coupled model is off. The default False appends no line, so a run that leaves the field "
-            "unset emits a cfg byte-identical to a cfg emitted before the field existed. The spelling of the key "
-            "is load-bearing in the solver repository, and a solver that predates the key ignores the key."
+            "unset emits a cfg byte-identical to a cfg emitted before the field existed. "
+            "Scenario preparation refuses a run on a solver build that ignores the key."
         ),
         json_schema_extra=field_meta(),
     )
@@ -1934,8 +1921,8 @@ class analysis_config(cfgBaseModel):
             "with the switch on is not comparable with a run with the switch off. "
             "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses True "
             "when the coupled model is off. The default False appends no line, so a run that leaves the field "
-            "unset emits a cfg byte-identical to a cfg emitted before the field existed. The spelling of the key "
-            "is load-bearing in the solver repository, and a solver that predates the key ignores the key."
+            "unset emits a cfg byte-identical to a cfg emitted before the field existed. "
+            "Scenario preparation refuses a run on a solver build that ignores the key."
         ),
         json_schema_extra=field_meta(),
     )
@@ -1943,13 +1930,14 @@ class analysis_config(cfgBaseModel):
         default=False,
         description=(
             "Test switch. When True, the toolkit writes the line `swmm_test_crown_area_off=1` into the TRITON cfg of "
-            "each coupled scenario, and the solver drops the blend of the old surface area into its node-depth "
-            "update of a surcharged node just above the pipe crown. It is an experiment arm that changes the "
-            "hydraulics by design, so a run with it on is not comparable with a run with it off. "
+            "each coupled scenario. The solver then drops the blend of the old surface area into the solver's "
+            "node-depth update of a surcharged node just above the pipe crown. The switch is an experiment arm that "
+            "changes the hydraulics by design, so a run with the switch on is not comparable with a run with the "
+            "switch off. "
             "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses True "
             "when the coupled model is off. The default False appends no line, so a run that leaves the field "
-            "unset emits a cfg byte-identical to a cfg emitted before the field existed. The spelling of the key "
-            "is load-bearing in the solver repository, and a solver that predates the key ignores it."
+            "unset emits a cfg byte-identical to a cfg emitted before the field existed. "
+            "Scenario preparation refuses a run on a solver build that ignores the key."
         ),
         json_schema_extra=field_meta(),
     )
@@ -1957,15 +1945,15 @@ class analysis_config(cfgBaseModel):
         default=False,
         description=(
             "Test switch. When True, the toolkit writes the line `test_print_step_shared=1` into the TRITON cfg of "
-            "each coupled scenario, and the solver takes half of the time left to the next print mark as its step "
-            "when that time is longer than one step and shorter than two, so the step that reaches the mark is not "
-            "a very short one. It is an experiment arm that changes the hydraulics by design, so a run with it on "
-            "is not comparable with a run with it off. "
+            "each coupled scenario. When the time left to the next print mark is longer than a full solver step "
+            "and shorter than twice that step, the solver then takes half of that time as the step, so the step "
+            "that reaches the mark is not a very short step. The switch is an experiment arm that changes the "
+            "hydraulics by design, so a run with the switch on is not comparable with a run with the switch off. "
             "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses True "
-            "when the coupled model is off, and with TRITON_fixed_timestep, under which the solver computes no "
-            "step length. The default False appends no line, so a run that leaves the field unset emits a cfg "
-            "byte-identical to a cfg emitted before the field existed. The spelling of the key is load-bearing in "
-            "the solver repository, and a solver that predates the key ignores it."
+            "when the coupled model is off, and with TRITON_fixed_timestep, because the solver computes no step "
+            "length under a fixed step. The default False appends no line, so a run that leaves the field unset "
+            "emits a cfg byte-identical to a cfg emitted before the field existed. "
+            "Scenario preparation refuses a run on a solver build that ignores the key."
         ),
         json_schema_extra=field_meta(),
     )
@@ -2004,9 +1992,7 @@ class analysis_config(cfgBaseModel):
             "scenario only when N is above 1, so a run that leaves the field at 1 emits a cfg byte-identical to "
             "a cfg emitted before the field existed. Applies only to a coupled system with "
             "the `tritonswmm` adapter listed, and preflight refuses a value above 1 when the coupled model is off. "
-            "The spelling of the key is load-bearing in the solver repository, and the solver pin is part of the "
-            "contract with no check on the pin. A solver that predates the key ignores the key and steps SWMM "
-            "every step."
+            "Scenario preparation refuses a run on a solver build that ignores the key."
         ),
         json_schema_extra=field_meta(),
     )
@@ -2025,9 +2011,8 @@ class analysis_config(cfgBaseModel):
             "of each coupled scenario only when the value is 1, so a run that leaves the field at 0 emits a "
             "byte-identical cfg. "
             "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses a value of "
-            "1 when the coupled model is off. The spelling of the key is load-bearing in the solver repository, "
-            "and the solver pin is part of the contract with no check on the pin. A solver that predates the key "
-            "ignores the key and applies the depths at the next step."
+            "1 when the coupled model is off. "
+            "Scenario preparation refuses a run on a solver build that ignores the key."
         ),
         json_schema_extra=field_meta(),
     )
@@ -2045,9 +2030,7 @@ class analysis_config(cfgBaseModel):
             "emitted before the field existed. A run resumed from a checkpoint must use the value the run started "
             "with, and the solver refuses a resume under the other value. Applies only to a coupled system with "
             "the `tritonswmm` adapter listed, and preflight refuses True when the coupled model is off. "
-            "The spelling of the key is load-bearing in the solver repository, and the solver pin is part of the "
-            "contract with no check on the pin. A solver that predates the key ignores the key and steps SWMM "
-            "once per TRITON step."
+            "Scenario preparation refuses a run on a solver build that ignores the key."
         ),
         json_schema_extra=field_meta(),
     )
@@ -2067,9 +2050,7 @@ class analysis_config(cfgBaseModel):
             "byte-identical to a cfg emitted before the field existed. A run resumed under the other value "
             "produces a report whose totals mix the 2 bookings. Applies only to a coupled system with the "
             "`tritonswmm` adapter listed, and preflight refuses True when the coupled model is off. "
-            "The spelling of the key is load-bearing in the solver repository, and the solver pin is part of the "
-            "contract with no check on the pin. A solver that predates the key ignores the key and books the "
-            "exchange as before."
+            "Scenario preparation refuses a run on a solver build that ignores the key."
         ),
         json_schema_extra=field_meta(),
     )
@@ -2081,10 +2062,10 @@ class analysis_config(cfgBaseModel):
             "that states none gets SLOT at swmm_coupling_interval 1 and EXTRAN above 1. EXTRAN or SLOT overrides "
             "the model. SLOT with swmm_coupling_interval above 1 is allowed and preflight warns, because SLOT at "
             "interval 4 blew up in 3 storms. A value of EXTRAN or SLOT joins the consolidation fingerprint and the "
-            "sensitivity class `coupling`, and each sensitivity member resolves auto from its own interval. The "
-            "value is written when a scenario is prepared, so a scenario prepared earlier keeps its model. Applies "
-            "only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses EXTRAN or SLOT "
-            "when the coupled model is off."
+            "sensitivity class `coupling`, and each sensitivity member resolves auto from that member's interval. The "
+            "value is written when a scenario is prepared, so a scenario prepared earlier keeps the earlier model. "
+            "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses EXTRAN or "
+            "SLOT when the coupled model is off."
         ),
         json_schema_extra=field_meta(
             options={

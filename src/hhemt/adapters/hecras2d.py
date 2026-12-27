@@ -28,6 +28,7 @@ import numpy as np
 import pandas as pd
 
 from hhemt.adapters import _hecras_family as family
+from hhemt.adapters import _hecras_names as names
 from hhemt.adapters import _hecras_project as hp
 from hhemt.adapters import _hecras_results, base, registry
 from hhemt.adapters._triton_family import FOOTPRINT_TREATMENTS
@@ -130,7 +131,7 @@ class Hecras2dAdapter(family.HecrasAdapter):
             unsteady_text=hp.write_unsteady_text(
                 settings, _inflow_series(hyg_timeseries, hyg_locs, grid, inflow), inflow, boundaries, series
             ),
-            plan_text=hp.write_plan_text(start, end, settings, title=family.PROJECT_STEM),
+            plan_text=hp.write_plan_text(start, end, settings, title=names.PROJECT_STEM),
             prepare_params=family.event_prepare_params(),
             script_sha256=hp.preparation_script_sha256(),
         )

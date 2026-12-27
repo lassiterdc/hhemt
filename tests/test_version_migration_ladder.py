@@ -65,6 +65,8 @@ from hhemt.version_migration import registry, runner
 from hhemt.version_migration.constants import LAYOUT_VERSION
 from hhemt.version_migration.context import MigrationContext
 
+pytestmark = pytest.mark.contract("hecras-layout-39")
+
 FIXTURE_ROOT = Path(__file__).parent / "fixtures" / "legacy_layouts"
 
 _STEM_PATTERN = re.compile(r"^V(?P<n>\d{4})__")
@@ -112,6 +114,8 @@ EXPECTED_LADDER: list[str] = [
     "V0037__surface_group_kind",
     # DR-6: the five TRITON-named initial depth fields become the initial_condition stanza.
     "V0038__initial_condition_stanza",
+    # DR-13: finished HEC-RAS results take the published name.
+    "V0039__hecras_published_results",
 ]
 
 

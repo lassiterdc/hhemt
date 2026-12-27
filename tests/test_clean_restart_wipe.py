@@ -22,6 +22,10 @@ from __future__ import annotations
 
 import types
 
+import pytest
+
+pytestmark = pytest.mark.contract("model-log-family")
+
 
 def test_clean_restart_wipe_removes_only_named_subs_and_delegates_flag_delete(tmp_path):
     from hhemt.analysis import TRITONSWMM_analysis
@@ -47,11 +51,10 @@ def test_clean_restart_wipe_removes_only_named_subs_and_delegates_flag_delete(tm
     # two places on purpose rather than one place by accident. `evt-event.0` is the
     # event-IDENTITY segment (the slug), which is why the wipe's `evt*` glob still matches it.
     #
-    # BOTH ledgers are seeded beside each log, because the wipe removes three files per log:
-    # the log, its `_walltime` ledger and its `_resume_events` ledger. A ledger surviving its
-    # log is read as the RE-RUN's evidence -- double-counted wall time for one, another
-    # campaign's resume rows for the other -- which is the same stale-evidence class the log
-    # removal exists to prevent, one record family over.
+    # The log's WHOLE FAMILY is seeded beside each log, because the wipe removes all of it: the log,
+    # its earlier-attempt logs, its stage record and both ledgers. A ledger surviving its log is read
+    # as the RE-RUN's evidence -- double-counted wall time for one, another campaign's resume rows for
+    # the other -- and a surviving attempt log or stage record would carry the old numbering over.
     simlogs = analysis_dir / "logs" / "sims"
     (simlogs / "_walltime").mkdir(parents=True)
     (simlogs / "_resume_events").mkdir(parents=True)
@@ -63,6 +66,8 @@ def test_clean_restart_wipe_removes_only_named_subs_and_delegates_flag_delete(tm
         (simlogs / "_resume_events" / f"model_tritonswmm_member_{_sa}_evt-event.0.jsonl").write_text(
             "{}\n", encoding="utf-8"
         )
+        for _suffix in (".attempt1", ".stages"):
+            (simlogs / f"model_tritonswmm_member_{_sa}_evt-event.0.log{_suffix}").write_text("0\n", encoding="utf-8")
 
     recorded: list = []
 
@@ -124,6 +129,9 @@ def test_clean_restart_wipe_removes_only_named_subs_and_delegates_flag_delete(tm
     assert not (simlogs / "_resume_events" / "model_tritonswmm_member_1_evt-event.0.jsonl").exists(), (
         "the resume-events ledger must go with its log, else the re-run reads foreign resume evidence"
     )
+    for _suffix in (".attempt1", ".stages"):
+        assert not (simlogs / f"model_tritonswmm_member_1_evt-event.0.log{_suffix}").exists()
+        assert (simlogs / f"model_tritonswmm_member_2_evt-event.0.log{_suffix}").exists()
 
     # The good sub (member_2) is wholly untouched — including its log and both ledgers, which
     # share the master's one logs/sims/ directory with member_1's. This is what pins the

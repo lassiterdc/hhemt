@@ -409,28 +409,89 @@ def pytest_runtest_setup(item):
     return (yield)
 
 
+# THE ADAPTER REGISTRY LEAK CHECK. The registry is process-global, so a key that one test or one imported module
+# leaves in it changes what every later test reads from ``registry.keys()``. The keys the toolkit ships are the ones
+# ``ADAPTER_MODULES`` names; any other key in the registration order was left behind. The check runs after
+# collection (a module that registers on import) and after each test (a test that does not undo its registration).
+# A test that needs an extra key works on copies of the registry tables: ``adapter_registry_copy``.
+_REPORTED_ADAPTER_KEYS: set[str] = set()
+
+
+def _leaked_adapter_keys() -> list[str]:
+    """The registered keys ``ADAPTER_MODULES`` does not name. Reads the tables, so it imports no adapter."""
+    registry = sys.modules.get("hhemt.adapters.registry")
+    if registry is None:
+        return []
+    return [key for key in registry._REGISTRATION_ORDER if key not in registry.ADAPTER_MODULES]
+
+
+def pytest_collection_finish(session):
+    leaked = _leaked_adapter_keys()
+    if leaked:
+        raise pytest.UsageError(
+            f"collection left adapter key(s) {leaked} in the registry: a test module, or a module it imports, "
+            "registers on import. Ask for the key in the test instead (fixture registered_double or "
+            "adapter_registry_copy, tests/conftest.py)."
+        )
+
+
+def _fail_on_leaked_adapter_key(item):
+    """Fail ``item`` for each key it left behind, naming a key once so that later tests are not blamed for it."""
+    leaked = [key for key in _leaked_adapter_keys() if key not in _REPORTED_ADAPTER_KEYS]
+    if leaked:
+        _REPORTED_ADAPTER_KEYS.update(leaked)
+        pytest.fail(
+            f"{item.nodeid} left adapter key(s) {leaked} in the registry. Register through the fixture "
+            "registered_double or adapter_registry_copy (tests/conftest.py), which undoes it.",
+            pytrace=False,
+        )
+
+
+@pytest.fixture
+def adapter_registry_copy(monkeypatch):
+    """The adapter registry with its five tables replaced by copies, so this test's registrations are undone."""
+    from hhemt.adapters import registry
+
+    registry.keys()  # import the shipped adapters first, so the copies hold them
+    for table in ("_ADAPTERS", "_DESCRIPTORS", "_REGISTRATION_ORDER", "_FAMILY_TO_KEY", "_IMPORTED_MODULES"):
+        monkeypatch.setattr(registry, table, getattr(registry, table).copy())
+    return registry
+
+
+@pytest.fixture
+def registered_double(adapter_registry_copy):
+    """The seam's test double, registered for this test only."""
+    from tests.adapter_double.registered_double import DOUBLE
+
+    adapter_registry_copy.register(DOUBLE)
+    return DOUBLE
+
+
 @pytest.hookimpl(wrapper=True)
 def pytest_runtest_teardown(item, nextitem):
     try:
         return (yield)
     finally:
-        before = item.stash.get(_RUNS_ROOT_OVERRIDE_SNAPSHOT, _RUNS_ROOT_OVERRIDE_UNSET)
-        after = os.environ.get(_TEST_RUNS_ROOT_OVERRIDE_ENV, _RUNS_ROOT_OVERRIDE_UNSET)
-        if before != after:
-            if before is _RUNS_ROOT_OVERRIDE_UNSET:
-                direction = "set"
-            elif after is _RUNS_ROOT_OVERRIDE_UNSET:
-                direction = "cleared"
-            else:
-                direction = "changed"
-            pytest.fail(
-                f"{_TEST_RUNS_ROOT_OVERRIDE_ENV} was {direction} across {item.nodeid} and not restored: "
-                f"{_show_runs_root_override(before)} before setup, {_show_runs_root_override(after)} "
-                f"after teardown. This item's fixtures ({sorted(item.fixturenames)}) or body changed it "
-                f"without restoring within the item. Function-scoped setters use monkeypatch.setenv; "
-                f"session-scoped setters wrap construction in _runs_root_override_env (tests/conftest.py).",
-                pytrace=False,
-            )
+        try:
+            before = item.stash.get(_RUNS_ROOT_OVERRIDE_SNAPSHOT, _RUNS_ROOT_OVERRIDE_UNSET)
+            after = os.environ.get(_TEST_RUNS_ROOT_OVERRIDE_ENV, _RUNS_ROOT_OVERRIDE_UNSET)
+            if before != after:
+                if before is _RUNS_ROOT_OVERRIDE_UNSET:
+                    direction = "set"
+                elif after is _RUNS_ROOT_OVERRIDE_UNSET:
+                    direction = "cleared"
+                else:
+                    direction = "changed"
+                pytest.fail(
+                    f"{_TEST_RUNS_ROOT_OVERRIDE_ENV} was {direction} across {item.nodeid} and not restored: "
+                    f"{_show_runs_root_override(before)} before setup, {_show_runs_root_override(after)} "
+                    f"after teardown. This item's fixtures ({sorted(item.fixturenames)}) or body changed it "
+                    f"without restoring within the item. Function-scoped setters use monkeypatch.setenv; "
+                    f"session-scoped setters wrap construction in _runs_root_override_env (tests/conftest.py).",
+                    pytrace=False,
+                )
+        finally:
+            _fail_on_leaked_adapter_key(item)
 
 
 def _parametrized_fixture_reaches_compile(item, cache: dict[str, bool]) -> bool:

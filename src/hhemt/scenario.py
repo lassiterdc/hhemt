@@ -27,13 +27,21 @@ from hhemt.log import (
     TRITONSWMM_model_log,
     TRITONSWMM_scenario_log,
 )
+from hhemt.model_defects import SHA_TRITON_CUSTOM_OPTION_KEYS_PIN
 from hhemt.paths import ScenarioPaths
 from hhemt.scenario_inputs import ScenarioInputGenerator
 from hhemt.scenario_records import ScenarioRemovedError
 from hhemt.subprocess_utils import run_subprocess_with_tee
 from hhemt.swmm_full_model import SWMMFullModelBuilder
 from hhemt.swmm_runoff_modeling import SWMMRunoffModeler, refuse_non_cms_flow_units, refuse_us_flow_units
-from hhemt.triton_cfg import OBSERVATION_FILE_NAME, render_triton_cfg, triton_cfg_settings, triton_input_settings
+from hhemt.triton_cfg import (
+    OBSERVATION_FILE_NAME,
+    SolverOption,
+    render_triton_cfg,
+    triton_cfg_settings,
+    triton_input_settings,
+    written_solver_options,
+)
 
 lock = threading.Lock()
 
@@ -497,9 +505,12 @@ SWMM_NODE_RIM_FROM_DEM_CONTAINER_SHAS = frozenset(
         # ORNL triton-swmm head: ``git show faba223212408f04b7a3dbf6580adedf4a4e6b13:src/config_utils.h``
         # carries ``argsd("swmm_node_rim_from_dem"`` (line 535), the content test this set admits by.
         "faba223212408f04b7a3dbf6580adedf4a4e6b13",
-        # The head of ``develop`` on the fork, the synthetic tier's pin: ``git show deefa6e6:src/config_utils.h``
+        # A ``develop`` commit of the fork: ``git show deefa6e6:src/config_utils.h``
         # carries ``argsd("swmm_node_rim_from_dem"`` (line 594), the content test this set admits by.
         "deefa6e6fcb26184a60eb8242dc82dcc3cab9618",
+        # The synthetic tier's pin: ``git show 0a928f2:src/config_utils.h`` carries
+        # ``argsd("swmm_node_rim_from_dem"`` (line 720).
+        SHA_TRITON_CUSTOM_OPTION_KEYS_PIN,
         # The fork's ``main`` pin of the Norfolk ensembles and benchmarking bundles:
         # ``git show bc7936957a20:src/config_utils.h``
         # carries ``argsd("swmm_node_rim_from_dem"``, the content test this set admits by.
@@ -534,9 +545,12 @@ SWMM_QUALITY_SNAPSHOT_SHAS = frozenset(
         # `git show faba223212408f04b7a3dbf6580adedf4a4e6b13:external/swmm/src/solver/snapshot.c | grep -c oldQual`
         # -> 7.
         "faba223212408f04b7a3dbf6580adedf4a4e6b13",
-        # The head of ``develop`` on the fork, the synthetic tier's pin: its snapshot.c carries the same state,
+        # A ``develop`` commit of the fork: its snapshot.c carries the same state,
         # ``git show deefa6e6:external/swmm/src/solver/snapshot.c | grep -o oldQual | wc -l`` -> 7.
         "deefa6e6fcb26184a60eb8242dc82dcc3cab9618",
+        # The synthetic tier's pin:
+        # ``git show 0a928f2:external/swmm/src/solver/snapshot.c | grep -o oldQual | wc -l`` -> 7.
+        SHA_TRITON_CUSTOM_OPTION_KEYS_PIN,
     }
 )
 
@@ -706,9 +720,12 @@ SWMM_COUPLING_NODES_CONTAINER_SHAS = frozenset(
         # The head of ORNL's ``triton-swmm`` branch (measured with ``git ls-remote``), whose ``src/config_utils.h``
         # carries ``argsd("swmm_coupling_nodes"``.
         "faba223212408f04b7a3dbf6580adedf4a4e6b13",
-        # The head of ``develop`` on the fork, the synthetic tier's pin: ``git show deefa6e6:src/config_utils.h``
+        # A ``develop`` commit of the fork: ``git show deefa6e6:src/config_utils.h``
         # carries ``argsd("swmm_coupling_nodes"`` (line 595).
         "deefa6e6fcb26184a60eb8242dc82dcc3cab9618",
+        # The synthetic tier's pin: ``git show 0a928f2:src/config_utils.h`` carries
+        # ``argsd("swmm_coupling_nodes"`` (line 721).
+        SHA_TRITON_CUSTOM_OPTION_KEYS_PIN,
         # The fork's ``main`` pin of the Norfolk ensembles and benchmarking bundles:
         # ``git show bc7936957a20:src/config_utils.h``
         # carries ``argsd("swmm_coupling_nodes"``, the content test this set admits by.
@@ -882,6 +899,31 @@ def require_triton_reading_key(
             f"{setting}, but the TRITON build at {d} (commit {head or 'unresolved'}) is not known to read it: {reason}"
         ),
     )
+
+
+def require_triton_reading_solver_options(scenario, written: list[tuple[SolverOption, str]]) -> None:
+    """``require_triton_reading_key`` for each solver option line that the cfg of ``scenario`` would carry.
+
+    ``written`` is the result of ``written_solver_options``. With nothing written, the build is not read at all.
+    """
+    if not written:
+        return
+    cfg_system = scenario._system.cfg_system
+    recorded_sha = scenario._system.log.triton_head_sha.get()
+    for option, line in written:
+        require_triton_reading_key(
+            field=option.field,
+            setting=f"{option.field} writes the cfg line {line}",
+            consequence="run without the setting",
+            remedy=f"return {option.field} to its default",
+            read_text=f'argsd("{option.key}"',
+            execution_environment=scenario._analysis.cfg_analysis.execution_environment,
+            software_directory=cfg_system.TRITONSWMM_software_directory,
+            branch_key=cfg_system.TRITONSWMM_branch_key,
+            recorded_sha=recorded_sha,
+            required_sha=None,
+            container_shas=option.container_shas,
+        )
 
 
 def require_dem_rim_capable_triton(
@@ -1825,6 +1867,8 @@ class TRITONSWMM_scenario:
             QX_INFILE=input_settings["QX_INFILE"],
             QY_INFILE=input_settings["QY_INFILE"],
         )
+        if model_enabled(self._system, "tritonswmm"):
+            require_triton_reading_solver_options(self, written_solver_options(mapping, coupled=True))
         self.scen_paths.triton_swmm_cfg.parent.mkdir(parents=True, exist_ok=True)
         cfg_content = render_triton_cfg(mapping, coupled=True)
         self.scen_paths.triton_swmm_cfg.write_text(cfg_content)
@@ -2080,6 +2124,8 @@ class TRITONSWMM_scenario:
             QX_INFILE=input_settings["QX_INFILE"],
             QY_INFILE=input_settings["QY_INFILE"],
         )
+
+        require_triton_reading_solver_options(self, written_solver_options(mapping, coupled=False))
 
         # Render the cfg (inp_filename commented out for TRITON-only), then add output_folder
         cfg_path.parent.mkdir(parents=True, exist_ok=True)

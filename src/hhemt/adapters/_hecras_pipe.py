@@ -116,10 +116,11 @@ import csv
 import math
 import re
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import astuple, dataclass, field, replace
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
+from itertools import pairwise
 from pathlib import Path
 
 import h5py
@@ -1294,6 +1295,40 @@ def _split_outfall_confluences(network: PipeNetwork) -> PipeNetwork:
     return replace(network, nodes=tuple(nodes), conduits=tuple(conduits))
 
 
+def _polyline(conduit: PipeConduit, nodes: Mapping[str, PipeNode]) -> list[tuple[float, float]]:
+    """The path the writer draws for ``conduit``: its upstream node, its vertices, its downstream node."""
+    us, ds = nodes[conduit.us_node], nodes[conduit.ds_node]
+    return [(us.x, us.y), *conduit.vertices, (ds.x, ds.y)]
+
+
+def relocated_conduit_lengths(network: PipeNetwork, relocated: Collection[str]) -> PipeNetwork:
+    """Give every SWMM conduit joined to a node of ``relocated`` the length of its polyline in ``network``.
+
+    ``network`` already holds the relocated node coordinates. HEC-RAS computes a pipe from its declared Conduit Length,
+    not from the drawn path, so a moved node would otherwise leave the two inconsistent (measured on Norfolk: a conduit
+    drawn at 9.022 m and declared at its SWMM length of 1.395 m makes the pipe solver go unstable). Orifice surrogates
+    and outfall stubs keep their set lengths. A conduit whose polyline has length 0 is refused.
+    """
+    nodes = {n.name: n for n in network.nodes}
+    conduits = []
+    for conduit in network.conduits:
+        is_swmm_conduit = conduit.swmm_kind == "conduit" and conduit.swmm_link
+        if is_swmm_conduit and (conduit.us_node in relocated or conduit.ds_node in relocated):
+            length = sum(math.dist(a, b) for a, b in pairwise(_polyline(conduit, nodes)))
+            if length == 0.0:
+                raise ConfigurationError(
+                    field="hecras_pipe_node_location_override_m",
+                    message=(
+                        f"conduit {conduit.name!r} has a path of length 0 between its nodes {conduit.us_node!r} and "
+                        f"{conduit.ds_node!r} once the location override is applied"
+                    ),
+                    fix_hint=f"Move {conduit.us_node!r} or {conduit.ds_node!r} apart",
+                )
+            conduit = replace(conduit, length_m=length)
+        conduits.append(conduit)
+    return replace(network, conduits=tuple(conduits))
+
+
 def _node_systems(conduits: Iterable[PipeConduit]) -> dict[str, str]:
     systems: dict[str, str] = {}
     for conduit in conduits:
@@ -2071,12 +2106,9 @@ def write_pipe_network_hdf(
             ),
         )
         info, parts, polyline_points = [], [], []
+        nodes_by_name = {n.name: n for n in network.nodes}
         for c in network.conduits:
-            line = [
-                (network.node(c.us_node).x, network.node(c.us_node).y),
-                *c.vertices,
-                (network.node(c.ds_node).x, network.node(c.ds_node).y),
-            ]
+            line = _polyline(c, nodes_by_name)
             info.append((len(polyline_points), len(line), len(parts), 1))
             parts.append((0, len(line)))
             polyline_points.extend(line)

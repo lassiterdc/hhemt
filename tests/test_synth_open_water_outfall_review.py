@@ -11,22 +11,15 @@ SIMULATION-BEARING: the fixtures compile and run TRITON-SWMM. Run it on Rivanna 
 the worktree's build cache; it is never run on a local workstation (a local workstation collects it without compiling or
 running a solver).
 
-The solver is NOT the synthetic tier's pin. `driven_stage` needs a solver that reads the cfg key
-`swmm_driven_outfalls` and `crown_rim` under `swmm_node_rim_from_dem` needs one that reads
-`swmm_dem_rim_exempt_nodes`; the commit pinned in `OUTFALL_SOLVER_SHA` (`tests/fixtures/outfall_tier.py`) is the tip
-of a pushed work branch of the solver that reads both. Its arms point their system config at that commit and at their
-own software directory, so the shared build of the synthetic pin (`TRITON_PIN`) is neither replaced nor rebuilt. The
-one arm that runs on the synthetic pin is the reference of the byte-identity test and builds in the shared tier
-through `tritonswmm_cpu_compiled`. The work-branch tier is provisioned by the harness's warm step
-(`tests/test_synth_00_compile_models.py::test_provision_the_open_water_outfall_solver_tier`), because a suite chunk
-never provisions a shared tier; a standalone session provisions it itself when the first arm builds its case.
+`driven_stage` needs a solver that reads the cfg key `swmm_driven_outfalls`, and `crown_rim` under
+`swmm_node_rim_from_dem` needs one that reads `swmm_dem_rim_exempt_nodes`; the synthetic tier's pin (`TRITON_PIN`)
+reads both. Every arm runs on it, in the shared build that `tritonswmm_cpu_compiled` makes.
 
 Every arm runs ONE coupled scenario of the synthetic model with the matched outfall `SYNTH_OUTFALL` as the single
 listed outfall (the synthetic model's other outfall, `dummy_outfall`, has no conduit, so it has no outlet to size
 or to drive). Arms, each built once per module and shared by the tests:
 
-  none_pin     no list, on the synthetic pin: what the synthetic pin's solver writes with the keys absent.
-  none         no list, on the work-branch solver.
+  none         no list: what the solver writes with the outfall keys absent.
   driven       `driven_stage`, every capture on. The synthetic boundary water level never reaches the outfall's
                cell, so the cell stays dry and the stage the solver sets is the outfall's invert.
   driven_surge `driven_stage` with the boundary water level raised by `_SURGE_OFFSET_M` through the record's datum
@@ -53,8 +46,6 @@ from pathlib import Path
 import numpy as np
 import pytest
 import xarray as xr
-
-from tests.fixtures import outfall_tier
 
 pytestmark = [pytest.mark.compile_tier, pytest.mark.shared_runs_root, pytest.mark.slow]
 
@@ -142,7 +133,6 @@ _BASE_CONFIG = {
 
 
 _ARM_CONFIGS: dict[str, dict] = {
-    "none_pin": {},
     "none": {},
     "driven": {"swmm_open_water_outfalls": [_OUTFALL], "open_water_outfall_representation": "driven_stage"},
     "driven_surge": {
@@ -162,10 +152,6 @@ _ARM_CONFIGS: dict[str, dict] = {
         "swmm_node_rim_from_dem": True,
     },
 }
-
-
-#: The arms that run on the work-branch solver; `none_pin` runs on the synthetic pin.
-_ON_OUTFALL_SOLVER = ("none", "driven", "driven_surge", "driven_clear", "crown", "crown_rim")
 
 
 def _require_chunk() -> None:
@@ -199,23 +185,14 @@ class _Arm:
     nodes: list[str]  # the coupling nodes, in the toolkit's list order
     out_dir: Path
     rasters: dict[str, str]  # path relative to the coupled output directory -> sha256 of the bytes
-    sidefile_sha: str
-    domain_balance_sha: str | None
     cfg_text: str
-    inp_text: str
     store: xr.Dataset  # the coupled SWMM node store, loaded: it outlives the zarr handle
 
 
 def _build_case(root: Path, name: str):
-    """Build one coupled synthetic case; the work-branch arms point at the solver that reads the new keys."""
+    """Build one coupled synthetic case."""
     from tests.fixtures.test_case_builder import retrieve_synth_TRITON_SWMM_test_case
 
-    system_extra: dict = {}
-    if name in _ON_OUTFALL_SOLVER:
-        system_extra = {
-            "TRITONSWMM_branch_key": outfall_tier.OUTFALL_SOLVER_SHA,
-            "TRITONSWMM_software_directory": str(outfall_tier.outfall_software_directory()),
-        }
     return retrieve_synth_TRITON_SWMM_test_case(
         analysis_name="open_water_outfall",
         n_events=1,
@@ -223,7 +200,6 @@ def _build_case(root: Path, name: str):
         start_from_scratch=True,
         runs_root_override=root,
         additional_analysis_configs={**_BASE_CONFIG, **_ARM_CONFIGS[name]},
-        additional_system_configs=system_extra,
     )
 
 
@@ -237,11 +213,9 @@ def _scenario_store(proc, name: str) -> xr.Dataset:
 
 
 def _run_arm(root: Path, name: str) -> _Arm:
-    """Compile (the work-branch solver), prepare, run, process and consolidate one scenario; return what it left."""
+    """Prepare, run, process and consolidate one scenario; return what it left."""
     case = _build_case(root, name)
     analysis = case.analysis
-    if name in _ON_OUTFALL_SOLVER:
-        analysis._system.compile_TRITON_SWMM(backends=["cpu"], recompile_if_already_done_successfully=False)
     analysis.run_prepare_scenarios_serially(
         overwrite_scenario_if_already_set_up=True, rerun_swmm_hydro_if_outputs_exist=True
     )
@@ -257,12 +231,8 @@ def _run_arm(root: Path, name: str) -> _Arm:
 
     out = Path(proc.scen_paths.out_tritonswmm)
     raster_files = sorted(f for f in (out / "bin").glob("*") if f.is_file() and f.name.startswith(_RASTER_PREFIXES))
-    sidefiles = sorted(out.glob("**/swmm/*_exchange_replay.bin"))
-    balance_files = sorted(out.glob("**/domain_balance.csv"))
     if not cleared:
         assert raster_files, f"{name}: no raster file in {out / 'bin'}"
-        assert len(sidefiles) == 1, f"{name}: expected the one raw exchange side-file, found {sidefiles}"
-        assert len(balance_files) == 1, f"{name}: expected the one raw domain_balance.csv, found {balance_files}"
     store_path = Path(proc.scen_paths.output_tritonswmm_node_time_series)
     with xr.open_zarr(store_path) if store_path.suffix == ".zarr" else xr.open_dataset(store_path) as opened:
         store = opened.load()
@@ -278,10 +248,7 @@ def _run_arm(root: Path, name: str) -> _Arm:
         ],
         out_dir=out,
         rasters={str(f.relative_to(out)): _sha256(f) for f in raster_files},
-        sidefile_sha=_sha256(sidefiles[0]) if sidefiles else "",
-        domain_balance_sha=_sha256(balance_files[0]) if balance_files else None,
         cfg_text=Path(proc.scen_paths.triton_swmm_cfg).read_text(),
-        inp_text=Path(proc.scen_paths.swmm_hydraulics_inp).read_text(),
         store=store,
     )
 
@@ -291,7 +258,7 @@ def outfall_arm(tritonswmm_cpu_compiled, tmp_path_factory):
     """A getter for the module's arms: `outfall_arm("driven")` runs the arm on first use and returns it after.
 
     Requests `tritonswmm_cpu_compiled` as a parameter so the collection-time fixture closure sees the compile of the
-    synthetic pin (the reference arm builds there; the work-branch arms compile their own software directory).
+    synthetic pin, the build every arm runs on.
     """
     built: dict[str, _Arm | BaseException] = {}
 
@@ -324,54 +291,38 @@ def _outfall_invert(arm: _Arm) -> float:
     return float(outfalls["InvertElev"].iloc[names.index(_OUTFALL)])
 
 
-def _normalized(text: str, arm: _Arm) -> str:
-    """The text with this arm's run directory replaced, so two arms that differ only by where they ran compare equal."""
-    return text.replace(str(arm.root), "<ROOT>")
-
-
 def _balance_terms(store: xr.Dataset, extra: tuple[str, ...] = ()) -> np.ndarray:
     names = ["runoff_m3", "inflow_m3", "extbc_m3", "clamp_m3", "swmm_exchange_m3", *extra]
     names += [f"edge_{e}_m3" for e in _EDGES]
     return np.stack([store[t].values for t in names])
 
 
-def test_with_no_list_the_work_branch_solver_writes_what_the_pinned_solver_wrote(outfall_arm) -> None:
-    """Property: with `swmm_open_water_outfalls` empty, the coupled scenario on the work-branch solver is the
-    scenario on the synthetic pin byte for byte: the same TRITON cfg and SWMM model (after the run directory is
-    substituted), the same rasters, the same exchange side-file and the same `domain_balance.csv`; no driven-outfall
-    file, capture or variable exists; and the node store carries none of the outfall variables.
+@pytest.mark.contract("solver-pin-registration")
+def test_with_no_outfall_list_the_run_carries_no_outfall_key_file_or_variable(outfall_arm) -> None:
+    """Property: with `swmm_open_water_outfalls` empty, the coupled scenario names neither outfall cfg key, writes no
+    `outfall_stage` file, and carries no outfall variable in the node store or the domain balance.
 
-    Class: SOLVER NEUTRALITY plus KEY ABSENCE. Both arms are built by one checkout of the toolkit and differ only in
-    the solver commit and its software directory, so a toolkit change that alters the cfg or the model identically
-    for both arms (a rewrite under an empty list) is NOT caught here: only the two named cfg keys and the capture
-    files are asserted absent, and toolkit neutrality belongs to `tests/test_open_water_outfalls.py`. Plausible wrong
-    implementations: a solver that writes `outfall_stage.bin`, or the two balance
-    columns, when the key is absent; a build whose neutral path differs in the last bit from the pin's.
-    Reachability and control: both arms ran and each left a non-empty raster set (a vacuous equality of two empty
-    sets is refused), and `test_a_driven_outfall_changes_the_rasters...` varies the property under suspicion, the
-    list, and must see the same comparison differ.
-    Killed by: any difference above. A second correct implementation writes the unchanged cfg in another order; it
-    fails the cfg comparison, so the comparison is on the arms' own bytes, not on a regenerated reference.
+    Class: KEY ABSENCE. Plausible wrong implementations: a toolkit that writes an outfall key under an empty list; a
+    solver that writes `outfall_stage.bin`, or the two balance columns, when the key is absent.
+    Reachability and control: the run left rasters, and `test_a_driven_outfall_writes_...` shows the same names
+    present when an outfall is listed.
+    Killed by: any of those keys, files or variables.
 
-    Simulation-bearing because: it compares output of the real work-branch solver with the pinned solver.
+    Simulation-bearing because: the capture files, the node store and the balance are outputs of a real coupled run.
     """
     _require_chunk()
-    pin, new = outfall_arm("none_pin"), outfall_arm("none")
-    assert pin.rasters and new.rasters.keys() == pin.rasters.keys()
-    assert new.rasters == pin.rasters
-    assert new.sidefile_sha == pin.sidefile_sha
-    assert new.domain_balance_sha is not None and new.domain_balance_sha == pin.domain_balance_sha
-    assert _normalized(new.cfg_text, new) == _normalized(pin.cfg_text, pin)
-    assert _normalized(new.inp_text, new) == _normalized(pin.inp_text, pin)
+    arm = outfall_arm("none")
+    assert arm.rasters, "the run left no raster"
     for key in ("swmm_driven_outfalls", "swmm_dem_rim_exempt_nodes"):
-        assert key not in new.cfg_text
-    assert not list(new.out_dir.glob("**/outfall_stage.*"))
+        assert key not in arm.cfg_text
+    assert not list(arm.out_dir.glob("**/outfall_stage.*"))
     for variable in ("outfall_stage_m", "outfall_discharge_m3s", "is_open_water_outfall"):
-        assert variable not in new.store, f"the no-list node store carries {variable}"
-    balance = _scenario_store(new.proc, "domain_balance")
+        assert variable not in arm.store, f"the no-list node store carries {variable}"
+    balance = _scenario_store(arm.proc, "domain_balance")
     assert "outfall_backflow_m3" not in balance and "outfall_backflow_deficit_m3" not in balance
 
 
+@pytest.mark.contract("solver-pin-registration")
 def test_a_driven_outfall_writes_its_stage_capture_and_the_ingested_series(outfall_arm) -> None:
     """Property: under `driven_stage` the toolkit writes `driven_outfalls.txt` naming the listed outfall and one cfg
     line for it; the solver writes `outfall_stage.bin` and its sidecar `outfall_stage.nodes` naming it; the node store
@@ -382,7 +333,7 @@ def test_a_driven_outfall_writes_its_stage_capture_and_the_ingested_series(outfa
     store whose series is on another node (the series is read by node name); the flag on every node; NaN at the
     outfall because the ingestion was skipped.
     Reachability and control: the run is the same synthetic scenario as `none`, whose store carries none of the
-    variables (`test_with_no_list...`). The listed outfall lies ON the water-level boundary line (distance 0.0 m),
+    variables (`test_with_no_outfall_list_...`). The listed outfall lies ON the water-level boundary line (0.0 m),
     and the base boundary level never wets its cell, so the stage is the invert at every interval (the solver's
     dry rule); `test_a_wet_cell_sets_the_stage_to_the_cells_level...` varies that property, the cell's wetness,
     and must see the stage leave the invert.
@@ -490,14 +441,14 @@ def test_a_wet_cell_sets_the_stage_to_the_cells_level_and_the_sewer_takes_backfl
     assert float(discharge.min()) < 0.0, "no backflow at the outfall"
 
 
+@pytest.mark.contract("solver-pin-registration")
 def test_a_driven_outfall_changes_the_rasters(outfall_arm) -> None:
     """Property: listing the outfall under `driven_stage` changes what the solver writes: at least one raster differs
-    from the no-list run on the same solver.
+    from the no-list run.
 
     Class: HYDRAULICS-CHANGING BY DESIGN (the representation replaces the coupled-junction exchange at the node).
     Plausible wrong implementation: a build that ignores the key (every raster equal to the no-list run).
-    Reachability and control: the no-list arm has a non-empty raster set; the same comparison on `none` against
-    `none_pin` is the equality `test_with_no_list...` asserts, so the comparison discriminates.
+    Reachability and control: the no-list arm has a non-empty raster set.
     Killed by: a solver that ignores the key. A second correct implementation moves different cells; the
     assertion is only that some raster differs.
 

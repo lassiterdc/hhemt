@@ -20,9 +20,10 @@ What differs from plain 2D:
   :mod:`hhemt.adapters._hecras_pipe` docstring); the link summary is still keyed by the SWMM names.
 
 The solve route (DR-1) is the one ``tests/fixtures/hecras/pipe_measurement_record.json`` records for HEC's Davis pipe
-example: ``native`` (``RasUnsteady`` outside Wine). ``wine`` runs Ras.exe's own full compute under Wine; ``none``
-refuses the adapter, naming the solve stage, at resolution and in preflight. ``SOLVE_ROUTE`` is that record's
-``route``; a test pins the two together, because the record lives with the tests and the package reads no test file.
+example: ``native`` (``RasUnsteady`` outside Wine). ``wine`` names Ras.exe's own full compute under Wine, which has
+no completion contract, so its launch is refused; ``none`` refuses the adapter, naming the solve stage, at resolution
+and in preflight. ``SOLVE_ROUTE`` is that record's ``route``; a test pins the two together, because the record lives
+with the tests and the package reads no test file.
 
 The pipe-node boundary location line of the unsteady text (:func:`_pipe_node_location`) is MEASURED: Ras.exe 7.0.2
 under Wine accepted the form of seven blank leading fields, a blank 32-character BC Line field and the node as
@@ -39,7 +40,6 @@ import hashlib
 import json
 import math
 import re
-import shlex
 from collections.abc import Mapping, Sequence
 from datetime import timedelta
 from pathlib import Path
@@ -47,6 +47,7 @@ from pathlib import Path
 import numpy as np
 
 from hhemt.adapters import _hecras_family as family
+from hhemt.adapters import _hecras_names as names
 from hhemt.adapters import _hecras_pipe as pipe
 from hhemt.adapters import _hecras_project as hp
 from hhemt.adapters import _swmm_family as swmm_family
@@ -67,7 +68,7 @@ ROUTES = ("native", "wine", "none")
 
 #: The Ras.exe full-compute timeout the wine route allows (the Davis example solved in 1441 s).
 WINE_COMPUTE_TIMEOUT_S = 6 * 3600
-#: The parameter file the wine route's solve stage reads; the script beside it is the preparation script.
+#: The full-compute parameter file the event writer puts beside the preparation script on route wine.
 COMPUTE_PARAMETERS = "hecras_compute.json"
 #: Written beside the shared build once the node types passed: node name to the type HEC-RAS holds (DR-4).
 NODE_TYPES_RECORD = "pipe_node_types.json"
@@ -147,29 +148,18 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
             )
 
     def results_hdf(self, folder: Path) -> Path:
-        """The plan HDF the solve stage fills: ``tmp.hdf`` for the native solver, ``.p01.hdf`` for Ras.exe's compute."""
+        """The plan HDF a finished solve leaves: the published name for the native solver, ``.p01.hdf`` for Ras.exe."""
         if self.route == "wine":
-            return family.project_file(folder, f"p{family.PLAN_NUMBER}.hdf")
-        return family.tmp_hdf(folder)
-
-    def _refuse_wine_launch_controls(self, cfg_analysis) -> None:
-        if self.route == "wine" and getattr(cfg_analysis, "hecras_solve_requires_launch_manifest", False) is True:
-            raise ConfigurationError(
-                field="analysis.hecras_solve_requires_launch_manifest",
-                message=(
-                    f"adapter {KEY!r} route 'wine' replaces the solve stage with Ras.exe, so it refuses "
-                    "hecras_solve_requires_launch_manifest: the manifest check guards the native RasUnsteady stage"
-                ),
-                fix_hint="Use route 'native', or set hecras_solve_requires_launch_manifest false",
-            )
+            return names.project_file(folder, f"p{names.PLAN_NUMBER}.hdf")
+        return names.solved_hdf(folder)
 
     def refuse_prepare_launch_inputs(self) -> None:
-        """Route wine replaces the solve stage with Ras.exe, so the prepare-only launch operation is refused."""
+        """Route wine has no completion contract, so the prepare-only launch operation is refused."""
         if self.route == "wine":
             raise ConfigurationError(
                 field="analysis.prepare_launch_inputs",
                 message=(
-                    f"adapter {KEY!r} route 'wine' replaces the solve stage with Ras.exe, so it refuses "
+                    f"adapter {KEY!r} route 'wine' has no completion contract, so it refuses "
                     "the prepare-launch-inputs operation"
                 ),
                 fix_hint="Use route 'native'",
@@ -178,30 +168,19 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
     def compose_launch(
         self, run, *, pickup_where_leftoff: bool, debug: bool = False, verbose: bool = True, executable=None
     ):
-        """The family's chain on route native; on route wine the solve stage is Ras.exe's full compute under Wine."""
+        """The family's chain on route native. Route wine is refused: nothing says when its solve has finished."""
         self._require_route()
-        self._refuse_wine_launch_controls(run._analysis.cfg_analysis)
-        stages = super().compose_launch(
-            run, pickup_where_leftoff=pickup_where_leftoff, debug=debug, verbose=verbose, executable=executable
-        )
-        if self.route != "wine":
-            return stages
-        prepare, solve = stages
-        folder = family.run_dir(run, self.declare().output_dir)
-        entry = family.stage_entries(run._analysis._system.cfg_system, KEY)[family.SOLVE_STAGE]
-        if entry.engine_dir is not None:
+        if self.route == "wine":
             raise ConfigurationError(
                 field=f"solver_images.{KEY}.{family.SOLVE_STAGE}",
-                message=f"adapter {KEY!r}: the wine route's solve stage runs in the Wine image and takes no engine",
+                message=(
+                    f"adapter {KEY!r} route 'wine' has no completion contract: nothing defines when Ras.exe's full "
+                    "compute under Wine has finished a solve, so it refuses to launch"
+                ),
+                fix_hint="Use route 'native'",
             )
-        return (
-            prepare,
-            base.LaunchStage(
-                name=family.SOLVE_STAGE,
-                executable="bash",
-                arguments=("-c", shlex.quote(family.prepare_stage_script(folder, COMPUTE_PARAMETERS))),
-                image=entry.sha256,
-            ),
+        return super().compose_launch(
+            run, pickup_where_leftoff=pickup_where_leftoff, debug=debug, verbose=verbose, executable=executable
         )
 
     # --- the shared build (DR-3, DR-4) ---------------------------------------------------------------------------
@@ -307,14 +286,14 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
             )
             pipe.write_pipe_network_hdf(
                 network,
-                family.project_file(folder, f"g{family.GEOMETRY_NUMBER}.hdf"),
+                names.project_file(folder, f"g{names.GEOMETRY_NUMBER}.hdf"),
                 terrain_elevation_m={n.name: float(z) for n, z in zip(network.nodes, elevation, strict=True)},
             )
 
         def check_types(folder: Path) -> None:
             network = self._translate(system)
             types = family.refuse_pipe_node_types(
-                family.project_file(folder, f"g{family.GEOMETRY_NUMBER}.hdf"),
+                names.project_file(folder, f"g{names.GEOMETRY_NUMBER}.hdf"),
                 outfall_kinds={o.node: o.kind for o in network.outfalls},
                 inlet_nodes=[n.name for n in network.nodes if n.top_inlet or n.side_inlet],
                 storage_nodes=[n.name for n in network.nodes if n.swmm_kind == "storage"],
@@ -381,7 +360,7 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
                 "hydrograph_locations": family.file_sha256(hyg_locs),
             },
             unsteady_text=text,
-            plan_text=hp.write_plan_text(start, end, settings, title=family.PROJECT_STEM),
+            plan_text=hp.write_plan_text(start, end, settings, title=names.PROJECT_STEM),
             prepare_params=prepare_params,
             script_sha256=hp.preparation_script_sha256(),
             compute_params=(
@@ -392,7 +371,7 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
         )
 
     def write_event_inputs(self, scenario, record: family.EventInputs) -> None:
-        """The family's writer, and on route wine the full-compute parameters the solve stage reads."""
+        """The family's writer, and on route wine the full-compute parameter file."""
         super().write_event_inputs(scenario, record)
         if record.compute_params is not None:
             folder = family.run_dir(scenario, self.declare().output_dir)
@@ -452,9 +431,11 @@ def _apply_node_location_overrides(
 ) -> pipe.PipeNetwork:
     """Refuse unknown override names; when ``apply``, move the named nodes to their override coordinates (DR-4).
 
+    Each SWMM conduit joined to a moved node takes the length of its moved path
+    (:func:`hhemt.adapters._hecras_pipe.relocated_conduit_lengths`, which refuses a path of length 0).
     A name that is not a node of the translated network is refused whatever ``apply`` says, so a misspelled node
     fails the shared build and the event record alike instead of being silently ignored. The returned network is
-    the translated one when ``apply`` is false, so only the geometry write uses the moved coordinates.
+    the translated one when ``apply`` is false, so only the geometry write uses the moved coordinates and lengths.
     """
     known = {node.name for node in network.nodes}
     unknown = sorted(name for name in overrides if name not in known)
@@ -470,7 +451,7 @@ def _apply_node_location_overrides(
         )
     if not apply or not overrides:
         return network
-    return dataclasses.replace(
+    moved = dataclasses.replace(
         network,
         nodes=tuple(
             dataclasses.replace(node, x=overrides[node.name][0], y=overrides[node.name][1])
@@ -479,6 +460,7 @@ def _apply_node_location_overrides(
             for node in network.nodes
         ),
     )
+    return pipe.relocated_conduit_lengths(moved, overrides.keys())
 
 
 def _refuse_buried_top_inlets(

@@ -203,10 +203,17 @@ def stamp_new_target(target_dir: Path, layout_version: int, *, mode: str = "fres
     return state
 
 
-def _has_migratable_content(target_dir: Path) -> bool:
-    """True when any detection-ladder rung's artifact is present at `target_dir`.
+#: What a HEC-RAS run folder of layout 38 or older holds and no later toolkit leaves: a plan HDF the solver may have
+#: filled, and no record of the preparation. This module's own literals; it imports no adapter.
+_HECRAS_OUTPUT_DIRS: tuple[str, ...] = ("out_hecras2d", "out_hecras2dloose", "out_hecras2dpipe")
+_HECRAS_PLAN_NAME = "proj.p01.tmp.hdf"
+_HECRAS_RECORD_NAME = "launch_inputs.sha256"
 
-    Rung PRESENCE, not rung VALUE: path checks only, no zarr open, no cross-tree
+
+def _has_migratable_content(target_dir: Path) -> bool:
+    """True when any detection-ladder rung's artifact, or a pre-39 HEC-RAS run folder, is present at `target_dir`.
+
+    Artifact PRESENCE, not rung VALUE: path checks only, no zarr or HDF open, no cross-tree
     read. `any(target_dir.iterdir())` is NOT a substitute -- measured, it returns
     True for every `system_directory`, which always carries DEM/Manning's/logs.
     """
@@ -216,7 +223,19 @@ def _has_migratable_content(target_dir: Path) -> bool:
         return True
     if (target_dir / "analysis_datatree.zarr").exists():
         return True
+    if _has_unrecorded_hecras_plan(target_dir):
+        return True
     return _has_flat_mode_zarrs(target_dir)
+
+
+def _has_unrecorded_hecras_plan(target_dir: Path) -> bool:
+    """True when an event folder under sims/, or under a member's sims/, holds a plan HDF with no preparation record."""
+    for sims_dir in (target_dir / "sims", *target_dir.glob("members/member_*/sims")):
+        for output_dir in _HECRAS_OUTPUT_DIRS:
+            for plan in sims_dir.glob(f"*/{output_dir}/{_HECRAS_PLAN_NAME}"):
+                if not (plan.parent / _HECRAS_RECORD_NAME).is_file():
+                    return True
+    return False
 
 
 def record_migration(

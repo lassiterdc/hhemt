@@ -23,6 +23,7 @@ from rasterio.transform import from_origin
 import hhemt.system  # noqa: F401
 from hhemt import setup_workflow, validation, water_level_boundary
 from hhemt.adapters import _hecras_family as family
+from hhemt.adapters import _hecras_names as names
 from hhemt.adapters import base, registry
 from hhemt.adapters import hecras2d as hecras2d_module
 from hhemt.exceptions import ConfigurationError
@@ -139,6 +140,7 @@ def test_provision_without_the_build_flag_refuses_and_names_it(tmp_path):
         registry.get("hecras2d").provision(_system(tmp_path))
 
 
+@pytest.mark.contract("hecras-published-result")
 def test_provision_with_the_flag_runs_the_shared_build_once_and_accepts_its_record(tmp_path, monkeypatch):
     system = _system(tmp_path, requested=frozenset({"hecras2d"}), images=_images())
     calls = []
@@ -147,7 +149,7 @@ def test_provision_with_the_flag_runs_the_shared_build_once_and_accepts_its_reco
         calls.append((key, mesh.mode, grid.cell_size_m, recompile))
         folder.mkdir(parents=True)
         (folder / "shared_result.json").write_text(json.dumps({"steps": [{"ok": True}]}))
-        (folder / f"proj.g{family.GEOMETRY_NUMBER}.hdf").write_bytes(b"")
+        (folder / f"proj.g{names.GEOMETRY_NUMBER}.hdf").write_bytes(b"")
 
     monkeypatch.setattr(family, "build_shared", fake_build)
     registry.get("hecras2d").provision(system)
@@ -157,18 +159,20 @@ def test_provision_with_the_flag_runs_the_shared_build_once_and_accepts_its_reco
     assert len(calls) == 1
 
 
+@pytest.mark.contract("hecras-published-result")
 def test_a_failed_shared_build_record_is_not_a_complete_build(tmp_path):
     folder = tmp_path / "b"
     folder.mkdir()
-    (folder / f"proj.g{family.GEOMETRY_NUMBER}.hdf").write_bytes(b"")
+    (folder / f"proj.g{names.GEOMETRY_NUMBER}.hdf").write_bytes(b"")
     (folder / "shared_result.json").write_text(json.dumps({"steps": [{"ok": True}, {"ok": False}]}))
     assert family.shared_build_complete(folder) is False
     (folder / "shared_result.json").write_text(json.dumps({"steps": [{"ok": True}]}))
     assert family.shared_build_complete(folder) is True
-    (folder / f"proj.g{family.GEOMETRY_NUMBER}.hdf").unlink()
+    (folder / f"proj.g{names.GEOMETRY_NUMBER}.hdf").unlink()
     assert family.shared_build_complete(folder) is False
 
 
+@pytest.mark.contract("hecras-published-result")
 def test_a_variable_mesh_reaches_the_shared_build_as_hhemt_placed_points_not_a_mesher_refusal(tmp_path, monkeypatch):
     system = _system(tmp_path, mode="variable", requested=frozenset({"hecras2d"}), images=_images())
     calls = []
@@ -177,7 +181,7 @@ def test_a_variable_mesh_reaches_the_shared_build_as_hhemt_placed_points_not_a_m
         calls.append((mesh.mode, mesh.nominal_cell_size_m, folder))
         folder.mkdir(parents=True)
         (folder / "shared_result.json").write_text(json.dumps({"steps": [{"ok": True}]}))
-        (folder / f"proj.g{family.GEOMETRY_NUMBER}.hdf").write_bytes(b"")
+        (folder / f"proj.g{names.GEOMETRY_NUMBER}.hdf").write_bytes(b"")
 
     monkeypatch.setattr(family, "build_shared", fake_build)
     registry.get("hecras2d").provision(system)
@@ -224,6 +228,7 @@ def test_build_inputs_without_a_shared_build_names_the_flag(tmp_path):
         registry.get("hecras2d").build_inputs(_scenario(tmp_path))
 
 
+@pytest.mark.contract("hecras-published-result")
 @pytest.mark.parametrize(
     ("over", "field", "text"),
     [
@@ -241,7 +246,7 @@ def test_build_inputs_refuses_a_measured_failing_branch_even_if_preflight_was_by
     folder = family.shared_build_dir(system, family.hp.MeshSettings("grid_matched"), family.prepared_grid(system))
     folder.mkdir(parents=True)
     (folder / "shared_result.json").write_text(json.dumps({"steps": [{"ok": True}]}))
-    (folder / f"proj.g{family.GEOMETRY_NUMBER}.hdf").write_bytes(b"")
+    (folder / f"proj.g{names.GEOMETRY_NUMBER}.hdf").write_bytes(b"")
     with pytest.raises(ConfigurationError, match=text) as caught:
         registry.get("hecras2d").build_inputs(scenario)
     assert caught.value.field == field
@@ -291,11 +296,12 @@ def test_a_preparation_engine_entry_is_refused(tmp_path):
 def _prepared(folder: Path, *, ok=True):
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "prepare_result.json").write_text(json.dumps({"steps": [{"ok": True}, {"ok": ok}]}))
-    for name in ("proj.p01.tmp.hdf", "proj.b01", "proj.x01"):
+    for name in ("proj.p01.tmp.hdf", "proj.b01", "proj.x01", "launch_inputs.sha256"):
         (folder / name).write_bytes(b"x")
 
 
-def test_the_preparation_stage_is_complete_only_on_an_ok_record_and_all_three_solver_inputs(tmp_path):
+@pytest.mark.contract("hecras-published-result")
+def test_the_preparation_stage_is_complete_only_on_a_recorded_ok_preparation_with_its_solver_inputs(tmp_path):
     run, _ = _run(tmp_path)
     folder = tmp_path / "sim" / "out_hecras2d"
     judge = registry.get("hecras2d").judge_completion
@@ -304,25 +310,26 @@ def test_the_preparation_stage_is_complete_only_on_an_ok_record_and_all_three_so
     assert judge(run, 0) is base.CompletionVerdict.INCOMPLETE
     _prepared(folder, ok=True)
     assert judge(run, 0) is base.CompletionVerdict.COMPLETE
+    (folder / "launch_inputs.sha256").unlink()
+    assert judge(run, 0) is base.CompletionVerdict.INCOMPLETE
+    _prepared(folder, ok=True)
     (folder / "proj.x01").unlink()
     assert judge(run, 0) is base.CompletionVerdict.INCOMPLETE
     (folder / "prepare_result.json").write_text("{not json")
     assert judge(run, 0) is base.CompletionVerdict.INCOMPLETE
 
 
-def test_the_solve_stage_needs_both_the_finish_line_and_a_results_group_never_an_exit_code(tmp_path):
+@pytest.mark.contract("hecras-published-result")
+def test_the_solve_stage_is_complete_only_on_the_published_result(tmp_path):
     run, logfile = _run(tmp_path)
     folder = tmp_path / "sim" / "out_hecras2d"
     _prepared(folder)
     judge = registry.get("hecras2d").judge_completion
-    assert judge(run, 1) is base.CompletionVerdict.INCOMPLETE
     logfile.write_text("... Finished Unsteady Flow Simulation\n")
-    assert judge(run, 1) is base.CompletionVerdict.INCOMPLETE  # finish line, but the HDF holds no results
-    with h5py.File(folder / "proj.p01.tmp.hdf", "w") as hdf:
-        hdf.create_group("Results")
-    assert judge(run, 1) is base.CompletionVerdict.COMPLETE
+    assert judge(run, 1) is base.CompletionVerdict.INCOMPLETE  # a finish line alone publishes nothing
+    (folder / "proj.p01.solved.hdf").write_bytes(b"x")
     logfile.write_text("aborted\n")
-    assert judge(run, 1) is base.CompletionVerdict.INCOMPLETE  # results group present, no finish line
+    assert judge(run, 1) is base.CompletionVerdict.COMPLETE
 
 
 # --- preflight refusals (DR-4, DR-3, DR-8, DR-10, DR-11, DR-12, DR-14) ----
@@ -409,7 +416,7 @@ def _event_scenario(tmp_path):
     (shared / "shared_result.json").write_text(json.dumps({"steps": [{"ok": True}]}))
     (shared / "shared_build.log").write_text("log")
     (shared / "proj.g01").write_text("geometry text")
-    (shared / f"proj.g{family.GEOMETRY_NUMBER}.hdf").write_bytes(b"")
+    (shared / f"proj.g{names.GEOMETRY_NUMBER}.hdf").write_bytes(b"")
     (shared / "inflow_points.json").write_text(json.dumps([["n1", 1015.0, 2025.0], ["n2", 1035.0, 2005.0]]))
     (tmp_path / "hyg.csv").write_text("0,0.0\n0.25,1.0\n0.5,2.0\n")
     (tmp_path / "locs.csv").write_text("1016.0,2024.0\n")
@@ -431,7 +438,7 @@ def _add_loose_inputs(scenario, tmp_path):
     shared.mkdir(parents=True)
     (shared / "shared_result.json").write_text(json.dumps({"steps": [{"ok": True}]}))
     (shared / "proj.g01").write_text("geometry text")
-    (shared / f"proj.g{family.GEOMETRY_NUMBER}.hdf").write_bytes(b"")
+    (shared / f"proj.g{names.GEOMETRY_NUMBER}.hdf").write_bytes(b"")
     (shared / "inflow_points.json").write_text(json.dumps([["n1", 1015.0, 2025.0]]))
     (tmp_path / "loose_t.hyg").write_text("%h\n%Time(hr) Discharge (m3/s)\n0.0,0.0\n0.25,1.0\n0.5,2.0\n")
     (tmp_path / "loose_loc.txt").write_text("%X-Location,Y-Location\n1015.0,2025.0\n")

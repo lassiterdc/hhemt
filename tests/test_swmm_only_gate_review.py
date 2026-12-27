@@ -101,6 +101,7 @@ def _make_preparable(scen, tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(scenario_module, "_assert_scenario_forcing_window_agreement", lambda scenario: None)
 
 
+@pytest.mark.contract("solver-option-key-refusal")
 def test_the_guard_census_is_a_call_graph_closure_and_every_call_site_is_the_gated_generator():
     """Property: every call of a function that reads the TRITON build, in the whole package, sits in the one method
     the gate covers, or in the run-entry check that already filters to coupled systems.
@@ -137,7 +138,7 @@ def test_the_guard_census_is_a_call_graph_closure_and_every_call_site_is_the_gat
         for method in cls.body
         if isinstance(method, ast.FunctionDef) and _called_names(method) & readers
     }
-    assert methods == {"_generate_TRITON_SWMM_cfg"}, methods
+    assert methods == {"_generate_TRITON_SWMM_cfg", "_write_surface_triton_cfg"}, methods
     sites: set[str] = set()
     for path in sorted(_SRC.rglob("*.py")):
         if path.name == "scenario.py":

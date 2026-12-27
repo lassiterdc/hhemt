@@ -17,9 +17,9 @@ from pathlib import Path
 import pytest
 
 from hhemt.adapters import registry
-from tests.adapter_double import double_adapter  # registers the seam's test double, which declares no sinks
+from tests.adapter_double import double_adapter  # the seam's test double, which declares no sinks
 
-pytestmark = pytest.mark.contract("adapter-sink-declarations")
+pytestmark = [pytest.mark.contract("adapter-sink-declarations"), pytest.mark.usefixtures("registered_double")]
 
 _ROOT = Path(__file__).resolve().parents[1]
 
@@ -55,7 +55,10 @@ def declaration_problems(
 
 
 def _collection_check() -> None:
-    problems = declaration_problems(registry.keys(), registry.ADAPTER_SINKS, _configured_sinks())
+    keys = registry.keys()
+    if double_adapter.DOUBLE_KEY not in keys:  # registered per test, so absent at collection
+        keys = (*keys, double_adapter.DOUBLE_KEY)
+    problems = declaration_problems(keys, registry.ADAPTER_SINKS, _configured_sinks())
     if problems:
         raise registry.AdapterRegistrationError("; ".join(problems))
 

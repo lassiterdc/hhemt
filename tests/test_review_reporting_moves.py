@@ -407,13 +407,16 @@ def test_hydroshare_publish_warns_about_creators_at_the_callers_line(tmp_path, m
     """
     monkeypatch.delenv("HHEMT_HYDROSHARE_USERNAME", raising=False)
     _fake_hsclient(monkeypatch, None)
-    # pytest-admission wraps each launch sink, which puts its own frame between this test and ``publish``. The
-    # assertion is about the product's stacklevel, so the wrapper comes off; this call raises before any client exists.
-    monkeypatch.setattr(publishing._HydroShareTarget, "publish", inspect.unwrap(publishing._HydroShareTarget.publish))
     with pytest.warns(UserWarning, match="does not apply `creators`") as rec:
         with pytest.raises(PublishError):
-            publishing._HydroShareTarget().publish(
-                deposit=[], license_spdx="CC0-1.0", software_doi=None, analysis_dir=tmp_path, creators=[{"name": "x"}]
+            # pytest-admission wraps `publish` and adds frames, which would take the warning's caller.
+            inspect.unwrap(publishing._HydroShareTarget.publish)(
+                publishing._HydroShareTarget(),
+                deposit=[],
+                license_spdx="CC0-1.0",
+                software_doi=None,
+                analysis_dir=tmp_path,
+                creators=[{"name": "x"}],
             )
     assert Path(rec[0].filename).resolve() == Path(__file__).resolve()
 

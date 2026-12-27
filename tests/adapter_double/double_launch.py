@@ -12,6 +12,7 @@ Deliberately stdlib only: it is a launched program, so it must not need hhemt im
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -22,6 +23,7 @@ INPUTS_FILENAME = "double_inputs.json"
 DEPTH_FILENAME = "depth.csv"
 DONE_FILENAME = ".done"
 PREPARED_FILENAME = "prepared.txt"
+RECORD_NAME = "launch_inputs.sha256"
 STAGE_NAMES = ("prepare", "solve")
 
 
@@ -34,6 +36,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.stage == "prepare":
         args.root.mkdir(parents=True, exist_ok=True)
         (args.root / PREPARED_FILENAME).write_text("prepared\n")
+        record = "".join(
+            f"{hashlib.sha256((args.root / name).read_bytes()).hexdigest()}  {name}\n"
+            for name in (INPUTS_FILENAME, PREPARED_FILENAME)
+        )
+        (args.root / RECORD_NAME).write_text(record)
         return 0
 
     inputs = json.loads((args.root / INPUTS_FILENAME).read_text())

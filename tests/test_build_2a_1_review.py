@@ -223,9 +223,10 @@ def test_the_core_asks_an_adapter_only_for_what_the_protocol_names():
     assert not off_protocol, sorted(off_protocol)
 
 
+@pytest.mark.contract("adapter-registry-leak")
+@pytest.mark.usefixtures("registered_double")
 def test_the_double_survives_the_core_reads_of_an_adapter():
     """A registered double has to answer every read the core makes of its adapter."""
-    import tests.adapter_double.double_adapter  # noqa: F401  (registers the key)
     from hhemt.adapters import registry
 
     adapter = registry.get("double")

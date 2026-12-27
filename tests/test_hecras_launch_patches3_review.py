@@ -7,6 +7,7 @@ import json
 import re
 
 from hhemt.adapters import _hecras_family as family
+from hhemt.adapters import _hecras_names as names
 from hhemt.adapters import registry
 from tests.test_hecras2d_adapter import _scenario  # the committed build_inputs harness
 
@@ -18,7 +19,7 @@ def _plan_dates(tmp_path, hyg_text: str) -> str:
     shared.mkdir(parents=True)
     (shared / "shared_result.json").write_text(json.dumps({"steps": [{"ok": True}]}))
     (shared / "proj.g01").write_text("geometry text")
-    (shared / f"proj.g{family.GEOMETRY_NUMBER}.hdf").write_bytes(b"")
+    (shared / f"proj.g{names.GEOMETRY_NUMBER}.hdf").write_bytes(b"")
     (shared / "inflow_points.json").write_text(json.dumps([["n1", 1015.0, 2025.0]]))
     (tmp_path / "hyg.csv").write_text(hyg_text)
     (tmp_path / "locs.csv").write_text("1016.0,2024.0\n")

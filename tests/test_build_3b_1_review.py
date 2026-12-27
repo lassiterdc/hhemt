@@ -19,6 +19,7 @@ import yaml
 from hhemt.adapters import registry
 from hhemt.version_migration import runner
 from hhemt.version_migration.constants import LAYOUT_VERSION
+from tests.adapter_double import REGISTERED_DOUBLE_MODULE
 
 SRC = Path(__file__).resolve().parent.parent / "src" / "hhemt"
 FIXTURE_BUNDLE = Path(__file__).parent / "fixtures" / "bundles" / "multi_sim"
@@ -242,11 +243,13 @@ def test_an_unlisted_swmm_model_leaves_no_verdict_in_the_system_log_after_constr
 # ---------------------------------------------------------------------------------------
 
 
+@pytest.mark.contract("adapter-registry-leak")
+@pytest.mark.usefixtures("registered_double")
 def test_the_keep_validator_tolerates_a_registered_family_it_never_heard_of(monkeypatch):
     from hhemt.config.analysis import analysis_config  # noqa: F401 -- import order for the registry
     from hhemt.validation import ValidationResult, _validate_timeseries_keep
 
-    monkeypatch.setenv(registry.TEST_ADAPTER_MODULES_ENV, "tests.adapter_double.double_adapter")
+    monkeypatch.setenv(registry.TEST_ADAPTER_MODULES_ENV, REGISTERED_DOUBLE_MODULE)
     assert "double" in registry.keys()
     cfg_analysis = SimpleNamespace(
         adapter_keys=["double", "swmm"],

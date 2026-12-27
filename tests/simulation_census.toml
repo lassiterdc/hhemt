@@ -1718,7 +1718,7 @@ kind = "solver"
 fate = "listed"
 
 [[node]]
-id = "tests/test_synth_open_water_outfall_review.py::test_with_no_list_the_work_branch_solver_writes_what_the_pinned_solver_wrote"
+id = "tests/test_synth_open_water_outfall_review.py::test_with_no_outfall_list_the_run_carries_no_outfall_key_file_or_variable"
 kind = "solver"
 fate = "listed"
 

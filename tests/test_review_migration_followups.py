@@ -605,11 +605,12 @@ def test_every_line_origin_develop_added_to_src_is_still_there_or_is_the_rename_
     assert _dropped_develop_lines(probe, cut), "control: deleting a develop line is reported"
 
 
+@pytest.mark.contract("merge-keeps-develop-write-calls")
 @needs_history
 def test_the_write_helper_calls_and_the_shard_block_of_origin_develop_are_counted_the_same_after_the_merge():
     """Property: in `utils.py`, `cross_sim_identity.py` and `process_simulation.py`, the number of lines calling
-    `write_zarr(` and of lines holding `.to_zarr(` equals develop's, and `utils.py` holds as many `shards` lines as
-    develop's.
+    `write_zarr(` and of lines holding `.to_zarr(` at the merge commit equals develop's, and `utils.py` holds as many
+    `shards` lines there as develop's.
 
     Class: three files x three counts, each against the same file at the develop tip (unit: lines; matcher: the
     three literal substrings, counted per line with `str.count`-free containment).
@@ -629,7 +630,7 @@ def test_the_write_helper_calls_and_the_shard_block_of_origin_develop_are_counte
 
     for rel in ("src/hhemt/utils.py", "src/hhemt/eda/cross_sim_identity.py", "src/hhemt/process_simulation.py"):
         theirs = counts(_git("show", f"{DEVELOP_TIP}:{rel}"))
-        ours = counts((REPO / rel).read_text())
+        ours = counts(_git("show", f"{MERGE_COMMIT}:{rel}"))
         assert ours == theirs, (rel, ours, theirs)
     assert counts(_git("show", f"{DEVELOP_TIP}:src/hhemt/utils.py"))[2] > 5, (
         "control: develop's utils.py has shard lines"

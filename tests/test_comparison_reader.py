@@ -23,7 +23,6 @@ from shapely.geometry import box
 
 import hhemt.processing_analysis as pa
 from hhemt import cf_conventions, comparison, regrid
-from hhemt.adapters import registry
 from hhemt.exceptions import ProcessingError
 from hhemt.surface.config import StorageDispositions
 from hhemt.surface.locator import SurfaceProducts, grid_digest
@@ -46,13 +45,9 @@ def step(x, y):
 
 
 @pytest.fixture
-def registered(monkeypatch):
+def registered(adapter_registry_copy):
     """The registry with room for this test's doubles; its own state is restored at teardown."""
-    monkeypatch.setattr(registry, "_ADAPTERS", dict(registry._ADAPTERS))
-    monkeypatch.setattr(registry, "_DESCRIPTORS", dict(registry._DESCRIPTORS))
-    monkeypatch.setattr(registry, "_REGISTRATION_ORDER", list(registry._REGISTRATION_ORDER))
-    monkeypatch.setattr(registry, "_FAMILY_TO_KEY", dict(registry._FAMILY_TO_KEY))
-    return registry
+    return adapter_registry_copy
 
 
 @pytest.fixture

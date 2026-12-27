@@ -122,6 +122,16 @@ class CompletionVerdict(StrEnum):
     FAILED = "failed"
 
 
+@dataclass(frozen=True, slots=True)
+class IncompleteReason:
+    """Why a launch stage is judged INCOMPLETE, as the adapter reads it from one attempt."""
+
+    #: The sentence the stage loop logs.
+    text: str
+    #: Whether a retry would repeat the failure, so the attempt spends the whole consecutive-failure budget.
+    retry_repeats: bool = False
+
+
 def _require_non_empty(name: str, value: object) -> None:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{name} must be a non-empty string; got {value!r}")
@@ -552,6 +562,28 @@ def input_stamp_of(adapter: object, scenario: TRITONSWMM_scenario) -> str | None
     """
     act = getattr(adapter, "input_stamp", None)
     return None if act is None else act(scenario)
+
+
+def incomplete_reason_of(adapter: object, run: TRITONSWMM_run, stage: int) -> IncompleteReason | None:
+    """Why ``adapter`` judges stage ``stage`` of ``run`` INCOMPLETE, or ``None`` when it cannot say.
+
+    An optional read beside the judge-completion act, on the pattern of :func:`input_stamp_of`: an adapter whose
+    solver records why it did not finish defines ``incomplete_reason(run, stage)``. It only reports; the verdict
+    stays the judge-completion act's.
+    """
+    act = getattr(adapter, "incomplete_reason", None)
+    return None if act is None else act(run, stage)
+
+
+def launch_input_names_of(adapter: object) -> tuple[str, ...] | None:
+    """The files ``adapter``'s preparation records for its solve, or ``None`` when it has no such record.
+
+    An optional read, on the pattern of :func:`input_stamp_of`: an adapter whose preparation stage records its launch
+    inputs defines ``launch_input_names()``, which names them relative to its output folder. It takes no run, so a
+    caller can refuse an adapter without it before any file changes.
+    """
+    act = getattr(adapter, "launch_input_names", None)
+    return None if act is None else tuple(act())
 
 
 @runtime_checkable

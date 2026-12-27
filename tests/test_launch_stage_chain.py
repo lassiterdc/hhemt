@@ -25,6 +25,8 @@ DOUBLE = double_adapter.DOUBLE_KEY
 COMPLETE = base.CompletionVerdict.COMPLETE
 FAILED = base.CompletionVerdict.FAILED
 
+pytestmark = pytest.mark.usefixtures("registered_double")
+
 
 def _plain_wait(proc, _logfile, _stage_index):
     return proc.wait(), False
@@ -76,6 +78,7 @@ def test_a_failed_first_stage_stops_the_chain_and_the_log_names_it(chain_run, ca
     assert any("(prepare)" in r.getMessage() and "FAILED" in r.getMessage() for r in caplog.records)
 
 
+@pytest.mark.contract("model-log-family")
 def test_a_resume_after_a_second_stage_failure_starts_at_the_second_stage(chain_run):
     run, overrides = chain_run
     overrides[1] = FAILED
@@ -94,8 +97,9 @@ def test_a_resume_after_a_second_stage_failure_starts_at_the_second_stage(chain_
     assert [s.name for s in resumed.stages] == ["solve"]
     assert resumed.completed
     log_text = resumed.last.logfile.read_text()
-    assert "output of stage 0" in log_text, "the resume truncated the stage-1 output"
-    assert log_text.count("output of stage 1") == 2
+    assert log_text == "output of stage 1\n", "the retry kept the failed attempt's text in the current log"
+    set_aside = resumed.last.logfile.with_name(resumed.last.logfile.name + ".attempt1")
+    assert set_aside.read_text() == "output of stage 0\noutput of stage 1\n"
     assert run.scenario.prepared_marker.stat().st_mtime_ns == prepared_before
 
 

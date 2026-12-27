@@ -14,6 +14,7 @@ the append-only per-attempt ledger the runner writes beside that log, ask SLURM 
 allocation's queue time, and parse a checkpoint's reporting step from its filename.
 """
 
+import glob
 import json
 import logging
 import math
@@ -28,6 +29,7 @@ from typing import IO, TYPE_CHECKING, Literal
 
 import numpy as np
 
+from hhemt import resume_events
 from hhemt.adapters import base, registry
 from hhemt.config.analysis import system_adapter_keys
 from hhemt.config.hpc_system import resolve_container_spec, system_directory_bind
@@ -324,8 +326,8 @@ def model_logfile_for(analysis, event_iloc: int, model_type: str) -> Path:
     """The analysis-level model runtime-log path for one (analysis, event, model).
 
     SINGLE SOURCE OF TRUTH for this naming convention. The PRODUCER
-    (``run_simulation_runner.py``, which opens this exact path in ``"w"`` mode on every
-    exec) and EVERY consumer (``TRITONSWMM_run.model_run_completed``,
+    (``run_launch_stages``, which writes each launch stage's output to this path)
+    and EVERY consumer (``TRITONSWMM_run.model_run_completed``,
     ``_classify_model_log_failure``, ``report_renderers/per_analysis_summary.py``,
     ``analysis_validation.check_coupled_resume_validity``) MUST resolve through this
     function. NEVER hand-build the path.
@@ -350,13 +352,12 @@ def model_logfile_for(analysis, event_iloc: int, model_type: str) -> Path:
        that projection; the stub supplies the weather INDEXERS, and this module remains the
        only place the filename grammar is written.
 
-    CAUTION -- the file this resolves to is opened ``"w"`` on EVERY runner exec
-    (``run_simulation_runner.py``), so it retains ONLY the LAST exec of up to
-    ``hpc_restart_times_simulate`` + 1 attempts. It is NOT a per-exec history. Callers
-    needing per-attempt history must read ``.snakemake/slurm_logs/{rule}/{jobid}.log``.
-    No toolkit-written line reaches this file either -- the runner's ``Command:`` line and
-    the ``Resuming ... from hotstart`` notice go to the RUNNER's stderr, not here; the
-    file carries only the model subprocess's own stdout/stderr.
+    The file this resolves to holds the CURRENT launch attempt only. ``run_launch_stages`` moves an
+    earlier attempt's log to the numbered sibling ``{name}.attempt{N}`` before a new attempt writes
+    (``_set_aside_earlier_attempt_log``), so a consumer reading this path never reads an earlier
+    attempt's completion or failure lines. No toolkit-written line reaches this file -- the runner's
+    ``Command:`` line and the ``Resuming ... from hotstart`` notice go to the RUNNER's stderr, not
+    here; the file carries only the model subprocess's own stdout/stderr.
 
     NAMING CONVENTION -- keyed on the event's STABLE IDENTITY, never on its row position
     (empirically ``model_tritonswmm_member_gpu_0_r1_evt-event.2019-09-06.log`` on a synth
@@ -408,6 +409,59 @@ def model_logfile_for(analysis, event_iloc: int, model_type: str) -> Path:
     return log_dir / model_logfile_name(model_type, _event_id_for(analysis, event_iloc), analysis_id)
 
 
+def walltime_ledger_for(model_logfile: Path) -> Path:
+    """The append-only per-attempt wall-time and queue-time ledger of one sim's model log."""
+    return model_logfile.parent / "_walltime" / f"{model_logfile.stem}.jsonl"
+
+
+def stage_record_for(model_logfile: Path) -> Path:
+    """The record of which launch stages the model log holds."""
+    return model_logfile.with_name(f"{model_logfile.name}.stages")
+
+
+_ATTEMPT_INFIX = ".attempt"
+
+
+def attempt_log_for(model_logfile: Path, number: int) -> Path:
+    """Where the model log of earlier attempt ``number`` is kept."""
+    return model_logfile.with_name(f"{model_logfile.name}{_ATTEMPT_INFIX}{number}")
+
+
+def _attempt_numbers(model_logfile: Path) -> list[int]:
+    """The numbers of the earlier-attempt logs present beside ``model_logfile``, ascending."""
+    prefix = f"{model_logfile.name}{_ATTEMPT_INFIX}"
+    suffixes = (p.name[len(prefix) :] for p in model_logfile.parent.glob(f"{glob.escape(prefix)}*"))
+    return sorted(int(s) for s in suffixes if s.isdigit())
+
+
+def model_log_family(model_logfile: Path) -> list[Path]:
+    """Every file of one model log's family: what has to go when the sim starts over.
+
+    The log, each earlier attempt's log that is present, the stage record, the wall-time ledger and
+    the resume-event ledger. All but the attempt logs are named whether or not they exist.
+    """
+    return [
+        model_logfile,
+        *(attempt_log_for(model_logfile, n) for n in _attempt_numbers(model_logfile)),
+        stage_record_for(model_logfile),
+        walltime_ledger_for(model_logfile),
+        resume_events.ledger_path_for(model_logfile),
+    ]
+
+
+def model_logs_matching(log_dir: Path, stem_pattern: str) -> list[Path]:
+    """The model logs in ``log_dir`` that have any family file and whose stem matches ``stem_pattern``.
+
+    A log is listed whether or not it exists: the runner appends queue time to the wall-time ledger
+    before the first launch creates the log.
+    """
+    any_log = log_dir / "any.log"
+    ledger_dirs = (walltime_ledger_for(any_log).parent, resume_events.ledger_path_for(any_log).parent)
+    stems = {p.name.rpartition(".log")[0] for p in log_dir.glob(f"{stem_pattern}.log*")}
+    stems.update(p.stem for d in ledger_dirs for p in d.glob(f"{stem_pattern}.jsonl"))
+    return [log_dir / f"{stem}.log" for stem in sorted(stems)]
+
+
 def read_walltime_ledger_total_s(model_logfile: Path) -> float | None:
     """Sum the append-only per-attempt wall-time ledger written by run_simulation_runner at
     each sim-finalize. Returns the total wall seconds across ALL attempts of a (possibly
@@ -416,7 +470,7 @@ def read_walltime_ledger_total_s(model_logfile: Path) -> float | None:
     and sim_run_time_minutes are overwrite-prone (see the runner's ledger comment)."""
     import json as _json
 
-    p = model_logfile.parent / "_walltime" / f"{model_logfile.stem}.jsonl"
+    p = walltime_ledger_for(model_logfile)
     if not p.exists():
         return None
     total = 0.0
@@ -524,7 +578,7 @@ def read_queue_ledger_seconds(model_logfile: Path) -> tuple[float | None, str, d
     """
     import json as _json
 
-    p = model_logfile.parent / "_walltime" / f"{model_logfile.stem}.jsonl"
+    p = walltime_ledger_for(model_logfile)
     if not p.exists():
         return (None, "0/0", {})
     by_jobid: dict[str, float] = {}
@@ -576,7 +630,7 @@ def read_attempt_index_by_jobstep(model_logfile: Path) -> dict[str, int]:
     """
     import json as _json_a
 
-    p = model_logfile.parent / "_walltime" / f"{model_logfile.stem}.jsonl"
+    p = walltime_ledger_for(model_logfile)
     if not p.exists():
         return {}
     out: dict[str, int] = {}
@@ -1163,8 +1217,8 @@ class TRITONSWMM_run:
         the failure budget is spent). This method is the backstop for those cases. The refusal is the
         solver's and is not changed; this is the toolkit's side of it.
 
-        THE RULE, applied to the model log of a resume that just ran (the log is opened ``"w"`` on
-        every exec, so its text is this attempt's alone):
+        THE RULE, applied to the model log of a resume that just ran (the log holds one attempt's text:
+        an earlier attempt's log is set aside before the next one writes):
 
         - Not this refusal, a launch that did not resume (``resumed_step`` 0), a model without the
           side-file (anything but ``tritonswmm``), or an unreadable log: return None and touch nothing.
@@ -2274,7 +2328,10 @@ def _first_incomplete_stage(adapter, run: TRITONSWMM_run, stage_total: int) -> i
 
 @dataclass(frozen=True)
 class StageRun:
-    """One launch stage ``run_launch_stages`` started: what it ran, how it exited and how it was judged."""
+    """One launch stage ``run_launch_stages`` started: what it ran, how it exited and how it was judged.
+
+    ``reason`` is what the adapter says of an INCOMPLETE stage (:func:`hhemt.adapters.base.incomplete_reason_of`).
+    """
 
     index: int
     name: str
@@ -2285,6 +2342,7 @@ class StageRun:
     returncode: int
     watchdog_fired: bool
     verdict: base.CompletionVerdict
+    reason: base.IncompleteReason | None = None
 
 
 @dataclass(frozen=True)
@@ -2429,6 +2487,29 @@ def _spawn_stage_process(cmd: list[str], env: dict[str, str], log_handle: IO) ->
     )
 
 
+def _set_aside_earlier_attempt_log(logfile: Path, stage_index: int) -> None:
+    """Keep an earlier attempt's model log before the launch of stage ``stage_index`` writes to ``logfile``.
+
+    The model log holds one attempt. A launch starts a new attempt when it is a stage-0 launch, or when the
+    log already holds a launch of this stage (a retry that starts past stage 0). The new attempt's log then
+    starts empty and the earlier one moves to ``{name}.attempt{N}``, the next unused number. Any other
+    launch is a later stage of the same attempt, such as the first solve after a prepare-only call, and
+    appends.
+
+    Which stages the log holds is recorded beside it in ``{name}.stages``, because a retry runs in a new
+    process. A log with no such record was written before attempts were recorded, so it is set aside too.
+    """
+    record = stage_record_for(logfile)
+    launched: list[int] = []
+    if logfile.exists():
+        held = [int(s) for s in record.read_text().split()] if record.exists() else None
+        if stage_index == 0 or held is None or stage_index in held:
+            logfile.rename(attempt_log_for(logfile, max(_attempt_numbers(logfile), default=0) + 1))
+        else:
+            launched = held
+    record.write_text(" ".join(str(s) for s in (*launched, stage_index)) + "\n")
+
+
 def run_launch_stages(
     run: TRITONSWMM_run,
     model_type: str,
@@ -2510,18 +2591,24 @@ def run_launch_stages(
         )
         if before_launch is not None:
             before_launch(index, cmd, logfile)
+        # The attested solver is the coupled one built from a source clone, which the build receipt describes.
         if (
-            model_type == "tritonswmm"
+            registry.is_registered(model_type)
+            and registry.descriptor(model_type).is_coupled
+            and registry.descriptor(model_type).software_source is not None
             and getattr(run._analysis.cfg_analysis, "require_launch_provenance", False) is True
         ):
             attest_launch(run, model_type, index)
         logfile.parent.mkdir(parents=True, exist_ok=True)
-        # A chain starting at stage 0 truncates the model log, as a single launch always did; a later stage
-        # (or a resume that starts past stage 0) appends, so the log keeps every earlier stage's output.
-        with open(logfile, "a" if index > 0 else "w") as lf:
+        # The log keeps every stage of this attempt, so each stage appends; an earlier attempt's log is moved first.
+        _set_aside_earlier_attempt_log(logfile, index)
+        with open(logfile, "a") as lf:
             proc = (spawn or _spawn_stage_process)(cmd, env, lf)
             returncode, watchdog_fired = wait(proc, logfile, index)
         verdict = adapter.judge_completion(run, index)
+        reason = (
+            base.incomplete_reason_of(adapter, run, index) if verdict is base.CompletionVerdict.INCOMPLETE else None
+        )
         started.append(
             StageRun(
                 index=index,
@@ -2533,17 +2620,19 @@ def run_launch_stages(
                 returncode=int(returncode),
                 watchdog_fired=bool(watchdog_fired),
                 verdict=verdict,
+                reason=reason,
             )
         )
         if verdict is not base.CompletionVerdict.COMPLETE:
             logger.error(
-                "%s launch stage %d of %d (%s) judged %s (exit code %s); %d later stage(s) not started",
+                "%s launch stage %d of %d (%s) judged %s (exit code %s)%s; %d later stage(s) not started",
                 model_type,
                 index + 1,
                 stage_total,
                 names[index],
                 verdict.name,
                 returncode,
+                f": {reason.text}" if reason is not None else "",
                 stage_total - index - 1,
             )
             break

@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+
 from hhemt.adapters import base, registry
 from hhemt.supplementary_inputs import section_element_names, swmm_section_rows
 from hhemt.validation import ValidationResult, _validate_supplementary_inputs
-from tests.adapter_double import double_adapter  # noqa: F401  (registers the double)
+from tests.adapter_double import double_adapter
 
 
 def test_the_selector_narrows_a_section_and_comments_and_repeated_sections_are_read(tmp_path) -> None:
@@ -30,6 +32,8 @@ def test_an_adapter_declaring_no_input_is_never_refused(tmp_path) -> None:
     assert result.is_valid
 
 
+@pytest.mark.contract("adapter-registry-leak")
+@pytest.mark.usefixtures("registered_double")
 def test_an_unreadable_swmm_model_is_refused_for_a_keyed_kind(tmp_path) -> None:
     csv_path = tmp_path / "n.csv"
     csv_path.write_text("name,rim_elevation,area\nN1,1,1\n")

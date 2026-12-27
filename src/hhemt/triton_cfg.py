@@ -29,6 +29,7 @@ from string import Template
 import numpy as np
 
 from hhemt.exceptions import ConfigurationError, ProcessingError
+from hhemt.model_defects import SHA_TRITON_CUSTOM_OPTION_KEYS_PIN
 
 _TEMPLATE = """\
 #---------------------------------------------------------------------------
@@ -165,39 +166,152 @@ _INITIAL_CONDITIONS = (
     ("QY_INFILE", "qy_infile", "TRITON_initial_qy_raster"),
 )
 
-# The cfg keys of the coupling-diagnostics group. The three surface keys are the captures of the TRITON domain itself
-# (mass balance, wet cells, step limiter), so the toolkit writes them into the TRITON-only cfg as well as the coupled
-# one; the SWMM step key acts on the coupling surface and is written only into the COUPLED cfg. Each is written only
-# when the analysis config departs from the default. The spelling is load-bearing in the solver repository, which
-# reads each through `argsd(key, argmap, ...)`: a key spelled differently silently switches nothing on and no cfg
-# parse rejects it. One toggle writes the capture keys together (the uniform set of the experiment); the links, the
-# interval and the lag are separate because each has its own value.
-DIAG_SURFACE_CAPTURE_KEYS = ("diag_domain_balance", "diag_wet_cells", "diag_dt_limiter")
-DIAG_COUPLED_CAPTURE_KEY = "swmm_diag_steps"
-SWMM_DIAG_LINKS_KEY = "swmm_diag_links"
-SWMM_DIAG_NODE_PATH3_KEY = "swmm_diag_node_path3_per_step"
-SWMM_DIAG_NODE_VOLUME_KEY = "swmm_diag_node_volume"
-SWMM_STOCK_PONDING_KEY = "swmm_stock_ponding"
-SWMM_FLOOD_HEAD_CAP_KEY = "swmm_flood_head_cap"
-SWMM_DIAG_EXCHANGE_HOLD_KEY = "swmm_diag_exchange_hold"
-SWMM_DIAG_CONDUIT_ATTRIBUTION_KEY = "swmm_diag_conduit_attribution"
-SWMM_DIAG_NODE_TRACE_KEY = "swmm_diag_node_trace"
-#: The default-off test switches of the solver that have an analysis field. Each cfg key is spelled as the field that
-#: selects it, and the mapping placeholder is the upper-cased name without the ``swmm_`` prefix.
-SWMM_TEST_SWITCHES = (
-    ("TEST_PONDED_STATE_CONSISTENT", "swmm_test_ponded_state_consistent"),
-    ("TEST_STORE_DROP_BOOKED", "swmm_test_store_drop_booked"),
-    ("TEST_MIN_SURFAREA_OFF", "swmm_test_min_surfarea_off"),
-    ("TEST_RELAXATION_CONVERGED", "swmm_test_relaxation_converged"),
-    ("TEST_CROWN_AREA_OFF", "swmm_test_crown_area_off"),
-    ("TEST_PRINT_STEP_SHARED", "test_print_step_shared"),
-)
-SWMM_COUPLING_INTERVAL_KEY = "swmm_coupling_interval"
-SWMM_COUPLING_LAG_KEY = "swmm_coupling_lag"
-SWMM_SUBSTEP_KEY = "swmm_substep"
-SWMM_BOOK_SURFACE_FLOOD_KEY = "swmm_book_surface_flood"
 #: The value of ``swmm_diagnostic_links`` that records every link; any other value is the path of a file naming them.
 DIAG_LINKS_ALL = "ALL"
+
+
+@dataclass(frozen=True)
+class SolverOption:
+    """One cfg key of the coupling-diagnostics and coupling-step group, and the analysis field that writes it."""
+
+    placeholder: str  # the mapping key that carries the value into render_triton_cfg
+    key: str  # the cfg key the solver reads
+    field: str  # the analysis config field that selects it
+    default: object  # the field's default, which writes no line
+    coupled_only: bool  # written into the coupled cfg only
+    container_shas: frozenset  # the commits a container image may carry to be known to read the key
+
+
+#: The commits known to read the keys of ``SOLVER_OPTIONS``. A new member must satisfy two rules:
+#: ``git show {sha}:src/config_utils.h`` carries ``argsd("{key}"`` for each key whose row lists it, and the commit is
+#: on the develop branch of the solver.
+OPTION_KEYS_CONTAINER_SHAS = frozenset({SHA_TRITON_CUSTOM_OPTION_KEYS_PIN})
+
+#: Every cfg key of the group, in the order the lines are written. The captures of the TRITON domain itself (mass
+#: balance, wet cells, step limiter) go into the TRITON-only cfg as well as the coupled one; every other key acts on
+#: the SWMM coupling surface and goes into the coupled cfg only. A line is written only when the value departs from the
+#: default. The spelling of a key is load-bearing: the solver reads it through ``argsd(key, argmap, ...)``, so a key
+#: spelled differently silently switches nothing on and no cfg parse rejects it. ``toggle_coupling_diagnostics``
+#: writes the four capture keys together.
+SOLVER_OPTIONS = (
+    SolverOption(
+        "DIAG_CAPTURES", "swmm_diag_steps", "toggle_coupling_diagnostics", False, True, OPTION_KEYS_CONTAINER_SHAS
+    ),
+    SolverOption(
+        "DIAG_CAPTURES", "diag_domain_balance", "toggle_coupling_diagnostics", False, False, OPTION_KEYS_CONTAINER_SHAS
+    ),
+    SolverOption(
+        "DIAG_CAPTURES", "diag_wet_cells", "toggle_coupling_diagnostics", False, False, OPTION_KEYS_CONTAINER_SHAS
+    ),
+    SolverOption(
+        "DIAG_CAPTURES", "diag_dt_limiter", "toggle_coupling_diagnostics", False, False, OPTION_KEYS_CONTAINER_SHAS
+    ),
+    SolverOption(
+        "DIAG_NODE_PATH3",
+        "swmm_diag_node_path3_per_step",
+        "swmm_diagnostic_node_path3_per_step",
+        False,
+        True,
+        OPTION_KEYS_CONTAINER_SHAS,
+    ),
+    SolverOption(
+        "DIAG_NODE_VOLUME",
+        "swmm_diag_node_volume",
+        "swmm_diagnostic_node_volume",
+        False,
+        True,
+        OPTION_KEYS_CONTAINER_SHAS,
+    ),
+    SolverOption("STOCK_PONDING", "swmm_stock_ponding", "swmm_stock_ponding", False, True, OPTION_KEYS_CONTAINER_SHAS),
+    # No listed commit reads this key, so a container run that sets it is refused.
+    SolverOption("FLOOD_HEAD_CAP", "swmm_flood_head_cap", "swmm_flood_head_cap", 0, True, frozenset()),
+    SolverOption(
+        "DIAG_EXCHANGE_HOLD",
+        "swmm_diag_exchange_hold",
+        "swmm_diagnostic_exchange_hold",
+        False,
+        True,
+        OPTION_KEYS_CONTAINER_SHAS,
+    ),
+    SolverOption(
+        "DIAG_CONDUIT_ATTRIBUTION",
+        "swmm_diag_conduit_attribution",
+        "swmm_diagnostic_conduit_attribution",
+        False,
+        True,
+        OPTION_KEYS_CONTAINER_SHAS,
+    ),
+    SolverOption(
+        "DIAG_NODE_TRACE",
+        "swmm_diag_node_trace",
+        "swmm_diagnostic_node_trace",
+        None,
+        True,
+        OPTION_KEYS_CONTAINER_SHAS,
+    ),
+    SolverOption(
+        "TEST_PONDED_STATE_CONSISTENT",
+        "swmm_test_ponded_state_consistent",
+        "swmm_test_ponded_state_consistent",
+        False,
+        True,
+        OPTION_KEYS_CONTAINER_SHAS,
+    ),
+    SolverOption(
+        "TEST_STORE_DROP_BOOKED",
+        "swmm_test_store_drop_booked",
+        "swmm_test_store_drop_booked",
+        False,
+        True,
+        OPTION_KEYS_CONTAINER_SHAS,
+    ),
+    SolverOption(
+        "TEST_MIN_SURFAREA_OFF",
+        "swmm_test_min_surfarea_off",
+        "swmm_test_min_surfarea_off",
+        False,
+        True,
+        OPTION_KEYS_CONTAINER_SHAS,
+    ),
+    SolverOption(
+        "TEST_RELAXATION_CONVERGED",
+        "swmm_test_relaxation_converged",
+        "swmm_test_relaxation_converged",
+        False,
+        True,
+        OPTION_KEYS_CONTAINER_SHAS,
+    ),
+    SolverOption(
+        "TEST_CROWN_AREA_OFF",
+        "swmm_test_crown_area_off",
+        "swmm_test_crown_area_off",
+        False,
+        True,
+        OPTION_KEYS_CONTAINER_SHAS,
+    ),
+    SolverOption(
+        "TEST_PRINT_STEP_SHARED",
+        "test_print_step_shared",
+        "test_print_step_shared",
+        False,
+        True,
+        OPTION_KEYS_CONTAINER_SHAS,
+    ),
+    SolverOption("DIAG_LINKS", "swmm_diag_links", "swmm_diagnostic_links", None, True, OPTION_KEYS_CONTAINER_SHAS),
+    SolverOption(
+        "COUPLING_INTERVAL", "swmm_coupling_interval", "swmm_coupling_interval", 1, True, OPTION_KEYS_CONTAINER_SHAS
+    ),
+    SolverOption("COUPLING_LAG", "swmm_coupling_lag", "swmm_coupling_lag", 0, True, OPTION_KEYS_CONTAINER_SHAS),
+    SolverOption("SUBSTEP", "swmm_substep", "swmm_substep", False, True, OPTION_KEYS_CONTAINER_SHAS),
+    SolverOption(
+        "BOOK_SURFACE_FLOOD",
+        "swmm_book_surface_flood",
+        "swmm_book_surface_flood",
+        False,
+        True,
+        OPTION_KEYS_CONTAINER_SHAS,
+    ),
+)
 
 # TRITON's `print_option`/`inp_filename` handling for a TRITON-only cfg: the coupled input is commented out.
 _DISABLED_INP = 'inp_filename="#DISABLED_FOR_TRITON_ONLY"'
@@ -210,12 +324,9 @@ def render_triton_cfg(mapping: dict, *, coupled: bool) -> str:
     ``mapping`` carries one value per ``${NAME}`` placeholder of the text. For ``coupled=False`` the SWMM
     input line is commented out, and ``mapping["SWMM"]`` must be ``#DISABLED_FOR_TRITON_ONLY``.
 
-    Beyond the placeholders, the mapping may carry the optional keys ``DIAG_CAPTURES``, ``DIAG_LINKS``,
-    ``DIAG_NODE_PATH3``, ``DIAG_NODE_VOLUME``, ``STOCK_PONDING``, ``FLOOD_HEAD_CAP``, ``COUPLING_INTERVAL`` and
-    ``COUPLING_LAG`` (see ``triton_cfg_settings``). Each adds a
-    line to a COUPLED cfg only when it departs from the solver's default, except ``DIAG_CAPTURES``, whose three
-    surface keys (``DIAG_SURFACE_CAPTURE_KEYS``) go into the TRITON-only cfg too. A mapping without them renders
-    the cfg it always rendered.
+    Beyond the placeholders, the mapping may carry the optional placeholders of ``SOLVER_OPTIONS`` (see
+    ``triton_cfg_settings``); ``written_solver_options`` states which lines each one adds. A mapping without them
+    renders the cfg it always rendered.
 
     ``RUNOFF_ZONES``, ``RUNOFF_RATE_FILE`` and ``RUNOFF_ZONE_MAP`` (see ``_triton_family.rain_on_grid_cfg_settings``)
     render ``num_runoffs``, ``runoff_filename`` and ``runoff_map`` as one unit (DR-8); a mapping with only some of
@@ -258,44 +369,7 @@ def render_triton_cfg(mapping: dict, *, coupled: bool) -> str:
     for placeholder, key, _field in _INITIAL_CONDITIONS:
         if values.get(placeholder):
             extra.append(f'{key}="{values[placeholder]}"')
-    # The surface captures are the TRITON domain's own, so the TRITON-only cfg carries them too; the SWMM step capture
-    # and the rest of the group act on the SWMM coupling surface, so only the coupled cfg carries those. Each line is
-    # written only when its value departs from the solver's own default, so a run that names a default explicitly
-    # renders the same bytes as one that leaves it unset.
-    if values.get("DIAG_CAPTURES"):
-        if coupled:
-            extra.append(f"{DIAG_COUPLED_CAPTURE_KEY}=1")
-        extra.extend(f"{key}=1" for key in DIAG_SURFACE_CAPTURE_KEYS)
-    if coupled:
-        if values.get("DIAG_NODE_PATH3"):
-            extra.append(f"{SWMM_DIAG_NODE_PATH3_KEY}=1")
-        if values.get("DIAG_NODE_VOLUME"):
-            extra.append(f"{SWMM_DIAG_NODE_VOLUME_KEY}=1")
-        if values.get("STOCK_PONDING"):
-            extra.append(f"{SWMM_STOCK_PONDING_KEY}=1")
-        if values.get("FLOOD_HEAD_CAP"):
-            extra.append(f"{SWMM_FLOOD_HEAD_CAP_KEY}={values['FLOOD_HEAD_CAP']}")
-        if values.get("DIAG_EXCHANGE_HOLD"):
-            extra.append(f"{SWMM_DIAG_EXCHANGE_HOLD_KEY}=1")
-        if values.get("DIAG_CONDUIT_ATTRIBUTION"):
-            extra.append(f"{SWMM_DIAG_CONDUIT_ATTRIBUTION_KEY}=1")
-        if values.get("DIAG_NODE_TRACE") is not None:
-            extra.append(f'{SWMM_DIAG_NODE_TRACE_KEY}="{values["DIAG_NODE_TRACE"]}"')
-        for placeholder, key in SWMM_TEST_SWITCHES:
-            if values.get(placeholder):
-                extra.append(f"{key}=1")
-        links = values.get("DIAG_LINKS")
-        if links is not None:
-            written = links if links == DIAG_LINKS_ALL else f'"{links}"'
-            extra.append(f"{SWMM_DIAG_LINKS_KEY}={written}")
-        if values.get("COUPLING_INTERVAL") not in (None, 1):
-            extra.append(f"{SWMM_COUPLING_INTERVAL_KEY}={values['COUPLING_INTERVAL']}")
-        if values.get("COUPLING_LAG") not in (None, 0):
-            extra.append(f"{SWMM_COUPLING_LAG_KEY}={values['COUPLING_LAG']}")
-        if values.get("SUBSTEP"):
-            extra.append(f"{SWMM_SUBSTEP_KEY}=1")
-        if values.get("BOOK_SURFACE_FLOOD"):
-            extra.append(f"{SWMM_BOOK_SURFACE_FLOOD_KEY}=1")
+    extra.extend(line for _option, line in written_solver_options(values, coupled=coupled))
     if extra:
         text = text.rstrip("\n") + "\n" + "\n".join(extra) + "\n"
     return text
@@ -306,9 +380,8 @@ def triton_cfg_settings(cfg_analysis, cfg_hpc_system) -> dict:
 
     A run with no HPC system config (a local run) takes the setting an HPC config at its defaults gives.
 
-    The coupling-diagnostics group (``DIAG_CAPTURES``, ``DIAG_LINKS``, ``COUPLING_INTERVAL``, ``COUPLING_LAG``)
-    appears in the result only for a field that departs from its default, so a run that leaves the group unset gets
-    exactly the seven keys above.
+    The ``SOLVER_OPTIONS`` placeholders appear in the result only for a field that departs from its default, so a run
+    that leaves the group unset gets exactly the seven keys above.
     """
     gpu_aware = cfg_hpc_system is not None and bool(cfg_hpc_system.gpu_aware_mpi)
     return {
@@ -319,54 +392,47 @@ def triton_cfg_settings(cfg_analysis, cfg_hpc_system) -> dict:
         "DECOMP_CHECK_FACTOR": cfg_analysis.TRITON_domain_decomposition_check_factor,
         "IT_PRINT": cfg_analysis.TRITON_progress_print_iterations,
         "GPU_DIRECT": int(gpu_aware),
-        **_coupling_diagnostic_settings(cfg_analysis),
+        **_solver_option_settings(cfg_analysis),
     }
 
 
-def _coupling_diagnostic_settings(cfg_analysis) -> dict:
-    """The coupling-diagnostics placeholders that depart from their defaults, and no others.
+def departs_from_default(cfg_analysis, option: SolverOption) -> bool:
+    """Whether ``cfg_analysis`` sets the field of ``option`` to something other than its default.
 
-    Absent keys, not defaulted ones: ``render_triton_cfg`` writes a line only for a key present with a non-default
-    value, and a mapping without the keys is the mapping every older caller built, so a run that leaves the group
-    unset hands the renderer exactly the dict it always did. The fields are read with ``getattr`` because several
-    tests drive the cfg generators with stand-in configs that predate them; the real model always carries them.
+    The field is read with ``getattr`` because several tests drive the cfg generators with stand-in configs that
+    predate it; the real model always carries it.
+    """
+    value = getattr(cfg_analysis, option.field, option.default)
+    return value is not None and value != option.default
+
+
+def _solver_option_settings(cfg_analysis) -> dict:
+    """The ``SOLVER_OPTIONS`` placeholders that depart from their defaults, and no others (True is carried as 1).
+
+    Absent keys, not defaulted ones: a mapping without them is the mapping every older caller built, so a run that
+    leaves the group unset hands the renderer exactly the dict it always did.
     """
     settings: dict = {}
-    if getattr(cfg_analysis, "toggle_coupling_diagnostics", False):
-        settings["DIAG_CAPTURES"] = 1
-    links = getattr(cfg_analysis, "swmm_diagnostic_links", None)
-    if links is not None:
-        settings["DIAG_LINKS"] = links
-    if getattr(cfg_analysis, "swmm_diagnostic_node_path3_per_step", False):
-        settings["DIAG_NODE_PATH3"] = 1
-    if getattr(cfg_analysis, "swmm_diagnostic_node_volume", False):
-        settings["DIAG_NODE_VOLUME"] = 1
-    if getattr(cfg_analysis, "swmm_stock_ponding", False):
-        settings["STOCK_PONDING"] = 1
-    head_cap = getattr(cfg_analysis, "swmm_flood_head_cap", 0)
-    if head_cap != 0:
-        settings["FLOOD_HEAD_CAP"] = head_cap
-    if getattr(cfg_analysis, "swmm_diagnostic_exchange_hold", False):
-        settings["DIAG_EXCHANGE_HOLD"] = 1
-    if getattr(cfg_analysis, "swmm_diagnostic_conduit_attribution", False):
-        settings["DIAG_CONDUIT_ATTRIBUTION"] = 1
-    trace = getattr(cfg_analysis, "swmm_diagnostic_node_trace", None)
-    if trace is not None:
-        settings["DIAG_NODE_TRACE"] = trace
-    for placeholder, field in SWMM_TEST_SWITCHES:
-        if getattr(cfg_analysis, field, False):
-            settings[placeholder] = 1
-    interval = getattr(cfg_analysis, "swmm_coupling_interval", 1)
-    if interval != 1:
-        settings["COUPLING_INTERVAL"] = interval
-    lag = getattr(cfg_analysis, "swmm_coupling_lag", 0)
-    if lag != 0:
-        settings["COUPLING_LAG"] = lag
-    if getattr(cfg_analysis, "swmm_substep", False):
-        settings["SUBSTEP"] = 1
-    if getattr(cfg_analysis, "swmm_book_surface_flood", False):
-        settings["BOOK_SURFACE_FLOOD"] = 1
+    for option in SOLVER_OPTIONS:
+        if departs_from_default(cfg_analysis, option):
+            value = getattr(cfg_analysis, option.field)
+            settings[option.placeholder] = 1 if value is True else value
     return settings
+
+
+def written_solver_options(mapping: dict, *, coupled: bool) -> list[tuple[SolverOption, str]]:
+    """The ``(option, cfg line)`` pairs that ``mapping`` writes into a coupled or a TRITON-only cfg."""
+    written = []
+    for option in SOLVER_OPTIONS:
+        value = mapping.get(option.placeholder)
+        if value is None or value == option.default or (option.coupled_only and not coupled):
+            continue
+        if value is True:
+            value = 1
+        elif isinstance(value, str) and not (option.placeholder == "DIAG_LINKS" and value == DIAG_LINKS_ALL):
+            value = f'"{value}"'
+        written.append((option, f"{option.key}={value}"))
+    return written
 
 
 def _number_text(value: float) -> str:

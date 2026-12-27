@@ -18,7 +18,7 @@ import pytest
 
 from hhemt import analysis as analysis_module
 from hhemt import run_simulation
-from hhemt.adapters import _hecras_family as family
+from hhemt.adapters import _hecras_solve as solve
 from hhemt.adapters import registry
 from hhemt.adapters.base import CompletionVerdict
 from hhemt.analysis import TRITONSWMM_analysis
@@ -29,7 +29,7 @@ from tests.adapter_double import double_adapter
 from tests.adapter_double.double_launch import PREPARED_FILENAME
 from tests.test_srun_command_construction import _make_run
 
-pytestmark = pytest.mark.contract("hecras-launch-phases")
+pytestmark = [pytest.mark.contract("hecras-launch-phases"), pytest.mark.usefixtures("registered_double")]
 
 COMPLETE = CompletionVerdict.COMPLETE
 PREPARE_SHA, SOLVE_SHA = "a" * 64, "b" * 64
@@ -52,8 +52,13 @@ def _sha256(path: Path) -> str:
 def _write_prepared(folder: Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "prepare_result.json").write_text(json.dumps({"steps": [{"ok": True}]}))
-    for name in ("proj.p01.tmp.hdf", "proj.b01", "proj.x01", "proj.u01"):
+    for name in ("proj.p01.tmp.hdf", "proj.b01", "proj.x01", "proj.u01", "proj.g01.hdf"):
         (folder / name).write_bytes(b"x")
+    _record(folder, registry.get("hecras2d").launch_input_names())
+
+
+def _record(folder: Path, names) -> None:
+    (folder / "launch_inputs.sha256").write_text("".join(f"{_sha256(folder / name)}  {name}\n" for name in names))
 
 
 # --- compose_launch: flag false is today's chain; flag true refuses an unprepared storm -----------------------
@@ -149,7 +154,7 @@ def _manifest(folder: Path, names: list[str]) -> Path:
 
 
 def _run_solve_script(folder: Path, engine: Path) -> subprocess.CompletedProcess:
-    script = family.solve_stage_script(folder, str(engine), 1, require_launch_manifest=True)
+    script = solve.solve_stage_script(folder, str(engine), 1, require_launch_manifest=True)
     return subprocess.run(["bash", "-c", script], capture_output=True, text=True)
 
 
@@ -159,8 +164,8 @@ def test_solve_stage_script_without_the_flag_is_todays_script_and_needs_no_manif
     (folder / "proj.p01.tmp.hdf").write_bytes(b"plan")
     engine, marker = _stub_solver(tmp_path)
 
-    default_script = family.solve_stage_script(folder, str(engine), 1)
-    assert default_script == family.solve_stage_script(folder, str(engine), 1, require_launch_manifest=False)
+    default_script = solve.solve_stage_script(folder, str(engine), 1)
+    assert default_script == solve.solve_stage_script(folder, str(engine), 1, require_launch_manifest=False)
     assert "launch_manifest" not in default_script
 
     done = subprocess.run(["bash", "-c", default_script], capture_output=True, text=True)
@@ -453,6 +458,7 @@ def _prepare_harness(tmp_path, monkeypatch, *, fail_event_iloc=None):
             rc = 1
         else:
             (root / PREPARED_FILENAME).write_text("prepared\n")
+            _record(root, registry.get(DOUBLE).launch_input_names())
         return Proc(rc)
 
     monkeypatch.setattr(run_simulation, "_spawn_stage_process", fake_spawn)
@@ -474,8 +480,8 @@ def test_prepare_launch_inputs_prepares_every_scenario_without_marking_simulatio
     for scenario_id, entry in record["scenarios"].items():
         assert entry["scenario"] == scenario_id
         assert entry["verdict"] == "COMPLETE"
-        assert "double_inputs.json" in entry["files"]
-        assert "prepared.txt" in entry["files"]
+        root = scenarios[int(scenario_id[-1])].run.scenario.root
+        assert entry["files"] == {name: _sha256(root / name) for name in ("double_inputs.json", "prepared.txt")}
     for scenario in scenarios.values():
         log = scenario.log
         assert log.simulation_completed.get() is False and log.simulation_completed.writes == []
@@ -557,22 +563,28 @@ def test_run_plan_with_the_flag_refuses_an_absent_release_record(tmp_path):
         run_plan(_PlanAnalysis(tmp_path, flag=True))
 
 
-# --- hecras2dpipe route wine refuses the flag and the prepare operation --------------------------------------
+# --- hecras2dpipe route wine refuses to launch and refuses the prepare operation -----------------------------
 
 
-def test_wine_route_refuses_the_launch_manifest_flag(tmp_path):
+@pytest.mark.parametrize("flag", [False, True])
+def test_wine_route_refuses_to_launch_and_changes_no_file(tmp_path, flag):
     from hhemt.adapters.hecras2dpipe import Hecras2dPipeAdapter
 
+    _write_prepared(tmp_path / "sim" / "out_hecras2dpipe")
     run = SimpleNamespace(
         _analysis=SimpleNamespace(
-            cfg_analysis=SimpleNamespace(hecras_solve_requires_launch_manifest=True),
-            _system=SimpleNamespace(cfg_system=SimpleNamespace(solver_images=_images())),
+            cfg_analysis=SimpleNamespace(
+                n_omp_threads=2, hecras_threads=None, hecras_solve_requires_launch_manifest=flag
+            ),
+            _system=SimpleNamespace(cfg_system=SimpleNamespace(solver_images={"hecras2dpipe": _images()["hecras2d"]})),
         ),
         _scenario=SimpleNamespace(scen_paths=SimpleNamespace(sim_folder=tmp_path / "sim")),
         _analysis_level_model_logfile=lambda key: tmp_path / "model.log",
     )
-    with pytest.raises(ConfigurationError, match="wine"):
+    before = {path: path.read_bytes() if path.is_file() else None for path in tmp_path.rglob("*")}
+    with pytest.raises(ConfigurationError, match="completion contract"):
         Hecras2dPipeAdapter("wine").compose_launch(run, pickup_where_leftoff=False)
+    assert {path: path.read_bytes() if path.is_file() else None for path in tmp_path.rglob("*")} == before
 
 
 def test_wine_route_refuses_prepare_launch_inputs(monkeypatch):
