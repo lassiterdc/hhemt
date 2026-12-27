@@ -49,6 +49,9 @@ def _target_position(parent, node):
             return True
     if isinstance(parent, (cst.Annotation, cst.Decorator)):
         return True
+    # A part of an implicitly concatenated string must stay a string literal: libcst refuses a wrapper there.
+    if isinstance(parent, cst.ConcatenatedString):
+        return True
     return False
 
 
