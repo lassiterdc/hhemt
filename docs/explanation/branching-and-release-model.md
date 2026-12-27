@@ -27,7 +27,7 @@ the version a visitor sees without a version in the URL.
 
 ### Each check runs once per commit
 
-Every hosted check runs on a push to `develop` and on a pull request into `develop`. No hosted check runs on a pull request into `main` or on a push to `main`. A release PR reads each check from the `develop` push run on the head commit, so the checks that certify the release run once per commit and not twice.
+Every hosted check except `release-pr-tree-identity` and the release gate runs on a push to `develop` and on a pull request into `develop`. No hosted check runs on a push to `main`. A release PR reads each check from the `develop` push run on the head commit, so the checks that certify the release run once per commit and not twice.
 
 The develop push run certifies the head commit, while the merge lands the merge result. The `release-pr-tree-identity` job closes the difference. The job is cheap and runs only on a pull request into `main`. The job fails when the tree of the merge result differs from the tree of the PR head. The usual cause is content on `main` that `develop` lacks. Merge `main` into `develop` and wait for the checks on the new head.
 
