@@ -26,6 +26,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.test_build_request_census import _COLLECT_TIMEOUT_S
+
 pytestmark = pytest.mark.contract("build-request-census")
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -190,7 +192,9 @@ def test_census_does_not_excuse_a_real_call_because_a_sibling_binding_is_dry(tmp
         env=env,
         capture_output=True,
         text=True,
-        timeout=1200,
+        # The child runs one census collection of the copied tree, whose own budget is
+        # `_COLLECT_TIMEOUT_S`; a shorter wrapper timeout fails first under machine load.
+        timeout=_COLLECT_TIMEOUT_S + 900,
     )
     output = proc.stdout + proc.stderr
     tail = output[-4000:]
