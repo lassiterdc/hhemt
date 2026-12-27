@@ -1,9 +1,9 @@
 """The release page's venue table says where each command of the release walk runs.
 
-The release walk has seven steps, and not every machine can run every step: a machine
+The release walk has 10 steps, and not every machine can run every step: a machine
 without the documentation dependencies or a compiler runs only some, and `just` is optional. The table "Release step
 venues" on `docs/explanation/branching-and-release-model.md` names, per step, the venue, the tool the step
-needs, and what stands for the step when it does not run there. `docs/contributing.md` points at the
+needs, and what stands for the step when the step does not run there. `docs/contributing.md` points at the
 table and states that the CI `docs-build` job stands for the docs gates.
 
 The tests read text only (the page, the contributing page, the justfile and the workflow files), run no
@@ -16,6 +16,10 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.contract("release-step-venues")
 
 _ROOT = Path(__file__).resolve().parents[2]
 _PAGE = _ROOT / "docs" / "explanation" / "branching-and-release-model.md"
@@ -31,15 +35,25 @@ _DOCS_SENTENCE = (
 )
 
 # One row per release-walk command: the command in the first cell, then the tokens the venue,
-# tool and stand-in cells must carry. An empty stand-in token means the cell is not graded.
+# tool and stand-in cells must carry, then tokens the whole row must carry. An empty stand-in
+# token means the cell is not graded.
 _EXPECTED = (
-    ("bash scripts/docs_gates.sh", "docs-build", "docs", "`docs-build`"),
-    ("hhemt cache clear --apply", "compiling venue", "hhemt", "exits 2"),
-    ("HHEMT_COMPILE_VENUE=toolchain", "compiling venue", "compiler", "`compile-synth-render-gate`"),
-    ("python scripts/check_release_metadata.py", "any machine", "python", ""),
-    ("python scripts/check_ruleset_sync.py --static --live", "any machine", "`gh`", ""),
-    ("git tag -a", "any machine", "`git`", ""),
-    ("`just tag`", "any machine", "`just`", "git diff --quiet HEAD -- CITATION.cff pyproject.toml HISTORY.md"),
+    ("just check", "any machine", "uv", "", ("conda", "`hhemt` environment")),
+    ("bash scripts/docs_gates.sh", "docs-build", "docs", "`docs-build`", ()),
+    ("hhemt cache clear --apply", "compiling venue", "hhemt", "exits 2", ()),
+    ("./rerun.sh uva", "rivanna", "harness", "", ("--complement", "--aggregate")),
+    ("gpu-a100-80", "gpu-a100-80", "result-record", "", ("--requested-subject",)),
+    ("python scripts/release_gate.py", "any machine", "python", "`release-gate`", ()),
+    ("python scripts/check_release_metadata.py", "any machine", "python", "", ()),
+    ("python scripts/check_ruleset_sync.py --static --live", "any machine", "`gh`", "", ()),
+    ("git tag -a", "any machine", "`git`", "", ()),
+    (
+        "`just tag`",
+        "any machine",
+        "`just`",
+        "git diff --quiet HEAD -- CITATION.cff pyproject.toml HISTORY.md",
+        ("git diff --quiet HEAD HEAD^2 && python scripts/release_gate.py --candidate HEAD^2",),
+    ),
 )
 
 # The order in which the recipe `tag:` of the justfile runs the three steps that have table rows.
@@ -96,7 +110,7 @@ def page_problems(page_text: str, justfile_text: str) -> list[str]:
     rows = table_rows(body)
     problems = []
     index = {}
-    for command, venue, tool, stand_in in _EXPECTED:
+    for command, venue, tool, stand_in, row_tokens in _EXPECTED:
         position = next((i for i, row in enumerate(rows) if command in row[0]), None)
         if position is None:
             problems.append(f"no row for the command {command}")
@@ -114,6 +128,9 @@ def page_problems(page_text: str, justfile_text: str) -> list[str]:
             problems.append(f"the stand-in of {command} lacks '{stand_in}'")
         if venue != "any machine" and not row[3]:
             problems.append(f"the row for {command} runs off any machine and names no stand-in")
+        for token in row_tokens:
+            if token not in " | ".join(row):
+                problems.append(f"the row for {command} lacks '{token}'")
     recipe = recipe_body(justfile_text, "tag")
     positions = {
         step: next((i for i, ln in enumerate(recipe) if needle in ln), None) for step, needle in _TAG_RECIPE_STEPS
@@ -160,7 +177,7 @@ def _sources() -> str:
 
 
 def test_release_page_table_names_venue_tool_and_stand_in_per_step():
-    """Property: each of the seven release-walk commands has a row with the venue, tool and stand-in the walk needs.
+    """Property: each release-walk command has a row with the venue, tool and stand-in the walk needs.
 
     Class: NEW CAPABILITY. The plausible wrong implementation is a page that lists the commands without a
     venue, or puts the docs gates on any machine, which is the state the page was in before the table; the

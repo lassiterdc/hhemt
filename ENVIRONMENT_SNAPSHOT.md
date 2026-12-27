@@ -152,7 +152,7 @@ Then commit both files to version control to track environment changes over time
 
 ## Best Practices
 
-1. **Local and HPC provisioning:** use `environment.yaml` (plus the two `--no-deps` post-create steps) for local workstation, cluster and Docker environments. `environment-lock.yaml` is an *inspection snapshot* of a known-good env, NOT a portable lockfile: it is single-platform, and creating from it still runs its `pip:` block. CI's D and H gates use `uv.lock` for Python packages instead, as described below.
+1. **Local and HPC provisioning:** use `environment.yaml` (plus the two `--no-deps` post-create steps) for local workstation, cluster and Docker environments. `environment-lock.yaml` is an *inspection snapshot* of a known-good env, NOT a portable lockfile: it is single-platform, and creating from it still runs its `pip:` block. The documentation gates and the type gate install their Python packages from the repository metadata, as described below.
 2. **Track Versions:** Commit lock files to git to track when dependencies changed
 3. **Test After Updates:** Test your code after updating the environment
 4. **Document Changes:** When updating, add a note about what changed and why
@@ -160,33 +160,20 @@ Then commit both files to version control to track environment changes over time
 
 ## For CI/CD Pipelines
 
-The D gate (`test.yml`), memory-budget job and determinism rerun use
-`astral-sh/setup-uv` and `uv sync --locked --extra test --extra docs`, then run
-their Python tools through `uv run --no-sync`. The docs extra is required for
-test collection. The only unlocked install is the dispatch-only diagnostic arm
-with a non-empty `constraints` input: it creates a fresh environment and installs
-the subject with `uv pip install -e ".[test,docs]" --constraint "$CONSTRAINTS"`.
+The hosted workflows run on GitHub Actions with `actions/setup-python`, and a guard that
+needs a library installs that library with an explicit `pip install`, such as PyYAML,
+cffconvert, or Vale. The `docs-build` workflow installs the `docs` extra and Vale, then
+runs `scripts/docs_gates.sh`. The `type-gate` workflow provisions the conda environment
+from `environment.yaml` in a cached environment, re-applies the SWMM pins, and runs the
+three type-gate commands. The other guards install nothing beyond `setup-python`. No
+hosted workflow provisions a solver toolchain.
 
-The H gate (`compile-tests.yml`) provisions only Python and native build tools
-from `environment-toolchain.yaml`, then installs its Python graph from the same
-`uv.lock` into the active conda environment. Neither `environment.yaml` nor
-`environment-lock.yaml` provisions D or H; their local/cluster consistency guard
-remains in place. Only the developer regenerates `uv.lock`; dependency changes
-without a matching lock update fail `uv sync --locked`.
-
-```yaml
-- name: Create toolchain environment
-  uses: conda-incubator/setup-miniconda@v3
-  with:
-    activate-environment: hhemt
-    environment-file: environment-toolchain.yaml
-    auto-activate-base: false
-    conda-remove-defaults: "true"
-- uses: astral-sh/setup-uv@v6
-- name: Install locked Python graph into the active environment
-  shell: bash -el {0}
-  run: uv sync --locked --active --extra test
-```
+`scripts/hook_env.sh` keeps the shared environments the local `just` recipes use, keyed by
+`uv.lock`, the Python version, and the extras, outside every checkout. The local tests run
+through that wrapper under `just check`. The solver-side tests run on Rivanna, as
+[the solver-side runs](docs/explanation/testing-the-toolkit.md#the-solver-side-runs)
+describes. Neither `environment.yaml` nor `environment-lock.yaml` provisions those runs,
+and the local/cluster consistency guard remains in place.
 
 Or for Docker:
 

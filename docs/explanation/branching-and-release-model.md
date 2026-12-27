@@ -7,7 +7,7 @@ The project uses a **gitflow-lite** model, with a long-lived development branch,
 - **`develop`** is the GitHub **default branch**. All day-to-day work happens here. Feature and worktree branches are created *from* `develop` and merged *back* into `develop`. Read-the-Docs "latest" builds `develop`.
 - **`main`** is **release-only**. `main` advances *only* through a `develop` → `main` release pull request that passes the release gate. The gate requires all tests green and docs accurate and complete. Every release merge is tagged `vX.Y.Z`. Read-the-Docs "stable" builds the latest tag, so public visitors land on released docs.
 
-A GitHub **ruleset** on `main` enforces the model. The ruleset requires a pull request before merge, and only the `merge` method is allowed, so `main` is always `develop` plus merge commits. Force-pushes and deletions are blocked. The same ruleset requires a release PR to pass the test workflow, the anonymization guard, the docs build, the CITATION.cff validation, the compile-bearing synth render gate, and the `release-pr-tree-identity` check. The LAYOUT_VERSION check runs from local pre-commit hooks, as the section [Layout version and release version](#layout-version-and-release-version) describes.
+A GitHub **ruleset** on `main` enforces the model. The ruleset requires a pull request before merge, and only the `merge` method is allowed, so `main` is always `develop` plus merge commits. Force-pushes and deletions are blocked. The same ruleset requires a release PR to pass the release gate, the anonymization guard, the docs build, the CITATION.cff validation, and the `release-pr-tree-identity` check. The LAYOUT_VERSION check runs from local pre-commit hooks, as the section [Layout version and release version](#layout-version-and-release-version) describes.
 
 ## Branching for contributors
 
@@ -27,15 +27,13 @@ the version a visitor sees without a version in the URL.
 
 ### Each check runs once per commit
 
-Every heavy check except the compile gate runs on a push to `develop` and on a pull request into `develop`. The compile gate runs on a push to `develop` and on manual dispatch. No heavy check runs on a pull request into `main` or on a push to `main`. A release PR reads each check from the `develop` push run on the head commit, so the checks that certify the release run once per commit and not twice.
+Every heavy check except the release gate runs on a push to `develop` and on a pull request into `develop`. The release gate runs on manual dispatch. No heavy check runs on a push to `main`. A release PR reads each check from the `develop` push run on the head commit, so the checks that certify the release run once per commit and not twice. The ruleset requires the anonymization guard, the docs build, the CITATION.cff validation, the release gate, and `release-pr-tree-identity`.
 
 The develop push run certifies the head commit, while the merge lands the merge result. The `release-pr-tree-identity` job closes the difference. The job is cheap and runs only on a pull request into `main`. The job fails when the tree of the merge result differs from the tree of the PR head. The usual cause is content on `main` that `develop` lacks. Merge `main` into `develop` and wait for the checks on the new head.
 
 The job compares the merge result that GitHub computed when the PR was opened or last pushed. A later commit to `main` leaves that result stale, because the job runs again only on a new push to the PR.
 
-The compile gate reuses a pass record. The job `compile-synth-render-gate` runs on every push to `develop`, and `scripts/compile_gate_key.py` prints the key of a one-file record for the commit. The key hashes every tracked path except `docs/`, `.vale/`, and 6 root-level files of prose and release metadata. The 6 files are `HISTORY.md`, `CONTRIBUTING.md`, `CITATION.cff`, `.vale.ini`, `mkdocs.yml`, and `.readthedocs.yaml`. The key also carries the runner operating system and the ISO year and week, so a record expires with the calendar week of the run that wrote the record.
-
-A hit skips every step after the lookup. The `Reuse pass record` step prints the commit, run id, attempt, and date of the full run that wrote the record. The step prints to the log and to the job summary. The job then concludes success. A miss runs the gate in full and saves the record after a pass. A push that changes only inert paths reuses a pass. A push that changes `src/`, `tests/`, `README.md`, `environment.yaml`, the workflow, or `pyproject.toml` runs in full, and a version bump is such a change. A manual dispatch with the `force_full_run` input set to true skips the lookup and runs the gate in full.
+The solver-side suite is the one check that runs outside the hosted workflows, under [the solver-side runs](testing-the-toolkit.md#the-solver-side-runs).
 
 ### The release gate runs on a cleared cache, in a compiling venue
 
@@ -60,17 +58,30 @@ and leaves the tier with no failure, and a skip is not a pass. The release gate 
 count as a gate result. [`hhemt test toolkit`](../reference/cli.md#hhemt-test-toolkit)
 documents the record that a run leaves of the exports.
 
-**A release head's compile context may be a reuse of an identical compile-relevant tree.** When the commits since the last full run changed only inert paths, the pass record of that earlier run is the gate result for the release head. The earlier run was a full run on a fresh runner with both exports set, over a tree identical in every compile-relevant path, and the `Reuse pass record` step names the earlier run. The release walk cites that run in the release record.
+**A release gate runs on the evidence at the candidate commit.** `scripts/release_gate.py` reads the check record, the union summary, and the GPU record from `~/.local/state/hhemt/` at the candidate commit, or from the packed evidence file, as [the release evidence](testing-the-toolkit.md#the-release-evidence) describes.
 
-### Reading a compile-gate run
+### The release gate on `main`
 
-A pass of `compile-synth-render-gate` certifies the named subset of the compile tier that `compile-tests.yml` runs. Only the release gate, Gate B, certifies the whole tier.
+`scripts/release_gate.py` computes one verdict for the candidate commit. The command exits 0
+on an admitted candidate, 1 on a refused candidate, and 2 on unreadable evidence. Run with
+`--candidate REF` alone, the command evaluates the evidence the local state root holds for
+that commit.
 
-**A reused pass.** The `Reuse pass record` step succeeds only on an exact key match. The key needs the same runner operating system, the same ISO week, and a byte-identical set of compile-relevant paths. A push that changed only `docs/`, `.vale/`, or the 6 root-level files keeps the key, so the push reuses the record of an earlier full run.
+To pack the evidence for the workflow, run:
 
-Read the job summary of such a push. The summary names the commit, the run id, and the date of the full run, and no compile step ran in the job. Confirm that the named run passed in full and that the run belongs to the ISO week of the push. A push on any other path runs in full and writes a record after a pass.
+```bash
+python scripts/release_gate.py --candidate REF --pack evidence.json
+base64 -w0 evidence.json
+```
 
-**A run on a MANA host.** Some hosted runners expose a MANA network device. On such a runner Open MPI 5 selects a transport that aborts the first message between 2 ranks. The job sets `OMPI_MCA_pml=ob1` and `OMPI_MCA_btl=self,sm` for every step, and the setting suffices on a single-node runner. The setting belongs to the CI host. The toolkit's launch on a cluster keeps the selection that Open MPI makes. To learn whether a run used a MANA host, read the `Host fingerprint` section of the job summary. A `mana_0` entry under the `infiniband` heading marks the host, and `mpirun_np2_rc=0` shows that a launch of 2 ranks succeeded. A non-zero `mpirun_np2_rc` points at the MPI launch of the host before a solver change.
+The `release-gate` workflow runs on manual dispatch. Dispatch the workflow at the candidate
+commit with the printed base64 as the `evidence` input. The `release-gate` job checks out
+that commit and runs `python scripts/release_gate.py --candidate HEAD --evidence evidence.json`.
+The main ruleset requires the `release-gate` check, so the verdict stands before the release
+PR merges.
+
+`just tag` runs the same gate on the second parent of a release merge commit, after
+`git diff --quiet HEAD HEAD^2` shows that the merge result matches the candidate tree.
 
 ### Release step venues
 
@@ -78,15 +89,20 @@ Each command of the release walk has a venue and a tool. A machine without the d
 
 | Step | Venue | Tool required | Stand-in |
 |---|---|---|---|
+| `just check` | Any machine with the conda `hhemt` environment | `just`, `uv` and the `hhemt` environment | None |
 | `bash scripts/docs_gates.sh` | CI `docs-build` job | The `docs` extra and Vale | The `docs-build` result on the pushed head |
 | `hhemt cache clear --apply` | A compiling venue | `hhemt`, with the `src` directory of the checkout on `PYTHONPATH` or `HHEMT_ALLOW_INSTALLED=1` set when the shell stands in a git worktree | None. On a machine with no permitted compile venue the command exits 2 by design, because the compile tier stays in place. |
-| The release-gate test run with `HHEMT_COMPILE_VENUE=toolchain` and `HHEMT_REQUIRE_COMPILE_TIER=1` | A compiling venue | `hhemt` and a compiler | The `compile-synth-render-gate` pass record |
+| `./rerun.sh uva` with `--complement` and `--aggregate` | A Rivanna login node | The pytest suite harness and a real clone of the candidate commit | None |
+| The `gpu-a100-80` job for `tests/test_native_gpu_link_rivanna.py` | A Rivanna `gpu-a100-80` allocation | pytest with `--result-record` and `--requested-subject` | None |
+| `python scripts/release_gate.py` | Any machine with the tool and the evidence | Python | The `release-gate` job on the packed evidence |
 | `python scripts/check_release_metadata.py` | Any machine with the tool | Python | None |
 | `python scripts/check_ruleset_sync.py --static --live` | Any machine with the tool | Python and an authenticated `gh` | None |
 | `git tag -a vX.Y.Z -m "..."` and `git push origin vX.Y.Z` | Any machine with the tool | `git` | None |
-| `just tag` | Any machine with `just` | `just` | The commands of the 3 preceding rows, run in that order after `git diff --quiet HEAD -- CITATION.cff pyproject.toml HISTORY.md` shows no change |
+| `just tag` | Any machine with `just` | `just` | The commands of the 3 preceding rows, run in that order after `git diff --quiet HEAD -- CITATION.cff pyproject.toml HISTORY.md` shows no change and `git diff --quiet HEAD HEAD^2 && python scripts/release_gate.py --candidate HEAD^2` passes |
 
 The CI `docs-build` job runs `scripts/docs_gates.sh` bare, so the result of the job on the pushed head stands for the docs gates on a machine without the docs dependencies. The release record cites that run.
+
+The `release-gate` job reads the packed evidence from the `evidence` input, so a machine that runs no solver dispatches the workflow and cites the job result.
 
 `hhemt cache clear --apply` removes the 2 cheap cache tiers and leaves the compiled-build tier in place on a machine with no permitted compile venue. The command then exits 2, as the [CLI reference](../reference/cli.md#development) records. The exit is intended, because a machine that lacks the means to rebuild the tier keeps the tier.
 
