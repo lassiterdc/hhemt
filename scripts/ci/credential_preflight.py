@@ -1,4 +1,4 @@
-"""Pre-flight and result record of the credentialed job (`.github/workflows/credentialed.yml`).
+"""Pre-flight of the credential-gated tests (the Rivanna complement job runs it before any of them).
 
 `check` runs before any credential-gated test and fails closed. In order, it
 
@@ -9,8 +9,7 @@
 4. makes one authenticated read-only call per service (`GET`, nothing is created, changed or deleted).
 
 Steps 3 and 4 run only when steps 1 and 2 found no failure, so a bad target never receives a credential.
-`record` writes the result artifact; it names the commit the job ran, so a release gate can refuse a result from any
-other commit. A credential value is never printed, logged or written.
+A credential value is never printed, logged or written.
 
 The module reads no file outside the paths it is given and sends nothing anywhere unless `check` reaches step 4.
 """
@@ -21,14 +20,11 @@ import argparse
 import base64
 import datetime as dt
 import hashlib
-import json
 import os
-import subprocess
 import sys
 import tomllib
 import urllib.error
 import urllib.request
-import xml.etree.ElementTree as ET
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -283,63 +279,6 @@ def _check_main(args: argparse.Namespace) -> int:
     return 1 if fatal else 0
 
 
-def junit_counts(path: Path) -> dict[str, int] | None:
-    """`tests`, `failures`, `errors` and `skipped` summed over the testsuites of a junit file, or None if unreadable."""
-    try:
-        root = ET.parse(path).getroot()
-    except (OSError, ET.ParseError):
-        return None
-    suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
-    keys = ("tests", "failures", "errors", "skipped")
-    return {key: sum(int(suite.get(key, 0)) for suite in suites) for key in keys}
-
-
-def build_result(
-    *, commit: str, ref: str, run_id: str, preflight: str, tests: str, counts: dict[str, int] | None
-) -> dict[str, object]:
-    """The result artifact. `verdict` is `passed` only for a clean run in which no test failed, errored or skipped."""
-    clean = (
-        preflight == "success"
-        and tests == "success"
-        and counts is not None
-        and counts["tests"] > 0
-        and counts["failures"] == 0
-        and counts["errors"] == 0
-        and counts["skipped"] == 0
-    )
-    return {
-        "job": "credentialed",
-        "commit": commit,
-        "ref": ref,
-        "run_id": run_id,
-        "preflight": preflight,
-        "tests": tests,
-        "counts": counts,
-        "verdict": "passed" if clean else "failed",
-    }
-
-
-def _head_commit() -> str:
-    return subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-
-
-def _record_main(args: argparse.Namespace) -> int:
-    counts = junit_counts(Path(args.junit))
-    result = build_result(
-        commit=args.commit or _head_commit(),
-        ref=args.ref,
-        run_id=os.environ.get("GITHUB_RUN_ID", ""),
-        preflight=args.preflight,
-        tests=args.tests,
-        counts=counts,
-    )
-    out = Path(args.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
-    print(f"credentialed result: {result['verdict']} at {result['commit']}", flush=True)
-    return 0
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").partition("\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -347,14 +286,6 @@ def main(argv: list[str] | None = None) -> int:
     check.add_argument("--expiry", default=str(EXPIRY_FILE))
     check.add_argument("--today", help="YYYY-MM-DD; default is today in UTC")
     check.set_defaults(handler=_check_main)
-    record = sub.add_parser("record", help="write the commit-bound result artifact")
-    record.add_argument("--out", required=True)
-    record.add_argument("--junit", required=True)
-    record.add_argument("--ref", default="")
-    record.add_argument("--commit", default="", help="default is `git rev-parse HEAD` of the checked-out tree")
-    record.add_argument("--preflight", required=True, help="outcome of the pre-flight step")
-    record.add_argument("--tests", required=True, help="outcome of the test step")
-    record.set_defaults(handler=_record_main)
     args = parser.parse_args(argv)
     return args.handler(args)
 

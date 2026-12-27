@@ -1,0 +1,13 @@
+# The incidental skips the release gate admits in the union suite summary (scripts/release_gate.py).
+#
+# A test listed here is skipped by the union release run for a reason the gate accepts, and the value IS the
+# reason. Every incidental skip the union summary carries must appear here with a non-empty reason; an
+# unlisted skip refuses the release. The gate also refuses:
+#   * any live-deposit test (the Zenodo, HydroShare and DOI roundtrip modules), which may never be listed; and
+#   * any solver test (a `kind = "solver"` row of tests/simulation_census.toml) other than the two GPU tests,
+#     whose passes are required from the gpu-a100-80 GPU record instead.
+
+[skips]
+"tests/test_native_gpu_link_rivanna.py::test_the_rendered_a100_script_builds_triton_exe" = "requires an A100: the CPU suite skips it; its pass is the gpu-a100-80 GPU record"
+"tests/test_native_gpu_link_rivanna.py::test_the_launchers_ld_library_path_resolves_mpi_to_the_modules_and_libstdcpp_to_conda" = "requires an A100: the CPU suite skips it; its pass is the gpu-a100-80 GPU record"
+"tests/test_publishing.py::test_zenodo_sandbox_e2e" = "always-skipping e2e skeleton: needs a real analysis_dir and live sandbox credentials"
