@@ -4,22 +4,21 @@
 list:
     @just --list
 
-# Run all the formatting, linting, and testing commands
+# Run all the formatting, linting, and testing commands. The final `just check` runs the
+# static, admission, fast and isolated steps (scripts/check.py).
 qa:
     scripts/hook_env.sh --python 3.12 ruff format .
     scripts/hook_env.sh --python 3.12 ruff check . --fix
     scripts/hook_env.sh --python 3.12 ruff check --select I --fix .
-    scripts/hook_env.sh --python 3.12 ty check .
     scripts/hook_env.sh --python 3.12 python scripts/check_du_sentinel_sites.py
     scripts/hook_env.sh --python 3.12 python scripts/check_vocabulary_freeze.py
-    # Gate A's population, hosted on the low-barrier uv path so a contributor needs no
-    # conda env. The marker is stamped at COLLECTION by tests/conftest.py from each
-    # test's fixture closure, and the compile gate's skip fires later at fixture SETUP,
-    # so this selects the same tests under uv as under conda. That equality is ASSERTED
-    # here and checked by nothing -- do not record a count in this comment; the last one
-    # (2996/3195) was stale within weeks. `just test-fast` is the conda-hosted
-    # sibling that additionally PROVES the marker did the deselecting rather than PATH.
-    scripts/hook_env.sh --python 3.12 pytest -m "not slow and not compile_tier and not requires_snakemake_subprocess"
+    just check
+
+# The one local command: static, admission, eight fast slices and the isolated nodes
+# (scripts/check.py). `--only STEP` runs one step, `--workers N` changes the default 4,
+# and `--print-cluster-files` lists the files holding tests the local selections leave out.
+check *ARGS:
+    scripts/hook_env.sh --python 3.12 python scripts/check.py {{ARGS}}
 
 # Run all the tests for all the supported Python versions
 testall:
@@ -53,44 +52,6 @@ test *ARGS:
 test-gated *ARGS:
     @echo "Running GATED (compile tier required) with arg: {{ARGS}}"
     HHEMT_REQUIRE_COMPILE_TIER=1 PYTHONPATH="${PWD}/src/hhemt/suite" HHEMT_SUITE_LOGREPORT_OUT="${PWD}/suite_ledger_gated.jsonl" env -u VIRTUAL_ENV conda run --no-capture-output -n hhemt uv run --active --extra test --extra docs pytest -p _runner {{ARGS}}
-
-# GATE A -- the fast, waitable contributor gate. NOT the D70 gate.
-# Runs under conda ON PURPOSE: the toolchain is present there, so a green result proves
-# the MARKER deselected the compile tier rather than the PATH having skipped it.
-# pytest-admission refuses declared sinks unless HHEMT_COMPILE_VENUE names a permitted
-# venue, so an unexpected compile fails loudly without a recipe-specific arming token.
-test-fast *ARGS:
-    @echo "Gate A (fast tier) with arg: {{ARGS}}"
-    PYTHONPATH="${PWD}/src/hhemt/suite" HHEMT_SUITE_LOGREPORT_OUT="${PWD}/suite_ledger_fast.jsonl" env -u VIRTUAL_ENV conda run --no-capture-output -n hhemt uv run --active --extra test --extra docs pytest -p _runner -m "not slow and not compile_tier and not requires_snakemake_subprocess" {{ARGS}}
-
-# NO-COMPILE, NO-SUBPROCESS TIER -- everything that does not compile or run a solver and is not a Snakemake-subprocess
-# test. Solver compiles and runs belong to a cluster run, so `-m "not compile_tier"` leaves them out, and
-# pytest-admission refuses any test that still reaches a declared compile sink. The tests
-# marked `requires_snakemake_subprocess` (they start Snakemake as a child process) are NOT in this tier: run serially
-# they cost several times the rest of the pool together. No local workstation recipe runs them: they run in the CI
-# `isolated-nodes` job (its `HHEMT_COMPILE_VENUE=toolchain` relaxes the pytest-admission refusal, which refuses a
-# Snakemake launch in every other session) and in every Rivanna whole-suite array run.
-# ONE invocation: `--dist loadgroup` spreads every selected test over every core (`-n` equal to the core count) and
-# keeps each `xdist_group` on one worker, so the tests derived as `shared_runs_root` (tests/conftest.py) run together
-# on one worker while the rest are handed out one at a time, which has no consecutive-batch tail. The recipe exports
-# nothing for the runs root: an autouse fixture in tests/conftest.py points each unmarked test at an empty session
-# directory and leaves it unset for each marked one. `-p _runner` writes the JSONL ledger named by
-# HHEMT_SUITE_LOGREPORT_OUT.
-test-no-compile-no-subprocess *ARGS:
-    @echo "No-compile, no-subprocess tier, with arg: {{ARGS}}"
-    PYTHONPATH="${PWD}/src/hhemt/suite" HHEMT_SUITE_LOGREPORT_OUT="${PWD}/suite_ledger_no_compile_no_subprocess.jsonl" env -u VIRTUAL_ENV conda run --no-capture-output -n hhemt uv run --active --extra test --extra docs pytest -p _runner -n "$(nproc)" --dist loadgroup -m "not compile_tier and not requires_snakemake_subprocess" {{ARGS}}
-
-# F -- the whole-suite command for a machine that can build the solver. ONE non-interactive command: it checks free
-# disk against the footprint of every hhemt checkout on the machine, then runs every collected test outside the
-# cluster list and the credentialed set. Disk check passes: the session alone is declared a permitted build venue and
-# the solver is compiled into this checkout by the compile fixtures. Disk check fails: the refusal stays, every
-# `compile_tier` item is deselected and recorded as selected by H or solver-remainder, never as passed. F gates
-# nothing and claims no clearance for any node; it writes a per-test record. This recipe sets no venue itself:
-# scripts/full_suite.py hands the declaration to the pytest child it starts. `--free-bytes N` supplies the
-# free-byte reading in place of the measured one; the record path is `--record FILE`.
-test-full *ARGS:
-    @echo "Full suite (F) with arg: {{ARGS}}"
-    PYTHONPATH="${PWD}/src" env -u VIRTUAL_ENV conda run --no-capture-output -n hhemt uv run --active --extra test --extra docs python scripts/full_suite.py {{ARGS}}
 
 # Run all the tests, but on failure, drop into the debugger
 pdb *ARGS:
@@ -151,6 +112,7 @@ tag:
     git diff --quiet HEAD -- CITATION.cff pyproject.toml HISTORY.md
     python scripts/check_release_metadata.py
     just ruleset-check
+    git diff --quiet HEAD HEAD^2 && python scripts/release_gate.py --candidate HEAD^2
     echo "Tagging version v{{VERSION}}"
     git tag -a v{{VERSION}} -m "Creating version v{{VERSION}}"
     git push origin v{{VERSION}}
