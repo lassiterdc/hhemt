@@ -23,7 +23,7 @@ from hhemt.analysis import TRITONSWMM_analysis
 from hhemt.run_simulation import run_launch_stages
 from hhemt.scenario import TRITONSWMM_scenario
 from hhemt.version_migration import runner, state
-from hhemt.version_migration.exceptions import LayoutVersionError
+from hhemt.version_migration.exceptions import LayoutVersionError, MigrationConflictError
 from tests.test_hecras2d_adapter import _resume_scenario
 from tests.test_hecras_launch_phases import _hecras_launch_run, _StubPrepareAnalysis
 
@@ -94,9 +94,6 @@ def test_a_plan_that_is_not_a_finished_unrecorded_result_stays_and_is_reported(t
     _plan_hdf(unstable, "Unsteady Solver Failed")
     bare = names.tmp_hdf(sims / "b" / "out_hecras2d")
     _plan_hdf(bare, None)
-    damaged = names.tmp_hdf(sims / "c" / "out_hecras2d")
-    damaged.parent.mkdir(parents=True)
-    damaged.write_bytes(b"not an HDF file")
     recorded = names.tmp_hdf(sims / "d" / "out_hecras2d")
     _plan_hdf(recorded)
     (recorded.parent / launch_inputs.RECORD_NAME).write_text("")
@@ -107,13 +104,82 @@ def test_a_plan_that_is_not_a_finished_unrecorded_result_stays_and_is_reported(t
     for plan, reason in (
         (unstable, "Solution is 'Unsteady Solver Failed'"),
         (bare, "holds no Results/Unsteady/Summary Solution attribute"),
-        (damaged, "could not be read (OSError"),
     ):
         assert plan.is_file() and not names.solved_hdf(plan.parent).exists()
         (line,) = [x for x in lines if str(plan) in x]
         assert reason in line
     assert recorded.is_file() and not names.solved_hdf(recorded.parent).exists()
     assert not [x for x in lines if str(recorded) in x]
+
+
+@pytest.mark.parametrize("apply", [False, True], ids=["dry-run", "apply"])
+def test_an_unreadable_plan_in_any_folder_refuses_before_any_rename_or_record(tmp_path, apply):
+    root = _stamped(tmp_path / "analysis", 38)
+    member = root / "members" / "member_0"
+    finished, damaged = [], []
+    for index, (tree, key) in enumerate((tree, key) for tree in (root, member) for key in KEYS):
+        folder = _folder(tree, key)
+        good = names.tmp_hdf(folder.parent.parent / "event_id.1" / folder.name)
+        _plan_hdf(good)
+        finished.append(good)
+        bad = names.tmp_hdf(folder)
+        bad.parent.mkdir(parents=True)
+        bad.write_bytes(f"not an HDF file {index}".encode())
+        damaged.append(bad)
+    before = _files(root)
+
+    with pytest.raises(MigrationConflictError) as caught:
+        runner.run_migration(root, target=39, apply=apply)
+
+    message = str(caught.value)
+    assert all(f"{plan}: OSError" in message for plan in damaged)
+    assert not any(str(plan) in message for plan in finished)
+    assert "move it aside" in message and "migrate again" in message
+    assert _files(root) == before
+
+    for plan in damaged:
+        _plan_hdf(plan)
+    runner.run_migration(root, target=39, apply=True)
+
+    assert all(names.solved_hdf(plan.parent).is_file() and not plan.exists() for plan in finished + damaged)
+
+
+def test_every_unsearchable_folder_is_named_with_the_way_on(tmp_path):
+    root = _stamped(tmp_path / "analysis", 38)
+    output_folder = _folder(root, "hecras2d")
+    event = _folder(root / "members" / "member_0", "hecras2d").parent
+    finished = names.tmp_hdf(root / "sims" / "event_id.1" / output_folder.name)
+    _plan_hdf(finished)
+    for folder in (output_folder, event):
+        folder.mkdir(parents=True)
+        folder.chmod(0o000)
+    try:
+        with pytest.raises(MigrationConflictError) as caught:
+            runner.run_migration(root, target=39, apply=True)
+    finally:
+        for folder in (output_folder, event):
+            folder.chmod(0o755)
+
+    message = str(caught.value)
+    assert f"{output_folder}: PermissionError" in message and f"{event}: PermissionError" in message
+    assert "migrate again" in message
+    assert finished.is_file() and state.read_version_file(root).layout_version == 38
+
+
+def test_a_chain_that_refuses_at_39_records_38_and_continues_from_there(tmp_path):
+    root = _stamped(tmp_path, 37)
+    plan = names.tmp_hdf(_folder(root, "hecras2d"))
+    plan.parent.mkdir(parents=True)
+    plan.write_bytes(b"not an HDF file")
+
+    with pytest.raises(MigrationConflictError):
+        runner.run_migration(root, target=39, apply=True)
+
+    assert state.read_version_file(root).layout_version == 38
+    plan.rename(plan.with_name("moved_aside"))
+    again = runner.run_migration(root, target=39, apply=True)
+    assert again.current_version == 38 and len(again.migrations_applied) == 1
+    assert state.read_version_file(root).layout_version == 39
 
 
 def test_prepare_launch_inputs_starts_no_stage_on_a_migrated_folder(tmp_path, monkeypatch):

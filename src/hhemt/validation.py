@@ -3011,6 +3011,30 @@ def _validate_coupling_diagnostics(cfg_system: system_config, cfg_analysis: anal
                     current_value=True,
                     fix_hint=f"Return {name} to its default, or set swmm_diagnostic_exchange_hold=False",
                 )
+    if getattr(cfg_analysis, "swmm_exchange_end_of_step", 0) != 0:
+        # The solver refuses the end-of-step exchange with a coupling interval above 1, a lag, sub-steps, the head
+        # cap and a start from a checkpoint, so the refusal is made here, before an allocation is spent. A restart
+        # lacks the last level change, exchange, step length, area and pipe reaction the rule needs.
+        for name, default in (
+            ("swmm_coupling_interval", 1),
+            ("swmm_coupling_lag", 0),
+            ("swmm_substep", False),
+            ("swmm_flood_head_cap", 0),
+            ("hpc_restart_times_simulate", 0),
+        ):
+            value = interval if name == "swmm_coupling_interval" else getattr(cfg_analysis, name, default)
+            if value == default:
+                continue
+            # The default of hpc_restart_times_simulate is 2, which is refused, so its remedy names 0.
+            remedy = f"Return {name} to its default"
+            if name == "hpc_restart_times_simulate":
+                remedy = f"Set {name}=0"
+            result.add_error(
+                field="analysis.swmm_exchange_end_of_step",
+                message=f"swmm_exchange_end_of_step is refused by the solver with {name} set: {name}={value}",
+                current_value=1,
+                fix_hint=f"{remedy}, or set swmm_exchange_end_of_step=0",
+            )
     if getattr(cfg_analysis, "swmm_flood_head_cap", 0) != 0:
         result.add_warning(
             field="analysis.swmm_flood_head_cap",

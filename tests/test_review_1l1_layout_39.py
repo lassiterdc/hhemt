@@ -46,16 +46,19 @@ def test_a_folder_holding_both_names_is_a_conflict_that_changes_neither_file(tmp
     assert _layout(root) == 38
 
 
-def test_a_result_left_as_unreadable_is_renamed_by_restating_38_and_migrating_again(tmp_path):
+def test_an_unreadable_result_refuses_and_is_renamed_by_migrating_again_once_readable(tmp_path):
     root = _stamped_38(tmp_path)
     plan = names.tmp_hdf(root / "sims" / "event_id.0" / "out_hecras2d")
     plan.parent.mkdir(parents=True)
     plan.write_bytes(b"not readable yet")
-    runner.run_migration(root, target=39, apply=True)
-    assert plan.is_file() and _layout(root) == 39
+
+    with pytest.raises(MigrationConflictError, match="could not be read"):
+        runner.run_migration(root, target=39, apply=True)
+
+    assert plan.read_bytes() == b"not readable yet" and not names.solved_hdf(plan.parent).exists()
+    assert _layout(root) == 38
 
     _plan_hdf(plan)
-    runner.baseline(root, 38, force=True)
     runner.run_migration(root, target=39, apply=True)
 
     assert names.solved_hdf(plan.parent).is_file() and not plan.exists()

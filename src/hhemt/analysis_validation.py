@@ -144,6 +144,103 @@ class ValidationReport:
 # ---------------------------------------------------------------------------
 
 
+def _open_raster_or_none(opener):
+    """Open a processed raster, returning ``None`` when it is absent or unreadable.
+
+    A missing raster is a setup failure this check reports as an issue; it must not raise out
+    of the validation report, whose caller (``export_scenario_status``) declares the report
+    file as an output and therefore fails the whole rule on an uncaught read error.
+    """
+    try:
+        return opener()
+    except OSError:
+        return None
+
+
+def _system_setup_targets(analysis: TRITONSWMM_analysis) -> list[tuple[str | None, object, object]]:
+    """``(member_ids, cfg_analysis, system)`` for every distinct system ``analysis`` executes.
+
+    A sensitivity master runs its rows' systems, not the primary template's: a row
+    that overlays ``system.target_dem_resolution`` runs on a system whose processed DEM and
+    Manning's rasters carry that row's resolution, while the master's ``_system`` can name a
+    resolution no row ever processes. Reading the master's raster paths then raised
+    ``RasterioIOError`` for a file that was never written. The systems are read from the
+    compile targets, not from ``sensitivity.members``: a member removed after consolidation
+    leaves ``members``, and a sweep with every member removed would otherwise be judged on
+    no system at all. Each system is inspected once, labelled with the rows that run on it.
+    """
+    if getattr(analysis.cfg_analysis, "toggle_sensitivity_analysis", None) is True:
+        sensitivity = getattr(analysis, "sensitivity", None)
+        if sensitivity is not None:
+            run_by: dict[int, tuple[object, list[str]]] = {}
+            for target in sensitivity.unique_system_targets:
+                for member_id in target.analysis_ids:
+                    system = target.member_systems.get(member_id, target.system)
+                    run_by.setdefault(id(system), (system, []))[1].append(str(member_id))
+            return [(",".join(ids), analysis.cfg_analysis, system) for system, ids in run_by.values()]
+    return [(None, analysis.cfg_analysis, analysis._system)]
+
+
+def _system_setup_for_one(cfg_analysis, sys) -> tuple[list[dict], list[str]]:
+    """``(issues, disclosures)`` for one system's compilation and processed rasters."""
+    issues: list[dict] = []
+    disclosures: list[str] = []
+
+    # Compilation checks apply to NATIVE mode only. In container mode setup skips
+    # the on-cluster compile (setup_workflow.py _native_compile) — the SIF carries
+    # the binary — so compilation_*_successful is legitimately False and the sim runs
+    # `apptainer exec {sif} {exe_in_sif}` (run_simulation.py). Appending a compilation
+    # issue here would force validation_report.json overall_passed:false on a valid
+    # container run. The DEM/Mannings checks below still run in both modes.
+    if cfg_analysis.execution_environment != "container":
+        declarations = [registry.descriptor(key) for key in system_adapter_keys(sys)]
+        # Keep the public diagnostic order (coupled first) independently of selection order.
+        for declared in sorted(declarations, key=lambda d: not d.is_coupled):
+            if declared.compilation_success_attr and not getattr(sys, declared.compilation_success_attr):
+                issues.append({"detail": f"{declared.compilation_label} compilation failed"})
+
+    # Manning's n is read only by a TRITON-family cfg, and only when it is not constant: no other enabled model
+    # consumes the raster, so it is certified only then (and its absence is disclosed in the summary otherwise).
+    from hhemt.system import mannings_unneeded_reason
+
+    mannings_skipped = mannings_unneeded_reason(sys)
+    mannings_needed = mannings_skipped is None
+    dem = _open_raster_or_none(lambda: sys.processed_dem_rds)
+    manning = _open_raster_or_none(lambda: sys.mannings_rds) if mannings_needed else None
+    if dem is None:
+        issues.append({"detail": "DEM not created"})
+    if mannings_needed and manning is None:
+        issues.append({"detail": "Mannings not created"})
+    if dem is not None and manning is not None and dem.shape != manning.shape:
+        issues.append({"detail": f"DEM dimensions {dem.shape} != Mannings dimensions {manning.shape}"})
+    if dem is not None and (len(dem.shape) != 3 or dem.shape[0] != 1):
+        issues.append({"detail": f"Expected DEM dimensions (1, rows, cols), got {dem.shape}"})
+
+    if mannings_skipped is not None:
+        disclosures.append(f"Manning's raster not checked: {mannings_skipped}, so no enabled model reads it.")
+    # Disclosed denominator: `passed` derives from len(issues)==0 and
+    # therefore cannot distinguish "evaluated and found nothing" from "did not
+    # evaluate". A system that declares a GPU backend but resolves NO GPU build dir
+    # (the sensitivity-master template, whose GPU hardware varies per member)
+    # ABSTAINS on the GPU compile term; name that in the artifact itself.
+    if cfg_analysis.execution_environment != "container" and sys.gpu_compilation_backend:
+        _abstained = [
+            declared.compilation_label
+            for declared in sorted(
+                (registry.descriptor(key) for key in system_adapter_keys(sys)), key=lambda d: not d.is_coupled
+            )
+            if declared.gpu_compile_path_attr and getattr(sys.sys_paths, declared.gpu_compile_path_attr) is None
+        ]
+        if _abstained:
+            disclosures.append(
+                f"GPU compile term not evaluated for {', '.join(_abstained)}: this system "
+                "declares a GPU backend but resolves no GPU build dir (a sweep-level template; "
+                "GPU hardware varies per member). CPU term evaluated; per-hardware GPU "
+                "compile status is certified downstream by each member's own system."
+            )
+    return issues, disclosures
+
+
 def check_system_setup(analysis: TRITONSWMM_analysis) -> CheckResult:
     """System-level: compilation success for enabled models + DEM/Mannings present.
 
@@ -161,64 +258,28 @@ def check_system_setup(analysis: TRITONSWMM_analysis) -> CheckResult:
     re-certifies it, so gating it would genuinely weaken this check. The Manning's half applies when an
     enabled TRITON-family model reads a Manning's raster (Manning's n not constant), and is disclosed in the
     summary as not checked otherwise.
+
+    A sensitivity master is judged by each system its rows run on: the master's
+    ``_system`` is a template whose raster resolution may differ from every member's
+    (``system.target_dem_resolution`` overlay), so its raster paths can name files never
+    written.
     """
-    sys = analysis._system
     issues: list[dict] = []
-
-    # Compilation checks apply to NATIVE mode only. In container mode setup skips
-    # the on-cluster compile (setup_workflow.py _native_compile) — the SIF carries
-    # the binary — so compilation_*_successful is legitimately False and the sim runs
-    # `apptainer exec {sif} {exe_in_sif}` (run_simulation.py). Appending a compilation
-    # issue here would force validation_report.json overall_passed:false on a valid
-    # container run. The DEM/Mannings checks below still run in both modes.
-    if analysis.cfg_analysis.execution_environment != "container":
-        declarations = [registry.descriptor(key) for key in system_adapter_keys(sys)]
-        # Keep the public diagnostic order (coupled first) independently of selection order.
-        for declared in sorted(declarations, key=lambda d: not d.is_coupled):
-            if declared.compilation_success_attr and not getattr(sys, declared.compilation_success_attr):
-                issues.append({"detail": f"{declared.compilation_label} compilation failed"})
-
-    # Manning's n is read only by a TRITON-family cfg, and only when it is not constant: no other enabled model
-    # consumes the raster, so it is certified only then (and its absence is disclosed in the summary otherwise).
-    from hhemt.system import mannings_unneeded_reason
-
-    mannings_skipped = mannings_unneeded_reason(sys)
-    mannings_needed = mannings_skipped is None
-    dem = sys.processed_dem_rds
-    manning = sys.mannings_rds if mannings_needed else None
-    if dem is None:
-        issues.append({"detail": "DEM not created"})
-    if mannings_needed and manning is None:
-        issues.append({"detail": "Mannings not created"})
-    if dem is not None and manning is not None and dem.shape != manning.shape:
-        issues.append({"detail": f"DEM dimensions {dem.shape} != Mannings dimensions {manning.shape}"})
-    if dem is not None and (len(dem.shape) != 3 or dem.shape[0] != 1):
-        issues.append({"detail": f"Expected DEM dimensions (1, rows, cols), got {dem.shape}"})
+    disclosures: list[str] = []
+    for member_id, cfg_analysis, sys in _system_setup_targets(analysis):
+        system_issues, system_disclosures = _system_setup_for_one(cfg_analysis, sys)
+        for issue in system_issues:
+            if member_id is not None:
+                issue = {"detail": f"member_{member_id}: {issue['detail']}"}
+            issues.append(issue)
+        for disclosure in system_disclosures:
+            if disclosure not in disclosures:
+                disclosures.append(disclosure)
 
     passed = not issues
     summary = "System setup OK" if passed else f"System setup failed ({_count(len(issues), 'issue')})"
-    if mannings_skipped is not None:
-        summary += f" [Manning's raster not checked: {mannings_skipped}, so no enabled model reads it.]"
-    # Disclosed denominator: `passed` derives from len(issues)==0 and
-    # therefore cannot distinguish "evaluated and found nothing" from "did not
-    # evaluate". A system that declares a GPU backend but resolves NO GPU build dir
-    # (the sensitivity-master template, whose GPU hardware varies per member)
-    # ABSTAINS on the GPU compile term; name that in the artifact itself.
-    if analysis.cfg_analysis.execution_environment != "container" and sys.gpu_compilation_backend:
-        _abstained = [
-            declared.compilation_label
-            for declared in sorted(
-                (registry.descriptor(key) for key in system_adapter_keys(sys)), key=lambda d: not d.is_coupled
-            )
-            if declared.gpu_compile_path_attr and getattr(sys.sys_paths, declared.gpu_compile_path_attr) is None
-        ]
-        if _abstained:
-            summary += (
-                f" [GPU compile term not evaluated for {', '.join(_abstained)}: this system "
-                "declares a GPU backend but resolves no GPU build dir (a sweep-level template; "
-                "GPU hardware varies per member). CPU term evaluated; per-hardware GPU "
-                "compile status is certified downstream by each member's own system.]"
-            )
+    for disclosure in disclosures:
+        summary += f" [{disclosure}]"
     return CheckResult(name="System setup", level="system", passed=passed, summary=summary, details=issues)
 
 

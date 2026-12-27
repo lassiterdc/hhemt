@@ -6018,3 +6018,7 @@ non_breaking_allowlist:
     layout_signature: 0c81ce94034ff619def0a22b2250f3319f2efcbb6b02502b59b0afa58c605ecd
     justification: |-
       Adds one solver commit to the three container commit sets and edits their comments; no path, file name, store or log field changes, so no on-disk layout moves.
+  - path: src/hhemt/version_migration/versions/V0039__hecras_published_results.py
+    layout_signature: 4bc6395ed726ab2287a3cc65f93aab1a352f8c0e23b166ea26ad34fffb0ce285
+    justification: |-
+      V0039 plans the same renames of the same files as before, so a tree it migrates has the same layout 39 paths and names. The change is a refusal: an unreadable plan HDF or an unsearchable folder now stops the migration before any rename and before layout 39 is recorded. No on-disk state that an existing analysis reads changes, so no bump is owed (change 1227-1307, gate G74).

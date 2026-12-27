@@ -705,6 +705,8 @@ class TRITONSWMM_analysis_post_processing:
             out["swmm_head_tolerance_m"] = float(cfg.swmm_head_tolerance_m)
         if getattr(cfg, "swmm_node_area_mean", 0) != 0:
             out["swmm_node_area_mean"] = int(cfg.swmm_node_area_mean)
+        if getattr(cfg, "swmm_exchange_end_of_step", 0) != 0:
+            out["swmm_exchange_end_of_step"] = int(cfg.swmm_exchange_end_of_step)
         return out
 
     def _coupling_captures(self) -> tuple:

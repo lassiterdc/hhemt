@@ -1977,6 +1977,12 @@ include = ["tests/test_emit_zip_rewrite_under_policy_review.py"]
 invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_exchange_end_of_step_field.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_execution_locus_resolver.py"]
 
 [tool.ty.overrides.rules]
@@ -3157,6 +3163,12 @@ invalid-return-type = "ignore"
 unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_review_exchange_end_of_step_toolkit.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_review_flood_depth_relabel.py"]
 
 [tool.ty.overrides.rules]
@@ -3238,6 +3250,13 @@ include = ["tests/test_review_synth_factory_failure_budget.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_review_system_directory_migration.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_review_t1_node_volume.py"]
@@ -3997,6 +4016,12 @@ include = ["tests/test_system_compile_flag_abstention.py"]
 invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
+include = ["tests/test_system_setup_sensitivity_members.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
 include = ["tests/test_system_tree_pointer.py"]
 
 [tool.ty.overrides.rules]
@@ -4181,6 +4206,12 @@ include = ["tests/test_version_migration_swmm_run_variables.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_version_migration_system_directory.py"]
+
+[tool.ty.overrides.rules]
+unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_version_migration_v0028.py"]
