@@ -13,7 +13,6 @@ import tomllib
 from pathlib import Path
 
 import pytest
-import yaml
 
 pytestmark = pytest.mark.contract("admission-sink-table")
 
@@ -218,7 +217,8 @@ def test_simulation_admissions_are_sorted_exact_ids_from_the_declared_file():
     assert all(".py::" in entry and "*" not in entry and "?" not in entry for entry in entries)
 
 
-def test_process_concurrency_monitoring_is_enabled_but_deselected_outside_rivanna():
+def test_process_concurrency_monitoring_is_enabled_and_not_unconditionally_skipped():
+    """The process-concurrency test carries no source-level skip or skipif decorator."""
     node = "tests/test_synth_04_multisim_with_snakemake.py::test_snakemake_workflow_concurrency_and_process_monitoring"
     filename, _, name = node.partition("::")
     tree = ast.parse((_ROOT / filename).read_text(encoding="utf-8"))
@@ -231,13 +231,6 @@ def test_process_concurrency_monitoring_is_enabled_but_deselected_outside_rivann
     ]
     assert "pytest.mark.skip" not in decorators
     assert "pytest.mark.skipif" not in decorators
-    workflow = yaml.safe_load((_ROOT / ".github/workflows/compile-tests.yml").read_text(encoding="utf-8"))
-    step = next(
-        step
-        for step in workflow["jobs"]["compile-synth-render-gate"]["steps"]
-        if step.get("name") == "Compile-bearing synth render-gate tests (serial, toolchain-required)"
-    )
-    assert f"--deselect {node}" in step["run"]
 
 
 if __name__ == "__main__":

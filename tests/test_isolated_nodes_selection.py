@@ -1,17 +1,16 @@
-"""The isolated-node list, its two selections, and the workflows that must not restate it.
+"""The isolated-node list, its two groups, and the job selection that must not restate it.
 
-Problem this file pins. `tests/isolated_nodes.toml` is the ONE place a listed node id is written. The CI shard step
-and the fan-in's unsharded collection exclude the list through `--isolated-nodes exclude`; test.yml's
-`isolated-nodes` job and memory-budget.yml run the `gating` and `nonrequired` groups through
-`scripts/ci/run_isolated_nodes.py`. Two failures are silent: a workflow that spelled a listed id keeps running a test
-the list moved (or stops running one it did not), and a selection that excludes less than the list says lets a
-measured test back into a shared xdist worker, where its peak depends on whichever test ran before it. Both are
-cheap to write and invisible in a green run, so both are measured here against the list itself, never against a
-second copy of it.
+Problem this file pins. `tests/isolated_nodes.toml` is the ONE place a listed node id is written. `tests/jobs.yml`'s
+local fast command excludes the list through `--isolated-nodes exclude`, and its local isolated command runs the
+`local` group through `scripts/ci/run_isolated_nodes.py`. Two failures are silent: a selection that spelled a listed
+id keeps running a test the list moved (or stops running one it did not), and a selection that excludes less than the
+list says lets a measured test back into a shared xdist worker, where its peak depends on whichever test ran before
+it. Both are cheap to write and invisible in a green run, so both are measured here against the list itself, never
+against a second copy of it.
 
-The selections are executed exactly as AC-2.1 spells them. `tests/conftest.py` registers the options and owns the
-matching rule (`_isolated_entry_matches`), so this file compares the collection with the list using the production
-matcher rather than a reimplementation.
+The selections are executed exactly as the local commands spell them. `tests/conftest.py` registers the options and
+owns the matching rule (`_isolated_entry_matches`), so this file compares the collection with the list using the
+production matcher rather than a reimplementation.
 """
 
 from __future__ import annotations
@@ -33,8 +32,7 @@ pytestmark = pytest.mark.contract("ci-node-isolation")
 
 _REPO = Path(__file__).resolve().parents[1]
 _LIST = _REPO / "tests" / "isolated_nodes.toml"
-_TEST_WORKFLOW = _REPO / ".github" / "workflows" / "test.yml"
-_MEMORY_WORKFLOW = _REPO / ".github" / "workflows" / "memory-budget.yml"
+_JOBS = _REPO / "tests" / "jobs.yml"
 
 # The shape `pytest --collect-only -q` prints one selected node per line; warnings and the footer do not match.
 _NODE_ID = re.compile(r"^\S+\.py::")
@@ -85,8 +83,8 @@ def test_exclude_lists_none_of_the_lists_items():
     (`tests/test_review_1j3_memory_budget_review` would also match a neighbouring file's name); ignoring the list
     file.
     Input class: every item `pytest --collect-only -q` prints over `tests` under the exclusion.
-    Why required: the shard step and the fan-in's collection both rely on this being the list's population, node for
-    node, so a measured test cannot return to a shared xdist worker.
+    Why required: the local fast command relies on this being the list's population, node for node, so a measured
+    test cannot return to a shared xdist worker.
     What kills it: dropping `[` from the match, or deselecting by file name prefix.
     Second correct implementation: any matcher that agrees with `_isolated_entry_matches`; the assertion reads ids.
     """
@@ -97,33 +95,31 @@ def test_exclude_lists_none_of_the_lists_items():
     assert not leaked, f"{len(leaked)} listed item(s) survived `--isolated-nodes exclude`: {leaked[:10]}"
 
 
-def test_only_gating_lists_exactly_the_gating_entries_items():
-    """Property: `--isolated-nodes only --isolated-group gating` is exactly the gating entries' items.
+def test_only_local_lists_exactly_the_local_entries_items():
+    """Property: `--isolated-nodes only --isolated-group local` is exactly the local entries' items.
 
     Class: NEW CAPABILITY. Plausible wrong implementations: `only` keeping the whole selection (the group ignored);
-    `only` keeping the `nonrequired` group (a swapped literal); the group compared against the entry's `reason`
-    instead of its `group`.
+    `only` keeping the `cluster` group (a swapped literal); the group compared against the entry's `reason` instead
+    of its `group`.
     Input class: every item `pytest --collect-only -q` prints over `tests` under the group selection.
-    Why required: the `isolated-nodes` job is what runs the gating half, and memory-budget.yml the nonrequired half;
-    a swapped group would leave the gating measurements in the shard and the nonrequired ones in a required job.
+    Why required: the local isolated command is what runs the local half, and the cluster group stays for the
+    cluster job and Rivanna; a swapped group would leave the local measurements in the fast selection.
     What kills it: reading `reason` where the group is meant, or dropping the group comparison.
     Second correct implementation: any matching rule shared with production; the assertion compares matched ids.
     """
     entries = _entries()
-    gating = {entry["id"] for entry in entries if entry["group"] == "gating"}
-    listed = _collect("--isolated-nodes", "only", "--isolated-group", "gating", "tests")
+    local = {entry["id"] for entry in entries if entry["group"] == "local"}
+    listed = _collect("--isolated-nodes", "only", "--isolated-group", "local", "tests")
 
     matched = _matched_entries(listed, entries)
-    assert matched == gating, (
-        f"the gating selection matched {sorted(matched)} but the gating entries are {sorted(gating)}"
-    )
-    # The exact-items half: each gating entry selects at least one printed id, and no printed id comes from another
+    assert matched == local, f"the local selection matched {sorted(matched)} but the local entries are {sorted(local)}"
+    # The exact-items half: each local entry selects at least one printed id, and no printed id comes from another
     # entry (a file-level entry would otherwise pull a neighbour's items in with the group).
     for entry in entries:
-        if entry["group"] != "gating":
+        if entry["group"] != "local":
             continue
         assert any(_isolated_entry_matches(entry["id"], node_id) for node_id in listed), entry["id"]
-    assert all(any(_isolated_entry_matches(entry_id, node_id) for entry_id in gating) for node_id in listed)
+    assert all(any(_isolated_entry_matches(entry_id, node_id) for entry_id in local) for node_id in listed)
 
 
 def test_every_listed_id_names_a_test_that_exists():
@@ -133,9 +129,9 @@ def test_every_listed_id_names_a_test_that_exists():
     Input class: every entry of tests/isolated_nodes.toml.
     Why required: a listed test that does not exist cannot be isolated, and its absence must be visible.
     What kills it: renaming or moving a listed test without moving its entry.
-    Second correct implementation: a dynamic check against collection (`admission-plugin`'s list check
-    is the same property over every configured list); this file reads the source because AC-2.1's gate collects a
-    single selection and this property must hold for the nonrequired entries too.
+    Second correct implementation: a dynamic check against collection (`admission-plugin`'s list check is the same
+    property over every configured list); this file reads the source because the gate collects a single selection and
+    this property must hold for the cluster entries too.
     """
     for entry in _entries():
         path_text, _, function = entry["id"].partition("::")
@@ -147,70 +143,62 @@ def test_every_listed_id_names_a_test_that_exists():
             assert function in names, f"{entry['id']}: no function named {function!r} in {path_text}"
 
 
-def test_the_workflows_name_no_listed_node_id():
-    """Property: neither test.yml nor memory-budget.yml spells a listed node id.
+def test_the_job_selection_names_no_listed_node_id():
+    """Property: tests/jobs.yml spells no listed node id.
 
-    Class: NEW CAPABILITY. Plausible wrong implementation: keeping the old hand-written `--deselect` names (or the
-    old node list in memory-budget.yml) beside the new selection, so the workflow still owns a second copy of the
-    list and the two drift.
+    Class: NEW CAPABILITY. Plausible wrong implementation: keeping the old hand-written `--deselect` names (or a
+    node list) beside the group selection, so the selection owns a second copy of the list and the two drift.
     Input class: every entry of the list, as a full node id and as its `file::function` form.
-    Why required: DR-7 makes the list authoritative; a workflow's copy is the failure the list exists to remove, and
-    AC-2.1 asserts the absence.
-    What kills it: pasting an entry id into a workflow comment or command.
+    Why required: DR-7 makes the list authoritative; a selection's copy is the failure the list exists to remove.
+    What kills it: pasting an entry id into tests/jobs.yml in a comment or command.
     Second correct implementation: none; the id must live in the list only.
     """
     entries = _entries()
-    for path in (_TEST_WORKFLOW, _MEMORY_WORKFLOW):
-        text = path.read_text(encoding="utf-8")
-        for entry in entries:
-            node_id = entry["id"]
-            without_tests_prefix = node_id.partition("/")[2]
-            for spelling in (node_id, without_tests_prefix):
-                assert spelling not in text, f"{path.name} names the listed node id {spelling!r}"
+    text = _JOBS.read_text(encoding="utf-8")
+    for entry in entries:
+        node_id = entry["id"]
+        without_tests_prefix = node_id.partition("/")[2]
+        for spelling in (node_id, without_tests_prefix):
+            assert spelling not in text, f"{_JOBS.name} names the listed node id {spelling!r}"
 
 
-def test_the_workflows_select_by_the_list_and_run_each_item_through_the_launcher():
-    """Property: test.yml excludes the list and runs `gating` through the launcher; memory-budget.yml runs
-    `nonrequired` the same way; neither keeps a `--deselect` line.
+def test_the_job_selection_excludes_the_list_and_runs_local_through_the_launcher():
+    """Property: tests/jobs.yml excludes the list in its fast command and runs `local` through the launcher; it
+    keeps no `--deselect` line.
 
     Class: NEW CAPABILITY. Plausible wrong implementations: the launcher added but the old `--deselect` lines left in
-    place (the measured tests run twice); the `nonrequired` group left as the old hand-written node list; the
-    launcher invoked without `--`, so its pytest arguments are read as its own.
-    Input class: the command lines of both workflows (whole-line comments are not read).
+    place (the measured tests run twice); the `local` group left as a hand-written node list; the launcher invoked
+    without `--`, so its pytest arguments are read as its own.
+    Input class: the command lines of tests/jobs.yml (whole-line comments are not read).
     Why required: AC-2.1's "`--isolated-nodes exclude` replaces the four `--deselect` lines" and DR-7's "every job
     that selects a listed node runs it through the script".
     What kills it: restoring a `--deselect`, or passing a node id instead of the group.
     Second correct implementation: any argument order, any YAML spacing; the test reads substrings of the commands.
     """
-    test_commands = _without_comment_lines(_TEST_WORKFLOW.read_text(encoding="utf-8"))
-    memory_commands = _without_comment_lines(_MEMORY_WORKFLOW.read_text(encoding="utf-8"))
+    commands = _without_comment_lines(_JOBS.read_text(encoding="utf-8"))
 
-    assert "--deselect" not in test_commands, "test.yml still carries a --deselect line"
-    assert test_commands.count("--isolated-nodes exclude") == 2, (
-        "test.yml must pass `--isolated-nodes exclude` in the shard step and in the fan-in's unsharded collection"
+    assert "--deselect" not in commands, "tests/jobs.yml still carries a --deselect line"
+    assert commands.count("--isolated-nodes exclude") == 1, (
+        "tests/jobs.yml must pass `--isolated-nodes exclude` once, in the fast command"
     )
-    launcher = "uv run --no-sync python scripts/ci/run_isolated_nodes.py -- "
-    gating = _launcher_invocations(test_commands, "isolated-nodes")
-    assert len(gating) == 1, gating
-    assert gating[0].startswith(launcher), gating[0]
-    assert gating[0].endswith("--isolated-nodes only --isolated-group gating"), gating[0]
-    nonrequired = _launcher_invocations(memory_commands, "memory-budget")
-    assert len(nonrequired) == 1, nonrequired
-    assert nonrequired[0].startswith(launcher), nonrequired[0]
-    assert nonrequired[0].endswith("--isolated-nodes only --isolated-group nonrequired"), nonrequired[0]
+    launcher = "python scripts/ci/run_isolated_nodes.py -- "
+    local = _launcher_invocations(commands, "local")
+    assert len(local) == 1, local
+    assert local[0].startswith(launcher), local[0]
+    assert local[0].endswith("--isolated-nodes only --isolated-group local"), local[0]
 
 
-def test_launcher_listing_keeps_the_gating_job_separate_from_diagnostic_harness_commands():
+def test_launcher_listing_keeps_the_local_job_separate_from_diagnostic_harness_commands():
     workflow = """
 jobs:
-  isolated-nodes:
+  local:
     steps:
-      - run: python scripts/ci/run_isolated_nodes.py -- tests --isolated-nodes only --isolated-group gating
+      - run: python scripts/ci/run_isolated_nodes.py -- tests --isolated-nodes only --isolated-group local
   diagnostic:
     steps:
       - run: python other/scripts/ci/run_isolated_nodes.py --nodes test_subject.py::test_one
 """
-    gating = _launcher_invocations(workflow, "isolated-nodes")
-    assert len(gating) == 1
-    assert gating[0].endswith("--isolated-group gating")
-    assert _launcher_invocations(workflow, "diagnostic") != gating
+    local = _launcher_invocations(workflow, "local")
+    assert len(local) == 1
+    assert local[0].endswith("--isolated-group local")
+    assert _launcher_invocations(workflow, "diagnostic") != local

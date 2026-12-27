@@ -1,0 +1,23 @@
+# The single source of local and cluster test selection. pytest-admission reads it through
+# [tool.pytest-admission.jobs] in pyproject.toml; scripts/check.py reads it to run `just check`.
+# check.py adds the slice (--ci-shard K/8), worker (-n N --dist loadgroup) and
+# record (--ci-shard-record FILE) arguments to the fast command; as written, the two
+# local commands select the whole local population.
+jobs:
+  local:
+    steps:
+      - name: fast
+        run: >-
+          pytest tests
+          -m "not slow and not compile_tier and not requires_snakemake_subprocess and not cluster_only and not rivanna_only and not publish_e2e and not globus_e2e"
+          --isolated-nodes exclude
+      - name: isolated
+        run: >-
+          python scripts/ci/run_isolated_nodes.py --
+          tests
+          -m "not slow and not compile_tier and not requires_snakemake_subprocess and not cluster_only and not rivanna_only and not publish_e2e and not globus_e2e"
+          --isolated-nodes only --isolated-group local
+  cluster:
+    steps:
+      - name: cluster
+        run: pytest tests

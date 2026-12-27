@@ -8,8 +8,8 @@ xdist worker, and a wall-clock bound competes with that test's work. DR-7 keeps 
 
 Usage
 -----
-    python scripts/ci/run_isolated_nodes.py -- tests --isolated-nodes only --isolated-group gating
-    python scripts/ci/run_isolated_nodes.py -- tests -m "not slow" --isolated-nodes only --isolated-group nonrequired
+    python scripts/ci/run_isolated_nodes.py -- tests --isolated-nodes only --isolated-group local
+    python scripts/ci/run_isolated_nodes.py -- tests -m "not slow" --isolated-nodes only --isolated-group local
     python scripts/ci/run_isolated_nodes.py --nodes tests/test_x.py::test_a tests/test_x.py::test_b
     python scripts/ci/run_isolated_nodes.py -- tests/test_x.py
 
@@ -19,10 +19,7 @@ no collection of its own.
 
 Each item runs as `python -m pytest -p no:xdist {node id} --junitxml={dir}/{NNN}_{id}.xml` in the CURRENT working
 directory, so the launcher may live in a harness checkout while the tests, their conftest and their dependencies are
-the subject checkout it is run in (DR-8). When `HHEMT_EFFECTIVE_INPUTS` is set, the command also carries
-`-p record_effective_inputs` (DR-21): the plugin is named on the command line of each per-node process and never
-through `PYTEST_PLUGINS`, so a test that starts a child pytest does not inherit it. The caller puts the harness
-`scripts/ci` on `PYTHONPATH`. For the same reason this file uses the standard library only: the harness
+the subject checkout it is run in (DR-8). For the same reason this file uses the standard library only: the harness
 and the subject are checked out at different commits.
 
 Exit status: 0 when every item passed, 1 when any item failed. A collection that fails or selects nothing
@@ -32,7 +29,6 @@ propagates pytest's own exit status, because an isolated run that quietly execut
 from __future__ import annotations
 
 import argparse
-import os
 import re
 import shlex
 import subprocess
@@ -101,8 +97,6 @@ def _junit_path(junit_dir: Path, position: int, node_id: str) -> Path:
 def _run_item(node_id: str, junit_path: Path, position: int, total: int) -> int:
     """Run one item in its own process; return its exit status."""
     command = [sys.executable, "-m", "pytest", "-p", "no:xdist"]
-    if os.environ.get("HHEMT_EFFECTIVE_INPUTS"):
-        command += ["-p", "record_effective_inputs"]
     command += [node_id, f"--junitxml={junit_path}", "-o", "junit_family=xunit1"]
     print(f"[run-isolated-nodes] process {position}/{total}: {node_id}", flush=True)
     print(f"[run-isolated-nodes] $ {shlex.join(command)}", flush=True)

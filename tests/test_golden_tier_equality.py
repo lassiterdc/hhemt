@@ -70,6 +70,8 @@ from tests.test_launch_command_check_roles import BASE_COMMIT
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
+pytestmark = pytest.mark.contract("golden-tier-equality")
+
 #: The three arms of the multi-sim golden (SPEC section 1), each with the prefix its per-scenario stores carry
 #: and the consolidated-tree family it lands in (SPEC section 8). Both spellings are the golden's own published
 #: layout, written here rather than read from the registry: a check that DERIVED them from the code under test
@@ -241,13 +243,16 @@ if __name__ == "__main__":
 
 
 def _driver_env(tree: Path) -> dict[str, str]:
-    """This tree's ``src`` on ``PYTHONPATH``, with the scheduler's environment removed.
+    """This tree's ``src`` first on ``PYTHONPATH``, with the scheduler's environment removed.
 
     ``PYTHONPATH`` is what makes the driver run the tree it was handed rather than the main checkout's editable
-    install, and a SLURM variable left set would make the analysis construct a cluster launch path.
+    install. Existing entries are preserved after ``tree/src`` so a wrapper's distribution-metadata record (the
+    hook environment's ``hhemt_meta`` dist-info) still resolves ``importlib.metadata`` while the driver's own
+    tree supplies the code. A SLURM variable left set would make the analysis construct a cluster launch path.
     """
     env = dict(os.environ)
-    env["PYTHONPATH"] = str(tree / "src")
+    existing = env.get("PYTHONPATH")
+    env["PYTHONPATH"] = f"{tree / 'src'}{os.pathsep}{existing}" if existing else str(tree / "src")
     for name in list(env):
         if name.startswith("SLURM"):
             env.pop(name)

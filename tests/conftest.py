@@ -147,9 +147,9 @@ def pytest_configure(config):
     result_record.register(config)
 
 
-# CI SHARDING. The Actions `build` check runs the fast tier across a matrix of runners, each running every test file
-# whose stable hash falls in its residue class, so the wall clock is the slowest shard and not the whole tier. The
-# fan-in job in .github/workflows/test.yml checks that the shards together ran exactly the unsharded selection.
+# CI SHARDING. `just check`'s fast step runs the fast tier in eight slices, each running every test file whose
+# stable hash falls in its residue class, so the wall clock is the slowest slice and not the whole tier. The step
+# checks that the slices together ran exactly the unsharded selection.
 #
 # The shard key is the test FILE, not the test: tests in one file share module-scope state and the compile-tier
 # fixtures are built per file, so a per-test split would build each tree on several runners. The key is a SHA-256 of
@@ -179,7 +179,7 @@ def pytest_addoption(parser):
     """Register `--ci-shard K/N`, `--ci-shard-record FILE`, `--isolated-nodes MODE` and `--isolated-group NAME`.
 
     A bare `pytest` run does not see them, because this conftest loads before option parsing only when `tests` is a
-    path argument; test.yml and memory-budget.yml pass it."""
+    path argument; scripts/check.py passes it."""
     result_record.add_options(parser)
     group = parser.getgroup("hhemt-ci-shard", "CI sharding of the fast tier")
     group.addoption(
@@ -208,7 +208,7 @@ def pytest_addoption(parser):
         "--isolated-group",
         metavar="NAME",
         default=None,
-        help="the entry group `--isolated-nodes only` selects (`gating` or `nonrequired`)",
+        help="the entry group `--isolated-nodes only` selects (`local` or `cluster`)",
     )
 
 
@@ -218,14 +218,14 @@ _CI_SHARD_BARE_NODEID = pytest.StashKey[str]()
 
 
 class _CiShardPlugin:
-    """Deselect by test-file hash and record the selection, for the CI `build` fan-in's partition check."""
+    """Deselect by test-file hash and record the selection, for `scripts/check.py`'s partition check."""
 
     def __init__(self, shard, record_path):
         self._shard = shard
         self._record_path = record_path
 
     # `tryfirst` puts this ahead of pytest-xdist's worker hook, which appends `@<xdist_group>` to every grouped
-    # item's node id. The ids are captured here, before the suffix, because the fan-in's unsharded
+    # item's node id. The ids are captured here, before the suffix, because `scripts/check.py`'s unsharded
     # `pytest --collect-only -q` runs without xdist and prints the bare id; a recorded id carrying the suffix would
     # never equal it and the partition check would report every grouped test as missing.
     @pytest.hookimpl(tryfirst=True)
@@ -265,23 +265,23 @@ class _CiShardPlugin:
 # the list of such tests in tests/isolated_nodes.toml, and scripts/ci/run_isolated_nodes.py runs each listed node in a
 # pytest process of its own. These two options are the collection-side half:
 #
-#   --isolated-nodes exclude                deselects every item an entry matches. test.yml's shard step and the
-#                                           fan-in's unsharded collection pass it in place of their four hand-written
-#                                           `--deselect` lines, so the two selections remain the same population and
-#                                           neither can name a node the list does not.
-#   --isolated-nodes only --isolated-group G keeps only the items the entries of group G match. test.yml's
-#                                           `isolated-nodes` job passes G=gating; memory-budget.yml passes
-#                                           G=nonrequired.
+#   --isolated-nodes exclude                deselects every item an entry matches. The fast command in
+#                                           tests/jobs.yml passes it in place of the old hand-written `--deselect`
+#                                           lines, so the fast selection is the list's complement and cannot name a
+#                                           node the list does not.
+#   --isolated-nodes only --isolated-group G keeps only the items the entries of group G match. The isolated
+#                                           command in tests/jobs.yml passes G=local; the cluster job runs
+#                                           `pytest tests`.
 #
-# The ids are the LIST's, never a workflow's: a workflow that spelled a listed node id would drift from the list, and
-# AC-2.1 asserts that neither workflow does. An entry may name a file (every item under it matches) or a function (the
-# function and each of its parametrised items match).
+# The ids are the LIST's, never a workflow's: tests/jobs.yml selects by group and never spells a listed node id.
+# An entry may name a file (every item under it matches) or a function (the function and each of its parametrised
+# items match).
 #
-# A fourth reason, `launch` (DR-20), lists a test that starts a Snakemake subprocess: pytest-admission refuses that
-# launch in any session without the relaxing token, so the test runs only in the `isolated-nodes` job (token
-# `toolchain`) and on Rivanna, never in D's shards.
+# A launch reason (DR-20) lists a test that starts a Snakemake subprocess: pytest-admission refuses that launch in
+# any session without the relaxing token, so the test runs only in a session with HHEMT_COMPILE_VENUE=toolchain
+# (the cluster job and Rivanna), never in the local fast selection.
 _ISOLATED_NODES_FILE = Path(__file__).with_name("isolated_nodes.toml")
-_ISOLATED_NODE_GROUPS = ("gating", "nonrequired")
+_ISOLATED_NODE_GROUPS = ("local", "cluster")
 _ISOLATED_NODE_REASONS = ("memory", "time", "varies", "launch")
 
 # RIVANNA-ONLY TESTS (DR-23). A test that reaches a solver-execution callable (`analysis.run()`, `TRITONSWMM_run`) does
@@ -297,7 +297,7 @@ def _load_isolated_nodes() -> list[dict[str, str]]:
     """The `[[node]]` tables of tests/isolated_nodes.toml, validated where they are read.
 
     A malformed entry is a usage error rather than a silently weaker selection: an entry with no `id` selects
-    nothing, a `varies` entry with no `evidence` records no rerun to re-check, and a group outside the two CI jobs
+    nothing, a `varies` entry with no `evidence` records no rerun to re-check, and a group outside the two groups
     would be run by no job at all."""
     import tomllib
 
@@ -337,7 +337,7 @@ class _IsolatedNodesPlugin:
 
     def __init__(self, mode: str, group: str | None):
         if mode == "only" and group is None:
-            raise pytest.UsageError("--isolated-nodes only needs --isolated-group {gating|nonrequired}")
+            raise pytest.UsageError("--isolated-nodes only needs --isolated-group {local|cluster}")
         self._mode = mode
         self._group = group
         self._entries = _load_isolated_nodes()
@@ -403,8 +403,9 @@ def pytest_runtest_setup(item):
         and "hydroshare" in item.nodeid
         and item.get_closest_marker("publish_e2e") is not None
     ):
-        # The HydroShare test clears every file of its resource, so the credentialed job runs it only against the
-        # resource the committed expiry file authorizes (scripts/ci/credential_preflight.py).
+        # The HydroShare test clears every file of its resource, so a credentialed release run sets this variable
+        # and runs it only against the resource the committed expiry file authorizes
+        # (scripts/ci/credential_preflight.py).
         from scripts.ci.credential_preflight import authorize_hydroshare_resource
 
         refused = authorize_hydroshare_resource(os.environ)
@@ -934,9 +935,9 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(pytest.mark.xdist_group(_group_of_item(names, group_of)))
 
 
-# FAIL, NEVER SKIP, INSIDE THE CREDENTIALED JOB. The credential-gated tests (marker `publish_e2e`) skip when a
-# credential is missing, which is right on a local workstation and wrong in `.github/workflows/credentialed.yml`, where
-# a skip would read as a pass. That job sets this variable to `1`, and a skipped `publish_e2e` test then reports
+# FAIL, NEVER SKIP, IN A CREDENTIALED RELEASE RUN. The credential-gated tests (marker `publish_e2e`) skip when a
+# credential is missing, which is right on a local workstation and wrong in a credentialed release run, where
+# a skip would read as a pass. That run sets this variable to `1`, and a skipped `publish_e2e` test then reports
 # `failed` with the skip reason, whichever mechanism skipped it (`skipif`, `pytest.skip`, a fixture). An expected
 # failure is left alone, and no other session sets the variable.
 _FAIL_NOT_SKIP_ENV = "HHEMT_CREDENTIALED_FAIL_NOT_SKIP"
@@ -2122,7 +2123,7 @@ def rendered_synth_multi_sim(tritonswmm_cpu_compiled, triton_only_cpu_compiled, 
 
     Depends on ``tritonswmm_cpu_compiled`` for its compile-tier GATE: that
     fixture skips when the cmake+mpic++ toolchain is absent (bare CI runner)
-    and HARD-FAILS under ``HHEMT_REQUIRE_COMPILE_TIER=1`` (compile-tests.yml),
+    and HARD-FAILS under ``HHEMT_REQUIRE_COMPILE_TIER=1`` (a compile-venue run),
     so a real compile regression can never hide behind the skip.
 
     Session-scoped rather than function-scoped, so the build, run and render

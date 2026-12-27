@@ -347,43 +347,18 @@ launch_executables = [
 ]
 launch_modules = ["snakemake"]
 
-[tool.pytest-admission.ceilings]
-path = "tests/tier_ceilings.json"
-
-[tool.pytest-admission.tier_records]
-directory = "~/.local/state/hhemt/tier-records"
-
 [tool.pytest-admission.relax]
 env = "HHEMT_COMPILE_VENUE"
 values = ["toolchain"]
 
+# The two local jobs: `local` runs the two commands in tests/jobs.yml; `cluster` is `pytest tests`.
 [[tool.pytest-admission.jobs]]
-name = "D"
-sources = [
-    { workflow = ".github/workflows/test.yml", job = "shard" },
-    { workflow = ".github/workflows/test.yml", job = "isolated-nodes" },
-]
+name = "local"
+sources = [{ workflow = "tests/jobs.yml", job = "local" }]
 
-[[tool.pytest-admission.jobs]]
-name = "H"
-sources = [{ workflow = ".github/workflows/compile-tests.yml", job = "compile-synth-render-gate" }]
-
-[[tool.pytest-admission.jobs]]
-name = "nonrequired"
-sources = [{ workflow = ".github/workflows/memory-budget.yml", job = "memory-budget" }]
-
-[[tool.pytest-admission.jobs]]
-name = "solver-remainder"
-sources = [{ workflow = ".github/workflows/solver-remainder.yml", job = "solver-remainder" }]
-
-[[tool.pytest-admission.jobs]]
-name = "credentialed"
-sources = [{ workflow = ".github/workflows/credentialed.yml", job = "credentialed" }]
-
-# The sixth job (DR-8): the cluster list is its source, so selection admission is stage 2 and refuses every gap.
 [[tool.pytest-admission.jobs]]
 name = "cluster"
-sources = [{ list = "tests/cluster_only_nodes.toml", field = "node.id" }]
+sources = [{ workflow = "tests/jobs.yml", job = "cluster" }]
 
 [[tool.pytest-admission.simulation_lists]]
 path = "tests/simulation_list.txt"
@@ -428,8 +403,8 @@ markers = [
     "globus_e2e: end-to-end Globus transfer tests; require activated endpoints and HHEMT_GLOBUS_E2E=1",
     "publish_e2e: end-to-end publish (HydroShare/Zenodo) tests; require credentials and HHEMT_PUBLISH_E2E=1",
     "requires_snakemake_subprocess: deselected by Gate A. Measured NOT to spawn in 36 of the 107 tests this marker removes from Gate A; population under re-derivation. Rationale: incompatible with pytest-xdist nested parallelism, never wired.",
-    "cluster_only: DERIVED at collection (tests/conftest.py) for every node of tests/cluster_only_nodes.toml, the tests only a cluster can run. Every D invocation excludes it inside its one `-m` expression; the `cluster` job selects it by list.",
-    "rivanna_only: reaches a solver-execution callable (`analysis.run()`, `TRITONSWMM_run`), so no local workstation session runs it. tests/conftest.py skips it unless HHEMT_COMPILE_VENUE is `toolchain`; the CI isolated-nodes job and the Rivanna whole-suite runs set that value.",
+    "cluster_only: DERIVED at collection (tests/conftest.py) for every node of tests/cluster_only_nodes.toml, the tests only a cluster can run. Both local commands exclude it inside their one `-m` expression; the `cluster` job (`pytest tests`) selects it.",
+    "rivanna_only: reaches a solver-execution callable (`analysis.run()`, `TRITONSWMM_run`), so no local workstation session runs it. tests/conftest.py skips it unless HHEMT_COMPILE_VENUE is `toolchain`; the Rivanna runs set that value.",
     "compile_tier: DERIVED at collection from the fixture closure (tests/conftest.py) for any test holding `tritonswmm_cpu_compiled`; hand-applied ONLY where a body compiles directly. Deselected by Gate A, required by Gate B.",
     "docs: compares a published page with the code it describes and runs no solver. tests/docs/conftest.py adds it to every test under tests/docs/.",
     "shared_runs_root: DERIVED at collection (tests/conftest.py), hand-applied only where the derivation cannot see the fixture (tests/test_synth_coupling_flux.py fetches its compiled fixture with request.getfixturevalue). The test builds or reads a tree under the shared slug runs root: a fixture in its closure, or its own body, calls a `retrieve_*` test-case builder before any runs-root override is set. The local workstation tier keeps these tests off the pool's per-test override directory.",

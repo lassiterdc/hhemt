@@ -2220,59 +2220,6 @@ nodes = [
 
 [[unproven]]
 kind = "external"
-key = "full_suite_review"
-reason = "no [[external]] row"
-nodes = [
-  "tests/test_build_3a_3_review.py::test_disk_allowance_requires_the_applicable_completed_builds[complete]",
-  "tests/test_build_3a_3_review.py::test_disk_allowance_requires_the_applicable_completed_builds[gpu-only]",
-  "tests/test_build_3a_3_review.py::test_disk_allowance_requires_the_applicable_completed_builds[interrupted]",
-  "tests/test_build_3a_3_review.py::test_disk_allowance_requires_the_applicable_completed_builds[partial-cpu]",
-  "tests/test_build_3a_3_review.py::test_full_suite_cannot_claim_selection_of_filtered_out_nodes[drift]",
-  "tests/test_build_3a_3_review.py::test_full_suite_cannot_claim_selection_of_filtered_out_nodes[extra]",
-  "tests/test_build_3a_3_review.py::test_full_suite_cannot_claim_selection_of_filtered_out_nodes[inherited]",
-  "tests/test_build_3a_3_review.py::test_full_suite_cannot_claim_selection_of_filtered_out_nodes[none]",
-]
-
-[[unproven]]
-kind = "external"
-key = "full_suite_under_test"
-reason = "no [[external]] row"
-nodes = [
-  "tests/test_full_suite_disk_check.py::test_a_catalogue_off_its_bound_digest_is_refused",
-  "tests/test_full_suite_disk_check.py::test_a_checkout_with_the_complete_solver_tier_is_not_counted",
-  "tests/test_full_suite_disk_check.py::test_a_node_the_session_never_reported_is_not_evaluated_and_not_passed",
-  "tests/test_full_suite_disk_check.py::test_a_partial_zero_byte_or_unrelated_build_still_counts_the_checkout[executable-only]",
-  "tests/test_full_suite_disk_check.py::test_a_partial_zero_byte_or_unrelated_build_still_counts_the_checkout[log-without-marker]",
-  "tests/test_full_suite_disk_check.py::test_a_partial_zero_byte_or_unrelated_build_still_counts_the_checkout[missing-swmm-build]",
-  "tests/test_full_suite_disk_check.py::test_a_partial_zero_byte_or_unrelated_build_still_counts_the_checkout[missing-triton-only-build]",
-  "tests/test_full_suite_disk_check.py::test_a_partial_zero_byte_or_unrelated_build_still_counts_the_checkout[unrelated-gpu-build]",
-  "tests/test_full_suite_disk_check.py::test_a_partial_zero_byte_or_unrelated_build_still_counts_the_checkout[zero-byte-triton]",
-  "tests/test_full_suite_disk_check.py::test_a_session_that_selects_an_unplanned_node_is_recorded_as_drift",
-  "tests/test_full_suite_disk_check.py::test_a_session_that_selects_fewer_nodes_than_planned_is_recorded_as_drift_and_fails",
-  "tests/test_full_suite_disk_check.py::test_an_inherited_pytest_addopts_does_not_reach_the_child_session",
-  "tests/test_full_suite_disk_check.py::test_an_invalid_partition_that_leaves_a_compile_tier_node_unselected_fails_the_record_step",
-  "tests/test_full_suite_disk_check.py::test_both_arms_exclude_the_cluster_list_and_the_credentialed_set_with_no_outcome_and_no_cover[enough-disk]",
-  "tests/test_full_suite_disk_check.py::test_both_arms_exclude_the_cluster_list_and_the_credentialed_set_with_no_outcome_and_no_cover[low-disk]",
-  "tests/test_full_suite_disk_check.py::test_extra_pytest_options_are_refused_rather_than_appended",
-  "tests/test_full_suite_disk_check.py::test_low_disk_deselects_every_compile_tier_item_and_records_its_hosted_selection",
-  "tests/test_full_suite_disk_check.py::test_low_disk_keeps_the_tests_outside_compile_tier_running",
-  "tests/test_full_suite_disk_check.py::test_low_disk_withholds_a_venue_the_invoking_shell_already_exported",
-  "tests/test_full_suite_disk_check.py::test_the_check_passes_at_exactly_the_footprint_and_fails_one_byte_below[0]",
-  "tests/test_full_suite_disk_check.py::test_the_check_passes_at_exactly_the_footprint_and_fails_one_byte_below[1]",
-  "tests/test_full_suite_disk_check.py::test_the_check_passes_at_exactly_the_footprint_and_fails_one_byte_below[4]",
-  "tests/test_full_suite_disk_check.py::test_the_command_refuses_and_records_nothing_when_the_partition_is_unreadable",
-  "tests/test_full_suite_disk_check.py::test_the_plugin_hook_deselects_exactly_the_planned_nodes_and_is_inert_without_a_plan",
-  "tests/test_full_suite_disk_check.py::test_the_record_carries_the_reading_the_count_both_footprints_and_the_result_under_each",
-  "tests/test_full_suite_disk_check.py::test_the_record_distinguishes_the_planned_count_from_the_sessions_actual_selection",
-  "tests/test_full_suite_disk_check.py::test_the_record_keeps_selected_evaluated_and_not_evaluated_apart",
-  "tests/test_full_suite_disk_check.py::test_the_same_orphan_is_not_missing_cover_when_enough_disk_runs_it",
-  "tests/test_full_suite_disk_check.py::test_the_unproven_controls_are_recorded_with_their_actual_outcome_or_not_evaluated_and_never_cleared[enough-disk]",
-  "tests/test_full_suite_disk_check.py::test_the_unproven_controls_are_recorded_with_their_actual_outcome_or_not_evaluated_and_never_cleared[low-disk]",
-  "tests/test_full_suite_disk_check.py::test_with_enough_disk_the_venue_is_declared_for_the_child_session_only",
-]
-
-[[unproven]]
-kind = "external"
 key = "http"
 reason = "no [[external]] row"
 nodes = [
@@ -2327,14 +2274,6 @@ nodes = [
   "tests/docs/test_review_10b2_pass.py::test_rule1_ignores_the_generic_word_and_a_root_with_no_segment",
   "tests/docs/test_review_10b2_pass.py::test_scrub_prints_no_replaced_value",
   "tests/docs/test_review_10b2_pass.py::test_scrub_replaces_a_segment_that_ends_its_path",
-]
-
-[[unproven]]
-kind = "external"
-key = "pytest_admission"
-reason = "no [[external]] row"
-nodes = [
-  "tests/test_review_c1_compile_workflow.py::test_hosted_solver_partition_is_the_ruled_collection",
 ]
 
 [[unproven]]
@@ -2436,9 +2375,6 @@ nodes = [
   "tests/test_check_case_manifest_pinned.py::test_populated_manifest_passes",
   "tests/test_check_case_manifest_pinned.py::test_uppercase_digest_fails",
   "tests/test_check_case_manifest_pinned.py::test_zero_population_fails_rather_than_passing_vacuously",
-  "tests/test_check_constraints_fidelity.py::test_cli_reports_drift_and_returns_failure",
-  "tests/test_check_constraints_fidelity.py::test_equal_and_superset_freezes_satisfy_pins",
-  "tests/test_check_constraints_fidelity.py::test_every_differing_or_missing_package_is_named",
   "tests/test_check_release_metadata.py::test_consistent_tree_has_no_findings",
   "tests/test_check_release_metadata.py::test_duplicate_heading_for_version_is_an_environment_error",
   "tests/test_check_release_metadata.py::test_heading_for_the_release_version_may_not_be_first",
@@ -2467,10 +2403,6 @@ nodes = [
   "tests/test_check_ruleset_sync.py::test_real_ruleset_file_is_statically_satisfiable",
   "tests/test_check_ruleset_sync.py::test_ruleset_absent_live_is_an_environment_error",
   "tests/test_check_ruleset_sync.py::test_ruleset_without_required_checks_is_a_finding",
-  "tests/test_compare_verdicts.py::test_equal_runs_pass",
-  "tests/test_compare_verdicts.py::test_missing_whole_repetition_is_not_green",
-  "tests/test_compare_verdicts.py::test_nested_class_parameter_and_group_identity",
-  "tests/test_compare_verdicts.py::test_three_runs_print_outcomes_and_a_valid_move_entry",
   "tests/test_credential_preflight.py::test_a_blank_credential_counts_as_missing",
   "tests/test_credential_preflight.py::test_a_clean_run_makes_exactly_one_read_only_authenticated_call_per_service",
   "tests/test_credential_preflight.py::test_a_failed_or_skipped_step_is_never_a_passed_result[failure-success]",
@@ -2600,7 +2532,6 @@ nodes = [
   "tests/test_profile_unit.py::test_normalize_rule[simulate_member_999-simulate_member_N]",
   "tests/test_release_notes_runnable_swmm.py::test_newest_history_heading_version_is_the_pyproject_and_citation_version",
   "tests/test_release_notes_runnable_swmm.py::test_release_metadata_gate_passes_on_the_stamped_date",
-  "tests/test_review_a3_ci_shard.py::test_exactly_one_job_produces_the_required_context_and_it_is_the_fan_in",
   "tests/test_review_e1_unicode_email.py::test_the_gate_scanner_and_the_guard_refuse_a_non_ascii_address[all-three]",
   "tests/test_review_e1_unicode_email.py::test_the_gate_scanner_and_the_guard_refuse_a_non_ascii_address[domain-label-cyrillic]",
   "tests/test_review_e1_unicode_email.py::test_the_gate_scanner_and_the_guard_refuse_a_non_ascii_address[domain-label]",
@@ -5385,7 +5316,6 @@ nodes = [
   "tests/test_flood_head_cap_field.py::test_the_field_accepts_0_and_1_and_defaults_off",
   "tests/test_force_rerun_subject_vocabulary.py::test_the_rejected_key_is_still_rejected",
   "tests/test_force_rerun_subject_vocabulary.py::test_the_validator_messages_name_an_admitted_key",
-  "tests/test_full_suite_disk_check.py::test_a_catalogue_off_its_bound_digest_is_refused",
   "tests/test_hecras2dpipe_adapter.py::test_a_buried_top_inlet_relocated_onto_its_surface_by_an_override_prepares",
   "tests/test_hecras2dpipe_adapter.py::test_a_changed_minimum_area_table_changes_the_pipe_input_stamp_through_the_shared_build",
   "tests/test_hecras2dpipe_adapter.py::test_a_changed_network_input_is_a_new_shared_build_and_an_unchanged_one_is_not_rebuilt",
@@ -11430,10 +11360,10 @@ nodes = [
 
 [[unproven]]
 kind = "site"
-key = "tests/test_selection_gap_fates.py::test_the_plugin_reports_a_selecting_job_for_every_node_and_the_fated_one_for_every_row::pytest.importorskip#1"
+key = "tests/test_selection_gap_fates.py::test_the_plugin_reports_the_cluster_list_under_cluster_and_every_node_selected::pytest.importorskip#1"
 reason = "pytest.importorskip(\"pytest_admission.cli\", reason=\"pytest-admission is not installed in this environment\")"
 nodes = [
-  "tests/test_selection_gap_fates.py::test_the_plugin_reports_a_selecting_job_for_every_node_and_the_fated_one_for_every_row",
+  "tests/test_selection_gap_fates.py::test_the_plugin_reports_the_cluster_list_under_cluster_and_every_node_selected",
 ]
 
 [[unproven]]

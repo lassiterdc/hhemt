@@ -30,6 +30,9 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 RULESET = REPO_ROOT / ".github" / "rulesets" / "main.json"
 TREE_IDENTITY = "release-pr-tree-identity"
+RELEASE_GATE = "release-gate"
+
+pytestmark = pytest.mark.contract("required-status-check-triggers")
 
 _GIT_ENV = {
     "GIT_AUTHOR_NAME": "t",
@@ -80,13 +83,15 @@ def _branches(trigger: dict | None) -> list[str]:
 
 
 def test_required_check_producers_run_on_develop_push_and_never_on_main():
-    """Property: each workflow producing a required context, other than the tree-identity job,
-    fires on a push to develop, has no path filter on that push, and names main in neither its
-    push nor its pull_request branch filter.
+    """Property: each workflow producing a required context, other than the tree-identity job
+    and the manually started release gate, fires on a push to develop, has no path filter on
+    that push, and names main in neither its push nor its pull_request branch filter.
 
     Class: REGRESSION -- red on the pre-change tree (eight producers named main), output pasted
-    in the reviewer's round file. Input class: any workflow file that produces a context listed
-    in `.github/rulesets/main.json`, including a file added after this chunk.
+    in the reviewer's round file. The release-gate workflow runs only on workflow_dispatch, so
+    its context carries the tree-identity job's exemption. Input class: any workflow file that
+    produces a context listed in `.github/rulesets/main.json`, including a file added after this
+    chunk.
 
     Why required: the release PR reads its required contexts from the develop push run on the
     head SHA. A producer that does not run on that push leaves the context at "Expected --
@@ -102,7 +107,7 @@ def test_required_check_producers_run_on_develop_push_and_never_on_main():
     caller, still passes -- the test asserts the trigger's effect, not its spelling.
     """
     docs = _workflow_docs()
-    contexts = [c for c in _required_contexts() if c != TREE_IDENTITY]
+    contexts = [c for c in _required_contexts() if c not in {TREE_IDENTITY, RELEASE_GATE}]
     assert contexts, "the ruleset lists no heavy required context; the matcher read the wrong file"
     problems = []
     for context in contexts:
