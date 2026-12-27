@@ -61,7 +61,7 @@ def test_a_triton_run_reads_the_adapter_owned_treated_dem(tmp_path, monkeypatch)
     stanza = surface_stanza(
         artifacts.dem, horizontal_epsg=DEFAULT_PARAMS.epsg, roughness_unsupported={"method": "refuse"}
     )
-    stanza["footprints"] = {"path": str(buildings), "data_year": "2020"}
+    stanza["footprints"] = {"path": str(buildings), "data_year": "2019/2019"}
 
     analysis = retrieve_synth_TRITON_SWMM_test_case(
         analysis_name="synth_footprint_apply",
