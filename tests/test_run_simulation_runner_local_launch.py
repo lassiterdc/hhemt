@@ -1,6 +1,7 @@
 """The simulation runner reaches its launch outside a SLURM job.
 
-No solver starts: the runner runs over the committed multi-sim golden and only the stage loop is replaced.
+No solver starts and no scheduler is queried: the runner runs over the committed multi-sim golden, with the stage loop
+and the runner's two SLURM queries replaced.
 """
 
 from __future__ import annotations
@@ -31,7 +32,12 @@ def test_a_runner_started_outside_a_slurm_job_reaches_the_launch(golden_extracto
     def already_complete(run, model, **_kwargs):
         launched.append(model)
 
+    def no_scheduler_query(*_args, **_kwargs):
+        raise AssertionError("a runner outside a SLURM job queried the scheduler")
+
     monkeypatch.setattr(run_simulation, "run_launch_stages", already_complete)
+    monkeypatch.setattr(run_simulation, "probe_slurm_planned_seconds", no_scheduler_query)
+    monkeypatch.setattr(run_simulation_runner, "_read_launched_step_id", no_scheduler_query)
     monkeypatch.delenv("SLURM_JOB_ID", raising=False)
     monkeypatch.setattr(
         sys,

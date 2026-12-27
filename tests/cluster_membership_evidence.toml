@@ -1439,6 +1439,18 @@ category = "stubbed"
 quote = "monkeypatch.setattr(workflow.subprocess, \"run\", fake_run)"
 
 [[exemption]]
+id = "tests/test_run_simulation_runner_local_launch.py::test_a_runner_started_outside_a_slurm_job_reaches_the_launch"
+site = "src/hhemt/run_simulation.py::probe_slurm_planned_seconds::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(run_simulation, \"probe_slurm_planned_seconds\", no_scheduler_query)"
+
+[[exemption]]
+id = "tests/test_run_simulation_runner_local_launch.py::test_a_runner_started_outside_a_slurm_job_reaches_the_launch"
+site = "src/hhemt/run_simulation_runner.py::_read_launched_step_id::subprocess.run#1"
+category = "stubbed"
+quote = "monkeypatch.setattr(run_simulation_runner, \"_read_launched_step_id\", no_scheduler_query)"
+
+[[exemption]]
 id = "tests/test_slurm_job_recovery.py::test_recovery_with_sacct_on_the_path_queries_it_and_returns_its_rows"
 site = "src/hhemt/slurm_job_recovery.py::recover_rows::subprocess.run#1"
 category = "stubbed"
