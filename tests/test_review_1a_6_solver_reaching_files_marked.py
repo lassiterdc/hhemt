@@ -30,11 +30,21 @@ NINE_FILES = (
 # The files that left the set when their last solver-needing test moved off the solver.
 MOVED_OFF_RIVANNA = ("tests/test_snakemake_launch_env_guard.py",)
 
-# Files with rows on both tiers: their rows that start Snakemake are `rivanna_only`, their other rows are not.
-SPLIT_FILES = (
-    "tests/test_synth_08_sensitivity_reprocess.py",
-    "tests/test_synth_07_reprocess.py",
-)
+# Files with rows on both tiers, each with its rows that start no process. Those rows stay off `rivanna_only`.
+SPLIT_FILES = {
+    "tests/test_synth_08_sensitivity_reprocess.py": (
+        "test_a_changed_tree_has_a_different_signature",
+        "test_unlink_dprocess_flags_for_regenerate_clears_only_matching_flags",
+        "test_sensitivity_reprocess_refuses_fast_with_live_orchestrator",
+        "test_failed_scoped_delete_raises_instead_of_consolidating_stale",
+    ),
+    "tests/test_synth_07_reprocess.py": (
+        "test_consolidate_to_datatree_rebuilds_when_log_incomplete",
+        "test_reprocess_refuses_fast_with_live_orchestrator",
+        "test_reprocess_refusal_does_not_destroy_the_report",
+        "test_dry_run_submit_workflow_leaves_no_orchestrator_sentinel",
+    ),
+}
 
 # A file the chunk does not mark: the negative control that shows the expressions discriminate.
 UNMARKED_CONTROL = "tests/test_cli_01_validation.py"
@@ -42,8 +52,8 @@ UNMARKED_CONTROL = "tests/test_cli_01_validation.py"
 LOCAL_WORKSTATION_EXPRESSION = "not (compile_tier or rivanna_only)"
 
 
-def _selected_files(marker_expression: str, files: tuple[str, ...]) -> set[str]:
-    """Return the repo-relative files that own at least one item selected under `marker_expression`."""
+def _selected_nodes(marker_expression: str, files: tuple[str, ...]) -> set[str]:
+    """Return the node ids of `files` selected under `marker_expression`."""
     completed = subprocess.run(
         [
             sys.executable,
@@ -64,18 +74,32 @@ def _selected_files(marker_expression: str, files: tuple[str, ...]) -> set[str]:
     )
     # Exit 0 is "collected", 5 is "nothing selected"; anything else is a collection error.
     assert completed.returncode in (0, 5), completed.stdout + completed.stderr
-    return {line.split("::", 1)[0] for line in completed.stdout.splitlines() if "::" in line}
+    return {line for line in completed.stdout.splitlines() if "::" in line}
+
+
+def _files_of(nodes: set[str]) -> set[str]:
+    return {node.split("::", 1)[0] for node in nodes}
 
 
 @pytest.fixture(scope="module")
-def local_workstation_selected() -> set[str]:
+def local_workstation_nodes() -> set[str]:
     files = (*NINE_FILES, *MOVED_OFF_RIVANNA, *SPLIT_FILES, UNMARKED_CONTROL)
-    return _selected_files(LOCAL_WORKSTATION_EXPRESSION, files)
+    return _selected_nodes(LOCAL_WORKSTATION_EXPRESSION, files)
 
 
 @pytest.fixture(scope="module")
-def rivanna_selected() -> set[str]:
-    return _selected_files("rivanna_only", (*NINE_FILES, *MOVED_OFF_RIVANNA, *SPLIT_FILES, UNMARKED_CONTROL))
+def rivanna_nodes() -> set[str]:
+    return _selected_nodes("rivanna_only", (*NINE_FILES, *MOVED_OFF_RIVANNA, *SPLIT_FILES, UNMARKED_CONTROL))
+
+
+@pytest.fixture(scope="module")
+def local_workstation_selected(local_workstation_nodes) -> set[str]:
+    return _files_of(local_workstation_nodes)
+
+
+@pytest.fixture(scope="module")
+def rivanna_selected(rivanna_nodes) -> set[str]:
+    return _files_of(rivanna_nodes)
 
 
 @pytest.mark.parametrize("relative", NINE_FILES)
@@ -96,10 +120,13 @@ def test_moved_file_is_on_the_local_workstation_tier_and_not_rivanna_only(
     assert relative not in rivanna_selected
 
 
+@pytest.mark.contract("tier-split-reprocess-modules")
 @pytest.mark.parametrize("relative", SPLIT_FILES)
-def test_split_file_has_rows_on_both_tiers(relative, local_workstation_selected, rivanna_selected):
-    assert relative in local_workstation_selected
-    assert relative in rivanna_selected
+def test_split_file_has_rows_on_both_tiers(relative, local_workstation_nodes, rivanna_nodes):
+    local_rows = {f"{relative}::{name}" for name in SPLIT_FILES[relative]}
+    assert local_rows <= local_workstation_nodes, sorted(local_rows - local_workstation_nodes)
+    assert not local_rows & rivanna_nodes, sorted(local_rows & rivanna_nodes)
+    assert relative in _files_of(rivanna_nodes)
 
 
 def test_unmarked_control_stays_on_the_local_workstation_tier(local_workstation_selected, rivanna_selected):
