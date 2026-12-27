@@ -131,6 +131,11 @@ def pytest_configure(config):
     config.stash[_SESSION_START_OVERRIDE] = os.environ.get(_TEST_RUNS_ROOT_OVERRIDE_ENV, _RUNS_ROOT_OVERRIDE_UNSET)
     shard = config.getoption("--ci-shard", default=None)
     record = config.getoption("--ci-shard-record", default=None)
+    # pytest-admission lists a job's tests by rerunning the job's own command with `--collect-only`, from inside a
+    # test or from `pytest-admission check`. That command names the shard step's record file, so the rerun would
+    # replace the running shard's record with another shard's selection.
+    if config.getoption("--admission-source", default=False):
+        record = None
     if shard is not None or record is not None:
         config.pluginmanager.register(_CiShardPlugin(shard, record), "hhemt-ci-shard")
     isolated = config.getoption("--isolated-nodes", default=None)

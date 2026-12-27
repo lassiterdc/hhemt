@@ -831,7 +831,9 @@ def resource_evidence(analysis, scen, event_iloc: int, key: str) -> dict:
     build = None
     from hhemt.adapters import registry
 
-    plan = registry.get(key).results_hdf(run_dir(scen, registry.descriptor(key).output_dir))
+    adapter = registry.get(key)
+    assert isinstance(adapter, HecrasAdapter), "only a HEC-RAS key declares this resource reader"
+    plan = adapter.results_hdf(run_dir(scen, registry.descriptor(key).output_dir))
     if plan.is_file():
         try:
             with h5py.File(plan, "r") as hdf:
