@@ -5031,16 +5031,16 @@
   "groups": {
    "10": {
     "label": "local-runner-launch",
-    "measured_tree": "133565ed4706a780c09b553aaeeebdc064202640",
-    "mutants": 274,
+    "measured_tree": "408cfb167cff5a1b57be150af8a17780f40e9c01",
+    "mutants": 273,
     "nodes": 1,
     "pair_validity": {
      "incomplete/no kill": 24,
-     "invalid/no kill": 114,
-     "observed/kill": 17,
-     "observed/no kill": 119
+     "invalid/no kill": 113,
+     "observed/kill": 18,
+     "observed/no kill": 118
     },
-    "pairs_measured": 274
+    "pairs_measured": 273
    },
    "5": {
     "label": "open-water-outfall",
@@ -5258,7 +5258,8 @@
     "g10:src/hhemt/adapters/tritonswmm.py#6",
     "g10:src/hhemt/adapters/tritonswmm.py#7",
     "g10:src/hhemt/adapters/tritonswmm.py#8",
-    "g10:src/hhemt/adapters/tritonswmm.py#9"
+    "g10:src/hhemt/adapters/tritonswmm.py#9",
+    "g10:src/hhemt/run_simulation_runner.py#6"
    ],
    "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[coupling]": [
     "g6:src/hhemt/adapters/_triton_family.py#2",
