@@ -109,3 +109,4 @@ gridded-decode-consolidation = "A gridded timeseries source is placed by its tim
 verification-measures = "The verification measure package computes its documented convergence, ledger, field-agreement, outfall-transfer, flood-zone, structure and compatibility quantities, refuses malformed inputs, and requires every tolerance."
 coupling-diagnostics-cfg-fields = "The coupling-diagnostics configuration fields default off, are bucketed and classed, append their own cfg lines only to the coupled model, and are refused by preflight except where the coupled adapter is listed."
 compile-tier-single-reader = "The compile-tier environment token is read in exactly one module under src, and the test helper holds no read of its own."
+triton-borrowed-submodules = "A borrower's submodules are served from the canonical module object store, and local objects a stale canonical does not serve are removed."

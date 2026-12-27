@@ -16,6 +16,7 @@ import pytest
 from tests.fixtures._triton_source_cache import (
     TRITON_PIN,
     _reborrow_in_place,
+    _trim_borrower_submodule_objects,
     borrower_is_healthy,
     is_borrowing,
     synthetic_runs_root,
@@ -158,6 +159,56 @@ def test_standalone_clone_is_reborrowed_in_place_without_losing_the_build(tmp_pa
     assert _git("config", "--get", "gc.auto", cwd=standalone).stdout.strip() == "0", (
         "config parity with a fresh --reference clone is what makes the two provisioning paths converge on one state"
     )
+
+
+@pytest.mark.contract("triton-borrowed-submodules")
+def test_submodule_local_objects_are_dropped_when_the_canonical_module_serves_the_pin(tmp_path):
+    """A stale canonical still serves the pin; borrower submodule local objects must not remain."""
+    sub = _init_origin(tmp_path / "sub")
+    sha_a = _git("rev-parse", "HEAD", cwd=sub).stdout.strip()
+    super_origin = tmp_path / "super"
+    super_origin.mkdir()
+    _git("init", "-q", "-b", "main", cwd=super_origin)
+    _git("config", "user.email", "t@t.invalid", cwd=super_origin)
+    _git("config", "user.name", "t", cwd=super_origin)
+    _git(
+        "-c", "protocol.file.allow=always", "submodule", "add", "-q", f"file://{sub}", "external/tiny",
+        cwd=super_origin,
+    )
+    _git("commit", "-q", "-m", "super with submodule", cwd=super_origin)
+
+    canonical = tmp_path / "canonical"
+    _git(
+        "-c", "protocol.file.allow=always", "clone", "-q", "--recurse-submodules", f"file://{super_origin}",
+        str(canonical), cwd=tmp_path,
+    )
+
+    # Remote submodule advances after the canonical clone; a fresh borrower fetches that commit locally.
+    (sub / "later.txt").write_text("later\n")
+    _git("add", "later.txt", cwd=sub)
+    _git("commit", "-q", "-m", "later", cwd=sub)
+
+    borrower = tmp_path / "borrower"
+    _git(
+        "-c", "protocol.file.allow=always", "clone", "-q", "--reference", str(canonical / ".git"),
+        f"file://{super_origin}", str(borrower), cwd=tmp_path,
+    )
+    _git("config", "submodule.alternateLocation", "superproject", cwd=borrower)
+    _git("config", "submodule.alternateErrorStrategy", "die", cwd=borrower)
+    _git(
+        "-c", "protocol.file.allow=always", "submodule", "update", "--init", "--recursive", "-q", cwd=borrower
+    )
+    module_objects = borrower / ".git" / "modules" / "external" / "tiny" / "objects"
+    local_before = [p for p in module_objects.rglob("*") if p.is_file() and "info" not in p.parts]
+    assert local_before, "precondition: the borrower module holds local objects from the remote advance"
+
+    _trim_borrower_submodule_objects(borrower, canonical)
+
+    local_after = [p for p in module_objects.rglob("*") if p.is_file() and "info" not in p.parts]
+    assert local_after == []
+    assert (module_objects / "info" / "alternates").exists()
+    assert _git("rev-parse", "--verify", "HEAD^{commit}", cwd=borrower / "external" / "tiny").stdout.strip() == sha_a
+    assert _git("ls-tree", "--name-only", "HEAD", cwd=borrower / "external" / "tiny").stdout.strip() == "CMakeLists.txt"
 
 
 def test_bare_canonical_fails_loud_not_silently(tmp_path):

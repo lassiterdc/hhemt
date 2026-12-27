@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
 import warnings
 from pathlib import Path
@@ -665,6 +666,7 @@ def provision_borrower(dest: Path, *, pin: str = TRITON_PIN) -> Path:
                     RuntimeWarning,
                     stacklevel=2,
                 )
+            _trim_borrower_submodule_objects(dest, canonical)
             return dest
         # ROLE GATE. Reaching here means the tier cannot be adopted as it stands, and that
         # covers TWO states: it is ABSENT, or it exists and fails one of the reuse gate's
@@ -744,7 +746,52 @@ def provision_borrower(dest: Path, *, pin: str = TRITON_PIN) -> Path:
             ["git", "-C", str(dest), "submodule", "update", "--init", "--recursive"],
             check=True,
         )
+        _trim_borrower_submodule_objects(Path(dest), canonical)
     return dest
+
+
+def _trim_borrower_submodule_objects(tree: Path, canonical: Path) -> None:
+    """Drop borrower submodule objects the canonical module store already serves.
+
+    ``git submodule update`` clones each submodule from its remote URL, so a canonical whose
+    submodule clone is stale lets the borrower fetch newer remote-branch commits into
+    ``.git/modules/<path>/objects``. That is local re-absorption, not a borrow. When the
+    checked-out submodule commit resolves in the canonical module store, remove every other
+    local entry under that module's ``objects`` dir, keeping ``info/alternates`` so the
+    submodule is served by the canonical's objects instead.
+    """
+    modules_root = tree / ".git" / "modules"
+    canonical_modules = canonical / ".git" / "modules"
+    if not modules_root.is_dir() or not canonical_modules.is_dir():
+        return
+    for objects in sorted(p for p in modules_root.rglob("objects") if p.is_dir()):
+        module_gitdir = objects.parent
+        if not (module_gitdir / "HEAD").exists():
+            continue
+        relative = module_gitdir.relative_to(modules_root)
+        canonical_gitdir = canonical_modules / relative
+        if not canonical_gitdir.is_dir() or not (objects / "info" / "alternates").exists():
+            continue
+        head = _gitdir_rev_parse(module_gitdir, "HEAD")
+        if head is None or _gitdir_rev_parse(canonical_gitdir, head) is None:
+            continue
+        for child in list(objects.iterdir()):
+            if child.name == "info":
+                continue
+            if child.is_dir():
+                shutil.rmtree(child)
+            else:
+                child.unlink()
+
+
+def _gitdir_rev_parse(gitdir: Path, ref: str) -> str | None:
+    """Resolve ``ref`` in the git dir at ``gitdir``, or None when it does not resolve."""
+    result = subprocess.run(
+        ["git", "--git-dir", str(gitdir), "rev-parse", "--verify", f"{ref}^{{commit}}"],
+        capture_output=True,
+        text=True,
+    )
+    return result.stdout.strip() if result.returncode == 0 else None
 
 
 def model_version_lines() -> list[str]:
