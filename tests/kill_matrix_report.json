@@ -5029,6 +5029,19 @@
  "survivor_rule": {
   "cap_per_file": 10,
   "groups": {
+   "10": {
+    "label": "local-runner-launch",
+    "measured_tree": "133565ed4706a780c09b553aaeeebdc064202640",
+    "mutants": 274,
+    "nodes": 1,
+    "pair_validity": {
+     "incomplete/no kill": 24,
+     "invalid/no kill": 114,
+     "observed/kill": 17,
+     "observed/no kill": 119
+    },
+    "pairs_measured": 274
+   },
    "5": {
     "label": "open-water-outfall",
     "mutants": 769,
@@ -5228,6 +5241,25 @@
    "tests/test_review_reporting_moves.py::test_sensitivity_render_report_reprocess_refuses_a_stale_master": [],
    "tests/test_review_reporting_moves.py::test_zenodo_publish_reads_token_and_base_url_from_the_environment": [],
    "tests/test_review_reporting_moves.py::test_zenodo_publish_without_a_token_refuses_before_a_session_exists": [],
+   "tests/test_run_simulation_runner_local_launch.py::test_a_runner_started_outside_a_slurm_job_reaches_the_launch": [
+    "g10:src/hhemt/adapters/hecras2dpipe.py#1",
+    "g10:src/hhemt/adapters/hecras2dpipe.py#2",
+    "g10:src/hhemt/adapters/hecras2dpipe.py#3",
+    "g10:src/hhemt/adapters/hecras2dpipe.py#4",
+    "g10:src/hhemt/adapters/hecras2dpipe.py#5",
+    "g10:src/hhemt/adapters/registry.py#5",
+    "g10:src/hhemt/adapters/swmm.py#4",
+    "g10:src/hhemt/adapters/swmm.py#6",
+    "g10:src/hhemt/adapters/swmm.py#7",
+    "g10:src/hhemt/adapters/tritonloose.py#1",
+    "g10:src/hhemt/adapters/tritonswmm.py#1",
+    "g10:src/hhemt/adapters/tritonswmm.py#2",
+    "g10:src/hhemt/adapters/tritonswmm.py#3",
+    "g10:src/hhemt/adapters/tritonswmm.py#6",
+    "g10:src/hhemt/adapters/tritonswmm.py#7",
+    "g10:src/hhemt/adapters/tritonswmm.py#8",
+    "g10:src/hhemt/adapters/tritonswmm.py#9"
+   ],
    "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[coupling]": [
     "g6:src/hhemt/adapters/_triton_family.py#2",
     "g6:src/hhemt/config/analysis.py#5",
@@ -5793,7 +5825,7 @@
     "g6:src/hhemt/workflow.py#7"
    ]
   },
-  "list_length": 162,
+  "list_length": 163,
   "measured_tree": "02431527efa88e05a0ca69e37418de60ea8d22d5",
   "node_group": {
    "tests/test_bundle.py::test_reprex_bundle_carries_runnable_set": "6",
@@ -5870,6 +5902,7 @@
    "tests/test_review_reporting_moves.py::test_sensitivity_render_report_reprocess_refuses_a_stale_master": "8",
    "tests/test_review_reporting_moves.py::test_zenodo_publish_reads_token_and_base_url_from_the_environment": "8",
    "tests/test_review_reporting_moves.py::test_zenodo_publish_without_a_token_refuses_before_a_session_exists": "8",
+   "tests/test_run_simulation_runner_local_launch.py::test_a_runner_started_outside_a_slurm_job_reaches_the_launch": "10",
    "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[coupling]": "6",
    "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[outfalls]": "6",
    "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[role-text]": "6",
@@ -6074,7 +6107,7 @@
    }
   },
   "schema": 1,
-  "scope": "The survivor rule was run over the final simulation list on the call-phase reach of each listed test body: every src/hhemt file the body calls, with at most 10 mutants per file, the type gate omitted. The nodes fall in five measured groups (a group added after the first three records its own measured_tree) plus eight nodes that were not measured (node_group names the group of each measured node; not_measured_reason names the ground of each of the others). Kill sets are only comparable within a group: the mutants of one group were never run against another group's nodes, so a node is judged for removal only against the tests of its same group, which is conservative. Each pair was measured once per (mutant, node) identity. Seconds were uniform (1.0), so the sequential removal broke ties by ascending node id and recomputed after each removal; the removable nodes are the sequential result of that rule and are recorded in removable. A parametrized case is never removable (OD-17, S2), and a node with no recorded kill (instrument-blind, no reaching mutant, no kill observed) or not measured is ungradable and is never removed (OD-12). A pair that ended incomplete (its worker did not complete all phases; this includes the pairs a cluster-side reaper ended after the worker slept more than five minutes with no child process and under 3% CPU) is never a kill and never a removal ground; group pair_validity counts them, and removable_detail names, per removable node, how many of its pairs ended incomplete (incomplete_pairs), so the reader sees how much unobserved ground each removal rests on. A removable node that has left the list is recorded in removable and removable_detail, in node_group and kills (the rule is evaluated over the full kill sets), and has no verdict, because verdicts name the nodes that stay on the list. A removal is a proposal until the DR-8 close (list lines, census rows, admission count) has been made. Under ruling G29 Q1 the removable nodes were then deleted from the repository (removed_from_repository true in removable_detail; they remain in git history at 730f864de0), except the nodes whose deletion another test blocks: those carry removed_from_repository false and a kept_reason naming the dependant, and stay on the list and in the census.",
+  "scope": "The survivor rule was run over the final simulation list on the call-phase reach of each listed test body: every src/hhemt file the body calls, with at most 10 mutants per file, the type gate omitted. The nodes fall in six measured groups (a group added after the first three records its own measured_tree) plus eight nodes that were not measured (node_group names the group of each measured node; not_measured_reason names the ground of each of the others). Kill sets are only comparable within a group: the mutants of one group were never run against another group's nodes, so a node is judged for removal only against the tests of its same group, which is conservative. Each pair was measured once per (mutant, node) identity. Seconds were uniform (1.0), so the sequential removal broke ties by ascending node id and recomputed after each removal; the removable nodes are the sequential result of that rule and are recorded in removable. A parametrized case is never removable (OD-17, S2), and a node with no recorded kill (instrument-blind, no reaching mutant, no kill observed) or not measured is ungradable and is never removed (OD-12). A pair that ended incomplete (its worker did not complete all phases; this includes the pairs a cluster-side reaper ended after the worker slept more than five minutes with no child process and under 3% CPU) is never a kill and never a removal ground; group pair_validity counts them, and removable_detail names, per removable node, how many of its pairs ended incomplete (incomplete_pairs), so the reader sees how much unobserved ground each removal rests on. A removable node that has left the list is recorded in removable and removable_detail, in node_group and kills (the rule is evaluated over the full kill sets), and has no verdict, because verdicts name the nodes that stay on the list. A removal is a proposal until the DR-8 close (list lines, census rows, admission count) has been made. Under ruling G29 Q1 the removable nodes were then deleted from the repository (removed_from_repository true in removable_detail; they remain in git history at 730f864de0), except the nodes whose deletion another test blocks: those carry removed_from_repository false and a kept_reason naming the dependant, and stay on the list and in the census.",
   "status": "measured",
   "type_gate": "omitted (the type-check command was `true`)",
   "verdicts": {
@@ -6146,6 +6179,7 @@
    "tests/test_review_reporting_moves.py::test_sensitivity_render_report_reprocess_refuses_a_stale_master": "ungradable:no_kill_observed",
    "tests/test_review_reporting_moves.py::test_zenodo_publish_reads_token_and_base_url_from_the_environment": "ungradable:no_kill_observed",
    "tests/test_review_reporting_moves.py::test_zenodo_publish_without_a_token_refuses_before_a_session_exists": "ungradable:no_kill_observed",
+   "tests/test_run_simulation_runner_local_launch.py::test_a_runner_started_outside_a_slurm_job_reaches_the_launch": "keep",
    "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[coupling]": "keep",
    "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[outfalls]": "keep",
    "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[role-text]": "keep",

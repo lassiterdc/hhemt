@@ -40,6 +40,7 @@ GROUP_LABELS = {
     "7": "compile-models",
     "8": "reporting-split-oracles",
     "9": "image-stage-hpc-config",
+    "10": "local-runner-launch",
 }
 
 #: List nodes no group measured, and why. The ground vocabulary is the validator's (tests/test_kill_matrix_report.py).
@@ -84,7 +85,7 @@ NOT_MEASURED_TEXT = {
 
 SCOPE = (
     "The survivor rule was run over the final simulation list on the call-phase reach of each listed test body: every "
-    "src/hhemt file the body calls, with at most 10 mutants per file, the type gate omitted. The nodes fall in five "
+    "src/hhemt file the body calls, with at most 10 mutants per file, the type gate omitted. The nodes fall in six "
     "measured groups (a group added after the first three records its own measured_tree) "
     "plus eight nodes that were not measured (node_group names the group of each measured node; "
     "not_measured_reason names the ground of each of the others). Kill sets are only comparable within a group: the "
