@@ -500,7 +500,8 @@ SHA_CURATED_COUPLED_LIST_AND_RIM_FIX = "852f10c508f0a5796472f4beeeec434743470894
 # the curated US-unit length conversion, from 65e7f681
 SHA_CURATED_US_UNIT_LENGTH_FIX = "2ecb1cfff966eb00205506c03ca89086f1b68d36"
 #: The `develop` commit of the fork whose src/config_utils.h reads every key of triton_cfg.SOLVER_OPTIONS except
-#: swmm_flood_head_cap. It descends from deefa6e6 (`git merge-base --is-ancestor deefa6e6 0a928f2` -> rc 0;
+#: swmm_flood_head_cap and swmm_node_area_mean. It descends from deefa6e6
+#: (`git merge-base --is-ancestor deefa6e6 0a928f2` -> rc 0;
 #: `git rev-list --count deefa6e6..0a928f2` -> 75), and 3a832f7d, 9db367dd, 0cf5faff, a38338b0 and faba2232 are
 #: ancestors (rc 0 each). 5d2ad1e8, 681d809, d456518, 852f10c, 2ecb1cf and 0f4d1039 are not (rc 1 each).
 #: Content probes, each `git show {sha}:{path} | grep -o {needle} | wc -l` (unit: occurrences), at deefa6e6 then

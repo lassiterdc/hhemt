@@ -2060,10 +2060,11 @@ class analysis_config(cfgBaseModel):
             "The SURCHARGE_METHOD of the coupled SWMM model, the [OPTIONS] value that selects how dynamic-wave "
             "routing treats a full pipe. At the default auto, a method the SWMM model states is kept, and a model "
             "that states none gets SLOT at swmm_coupling_interval 1 and EXTRAN above 1. EXTRAN or SLOT overrides "
-            "the model. SLOT with swmm_coupling_interval above 1 is allowed and preflight warns, because SLOT at "
-            "interval 4 blew up in 3 storms. A value of EXTRAN or SLOT joins the consolidation fingerprint and the "
-            "sensitivity class `coupling`, and each sensitivity member resolves auto from that member's interval. The "
-            "value is written when a scenario is prepared, so a scenario prepared earlier keeps the earlier model. "
+            "the model. SLOT with swmm_coupling_interval above 1 is refused in preflight and in the coupled model "
+            "writer, also when only the model file names SLOT, because all 3 storms blew up at coupling "
+            "interval 4. A value of EXTRAN or SLOT joins the consolidation fingerprint and the sensitivity class "
+            "`coupling`, and each sensitivity member resolves auto from that member's interval. The value is "
+            "written when a scenario is prepared, so a scenario prepared earlier keeps the earlier model. "
             "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses EXTRAN or "
             "SLOT when the coupled model is off."
         ),
@@ -2072,10 +2073,48 @@ class analysis_config(cfgBaseModel):
                 "auto": "A method the SWMM model states is kept. A model that states none gets SLOT at "
                 "swmm_coupling_interval 1 and EXTRAN above 1.",
                 "EXTRAN": "SURCHARGE_METHOD EXTRAN is written over whatever the model states.",
-                "SLOT": "SURCHARGE_METHOD SLOT is written over whatever the model states. Preflight warns when "
-                "swmm_coupling_interval is above 1.",
+                "SLOT": "SURCHARGE_METHOD SLOT is written over whatever the model states. Preflight refuses SLOT "
+                "when swmm_coupling_interval is above 1.",
             }
         ),
+    )
+    swmm_head_tolerance_m: float | None = Field(
+        default=None,
+        gt=0,
+        allow_inf_nan=False,
+        description=(
+            "Sets the HEAD_TOLERANCE of the coupled SWMM model, in meters, independent of the length unit of the "
+            "model. At the default None, the toolkit leaves the HEAD_TOLERANCE of the coupled model as the model "
+            "states. A value above 0 is written as HEAD_TOLERANCE in the length unit of the model, in meters for "
+            "CMS, LPS, and MLD flow units and in feet for CFS, GPM, and MGD flow units. HEAD_TOLERANCE sets the "
+            "level agreement that ends the dynamic-wave iteration, so a set value changes hydraulic results "
+            "by design. A set value joins the consolidation fingerprint and the sensitivity class `coupling`. "
+            "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses a value "
+            "when the coupled model is off. The value is written when a scenario is prepared, so a scenario "
+            "prepared earlier keeps the earlier model."
+        ),
+        json_schema_extra=field_meta(),
+    )
+    swmm_node_area_mean: int = Field(
+        default=0,
+        ge=0,
+        le=1,
+        description=(
+            "Sets whether the coupled solver averages the junction surface area over a step, in the coupled model "
+            "only. 0, the default, is off. At 1, the normal branch of the node update divides the volume change by "
+            "the mean of the surface area at the start of the step and the surface area of the present trial, each "
+            "raised to the minimum surface area of the solver, so a junction that fills over the minimum area "
+            "gives a smaller level change for the same volume change. The rule applies to every junction at or "
+            "below the rim with SLOT or EXTRAN, and not to ponded junctions, storage units, or the "
+            "full-pipe branch of EXTRAN. A value of 1 changes hydraulic results by design, so the value joins the "
+            "consolidation fingerprint and the sensitivity class `coupling`. The toolkit writes the line "
+            "`swmm_node_area_mean=1` into the TRITON cfg of each coupled scenario only when the value is 1, so a "
+            "run that leaves the field at 0 emits a cfg byte-identical to a cfg emitted before the field existed. "
+            "Applies only to a coupled system with the `tritonswmm` adapter listed, and preflight refuses a value "
+            "of 1 when the coupled model is off. Scenario preparation refuses a run on a container image and on a "
+            "native solver build that ignores the key."
+        ),
+        json_schema_extra=field_meta(),
     )
     swmm_report_step_s: int | None = Field(
         default=None,

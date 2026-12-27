@@ -34,6 +34,8 @@ NEW_ANALYSIS_FIELDS = (
     "swmm_book_surface_flood",
     "swmm_diagnostic_node_volume",
     "swmm_stock_ponding",
+    "swmm_head_tolerance_m",
+    "swmm_node_area_mean",
 )
 NEW_SYSTEM_FIELDS = ("TRITONSWMM_extra_c_flags",)
 
@@ -121,6 +123,8 @@ def test_the_fields_exist_and_default_to_the_values_that_leave_a_run_unchanged()
         "swmm_book_surface_flood": False,
         "swmm_diagnostic_node_volume": False,
         "swmm_stock_ponding": False,
+        "swmm_head_tolerance_m": None,
+        "swmm_node_area_mean": 0,
     }
     for name, default in expected.items():
         assert name in analysis_config.model_fields, f"{name} is not an analysis field"
@@ -158,6 +162,11 @@ def test_every_new_field_is_an_experiment_field_of_the_reproducer_taxonomy() -> 
         ({"swmm_report_step_s": -10}, "swmm_report_step_s"),
         ({"swmm_diagnostic_links": "   "}, "swmm_diagnostic_links"),
         ({"swmm_diagnostic_links": "links/relative.txt"}, "swmm_diagnostic_links"),
+        ({"swmm_head_tolerance_m": 0}, "swmm_head_tolerance_m"),
+        ({"swmm_head_tolerance_m": -1.0}, "swmm_head_tolerance_m"),
+        ({"swmm_node_area_mean": -1}, "swmm_node_area_mean"),
+        ({"swmm_node_area_mean": 2}, "swmm_node_area_mean"),
+        ({"swmm_node_area_mean": 0.5}, "swmm_node_area_mean"),
     ],
 )
 def test_a_value_outside_a_fields_domain_is_refused_naming_the_field(tmp_path, over, named) -> None:
@@ -196,9 +205,12 @@ def test_an_in_domain_value_of_every_new_analysis_field_loads(tmp_path) -> None:
         swmm_coupling_interval=4,
         swmm_coupling_lag=1,
         swmm_report_step_s=10,
+        swmm_head_tolerance_m=0.00001,
+        swmm_node_area_mean=1,
     )
     assert (loaded.swmm_diagnostic_links, loaded.swmm_coupling_interval, loaded.swmm_coupling_lag) == ("ALL", 4, 1)
     assert loaded.swmm_report_step_s == 10 and loaded.toggle_coupling_diagnostics is True
+    assert (loaded.swmm_head_tolerance_m, loaded.swmm_node_area_mean) == (0.00001, 1)
     assert _analysis(tmp_path, swmm_diagnostic_links=absolute).swmm_diagnostic_links == absolute
     assert _analysis(tmp_path, swmm_coupling_interval=1, swmm_coupling_lag=0).swmm_coupling_interval == 1
 
@@ -326,6 +338,7 @@ def test_the_toggle_writes_the_four_capture_keys_once_each_at_column_zero_with_v
         ({"swmm_substep": True, "swmm_book_surface_flood": True}, ["swmm_substep=1", "swmm_book_surface_flood=1"]),
         ({"swmm_diagnostic_node_volume": True}, ["swmm_diag_node_volume=1"]),
         ({"swmm_stock_ponding": True}, ["swmm_stock_ponding=1"]),
+        ({"swmm_node_area_mean": 1}, ["swmm_node_area_mean=1"]),
     ],
 )
 def test_a_setting_that_departs_from_its_default_writes_exactly_its_own_line_and_only_in_the_coupled_cfg(
@@ -361,6 +374,8 @@ def test_a_setting_that_departs_from_its_default_writes_exactly_its_own_line_and
         {"swmm_book_surface_flood": False},
         {"swmm_diagnostic_node_volume": False},
         {"swmm_stock_ponding": False},
+        {"swmm_node_area_mean": 0},
+        {"swmm_head_tolerance_m": None},
     ],
 )
 def test_a_value_set_explicitly_to_its_default_writes_nothing(over) -> None:
@@ -412,6 +427,10 @@ def _errors(result, *names) -> list:
         (True, {"swmm_diagnostic_node_volume": True}, False),
         (False, {"swmm_stock_ponding": True}, True),
         (True, {"swmm_stock_ponding": True}, False),
+        (False, {"swmm_node_area_mean": 1}, True),
+        (True, {"swmm_node_area_mean": 1}, False),
+        (False, {"swmm_head_tolerance_m": 0.001}, True),
+        (True, {"swmm_head_tolerance_m": 0.001}, False),
         (False, {}, False),
         (True, {}, False),
     ],
@@ -445,6 +464,8 @@ def test_preflight_refuses_a_coupling_setting_only_when_the_coupled_model_is_off
         "swmm_substep",
         "swmm_book_surface_flood",
         "swmm_stock_ponding",
+        "swmm_node_area_mean",
+        "swmm_head_tolerance_m",
     )
     assert bool(_errors(result, *names)) is refused
 

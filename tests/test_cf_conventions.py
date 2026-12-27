@@ -441,8 +441,8 @@ def _flooding_attrs(family_mode: str) -> dict[str, dict]:
 
 def test_coupled_flooding_carries_the_stored_volume_comment_and_swmm_only_keeps_the_stock_text() -> None:
     """Property: under the coupled node mode `flooding`, `flooding_last` and `flooding_max` carry a `comment`
-    stating that flooding is the growth rate of the volume stored above full volume; under the SWMM-only mode they
-    carry no such comment.
+    stating that flooding counts traffic across the rim and does not settle as the step gets shorter; under the
+    SWMM-only mode they carry no such comment.
 
     Class: NEW CAPABILITY. Plausible wrong implementation: no override (the comment is absent in both families),
     or an override placed on the base map (the comment then appears in both families).
@@ -451,14 +451,16 @@ def test_coupled_flooding_carries_the_stored_volume_comment_and_swmm_only_keeps_
     Both-states anchor: the assertions turn on the presence of the comment per family, and on the unchanged
     `long_name` and `units`, which are properties of the old and the new code.
     Why required: the summaries keep `flooding_*`, and a reader of the coupled store would otherwise read stock
-    SWMM's water-lost-at-the-node meaning into it.
+    SWMM's water-lost-at-the-node meaning into it, or a volume claim that does not settle with the step.
     Killed by: removing the override, or moving it to the base map. A second correct implementation puts the
-    comment text in a different wording; the test pins the stored-volume property by key words, not the sentence.
+    comment text in a different wording; the test pins the rim-traffic and non-settling properties by key words.
     """
     coupled = _flooding_attrs("tritonswmm_swmm_node")
     stock = _flooding_attrs("swmm_only_node")
     for name in ("flooding", "flooding_last", "flooding_max"):
         comment = coupled[name].get("comment", "")
+        assert "traffic" in comment and "rim" in comment, (name, comment)
+        assert "does not settle" in comment and "step gets shorter" in comment, (name, comment)
         assert "stored" in comment and "full volume" in comment and "not water lost" in comment, (name, comment)
         assert "comment" not in stock[name], (name, stock[name])
         assert {k: v for k, v in coupled[name].items() if k != "comment"} == stock[name], name

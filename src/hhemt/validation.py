@@ -1238,6 +1238,56 @@ def _validate_members_timeseries_discard_observation_points(
             )
 
 
+def _validate_members_coupling_diagnostics(
+    df, cfg_system: system_config, cfg_analysis: analysis_config, system_by_member: dict, result: ValidationResult
+) -> None:
+    """Run the coupling-diagnostics refusals once per sensitivity member.
+
+    A member's configs are built by plain ``model_validate`` and never pass ``preflight_validate``, so a row whose
+    swept cells set ``swmm_coupling_interval`` above 1 over a SLOT setting or a SLOT model file would otherwise pass
+    preflight and be refused only by the coupled-model writer. The member's configs are the row's effective system
+    config and the master analysis config with the row's overlay merged as
+    ``sensitivity_analysis._create_members`` builds a member. When the master's own pair is already refused the
+    members are not repeated.
+    """
+    import pydantic
+
+    from hhemt.config.analysis import analysis_config as _analysis_config
+    from hhemt.exceptions import ConfigurationError
+    from hhemt.sensitivity_analysis import (
+        _is_analysis_overlay_column,
+        _is_hpc_overlay_column,
+        _member_analysis_overlay_cells,
+    )
+
+    master = ValidationResult(context="master")
+    _validate_coupling_diagnostics(cfg_system, cfg_analysis, master)
+    if master.errors or not callable(getattr(cfg_analysis, "model_dump", None)):
+        # (A stand-in config of an existing test has no model_dump: the real model always has it.)
+        return
+    overlay_columns = [c for c in df.columns if _is_hpc_overlay_column(c) or _is_analysis_overlay_column(c)]
+    for member_id, row in df.iterrows():
+        member_id_str = str(member_id)
+        member_system = system_by_member.get(member_id_str)
+        if member_system is None:
+            continue
+        try:
+            overlay = _member_analysis_overlay_cells(row[overlay_columns])
+            member_analysis = _analysis_config.model_validate({**cfg_analysis.model_dump(), **overlay})
+        except (ConfigurationError, pydantic.ValidationError):
+            # A cell that does not form a config is reported by the member's own validators, not here.
+            continue
+        member = ValidationResult(context=f"member {member_id_str}")
+        _validate_coupling_diagnostics(member_system, member_analysis, member)
+        for issue in member.errors:
+            result.add_error(
+                field=f"sensitivity_analysis.row[{member_id_str}]",
+                message=f"member_id={member_id_str}: {issue.message}",
+                current_value=issue.current_value,
+                fix_hint=f"{issue.fix_hint}; or change the member row's cells",
+            )
+
+
 def _validate_per_member_system_configs(
     cfg_system: system_config,
     cfg_analysis: analysis_config,
@@ -1358,6 +1408,7 @@ def _validate_per_member_system_configs(
     system_by_member = {**effective_by_member, **_load_yaml_row_system_configs(df)}
     _validate_rows_do_not_diverge_on_setup_shared_fields(df, cfg_analysis, system_by_member, result, cfg_hpc_system)
     _validate_members_timeseries_discard_observation_points(df, cfg_system, cfg_analysis, system_by_member, result)
+    _validate_members_coupling_diagnostics(df, cfg_system, cfg_analysis, system_by_member, result)
     _validate_distinct_checkouts_have_distinct_build_directories(
         df, cfg_analysis, effective_by_member, result, cfg_hpc_system
     )
@@ -2908,6 +2959,7 @@ def _validate_coupling_diagnostics(cfg_system: system_config, cfg_analysis: anal
     settings = {option.field: departs_from_default(cfg_analysis, option) for option in SOLVER_OPTIONS}
     # A SWMM option and no TRITON cfg key, so it has no SOLVER_OPTIONS row.
     settings["swmm_surcharge_method"] = getattr(cfg_analysis, "swmm_surcharge_method", "auto") in ("EXTRAN", "SLOT")
+    settings["swmm_head_tolerance_m"] = getattr(cfg_analysis, "swmm_head_tolerance_m", None) is not None
     settings["require_launch_provenance"] = bool(getattr(cfg_analysis, "require_launch_provenance", False))
     if not adapter_listed(cfg_analysis, "tritonswmm"):
         for name, is_set in settings.items():
@@ -2919,15 +2971,31 @@ def _validate_coupling_diagnostics(cfg_system: system_config, cfg_analysis: anal
                     fix_hint=f"Add tritonswmm to adapter_keys, or return {name} to its default",
                 )
     interval = getattr(cfg_analysis, "swmm_coupling_interval", 1)
-    if getattr(cfg_analysis, "swmm_surcharge_method", "auto") == "SLOT" and interval != 1:
-        from hhemt.swmm_utils import slot_above_interval_1_message
+    model_text = ""
+    model_path = getattr(cfg_system, "SWMM_model", None)
+    if model_path:
+        try:
+            model_text = Path(model_path).read_text(errors="replace")
+        except OSError:
+            model_text = ""
+    from hhemt.exceptions import ProcessingError
+    from hhemt.swmm_utils import resolved_coupled_surcharge_method, slot_above_interval_1_message
 
-        result.add_warning(
+    try:
+        resolved_coupled_surcharge_method(cfg_analysis, model_text)
+    except ConfigurationError:
+        result.add_error(
             field="analysis.swmm_surcharge_method",
             message=slot_above_interval_1_message(interval),
             current_value="SLOT",
-            fix_hint="Set swmm_surcharge_method to auto or EXTRAN, or swmm_coupling_interval to 1",
+            fix_hint=(
+                "Set swmm_coupling_interval to 1 or use EXTRAN, and set swmm_surcharge_method to EXTRAN "
+                "if the model file names SLOT"
+            ),
         )
+    except ProcessingError:
+        # A section header SWMM refuses: swmm_model_problems reports it as its own error row.
+        pass
     if getattr(cfg_analysis, "swmm_diagnostic_exchange_hold", False):
         # The solver refuses the capture with a coupling interval other than 1 or a lag, so the refusal is made
         # here, before an allocation is spent.

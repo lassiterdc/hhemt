@@ -701,6 +701,10 @@ class TRITONSWMM_analysis_post_processing:
             out["swmm_flood_head_cap"] = int(cfg.swmm_flood_head_cap)
         if getattr(cfg, "swmm_surcharge_method", "auto") in ("EXTRAN", "SLOT"):
             out["swmm_surcharge_method"] = cfg.swmm_surcharge_method
+        if getattr(cfg, "swmm_head_tolerance_m", None) is not None:
+            out["swmm_head_tolerance_m"] = float(cfg.swmm_head_tolerance_m)
+        if getattr(cfg, "swmm_node_area_mean", 0) != 0:
+            out["swmm_node_area_mean"] = int(cfg.swmm_node_area_mean)
         return out
 
     def _coupling_captures(self) -> tuple:

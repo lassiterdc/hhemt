@@ -6,7 +6,6 @@ These functions are used across multiple SWMM model creation modules to avoid co
 """
 
 import os
-import warnings
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -16,8 +15,10 @@ from hhemt.swmm_runnable import (
     WATER_LEVEL_SERIES_PREFIX,
     derive_role_model,
     rewrite_forcing,
+    set_head_tolerance,
     set_surcharge_method,
     set_threads,
+    stated_surcharge_method,
 )
 
 if TYPE_CHECKING:
@@ -1054,23 +1055,53 @@ def role_text_with_effective_threads(role_text: str, cfg_analysis, role: str) ->
 
 def slot_above_interval_1_message(interval: int) -> str:
     return (
-        f"swmm_surcharge_method=SLOT with swmm_coupling_interval={interval}: SLOT at a coupling interval above 1 "
-        "blew up (interval 4, 3 storms); use EXTRAN or auto, or set swmm_coupling_interval=1"
+        f"SURCHARGE_METHOD SLOT with swmm_coupling_interval={interval} is refused: all three storms blew up "
+        "at interval 4; use coupling interval 1 or EXTRAN"
     )
+
+
+def resolved_coupled_surcharge_method(cfg_analysis, model_text: str) -> str:
+    """The SURCHARGE_METHOD the coupled model will use, from the setting and the text of the model file.
+
+    ``swmm_surcharge_method=EXTRAN`` or ``SLOT`` overrides the model. Otherwise a method the model text states
+    is kept, and a model that states none gets SLOT at coupling interval 1 and EXTRAN above 1. Refuses SLOT with
+    ``swmm_coupling_interval`` above 1, whether the setting or the model file names SLOT.
+
+    Raises
+    ------
+    ConfigurationError
+        When the resolved method is SLOT and ``swmm_coupling_interval`` is above 1.
+    """
+    from hhemt.exceptions import ConfigurationError
+
+    value = getattr(cfg_analysis, "swmm_surcharge_method", "auto")
+    explicit = value if value in ("EXTRAN", "SLOT") else None
+    interval = getattr(cfg_analysis, "swmm_coupling_interval", 1)
+    if explicit is not None:
+        method = explicit
+    else:
+        method = stated_surcharge_method(model_text) or ("SLOT" if interval == 1 else "EXTRAN")
+    if method == "SLOT" and interval != 1:
+        raise ConfigurationError(
+            field="swmm_surcharge_method",
+            message=slot_above_interval_1_message(interval),
+            fix_hint=(
+                "Set swmm_coupling_interval to 1 or use EXTRAN, and set swmm_surcharge_method to EXTRAN "
+                "if the model file names SLOT"
+            ),
+        )
+    return method
 
 
 def _coupled_surcharge_method(role_text: str, cfg_analysis) -> str:
     """The coupled model's text with the surcharge method ``analysis.swmm_surcharge_method`` resolves to.
 
-    auto keeps a method the model states, and otherwise writes SLOT at coupling interval 1 and EXTRAN above it.
+    Raises ``ConfigurationError`` when the method resolves to SLOT above coupling interval 1.
     """
     value = getattr(cfg_analysis, "swmm_surcharge_method", "auto")
     explicit = value if value in ("EXTRAN", "SLOT") else None
-    interval = getattr(cfg_analysis, "swmm_coupling_interval", 1)
-    every_step = interval == 1
-    if explicit == "SLOT" and not every_step:
-        warnings.warn(slot_above_interval_1_message(interval), stacklevel=2)
-    return set_surcharge_method(role_text, explicit, "SLOT" if every_step else "EXTRAN")
+    method = resolved_coupled_surcharge_method(cfg_analysis, role_text)
+    return set_surcharge_method(role_text, explicit, method)
 
 
 def write_swmm_role_model(scenario: "TRITONSWMM_scenario", role: str, destination: Path) -> None:
@@ -1089,6 +1120,9 @@ def write_swmm_role_model(scenario: "TRITONSWMM_scenario", role: str, destinatio
     )
     if role == "hydraulics" and adapter_listed(cfg_analysis, "tritonswmm"):
         text = _coupled_surcharge_method(text, cfg_analysis)
+        tolerance_m = getattr(cfg_analysis, "swmm_head_tolerance_m", None)
+        if tolerance_m is not None:
+            text = set_head_tolerance(text, tolerance_m)
     if role in ("hydraulics", "full"):
         text, effective = role_text_with_effective_threads(text, cfg_analysis, role)
         scenario.log.swmm_threads_written.set({role: effective})

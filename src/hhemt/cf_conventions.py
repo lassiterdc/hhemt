@@ -1278,9 +1278,10 @@ _CF_PERFORMANCE_SUMMARY_BY_RANK_VARIABLES: dict[str, dict[str, str | None]] = {
 # the overrides are redundant and are kept only so that a link mode still resolves the name through its own
 # mode entry. No variable in the live tables diverges between its base entry and a mode override any more.
 _COUPLED_FLOODING_COMMENT = (
-    "In TRITON-SWMM every node can pond, so this is the rate at which the volume stored at the node above its "
-    "full volume grows: nonzero at coupled and uncoupled junctions while that volume is growing, and zero while "
-    "it is steady or falling. It is not water lost from the network."
+    "In TRITON-SWMM every node can pond, so this variable counts the traffic of water across the rim: the rate "
+    "at which the volume stored at the node above its full volume grows, nonzero at coupled and uncoupled "
+    "junctions while that volume is growing, and zero while it is steady or falling. The count does not settle as "
+    "the step gets shorter, and it is not water lost from the network."
 )
 
 _CF_VARIABLE_OVERRIDES_BY_MODE: dict[str, dict[str, dict[str, str | None]]] = {
@@ -3265,6 +3266,8 @@ _ANALYSIS_FIELD_UNITS: dict[str, str] = {
     "swmm_coupling_lag": "1",
     "swmm_flood_head_cap": "1",
     "swmm_report_step_s": "s",
+    "swmm_head_tolerance_m": "m",
+    "swmm_node_area_mean": "1",
 }
 
 

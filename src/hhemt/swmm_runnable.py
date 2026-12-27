@@ -857,6 +857,45 @@ def set_surcharge_method(role_text: str, method: str | None, default: str) -> st
     return _render(sections)
 
 
+def stated_surcharge_method(role_text: str) -> str | None:
+    """The ``SURCHARGE_METHOD`` value the model text states, upper-cased, or None when the model states none.
+
+    SWMM applies every declaring ``[OPTIONS]`` row in file order, so the last one with a value wins.
+    """
+    stated = None
+    for section in _all(_parse(role_text), "OPTIONS"):
+        for line in section.lines:
+            toks = _tokens(line)
+            if _is_data_row(line) and toks and _fold(toks[0]) == "SURCHARGE_METHOD" and len(toks) > 1:
+                stated = toks[1].upper()
+    return stated
+
+
+def set_head_tolerance(role_text: str, tolerance_m: float) -> str:
+    """Set ``HEAD_TOLERANCE`` in the ``[OPTIONS]`` of a role model from a value in meters.
+
+    SWMM reads ``HEAD_TOLERANCE`` in the model's length unit, so a US-unit model (flow units CFS, GPM or MGD)
+    receives the value divided by 0.3048 and an SI-unit model receives the value as given.
+    """
+    from hhemt.swmm_runoff_modeling import _US_FLOW_UNITS, flow_units_from_inp_text
+
+    value_m = float(tolerance_m)
+    if value_m <= 0:
+        raise ProcessingError(
+            operation="set_head_tolerance",
+            reason=f"HEAD_TOLERANCE needs a value above 0 m; got {value_m}",
+        )
+    if flow_units_from_inp_text(role_text) in _US_FLOW_UNITS:
+        value = value_m / 0.3048
+    else:
+        value = value_m
+    sections = _parse(role_text)
+    eol = next((s.eol for s in sections if s.name is not None), "\n")
+    _ensure_section(sections, "OPTIONS", eol)
+    _set_option(_all(sections, "OPTIONS"), "HEAD_TOLERANCE", f"{value:.12g}", eol)
+    return _render(sections)
+
+
 def link_count(source_text: str) -> int:
     """The number of links (conduits, pumps, orifices, weirs, outlets) of a SWMM model, for the V25 bound."""
     sections = _parse(source_text)

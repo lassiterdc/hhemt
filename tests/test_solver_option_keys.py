@@ -92,7 +92,9 @@ def test_a_triton_only_cfg_is_judged_for_the_surface_captures_alone(tmp_path, mo
 @pytest.mark.parametrize("sha", [SHA_TRITON_CUSTOM_OPTION_KEYS_PIN, _UNLISTED_SHA], ids=["listed", "unlisted"])
 def test_a_container_image_needs_a_commit_listed_for_the_key(tmp_path, monkeypatch, field, sha):
     scen, cfg = _scenario(tmp_path, monkeypatch, field, environment="container", branch_key=sha, recorded_sha=sha)
-    if sha == SHA_TRITON_CUSTOM_OPTION_KEYS_PIN and field != "swmm_flood_head_cap":
+    option = next(o for o in SOLVER_OPTIONS if o.field == field)
+    listed = sha == SHA_TRITON_CUSTOM_OPTION_KEYS_PIN and sha in option.container_shas
+    if listed:
         scen._generate_TRITON_SWMM_cfg()
         assert cfg.is_file()
     else:

@@ -20,6 +20,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
+from ..coupling_exchange import FT3_TO_M3_FACTOR
 from .node_tolerance import (
     V2_RECORD_VERSION,
     NodeTolerance,
@@ -43,6 +44,7 @@ __all__ = [
     "NODE_BALANCE_FRACTION",
     "NODE_BALANCE_MIN_THROUGHPUT_M3",
     "NODE_BALANCE_RECORD_AGREEMENT_M3",
+    "NOT_TRACED",
     "PLANTED_LEAK_FRACTION",
     "PLANTED_LEAK_MIN_SHARE",
     "ConduitAttributionGrade",
@@ -51,6 +53,7 @@ __all__ = [
     "IntervalLocator",
     "NodeClosureGrade",
     "NodeRunningBalance",
+    "NodeShaftWater",
     "NodeUpdateGrade",
     "P2Verdict",
     "Path3Volume",
@@ -74,6 +77,7 @@ __all__ = [
     "node_closure_row",
     "node_running_balance",
     "node_running_balance_row",
+    "node_shaft_water_balance",
     "node_uncaptured_row",
     "node_update_grade",
     "node_update_row",
@@ -82,6 +86,7 @@ __all__ = [
     "p2_reducer",
     "path3_volume",
     "planted_leak_coverage",
+    "shaft_water_by_node",
     "store_loss_creation_grade",
     "store_loss_creation_row",
     "swmm_continuity",
@@ -1611,6 +1616,179 @@ def node_running_balance_row(
         tolerance=tolerance,
         measured=measured,
         evidence_path=evidence_path,
+    )
+
+
+# ------------------------------------------------------------------------------------------------
+# Shaft water as a second count over the step trace (DR-11)
+
+
+NOT_TRACED = "not traced"
+_PONDED_FLAG = 2  # bit 1 of node_flags: isPonded
+_NORMAL_BRANCH = 0  # node_branch 0 normal, 1 surcharged, 2 flooded
+_SHAFT_WATER_TRACE_FIELDS = (
+    "node_branch",
+    "node_flags",
+    "node_depth_old",
+    "node_depth_new",
+    "node_surface_area",
+    "node_new_surface_area",
+)
+
+
+def shaft_water_by_node(ds_node_trace: xr.Dataset) -> tuple[tuple[str, ...], np.ndarray]:
+    """Return the traced node ids and the shaft water each one moved over the event, in m3 (DR-11).
+
+    For each traced node, sum ``(node_surface_area - node_new_surface_area) * (node_depth_new - node_depth_old)``
+    over the steps in the normal branch without ponded water, and convert ft3 to m3. The full-pipe branch of
+    EXTRAN is left out because no area moves the level there.
+
+    Raises
+    ------
+    VerificationInputError
+        If a required trace variable or the node_id coordinate is absent, a variable has the wrong shape, or a
+        used value is not finite.
+    """
+    missing = [name for name in _SHAFT_WATER_TRACE_FIELDS if name not in ds_node_trace.data_vars]
+    if missing:
+        raise VerificationInputError(f"the step trace lacks {missing}")
+    if "node_id" not in ds_node_trace.coords:
+        raise VerificationInputError("the step trace carries no node_id coordinate")
+    node_ids = tuple(str(name) for name in np.asarray(ds_node_trace["node_id"].values))
+    branch = np.asarray(ds_node_trace["node_branch"].values)
+    flags = np.asarray(ds_node_trace["node_flags"].values)
+    shape = branch.shape
+    if branch.ndim != 2 or shape[1] != len(node_ids):
+        raise VerificationInputError(
+            f"the step trace variable 'node_branch' has shape {shape}, not (step, {len(node_ids)})"
+        )
+    for name, values in (("node_branch", branch), ("node_flags", flags)):
+        if values.shape != shape:
+            raise VerificationInputError(
+                f"the step trace variable {name!r} has shape {values.shape}, not (step, {len(node_ids)})"
+            )
+        if not np.all(np.isfinite(values.astype("float64", copy=False))):
+            raise VerificationInputError(f"the step trace variable {name!r} carries a non-finite value")
+    terms = {}
+    for name in ("node_depth_old", "node_depth_new", "node_surface_area", "node_new_surface_area"):
+        values = np.asarray(ds_node_trace[name].values, dtype="float64")
+        if values.shape != shape:
+            raise VerificationInputError(
+                f"the step trace variable {name!r} has shape {values.shape}, not (step, {len(node_ids)})"
+            )
+        if not np.all(np.isfinite(values)):
+            raise VerificationInputError(f"the step trace variable {name!r} carries a non-finite value")
+        terms[name] = values
+    normal_without_ponded = (branch.astype("int64") == _NORMAL_BRANCH) & ((flags.astype("int64") & _PONDED_FLAG) == 0)
+    excess_area = terms["node_surface_area"] - terms["node_new_surface_area"]
+    level_change = terms["node_depth_new"] - terms["node_depth_old"]
+    per_step = np.where(normal_without_ponded, excess_area * level_change, 0.0)
+    return node_ids, per_step.sum(axis=0) * FT3_TO_M3_FACTOR
+
+
+@dataclass(frozen=True)
+class NodeShaftWater:
+    """The node running balance with and without the shaft water that the step trace records (DR-11).
+
+    The present balance, its limits and its stored verdicts do not change: they are ``balance``, its
+    ``balance_m3`` and its ``verdicts``. The second count subtracts the shaft water from the final running
+    balance. A node that the trace does not hold keeps no second count and reads ``not traced``.
+
+    Attributes
+    ----------
+    balance : NodeRunningBalance
+        The present running balance and its limits.
+    traced : tuple of bool
+        Per node, whether the step trace holds the node.
+    shaft_water_m3 : numpy.ndarray
+        Per node, the sum of shaft water in m3 over the event; NaN for an untraced node.
+    balance_with_shaft_m3 : numpy.ndarray
+        Per node, ``balance_without_shaft_m3 - shaft_water_m3``; NaN for an untraced node.
+    verdicts_with_shaft_water : tuple of str
+        Per node, the verdict under the same limits; ``not traced`` for an untraced node.
+    """
+
+    balance: NodeRunningBalance
+    traced: tuple[bool, ...]
+    shaft_water_m3: np.ndarray
+    balance_with_shaft_m3: np.ndarray
+    verdicts_with_shaft_water: tuple[str, ...]
+
+    @property
+    def node_ids(self) -> tuple[str, ...]:
+        return self.balance.node_ids
+
+    @property
+    def balance_without_shaft_m3(self) -> np.ndarray:
+        return self.balance.balance_m3[-1]
+
+    @property
+    def verdicts_without_shaft_water(self) -> tuple[str, ...]:
+        return self.balance.verdicts
+
+    @property
+    def traced_nodes(self) -> tuple[str, ...]:
+        return tuple(node for node, found in zip(self.node_ids, self.traced, strict=True) if found)
+
+    @property
+    def untraced_nodes(self) -> tuple[str, ...]:
+        return tuple(node for node, found in zip(self.node_ids, self.traced, strict=True) if not found)
+
+    @property
+    def failing_nodes_with_shaft_water(self) -> tuple[str, ...]:
+        return tuple(
+            node
+            for node, verdict in zip(self.node_ids, self.verdicts_with_shaft_water, strict=True)
+            if verdict == NOT_VERIFIED
+        )
+
+
+def node_shaft_water_balance(
+    ds_node_volume: xr.Dataset,
+    ds_conduit_attribution: xr.Dataset,
+    ends: Mapping[str, Sequence[tuple[str, int]]],
+    ds_node_trace: xr.Dataset | None = None,
+) -> NodeShaftWater:
+    """Return the node running balance with and without the shaft water the step trace records (DR-11).
+
+    Reads the step trace through :func:`shaft_water_by_node` and matches its traced nodes to the nodes of
+    :func:`node_running_balance`. With no trace every node is marked ``not traced`` and only the present
+    balance is returned. A node without a matching trace entry shows only the present balance and is marked
+    ``not traced``.
+    """
+    balance = node_running_balance(ds_node_volume, ds_conduit_attribution, ends)
+    n_nodes = len(balance.node_ids)
+    traced = [False] * n_nodes
+    shaft = np.full(n_nodes, np.nan, dtype="float64")
+    if ds_node_trace is not None:
+        trace_ids, trace_shaft = shaft_water_by_node(ds_node_trace)
+        column = {node: k for k, node in enumerate(trace_ids)}
+        for j, node in enumerate(balance.node_ids):
+            if node in column:
+                traced[j] = True
+                shaft[j] = float(trace_shaft[column[node]])
+    final_without = balance.balance_m3[-1]
+    with_shaft = np.full(n_nodes, np.nan, dtype="float64")
+    verdicts_with = []
+    for j, (_node, is_traced) in enumerate(zip(balance.node_ids, traced, strict=True)):
+        if not is_traced:
+            verdicts_with.append(NOT_TRACED)
+            continue
+        with_shaft[j] = final_without[j] - shaft[j]
+        if balance.record_disagreement_m3[j] > NODE_BALANCE_RECORD_AGREEMENT_M3:
+            verdicts_with.append(NOT_CHECKED)
+        elif abs(with_shaft[j]) > balance.limit_m3[j]:
+            verdicts_with.append(NOT_VERIFIED)
+        elif balance.throughput_m3[j] <= NODE_BALANCE_MIN_THROUGHPUT_M3:
+            verdicts_with.append(NOT_CHECKED)
+        else:
+            verdicts_with.append(VERIFIED)
+    return NodeShaftWater(
+        balance=balance,
+        traced=tuple(traced),
+        shaft_water_m3=shaft,
+        balance_with_shaft_m3=with_shaft,
+        verdicts_with_shaft_water=tuple(verdicts_with),
     )
 
 
