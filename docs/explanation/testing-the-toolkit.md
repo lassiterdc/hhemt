@@ -79,7 +79,8 @@ whole suite at the candidate commit.
 
 **The landing selection.** `just check --print-cluster-files` prints each file that holds a
 test the local selection leaves out, so the landing run needs no hand-written list. From a
-login node, with `$T` a real clone at the pushed commit and the printed list in `LIST`:
+login node in the pytest suite harness directory, with `$T` a real clone at the pushed commit
+and the printed list in `LIST`:
 
 ```bash
 HHEMT_TOOLKIT=$T ./rerun.sh uva --select-files LIST
@@ -89,10 +90,15 @@ HHEMT_TOOLKIT=$T ./rerun.sh uva --select-files LIST
 and stop unless the command exits 0:
 
 ```bash
-cd $T && HHEMT_COMPILE_VENUE=toolchain PYTHONPATH=$T/src hhemt cache clear --apply
-./rerun.sh uva
-./rerun.sh uva --complement --run-id RID
-./rerun.sh uva --aggregate --run-id RID --scope union
+(cd $T && HHEMT_COMPILE_VENUE=toolchain PYTHONPATH=$T/src hhemt cache clear --apply)
+```
+
+From the harness directory, run the suite, the complement step, and the aggregation:
+
+```bash
+HHEMT_TOOLKIT=$T ./rerun.sh uva
+HHEMT_TOOLKIT=$T ./rerun.sh uva --complement --run-id RID
+HHEMT_TOOLKIT=$T ./rerun.sh uva --aggregate --run-id RID --scope union
 ```
 
 The array declines the tests a structural gate declares, and the complement step runs that set

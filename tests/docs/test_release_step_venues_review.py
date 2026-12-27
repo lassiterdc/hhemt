@@ -82,7 +82,7 @@ def stand_in_job_problems(page_text: str, workflows: dict[str, str]) -> list[str
     if not re.search(r"^\s*run: bash scripts/docs_gates\.sh\s*$", docs_build, re.M):
         problems.append("the docs-build workflow does not run `bash scripts/docs_gates.sh` bare")
     release_gate = workflows.get("release-gate.yml", "")
-    if "scripts/release_gate.py" not in release_gate:
+    if not re.search(r"^\s*python scripts/release_gate\.py\b", release_gate, re.M):
         problems.append("the release-gate workflow does not run `scripts/release_gate.py`")
     return problems
 
@@ -104,14 +104,14 @@ def just_tag_problems(page_text: str, justfile_text: str) -> list[str]:
     gate_lines = [ln for ln in recipe if "scripts/release_gate.py" in ln]
     if gate is None:
         problems.append("the `just tag` stand-in quotes no release-gate guard")
-    elif gate_lines:
-        # A recipe that invokes the release gate must run the line the stand-in quotes, before `git tag`.
-        if gate.group(1) not in gate_lines:
-            problems.append(f"the recipe lacks the release-gate line {gate.group(1)!r}")
-        elif recipe.index(gate_lines[0]) > next(
-            (i for i, ln in enumerate(recipe) if ln.startswith("git tag -a")), len(recipe)
-        ):
-            problems.append("the release-gate guard runs after git tag")
+    elif not gate_lines:
+        problems.append("the recipe has no release-gate line")
+    elif gate.group(1) not in gate_lines:
+        problems.append(f"the recipe lacks the release-gate line {gate.group(1)!r}")
+    elif recipe.index(gate_lines[0]) > next(
+        (i for i, ln in enumerate(recipe) if ln.startswith("git tag -a")), len(recipe)
+    ):
+        problems.append("the release-gate guard runs after git tag")
     stated = re.search(r"commands of the (\d+) preceding rows", row[3])
     needles = ("check_release_metadata.py", "check_ruleset_sync.py", "git tag -a")
     ran = [r for r in rows[: rows.index(row)] if any(n in r[0] for n in needles)]
@@ -153,6 +153,15 @@ def test_stand_in_cells_name_ci_jobs_that_exist_and_the_docs_job_runs_the_script
     renamed = dict(workflows)
     renamed["release-gate.yml"] = workflows.get("release-gate.yml", "").replace("  release-gate:", "  release-check:", 1)
     assert any("release-gate" in p for p in stand_in_job_problems(page, renamed))
+    disabled = dict(workflows)
+    disabled["release-gate.yml"] = re.sub(
+        r"^\s*python scripts/release_gate\.py.*$",
+        "        true",
+        workflows.get("release-gate.yml", ""),
+        count=1,
+        flags=re.M,
+    )
+    assert any("release-gate workflow" in p for p in stand_in_job_problems(page, disabled))
     prefixed = dict(workflows)
     prefixed["docs-build.yml"] = workflows["docs-build.yml"].replace(
         "run: bash scripts/docs_gates.sh", "run: RUN=x bash scripts/docs_gates.sh"
@@ -180,6 +189,8 @@ def test_just_tag_stand_in_quotes_the_recipes_guard_lines_and_counts_the_precedi
     assert any("release-gate guard" in p for p in just_tag_problems(unguarded, just))
     other_line = "tag:\n    git diff --quiet HEAD -- CITATION.cff pyproject.toml HISTORY.md\n    python scripts/release_gate.py --candidate HEAD^3\n    git tag -a v1.0.0 -m x\n"
     assert any("lacks the release-gate line" in p for p in just_tag_problems(page, other_line))
+    no_gate = just.replace("    git diff --quiet HEAD HEAD^2 && python scripts/release_gate.py --candidate HEAD^2\n", "")
+    assert any("no release-gate line" in p for p in just_tag_problems(page, no_gate))
     late_gate = "tag:\n    git diff --quiet HEAD -- CITATION.cff pyproject.toml HISTORY.md\n    git tag -a v1.0.0 -m x\n    git diff --quiet HEAD HEAD^2 && python scripts/release_gate.py --candidate HEAD^2\n"
     assert any("after git tag" in p for p in just_tag_problems(page, late_gate))
     counted = page.replace("commands of the 3 preceding rows", "commands of the 4 preceding rows")

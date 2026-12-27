@@ -27,7 +27,7 @@ the version a visitor sees without a version in the URL.
 
 ### Each check runs once per commit
 
-Every hosted check except `release-pr-tree-identity` and the release gate runs on a push to `develop` and on a pull request into `develop`. No hosted check runs on a push to `main`. A release PR reads each check from the `develop` push run on the head commit, so the checks that certify the release run once per commit and not twice.
+Every heavy check except the release gate runs on a push to `develop` and on a pull request into `develop`. The release gate runs on manual dispatch. No heavy check runs on a push to `main`. A release PR reads each check from the `develop` push run on the head commit, so the checks that certify the release run once per commit and not twice. The ruleset requires the anonymization guard, the docs build, the CITATION.cff validation, the release gate, and `release-pr-tree-identity`.
 
 The develop push run certifies the head commit, while the merge lands the merge result. The `release-pr-tree-identity` job closes the difference. The job is cheap and runs only on a pull request into `main`. The job fails when the tree of the merge result differs from the tree of the PR head. The usual cause is content on `main` that `develop` lacks. Merge `main` into `develop` and wait for the checks on the new head.
 
@@ -58,7 +58,7 @@ and leaves the tier with no failure, and a skip is not a pass. The release gate 
 count as a gate result. [`hhemt test toolkit`](../reference/cli.md#hhemt-test-toolkit)
 documents the record that a run leaves of the exports.
 
-**A release gate runs on the evidence at the candidate commit.** `scripts/release_gate.py` reads the check record, the union summary, and the GPU record from `~/.local/state/hhemt/` at the commit an evidence file names, as [the release evidence](testing-the-toolkit.md#the-release-evidence) describes.
+**A release gate runs on the evidence at the candidate commit.** `scripts/release_gate.py` reads the check record, the union summary, and the GPU record from `~/.local/state/hhemt/` at the candidate commit, or from the packed evidence file, as [the release evidence](testing-the-toolkit.md#the-release-evidence) describes.
 
 ### The release gate on `main`
 

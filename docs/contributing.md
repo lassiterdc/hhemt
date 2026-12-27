@@ -67,6 +67,8 @@ If you do not agree to the terms for a particular contribution, open an issue to
   compile-tier skip becomes a hard failure. Neither `environment.yaml` nor any
   `pyproject.toml` extra installs `just`. Install `just` from https://github.com/casey/just, or
   run the commands under the `qa:` recipe in `justfile` yourself, in the order they appear there.
+  The last line of `qa:` is `just check`, so run the command under the `check:` recipe for that
+  line.
 - `just check` runs 4 steps in a fixed order and reports every step, even after a failure.
     - **static** runs `ruff check`, the 3 type-gate commands against the conda `hhemt` environment, and
       `scripts/check_ruleset_sync.py --static`. A machine without the `hhemt` environment fails
@@ -79,8 +81,8 @@ If you do not agree to the terms for a particular contribution, open an issue to
     - **isolated** runs the `local` group of the isolated-node list, one pytest process per test.
   The local selection is every test outside `slow`, `compile_tier`, `requires_snakemake_subprocess`,
   `cluster_only`, `rivanna_only`, `publish_e2e` and `globus_e2e`. A child environment drops
-  `HHEMT_COMPILE_VENUE`, `PYTEST_ADDOPTS`, `PYTEST_PLUGINS`, `HHEMT_EFFECTIVE_INPUTS` and
-  `HHEMT_PUBLISH_E2E`, so a build never sees an inherited venue. `just check --only STEP` runs
+  `HHEMT_COMPILE_VENUE`, `PYTEST_ADDOPTS`, `PYTEST_PLUGINS`, `PYTEST_DISABLE_PLUGIN_AUTOLOAD`,
+  `HHEMT_EFFECTIVE_INPUTS` and `HHEMT_PUBLISH_E2E`, so a build never sees an inherited venue. `just check --only STEP` runs
   one step, for daily work. `--workers N` sets the worker count. The default is 4. A full run
   records `HEAD`, the tree, and the clean state at the start, refuses a dirty tree, and removes
   any earlier record for that commit. The run writes `~/.local/state/hhemt/check/{commit}.json`
