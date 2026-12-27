@@ -18,7 +18,8 @@ from tests.fixtures.golden_trees import construct_golden_analysis
 @pytest.mark.contract("local-runner-launch")
 def test_a_runner_started_outside_a_slurm_job_reaches_the_launch(golden_extractor, monkeypatch, tmp_path):
     """Property: with no ``SLURM_JOB_ID`` (a local or serial run) ``run_simulation_runner.main`` hands the scenario's
-    run to the core stage loop, returns 0, and appends the attempt to the wall-time ledger beside the stage's log.
+    run to the core stage loop. It returns 0 both when the loop reports the simulation already complete and when a
+    stage ran, and in the second case appends the attempt to the wall-time ledger beside the stage's log.
 
     Kills it: a name the launch needs that is bound only inside the SLURM-only block, which exits the runner 1 before
     any launch (``UnboundLocalError``) while the same code passes inside an allocation.
@@ -54,9 +55,12 @@ def test_a_runner_started_outside_a_slurm_job_reaches_the_launch(golden_extracto
     def no_scheduler_query(*_args, **_kwargs):
         raise AssertionError("a runner outside a SLURM job queried the scheduler")
 
-    monkeypatch.setattr(run_simulation, "run_launch_stages", one_stage)
+    def already_complete(run, model, **_kwargs):
+        launched.append(model)
+
+    monkeypatch.setattr(run_simulation, "run_launch_stages", already_complete)
     monkeypatch.setattr(run_simulation, "probe_slurm_planned_seconds", no_scheduler_query)
-    monkeypatch.setattr(run_simulation_runner, "_read_launched_step_id", lambda analysis, model_type: None)
+    monkeypatch.setattr(run_simulation_runner, "_read_launched_step_id", no_scheduler_query)
     monkeypatch.delenv("SLURM_JOB_ID", raising=False)
     monkeypatch.setattr(
         sys,
@@ -76,6 +80,12 @@ def test_a_runner_started_outside_a_slurm_job_reaches_the_launch(golden_extracto
 
     assert run_simulation_runner.main() == 0
     assert launched == [model_type]
+
+    # A stage that ran: the ledger write asks for the launched step id, which is None outside a SLURM job.
+    monkeypatch.setattr(run_simulation, "run_launch_stages", one_stage)
+    monkeypatch.setattr(run_simulation_runner, "_read_launched_step_id", lambda analysis, model_type: None)
+    assert run_simulation_runner.main() == 0
+    assert launched == [model_type, model_type]
     (row,) = [json.loads(line) for line in (logfile.parent / "_walltime" / "model.jsonl").read_text().splitlines()]
     assert row["completed"] is True
     assert row["attempt"] == 0
