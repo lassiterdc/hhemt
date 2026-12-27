@@ -213,6 +213,7 @@ def test_static_without_the_hhemt_conda_environment_fails_and_points_to_setup(mo
     assert "docs/contributing.md" in capsys.readouterr().err
     assert any("ruff" in argv for argv in calls)
     assert any("check_ruleset_sync.py" in " ".join(argv) for argv in calls)
+    assert any("check_env_lock_consistency.py" in " ".join(argv) for argv in calls)
     assert not any("generate_ty_overrides.py" in " ".join(argv) for argv in calls)
 
 
@@ -392,6 +393,7 @@ def test_a_step_child_exit_one_fails_the_run_and_blocks_the_record(tmp_path, mon
             "generate_ty_overrides.py",
             "check_ty_overrides_in_force.py",
             "check_ruleset_sync.py",
+            "check_env_lock_consistency.py",
         )
         if failing_step == "static" and any(token in joined for token in static_commands):
             return _completed(argv, 1)

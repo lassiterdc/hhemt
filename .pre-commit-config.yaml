@@ -318,8 +318,9 @@ repos:
   # environment-lock.yaml swmm-provenance drift guard (scripts/check_env_lock_consistency.py)
   # Fails if the lock re-introduces the pyswmm/swmm-toolkit teardown heap-corruption:
   # any pip-block swmm-toolkit/pyswmm, or a conda pin drifted off environment.yaml's
-  # 0.15.x swmm-toolkit / pyswmm 2.x. Authoring-time tripwire; CI (compile-tests.yml)
-  # is the enforcement layer. Scoped to the env files so it fires only when they change.
+  # 0.15.x swmm-toolkit / pyswmm 2.x. The static step of `just check`
+  # (scripts/check.py) runs it on every local check; this pre-commit hook is scoped to
+  # the env files so it also fires on a commit that changes only them.
   - repo: local
     hooks:
       - id: check-env-lock-consistency

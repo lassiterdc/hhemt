@@ -267,6 +267,10 @@ def run_static(workers: int, env: Mapping[str, str]) -> StepResult:
         "check_ruleset_sync --static",
         [sys.executable, str(REPO_ROOT / "scripts/check_ruleset_sync.py"), "--static"],
     )
+    attempt(
+        "check_env_lock_consistency",
+        [sys.executable, str(REPO_ROOT / "scripts/check_env_lock_consistency.py")],
+    )
     for failure in failures:
         print(f"[check] static failed: {failure}", file=sys.stderr, flush=True)
     return StepResult("passed" if not failures else "failed", 0)
