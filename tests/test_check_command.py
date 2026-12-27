@@ -163,6 +163,7 @@ def test_commands_receive_the_cleaned_child_environment(tmp_path, monkeypatch):
         "HHEMT_COMPILE_VENUE",
         "PYTEST_ADDOPTS",
         "PYTEST_PLUGINS",
+        "PYTEST_DISABLE_PLUGIN_AUTOLOAD",
         "HHEMT_EFFECTIVE_INPUTS",
         "HHEMT_PUBLISH_E2E",
     ):
@@ -191,6 +192,7 @@ def test_child_environment_drops_venue_addopts_and_tracing_variable():
     base = {
         "HHEMT_COMPILE_VENUE": "toolchain",
         "PYTEST_ADDOPTS": "-k one",
+        "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
         "HHEMT_EFFECTIVE_INPUTS": "/tmp/effective",
         "KEEP": "yes",
     }
@@ -351,6 +353,57 @@ def test_an_interrupted_re_run_leaves_no_record_and_removes_the_old_one(tmp_path
     with pytest.raises(KeyboardInterrupt):
         check.main([])
     assert not old.exists()
+    assert not check.record_path(state.commit).exists()
+
+
+@pytest.mark.parametrize("failing_step", check.STEPS)
+def test_a_step_child_exit_one_fails_the_run_and_blocks_the_record(tmp_path, monkeypatch, capsys, failing_step):
+    _toy_repo(tmp_path, monkeypatch)
+    _home(tmp_path, monkeypatch)
+    state = check.RepoState("a" * 40, "b" * 40, True)
+    monkeypatch.setattr(check, "read_repo_state", lambda: state)
+    ids = ["tests/test_a.py::test_one", "tests/test_b.py::test_two"]
+    monkeypatch.setattr(check, "collect_node_ids", lambda args, env: list(ids))
+    slices = _partition(ids)
+
+    def run(argv, *, env=None, capture_output: bool = False):
+        joined = " ".join(argv)
+        if "list" in argv and "--json" in argv:
+            return _completed(argv, 0, json.dumps({"envs": ["/opt/conda/envs/hhemt"]}))
+        if argv[:3] == ["git", "rev-parse", "--verify"]:
+            return _completed(argv, 0, "develop-sha\n")
+        if "--is-ancestor" in argv:
+            return _completed(argv, 1)
+        if argv[:2] == ["git", "merge-base"]:
+            return _completed(argv, 0, "merge-base-sha\n")
+        if "--ci-shard-record" in argv:
+            index = argv.index("--ci-shard-record") + 1
+            shard = argv[argv.index("--ci-shard") + 1]
+            k = int(shard.split("/", 1)[0])
+            Path(argv[index]).write_text("".join(f"{node}\n" for node in slices[k]), encoding="utf-8")
+            return _completed(argv, 1 if failing_step == "fast" else 0)
+        if "pytest_admission.cli" in joined:
+            return _completed(argv, 1 if failing_step == "admission" else 0)
+        if check.LAUNCHER in joined:
+            return _completed(argv, 1 if failing_step == "isolated" else 0)
+        static_commands = (
+            "ruff",
+            "ty",
+            "generate_ty_overrides.py",
+            "check_ty_overrides_in_force.py",
+            "check_ruleset_sync.py",
+        )
+        if failing_step == "static" and any(token in joined for token in static_commands):
+            return _completed(argv, 1)
+        return _completed(argv, 0)
+
+    monkeypatch.setattr(check, "run_command", run)
+    assert check.main([]) == 1
+    out = capsys.readouterr().out
+    assert f"[check] {failing_step}: failed" in out
+    for name in check.STEPS:
+        if name != failing_step:
+            assert f"[check] {name}: passed" in out
     assert not check.record_path(state.commit).exists()
 
 
