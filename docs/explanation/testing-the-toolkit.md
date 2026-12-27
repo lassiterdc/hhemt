@@ -90,7 +90,7 @@ HHEMT_TOOLKIT=$T ./rerun.sh uva --select-files LIST
 and stop unless the command exits 0:
 
 ```bash
-(cd $T && HHEMT_COMPILE_VENUE=toolchain PYTHONPATH=$T/src hhemt cache clear --apply)
+( cd $T && HHEMT_COMPILE_VENUE=toolchain PYTHONPATH=$T/src hhemt cache clear --apply )
 ```
 
 From the harness directory, run the suite, the complement step, and the aggregation:

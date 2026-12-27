@@ -559,8 +559,8 @@ def provision_borrower(dest: Path, *, pin: str = TRITON_PIN) -> Path:
         constructor is exercised by tests OUTSIDE the compile-gated tier
         (`tests/test_sensitivity_hpc_alias.py`, `tests/test_from_scratch_honesty.py`,
         `tests/conftest.py`, every `tests/test_synth_*.py`), and
-        `.github/workflows/test.yml` runs bare `pytest` on a runner with no
-        persistent cache (its `ubuntu-latest` / Python 3.12 matrix job).
+        the local `just check` runs the fast tier on a machine with no
+        persistent cache.
         An unconditional 322 MB clone from TRITON_GIT_URL's host there is a new network
         dependency for the fast tier, and the same regression hits any offline
         developer run.

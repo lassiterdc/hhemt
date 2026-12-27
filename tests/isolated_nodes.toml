@@ -6,7 +6,7 @@
 # local group one process per node. Admission counts both jobs' sources.
 # This moves, never deletes, the test; repair or deletion remains with its owner.
 #
-# Two groups (plan section 2):
+# Two groups:
 #   local   - the memory and time entries a local workstation runs, one process each
 #             (scripts/check.py isolated step: --isolated-nodes only --isolated-group local).
 #   cluster - the `launch` entries (DR-20: the test starts a Snakemake subprocess, so it runs

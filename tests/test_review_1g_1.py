@@ -1,7 +1,7 @@
 """Review probe for chunk 1g.1: under pytest-xdist the record's exclusion set must still be
 the universe minus the selection.
 
-The main gate (`.github/workflows/test.yml`) runs `pytest tests -n auto --dist loadgroup`, so a record that can only
+The fast slices run `pytest tests -n 4 --dist loadgroup`, so a record that can only
 report "unavailable" there records nothing about what the gate left out.
 """
 

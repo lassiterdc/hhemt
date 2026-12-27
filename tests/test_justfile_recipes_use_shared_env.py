@@ -48,7 +48,7 @@ def test_every_line_that_ran_uv_run_python_now_begins_with_the_wrapper():
     """Property: the recipe lines that began `uv run --python=` before this change begin
     `scripts/hook_env.sh --python`, and there are at least 13 wrapper lines.
 
-    Class: NEW CAPABILITY. The floor of 13 is the remaining wrapper line count after the retired recipes,
+    Class: NEW CAPABILITY. The floor of 13 is the remaining wrapper line count after the dropped recipes,
     so a matcher that stops matching reds.
     Why required: a recipe line left on `uv run` recreates the per-tree environment, and a line deleted outright
     would lower the count.

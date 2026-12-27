@@ -21,14 +21,14 @@ jobs:
     # install of 433 conda packages (counted in the dry-run output) and the pip
     # block (~10m together, estimated, not measured) + the three gate commands
     # (~5m, estimated). Worst case (the old 29m solve): 29+10+5 = 44m, x1.5 = 66m,
-    # rounded up to 75. compile-tests.yml provisions the same file and carries 90.
+    # rounded up to 75.
     # A cache HIT run skips the solve and the install: restore + the gates.
     timeout-minutes: 75
     defaults:
       run:
         # -l is load-bearing: conda's shell hook runs only in a login shell, and
         # without it `activate-environment` does not reach subsequent `run:` steps
-        # and $CONDA_PREFIX is empty. Lifted from compile-tests.yml, not guessed.
+        # and $CONDA_PREFIX is empty. Required by this file's solve, not guessed.
         shell: bash -el {0}
     steps:
       - uses: actions/checkout@v4

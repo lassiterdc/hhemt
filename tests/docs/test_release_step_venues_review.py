@@ -152,11 +152,11 @@ def test_stand_in_cells_name_ci_jobs_that_exist_and_the_docs_job_runs_the_script
     assert stand_in_job_problems(page, workflows) == []
     altered = page.replace("`release-gate` job on the packed evidence", "`release-check` job on the packed evidence")
     assert any("release-check" in p for p in stand_in_job_problems(altered, workflows))
-    renamed = dict(workflows)
-    renamed["release-gate.yml"] = workflows.get("release-gate.yml", "").replace(
+    edited = dict(workflows)
+    edited["release-gate.yml"] = workflows.get("release-gate.yml", "").replace(
         "  release-gate:", "  release-check:", 1
     )
-    assert any("release-gate" in p for p in stand_in_job_problems(page, renamed))
+    assert any("release-gate" in p for p in stand_in_job_problems(page, edited))
     disabled = dict(workflows)
     disabled["release-gate.yml"] = re.sub(
         r"^\s*python scripts/release_gate\.py.*$",

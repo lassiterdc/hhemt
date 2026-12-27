@@ -44,8 +44,8 @@ NOT pure stdlib, and any job that imports this module must install the ``docs``
 extra. ``griffe`` and ``yaml`` are imported at module scope, and
 ``mkdocstrings_handlers.python`` lazily, so a bare checkout cannot even import
 this file. This sentence previously read "Pure stdlib", which is what a reader
-consults to decide what a CI job must install -- and ``test.yml`` was written
-against it and could not collect the test module that imports this one.
+consults to decide what a CI job must install -- and a CI job written
+against the earlier reading could not collect the test module that imports this one.
 """
 
 from __future__ import annotations

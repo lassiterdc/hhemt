@@ -366,7 +366,7 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
-      # Broad tier, mirroring `ruff check --exit-zero --statistics` in test.yml: the
+      # Broad tier, mirroring `ruff check --exit-zero --statistics`: the
       # full population, reported and never blocking. This is where a developer sees
       # the pip tier's findings without them failing the commit.
       - id: ty-report

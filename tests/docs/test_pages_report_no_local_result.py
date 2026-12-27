@@ -60,6 +60,54 @@ KEPT_LINES: dict[tuple[str, str], str] = {
     (_PROFILE, "    | Field | UVA Rivanna | OLCF Frontier |"): (
         "The table compares the two shipped example profiles and the column headers name the clusters they describe."
     ),
+    (
+        "docs/contributing.md",
+        "  `cluster_only`, `rivanna_only`, `publish_e2e` and `globus_e2e`. A child environment drops",
+    ): (
+        "The line names the `rivanna_only` marker, a code identifier; the substring is part of a marker name, "
+        "not a cluster name in prose."
+    ),
+    (
+        "docs/contributing.md",
+        "  `just check` runs the local selection on any machine. The solver-side tests run on Rivanna, as",
+    ): "The line states where the solver-side tests run; the cluster name is the venue example the sentence needs.",
+    (
+        "docs/explanation/branching-and-release-model.md",
+        "| `./rerun.sh uva` with `--complement` and `--aggregate` | A Rivanna login node | "
+        "The pytest suite harness and a real clone of the candidate commit | None |",
+    ): "The table row states the venue of the solver-side run; the login node names the cluster the harness uses.",
+    (
+        "docs/explanation/branching-and-release-model.md",
+        "| The `gpu-a100-80` job for `tests/test_native_gpu_link_rivanna.py` | A Rivanna `gpu-a100-80` allocation | "
+        "pytest with `--result-record` and `--requested-subject` | None |",
+    ): (
+        "The table row states the venue of the GPU job and its partition; the cluster allocation is the venue "
+        "the job needs."
+    ),
+    (
+        "docs/explanation/testing-the-toolkit.md",
+        "runs that selection. The compile tier and the tests a venue mark reserves run on Rivanna,",
+    ): "The line names the cluster the solver-side runs use; the sentence needs the venue.",
+    (
+        "docs/explanation/testing-the-toolkit.md",
+        "- `rivanna_only` marks a test that reaches a solver-execution callable, so no local",
+    ): "The line defines the `rivanna_only` marker; the substring is part of a code identifier.",
+    (
+        "docs/explanation/testing-the-toolkit.md",
+        "The local selection is `not slow and not compile_tier and not requires_snakemake_subprocess and not "
+        "cluster_only and not rivanna_only and not publish_e2e and not globus_e2e`. The `local` job in",
+    ): "The line quotes the local selection expression; the substring is part of the `rivanna_only` marker name.",
+    (
+        "docs/explanation/testing-the-toolkit.md",
+        "The project runs the solver-side tests on Rivanna, from the pytest suite harness, in 2",
+    ): "The line states where the solver-side tests run; the sentence needs the venue.",
+    (
+        "docs/explanation/testing-the-toolkit.md",
+        "A single `gpu-a100-80` job runs `tests/test_native_gpu_link_rivanna.py` with `--result-record`",
+    ): (
+        "The line names the shipped test file `tests/test_native_gpu_link_rivanna.py`; the substring is part of "
+        "a file name."
+    ),
 }
 
 

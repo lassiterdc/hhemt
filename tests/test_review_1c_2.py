@@ -1,4 +1,4 @@
-"""Review probe for chunk 1c.2 (DR-8): the `cluster_only` marker selects exactly the cluster list at collection."""
+"""Review probe for the `cluster_only` marker: it selects exactly the cluster list at collection."""
 
 from __future__ import annotations
 

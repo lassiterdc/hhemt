@@ -206,7 +206,7 @@ def test_the_committed_expiry_file_holds_no_secret_and_names_the_protected_crede
     stores = " ".join(data["stores"])
     assert "protected credentials file" in stores
     assert "repository secrets" not in stores, (
-        "the hosted credentialed workflow is retired; no job reads repository secrets"
+        "no hosted workflow is credentialed; no job reads repository secrets"
     )
     assert data["credentials"], "the file records at least one credential"
     for name, row in data["credentials"].items():

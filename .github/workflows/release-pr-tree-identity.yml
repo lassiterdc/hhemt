@@ -2,7 +2,7 @@
 # tree of its head commit. The job key `release-pr-tree-identity` IS the required-status-check
 # context string; do not add a job-level `name:` (it would replace the context).
 #
-# WHY THIS EXISTS. The heavy required checks (test, compile-tests, docs-build, ...) no longer
+# WHY THIS EXISTS. The heavy required checks (the guards, the type gate, docs-build, ...) no longer
 # trigger on pull_request into main or push to main, so a release PR reads them from the develop
 # push run on its head SHA. That certifies the head commit, and the merge lands the MERGE REF.
 # This job closes the gap: if the merge ref's tree equals the head's tree, the tested tree is the

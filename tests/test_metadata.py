@@ -5,7 +5,21 @@ from __future__ import annotations
 import json
 from types import SimpleNamespace
 
+import pytest
+
 from hhemt import metadata
+
+
+@pytest.fixture(autouse=True)
+def _frozen_rocrate_clock(monkeypatch):
+    """Freeze ro-crate-py's creation timestamp so crates built in one test have identical content.
+
+    ``RootDataset`` stamps the wall clock into ``datePublished`` at construction, so two crates built
+    across a second boundary would differ in content rather than in serialization.
+    """
+    import rocrate.model.root_dataset
+
+    monkeypatch.setattr(rocrate.model.root_dataset, "iso_now", lambda: "2026-01-01T00:00:00+00:00")
 
 
 def _fake_case():
