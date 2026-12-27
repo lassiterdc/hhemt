@@ -1448,7 +1448,7 @@ quote = "monkeypatch.setattr(run_simulation, \"probe_slurm_planned_seconds\", no
 id = "tests/test_run_simulation_runner_local_launch.py::test_a_runner_started_outside_a_slurm_job_reaches_the_launch"
 site = "src/hhemt/run_simulation_runner.py::_read_launched_step_id::subprocess.run#1"
 category = "stubbed"
-quote = "monkeypatch.setattr(run_simulation_runner, \"_read_launched_step_id\", no_scheduler_query)"
+quote = "monkeypatch.setattr(run_simulation_runner, \"_read_launched_step_id\", lambda analysis, model_type: None)"
 
 [[exemption]]
 id = "tests/test_slurm_job_recovery.py::test_recovery_with_sacct_on_the_path_queries_it_and_returns_its_rows"
@@ -1542,18 +1542,6 @@ quote = "monkeypatch.setattr(\"hhemt.run_simulation.probe_slurm_planned_seconds\
 
 [[exemption]]
 id = "tests/test_review_1h1_unstable_not_retried.py::test_an_earlier_attempt_s_instability_line_does_not_spend_a_later_attempt_s_budget"
-site = "src/hhemt/run_simulation_runner.py::_read_launched_step_id::subprocess.run#1"
-category = "stubbed"
-quote = "monkeypatch.setattr(\"hhemt.run_simulation_runner._read_launched_step_id\", lambda analysis, model_type: None)"
-
-[[exemption]]
-id = "tests/test_review_1m1_model_log_family.py::test_a_local_run_reaches_the_launch_and_appends_to_its_logs_walltime_ledger"
-site = "src/hhemt/run_simulation.py::probe_slurm_planned_seconds::subprocess.run#1"
-category = "stubbed"
-quote = "monkeypatch.setattr(\"hhemt.run_simulation.probe_slurm_planned_seconds\", lambda jobid: None)"
-
-[[exemption]]
-id = "tests/test_review_1m1_model_log_family.py::test_a_local_run_reaches_the_launch_and_appends_to_its_logs_walltime_ledger"
 site = "src/hhemt/run_simulation_runner.py::_read_launched_step_id::subprocess.run#1"
 category = "stubbed"
 quote = "monkeypatch.setattr(\"hhemt.run_simulation_runner._read_launched_step_id\", lambda analysis, model_type: None)"

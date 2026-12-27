@@ -1,4 +1,4 @@
-"""The simulation runner reaches its launch outside a SLURM job.
+"""The simulation runner reaches its launch outside a SLURM job and records the attempt.
 
 No solver starts and no scheduler is queried: the runner runs over the committed multi-sim golden, with the stage loop
 and the runner's two SLURM queries replaced.
@@ -6,14 +6,19 @@ and the runner's two SLURM queries replaced.
 
 from __future__ import annotations
 
+import json
 import sys
+from types import SimpleNamespace
+
+import pytest
 
 from tests.fixtures.golden_trees import construct_golden_analysis
 
 
-def test_a_runner_started_outside_a_slurm_job_reaches_the_launch(golden_extractor, monkeypatch):
+@pytest.mark.contract("local-runner-launch")
+def test_a_runner_started_outside_a_slurm_job_reaches_the_launch(golden_extractor, monkeypatch, tmp_path):
     """Property: with no ``SLURM_JOB_ID`` (a local or serial run) ``run_simulation_runner.main`` hands the scenario's
-    run to the core stage loop and returns 0 when the loop reports the simulation already complete.
+    run to the core stage loop, returns 0, and appends the attempt to the wall-time ledger beside the stage's log.
 
     Kills it: a name the launch needs that is bound only inside the SLURM-only block, which exits the runner 1 before
     any launch (``UnboundLocalError``) while the same code passes inside an allocation.
@@ -29,15 +34,29 @@ def test_a_runner_started_outside_a_slurm_job_reaches_the_launch(golden_extracto
     model_type = analysis._get_enabled_model_types()[0]
     launched: list[str] = []
 
-    def already_complete(run, model, **_kwargs):
+    logfile = tmp_path / "stage_logs" / "model.log"
+    logfile.parent.mkdir()
+    logfile.write_text("Simulation ends\n")
+
+    def one_stage(run, model, *, before_launch, **_kwargs):
         launched.append(model)
+        before_launch(0, ["solver"], logfile)
+        stage = SimpleNamespace(
+            cmd=["solver"],
+            env={},
+            logfile=logfile,
+            sim_start_reporting_tstep=0,
+            returncode=0,
+            watchdog_fired=False,
+        )
+        return SimpleNamespace(last=stage, stages=[stage])
 
     def no_scheduler_query(*_args, **_kwargs):
         raise AssertionError("a runner outside a SLURM job queried the scheduler")
 
-    monkeypatch.setattr(run_simulation, "run_launch_stages", already_complete)
+    monkeypatch.setattr(run_simulation, "run_launch_stages", one_stage)
     monkeypatch.setattr(run_simulation, "probe_slurm_planned_seconds", no_scheduler_query)
-    monkeypatch.setattr(run_simulation_runner, "_read_launched_step_id", no_scheduler_query)
+    monkeypatch.setattr(run_simulation_runner, "_read_launched_step_id", lambda analysis, model_type: None)
     monkeypatch.delenv("SLURM_JOB_ID", raising=False)
     monkeypatch.setattr(
         sys,
@@ -57,3 +76,6 @@ def test_a_runner_started_outside_a_slurm_job_reaches_the_launch(golden_extracto
 
     assert run_simulation_runner.main() == 0
     assert launched == [model_type]
+    (row,) = [json.loads(line) for line in (logfile.parent / "_walltime" / "model.jsonl").read_text().splitlines()]
+    assert row["completed"] is True
+    assert row["attempt"] == 0
