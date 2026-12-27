@@ -2656,7 +2656,7 @@ class TRITONSWMM_analysis_post_processing:
             }
             extension = padded.assign(lazy)
         kwargs = {"append_dim": "event_iloc"} if action == "append" else {}
-        with deferred_consolidation(store):
+        with deferred_consolidation(store, require_outer=True):
             append_zarr(extension, store, group=group, consolidate=False, mode="a", compute=False, **kwargs)
 
     @staticmethod
@@ -2669,7 +2669,7 @@ class TRITONSWMM_analysis_post_processing:
         if write_through:
             write_region(ds, store, group=group, region=region)
         else:
-            with deferred_consolidation(store):
+            with deferred_consolidation(store, require_outer=True):
                 append_zarr(ds, store, group=group, consolidate=False, mode="r+", region=region)
 
     def _write_gridded_event(
@@ -3649,10 +3649,10 @@ class TRITONSWMM_analysis_post_processing:
                             write_through,
                         )
                     elif action == "append":
-                        with deferred_consolidation(store):
+                        with deferred_consolidation(store, require_outer=True):
                             append_zarr(ds, store, group=group, consolidate=False, mode="a", append_dim="event_iloc")
                     elif action == "create":
-                        with deferred_consolidation(store):
+                        with deferred_consolidation(store, require_outer=True):
                             append_zarr(ds, store, group=group, consolidate=False, mode="a")
                     ok = action == "verified" or self._stored_slice_equals(store, group, ds, event_iloc)
                 if ok and write_through and action != "verified" and ds is not None:
@@ -4263,7 +4263,7 @@ class TRITONSWMM_analysis_post_processing:
                 attrs = (body.get("attrs") or {}).get(group, attrs)
                 for name, value in ((body.get("var_attrs") or {}).get(group) or {}).items():
                     var_attrs.setdefault(name, value)
-            with deferred_consolidation(store):
+            with deferred_consolidation(store, require_outer=True):
                 root = zarr.open_group(str(store), mode="r+", path=group)
                 layout = self._series_group_layout(store, group)
                 for name in sorted(layout[0]) if layout is not None else []:
@@ -5027,7 +5027,7 @@ class TRITONSWMM_analysis_post_processing:
         """
         import zarr
 
-        with deferred_consolidation(store):
+        with deferred_consolidation(store, require_outer=True):
             root = zarr.open_group(str(store), mode="r+", path=group)
             missing = {name: spec for name, spec in plan["created"].items() if name not in root}
             if missing:
@@ -5045,7 +5045,7 @@ class TRITONSWMM_analysis_post_processing:
             chunks = tuple(int(c) for c in spec["chunks"])
             arrays[name] = (spec["dims"], self._nan_array(shape, np.dtype(spec["dtype"]), chunks))
             encoding[name] = {"chunks": chunks}
-        with deferred_consolidation(store):
+        with deferred_consolidation(store, require_outer=True):
             append_zarr(
                 xr.Dataset(arrays), store, group=group, consolidate=False, mode="a", encoding=encoding, compute=False
             )
@@ -5055,7 +5055,7 @@ class TRITONSWMM_analysis_post_processing:
         """Resize ``group/name`` along ``event_iloc`` from ``old`` to ``target`` events; refuse any other length."""
         import zarr
 
-        with deferred_consolidation(store):
+        with deferred_consolidation(store, require_outer=True):
             array = zarr.open_group(str(store), mode="r+", path=group)[name]
             axis = list(array.metadata.dimension_names).index("event_iloc")
             length = int(array.shape[axis])
@@ -5081,7 +5081,7 @@ class TRITONSWMM_analysis_post_processing:
         """
         import zarr
 
-        with deferred_consolidation(store):
+        with deferred_consolidation(store, require_outer=True):
             root = zarr.open_group(str(store), mode="r+", path=group)
             old, target = int(plan["old_events"]), int(plan["target_events"])
             if target > old:

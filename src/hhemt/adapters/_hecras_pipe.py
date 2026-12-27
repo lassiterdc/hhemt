@@ -1855,19 +1855,26 @@ _POLYLINE_COLUMNS = np.array(
 _PIPE_GROUPS = ("Geometry/Pipe Networks", "Geometry/Pipe Nodes", "Geometry/Pipe Conduits")
 
 
+def _text(value: object) -> bytes:
+    """``value`` encoded for an ``"S"`` field; a non-string (``None`` included) is refused, never written as text."""
+    if not isinstance(value, str):
+        raise TypeError(f"a string column of a geometry table holds {value!r}, which is not a string")
+    return value.encode()
+
+
 def _structured(fields: Sequence[tuple[str, str]], rows: Sequence[Sequence[object]]) -> np.ndarray:
     """A structured array; a ``"S"`` field takes the width of its longest value (at least 1), as HEC-RAS's tables do."""
     dtype = []
     for index, (name, code) in enumerate(fields):
         if code == "S":
-            width = max([1, *(len(str(r[index]).encode()) for r in rows)])
+            width = max([1, *(len(_text(r[index])) for r in rows)])
             dtype.append((name, f"S{width}"))
         else:
             dtype.append((name, code))
     data = np.zeros(len(rows), dtype=dtype)
     for index, (name, code) in enumerate(fields):
         values = [r[index] for r in rows]
-        data[name] = [str(v).encode() if code == "S" else v for v in values] if rows else []
+        data[name] = [_text(v) if code == "S" else v for v in values] if rows else []
     return data
 
 

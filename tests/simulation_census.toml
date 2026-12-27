@@ -1008,6 +1008,11 @@ kind = "piece"
 fate = "listed"
 
 [[node]]
+id = "tests/test_run_simulation_runner_local_launch.py::test_a_runner_started_outside_a_slurm_job_reaches_the_launch"
+kind = "solver"
+fate = "listed"
+
+[[node]]
 id = "tests/test_sensitivity_class_inputs_rivanna.py::test_class_rule_matches_prepared_inputs[coupling]"
 kind = "solver"
 fate = "listed"

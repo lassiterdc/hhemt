@@ -2349,7 +2349,7 @@ def invalidate_consolidated_index(store) -> None:
 
 
 @contextmanager
-def deferred_consolidation(store, *, rebuild_index: bool = True) -> Iterator[None]:
+def deferred_consolidation(store, *, rebuild_index: bool = True, require_outer: bool = False) -> Iterator[None]:
     """Run a loop of appends into one store with the index removed, and rebuild it once at the end.
 
     On entry the store's index is removed first (``invalidate_consolidated_index``), so from the
@@ -2362,6 +2362,9 @@ def deferred_consolidation(store, *, rebuild_index: bool = True) -> Iterator[Non
     store on each consolidating write). ``rebuild_index=False`` leaves the store without an index
     after a normal exit, for the allocation step, whose event jobs then write regions into it
     (``write_region`` refuses an indexed store). A nested block ignores it: the outer block decides.
+    ``require_outer=True`` states a block that may only be NESTED: a method that writes as one step of its
+    caller's batch takes it, so a call with no outer block raises ``ProcessingError`` before anything is
+    touched instead of opening a batch of its own.
     """
     key = Path(store).resolve()
     if key in _DEFERRED_STORES:
@@ -2370,6 +2373,17 @@ def deferred_consolidation(store, *, rebuild_index: bool = True) -> Iterator[Non
         # stale, and would discard the store from the open set so those appends were refused.
         yield
         return
+    if require_outer:
+        from hhemt.exceptions import ProcessingError
+
+        raise ProcessingError(
+            operation="deferred_consolidation",
+            filepath=str(store),
+            reason=(
+                "this write is one step of a batch and no outer block holds the store; run its caller inside "
+                "`with deferred_consolidation(store):`"
+            ),
+        )
     invalidate_consolidated_index(store)
     _DEFERRED_STORES.add(key)
     try:
