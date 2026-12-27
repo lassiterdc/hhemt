@@ -2,7 +2,9 @@
 `rivanna_only`.
 
 Three of the nine files first checked here (the two reprocess modules and the launch-environment guard) no longer hold a
-test that needs a solver, so they left the set (DR-4) and are checked below to be on the local workstation tier instead.
+test that needs a solver, so they left the set (DR-4). Two of them are checked below to be wholly off the `rivanna_only`
+set. The sensitivity reprocess module is split: its rows that start a Snakemake process are `rivanna_only`, and its other
+rows are on the local workstation tier.
 
 Each check is a collection-only pytest run in a child process (`--collect-only`), so no solver is compiled or run and
 no test body executes. The node ids the child prints say which items each marker expression selects.
@@ -27,10 +29,12 @@ NINE_FILES = (
 
 # The files that left the set when their last solver-needing test moved off the solver.
 MOVED_OFF_RIVANNA = (
-    "tests/test_synth_08_sensitivity_reprocess.py",
     "tests/test_synth_07_reprocess.py",
     "tests/test_snakemake_launch_env_guard.py",
 )
+
+# A file with rows on both tiers: its rows that start Snakemake are `rivanna_only`, its other rows are not.
+SPLIT_FILE = "tests/test_synth_08_sensitivity_reprocess.py"
 
 # A file the chunk does not mark: the negative control that shows the expressions discriminate.
 UNMARKED_CONTROL = "tests/test_cli_01_validation.py"
@@ -65,12 +69,13 @@ def _selected_files(marker_expression: str, files: tuple[str, ...]) -> set[str]:
 
 @pytest.fixture(scope="module")
 def local_workstation_selected() -> set[str]:
-    return _selected_files(LOCAL_WORKSTATION_EXPRESSION, (*NINE_FILES, *MOVED_OFF_RIVANNA, UNMARKED_CONTROL))
+    files = (*NINE_FILES, *MOVED_OFF_RIVANNA, SPLIT_FILE, UNMARKED_CONTROL)
+    return _selected_files(LOCAL_WORKSTATION_EXPRESSION, files)
 
 
 @pytest.fixture(scope="module")
 def rivanna_selected() -> set[str]:
-    return _selected_files("rivanna_only", (*NINE_FILES, *MOVED_OFF_RIVANNA, UNMARKED_CONTROL))
+    return _selected_files("rivanna_only", (*NINE_FILES, *MOVED_OFF_RIVANNA, SPLIT_FILE, UNMARKED_CONTROL))
 
 
 @pytest.mark.parametrize("relative", NINE_FILES)
@@ -89,6 +94,11 @@ def test_moved_file_is_on_the_local_workstation_tier_and_not_rivanna_only(
 ):
     assert relative in local_workstation_selected
     assert relative not in rivanna_selected
+
+
+def test_split_file_has_rows_on_both_tiers(local_workstation_selected, rivanna_selected):
+    assert SPLIT_FILE in local_workstation_selected
+    assert SPLIT_FILE in rivanna_selected
 
 
 def test_unmarked_control_stays_on_the_local_workstation_tier(local_workstation_selected, rivanna_selected):

@@ -10,6 +10,8 @@ Every row of this module runs on the committed sensitivity GOLDEN (``golden_memb
 ``tests/fixtures/golden_trees.py``) instead of a session-scoped completed synthetic tree: they extract the golden into
 ``tmp_path`` and reprocess it, or refuse to, so they need no solver build. Each row asserts what it asserted
 before: the master datatree zarr's mtime advances or is preserved, the reprocess succeeds or the refusal arrives.
+The fixture writes the Snakefile without planning it, so it starts no process. A row whose own reprocess starts
+Snakemake (a real run or a ``--dry-run``) is ``rivanna_only``; the other rows run on a local workstation.
 
 Phase 3 (reprocess_orchestrator_liveness_gate) adds the sensitivity
 analogues of gate-integration scenarios (a)/(b)/(e) against the master
@@ -74,8 +76,9 @@ sys.meta_path.insert(0, _ClearDirty())
 def golden_member(golden_sensitivity_analysis_keeping_scenarios, monkeypatch, tmp_path):
     """The sensitivity golden as the ``sensitivity`` facade the old tests got from the completed-session clone.
 
-    Three things a golden does not provide for a reprocess: the Snakefile (SPEC section 9 does not carry it), which a
-    dry run writes; the interpreter on ``PATH`` (the sensitivity Snakefile calls a bare ``python``); and a toolkit
+    Three things a golden does not provide for a reprocess: the Snakefile (SPEC section 9 does not carry it), which is
+    written from the builder without planning it, so that building the fixture starts no process; the interpreter on
+    ``PATH`` (the sensitivity Snakefile calls a bare ``python``); and a toolkit
     identity the child interpreters accept on a tree with uncommitted changes (``_IDENTITY_SHIM``).
 
     It also declares the consolidation build stale-but-acceptable (``HHEMT_DECLARE_STALE_BUILD=1``, the operator escape
@@ -118,8 +121,8 @@ def golden_member_two_pass(golden_sensitivity_analysis_keeping_scenarios, monkey
 
 
 def _prepare_golden_member(analysis, monkeypatch, tmp_path):
-    """The environment and dry-run plan a golden needs before a reprocess (see ``golden_member``); its facade."""
-    from tests.fixtures.golden_trees import dry_run_plan
+    """The environment and Snakefile a golden needs before a reprocess (see ``golden_member``); its facade."""
+
 
     shim_dir = tmp_path / "identity_shim"
     shim_dir.mkdir()
@@ -127,7 +130,9 @@ def _prepare_golden_member(analysis, monkeypatch, tmp_path):
     monkeypatch.setenv("PYTHONPATH", os.pathsep.join(filter(None, [str(shim_dir), os.environ.get("PYTHONPATH", "")])))
     monkeypatch.setenv("PATH", os.pathsep.join([str(Path(sys.executable).parent), os.environ.get("PATH", "")]))
     monkeypatch.setenv("HHEMT_DECLARE_STALE_BUILD", "1")
-    dry_run_plan(analysis)
+    snakefile = Path(analysis.analysis_paths.analysis_dir) / "Snakefile"
+    content = analysis.sensitivity._workflow_builder.generate_master_snakefile_content()
+    snakefile.write_text(content, encoding="utf-8")
     return analysis.sensitivity
 
 
@@ -187,6 +192,7 @@ def test_a_changed_tree_has_a_different_signature(tmp_path):
     assert _tree_signature(tmp_path) != before, "an added file must change the signature"
 
 
+@pytest.mark.rivanna_only
 def test_sensitivity_reprocess_consolidate_default_preserves_zarr(golden_member):
     """Phase 2 FQ1 default (regenerate_existing=False): sensitivity master
     reprocess(consolidate) PRESERVES the master datatree zarr and re-fires the report.
@@ -218,6 +224,7 @@ def test_sensitivity_reprocess_consolidate_default_preserves_zarr(golden_member)
     )
 
 
+@pytest.mark.rivanna_only
 def test_sensitivity_reprocess_consolidate_regenerate_existing_rebuilds_zarr(golden_member):
     """Phase 2 regenerate_existing=True: sensitivity master reprocess(consolidate)
     deletes and rebuilds the master datatree zarr (mtime advances)."""
@@ -253,6 +260,7 @@ def test_sensitivity_reprocess_consolidate_regenerate_existing_rebuilds_zarr(gol
     )
 
 
+@pytest.mark.rivanna_only
 def test_sensitivity_reprocess_consolidate_subset_member_ids(golden_member_two_pass):
     """sensitivity.reprocess(member_ids=[...]) restricts per-member invalidation to the subset.
 
@@ -285,6 +293,7 @@ def test_sensitivity_reprocess_consolidate_subset_member_ids(golden_member_two_p
 # liveness gate (src/hhemt/workflow.py line 7564: ``if not dry_run and claimed_driver_id is None:``) are both
 # skipped, so a dry-run plan succeeds whether or not the gate would refuse and cannot show that the gate lets this
 # call through.
+@pytest.mark.rivanna_only
 def test_sensitivity_reprocess_proceeds_with_submitted_workers_no_orchestrator(
     golden_member,
 ):
@@ -343,6 +352,7 @@ def test_sensitivity_reprocess_refuses_fast_with_live_orchestrator(golden_member
 # ``dry_run`` is true (src/hhemt/workflow.py line 1777: ``if dry_run:``), before it reads the lock files or consults
 # ``skip_lock_check``, so a dry-run plan never reaches the prompt this row guards against and passes even when the
 # bypass is removed.
+@pytest.mark.rivanna_only
 def test_sensitivity_reprocess_never_calls_input_even_with_stale_lock(golden_member, monkeypatch):
     """(e) non-TTY no-hang: even with the non-interactive lock-clear env var
     UNSET and a stale ``.snakemake/locks/*.lock`` planted on the master dir,
@@ -371,6 +381,7 @@ def test_sensitivity_reprocess_never_calls_input_even_with_stale_lock(golden_mem
         stale_lock.unlink(missing_ok=True)
 
 
+@pytest.mark.rivanna_only
 def test_sensitivity_reprocess_dry_run_no_destructive_mutation(golden_member):
     """R3/R4: sensitivity.reprocess(dry_run=True, start_with='consolidate') must NOT
     delete the master or any member datatree zarr, nor re-stamp _du.json sentinels."""
@@ -413,6 +424,7 @@ def test_sensitivity_reprocess_dry_run_no_destructive_mutation(golden_member):
     assert master_du.stat().st_mtime_ns == master_du_mtime0, "dry-run must NOT re-stamp master _du.json"
 
 
+@pytest.mark.rivanna_only
 def test_reprocess_rebuild_rewrites_summary(golden_member):
     """FIX 1 end-to-end: sensitivity ``reprocess(start_with='process',
     regenerate_existing=True)`` re-fires the per-member ``process_*`` rebuild rules
@@ -509,7 +521,7 @@ def synth_partial_state_analysis(golden_member):
     return member, target_member_id
 
 
-@pytest.mark.requires_snakemake_subprocess
+@pytest.mark.rivanna_only
 def test_reprocess_conditional_emit_over_partial_state(synth_partial_state_analysis):
     """R5 (local-Snakemake run, NOT a fast unit test — launches a real reprocess
     subprocess; the genuinely-fast R5 guard is the monkeypatch-based unlink test
@@ -645,6 +657,7 @@ def test_failed_scoped_delete_raises_instead_of_consolidating_stale(
 # This row calls reprocess for real and cannot be replaced by a dry-run plan. The scoped-delete route is a conjunction
 # that includes ``and not dry_run`` (src/hhemt/sensitivity_analysis.py line 984), so under ``dry_run`` the delete is
 # never routed to SLURM for any ``execution_mode``, and a dry-run plan cannot show that "local" is what kept it off.
+@pytest.mark.rivanna_only
 def test_explicit_local_execution_mode_is_not_overridden_by_run_method(
     golden_member,
 ):
