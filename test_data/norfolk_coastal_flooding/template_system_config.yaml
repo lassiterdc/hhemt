@@ -21,7 +21,7 @@ landuse_raster: '${DATA_DIR}/external/landuse_clipped_to_triton_extent.tif'
 TRITONSWMM_software_directory: '${PACKAGE_DIR}/triton'
 SWMM_software_directory: '${PACKAGE_DIR}/swmm'
 TRITONSWMM_git_URL: 'https://github.com/lassiterdc/triton.git'
-TRITONSWMM_branch_key: 'deefa6e6fcb26184a60eb8242dc82dcc3cab9618'  # the head of the develop branch of the triton fork (git ls-remote, 2026-11-16); its src/config_utils.h reads swmm_coupling_nodes
+TRITONSWMM_branch_key: '0a928f28c961842ff3e0d63f795e48988573a03a'  # the head of the develop branch of the triton fork when read on 2026-12-25; its src/config_utils.h reads swmm_coupling_nodes
 SWMM_git_URL: 'https://github.com/USEPA/Stormwater-Management-Model.git'
 SWMM_tag_key: 'v5.2.4' 
 SWMM_model: '${DATA_DIR}/external/hague_model.inp'  # one runnable SWMM model; the toolkit derives the coupled, hydrology and standalone models from it

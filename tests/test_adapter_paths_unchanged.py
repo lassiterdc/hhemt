@@ -333,9 +333,11 @@ def test_an_unknown_field_name_is_refused(monkeypatch):
         _build()
 
 
+@pytest.mark.contract("adapter-registry-leak")
+@pytest.mark.usefixtures("registered_double")
 def test_a_test_double_that_declares_no_paths_changes_nothing():
-    """The seam's double registers in a test session; it declares no paths, so the spellings hold."""
-    from tests.adapter_double import double_adapter  # noqa: F401 -- registers the double
+    """The seam's double, once registered, declares no paths, so the spellings hold."""
+    from tests.adapter_double import double_adapter
 
     assert double_adapter.DOUBLE_KEY in registry.keys()
     paths, directories = _build()

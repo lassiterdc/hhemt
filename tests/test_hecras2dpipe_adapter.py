@@ -21,6 +21,7 @@ import xarray as xr
 import hhemt.system  # noqa: F401
 from hhemt import water_level_boundary as wlb
 from hhemt.adapters import _hecras_family as family
+from hhemt.adapters import _hecras_names as names
 from hhemt.adapters import _hecras_project as hp
 from hhemt.adapters import registry
 from hhemt.adapters.hecras2dpipe import (
@@ -32,7 +33,7 @@ from hhemt.adapters.hecras2dpipe import (
 from hhemt.exceptions import ConfigurationError, ProcessingError
 
 KEY = "hecras2dpipe"
-GEOMETRY_HDF = f"{family.PROJECT_STEM}.g{family.GEOMETRY_NUMBER}.hdf"
+GEOMETRY_HDF = f"{names.PROJECT_STEM}.g{names.GEOMETRY_NUMBER}.hdf"
 
 CONDUIT_HEADER = "name,system_name,modeling_approach,mesh_cell_length,us_backflow_loss,ds_backflow_loss"
 TOP_HEADER = (
@@ -320,7 +321,7 @@ def _consolidated(tmp_path: Path, monkeypatch):
     sim = root / "sims" / SLUG
     folder = sim / "out_hecras2dpipe"
     folder.mkdir(parents=True)
-    shutil.copy(PIPE_PLAN_HDF, folder / "proj.p01.tmp.hdf")
+    shutil.copy(PIPE_PLAN_HDF, folder / "proj.p01.solved.hdf")
     declared = hecras2dpipe.scenario_paths(
         sim_folder=sim, processed_output_folder=sim / "processed", out_type="zarr", system=None, enabled=True
     )
@@ -483,6 +484,7 @@ def test_a_changed_minimum_area_table_changes_the_pipe_input_stamp_through_the_s
     assert registry.get(KEY).input_stamp(other) != stamp
 
 
+@pytest.mark.contract("hecras-published-result")
 def test_the_pipe_writer_writes_what_the_record_says_and_reads_no_other_input(tmp_path):
     scenario = _event_scenario(tmp_path)
     adapter = registry.get(KEY)
@@ -492,8 +494,8 @@ def test_the_pipe_writer_writes_what_the_record_says_and_reads_no_other_input(tm
     (tmp_path / "hyg.csv").write_text("0,0.0\n0.25,9.0\n0.5,9.0\n")
     adapter.write_event_inputs(scenario, record)
     out = tmp_path / "sim" / "out_hecras2dpipe"
-    assert (out / f"{family.PROJECT_STEM}.u{family.PLAN_NUMBER}").read_text() == record.unsteady_text
-    assert (out / f"{family.PROJECT_STEM}.p{family.PLAN_NUMBER}").read_text() == record.plan_text
+    assert (out / f"{names.PROJECT_STEM}.u{names.PLAN_NUMBER}").read_text() == record.unsteady_text
+    assert (out / f"{names.PROJECT_STEM}.p{names.PLAN_NUMBER}").read_text() == record.plan_text
     params = json.loads((out / "hecras_prepare.json").read_text())
     assert {k: v for k, v in params.items() if k not in {"project_dir", "result_path"}} == record.prepare_params
     assert record.compute_params is None or (out / "hecras_compute.json").exists()
@@ -571,7 +573,7 @@ def test_a_mapped_outlet_stage_is_built_from_its_record_beside_a_stale_template(
     # The 2001 template reads 0 m at every step; the written block holds the record's levels, not the template's.
     assert read_back_outlet_stage(record.unsteady_text, "E143250") == pytest.approx([0.2, 0.5, 1.0])
     adapter.write_event_inputs(scenario, record)
-    path = tmp_path / "sim" / "out_hecras2dpipe" / f"{family.PROJECT_STEM}.u{family.PLAN_NUMBER}"
+    path = tmp_path / "sim" / "out_hecras2dpipe" / f"{names.PROJECT_STEM}.u{names.PLAN_NUMBER}"
     assert check_outlet_blocks(path, {"E143250": [0.2, 0.5, 1.0]}) == {
         "E143250": {"verdict": "pass", "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
     }

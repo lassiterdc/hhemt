@@ -70,14 +70,18 @@ The analysis level holds one log per event and model type.
 
 ```bash
 ls analysis_dir/logs/sims/
-# model_{model_type}_evt{N}.log                      (regular analysis)
-# model_{model_type}_{analysis_id}_evt{N}.log        (sensitivity member)
+# model_{model_type}_evt-{event_id}.log                      (regular analysis)
+# model_{model_type}_member_{member_id}_evt-{event_id}.log   (experiment member)
 ```
 
 Look for the completion marker in the model log. TRITON writes `Simulation ends`, and standalone SWMM writes `EPA SWMM completed` with no `There are errors.` on the same line. The runner writes the line `Simulation completed successfully` to the rule log beside the model log, named `{model_type}_evt-{event_id}.log`, or `simulation_member_{member_id}_evt_{event_id}.log` on an experiment. **A job that `sacct` reports as COMPLETED with the marker absent signals a silent early exit.** The combination means the process was reaped or returned early, so the elapsed time that the scheduler reports differs from the time the solver ran.
 
-!!! danger "The per-simulation logs are truncated on every attempt"
-    The per-simulation log opens in `"w"` mode on **every** execution, so the log holds only the most recent attempt, and retries erase the earlier attempts. The scheduler logs hold the history per attempt.
+!!! note "The model log holds the current attempt"
+    The model log holds the current attempt only. Each earlier attempt is kept beside the model log as `{name}.attempt{N}`, where `{name}` is the file name of the model log and `N` counts up from 1. A member restart deletes the model log and every earlier attempt, and numbering starts again at 1.
+
+    The solver output of a failed HEC-RAS solve is also kept in `solve_attempts/attempt{N}/solve.log`, inside the `out_{model_type}/` folder of the event. The `N` in the path of the solve log counts solve attempts and can differ from the `N` of a model log. A failed attempt keeps the whole attempt directory only until the next attempt starts. Starting a new attempt reduces each earlier attempt directory to `solve.log`.
+
+    The scheduler logs hold the history of each job.
 
     ```bash
     ls analysis_dir/.snakemake/slurm_logs/

@@ -37,17 +37,12 @@ import pytest
 
 import hhemt.analysis_validation as av
 from hhemt.model_defects import REGISTRY, resolve
+from tests.fixtures._triton_source_cache import TRITON_PIN
 
 #: The entries the resume check assesses: every registry entry except the `coupled`-trigger
 #: (every-coupled-run) ones, which `check_known_solver_defects` reports instead.
 _RESUME_REGISTRY = tuple(d for d in REGISTRY if d.trigger != "coupled")
 
-#: The sha the synthetic tier actually builds (`tests/fixtures/_triton_source_cache.py`).
-#: Restated rather than imported so this module stays free of that module's
-#: `platformdirs` / `hhemt.utils` import weight; `scripts/check_live_pin_registered.py`
-#: is what keeps the restatement honest, and `test_the_restated_pin_is_the_live_pin`
-#: below is the local tripwire.
-_SHA_REGISTERED = "deefa6e6fcb26184a60eb8242dc82dcc3cab9618"
 #: In NO registry set -- the state any branch tip occupies before someone registers it.
 _SHA_UNREGISTERED = "deadbeefcafef00ddeadbeefcafef00ddeadbeef"
 #: A build that genuinely carries all three RESUME defects. THE POSITIVE CONTROL: without it a
@@ -213,6 +208,7 @@ def test_the_two_positive_controls_together_cover_every_registered_defect():
     )
 
 
+@pytest.mark.contract("solver-pin-registration")
 def test_the_snapshot_defect_is_present_below_the_fix_and_absent_at_and_above_it(monkeypatch):
     """Property: TRITON-SNAPSHOT-TRAVERSAL-GUARD resolves PRESENT on a build pinned below the
     fix and ABSENT at the fix and above it.
@@ -239,7 +235,6 @@ def test_the_snapshot_defect_is_present_below_the_fix_and_absent_at_and_above_it
     from hhemt.model_defects import (
         SHA_SNAPSHOT_GUARD_PRIOR_PIN,
         SHA_SNAPSHOT_TRAVERSAL_GUARD_FIX,
-        SHA_TRITON_CUSTOM_DIAGNOSTICS_PIN,
         SHA_WP1_SNAPSHOT_GUARD_AND_TESTS,
     )
 
@@ -258,8 +253,7 @@ def test_the_snapshot_defect_is_present_below_the_fix_and_absent_at_and_above_it
     # FAILS and the live pin PASSES. Without this half the test would pass over a resolver whose
     # verdict no consumer reads.
     assert _run(monkeypatch, _SHA_PRE_SNAPSHOT_FIX).passed is False
-    assert _run(monkeypatch, _SHA_LIVE := SHA_TRITON_CUSTOM_DIAGNOSTICS_PIN).passed is True
-    assert _SHA_LIVE == _SHA_REGISTERED, "the live pin constant drifted from the registry's"
+    assert _run(monkeypatch, TRITON_PIN).passed is True
 
 
 # -------------------------------------------------------------------------------------
@@ -269,6 +263,7 @@ def test_the_snapshot_defect_is_present_below_the_fix_and_absent_at_and_above_it
 # -------------------------------------------------------------------------------------
 
 
+@pytest.mark.contract("solver-pin-registration")
 def test_registered_and_unregistered_rows_differ(monkeypatch):
     """The two registry states must emit DISTINGUISHABLE rows once the pin is masked.
 
@@ -277,20 +272,21 @@ def test_registered_and_unregistered_rows_differ(monkeypatch):
     developer ruled for disclosure. He did, on 2026-10-03: "agreed on both fronts."
     """
     # The resolver already discriminated; only the REPORT did not.
-    assert {resolve(d, _SHA_REGISTERED).status for d in REGISTRY} == {"absent"}
+    assert {resolve(d, TRITON_PIN).status for d in REGISTRY} == {"absent"}
     assert {resolve(d, _SHA_UNREGISTERED).status for d in REGISTRY} == {"indeterminate"}
 
-    reg = _run(monkeypatch, _SHA_REGISTERED)
+    reg = _run(monkeypatch, TRITON_PIN)
     unreg = _run(monkeypatch, _SHA_UNREGISTERED)
-    assert _masked(reg, _SHA_REGISTERED) != _masked(unreg, _SHA_UNREGISTERED), (
+    assert _masked(reg, TRITON_PIN) != _masked(unreg, _SHA_UNREGISTERED), (
         "the registered and unregistered rows are byte-identical once the pin substring is "
         "masked -- a reader cannot tell assessed-and-clean from never-assessed, which is "
         "the finding the 2026-10-03 ruling closed"
     )
 
 
+@pytest.mark.contract("solver-pin-registration")
 def test_registered_row_names_its_assessed_count(monkeypatch):
-    res = _run(monkeypatch, _SHA_REGISTERED)
+    res = _run(monkeypatch, TRITON_PIN)
     assert res.passed is True
     assert _plural(len(_RESUME_REGISTRY), "applicable registry defect") in res.summary
     assert f"{len(_RESUME_REGISTRY)} assessed absent" in res.summary
@@ -309,6 +305,7 @@ def test_unregistered_row_names_its_indeterminate_count_and_the_defect_ids(monke
     assert "assessed absent" not in res.summary
 
 
+@pytest.mark.contract("solver-pin-registration")
 def test_disclosed_counts_sum_to_the_denominator(monkeypatch):
     """PRESENT + assessed-ABSENT + INDETERMINATE == the applicable denominator, every arm.
 
@@ -317,7 +314,7 @@ def test_disclosed_counts_sum_to_the_denominator(monkeypatch):
     """
     import re
 
-    for sha in (_SHA_REGISTERED, _SHA_UNREGISTERED, _SHA_PRE_FIX, _SHA_PRE_SNAPSHOT_FIX):
+    for sha in (TRITON_PIN, _SHA_UNREGISTERED, _SHA_PRE_FIX, _SHA_PRE_SNAPSHOT_FIX):
         res = _run(monkeypatch, sha)
         denom = int(re.search(r"(\d+) applicable registry defects?", res.summary).group(1))
         parts = 0
@@ -333,6 +330,7 @@ def test_disclosed_counts_sum_to_the_denominator(monkeypatch):
 # -------------------------------------------------------------------------------------
 
 
+@pytest.mark.contract("solver-pin-registration")
 def test_indeterminate_is_not_a_third_verdict(monkeypatch):
     """An unresolvable registry lookup stays `passed=True, applicable=True`.
 
@@ -342,7 +340,7 @@ def test_indeterminate_is_not_a_third_verdict(monkeypatch):
     above. This test is the other half of that ruling and must not be relaxed to admit an
     `applicable=False` or a `passed=False` indeterminate arm.
     """
-    reg = _run(monkeypatch, _SHA_REGISTERED)
+    reg = _run(monkeypatch, TRITON_PIN)
     unreg = _run(monkeypatch, _SHA_UNREGISTERED)
     assert (reg.passed, reg.applicable) == (True, True)
     assert (unreg.passed, unreg.applicable) == (True, True)
@@ -361,6 +359,7 @@ def test_indeterminate_is_not_a_third_verdict(monkeypatch):
 
 
 @pytest.mark.parametrize("coupled,expected", [(True, 5), (False, 1)])
+@pytest.mark.contract("solver-pin-registration")
 def test_trigger_scoping_sets_the_denominator(monkeypatch, coupled, expected):
     """A `resumed_coupled` defect is out of scope for a pure-TRITON arm.
 
@@ -373,19 +372,6 @@ def test_trigger_scoping_sets_the_denominator(monkeypatch, coupled, expected):
     """
     derived = sum(1 for d in _RESUME_REGISTRY if not (d.trigger == "resumed_coupled" and not coupled))
     assert derived == expected, f"registry membership changed: derived={derived} literal={expected}"
-    res = _run(monkeypatch, _SHA_REGISTERED, coupled=coupled)
+    res = _run(monkeypatch, TRITON_PIN, coupled=coupled)
     assert _plural(expected, "applicable registry defect") in res.summary
     assert f"{expected} assessed absent" in res.summary
-
-
-def test_the_restated_pin_is_the_live_pin():
-    """`_SHA_REGISTERED` must still be the pin the synthetic tier builds.
-
-    The module-level constant is restated rather than imported (see its comment), so this
-    is the local tripwire for that restatement. `scripts/check_live_pin_registered.py` is
-    the independent, commit-time one; this one keeps THIS module from certifying a stale
-    sha as "registered" after a pin bump.
-    """
-    from tests.fixtures._triton_source_cache import TRITON_PIN
-
-    assert _SHA_REGISTERED == TRITON_PIN

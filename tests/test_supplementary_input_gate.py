@@ -11,6 +11,8 @@ from hhemt.supplementary_inputs import supplementary_input_findings
 from hhemt.validation import ValidationResult, _validate_supplementary_inputs
 from tests.adapter_double import double_adapter
 
+pytestmark = pytest.mark.usefixtures("registered_double")
+
 INP = """[JUNCTIONS]
 ;;Name Elevation
 N1 0 1 0 0 0

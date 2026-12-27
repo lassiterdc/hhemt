@@ -1249,17 +1249,18 @@ def read_outfall_stage(path: str | Path, nodes_file: str | Path) -> xr.Dataset:
     return ds
 
 
-def read_exchange_hold(path: str | Path, nodes_file: str | Path, outfalls_file: str | Path) -> xr.Dataset:
+def read_exchange_hold(path: str | Path, nodes_file: str | Path, outfalls_file: str | Path | None) -> xr.Dataset:
     """Decode ``exchange_hold.bin``: per TRITON step, the depths the exchange kernel read at each node and outfall.
 
     The header is ``{int32 magic, version, value_width, n_nodes, n_outfalls}`` (20 bytes), followed by the
     ``int32 cell_index[n_nodes]`` block (the global cell each coupling node drains into; two nodes may share a cell)
     and then one record per TRITON step, ``{f64 simtime_end, f64 dt, f64 hold[n_nodes], f64 new_depth[n_nodes],
     f64 scale[n_nodes], f64 outfall_hold[n_outfalls]}``. ``nodes_file`` is ``coupling_nodes.txt`` and
-    ``outfalls_file`` is ``outfall_stage.nodes`` (empty when no outfall is driven); the header counts must equal their
-    name counts. ``simtime`` is the END time of the step and ``dt`` its length. ``hold_m`` is the cell depth before the
-    exchange, ``new_depth_m`` the node depth the exchange read, ``scale`` the factor the shared-cell law applied to the
-    node's outflow and ``outfall_hold_m`` the cell depth each driven outfall's stage was read from. Every value is SI
+    ``outfalls_file`` is ``outfall_stage.nodes``, or None when there is no such list, which means no outfall names;
+    the header counts must equal their name counts. ``simtime`` is the END time of the step and ``dt`` its length.
+    ``hold_m`` is the cell depth before the exchange, ``new_depth_m`` the node depth the exchange read, ``scale`` the
+    factor the shared-cell law applied to the node's outflow and ``outfall_hold_m`` the cell depth each driven
+    outfall's stage was read from. Every value is SI
     on disk and is returned as written. Returns a Dataset on ``(step, node_id)`` and ``(step, outfall_id)``, with
     ``cell_index`` on ``node_id`` and ``simtime`` and ``dt`` on ``step``.
 
@@ -1290,7 +1291,7 @@ def read_exchange_hold(path: str | Path, nodes_file: str | Path, outfalls_file: 
     if problems:
         raise ProcessingError("decode exchange hold", path, "header has " + "; ".join(problems))
     node_names = read_node_names(nodes_file)
-    outfall_names = read_node_names(outfalls_file)
+    outfall_names = [] if outfalls_file is None else read_node_names(outfalls_file)
     if n_nodes != len(node_names):
         raise ProcessingError(
             "decode exchange hold",
@@ -1298,11 +1299,12 @@ def read_exchange_hold(path: str | Path, nodes_file: str | Path, outfalls_file: 
             f"header n_nodes is {n_nodes} but {nodes_file} lists {len(node_names)} name(s)",
         )
     if n_outfalls != len(outfall_names):
-        raise ProcessingError(
-            "decode exchange hold",
-            path,
-            f"header n_outfalls is {n_outfalls} but {outfalls_file} lists {len(outfall_names)} name(s)",
+        listed = (
+            "the outfall name list is absent"
+            if outfalls_file is None
+            else f"{outfalls_file} lists {len(outfall_names)} name(s)"
         )
+        raise ProcessingError("decode exchange hold", path, f"header n_outfalls is {n_outfalls} but {listed}")
     cell_bytes = 4 * n_nodes
     if size < _EXCHANGE_HOLD_HEADER_BYTES + cell_bytes:
         raise ProcessingError(

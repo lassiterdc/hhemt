@@ -34,10 +34,7 @@ def program(**changes):
 
 
 @pytest.fixture
-def install(monkeypatch):
-    monkeypatch.setattr(registry, "_ADAPTERS", dict(registry._ADAPTERS))
-    monkeypatch.setattr(registry, "_DESCRIPTORS", dict(registry._DESCRIPTORS))
-    monkeypatch.setattr(registry, "_REGISTRATION_ORDER", list(registry._REGISTRATION_ORDER))
+def install(adapter_registry_copy):
 
     def register(declaration):
         class Probe(DoubleAdapter):

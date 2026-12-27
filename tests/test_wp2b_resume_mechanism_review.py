@@ -50,17 +50,13 @@ from hhemt.eda.raw_byte_identity import parse_resume_timestep
 from hhemt.model_defects import REGISTRY, resolve
 from hhemt.processing_analysis import _parse_replay_t
 from hhemt.resume_events import _parse_leading_float
+from tests.fixtures._triton_source_cache import TRITON_PIN
 
 _SRC_ROOT = pathlib.Path(av.__file__).parent
 
 #: A sha in NO registry set — any future branch tip before someone registers it. The
 #: campaign has already reached this state once (`01e95a76`, before the WP-1C repair).
 _SHA_UNREGISTERED = "deadbeefcafef00ddeadbeefcafef00ddeadbeef"
-#: The sha the synthetic tier actually builds, per `tests/fixtures/_triton_source_cache.py`.
-#: RESTATED, not imported -- and therefore carrying its own tripwire below, because the
-#: restatement's three uses keep PASSING after a pin move (the outgoing sha stays registered)
-#: while this comment's claim becomes false.
-_SHA_CURRENT_PIN = "deefa6e6fcb26184a60eb8242dc82dcc3cab9618"
 #: A build that genuinely carries all three RESUME defects — the POSITIVE CONTROL. Without it a
 #: green on the two rows above is indistinguishable from an instrument that reports nothing.
 #: It does NOT carry the fourth, snapshot-traversal defect, and that is a fact about the sha
@@ -190,6 +186,7 @@ def test_marker_literal_module_sets_are_equal():
 # ---------------------------------------------------------------------------------------
 
 
+@pytest.mark.contract("solver-pin-registration")
 def test_check_known_resume_defects_cannot_distinguish_absent_from_indeterminate(monkeypatch):
     """`check_known_resume_defects` reports identically at a registered and an unregistered sha.
 
@@ -229,9 +226,9 @@ def test_check_known_resume_defects_cannot_distinguish_absent_from_indeterminate
         return r.passed, r.summary.replace(sha[:12], "{PIN}"), tuple(map(str, r.details))
 
     # The resolver DOES discriminate; only the report does not.
-    assert {resolve(d, _SHA_CURRENT_PIN).status for d in REGISTRY} == {"absent"}
+    assert {resolve(d, TRITON_PIN).status for d in REGISTRY} == {"absent"}
     assert {resolve(d, _SHA_UNREGISTERED).status for d in REGISTRY} == {"indeterminate"}
-    assert {resolve(d, _SHA_CURRENT_PIN).rule for d in REGISTRY} == {"known_absent_set"}
+    assert {resolve(d, TRITON_PIN).rule for d in REGISTRY} == {"known_absent_set"}
     assert {resolve(d, _SHA_UNREGISTERED).rule for d in REGISTRY} == {"ancestry_unresolvable"}
 
     # POSITIVE CONTROL first, so a green below cannot come from an instrument that never
@@ -241,7 +238,7 @@ def test_check_known_resume_defects_cannot_distinguish_absent_from_indeterminate
     assert pre.passed is False
     assert "known resume defects" in pre.summary
 
-    registered, unregistered = _report(_SHA_CURRENT_PIN), _report(_SHA_UNREGISTERED)
+    registered, unregistered = _report(TRITON_PIN), _report(_SHA_UNREGISTERED)
     assert registered[0] is True and unregistered[0] is True
     # INVERTED 2026-10-03 on the developer's ruling, per this docstring's own named
     # condition ("If the developer rules for disclosure, INVERT this test"). Nothing else
@@ -372,19 +369,3 @@ def test_the_three_numeric_parses_agree_over_the_solver_emitted_shape_family(tmp
     assert token_rule == expected
     assert regex_rule == expected
     assert leaf_rule == expected
-
-
-def test_the_restated_pin_is_the_live_pin():
-    """`_SHA_CURRENT_PIN` must still be the pin the synthetic tier builds.
-
-    The module-level constant is restated rather than imported, and its three uses keep
-    PASSING after a pin move -- the outgoing sha stays in `known_absent_in`, so every
-    `absent`/`known_absent_set` assertion still holds while the comment above the constant
-    becomes false. `scripts/check_live_pin_registered.py` cannot catch that: it audits the
-    REGISTRY against the live pin, not this module's restatement of it. The sibling
-    `tests/test_check_known_resume_defects.py::test_the_restated_pin_is_the_live_pin` is
-    the same mechanism for the same reason.
-    """
-    from tests.fixtures._triton_source_cache import TRITON_PIN
-
-    assert _SHA_CURRENT_PIN == TRITON_PIN

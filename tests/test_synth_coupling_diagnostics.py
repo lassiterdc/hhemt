@@ -12,7 +12,9 @@ Four arms, one scenario each, built once per module and shared by the tests belo
 
   off          every capture toggle off, the report step at its default.
   on           every capture on: `toggle_coupling_diagnostics` (T1a, T1b, T2, T5, T6), `swmm_diagnostic_links: ALL`
-               (T1d) and `swmm_diagnostic_node_path3_per_step` (T1c).
+               (T1d), `swmm_diagnostic_node_path3_per_step` (T1c), `swmm_diagnostic_node_volume` and
+               `swmm_diagnostic_exchange_hold`. The other two raw-only captures (conduit attribution and node trace)
+               are not asked for.
   report_step  captures off, `swmm_report_step_s: 5` against the 10 s TRITON reporting step (H7).
   t3           captures on, `swmm_coupling_interval: 2` and `swmm_coupling_lag: 1` (T3).
 
@@ -37,6 +39,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
+import pandas as pd
 import pytest
 import xarray as xr
 
@@ -70,7 +73,7 @@ _CAPTURES_ON = {
 }
 _ARM_CONFIGS: dict[str, dict] = {
     "off": {},
-    "on": _CAPTURES_ON,
+    "on": {**_CAPTURES_ON, "swmm_diagnostic_exchange_hold": True},
     "report_step": {"swmm_report_step_s": 5},
     "t3": {**_CAPTURES_ON, "swmm_coupling_interval": 2, "swmm_coupling_lag": 1},
 }
@@ -89,6 +92,8 @@ def _require_chunk() -> None:
             "swmm_coupling_interval",
             "swmm_coupling_lag",
             "swmm_report_step_s",
+            "swmm_diagnostic_node_volume",
+            "swmm_diagnostic_exchange_hold",
         )
         if f not in analysis_config.model_fields
     ]
@@ -240,11 +245,15 @@ def _scale(*arrays: np.ndarray) -> float:
 # ----------------------------------------------------------------------------------------------------------------
 
 
+@pytest.mark.contract("coupling-raw-captures")
 def test_every_requested_capture_is_written_ingested_and_non_empty(coupled_arm) -> None:
-    """Property: with every capture on, each solver file of section 2 exists once under the coupled output
-    directory with its sidecar, each of the seven ingested captures has its per-scenario store with a non-empty
-    record dimension, the raw-only per-step per-node file is checked and never ingested, and the toolkit's own
-    `coupling diagnostics captured` check passes.
+    """Property: with the `on` arm's config, each ingested capture's solver file exists once under the coupled output
+    directory with its sidecar and has a per-scenario store with a non-empty record dimension; the three raw-only
+    captures the arm asks for (`swmm_diagnostic_node_path3_per_step`, `swmm_diagnostic_node_volume`,
+    `swmm_diagnostic_exchange_hold`) each leave one file, with its name list unless the list is optional, and are
+    checked and never ingested; a raw-only capture not asked for leaves no file; and the toolkit's own
+    `coupling diagnostics captured` check passes. The synthetic model drives no outfall, so no `outfall_stage.nodes`
+    exists.
 
     Class: NEW CAPABILITY. Plausible wrong implementations: a key the solver at the pin does not read (the run
     writes no file and the toolkit raises at ingestion), a capture whose store is written empty, the raw-only file
@@ -261,15 +270,22 @@ def test_every_requested_capture_is_written_ingested_and_non_empty(coupled_arm) 
         COUPLING_RAW_ONLY_CAPTURES,
         coupling_capture_store_path,
         expected_coupling_captures,
+        expected_coupling_raw_captures,
     )
 
     arm = coupled_arm("on")
     assert tuple(c.name for c in expected_coupling_captures(arm.analysis.cfg_analysis)) == _CAPTURE_NAMES
-    for capture in (*COUPLING_CAPTURES, *COUPLING_RAW_ONLY_CAPTURES):
+    requested = expected_coupling_raw_captures(arm.analysis.cfg_analysis)
+    assert tuple(c.name for c in requested) == ("swmm_node_path3_step", "swmm_node_volume", "exchange_hold")
+    for capture in (*COUPLING_CAPTURES, *requested):
         found = _raw_files(arm, capture.raw_file)
         assert len(found) == 1, f"{capture.raw_file}: expected one file under {arm.out_dir}, found {found}"
-        if capture.sidecar is not None:
+        if capture.sidecar is not None and not capture.sidecar_optional:
             assert (found[0].parent / capture.sidecar).is_file(), f"{capture.sidecar} is absent beside {found[0]}"
+    assert _raw_files(arm, "outfall_stage.nodes") == []
+    for capture in COUPLING_RAW_ONLY_CAPTURES:
+        if capture not in requested:
+            assert _raw_files(arm, capture.raw_file) == [], f"{capture.raw_file} was not asked for"
     for capture in COUPLING_CAPTURES:
         store = _scenario_store(arm, capture.name)
         assert int(store.sizes[capture.record_dim]) > 0, f"{capture.name}: no record on {capture.record_dim}"
@@ -568,26 +584,39 @@ def test_the_surface_captures_share_the_step_clock_and_the_interval_clock(couple
 # ----------------------------------------------------------------------------------------------------------------
 
 
+@pytest.mark.contract("coupling-node-account")
 def test_the_node_store_carries_the_per_node_account_with_the_totals_of_the_capture(coupled_arm) -> None:
     """Property: the coupled node store carries `path3_volume_pos`, `path3_volume_neg` (m3) and
     `nonconverged_steps` (1) on `(date_time, node_id)`, with values only at the nodes the solver records (every
-    other node is NaN throughout), and each variable's total over the store equals the total of the ingested
-    per-node capture.
+    other node is NaN throughout). The store's `path3_records_unattached_after_last_report` equals the number of
+    capture records that end after the last report time, none of those ends more than one report step after it,
+    and each variable's total at each recorded node, matched by node name, equals that node's total over the other
+    records of the ingested per-node capture.
 
-    Class: NEW CAPABILITY. Plausible wrong implementations: a record added into the wrong report row, a record
-    dropped when the report step is coarser than the print interval, a node name matched to the wrong column.
+    Class: NEW CAPABILITY. Plausible wrong implementations: a record dropped or doubled inside the reported period, a
+    count of unattached records that does not match the records left out, a node name matched to the wrong column.
     Reachability: `write_timeseries_outputs` attaches the capture to the node dataset before the node store is
-    written. Both-states anchor: the totals are conserved by the attach (every record lands in one row), so an
-    equality of totals fails on any dropped or doubled record.
+    written. Both-states anchor: a record that ends inside the reported period lands in one row, and the SWMM
+    output can end one report step before the capture's final record, which then has no row. Which records those
+    are comes from the capture's end times and the store's report times, not from the stored count.
 
     Second correct implementation: the account is attached in a separate pass after the series are written; the
     stored values and their totals are the same.
 
     Simulation-bearing because: the totals come from a real capture ingested into the node store.
     """
+    from hhemt.swmm_output_parser import RPT_DATETIME_FORMAT, read_rpt_starting_date
+
     arm = coupled_arm("on")
     store = _node_store(arm)
     node = _scenario_store(arm, "swmm_node_path3")
+    start = pd.to_datetime(read_rpt_starting_date(arm.proc.scen_paths.swmm_hydraulics_rpt), format=RPT_DATETIME_FORMAT)
+    report_s = (pd.to_datetime(store["date_time"].values) - start).total_seconds().to_numpy()
+    end_s = np.asarray(node["time_s"].values, dtype="float64")
+    after = end_s - report_s[-1] > 1e-6
+    assert np.all(end_s[after] - report_s[-1] <= report_s[-1] - report_s[-2] + 1e-6), (end_s[after], report_s[-2:])
+    assert int(store["path3_records_unattached_after_last_report"]) == int(after.sum())
+    reported = node.isel({node["time_s"].dims[0]: ~after})
     recorded = {str(v) for v in node["node_id"].values}
     all_nodes = {str(v) for v in store["node_id"].values}
     for name, units in (("path3_volume_pos", "m3"), ("path3_volume_neg", "m3"), ("nonconverged_steps", "1")):
@@ -596,8 +625,13 @@ def test_the_node_store_carries_the_per_node_account_with_the_totals_of_the_capt
         assert store[name].attrs.get("units") == units
         silent = {str(v) for v in store["node_id"].values[np.isnan(store[name].values).all(axis=0)]}
         assert silent == all_nodes - recorded, f"{name}: NaN nodes differ from the unrecorded nodes"
+        ids = [str(v) for v in node["node_id"].values]
         np.testing.assert_allclose(
-            np.nansum(store[name].values), float(node[name].values.sum()), rtol=1e-8, atol=1e-12, err_msg=name
+            store[name].sel(node_id=ids).sum("date_time").values,
+            reported[name].sum(node["time_s"].dims[0]).values,
+            rtol=1e-8,
+            atol=1e-12,
+            err_msg=name,
         )
 
 

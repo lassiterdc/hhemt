@@ -466,7 +466,7 @@ SHA_MAIN_SWMM_PATH_REFUSAL_PIN = "bb13ea28603d50879f8d85cd041c17f440fbdb2b"
 #: It is an entry of every defect below as ABSENT; none is `also_present_in`.
 SHA_ORNL_COUPLING_DECLARATION_PIN = "faba223212408f04b7a3dbf6580adedf4a4e6b13"
 
-#: THE LIVE PIN: the head of `develop` on the fork (`github.com/lassiterdc/triton.git`), `deefa6e6`, read
+#: THE `develop` COMMIT OF THE FORK (`github.com/lassiterdc/triton.git`) at `deefa6e6`, read
 #: 2026-11-16 with `git ls-remote https://github.com/lassiterdc/triton.git refs/heads/develop`, whose one line names
 #: the full sha stored below. It descends from `faba2232` (`git merge-base faba2232 deefa6e6` -> `faba2232`, and
 #: `git rev-list --count faba2232..deefa6e6` -> 10), so every ancestry rc recorded for `faba2232` above holds here too:
@@ -499,6 +499,21 @@ SHA_CURATED_CLEAN_START_FIX = "d4565182e9a1a3ed27e10bf98ee79ae9bf0a9dbe"
 SHA_CURATED_COUPLED_LIST_AND_RIM_FIX = "852f10c508f0a5796472f4beeeec434743470894"
 # the curated US-unit length conversion, from 65e7f681
 SHA_CURATED_US_UNIT_LENGTH_FIX = "2ecb1cfff966eb00205506c03ca89086f1b68d36"
+#: The `develop` commit of the fork whose src/config_utils.h reads every key of triton_cfg.SOLVER_OPTIONS except
+#: swmm_flood_head_cap. It descends from deefa6e6 (`git merge-base --is-ancestor deefa6e6 0a928f2` -> rc 0;
+#: `git rev-list --count deefa6e6..0a928f2` -> 75), and 3a832f7d, 9db367dd, 0cf5faff, a38338b0 and faba2232 are
+#: ancestors (rc 0 each). 5d2ad1e8, 681d809, d456518, 852f10c, 2ecb1cf and 0f4d1039 are not (rc 1 each).
+#: Content probes, each `git show {sha}:{path} | grep -o {needle} | wc -l` (unit: occurrences), at deefa6e6 then
+#: at 0a928f2:
+#:   * traversal guard: `s->routeTo >= 0` in external/swmm/src/solver/snapshot.c -> 1, 1; SNAPSHOT_VERSION 7 at both.
+#:   * clean-start disposal: `swmm_snapshot_keep_previous` in src/swmm_triton.h -> 5, 5.
+#:   * coupled list and rim: `coupled_node_rim(` in src/swmm_triton.h -> 2, 2.
+#:   * US-unit lengths: `0.3048` in src/swmm_triton.h -> 2, 3.
+#:   * quality state across a resume: `oldQual` in external/swmm/src/solver/snapshot.c -> 7, 7.
+#:   * ghost ring: `write_output_ghost_ring|read_output_ghost_ring` -> 5 in src/output.h and 1 in src/triton.h at both,
+#:     and a38338b0 is an ancestor, so this commit inherits a38338b0's verdict on its basis, no stronger.
+#: It is an entry of every defect below as ABSENT; none is `also_present_in`.
+SHA_TRITON_CUSTOM_OPTION_KEYS_PIN = "0a928f28c961842ff3e0d63f795e48988573a03a"
 
 #: The registered shas that predate both fixes. Measured on the fork clone:
 #: `git merge-base --is-ancestor {1b797e6 | 65e7f68} {sha}` -> rc 1 at each of these fifteen and
@@ -559,6 +574,8 @@ REGISTRY: tuple[ModelDefect, ...] = (
                 SHA_ORNL_COUPLING_DECLARATION_PIN,
                 # deefa6e6 descends from faba2232 (rc 0); the content probes read the same (that constant's comment).
                 SHA_TRITON_CUSTOM_DIAGNOSTICS_PIN,
+                # 0a928f2 descends from deefa6e6 (rc 0); the content probes find each fix (that constant's comment).
+                SHA_TRITON_CUSTOM_OPTION_KEYS_PIN,
             }
         ),
         also_present_in=frozenset({SHA_PRE_COUPLED_RESUME}),
@@ -598,6 +615,8 @@ REGISTRY: tuple[ModelDefect, ...] = (
                 SHA_ORNL_COUPLING_DECLARATION_PIN,
                 # deefa6e6 descends from faba2232 (rc 0); the content probes read the same (that constant's comment).
                 SHA_TRITON_CUSTOM_DIAGNOSTICS_PIN,
+                # 0a928f2 descends from deefa6e6 (rc 0); the content probes find each fix (that constant's comment).
+                SHA_TRITON_CUSTOM_OPTION_KEYS_PIN,
             }
         ),
         also_present_in=frozenset({SHA_PRE_COUPLED_RESUME, SHA_COUPLED_RESUME_FIX, SHA_PRE_DEPTH_SCATTER}),
@@ -656,6 +675,8 @@ REGISTRY: tuple[ModelDefect, ...] = (
                 SHA_ORNL_COUPLING_DECLARATION_PIN,
                 # deefa6e6 descends from faba2232 (rc 0); the content probes read the same (that constant's comment).
                 SHA_TRITON_CUSTOM_DIAGNOSTICS_PIN,
+                # 0a928f2 descends from deefa6e6 (rc 0); the content probes find each fix (that constant's comment).
+                SHA_TRITON_CUSTOM_OPTION_KEYS_PIN,
             }
         ),
         also_present_in=frozenset(
@@ -724,6 +745,8 @@ REGISTRY: tuple[ModelDefect, ...] = (
                 SHA_ORNL_COUPLING_DECLARATION_PIN,
                 # deefa6e6 descends from faba2232 (rc 0); the content probes read the same (that constant's comment).
                 SHA_TRITON_CUSTOM_DIAGNOSTICS_PIN,
+                # 0a928f2 descends from deefa6e6 (rc 0); the content probes find each fix (that constant's comment).
+                SHA_TRITON_CUSTOM_OPTION_KEYS_PIN,
                 # THE SEVEN NO-PAYLOAD SHAS. `external/swmm/src/solver/snapshot.c` does not exist
                 # at any of them (`git ls-tree` -> 0 entries each, against a control needle
                 # `src/triton.h` -> 1 entry each, so the zero is an absence and not a bad path).
@@ -834,6 +857,8 @@ REGISTRY: tuple[ModelDefect, ...] = (
                 SHA_ORNL_COUPLING_DECLARATION_PIN,
                 # deefa6e6 descends from faba2232 (rc 0); the content probes read the same (that constant's comment).
                 SHA_TRITON_CUSTOM_DIAGNOSTICS_PIN,
+                # 0a928f2 descends from deefa6e6 (rc 0); the content probes find each fix (that constant's comment).
+                SHA_TRITON_CUSTOM_OPTION_KEYS_PIN,
                 # THE SEVEN NO-PAYLOAD SHAS: snapshot.c -> 0 entries at each.
                 SHA_PRE_COUPLED_RESUME,
                 SHA_COUPLED_RESUME_FIX,
@@ -880,6 +905,8 @@ REGISTRY: tuple[ModelDefect, ...] = (
                 SHA_ORNL_COUPLING_DECLARATION_PIN,
                 # deefa6e6 descends from faba2232 (rc 0); the content probes read the same (that constant's comment).
                 SHA_TRITON_CUSTOM_DIAGNOSTICS_PIN,
+                # 0a928f2 descends from deefa6e6 (rc 0); the content probes find each fix (that constant's comment).
+                SHA_TRITON_CUSTOM_OPTION_KEYS_PIN,
             }
         ),
         also_present_in=_REGISTERED_BEFORE_COUPLED_FIXES,
@@ -909,6 +936,8 @@ REGISTRY: tuple[ModelDefect, ...] = (
                 SHA_ORNL_COUPLING_DECLARATION_PIN,
                 # deefa6e6 descends from faba2232 (rc 0); the content probes read the same (that constant's comment).
                 SHA_TRITON_CUSTOM_DIAGNOSTICS_PIN,
+                # 0a928f2 descends from deefa6e6 (rc 0); the content probes find each fix (that constant's comment).
+                SHA_TRITON_CUSTOM_OPTION_KEYS_PIN,
             }
         ),
         also_present_in=_REGISTERED_BEFORE_COUPLED_FIXES,
@@ -941,6 +970,8 @@ REGISTRY: tuple[ModelDefect, ...] = (
                 SHA_ORNL_COUPLING_DECLARATION_PIN,
                 # deefa6e6 descends from faba2232 (rc 0); the content probes read the same (that constant's comment).
                 SHA_TRITON_CUSTOM_DIAGNOSTICS_PIN,
+                # 0a928f2 descends from deefa6e6 (rc 0); the content probes find each fix (that constant's comment).
+                SHA_TRITON_CUSTOM_OPTION_KEYS_PIN,
             }
         ),
         also_present_in=_REGISTERED_BEFORE_COUPLED_FIXES,

@@ -874,6 +874,9 @@ class TRITONSWMM_model_log(TRITONSWMM_log):
     # what converts Snakemake's MULTIPLICATIVE `retries:` ceiling (a declared 3 produced
     # TEN solver launches across four SLURM jobs on member 39, every one re-attempting
     # the same deterministic refusal) into an additive one.
+    # A failure that a retry would repeat, such as an unstable HEC-RAS solve, is not counted as one attempt:
+    # while hpc_consecutive_failure_budget_simulate is above 0 it raises the value to that budget at once, so
+    # the value is then not a number of attempts. With a budget of 0 it adds 1, as any other failure does.
     #
     # THREE PROPERTIES, each load-bearing, and the first two are the ones an implementer
     # gets wrong:

@@ -263,10 +263,21 @@ class CouplingCapture:
     never ingested; ``field`` is, for a raw-only capture, the name of the analysis field that alone selects it (None
     for an ingested capture); ``scenario_nodes`` is True for a reader that takes the scenario's
     ``coupling_nodes.txt`` before the sidecar; ``record_dim`` is the
-    dimension of the decoded store that counts records, so an empty capture is recognisable without reading values.
+    dimension of the decoded store that counts records, so an empty capture is recognisable without reading values;
+    ``sidecar_optional`` is True for a capture that is accepted without its sidecar, whose reader then gets None.
     """
 
-    __slots__ = ("field", "name", "raw_file", "reader", "record_dim", "scenario_nodes", "sidecar", "trigger")
+    __slots__ = (
+        "field",
+        "name",
+        "raw_file",
+        "reader",
+        "record_dim",
+        "scenario_nodes",
+        "sidecar",
+        "sidecar_optional",
+        "trigger",
+    )
 
     def __init__(
         self,
@@ -278,6 +289,7 @@ class CouplingCapture:
         sidecar: str | None = None,
         field: str | None = None,
         scenario_nodes: bool = False,
+        sidecar_optional: bool = False,
     ):
         self.name = name
         self.raw_file = raw_file
@@ -287,6 +299,7 @@ class CouplingCapture:
         self.sidecar = sidecar
         self.field = field
         self.scenario_nodes = scenario_nodes
+        self.sidecar_optional = sidecar_optional
 
 
 COUPLING_CAPTURES: tuple[CouplingCapture, ...] = (
@@ -346,6 +359,7 @@ COUPLING_RAW_ONLY_CAPTURES: tuple[CouplingCapture, ...] = (
         sidecar=OUTFALL_STAGE_NODES_FILE,
         field="swmm_diagnostic_exchange_hold",
         scenario_nodes=True,
+        sidecar_optional=True,
     ),
     CouplingCapture(
         "swmm_conduit_attribution",
@@ -378,9 +392,9 @@ def expected_coupling_raw_captures(cfg_analysis) -> tuple[CouplingCapture, ...]:
     return tuple(c for c in COUPLING_RAW_ONLY_CAPTURES if c.field is not None and getattr(cfg_analysis, c.field, False))
 
 
-#: The ``"captures"`` captures the TRITON-only cfg also asks for (``DIAG_SURFACE_CAPTURE_KEYS``): the solver's own
-#: domain mass balance, wet cells and step limiter. The step, per-node and edge-flux captures read the SWMM coupling
-#: and exist only in a coupled run.
+#: The ``"captures"`` captures the TRITON-only cfg also asks for (the rows of ``triton_cfg.SOLVER_OPTIONS`` that are
+#: not coupled-only): the solver's own domain mass balance, wet cells and step limiter. The step, per-node and
+#: edge-flux captures read the SWMM coupling and exist only in a coupled run.
 SURFACE_CAPTURE_NAMES: frozenset[str] = frozenset({"domain_balance", "wet_cells", "dt_limiter"})
 
 #: Folder, beside the TRITON-only time-series store, holding a TRITON-only scenario's surface capture stores. It is
@@ -2695,7 +2709,8 @@ class TRITONSWMM_sim_post_processing:
         Raises
         ------
         ProcessingError
-            If a capture is expected, its store is not written and its raw file (or the sidecar beside it) is
+            If a capture is expected, its store is not written and its raw file (or the sidecar beside it, unless
+            the capture's ``sidecar_optional`` is set) is
             absent: a toggle that is on with its file missing means the solver pin predates the key, the key is
             misspelt, or the run did not write it, and a store is never written silently without it. Also if a
             reader refuses the file.
@@ -2717,7 +2732,7 @@ class TRITONSWMM_sim_post_processing:
                     "it ignores the line without error.",
                 )
             sidecar = self._find_capture_sidecar(raw, raw_only.sidecar)
-            if sidecar is None:
+            if sidecar is None and not raw_only.sidecar_optional:
                 raise ProcessingError(
                     f"check the {raw_only.name} coupling diagnostic",
                     raw,

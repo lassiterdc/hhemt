@@ -11,12 +11,16 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from hhemt.adapters import _hecras_family as family
+from hhemt.adapters import _hecras_names as names
 
 #: The preparation script's own default for ``ras_timeout_s`` when the parameters carry none.
 SCRIPT_DEFAULT_TIMEOUT_S = 600
 
 
+@pytest.mark.contract("hecras-published-result")
 def test_the_shared_build_passes_the_preparation_script_a_timeout_longer_than_its_default(tmp_path, monkeypatch):
     dem = tmp_path / "dem.asc"
     header = "ncols 6\nnrows 4\nxllcorner 0.0\nyllcorner 0.0\ncellsize 10.0\nNODATA_value -9999\n"
@@ -43,7 +47,7 @@ def test_the_shared_build_passes_the_preparation_script_a_timeout_longer_than_it
     def run_stage(_system, _key, _stage, *, image, executable, arguments, logfile, workdir):
         seen["params"] = json.loads((Path(workdir) / "hecras_prepare.json").read_text())
         (Path(workdir) / "shared_result.json").write_text(json.dumps({"steps": [{"step": "mesh", "ok": True}]}))
-        (Path(workdir) / f"{family.PROJECT_STEM}.g{family.GEOMETRY_NUMBER}.hdf").write_bytes(b"")
+        (Path(workdir) / f"{names.PROJECT_STEM}.g{names.GEOMETRY_NUMBER}.hdf").write_bytes(b"")
         return 0
 
     family.build_shared(system, "hecras2d", mesh, grid, tmp_path / "build", run_stage=run_stage, recompile=False)

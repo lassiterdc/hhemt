@@ -22,6 +22,7 @@ import pytest
 import xarray as xr
 
 from hhemt.cf_conventions import apply_cf_attributes, quantity_provenance
+from hhemt.coupling_diagnostics import MAGIC_EXCHANGE_HOLD
 from hhemt.coupling_exchange import FT3_TO_M3_FACTOR
 from hhemt.exceptions import ProcessingError
 from hhemt.process_simulation import (
@@ -298,6 +299,36 @@ def test_the_per_step_path3_file_is_checked_for_but_never_ingested(tmp_path):
     (ok_dir / "swmm_node_diag.nodes").write_text("n1\n")
     ok._export_coupling_diagnostics()
     assert ok._written == []
+
+
+@pytest.mark.contract("coupling-raw-captures")
+def test_exchange_hold_is_accepted_without_an_outfall_name_list_only_when_no_outfall_is_driven(tmp_path):
+    """Property: with ``swmm_diagnostic_exchange_hold`` on and no ``outfall_stage.nodes``, ingestion accepts a file
+    whose header counts no outfall and refuses one that counts two, saying the list is absent.
+
+    Class: BUG FIX. Input class: a model with no driven outfall, for which the solver writes no outfall name list.
+    Plausible wrong implementations: requiring the list always (the first case is refused), or dropping the header
+    comparison together with the requirement (the second case is accepted). Killed by: either.
+    """
+    cfg = _cfg()
+    cfg.swmm_diagnostic_exchange_hold = True
+
+    def proc_with_file(root: Path, n_outfalls: int) -> TRITONSWMM_sim_post_processing:
+        proc = _proc(root, cfg)
+        swmm_dir = root / "out_tritonswmm" / "swmm"
+        proc.scen_paths.swmm_hydraulics_inp = swmm_dir / "hydraulics.inp"
+        (swmm_dir / "coupling_nodes.txt").write_text("n1\nn2\n")
+        n_values = 2 + 3 * 2 + n_outfalls  # simtime, dt, three per-node blocks, one value per outfall
+        (swmm_dir / "exchange_hold.bin").write_bytes(
+            struct.pack("<iiiii", MAGIC_EXCHANGE_HOLD, 1, 8, 2, n_outfalls)
+            + struct.pack("<ii", 4, 7)
+            + struct.pack(f"<{n_values}d", *range(1, n_values + 1))
+        )
+        return proc
+
+    proc_with_file(tmp_path / "none_driven", 0)._export_coupling_diagnostics()
+    with pytest.raises(ProcessingError, match="header n_outfalls is 2 but the outfall name list is absent"):
+        proc_with_file(tmp_path / "two_driven", 2)._export_coupling_diagnostics()
 
 
 # ---------------------------------------------------------------------------------------------

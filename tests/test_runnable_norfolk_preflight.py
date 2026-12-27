@@ -30,11 +30,10 @@ from hhemt.scenario import InpText, require_triton_couples_the_listed_nodes
 from hhemt.swmm_runnable import derive_role_model
 from hhemt.swmm_utils import swmm_model_problems
 from hhemt.water_level_boundary import converted_node_depths
+from tests.fixtures._triton_source_cache import TRITON_PIN
 
 _CASE_DIR = Path(__file__).resolve().parents[1] / "test_data" / "norfolk_coastal_flooding"
 
-# The head of the fork's ``develop`` branch, whose ``src/config_utils.h`` reads ``swmm_coupling_nodes``.
-PIN = "deefa6e6fcb26184a60eb8242dc82dcc3cab9618"
 # A commit whose ``[INFLOWS]`` read the toolkit recognizes and which does not read ``swmm_coupling_nodes``:
 # the commit the published coupled Norfolk run used.
 KEYLESS_PIN = "15eb18a5d25afe5da295cb4b559a62669dbe5bc3"
@@ -141,6 +140,7 @@ def _hydraulics(text: str = _STAND_IN) -> InpText:
     return InpText(derive_role_model(text, "hydraulics", _listed()))
 
 
+@pytest.mark.contract("solver-pin-registration")
 def test_template_names_the_runnable_model_the_outfall_decisions_and_the_pinned_build():
     """Property: the Norfolk templates set the runnable-model fields, state each outfall decision, no removed key.
 
@@ -169,7 +169,7 @@ def test_template_names_the_runnable_model_the_outfall_decisions_and_the_pinned_
     variables = set(analysis["water_level_boundary_outfall_variables"].values())
     assert set(analysis["water_level_boundary_variable_units"]) == variables == {"waterlevel_m"}
     assert set(analysis["water_level_boundary_variable_datum_offsets"]) == variables
-    assert cfg["TRITONSWMM_branch_key"] == PIN
+    assert cfg["TRITONSWMM_branch_key"] == TRITON_PIN
     assert cfg["TRITONSWMM_git_URL"] == "https://github.com/lassiterdc/triton.git"
     removed = {"SWMM_hydraulics", "SWMM_hydrology", "SWMM_full", "triton_swmm_configuration_template"}
     assert removed.isdisjoint(cfg)
@@ -199,6 +199,7 @@ def test_manifest_lists_the_runnable_model_and_none_of_the_retired_template_file
     }
 
 
+@pytest.mark.contract("solver-pin-registration")
 def test_listed_outfalls_become_junctions_and_the_pinned_build_passes_the_container_judge():
     """Property: with the template list and pin, the listed outfalls are junctions and the container judge passes.
 
@@ -217,11 +218,14 @@ def test_listed_outfalls_become_junctions_and_the_pinned_build_passes_the_contai
     assert not {"E143250", "E147007"} & set(outfalls)
     assert "OTHER" in outfalls and not any(n.startswith("hhemt_dummy_") for n in outfalls + junctions)
     assert (
-        require_triton_couples_the_listed_nodes(_listed(), hydraulics, branch_key=PIN, recorded_sha=PIN, **_JUDGE)
+        require_triton_couples_the_listed_nodes(
+            _listed(), hydraulics, branch_key=TRITON_PIN, recorded_sha=TRITON_PIN, **_JUDGE
+        )
         is None
     )
 
 
+@pytest.mark.contract("solver-pin-registration")
 def test_a_container_commit_that_differs_from_the_pin_is_refused():
     """Property: the container judge refuses an image whose commit differs from the configured pin.
 
@@ -235,7 +239,7 @@ def test_a_container_commit_that_differs_from_the_pin_is_refused():
     """
     with pytest.raises(ConfigurationError) as caught:
         require_triton_couples_the_listed_nodes(
-            _listed(), _hydraulics(), branch_key=PIN, recorded_sha=KEYLESS_PIN, **_JUDGE
+            _listed(), _hydraulics(), branch_key=TRITON_PIN, recorded_sha=KEYLESS_PIN, **_JUDGE
         )
     assert caught.value.field == "TRITONSWMM_branch_key"
 

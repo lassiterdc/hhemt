@@ -91,8 +91,11 @@ def _write_failed_marker(ctx: _MarkerCtx | None) -> None:
     os.replace(failed_tmp, failed_marker)
 
 
-def _bump_terminal_failures(scenario, model_type: str) -> int | None:
+def _bump_terminal_failures(scenario, model_type: str, *, floor: int = 0) -> int | None:
     """Increment the durable consecutive-TERMINAL-failure counter; return the new value.
+
+    ``floor`` raises the new value to at least that number; a failure a retry would repeat passes
+    the whole budget, so the next launch is refused.
 
     Called at every runner path that concludes THIS attempt failed -- i.e. beside every
     ``_write_failed_marker`` call. A walltime kill is SIGKILLed and reaches none of those
@@ -106,7 +109,7 @@ def _bump_terminal_failures(scenario, model_type: str) -> int | None:
     """
     try:
         _ml = scenario.get_log(model_type)
-        _new = int(_ml.consecutive_terminal_failures.get() or 0) + 1
+        _new = max(int(_ml.consecutive_terminal_failures.get() or 0) + 1, floor)
         _ml.consecutive_terminal_failures.set(_new)
         return _new
     except Exception as exc:  # pragma: no cover - best-effort bookkeeping
@@ -140,9 +143,10 @@ def _consecutive_failure_budget_refusal(scenario, model_type: str, budget: int, 
     _prior = int(_ml.consecutive_terminal_failures.get() or 0)
     if _prior >= budget:
         return (
-            f"consecutive-failure budget SPENT: {_prior} consecutive terminal failures recorded "
-            f"for this (member, event, model_type) against a budget of {budget} "
-            f"(hpc_consecutive_failure_budget_simulate). REFUSING to launch the solver. "
+            f"consecutive-failure budget SPENT: the consecutive terminal-failure counter for this "
+            f"(member, event, model_type) reads {_prior} against a budget of {budget} "
+            f"(hpc_consecutive_failure_budget_simulate). A failure that a retry would repeat sets the counter "
+            "to the budget at once, so the counter is not a count of attempts. REFUSING to launch the solver. "
             "This is a terminal state: the failure is deterministic across attempts, so "
             "re-dispatching would reproduce it. Diagnose the failure, then clear it with a "
             "forced re-run (override_force_rerun) or raise the budget."
@@ -189,9 +193,11 @@ def _record_queue_time(
         return "unavailable"
 
     try:
-        ledger_dir = model_logfile.parent / "_walltime"
-        ledger_dir.mkdir(parents=True, exist_ok=True)
-        with open(ledger_dir / f"{model_logfile.stem}.jsonl", "a") as handle:
+        from hhemt.run_simulation import walltime_ledger_for
+
+        ledger = walltime_ledger_for(model_logfile)
+        ledger.parent.mkdir(parents=True, exist_ok=True)
+        with open(ledger, "a") as handle:
             handle.write(_json_q.dumps({"slurm_jobid": jobid, "queue_s": float(queue_s)}) + "\n")
     except OSError:
         return "write-failed"
@@ -484,9 +490,21 @@ def _native_compile_error_or_skip_in_container(analysis, system, model_type: str
 
 
 def _account_for_incomplete_run(
-    scenario, run, analysis, model_logfile, *, event_iloc, model_type, resumed_step, marker_ctx
+    scenario,
+    run,
+    analysis,
+    model_logfile,
+    *,
+    event_iloc,
+    model_type,
+    resumed_step,
+    marker_ctx,
+    reason: adapters_base.IncompleteReason | None = None,
 ) -> int:
     """Account for a solver attempt that ended without completing, and return the runner's exit code 1.
+
+    ``reason`` is what the adapter says of the last launch stage. When a retry would repeat it and the
+    consecutive-failure budget is enabled, the whole budget is spent at once.
 
     Raises ``PMIxSharedMemoryError`` when the model log carries the PMIx ``gds/shmem2`` text; the caller's
     ``except`` arm then logs the cause and its remedy and records the terminal failure once.
@@ -495,7 +513,7 @@ def _account_for_incomplete_run(
     # A resume the solver refused because the exchange-replay side-file stops short of the
     # checkpoint it was handed would be refused again by every retry: the picker returns the
     # same newest cfg. Set aside the checkpoints the side-file does not cover HERE, while this
-    # attempt's model log still holds the refusal (it is reopened "w" by the next exec), so the
+    # attempt's model log still holds the refusal (the next attempt's launch sets this log aside), so the
     # next attempt resumes from one it does cover. Sited before the failure is counted and
     # caught on its own: the attempt still fails and is counted exactly as before, so the
     # budget is unchanged, and a defect in the repair must not turn into a second failure.
@@ -514,13 +532,26 @@ def _account_for_incomplete_run(
     from hhemt.run_simulation import raise_if_pmix_gds_failure
 
     raise_if_pmix_gds_failure(model_logfile, event_iloc=event_iloc, model_type=model_type)
-    _n_fail = _bump_terminal_failures(scenario, model_type)
-    if _n_fail is not None:
-        logger.error(
-            f"[{event_iloc}] Consecutive terminal failures for this "
-            f"(member, event, model_type): {_n_fail} of "
-            f"{analysis.cfg_analysis.hpc_consecutive_failure_budget_simulate} budgeted."
-        )
+    if (
+        reason is not None
+        and reason.retry_repeats
+        and (budget := analysis.cfg_analysis.hpc_consecutive_failure_budget_simulate) > 0
+    ):
+        _n_fail = _bump_terminal_failures(scenario, model_type, floor=budget)
+        if _n_fail is not None:
+            logger.error(
+                f"[{event_iloc}] A retry would repeat this failure: {reason.text}. Consecutive terminal failures "
+                f"for this (member, event, model_type) set to {_n_fail} of {budget} budgeted; it is not "
+                "launched again until a forced re-run."
+            )
+    else:
+        _n_fail = _bump_terminal_failures(scenario, model_type)
+        if _n_fail is not None:
+            logger.error(
+                f"[{event_iloc}] Consecutive terminal failures for this "
+                f"(member, event, model_type): {_n_fail} of "
+                f"{analysis.cfg_analysis.hpc_consecutive_failure_budget_simulate} budgeted."
+            )
     _write_failed_marker(marker_ctx)
     return 1
 
@@ -683,7 +714,7 @@ def main():
         from hhemt.analysis import TRITONSWMM_analysis
         from hhemt.config.hpc_system import resolve_additional_modules, resolve_gpu_target
         from hhemt.config.loaders import load_hpc_system_config
-        from hhemt.run_simulation import run_launch_stages
+        from hhemt.run_simulation import model_logfile_for, run_launch_stages, walltime_ledger_for
         from hhemt.scenario import TRITONSWMM_scenario
         from hhemt.system import TRITONSWMM_system
 
@@ -771,8 +802,6 @@ def main():
             # All branching lives in _record_queue_time so it is unit-testable; the outcome
             # token is logged rather than discarded so an operator can tell a
             # not-applicable run from a probe failure without reading the ledger.
-            from hhemt.run_simulation import model_logfile_for
-
             _q_outcome = _record_queue_time(
                 model_logfile=model_logfile_for(analysis, event_iloc, model_type),
                 jobid=_jobid,
@@ -1065,9 +1094,8 @@ def main():
         try:
             import json as _json_wl
 
-            _wl_dir = model_logfile.parent / "_walltime"
-            _wl_dir.mkdir(parents=True, exist_ok=True)
-            _wl_path = _wl_dir / f"{model_logfile.stem}.jsonl"
+            _wl_path = walltime_ledger_for(model_logfile)
+            _wl_path.parent.mkdir(parents=True, exist_ok=True)
             with open(_wl_path, "a") as _wl:
                 _wl.write(
                     _json_wl.dumps(
@@ -1112,8 +1140,8 @@ def main():
         except OSError as _wl_err:
             logger.warning(f"[{event_iloc}] wall-time ledger append failed (non-fatal): {_wl_err}")
 
-        # WP-2D: durable resume-event record. The model log this exec just wrote is opened
-        # "w" on EVERY exec, so the next one destroys its resume evidence -- measured at 60
+        # WP-2D: durable resume-event record. The next attempt's launch sets the model log this
+        # exec just wrote aside, and the log's path then holds only that attempt -- measured at 60
         # of 90 events (67%) on the solver-replay-precision-accounting experiment. Harvest
         # the four-field line NOW, while it still exists, and append it to the per-sim
         # _resume_events ledger, which nothing re-creates per exec. Sibling of the
@@ -1254,6 +1282,7 @@ def main():
                 model_type=model_type,
                 resumed_step=sim_start_reporting_tstep,
                 marker_ctx=_marker_ctx,
+                reason=_last_stage.reason,
             )
 
         logger.info(f"[{event_iloc}] Simulation completed successfully")

@@ -18,16 +18,18 @@ import pytest
 
 from hhemt import summary_paths, timeseries_selection
 from hhemt.adapters import registry
+from tests.adapter_double import REGISTERED_DOUBLE_MODULE
 from tests.test_consolidate_family_registry import swmm_family_double  # noqa: F401  (fixture)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
+@pytest.mark.contract("adapter-registry-leak")
 @pytest.mark.parametrize("module", ["hhemt.summary_paths", "hhemt.processing_analysis", "hhemt.analysis"])
 def test_core_imports_with_the_shipped_double_registered(module):
     """DR-3: a child started with ``HHEMT_TEST_ADAPTER_MODULES`` names the double and must still import the core."""
     env = dict(os.environ)
-    env["HHEMT_TEST_ADAPTER_MODULES"] = "tests.adapter_double.double_adapter"
+    env["HHEMT_TEST_ADAPTER_MODULES"] = REGISTERED_DOUBLE_MODULE
     env["PYTHONPATH"] = os.pathsep.join([str(REPO_ROOT / "src"), str(REPO_ROOT)])
     done = subprocess.run(
         [sys.executable, "-c", f"import {module}"], env=env, capture_output=True, text=True, cwd=REPO_ROOT

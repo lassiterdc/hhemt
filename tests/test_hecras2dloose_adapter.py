@@ -17,6 +17,7 @@ import pytest
 import hhemt.system  # noqa: F401
 from hhemt import setup_workflow
 from hhemt.adapters import _hecras_family as family
+from hhemt.adapters import _hecras_names as names
 from hhemt.adapters import base, registry
 from hhemt.exceptions import ConfigurationError
 from hhemt.scenario import build_scenario_paths, return_df_of_nodes_grouped_by_DEM_gridcell
@@ -245,7 +246,7 @@ def _shared(system, source: str) -> Path:
     shared.mkdir(parents=True)
     (shared / "shared_result.json").write_text(json.dumps({"steps": [{"ok": True}]}))
     (shared / "proj.g01").write_text("geometry text")
-    (shared / f"proj.g{family.GEOMETRY_NUMBER}.hdf").write_bytes(b"")
+    (shared / f"proj.g{names.GEOMETRY_NUMBER}.hdf").write_bytes(b"")
     (shared / "inflow_points.json").write_text(json.dumps([["n1", 15.0, 25.0], ["n2", 35.0, 5.0]]))
     return shared
 
@@ -339,6 +340,7 @@ def test_the_plain_writer_still_reads_the_hydrology_pair_and_its_own_folder(tmp_
 # --- launch, judge and consolidate follow the key's own folder ---------------------------------------------------
 
 
+@pytest.mark.contract("hecras-launch-inputs-record")
 def test_the_launch_chain_and_judge_of_the_loose_key_read_its_own_folder(tmp_path):
     def _entry(sha):
         return SimpleNamespace(sha256=sha, engine_dir=None, executable=None)
@@ -360,7 +362,7 @@ def test_the_launch_chain_and_judge_of_the_loose_key_read_its_own_folder(tmp_pat
     folder = tmp_path / "sim" / "out_hecras2dloose"
     folder.mkdir(parents=True)
     (folder / "prepare_result.json").write_text(json.dumps({"steps": [{"ok": True}]}))
-    for name in ("proj.p01.tmp.hdf", "proj.b01", "proj.x01"):
+    for name in ("proj.p01.tmp.hdf", "proj.b01", "proj.x01", "launch_inputs.sha256"):
         (folder / name).write_bytes(b"x")
     assert adapter.judge_completion(run, 0) is base.CompletionVerdict.COMPLETE
     # the plain key's folder is empty, so the plain judge must not be satisfied by the loose run

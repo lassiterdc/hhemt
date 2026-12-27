@@ -70,14 +70,9 @@ class BuildDoubleAdapter(double_adapter.DoubleAdapter):
 
 
 @pytest.fixture
-def build_double_registered(monkeypatch):
+def build_double_registered(adapter_registry_copy, monkeypatch):
     """Register the build double for one test and restore the registry, the key table and the compile table."""
-    registry.keys()  # import the in-tree adapters first, so the copies below hold them
-    monkeypatch.setattr(registry, "_ADAPTERS", dict(registry._ADAPTERS))
-    monkeypatch.setattr(registry, "_DESCRIPTORS", dict(registry._DESCRIPTORS))
-    monkeypatch.setattr(registry, "_REGISTRATION_ORDER", list(registry._REGISTRATION_ORDER))
-    monkeypatch.setattr(registry, "_FAMILY_TO_KEY", dict(registry._FAMILY_TO_KEY))
-    monkeypatch.setattr(registry, "_IMPORTED_MODULES", {*registry._IMPORTED_MODULES, __name__})
+    registry._IMPORTED_MODULES.add(__name__)  # this module registers the key itself
     monkeypatch.setitem(registry.ADAPTER_MODULES, KEY, __name__)
     registry.register(BuildDoubleAdapter())
     monkeypatch.setitem(sw._COMPILE_TARGETS, KEY, (LABEL, COMPILE_FLAG))

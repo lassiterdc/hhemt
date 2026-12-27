@@ -6518,9 +6518,9 @@ def _stamp_triton_provenance(tree: "xr.DataTree", analysis) -> None:
 def _parse_replay_t(text: str, marker: str) -> "float | None":
     """Parse the numeric ``t=`` value from the LAST replay marker in a model log.
 
-    The model log is ``"w"``-truncated per exec (``run_simulation_runner`` reopens it in
-    ``"w"`` mode on every exec), so this is the LAST
-    resume's replay boundary — the vertical-line marker the over-time figure needs.
+    The model log holds one launch attempt (an earlier attempt's log is set aside before the next
+    one is written), so this is the LAST resume's replay boundary — the vertical-line marker the
+    over-time figure needs.
     Best-effort: returns None when the marker is absent or unparseable.
     """
     _m = None

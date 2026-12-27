@@ -15,6 +15,8 @@ layout_relevant:
     - src/hhemt/report_plot_ids.py  # reporting-system_canonical-plot-id (ADR-2): the canonical plot-ID grammar + per-renderer extension map. Figure stems ARE the plot IDs; a change here changes on-disk figure filenames (C-LAYOUT) and must bump LAYOUT_VERSION + ship a V{NNNN} migration. workflow.py consumes this module but is intentionally NOT layout-relevant (highest-churn file; would flood Check-B with false positives).
     - src/hhemt/constants.py  # S8a stage-4: constants.py MINTS every _status flag filename (sim_run_flag_per_member / process_timeseries_flag_per_member / consolidate_analysis_flag / member_inputs_fingerprint_flag), so a change to any of those builders renames on-disk artifacts. It was absent from this list and reached by neither glob, so Check B could not see it. Same C-LAYOUT rationale as report_plot_ids.py. Churn measured at the refute round: 4 commits, versus 11 for report_plot_ids.py (already listed) and 70 for workflow.py (deliberately refused above), so the false-positive-flood objection does not reach it.
     - src/hhemt/water_level_boundary.py  # names the on-disk extraction directory of the base model's series ({system_dir}/swmm_model_series/{sha12}/, its COMPLETE marker and the {index}.dat files), so a change to those names changes system-directory state.
+    - src/hhemt/adapters/_hecras_names.py  # names the published HEC-RAS result and the plan HDF, which the completion judge reads; the names say what a finished event folder holds.
+    - src/hhemt/adapters/launch_inputs.py  # names launch_inputs.sha256, whose presence says how a HEC-RAS event folder was prepared.
   globs:
     - "src/hhemt/config/**/*.py"
     - "src/hhemt/version_migration/versions/*.py"
@@ -5976,3 +5978,43 @@ non_breaking_allowlist:
     layout_signature: 7800c4587f3808f725ea3fdf03acb081607336943472923e1a5a36c0e1a81001
     justification: |-
       Rewrites field descriptions to the docs style brief; field names, types and defaults are unchanged, so no on-disk layout moves.
+  - path: src/hhemt/config/analysis.py
+    layout_signature: 9d51468ea334a59fa569616d44a49e1fccd13ca00b2bd25a97cba94ff86f3d91
+    justification: |-
+      Rewrites the hecras_solve_requires_launch_manifest description to state the no-op preparation rule; field name, type and default are unchanged, so no on-disk layout moves.
+  - path: src/hhemt/config/system.py
+    layout_signature: 1312b8d1d6642177ce1ef7c663d8bfbc1ecd50b3fb05b721ee466c6b5ca4e572
+    justification: |-
+      Adds one sentence to the hecras_pipe_node_location_override_m description; field names, types and defaults are unchanged, so no on-disk layout moves.
+  - path: src/hhemt/processing_analysis.py
+    layout_signature: 6a209bd411a5109f41707d9d0cd5bf33f9a30092e3414afc09c183d9ff8914ac
+    justification: |-
+      Rewrites one docstring about the model log; no code, name or stored layout changes.
+  - path: src/hhemt/config/analysis.py
+    layout_signature: 0413f3ccbb2b1e8691a40243cfe84e3dcd2a666333ecd4e76830deac322415c3
+    justification: |-
+      Rewrites two field descriptions, the HEC-RAS launch-manifest rule and the consecutive-failure budget; field names, types and defaults are unchanged, so no on-disk layout moves.
+  - path: src/hhemt/config/system.py
+    layout_signature: 1f154e9fe99948679a07dd5198a09f98225aedd1c8ae18ec5daa6265b66b5048
+    justification: |-
+      Rewords one sentence of the hecras_pipe_node_location_override_m description; field names, types and defaults are unchanged, so no on-disk layout moves.
+  - path: src/hhemt/log.py
+    layout_signature: 2d8d82007ebd611dd3290cbb7e45a59d3041895b62479c41bcbfc413a0361a7c
+    justification: |-
+      Adds a comment on the consecutive terminal-failure counter; no code, field or stored layout changes.
+  - path: src/hhemt/scenario.py
+    layout_signature: 8f6f76561324bf2546cf235ae38c0571e6734549618a0541b48183de1e992828
+    justification: |-
+      Adds a build check before the cfg writers that refuses a solver option the TRITON build would ignore; the rendered cfg bytes, paths, file names, store and log fields are unchanged, so no on-disk layout moves.
+  - path: src/hhemt/config/analysis.py
+    layout_signature: 037376a6b582900a33b257039145859d07422c8618acb7d4c0ca4ae42884077d
+    justification: |-
+      Rewrites field descriptions to state the refusal of a solver build that ignores a key; field names, types and defaults are unchanged, so no on-disk layout moves.
+  - path: src/hhemt/process_simulation.py
+    layout_signature: bec8fc61228d814c132de92c439aedb9393fdfe5d607de1bb5c7392c932cb7f1
+    justification: |-
+      The exchange_hold raw-only capture is accepted without its outfall name list; the capture is checked and never stored, so no path, file name, store or log field changes.
+  - path: src/hhemt/scenario.py
+    layout_signature: 0c81ce94034ff619def0a22b2250f3319f2efcbb6b02502b59b0afa58c605ecd
+    justification: |-
+      Adds one solver commit to the three container commit sets and edits their comments; no path, file name, store or log field changes, so no on-disk layout moves.

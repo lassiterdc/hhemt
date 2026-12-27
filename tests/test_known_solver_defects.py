@@ -16,8 +16,9 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
+from tests.fixtures._triton_source_cache import TRITON_PIN
+
 _PRE_FIX = "c7b2fd1da3c2ed48d0d8cc0bf0e4b703b1f86e5e"
-_PIN = "deefa6e6fcb26184a60eb8242dc82dcc3cab9618"
 
 
 def _analysis(tmp_path, units: dict, *, coupled=True):
@@ -84,15 +85,16 @@ def test_a_pre_fix_cms_only_analysis_does_not_carry_the_us_unit_defect(tmp_path,
     assert "0 US, 1 not applicable, 0 not determinable" in res.summary
 
 
+@pytest.mark.contract("solver-pin-registration")
 def test_the_live_pin_passes_and_reads_no_hydraulics_file(tmp_path, monkeypatch):
-    """At ``deefa6e6`` the check passes, and (b) is absent even with the file missing.
+    """At the live pin the check passes, and (b) is absent even with the file missing.
 
     Class: coupled analyses at the pin. Why: the pin carries all three fixes, and a build without
     (b) must never report it not determinable. What kills it: reading the unit when the sha already
     resolves (b) absent. Second correct implementation: resolving every entry first and skipping
     the per-scenario pass when none is present.
     """
-    res = _run(monkeypatch, _analysis(tmp_path, {0: None, 1: "CFS"}), _PIN)
+    res = _run(monkeypatch, _analysis(tmp_path, {0: None, 1: "CFS"}), TRITON_PIN)
     assert res.passed is True
     assert "not determinable" not in res.summary
 
@@ -101,8 +103,9 @@ _UNREGISTERED = "deadbeefcafef00ddeadbeefcafef00ddeadbeef"
 _COUPLED_IDS = ("TRITON-COUPLED-RIM-BELOW-CROWN", "TRITON-COUPLED-US-UNIT-RIM", "TRITON-COUPLED-LIST-MISALIGNED")
 
 
+@pytest.mark.contract("solver-pin-registration")
 def test_an_unregistered_pin_pass_discloses_that_nothing_was_assessed(tmp_path, monkeypatch):
-    """At a sha in no known set the pass names all three INDETERMINATE; at ``deefa6e6`` all three ABSENT.
+    """At a sha in no known set the pass names all three INDETERMINATE; at the live pin all three ABSENT.
 
     Class: passing coupled analyses whose producing sha the registry either cleared or has never
     heard of. Why: both pass, and a reader acts on the pass, so the summary must say which basis
@@ -112,7 +115,7 @@ def test_an_unregistered_pin_pass_discloses_that_nothing_was_assessed(tmp_path, 
     read the two counts, the named ids and the masked inequality.
     """
     unreg = _run(monkeypatch, _analysis(tmp_path / "u", {0: "CFS"}), _UNREGISTERED)
-    pin = _run(monkeypatch, _analysis(tmp_path / "p", {0: "CFS"}), _PIN)
+    pin = _run(monkeypatch, _analysis(tmp_path / "p", {0: "CFS"}), TRITON_PIN)
     assert unreg.passed is True and pin.passed is True
     assert "3 indeterminate and therefore not assessed at this pin" in unreg.summary
     for did in _COUPLED_IDS:
@@ -120,7 +123,7 @@ def test_an_unregistered_pin_pass_discloses_that_nothing_was_assessed(tmp_path, 
     assert "assessed absent" not in unreg.summary
     assert "3 assessed absent" in pin.summary
     assert "indeterminate" not in pin.summary
-    assert unreg.summary.replace(_UNREGISTERED[:12], "{PIN}") != pin.summary.replace(_PIN[:12], "{PIN}")
+    assert unreg.summary.replace(_UNREGISTERED[:12], "{PIN}") != pin.summary.replace(TRITON_PIN[:12], "{PIN}")
 
 
 def test_a_no_us_analysis_counts_the_us_unit_entry_not_determinable_unless_every_file_was_read(tmp_path, monkeypatch):

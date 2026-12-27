@@ -28,7 +28,7 @@ from hhemt.utils import write_zarr
 from tests.test_triton_cfg_render import MAPPING, ONLY
 
 REPO = Path(__file__).resolve().parents[1]
-CHUNK_BASE = "404526854403f08d1a190152b6ecbe180e227376~1"  # the commit before the coder's commit 40452685
+CHUNK_BASE = "929ef51d222218a911b1b4771c53bdfa271b28d0"  # its triton_cfg.py writes no TRITON-only capture keys
 
 
 def _base_triton_cfg_module() -> types.ModuleType:

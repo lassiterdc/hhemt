@@ -32,7 +32,7 @@ import pandas as pd
 import yaml
 
 from hhemt import constants as cnst
-from hhemt import du_sentinels, resume_events
+from hhemt import du_sentinels
 from hhemt import orchestrator_sentinels as _osent
 from hhemt.adapters import _swmm_family, _triton_family, registry
 from hhemt.adapters import base as adapter_base
@@ -2378,13 +2378,17 @@ class TRITONSWMM_analysis:
     def prepare_launch_inputs(self, model_type: str, *, verbose: bool = False) -> bool:
         """Prepare every scenario's launch stage 0 and record the prepared files, without starting a solver.
 
-        Builds the case as a run does, with the system inputs first and then every scenario's inputs. Runs launch
-        stage 0 of every non-removed scenario through ``hhemt.run_simulation.run_launch_stages`` with
+        An adapter that defines no ``launch_input_names`` records no launch inputs and is refused before any file
+        changes. The analysis directory is then stamped. The stamp refuses a tree that must be migrated first, also
+        before any file changes. Builds the case as a run does, with the system inputs first and then every
+        scenario's inputs.
+        Runs launch stage 0 of every non-removed scenario through ``hhemt.run_simulation.run_launch_stages`` with
         ``stop_after_stage=0``, so the stage assembly, the image, and the wrapping are the ones a solve uses.
         Writes ``launch_inputs_prepared.json`` at the analysis level. The record holds ``model_type`` and a
         ``scenarios`` mapping keyed by scenario id. Each entry holds ``scenario``, a ``verdict`` that is
         ``COMPLETE``, ``INCOMPLETE``, or ``FAILED``, and ``files``, a mapping from a path relative to the scenario
-        sim folder to the file's sha256.
+        sim folder to the sha256 that the preparation recorded for that file. A scenario with no record has an empty
+        ``files`` mapping.
 
         The stage-0 verdict is the adapter's ``judge_completion(run, 0)`` after the call. A scenario whose
         stage 0 is not COMPLETE makes the method raise ``ProcessingError`` naming the scenario ids, after the
@@ -2396,9 +2400,9 @@ class TRITONSWMM_analysis:
         bool
             ``True`` when every scenario's stage 0 is COMPLETE.
         """
-        import hashlib
         import json
 
+        from hhemt.adapters.launch_inputs import read_record
         from hhemt.exceptions import ProcessingError
         from hhemt.run_simulation import run_launch_stages
 
@@ -2406,32 +2410,32 @@ class TRITONSWMM_analysis:
         refuse = getattr(adapter, "refuse_prepare_launch_inputs", None)
         if refuse is not None:
             refuse()
+        if adapter_base.launch_input_names_of(adapter) is None:
+            raise ConfigurationError(
+                field="analysis.prepare_launch_inputs",
+                message=(
+                    f"adapter {model_type!r} has no preparation stage that records launch inputs, so it refuses "
+                    "the prepare-launch-inputs operation"
+                ),
+            )
+
+        from hhemt.version_migration.constants import LAYOUT_VERSION
+        from hhemt.version_migration.state import stamp_new_target
+
+        stamp_new_target(self.analysis_paths.analysis_dir, LAYOUT_VERSION)
 
         self._system.process_system_level_inputs(overwrite_outputs_if_already_created=False, verbose=verbose)
         self.run_prepare_scenarios_serially(verbose=verbose)
-
-        def sha256_file(path: Path) -> str:
-            digest = hashlib.sha256()
-            with path.open("rb") as handle:
-                for block in iter(lambda: handle.read(1 << 20), b""):
-                    digest.update(block)
-            return digest.hexdigest()
 
         def prepared_files(run, scenario) -> dict[str, str]:
             folder = adapter.output_dir(run)
             if folder is None:
                 return {}
             base = Path(scenario.scen_paths.sim_folder)
-            files: dict[str, str] = {}
-            for path in sorted(Path(folder).rglob("*")):
-                if not path.is_file():
-                    continue
-                try:
-                    key = path.relative_to(base).as_posix()
-                except ValueError:
-                    key = path.name
-                files[key] = sha256_file(path)
-            return files
+            return {
+                (Path(folder) / name).relative_to(base).as_posix(): digest
+                for name, digest in (read_record(folder) or {}).items()
+            }
 
         scenarios: dict[str, dict] = {}
         for event_iloc in self.df_sims.index:
@@ -6004,6 +6008,8 @@ class TRITONSWMM_analysis:
         from hhemt.workflow import ResolvedForceRerunSpec
 
         restart_ids = [str(v) for v in member_ids]
+        from hhemt.run_simulation import model_log_family, model_logs_matching
+
         for member in restart_ids:
             sub_dir = self.analysis_paths.analysis_dir / "members" / f"member_{member}"
             if not sub_dir.exists():
@@ -6033,21 +6039,14 @@ class TRITONSWMM_analysis:
             # granularity, exactly the stale-evidence skip that motivated the
             # model_logfile_for fix: model_run_completed's raw-marker fallback would find a
             # prior campaign's "Simulation ends" and skip the sim this method just cleared
-            # the outputs for. Remove the log AND BOTH of its sibling ledgers in one set --
-            # `_walltime` (a ledger surviving its log would double-count into
-            # wall_clock_ledger_s on the re-run) and `_resume_events` (the append-only resume
-            # record; surviving its log, it would be read as the RE-RUN's resume evidence, the
-            # same stale-evidence class one record family over). Each ledger path comes from
-            # its owner: the `_walltime` derivation is spelled here as the runner spells it,
-            # and `_resume_events` is resolved through `resume_events.ledger_path_for` so the
-            # wipe cannot drift from the reader. All three derive from the log's STEM, so the
-            # event-identity re-key moves them together. Best-effort: a missing file is the
-            # normal case on a first restart.
+            # the outputs for. So each member log goes with its whole family (model_log_family):
+            # a ledger surviving its log would be counted or read as the RE-RUN's evidence, and a
+            # surviving attempt log or stage record would carry the old numbering into it.
+            # Best-effort: a missing file is the normal case on a first restart.
             _simlogs = self.analysis_paths.simlog_directory
             _log_targets: list[Path] = []
-            for _log in _simlogs.glob(f"model_*_member_{member}_evt*.log"):
-                _ledger = _simlogs / "_walltime" / f"{_log.stem}.jsonl"
-                _log_targets += [_log, _ledger, resume_events.ledger_path_for(_log)]
+            for _log in model_logs_matching(_simlogs, f"model_*_member_{member}_evt*"):
+                _log_targets += model_log_family(_log)
             # These bytes ARE DU-counted (`logs/sims` is an analysis-scope own dir). ONE
             # accounting call for the whole set, at the ANALYSIS scope that owns
             # `logs/`; the member sentinel is unaffected because the logs are not under it.

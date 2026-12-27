@@ -127,6 +127,8 @@ def test_coupled_declaration_uses_the_same_reviewed_terms_as_each_standalone():
     )
 
 
+@pytest.mark.contract("adapter-registry-leak")
+@pytest.mark.usefixtures("registered_double")
 def test_double_is_explicitly_cleared_without_programs():
     declaration = registry.descriptor(double_adapter.DOUBLE_KEY).license_declaration
     assert declaration.programs == ()

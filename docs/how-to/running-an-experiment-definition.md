@@ -109,6 +109,7 @@ The command exits 2 in the following cases:
 - The analysis lists several adapters and the option is missing.
 - The option names a key outside the registered adapters or outside the analysis's list.
 - The option comes without `--prepare-launch-inputs`.
+- The adapter has no preparation stage that records launch inputs, as with `tritonswmm`. The command refuses before the preparation changes any file.
 
 ## Waiting for completion
 

@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from hhemt.adapters._hecras_family import NATIVE_SOLVER_IN_IMAGE, solve_stage_script
+from hhemt.adapters._hecras_family import NATIVE_SOLVER_IN_IMAGE
+from hhemt.adapters._hecras_solve import solve_stage_script
 
 _RECIPE = Path(__file__).resolve().parents[1] / "src" / "hhemt" / "sif" / "solver_recipes" / "hecras-solve.def"
 _MKL_FILES = ("libmkl_vml_def.so.1", "libmkl_vml_cmpt.so.1")

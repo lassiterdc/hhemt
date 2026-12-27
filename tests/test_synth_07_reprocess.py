@@ -23,7 +23,10 @@ import pytest
 from hhemt import orchestrator_sentinels as osent
 from hhemt.workflow import _NON_INTERACTIVE_LOCK_CLEAR_ENV, WorkflowError
 
-pytestmark = pytest.mark.contract("analysis-reprocess-downstream-only")
+pytestmark = [
+    pytest.mark.contract("analysis-reprocess-downstream-only"),
+    pytest.mark.requires_snakemake_subprocess,
+]
 
 
 def _fake_ps_run(ps_alive):
@@ -49,7 +52,6 @@ def _zarr_mtime_target(zarr):
     return zgroup_sentinel if zgroup_sentinel.exists() else zarr
 
 
-@pytest.mark.requires_snakemake_subprocess
 def test_reprocess_consolidate_default_preserves_zarr(golden_multisim):
     """With the default ``regenerate_existing=False``, reprocess(consolidate)
     leaves sim flags untouched, PRESERVES the consolidated zarr (mtime
@@ -93,7 +95,6 @@ def test_reprocess_consolidate_default_preserves_zarr(golden_multisim):
     )
 
 
-@pytest.mark.requires_snakemake_subprocess
 def test_reprocess_consolidate_regenerate_existing_rebuilds_zarr(golden_multisim_two_pass):
     """With ``regenerate_existing=True``, reprocess(consolidate) deletes and
     rebuilds the consolidated zarr (mtime advances); sim flags untouched."""

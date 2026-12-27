@@ -19,6 +19,7 @@ import pytest
 import shapely
 
 from hhemt.adapters import _hecras_family as family
+from hhemt.adapters import _hecras_names as names
 from hhemt.adapters import _hecras_project as hp
 from hhemt.adapters import registry
 from hhemt.exceptions import ConfigurationError
@@ -366,6 +367,7 @@ def test_a_change_of_the_placement_rule_never_reuses_a_geometry_built_by_the_old
     assert _stamped_dir(tmp_path, mesh) != before
 
 
+@pytest.mark.contract("hecras-published-result")
 def test_the_shared_build_writes_the_points_and_asks_the_script_not_to_mesh(tmp_path, monkeypatch):
     dem = tmp_path / "dem.asc"
     header = "ncols 6\nnrows 4\nxllcorner 0.0\nyllcorner 0.0\ncellsize 10.0\nNODATA_value -9999\n"
@@ -397,13 +399,13 @@ def test_the_shared_build_writes_the_points_and_asks_the_script_not_to_mesh(tmp_
     def run_stage(_system, _key, _stage, *, image, executable, arguments, logfile, workdir):
         seen["params"] = json.loads((Path(workdir) / "hecras_prepare.json").read_text())
         (Path(workdir) / "shared_result.json").write_text(json.dumps({"steps": [{"step": "mesh", "ok": True}]}))
-        (Path(workdir) / f"{family.PROJECT_STEM}.g{family.GEOMETRY_NUMBER}.hdf").write_bytes(b"")
+        (Path(workdir) / f"{names.PROJECT_STEM}.g{names.GEOMETRY_NUMBER}.hdf").write_bytes(b"")
         return 0
 
     family.build_shared(system, "hecras2d", mesh, grid, folder, run_stage=run_stage, recompile=False)
     # The script receives the value that means "points already written", so it never calls the mesher.
     assert seen["params"]["mesh_mode"] == "grid_matched"
-    text = family.project_file(folder, f"g{family.GEOMETRY_NUMBER}").read_text()
+    text = names.project_file(folder, f"g{names.GEOMETRY_NUMBER}").read_text()
     declared, written = _points_in_text(text)
     expected = hp.variable_mesh_points(grid, mesh, hp.read_refinement_regions(mesh, EPSG))
     assert declared == len(expected)

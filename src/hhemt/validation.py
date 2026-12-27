@@ -32,6 +32,7 @@ from hhemt.config.system import system_config
 from hhemt.exceptions import ConfigurationError
 from hhemt.sif.identity import verify_solver_image
 from hhemt.swmm_runnable import SECTION_ROLE_TABLE, SWMM_ROLES
+from hhemt.triton_cfg import SOLVER_OPTIONS, departs_from_default
 
 
 class IssueLevel(Enum):
@@ -2904,33 +2905,10 @@ def _validate_coupling_diagnostics(cfg_system: system_config, cfg_analysis: anal
     Read with ``getattr``: ``preflight_validate`` also receives stand-in configs that predate the fields, and an
     absent field is the default, which no check applies to.
     """
-    settings = {
-        "toggle_coupling_diagnostics": bool(getattr(cfg_analysis, "toggle_coupling_diagnostics", False)),
-        "swmm_diagnostic_links": getattr(cfg_analysis, "swmm_diagnostic_links", None) is not None,
-        "swmm_diagnostic_node_path3_per_step": bool(
-            getattr(cfg_analysis, "swmm_diagnostic_node_path3_per_step", False)
-        ),
-        "swmm_diagnostic_node_volume": bool(getattr(cfg_analysis, "swmm_diagnostic_node_volume", False)),
-        "swmm_stock_ponding": bool(getattr(cfg_analysis, "swmm_stock_ponding", False)),
-        "swmm_flood_head_cap": getattr(cfg_analysis, "swmm_flood_head_cap", 0) != 0,
-        "swmm_diagnostic_exchange_hold": bool(getattr(cfg_analysis, "swmm_diagnostic_exchange_hold", False)),
-        "swmm_diagnostic_conduit_attribution": bool(
-            getattr(cfg_analysis, "swmm_diagnostic_conduit_attribution", False)
-        ),
-        "swmm_diagnostic_node_trace": getattr(cfg_analysis, "swmm_diagnostic_node_trace", None) is not None,
-        "swmm_test_ponded_state_consistent": bool(getattr(cfg_analysis, "swmm_test_ponded_state_consistent", False)),
-        "swmm_test_store_drop_booked": bool(getattr(cfg_analysis, "swmm_test_store_drop_booked", False)),
-        "swmm_test_min_surfarea_off": bool(getattr(cfg_analysis, "swmm_test_min_surfarea_off", False)),
-        "swmm_test_relaxation_converged": bool(getattr(cfg_analysis, "swmm_test_relaxation_converged", False)),
-        "swmm_test_crown_area_off": bool(getattr(cfg_analysis, "swmm_test_crown_area_off", False)),
-        "test_print_step_shared": bool(getattr(cfg_analysis, "test_print_step_shared", False)),
-        "require_launch_provenance": bool(getattr(cfg_analysis, "require_launch_provenance", False)),
-        "swmm_coupling_interval": getattr(cfg_analysis, "swmm_coupling_interval", 1) != 1,
-        "swmm_coupling_lag": getattr(cfg_analysis, "swmm_coupling_lag", 0) != 0,
-        "swmm_substep": bool(getattr(cfg_analysis, "swmm_substep", False)),
-        "swmm_book_surface_flood": bool(getattr(cfg_analysis, "swmm_book_surface_flood", False)),
-        "swmm_surcharge_method": getattr(cfg_analysis, "swmm_surcharge_method", "auto") in ("EXTRAN", "SLOT"),
-    }
+    settings = {option.field: departs_from_default(cfg_analysis, option) for option in SOLVER_OPTIONS}
+    # A SWMM option and no TRITON cfg key, so it has no SOLVER_OPTIONS row.
+    settings["swmm_surcharge_method"] = getattr(cfg_analysis, "swmm_surcharge_method", "auto") in ("EXTRAN", "SLOT")
+    settings["require_launch_provenance"] = bool(getattr(cfg_analysis, "require_launch_provenance", False))
     if not adapter_listed(cfg_analysis, "tritonswmm"):
         for name, is_set in settings.items():
             if is_set:
@@ -2969,11 +2947,12 @@ def _validate_coupling_diagnostics(cfg_system: system_config, cfg_analysis: anal
         result.add_warning(
             field="analysis.swmm_flood_head_cap",
             message=(
-                "swmm_flood_head_cap needs a solver that carries the switch; the solver fork's develop branch "
-                "does not, and a solver without it runs as if the value were 0"
+                "swmm_flood_head_cap needs a solver that carries the switch. The solver fork's develop branch "
+                "does not carry it. Scenario preparation refuses a native build that does not read the key. "
+                "It also refuses every container run that sets the field"
             ),
             current_value=cfg_analysis.swmm_flood_head_cap,
-            fix_hint="Set swmm_flood_head_cap=0 unless the solver was built from a branch that carries the switch",
+            fix_hint="Set swmm_flood_head_cap=0, or use a native build from a branch that carries the switch",
         )
         # Each of these sets the rule at the rim, books the coupled exchange as flooding, or moves the head to
         # another step than the limit, so the solver refuses the pair. The solver's other refused test switches

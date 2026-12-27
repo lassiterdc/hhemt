@@ -19,6 +19,7 @@ from hhemt.report_renderers._reporting_sets import MODEL_SELECTION_TEMPLATES, ge
 from hhemt.report_renderers.sensitivity_benchmarking import _collect_rows, _find_perf_node
 from hhemt.sensitivity_classes import ClassPair, ClassTable
 from hhemt.surface.locator import SurfaceProducts
+from tests.adapter_double import REGISTERED_DOUBLE_MODULE
 
 
 def _table():
@@ -202,8 +203,9 @@ def test_cross_grid_rmse_uses_guarded_resolution_kernel():
     assert ms._rmse(coarse, fine, epsg=32618) == pytest.approx(1.0)
 
 
+@pytest.mark.contract("adapter-registry-leak")
 def test_double_key_reaches_renderers_and_model_cli_in_fresh_session():
-    env = {**os.environ, "HHEMT_TEST_ADAPTER_MODULES": "tests.adapter_double.double_adapter"}
+    env = {**os.environ, "HHEMT_TEST_ADAPTER_MODULES": REGISTERED_DOUBLE_MODULE}
     script = """
 from hhemt.adapters import registry
 from hhemt.adapters.base import ScenarioInput
@@ -236,6 +238,7 @@ def test_registry_pages_are_emitted_and_enumerated_by_same_templates():
     assert builder._model_selection_templates() == ()
 
 
+@pytest.mark.contract("adapter-registry-leak")
 def test_imported_arm_views_follow_late_registration_without_changing_the_core_matrix():
     env = dict(os.environ)
     env.pop("HHEMT_TEST_ADAPTER_MODULES", None)
@@ -248,14 +251,14 @@ before = {kind: dict(groups) for kind, groups in ARM_GROUPS.items()}
 assert 'double' not in PAGE_MODEL_ORDER
 assert 'double' not in MODEL_ORDER
 assert 'double' not in MODEL_DISPLAY_NAMES
-os.environ['HHEMT_TEST_ADAPTER_MODULES'] = 'tests.adapter_double.double_adapter'
+os.environ['HHEMT_TEST_ADAPTER_MODULES'] = '@DOUBLE_MODULE@'
 assert 'double' in PAGE_MODEL_ORDER
 assert 'double' in MODEL_ORDER
 assert MODEL_DISPLAY_NAMES['double']
 assert groups_for('peak_flood_depth', ['double']) == ['/double/double/summary']
 assert page_sections(['double']) == [('double', 'peak_flood_depth', '/double/double/summary')]
 assert {kind: dict(groups) for kind, groups in ARM_GROUPS.items()} == before
-"""
+""".replace("@DOUBLE_MODULE@", REGISTERED_DOUBLE_MODULE)
     result = subprocess.run([sys.executable, "-c", script], env=env, capture_output=True, text=True, timeout=60)
     assert result.returncode == 0, result.stdout + result.stderr
 

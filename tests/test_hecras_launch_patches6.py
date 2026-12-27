@@ -1,22 +1,14 @@
 """Sixth set of Rivanna launch patches of the Norfolk HEC-RAS ensemble, upstreamed: an outfall that receives several
-conduits is split behind one stub conduit (the solver crashes on a multi-conduit External node), and a plan HDF left
-holding a Results group by a killed solve makes the preparation stage INCOMPLETE (the solver refuses an existing
-output).
+conduits is split behind one stub conduit (the solver crashes on a multi-conduit External node).
 
 Every check runs on stand-ins; no Wine, image or solver runs.
 """
 
 from __future__ import annotations
 
-import json
 import math
-from pathlib import Path
-from types import SimpleNamespace
-
-import h5py
 
 from hhemt.adapters import _hecras_pipe as hp
-from hhemt.adapters import base, registry
 
 # --- the outfall split ----------------------------------------------------------------------------------------------
 
@@ -121,43 +113,3 @@ def test_an_outfall_with_a_single_conduit_is_untouched():
         conduits=tuple(c for c in network.conduits if c.name == "CS"),
     )
     assert hp._split_outfall_confluences(solo) == solo
-
-
-# --- judge_completion: a stale Results group ------------------------------------------------------------------------
-
-
-def _run(tmp_path: Path):
-    logfile = tmp_path / "model.log"
-    run = SimpleNamespace(
-        _scenario=SimpleNamespace(scen_paths=SimpleNamespace(sim_folder=tmp_path / "sim")),
-        _analysis_level_model_logfile=lambda key: logfile,
-    )
-    return run, logfile
-
-
-def _prepared(folder: Path, *, results: bool) -> None:
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / "prepare_result.json").write_text(json.dumps({"steps": [{"ok": True}]}))
-    for name in ("proj.b01", "proj.x01"):
-        (folder / name).write_bytes(b"x")
-    with h5py.File(folder / "proj.p01.tmp.hdf", "w") as hdf:
-        if results:
-            hdf.create_group("Results")
-
-
-def test_a_plan_hdf_with_results_and_no_finish_line_makes_the_preparation_incomplete(tmp_path):
-    run, logfile = _run(tmp_path)
-    folder = tmp_path / "sim" / "out_hecras2d"
-    judge = registry.get("hecras2d").judge_completion
-
-    _prepared(folder, results=False)
-    assert judge(run, 0) is base.CompletionVerdict.COMPLETE  # a fresh plan HDF, no results: unchanged
-
-    _prepared(folder, results=True)
-    assert judge(run, 0) is base.CompletionVerdict.INCOMPLETE  # killed solve: results, no finish line
-    logfile.write_text("aborted\n")
-    assert judge(run, 0) is base.CompletionVerdict.INCOMPLETE
-
-    logfile.write_text("... Finished Unsteady Flow Simulation\n")
-    assert judge(run, 0) is base.CompletionVerdict.COMPLETE  # a finished solve leaves its results alone
-    assert judge(run, 1) is base.CompletionVerdict.COMPLETE

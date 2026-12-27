@@ -2,7 +2,7 @@
 
 SIMULATION-BEARING: the fixtures compile and run TRITON-SWMM. Run it on Rivanna scratch only, serialized against
 the worktree's build cache; it is never run on a local workstation (a local workstation collects it without compiling or
-running a solver). The synthetic pin (`TRITON_PIN`, `deefa6e6`) reads the cfg key `swmm_manhole_table`, so no pin
+running a solver). The synthetic pin (`TRITON_PIN`) reads the cfg key `swmm_manhole_table`, so no pin
 override is applied and preparation's build guard passes.
 
 The local workstation tests of the same feature (`tests/test_manhole_table.py`, `tests/test_manhole_table_ingest.py`)
@@ -55,7 +55,7 @@ _HEADER = "node_id,manhole_diameter_m,manhole_loss_coefficient"
 #: depth, the two fluxes, and the running maximum depth. Measured on Rivanna (the no-table run listed 1080 files per
 #: prefix). `GR_*.out` files sit beside them in that directory; they are left out because they are the solver's
 #: ghost-ring halo state, not a raster of the domain: `output<T>::write_output_ghost_ring` writes them through
-#: `get_mat_path("GR", root_dir, BIN_DIR, print_id, ".out")` (`git show deefa6e6:src/output.h`, near line 803).
+#: `get_mat_path("GR", root_dir, BIN_DIR, print_id, ".out")` (`git show TRITON_PIN:src/output.h`, near line 803).
 _RASTER_PREFIXES = ("H_", "QX_", "QY_", "MH_")
 _MIN_COUPLING_NODES = 3
 

@@ -26,6 +26,7 @@ from hhemt.report_renderers import _model_arms as arms
 from hhemt.report_renderers import model_selection as ms
 from hhemt.sensitivity_classes import ClassPair, ClassTable
 from hhemt.surface.locator import SurfaceProducts
+from tests.adapter_double import REGISTERED_DOUBLE_MODULE
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -75,6 +76,7 @@ def test_the_display_names_equal_the_base_names():
         assert arms.MODEL_DISPLAY_NAMES[key] == name
 
 
+@pytest.mark.contract("adapter-registry-leak")
 def test_a_registered_double_appears_in_the_arms_through_its_descriptor():
     """Fresh process, double registered by environment: the renderer arms name it with no edit."""
     code = (
@@ -82,7 +84,7 @@ def test_a_registered_double_appears_in_the_arms_through_its_descriptor():
         "print(a.arms_for('peak_flood_depth', ['double', 'triton']))\n"
         "print(a.groups_for('peak_flood_depth', ['double']))\n"
     )
-    env = {**os.environ, "HHEMT_TEST_ADAPTER_MODULES": "tests.adapter_double.double_adapter"}
+    env = {**os.environ, "HHEMT_TEST_ADAPTER_MODULES": REGISTERED_DOUBLE_MODULE}
     env["PYTHONPATH"] = os.pathsep.join([str(REPO / "src"), str(REPO)])
     out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, cwd=REPO)
     assert out.returncode == 0, out.stderr
@@ -178,9 +180,11 @@ def _field(values):
     return xr.DataArray(np.asarray(values, float), dims=("y", "x"), coords={"y": [1.5, 0.5], "x": [0.5, 1.5]})
 
 
+@pytest.mark.contract("adapter-registry-leak")
+@pytest.mark.usefixtures("registered_double")
 def test_a_head_is_compared_through_the_group_its_descriptor_declares(tmp_path, monkeypatch):
     """The double declares only peak depth at its own group; the comparison finds it there with no key edit."""
-    monkeypatch.setenv(registry.TEST_ADAPTER_MODULES_ENV, "tests.adapter_double.double_adapter")
+    monkeypatch.setenv(registry.TEST_ADAPTER_MODULES_ENV, REGISTERED_DOUBLE_MODULE)
     assert "double" in registry.keys()
     table = ClassTable(
         ("triton", "double"),
@@ -263,6 +267,8 @@ def test_no_renderer_arm_module_spells_a_registered_key_in_a_comparison():
                 assert len(literals & keys) < 2, (rel, node.lineno, literals & keys)
 
 
+@pytest.mark.contract("adapter-registry-leak")
+@pytest.mark.usefixtures("registered_double")
 def test_system_overview_asks_the_descriptor_about_the_swmm_network(monkeypatch):
     from hhemt.report_renderers.system_overview import _master_renders_swmm
 
@@ -274,6 +280,6 @@ def test_system_overview_asks_the_descriptor_about_the_swmm_network(monkeypatch)
     assert _master_renders_swmm(analysis(["swmm"])) is True
     assert _master_renders_swmm(analysis(["tritonswmm"])) is True
     assert _master_renders_swmm(analysis(["triton"])) is False
-    monkeypatch.setenv(registry.TEST_ADAPTER_MODULES_ENV, "tests.adapter_double.double_adapter")
+    monkeypatch.setenv(registry.TEST_ADAPTER_MODULES_ENV, REGISTERED_DOUBLE_MODULE)
     assert "double" in registry.keys()
     assert _master_renders_swmm(analysis(["double"])) is False

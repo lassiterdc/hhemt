@@ -8,6 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import pytest
 from typer.testing import CliRunner
 
 from hhemt import provenance
@@ -81,6 +82,8 @@ def test_import_image_command_refuses_a_cluster_without_a_container_block(tmp_pa
     assert result.exit_code != 0
 
 
+@pytest.mark.contract("adapter-registry-leak")
+@pytest.mark.usefixtures("registered_double")
 def test_an_image_bearing_stage_launches_inside_its_image_under_a_native_analysis(tmp_path, monkeypatch) -> None:
     """DR-5: the assembled command execs the stage's image and carries the container host environment even though
     the analysis's execution_environment is not ``container``."""

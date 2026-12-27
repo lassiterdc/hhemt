@@ -25,6 +25,8 @@ from tests.adapter_double import double_adapter
 
 DOUBLE = double_adapter.DOUBLE_KEY
 
+pytestmark = pytest.mark.usefixtures("registered_double")
+
 
 @pytest.fixture
 def isolated_registry(monkeypatch):

@@ -30,6 +30,7 @@ logger = logging.getLogger(__name__)
 OpKind = Literal[
     "rename_dir",
     "move_dir",
+    "rename_file",
     "prune_orphans",
     "log_add_field",
     "log_rename_field",
@@ -234,6 +235,24 @@ class MigrationContext:
                     op_index=len(self.plan),
                     reason=(f"post-rename verification failed for {entry} -> {dest_path}"),
                 )
+
+    # ---- File operations ----
+
+    def rename_file(self, src: Path, dst: Path) -> None:
+        """Rename the file ``src`` to ``dst``: nothing to do when only ``dst`` exists, a conflict when both do."""
+        self.plan.append(PlannedOp("rename_file", {"src": str(src), "dst": str(dst)}))
+
+    def _apply_rename_file(self, src: str, dst: str) -> None:
+        from hhemt.version_migration.exceptions import MigrationConflictError
+
+        src_path, dst_path = Path(src), Path(dst)
+        if dst_path.exists():
+            if src_path.exists():
+                raise MigrationConflictError(
+                    version=0, op_index=len(self.plan), reason=f"both {src_path} and {dst_path} exist"
+                )
+            return
+        src_path.rename(dst_path)
 
     def move_dir(self, src: Path, dest: Path, merge_policy: str = "error") -> None:
         self.plan.append(

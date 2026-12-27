@@ -132,8 +132,8 @@ def wait_with_bind_watchdog(
     """L3: wait for ``proc``; during the first ``window_s`` tail ``model_logfile`` for the SLURM
     short-step signatures and, on a hit, SIGTERM the process GROUP (mirrors the deterministic-kill
     harness) and return ``(rc, True)``. Otherwise ``(proc.wait() rc, False)``. Outside the window
-    it is a plain wait. The runner opens the model log "w" before Popen, so a hit can only be this
-    attempt's."""
+    it is a plain wait. The launch loop sets an earlier attempt's model log aside before Popen, so a
+    hit can only be this attempt's."""
     t0 = time.monotonic()
     fired = False
     while True:
@@ -233,7 +233,7 @@ def classify_from_signature(model_logfile: Path, *, launch_form_is_per_task: boo
 
     Applies ONLY when the launch form was the ``--ntasks=N --gpus-per-task=1`` (``per_task:1``)
     form, because the short-step signature is unconditional for that form. Labels describe the
-    LAST EXECUTION (the model log is opened "w" per exec; Gotcha 71):
+    LAST EXECUTION (the model log holds one launch attempt; Gotcha 71):
       ``short_step_by_signature``            the signature is present
       ``pass_by_negative_signature``          absent, log non-empty, per_task form
       None                                    not applicable / not measurable

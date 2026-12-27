@@ -1,13 +1,13 @@
 """Durable, append-only per-sim record of coupled-resume events.
 
 WHY THIS MODULE EXISTS, stated as the measured defect rather than as a feature. The
-per-sim model runtime log is opened ``"w"`` on EVERY runner exec
-(``run_simulation_runner.py``), so it holds only the last exec. On one measured
-multi-resume experiment that destroyed **60 of 90 resume events -- 67% -- leaving no
-surviving path evidence**. The question the developer needs
-answered after the fact -- *did this resume take the full-precision SNAPSHOT path or fall
-back to REPLAY, and if it fell back, why* -- is therefore checkable only at the moment,
-and after the fact is when it is read.
+per-sim model runtime log holds one launch attempt. While it was opened ``"w"`` on every
+runner exec, one measured multi-resume experiment lost **60 of 90 resume events -- 67% --
+leaving no surviving path evidence**. An earlier attempt's log is now kept beside it as
+``{name}.attempt{N}``, but the log itself still answers for the current attempt only. The
+question the developer needs answered after the fact -- *did this resume take the
+full-precision SNAPSHOT path or fall back to REPLAY, and if it fell back, why* -- is
+therefore answered by a record written when the event happens.
 
 THE REQUIREMENT IS DELIBERATELY NARROW. Every resume event leaves one row that survives
 the NEXT exec, append-only, and a row is one of two kinds. A RESUME row records a resume
@@ -437,19 +437,14 @@ def append_resume_events(
     one. The key name matches the ``_walltime`` ledger's own
     ``attempt`` so the two ledgers join on it.
 
-    It also carries the only available stale-row signature: a member-scoped force-rerun
-    deletes the member directory including ``log_{model_type}.json``, so ``n_resumes``
+    It also carries the only available stale-row signature: where a scenario folder, and with
+    it ``log_{model_type}.json``, is re-created without a member restart, ``n_resumes``
     restarts while this analysis-level ledger survives, and the attempt sequence goes
     non-monotone. ``audit_resume_evidence`` counts those restarts rather than leaving the
     inference to a reader nobody instructs.
 
-    Deliberately NOT wired into the force-rerun deletion: ``analysis.py``'s
-    ``_clean_restart_wipe`` already removes each ``model_*.log`` together with its
-    ``_walltime/{stem}.jsonl`` sibling, and adding ``_resume_events`` there is one line
-    inside that existing loop, so the mechanism EXISTS and is three lines away. It is
-    DECLINED ON SCOPE: the change belongs to ``analysis.py``, not to this module. Read this
-    as a scope decision with an owner, never as "no mechanism exists"; until that line is
-    added, the audit's ``era_restarts`` is what makes the un-deleted ledger readable.
+    A member restart (``analysis.py``'s ``_clean_restart_wipe``) removes this ledger with the
+    rest of the model log's family (``run_simulation.model_log_family``).
     """
     if not events:
         return "no-events"
@@ -488,7 +483,7 @@ def read_resume_events(ledger: Path) -> list[dict]:
     """Every durably-recorded resume event for one sim, oldest first.
 
     THIS IS THE READER, and its contract is to answer across execs -- which is the whole
-    point of this module. Reading the model log answers for the last exec only.
+    point of this module. Reading the model log answers for the current attempt only.
 
     Returns [] when the ledger is absent or unreadable: a sim that never resumed has no
     ledger, and that is the same answer as "no resume events", so an absent file is not an
@@ -561,10 +556,11 @@ def audit_resume_evidence(rows: list[dict], *, n_resumes: int) -> dict:
     ONE-SIDED BY CONSTRUCTION, and the asymmetry is load-bearing rather than a
     simplification. Only a shortfall (``recorded < expected``) is reported as a defect,
     because the one mechanism that makes ``recorded`` EXCEED ``expected`` runs the other
-    way: a member-scoped force-rerun deletes ``log_{model_type}.json`` and restarts
-    ``n_resumes`` while this analysis-level ledger survives, leaving a ledger that
-    legitimately holds more rows than the live counter knows about. Treating that as a
-    defect would fire on every force-rerun. It is reported separately as
+    way: a scenario folder re-created without a member restart takes
+    ``log_{model_type}.json`` with it and restarts ``n_resumes`` while this analysis-level
+    ledger survives, leaving a ledger that legitimately holds more rows than the live
+    counter knows about. Treating that as a defect would fire on every such re-creation. It
+    is reported separately as
     ``era_restarts``, counted from the ``attempt`` sequence going non-monotone, which is
     the signature ``append_resume_events``' docstring describes.
 

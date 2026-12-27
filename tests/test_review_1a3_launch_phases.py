@@ -116,6 +116,7 @@ def _release(tmp_path, payload):
     (tmp_path / "launch_release.json").write_text(json.dumps(payload))
 
 
+@pytest.mark.usefixtures("registered_double")
 def test_release_naming_an_unknown_scenario_holds_everything_and_all_ids_stay_whole(tmp_path):
     _release(tmp_path, {"released_scenario_ids": ["event_id.99"]})
 
@@ -127,6 +128,7 @@ def test_release_naming_an_unknown_scenario_holds_everything_and_all_ids_stay_wh
     assert list(plan) == []
 
 
+@pytest.mark.usefixtures("registered_double")
 def test_release_of_every_scenario_holds_none(tmp_path):
     _release(tmp_path, {"released_scenario_ids": ["event_id.2", "event_id.0", "event_id.1"]})
 
@@ -140,6 +142,7 @@ def test_release_of_every_scenario_holds_none(tmp_path):
     "payload",
     [["event_id.0"], {"released_scenario_ids": "event_id.0"}, {"released_scenario_ids": [0]}, {}],
 )
+@pytest.mark.usefixtures("registered_double")
 def test_a_malformed_release_record_is_refused_not_read_as_all_held(tmp_path, payload):
     _release(tmp_path, payload)
 
@@ -147,6 +150,7 @@ def test_a_malformed_release_record_is_refused_not_read_as_all_held(tmp_path, pa
         run_plan(_PlanAnalysis(tmp_path, flag=True))
 
 
+@pytest.mark.usefixtures("registered_double")
 def test_flag_off_ignores_an_absent_or_present_release_record(tmp_path):
     absent = run_plan(_PlanAnalysis(tmp_path, flag=False))
     _release(tmp_path, {"released_scenario_ids": []})

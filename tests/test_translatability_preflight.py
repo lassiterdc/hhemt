@@ -15,10 +15,14 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+
 from hhemt.adapters import registry
 from hhemt.swmm_runnable import SECTION_ROLE_TABLE, SWMM_ROLES
 from hhemt.validation import ValidationResult, _declared_role_section_findings, _validate_declared_role_sections
 from tests.adapter_double import double_adapter
+
+pytestmark = pytest.mark.usefixtures("registered_double")
 
 
 def _carried(role: str) -> frozenset[str]:

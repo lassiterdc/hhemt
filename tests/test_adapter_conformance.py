@@ -35,43 +35,12 @@ from tests.adapter_double import double_adapter
 
 DOUBLE = double_adapter.DOUBLE_KEY
 
+pytestmark = pytest.mark.usefixtures("registered_double")
+
 #: Read once at collection. A registry key registered later in the session is not this
 #: module's business: it would make the suite's parametrisation depend on file order.
-REGISTERED_KEYS = registry.keys()
-
-
-#: The registry state at THIS module's import, captured before any of its tests run (F9).
-#: The double registers when ``tests.adapter_double.double_adapter`` is imported, which other
-#: modules do for themselves; restoring to this state therefore keeps the double registered for
-#: them, and undoes only what this module's own tests add.
-_REGISTRY_AT_IMPORT = {
-    "adapters": dict(registry._ADAPTERS),
-    "descriptors": dict(registry._DESCRIPTORS),
-    "order": list(registry._REGISTRATION_ORDER),
-}
-
-
-@pytest.fixture(scope="module", autouse=True)
-def _leave_the_registry_as_this_module_found_it():
-    """Restore the registry to the state it held when this module began (F7 and F9, G18).
-
-    F7 was a leak: a key registered during this module stayed registered and changed a per-model
-    table a later suite compares against a literal. F9 is the opposite defect: removing a key that
-    was ALREADY registered when this module began breaks the landed suites that import the double
-    once and then rely on it. Restoring to ``_REGISTRY_AT_IMPORT`` does both -- a key this module
-    adds is undone, and a key registered before it (the double, at import of
-    ``tests.adapter_double``) is left exactly as it was.
-
-    F7's table half is repaired in ``utils._summary_model_tiers``: a tier is a family a member
-    tree can hold, so an adapter that declared no family is no tier and no longer enters the
-    table, whatever is registered.
-    """
-    yield
-    registry._ADAPTERS.clear()
-    registry._ADAPTERS.update(_REGISTRY_AT_IMPORT["adapters"])
-    registry._DESCRIPTORS.clear()
-    registry._DESCRIPTORS.update(_REGISTRY_AT_IMPORT["descriptors"])
-    registry._REGISTRATION_ORDER[:] = _REGISTRY_AT_IMPORT["order"]
+#: The double is added by name because it is registered per test, not at collection.
+REGISTERED_KEYS = (*registry.keys(), DOUBLE)
 
 
 def _double_case(tmp_path: Path) -> tuple[double_adapter.DoubleScenario, double_adapter.DoubleRun]:
@@ -491,7 +460,7 @@ def _hecras_scenario(tmp_path: Path, dem_offset: np.ndarray | None = None):
     sim = tmp_path / "sim"
     folder = sim / "out_hecras2d"
     folder.mkdir(parents=True)
-    shutil.copy(HECRAS_PLAN_HDF, folder / "proj.p01.tmp.hdf")
+    shutil.copy(HECRAS_PLAN_HDF, folder / "proj.p01.solved.hdf")
     ground = _hecras_results.read_plan_hdf(HECRAS_PLAN_HDF)["ground_elevation"].values.astype("float64")
     dem = ground + (0.0 if dem_offset is None else dem_offset)
     asc = tmp_path / "dem.asc"
@@ -557,11 +526,12 @@ def test_hecras2d_records_a_residual_where_the_plan_ground_lies_outside_the_prep
     )
 
 
+@pytest.mark.contract("hecras-published-result")
 def test_hecras2d_consolidate_refuses_a_run_with_no_solved_plan(tmp_path):
     from hhemt.exceptions import ProcessingError
 
     scenario = _hecras_scenario(tmp_path)
-    (scenario.scen_paths.sim_folder / "out_hecras2d" / "proj.p01.tmp.hdf").unlink()
+    (scenario.scen_paths.sim_folder / "out_hecras2d" / "proj.p01.solved.hdf").unlink()
     with pytest.raises(ProcessingError, match="no results"):
         registry.get("hecras2d").consolidate(scenario)
 
@@ -635,39 +605,45 @@ def test_a_route_none_refuses_resolution_and_every_act_naming_the_solve_stage(tm
         adapter.compose_launch(_pipe_run(tmp_path), pickup_where_leftoff=False)
 
 
-def test_the_wine_route_solves_with_rasexe_in_the_wine_image_and_reads_the_plan_results_file(tmp_path):
+@pytest.mark.contract("hecras-launch-phases")
+def test_the_wine_route_refuses_to_launch_and_keeps_the_plan_results_file(tmp_path):
     from hhemt.adapters.hecras2dpipe import Hecras2dPipeAdapter
+    from hhemt.exceptions import ConfigurationError
 
     run = _pipe_run(tmp_path)
     native = Hecras2dPipeAdapter("native").compose_launch(run, pickup_where_leftoff=False)
-    wine = Hecras2dPipeAdapter("wine").compose_launch(run, pickup_where_leftoff=False)
-    assert [stage.name for stage in wine] == ["prepare", "solve"] and wine[0] == native[0]
     assert "RasUnsteady" in native[1].arguments[1]
-    assert "hecras_compute.json" in wine[1].arguments[1] and "RasUnsteady" not in wine[1].arguments[1]
-    assert wine[1].image == "b" * 64
+    with pytest.raises(ConfigurationError, match="completion contract"):
+        Hecras2dPipeAdapter("wine").compose_launch(run, pickup_where_leftoff=False)
     folder = tmp_path / "sim" / "out_hecras2dpipe"
-    assert Hecras2dPipeAdapter("native").results_hdf(folder).name == "proj.p01.tmp.hdf"
+    assert Hecras2dPipeAdapter("native").results_hdf(folder).name == "proj.p01.solved.hdf"
     assert Hecras2dPipeAdapter("wine").results_hdf(folder).name == "proj.p01.hdf"
 
 
+@pytest.mark.contract("hecras-published-result")
 @pytest.mark.skipif(not PIPE_PLAN_HDF.is_file(), reason="route none keeps no plan HDF fixture")
-def test_hecras2dpipe_judges_its_solve_stage_by_the_solved_plan_and_the_finish_line(tmp_path):
-    """The solve stage replaced by the recorded plan HDF: the judge reads the file and the log, never an exit code."""
+def test_hecras2dpipe_judges_its_solve_stage_by_the_published_plan(tmp_path):
+    """The solve stage replaced by the recorded plan HDF: the judge reads the published file, never an exit code."""
     import shutil
-
-    from hhemt.adapters import _hecras_family as family
 
     run = _pipe_run(tmp_path)
     folder = tmp_path / "sim" / "out_hecras2dpipe"
     folder.mkdir(parents=True)
     adapter = registry.get(PIPE_KEY)
-    log = run._analysis_level_model_logfile(PIPE_KEY)
-    log.write_text(family.SOLVE_FINISHED_MARKER)
-    assert adapter.judge_completion(run, 1) is base.CompletionVerdict.INCOMPLETE
+    run._analysis_level_model_logfile(PIPE_KEY).write_text("Finished Unsteady Flow Simulation\n")
     shutil.copy(PIPE_PLAN_HDF, folder / "proj.p01.tmp.hdf")
-    assert adapter.judge_completion(run, 1) is base.CompletionVerdict.COMPLETE
-    log.write_text("")
     assert adapter.judge_completion(run, 1) is base.CompletionVerdict.INCOMPLETE
+    shutil.copy(PIPE_PLAN_HDF, folder / "proj.p01.solved.hdf")
+    assert adapter.judge_completion(run, 1) is base.CompletionVerdict.COMPLETE
+
+
+@pytest.mark.contract("hecras-launch-inputs-record")
+def test_every_adapter_with_more_than_one_launch_stage_names_its_launch_inputs():
+    for key in registry.keys():
+        adapter = registry.get(key)
+        count = getattr(adapter, "stage_count", None)
+        if count is not None and count(None) > 1:
+            assert base.launch_input_names_of(adapter), key
 
 
 def test_the_shared_build_stamp_gains_the_network_inputs_and_no_other_key_moves():
@@ -825,7 +801,7 @@ def _pipe_consolidation_scenario(tmp_path: Path, *, enabled: bool = True):
     sim = tmp_path / "sim"
     folder = sim / "out_hecras2dpipe"
     folder.mkdir(parents=True)
-    _coupled_plan_with_a_2d_area(folder / "proj.p01.tmp.hdf")
+    _coupled_plan_with_a_2d_area(folder / "proj.p01.solved.hdf")
     declared = hecras2dpipe.scenario_paths(
         sim_folder=sim, processed_output_folder=sim / "processed", out_type="zarr", system=None, enabled=enabled
     )
@@ -845,7 +821,9 @@ def _pipe_consolidation_scenario(tmp_path: Path, *, enabled: bool = True):
         _analysis=analysis,
         _system=SimpleNamespace(
             cfg_system=SimpleNamespace(model_dump=dict),
-            sys_paths=SimpleNamespace(dem_processed=_pipe_plan_dem(folder / "proj.p01.tmp.hdf", tmp_path / "dem.asc")),
+            sys_paths=SimpleNamespace(
+                dem_processed=_pipe_plan_dem(folder / "proj.p01.solved.hdf", tmp_path / "dem.asc")
+            ),
         ),
     )
     scenario.run = SimpleNamespace(_scenario=scenario)
@@ -934,12 +912,13 @@ def test_hecras2dpipe_consolidates_the_recorded_plan_into_swmm_named_summaries_a
     assert "max_flood_depth" in xr.open_zarr(mesh_path).data_vars
 
 
+@pytest.mark.contract("hecras-published-result")
 @pytest.mark.skipif(not PIPE_PLAN_HDF.is_file(), reason="route none keeps no plan HDF fixture")
 def test_hecras2dpipe_consolidate_refuses_a_run_with_no_solved_plan_and_does_nothing_when_not_listed(tmp_path):
     from hhemt.exceptions import ProcessingError
 
     scenario, log = _pipe_consolidation_scenario(tmp_path / "a")
-    (tmp_path / "a" / "sim" / "out_hecras2dpipe" / "proj.p01.tmp.hdf").unlink()
+    (tmp_path / "a" / "sim" / "out_hecras2dpipe" / "proj.p01.solved.hdf").unlink()
     with pytest.raises(ProcessingError, match="no results"):
         registry.get(PIPE_KEY).consolidate(scenario)
     assert not log.processing_log.outputs

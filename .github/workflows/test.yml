@@ -199,22 +199,46 @@ jobs:
         PYTEST_ADMISSION_RECORD_DIR: ${{ runner.temp }}/tier-records
       run: |
         uv run --no-sync pytest -p no:xdist --junitxml=isolated-nodes-junit/gap-nodes.xml -o junit_family=xunit1 \
+            tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_dry_run \
+            tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_force_deletes \
+            tests/test_cleanup_orphans_on_run.py::test_cleanup_all_orphans_force_required \
+            tests/test_cleanup_orphans_on_run.py::test_find_orphan_datatree_groups \
+            tests/test_cleanup_orphans_on_run.py::test_find_orphan_input_fingerprints \
+            tests/test_cleanup_orphans_on_run.py::test_find_orphan_status_flags \
+            tests/test_cleanup_orphans_on_run.py::test_run_aborts_when_orphans_and_flag_false \
+            tests/test_cleanup_orphans_on_run.py::test_run_cleans_when_flag_true \
             tests/test_cleanup_orphans_on_run.py::test_run_cleanup_orphans_is_noop_on_non_sensitivity \
+            tests/test_cleanup_orphans_on_run.py::test_run_dry_run_preserves_all_orphans \
             tests/test_cleanup_orphans_on_run.py::test_run_no_orphans_proceeds_silently \
             tests/test_compile_lock.py::test_gate_runs_inside_the_lock \
             tests/test_compile_lock.py::test_lock_timeout_names_the_lock_path \
+            tests/test_eda_cross_sim_identity.py::test_identity_group_partition_persisted \
+            tests/test_eda_cross_sim_identity.py::test_sensitivity_master_across_family_characterizes \
+            tests/test_eda_cross_sim_identity.py::test_sensitivity_master_identical_passes \
+            tests/test_eda_cross_sim_identity.py::test_validate_analysis_graceful_absent \
+            tests/test_eda_cross_sim_identity.py::test_verdict_surfaces_in_validate_analysis \
             tests/test_from_scratch_honesty.py::test_share_scratch_root_returns_to_slug_root_and_rearms_the_wipe \
             tests/test_source_side_registry_sourced_labels.py::test_multisim_per_sim_page_labels_use_the_label_map \
             tests/test_source_side_registry_sourced_labels.py::test_sensitivity_master_per_sim_labels_use_the_label_map \
             tests/test_swmm_output_parser_refactoring.py::TestPerformance::test_retrieve_swmm_outputs_baseline \
+            tests/test_synth_02_multisim.py::test_isolated_fixture_does_not_perturb_session_tree \
             tests/test_synth_06_report_target_predicate.py::test_report_target_predicate_excludes_summary_absent_sub \
+            tests/test_synth_07_validation_report.py::test_errors_and_warnings_renders_html_multi_sim_real \
+            tests/test_synth_07_validation_report.py::test_errors_and_warnings_renders_html_sensitivity_real \
+            tests/test_synth_07_validation_report.py::test_validation_report_multi_sim_failing_disk_mutations \
+            tests/test_synth_07_validation_report.py::test_validation_report_sensitivity_failing_disk_mutations \
             tests/test_synth_08_bundle_round_trip.py::test_bundle_report_data_is_opt_in \
+            tests/test_synth_config_diff_verification.py::test_synth_master_compliant_equals_positional \
             tests/test_synth_sensitivity_csv_row_rerun.py::test_dry_run_orphan_cleanup_does_not_mutate \
             tests/test_synth_sensitivity_csv_row_rerun.py::test_empty_independent_vars_degenerate_case \
             tests/test_synth_sensitivity_csv_row_rerun.py::test_fingerprint_files_written_on_first_invocation \
             tests/test_synth_sensitivity_csv_row_rerun.py::test_fingerprint_idempotent_when_csv_unchanged \
             tests/test_synth_sensitivity_csv_row_rerun.py::test_helper_returns_false_on_unchanged_repeat_call \
             tests/test_synth_sensitivity_csv_row_rerun.py::test_one_row_edit_triggers_only_that_chain \
+            tests/test_synth_static_plots.py::test_static_plots_generates_conduit_flow_figure \
+            tests/test_synth_static_plots.py::test_static_plots_generates_publication_figure \
+            tests/test_synth_static_plots.py::test_static_plots_generates_sensitivity_benchmarking_figure \
+            tests/test_synth_static_plots.py::test_static_plots_generates_system_overview_figure \
             tests/test_synth_triton_source_cache.py::test_software_root_is_real_dir_and_object_store_is_borrowed \
             tests/test_version_migration_state.py::test_analysis_run_stamps_version_file \
             tests/test_version_migration_state.py::test_submit_workflow_stamps_version_file \

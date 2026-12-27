@@ -2,8 +2,9 @@
 
 TO-3 requires one conformance suite run against the three adapters *and* one test double
 that wraps no compiled executable, so ASR-6 is exercised and not asserted. This is that
-double: a plain class implementing the six acts, registered under the key ``double``, whose
-launch stages start the session's Python on :mod:`tests.adapter_double.double_launch`.
+double: a plain class implementing the six acts under the key ``double``, whose launch
+stages start the session's Python on :mod:`tests.adapter_double.double_launch`. Importing
+this module registers nothing; :mod:`tests.adapter_double.registered_double` registers it.
 
 It is also DR-8's fixture. Its descriptor declares a strict subset of the ``[RAINGAGES]``
 and ``[TIMESERIES]`` sections the hydrology role needs, which is what lets the
@@ -228,6 +229,10 @@ class DoubleAdapter:
             ),
         )
 
+    def launch_input_names(self) -> tuple[str, ...]:
+        """The files the preparation stage records, relative to the double's output directory."""
+        return (INPUTS_FILENAME, PREPARED_FILENAME)
+
     def judge_completion(self, run: DoubleRun, stage: int) -> base.CompletionVerdict:
         """Read the files of stage ``stage``: a marker without its outputs is a failure, not a completion."""
         scenario = run.scenario
@@ -284,6 +289,3 @@ class DoubleAdapter:
                 {"max_flood_depth": ("cell", values)},
                 attrs={"tree_family": registry.family_for(DOUBLE_KEY), "renderer_kind": renderer_kind},
             ).to_netcdf(target)
-
-
-registry.register(DoubleAdapter())

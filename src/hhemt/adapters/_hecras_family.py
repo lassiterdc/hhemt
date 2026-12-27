@@ -28,8 +28,10 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from hhemt.adapters import _hecras_names as names
 from hhemt.adapters import _hecras_project as hp
-from hhemt.adapters import base
+from hhemt.adapters import _hecras_solve as solve
+from hhemt.adapters import base, launch_inputs
 from hhemt.adapters.license import PROVISION_ROUTES, LicenseDeclaration, ProgramLicense
 from hhemt.exceptions import ConfigurationError
 
@@ -61,11 +63,6 @@ SHARED_BUILD_TIMEOUT_S = 6 * 3600
 #: default (600 s) is too short at 1.10 m, where the plan step writes the geometry HDF and then runs past it.
 EVENT_PREPARE_TIMEOUT_S = 6 * 3600
 
-#: The names the project's files carry in every run directory.
-PROJECT_STEM = "proj"
-GEOMETRY_NUMBER = "01"
-PLAN_NUMBER = "01"
-
 #: DR-12: the measured branches. Each is the measurement record's own finding (``hecras_7_0_2`` steps), quoted by the
 #: refusal that implements it. Preflight reads the descriptor (mesh modes, initial-water sources, runoff sources);
 #: these texts are what the adapter's own acts say when something reaches them anyway.
@@ -84,8 +81,6 @@ INITIAL_POINTS_REFUSAL = (
     "open-water seeding needs one Initial Conditions Point per open-water polygon (the measured fallback), and no "
     "text form for that record is written or measured yet"
 )
-
-SOLVE_FINISHED_MARKER = "Finished Unsteady Flow Simulation"
 
 #: The renderer kind under which every HEC-RAS descriptor declares its native-mesh peak group in
 #: ``Descriptor.consolidated_groups`` (DR-3). The group is ``/{key}/mesh/summary``, the form
@@ -356,15 +351,6 @@ def run_dir(scenario_or_run, output_dir: str = "out_hecras2d") -> Path:
     return Path(scen.scen_paths.sim_folder) / output_dir
 
 
-def project_file(folder: Path, suffix: str) -> Path:
-    return Path(folder) / f"{PROJECT_STEM}.{suffix}"
-
-
-def tmp_hdf(folder: Path) -> Path:
-    """The plan HDF the preparation writes and the native solver fills (measurement: the fixture is the tmp.hdf)."""
-    return project_file(folder, f"p{PLAN_NUMBER}.tmp.hdf")
-
-
 def shared_build_dir(
     system, mesh: hp.MeshSettings, grid: hp.PreparedGrid, source: str = "hydrology", extra: Sequence[str] = ()
 ) -> Path:
@@ -405,8 +391,8 @@ def event_prepare_params() -> dict:
     return {
         "stage": "event_prepare",
         "ras_version": HECRAS_VERSION,
-        "plan": PLAN_NUMBER,
-        "geometry": GEOMETRY_NUMBER,
+        "plan": names.PLAN_NUMBER,
+        "geometry": names.GEOMETRY_NUMBER,
         "ras_flags": RAS_FLAGS,
         "ras_timeout_s": EVENT_PREPARE_TIMEOUT_S,
     }
@@ -457,18 +443,22 @@ def file_sha256(path: Path) -> str:
 # ----------------------------------------------------------------------------------------------------------------
 
 
-def prepare_stage_script(folder: Path, params_name: str) -> str:
+def prepare_stage_script(folder: Path, params_name: str, *, record_names: Sequence[str] = ()) -> str:
     """The ``bash -c`` body of the preparation stage: node-local prefix, then the static script under Wine (DR-2).
 
     The measured route (``hecras-prepare.def``): untar the prefix tarball onto node-local disk, ``WINEPREFIX`` at it,
     ``WINEDLLOVERRIDES`` unset (a .NET program such as RasProcess.exe needs mscoree and mshtml), run the script with
     the image's Windows Python under ``xvfb-run``. The measurement bound the prefix at ``/wp``; this vector uses the
     per-job directory itself and is not measured at another path.
+
+    ``record_names`` are the launch inputs the stage records after the script exits 0 (:mod:`launch_inputs`), and an
+    earlier record is removed before anything runs; with none named (the shared build) no record is touched.
     """
     z = f"Z:{folder}".replace("/", "\\")
-    return (
+    body = (
         "set -eu; "
-        'WP="$(mktemp -d "${TMPDIR:-/tmp}/hhemt_wp.XXXXXX")"; trap \'rm -rf "$WP"\' EXIT; '
+        + (launch_inputs.removal_script(folder) if record_names else "")
+        + 'WP="$(mktemp -d "${TMPDIR:-/tmp}/hhemt_wp.XXXXXX")"; trap \'rm -rf "$WP"\' EXIT; '
         f'tar xzf {shlex.quote(PREFIX_TARBALL_IN_IMAGE)} -C "$WP"; '
         'export WINEPREFIX="$WP" WINEDEBUG=-all WINEARCH=win64 DISPLAY=; unset WINEDLLOVERRIDES; '
         'PY="$(find "$WP/drive_c" -iname python.exe -path "*Python311*" | grep -v venv | head -n 1)"; '
@@ -476,6 +466,7 @@ def prepare_stage_script(folder: Path, params_name: str) -> str:
         'ln -sfn "$WP/drive_c/Program Files (x86)/HEC/HEC-RAS/7.0.2/GDAL" "$(dirname "$PY")/GDAL"; '
         f'xvfb-run -a wine "$PY" "{z}\\hecras_prepare.py" "{z}\\{params_name}"'
     )
+    return f"{body}; {launch_inputs.write_script(folder, record_names)}" if record_names else body
 
 
 def solve_threads(cfg_analysis) -> int:
@@ -483,33 +474,15 @@ def solve_threads(cfg_analysis) -> int:
     return int(getattr(cfg_analysis, "hecras_threads", None) or getattr(cfg_analysis, "n_omp_threads", None) or 1)
 
 
-def solve_stage_script(folder: Path, solver_dir: str, threads: int, *, require_launch_manifest: bool = False) -> str:
-    """The ``bash -c`` body of the solve stage: the native ``RasUnsteady`` run in the event folder, outside Wine.
-
-    When ``require_launch_manifest`` is true, the script first runs ``sha256sum -c launch_manifest.sha256`` in the
-    event folder and exits non-zero with a refusal line when the manifest is absent or any listed file differs,
-    before ``RasUnsteady`` starts. The default false is today's script, byte for byte.
-    """
-    libs = ":".join(f"{solver_dir}/{sub}" for sub in ("libs", "libs/mkl", "libs/rhel_8"))
-    manifest_check = (
-        "if ! sha256sum -c launch_manifest.sha256; then "
-        'echo "REFUSED: launch_manifest.sha256 is absent or does not match the prepared launch inputs; '
-        'refusing to start RasUnsteady" >&2; exit 1; fi; '
-    )
-    return (
-        "set -eu; "
-        f"cd {shlex.quote(str(folder))}; "
-        + (manifest_check if require_launch_manifest else "")
-        + f'export LD_LIBRARY_PATH="{libs}:${{LD_LIBRARY_PATH:-}}" OMP_NUM_THREADS={threads} '
-        f"MKL_NUM_THREADS={threads}; "
-        f"{shlex.quote(solver_dir + '/RasUnsteady')} {shlex.quote(tmp_hdf(folder).name)} x{PLAN_NUMBER}"
-    )
-
-
 #: The stage-0 refusal script: a storm whose preparation stage 0 is not COMPLETE is refused instead of prepared.
 LAUNCH_INPUTS_INCOMPLETE_REFUSAL = (
     'echo "REFUSED: launch stage 0 (prepare) is not COMPLETE for this scenario; refusing to prepare or solve" >&2; '
     "exit 1"
+)
+
+#: The stage-0 script of a launch that must solve the pinned inputs: the COMPLETE preparation changes no file.
+LAUNCH_INPUTS_KEPT_NOTICE = (
+    'echo "launch stage 0 (prepare) is COMPLETE; the prepared launch inputs are left as they are"'
 )
 
 
@@ -582,8 +555,8 @@ class HecrasAdapter:
         return {}
 
     def results_hdf(self, folder: Path) -> Path:
-        """The plan HDF the solve stage fills: the native solver's ``tmp.hdf`` (a key on another route overrides)."""
-        return tmp_hdf(folder)
+        """The plan HDF a finished solve leaves: the published name (a key on another route overrides)."""
+        return names.solved_hdf(folder)
 
     def inflow_source(self) -> str:
         """The runoff source whose cells the shared geometry gets inflow lines for (DR-7): the descriptor's own."""
@@ -618,8 +591,8 @@ class HecrasAdapter:
         if folder.exists():
             shutil.rmtree(folder)
         shutil.copytree(shared, folder, ignore=shutil.ignore_patterns("shared_result.json", "shared_build.log"))
-        hp.write_text_file(project_file(folder, f"u{PLAN_NUMBER}"), record.unsteady_text)
-        hp.write_text_file(project_file(folder, f"p{PLAN_NUMBER}"), record.plan_text)
+        hp.write_text_file(names.project_file(folder, f"u{names.PLAN_NUMBER}"), record.unsteady_text)
+        hp.write_text_file(names.project_file(folder, f"p{names.PLAN_NUMBER}"), record.plan_text)
         params = {
             **record.prepare_params,
             **_run_paths(folder, "prepare_result.json"),
@@ -642,85 +615,99 @@ class HecrasAdapter:
         folder = run_dir(run, self.declare().output_dir)
         entries = stage_entries(run._analysis._system.cfg_system, key)
         threads = solve_threads(run._analysis.cfg_analysis)
-        prepare, solve = entries[PREPARE_STAGE], entries[SOLVE_STAGE]
+        prepare, solve_entry = entries[PREPARE_STAGE], entries[SOLVE_STAGE]
         if prepare.engine_dir is not None:
             raise ConfigurationError(
                 field=f"solver_images.{key}.{PREPARE_STAGE}",
                 message=f"adapter {key!r}: the preparation stage runs in the Wine image and takes no engine directory",
             )
-        solver_dir = NATIVE_SOLVER_IN_IMAGE if solve.engine_dir is None else str(Path(solve.engine_dir))
+        solver_dir = NATIVE_SOLVER_IN_IMAGE if solve_entry.engine_dir is None else str(Path(solve_entry.engine_dir))
         require_launch_manifest = (
             getattr(run._analysis.cfg_analysis, "hecras_solve_requires_launch_manifest", False) is True
         )
         prepare_only = getattr(run, "_launch_prepare_only", False) is True
-        if (
-            require_launch_manifest
-            and not prepare_only
-            and self.judge_completion(run, 0) is not base.CompletionVerdict.COMPLETE
-        ):
-            prepare_stage = base.LaunchStage(
-                name=PREPARE_STAGE,
-                executable="bash",
-                arguments=("-c", shlex.quote(LAUNCH_INPUTS_INCOMPLETE_REFUSAL)),
-                image=prepare.sha256,
-            )
+        # Every refusal of this act is raised above: a launch that composes removes the earlier result.
+        solve.remove_published(run, folder)
+        if not require_launch_manifest or prepare_only:
+            prepare_body = prepare_stage_script(folder, "hecras_prepare.json", record_names=self.launch_input_names())
+        elif self.judge_completion(run, 0) is base.CompletionVerdict.COMPLETE:
+            prepare_body = LAUNCH_INPUTS_KEPT_NOTICE
         else:
-            prepare_stage = base.LaunchStage(
+            prepare_body = LAUNCH_INPUTS_INCOMPLETE_REFUSAL
+        attempt_dir = solve.next_solve_attempt_dir(folder)
+        run._hecras_solve_attempt = solve.SolveAttempt(
+            attempt_dir, solve.log_end(run._analysis_level_model_logfile(key))
+        )
+        return (
+            base.LaunchStage(
                 name=PREPARE_STAGE,
                 executable="bash",
-                arguments=("-c", shlex.quote(prepare_stage_script(folder, "hecras_prepare.json"))),
+                arguments=("-c", shlex.quote(prepare_body)),
                 image=prepare.sha256,
-            )
-        return (
-            prepare_stage,
+            ),
             base.LaunchStage(
                 name=SOLVE_STAGE,
                 executable="bash",
                 arguments=(
                     "-c",
                     shlex.quote(
-                        solve_stage_script(
+                        solve.solve_stage_script(
                             folder,
                             solver_dir,
                             threads,
                             require_launch_manifest=require_launch_manifest,
+                            attempt_dir=attempt_dir,
                         )
                     ),
                 ),
-                image=solve.sha256 if solve.engine_dir is None else None,
+                image=solve_entry.sha256 if solve_entry.engine_dir is None else None,
             ),
+        )
+
+    def launch_input_names(self) -> tuple[str, ...]:
+        """The files of the run directory a preparation records and a solve reads (``base.launch_input_names_of``)."""
+        here = Path()
+        return (
+            names.tmp_hdf(here).name,
+            names.project_file(here, f"b{names.PLAN_NUMBER}").name,
+            names.project_file(here, f"x{names.PLAN_NUMBER}").name,
+            names.project_file(here, f"u{names.PLAN_NUMBER}").name,
+            names.project_file(here, f"g{names.GEOMETRY_NUMBER}.hdf").name,
+            "prepare_result.json",
         )
 
     # --- judge_completion: each stage reads its own files ---------------------------------------------------------
 
     def judge_completion(self, run, stage: int):
-        """Stage 0 is COMPLETE when the preparation record says every step ok and the solver inputs exist; stage 1
-        when the solver printed its finish line and the plan HDF holds results. Never an exit code alone."""
+        """Stage 0 is COMPLETE when the launch inputs are recorded, the preparation record says every step ok and the
+        solver inputs exist, or when a published result stands with no record; stage 1 when the solve published its
+        result. Never an exit code alone."""
         folder = run_dir(run, self.declare().output_dir)
-        if stage == 0:
-            record = folder / "prepare_result.json"
+        if stage != 0:
+            done = solve.is_published(folder)
+        elif solve.is_published(folder) and not (folder / launch_inputs.RECORD_NAME).is_file():
+            # A finished result with no preparation record. A launch removes the published file before it prepares,
+            # so no launch leaves this state.
+            done = True
+        else:
             try:
-                steps = json.loads(record.read_text())["steps"]
+                steps = json.loads((folder / "prepare_result.json").read_text())["steps"]
             except (OSError, ValueError, KeyError):
                 return base.CompletionVerdict.INCOMPLETE
-            inputs = (tmp_hdf(folder), project_file(folder, f"b{PLAN_NUMBER}"), project_file(folder, f"x{PLAN_NUMBER}"))
-            ok = bool(steps) and all(s.get("ok") for s in steps) and all(p.is_file() for p in inputs)
-            # A solve that was killed part-way leaves a Results group in the plan HDF, and the solver refuses to run
-            # into a plan HDF that already holds one ("The output must not already exist"). Judge the preparation
-            # INCOMPLETE then, so the chain restarts at the preparation, which writes a fresh plan HDF.
-            if ok and has_results(tmp_hdf(folder)) and not self._solve_finished(run):
-                return base.CompletionVerdict.INCOMPLETE
-            return base.CompletionVerdict.COMPLETE if ok else base.CompletionVerdict.INCOMPLETE
-        return (
-            base.CompletionVerdict.COMPLETE
-            if self._solve_finished(run) and has_results(self.results_hdf(folder))
-            else base.CompletionVerdict.INCOMPLETE
-        )
+            inputs = (
+                folder / launch_inputs.RECORD_NAME,
+                names.tmp_hdf(folder),
+                names.project_file(folder, f"b{names.PLAN_NUMBER}"),
+                names.project_file(folder, f"x{names.PLAN_NUMBER}"),
+            )
+            done = bool(steps) and all(s.get("ok") for s in steps) and all(p.is_file() for p in inputs)
+        return base.CompletionVerdict.COMPLETE if done else base.CompletionVerdict.INCOMPLETE
 
-    def _solve_finished(self, run) -> bool:
-        """Whether the model log holds the solver's finish line."""
-        log = run._analysis_level_model_logfile(self.declare().key)
-        return log.exists() and SOLVE_FINISHED_MARKER in log.read_text(errors="replace")
+    def incomplete_reason(self, run, stage: int) -> base.IncompleteReason | None:
+        """What the solver's own text says about an INCOMPLETE solve stage; ``None`` for the preparation stage."""
+        if stage == 0:
+            return None
+        return solve.incomplete_reason(run, self.declare().key, run_dir(run, self.declare().output_dir))
 
     def consolidate(self, scenario) -> None:
         """Read the solved plan HDF into the native-mesh store of this scenario (DR-16).
@@ -788,7 +775,7 @@ def has_results(path: Path) -> bool:
     try:
         with h5py.File(path, "r") as hdf:
             return "Results" in hdf
-    except OSError:
+    except (OSError, RuntimeError):  # h5py raises RuntimeError on a file that opens with damaged internals
         return False
 
 
@@ -844,13 +831,13 @@ def resource_evidence(analysis, scen, event_iloc: int, key: str) -> dict:
     build = None
     from hhemt.adapters import registry
 
-    plan = tmp_hdf(run_dir(scen, registry.descriptor(key).output_dir))
+    plan = registry.get(key).results_hdf(run_dir(scen, registry.descriptor(key).output_dir))
     if plan.is_file():
         try:
             with h5py.File(plan, "r") as hdf:
                 version = hdf.attrs.get("File Version")
             build = version.decode() if isinstance(version, bytes) else version
-        except OSError:
+        except (OSError, RuntimeError):  # h5py raises RuntimeError on a file that opens with damaged internals
             build = None
     return {
         "run_mode": "serial" if threads == 1 else "openmp",
@@ -928,7 +915,7 @@ def shared_build_complete(folder: Path) -> bool:
     return (
         bool(steps)
         and all(step.get("ok") for step in steps)
-        and (Path(folder) / f"{PROJECT_STEM}.g{GEOMETRY_NUMBER}.hdf").is_file()
+        and (Path(folder) / f"{names.PROJECT_STEM}.g{names.GEOMETRY_NUMBER}.hdf").is_file()
     )
 
 
@@ -1020,9 +1007,9 @@ def build_shared(
         inflow, boundaries = shared_geometry_inputs(system, registry.descriptor(key).runoff_sources["swmm_hydrographs"])
     else:
         inflow, boundaries = shared_geometry_inputs(system, None)
-    hp.write_text_file(folder / f"{PROJECT_STEM}.prj", hp.write_project_text(PROJECT_STEM))
+    hp.write_text_file(folder / f"{names.PROJECT_STEM}.prj", hp.write_project_text(names.PROJECT_STEM))
     hp.write_text_file(
-        project_file(folder, f"g{GEOMETRY_NUMBER}"),
+        names.project_file(folder, f"g{names.GEOMETRY_NUMBER}"),
         hp.write_geometry_text(
             grid,
             mesh,
@@ -1033,16 +1020,17 @@ def build_shared(
             refinement_regions=hp.read_refinement_regions(mesh, epsg) if mesh.refinement_regions else (),
         ),
     )
-    hp.write_text_file(project_file(folder, "rasmap"), hp.write_rasmap_text(".\\Terrain\\Projection.prj"))
+    hp.write_text_file(names.project_file(folder, "rasmap"), hp.write_rasmap_text(".\\Terrain\\Projection.prj"))
     placeholder_series = {point.name: [0.0, 0.0] for point in inflow}
     settings = hp.UnsteadySettings(hydrograph_interval_s=3600, computation_interval_s=5, output_interval_s=300)
     start = datetime(2000, 1, 1)
     hp.write_text_file(
-        project_file(folder, "u01"),
+        names.project_file(folder, "u01"),
         hp.write_unsteady_text(settings, placeholder_series, inflow, boundaries, _flat_stage(boundaries)),
     )
     hp.write_text_file(
-        project_file(folder, "p01"), hp.write_plan_text(start, start + timedelta(hours=1), settings, title=PROJECT_STEM)
+        names.project_file(folder, "p01"),
+        hp.write_plan_text(start, start + timedelta(hours=1), settings, title=names.PROJECT_STEM),
     )
     (folder / "inflow_points.json").write_text(json.dumps([[p.name, p.x, p.y] for p in inflow]))
     if after_text is not None:
@@ -1053,8 +1041,8 @@ def build_shared(
         "stage": "shared_build",
         "project_dir": f"Z:{cspec_dir}".replace("/", "\\"),
         "ras_version": HECRAS_VERSION,
-        "plan": PLAN_NUMBER,
-        "geometry": GEOMETRY_NUMBER,
+        "plan": names.PLAN_NUMBER,
+        "geometry": names.GEOMETRY_NUMBER,
         "result_path": f"Z:{folder / 'shared_result.json'}".replace("/", "\\"),
         "ras_flags": RAS_FLAGS,
         "dem_raster": f"Z:{folder / 'dem.tif'}".replace("/", "\\"),
