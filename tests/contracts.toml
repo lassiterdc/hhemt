@@ -103,3 +103,4 @@ solver-launch-env-inheritance = "No solver-launch Popen hands its child an envir
 cluster-only-collection-marker = "The cluster_only marker selects exactly the cluster list at collection."
 selection-job-coverage = "The two declared jobs select every collected node, the local selection excludes the cluster marker in its one expression, and the cluster list is the cluster job's selection."
 required-status-check-triggers = "Every required check producer other than the tree-identity and manual release-gate workflows triggers on develop push without path filters and never on main."
+triage-keeps-collected-order = "A suite triage manifest and its chunk file keep the surviving requested node ids in collected order, dropping ids absent from the live collection."

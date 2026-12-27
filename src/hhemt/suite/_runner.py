@@ -1437,7 +1437,12 @@ def triage(args: argparse.Namespace) -> int:
     # already computed them -- `collect()` returns `(node_ids, closures)`.
     live_ids, closures, marks, declared_complement = collect(repo, args.python)
     live = set(live_ids)
-    node_ids = [n for n in requested if n in live]
+    # FILTER THE COLLECTED LIST, NOT THE SORTED REQUESTED SET. pytest runs the ids it is
+    # handed in the order it is handed them, and a chain file's tests depend on each other's
+    # tree output (`test_synth_01_singlesim` defines produce before consume). Iterating
+    # `requested` (sorted) would re-run that chain in name order and repeat P1.
+    requested_live = set(requested)
+    node_ids = [n for n in live_ids if n in requested_live]
     vanished = [n for n in requested if n not in live]
     if vanished:
         print(f"{len(vanished)} node id(s) from the source run do not exist at {sha[:12]}:")
