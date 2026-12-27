@@ -59,56 +59,56 @@ If you do not agree to the terms for a particular contribution, open an issue to
 - Create a feature branch from `develop`.
 - Add a test with each change. A bug fix carries a test that fails before the fix, and new behaviour carries a test.
 - Run `just qa` before opening a pull request. The `qa` recipe formats, lints, type-checks, runs
-  `scripts/check_du_sentinel_sites.py` and `scripts/check_vocabulary_freeze.py`, and runs
-  the fast test tier. To gate the compile tier explicitly, run `just test-gated`. The `test-gated` recipe
+  `scripts/check_du_sentinel_sites.py` and `scripts/check_vocabulary_freeze.py`, and then runs
+  `just check`. `just check` is the one local test command. The command runs a checker under `scripts/`
+  through `scripts/hook_env.sh --python 3.12` and needs no solver. To gate the compile tier on a
+  machine that may build the solver, run `just test-gated`. The `test-gated` recipe
   invokes pytest under the conda env with `HHEMT_REQUIRE_COMPILE_TIER=1`, so a
   compile-tier skip becomes a hard failure. Neither `environment.yaml` nor any
-  `pyproject.toml` extra installs `just`. Install `just` from https://github.com/casey/just, or run the commands under the `qa:`
-  recipe in `justfile` yourself, in the order they appear there.
-- The suite has [a fast tier and a compile tier](explanation/testing-the-toolkit.md#tiers-and-machine-independence).
-  `just qa` runs the fast tier. Gate A and Gate B cover the tiers.
-    - **Gate A, `just test-fast`.** Gate A runs the fast tier without the tests marked `slow`. Run `just test-fast` before opening a pull request.
-      CI differs. `.github/workflows/test.yml` runs bare `pytest` with no
-      marker filter, and `compile-tests.yml` must be a required status
-      check before a release PR. `just qa` skips the `test-fast` recipe and runs a
-      `pytest` call that carries the same `-m` expression, so both apply the same marker
-      filtering. The collected populations can still differ, because the dependency sets differ. `qa` runs `scripts/hook_env.sh --python 3.12`, and
-      `test-fast` uses the conda `hhemt` environment. `environment.yaml` pins that
-      environment to Python 3.11. A module-level import present in one resolution and
-      absent from the other changes the collected set before pytest evaluates any marker.
-    - **Gate B, `just test-gated`.** Gate B runs the whole suite with no marker filter, compile
-      tier included. Gate B requires the `hhemt` conda environment for `cmake` and `mpic++`, takes
-      longer than Gate A, and is the invocation that gates a release.
-      Run Gate B detached, with `nohup … &`, `tmux`, or
-      your cluster's batch scheduler.
-    - **The compile venue.** The guard is armed by default. A pytest session must declare a
-      permitted *venue* before the session builds the solver or executes SWMM. The recipe
-      `just test-gated` leaves `HHEMT_COMPILE_VENUE` unset, so a session on a machine that may not build the solver is not a permitted
-      venue. On a machine that may build the solver, export `HHEMT_COMPILE_VENUE=toolchain` before
-      the recipe, or before a direct `pytest` call. The isolated-nodes job of `test.yml`, the
-      compile-bearing step of `compile-tests.yml`, and the cluster suite scripts of the project's harness set the variable themselves.
-      The harness scripts are `submit_suite_uva.sh` and `rerun.sh`. A session on a machine that may not build the solver never sets the variable.
-      Neither export implies the other. A run with the venue declared
-      and the requirement unset is green even when no compile is possible. A run with the requirement
-      set and no venue declared refuses every compile. A run with neither export recorded
-      is not a gate result.
-    - **Venue of compile-tier runs.** The venue token names a capability, and no code names a cluster, so a
-      machine with the solver's toolchain can run the compile tier. `compile-tests.yml` runs a named subset of the
-      compile tier after a change merges into `develop`, and reuses the pass of an earlier full run when a push
-      changed only prose or release metadata. Gate B runs the whole tier before a release, so you need
-      not run the compile tier yourself. The
-      [branching page](explanation/branching-and-release-model.md#each-check-runs-once-per-commit) lists the paths
-      that count as prose or release metadata. Tests that compile no solver and
-      execute no simulation run on any machine. A suite-level green claim requires `scope=union`.
-      The `hhemt test toolkit` CLI produces no `scope=union` result, as the
-      [CLI reference](reference/cli.md#hhemt-test-toolkit) records, and
-      [the testing page](explanation/testing-the-toolkit.md#scope-of-a-green-claim)
-      gives the reason.
-      The guard shape is explained under
-      [the compile venue token](explanation/testing-the-toolkit.md#the-compile-venue-token).
-  Every machine gets the same tier from `just qa`, as
-  [Tiers and machine independence](explanation/testing-the-toolkit.md#tiers-and-machine-independence) explains.
-  The first run of either gate downloads the example data from HydroShare
+  `pyproject.toml` extra installs `just`. Install `just` from https://github.com/casey/just, or
+  run the commands under the `qa:` recipe in `justfile` yourself, in the order they appear there.
+- `just check` runs 4 steps in a fixed order and reports every step, even after a failure.
+    - **static** runs `ruff check`, the 3 type-gate commands against the conda `hhemt` environment, and
+      `scripts/check_ruleset_sync.py --static`. A machine without the `hhemt` environment fails
+      this step, and the message points at the development setup of this page.
+    - **admission** runs `pytest-admission check --base` against the merge base with `origin/develop`,
+      or against `HEAD^` when `HEAD` is already on `develop`.
+    - **fast** runs the local selection in 8 slices, one after another, each a fresh pytest with 4
+      workers. The step fails when a slice's recorded node ids are missing, extra, or duplicated
+      against one unsliced collection.
+    - **isolated** runs the `local` group of the isolated-node list, one pytest process per test.
+  The local selection is every test outside `slow`, `compile_tier`, `requires_snakemake_subprocess`,
+  `cluster_only`, `rivanna_only`, `publish_e2e` and `globus_e2e`. A child environment drops
+  `HHEMT_COMPILE_VENUE`, `PYTEST_ADDOPTS`, `PYTEST_PLUGINS`, `HHEMT_EFFECTIVE_INPUTS` and
+  `HHEMT_PUBLISH_E2E`, so a build never sees an inherited venue. `just check --only STEP` runs
+  one step, for daily work. `--workers N` sets the worker count. The default is 4. A full run
+  records `HEAD`, the tree, and the clean state at the start, refuses a dirty tree, and removes
+  any earlier record for that commit. The run writes `~/.local/state/hhemt/check/{commit}.json`
+  only when `HEAD`, the tree, and the clean state are unchanged at the end and all 4 steps
+  passed. A failed or interrupted run leaves no record. `just check --print-cluster-files` lists
+  every file whose tests the local selection leaves out.
+- The suite has [a local selection and a solver-side selection](explanation/testing-the-toolkit.md#tiers-and-machine-independence).
+  `just check` runs the local selection on any machine. The solver-side tests run on Rivanna, as
+  [the solver-side runs](explanation/testing-the-toolkit.md#the-solver-side-runs) sets out.
+  A suite-level green claim requires `scope=union`.
+  The `hhemt test toolkit` CLI produces no `scope=union` result, as the
+  [CLI reference](reference/cli.md#hhemt-test-toolkit) records, and
+  [the testing page](explanation/testing-the-toolkit.md#scope-of-a-green-claim)
+  gives the reason.
+- **The compile venue.** The guard is armed by default. A pytest session must declare a
+  permitted *venue* before the session builds the solver or executes SWMM. The recipe
+  `just test-gated` leaves `HHEMT_COMPILE_VENUE` unset, so a session on a machine that may not
+  build the solver is not a permitted venue. On a machine that may build the solver, export
+  `HHEMT_COMPILE_VENUE=toolchain` before the recipe, or before a direct `pytest` call. The
+  cluster suite scripts of the project's harness set the variable themselves. The harness scripts
+  are `submit_suite_uva.sh` and `rerun.sh`. A session on a machine that may not build the solver
+  never sets the variable. Neither export implies the other. A run with the venue declared
+  and the requirement unset is green even when no compile is possible. A run with the requirement
+  set and no venue declared refuses every compile. A run with neither export recorded
+  is not a gate result.
+  The guard shape is explained under
+  [the compile venue token](explanation/testing-the-toolkit.md#the-compile-venue-token).
+  The first run downloads the example data from HydroShare
   when `test_data/norfolk_coastal_flooding` is absent. The download costs time once
   per machine and can dominate the wall clock on a slow link.
 - Open a pull request into `develop`. Name in the description each change that is visible when someone runs the toolkit. The `HISTORY.md` entry is written at release.

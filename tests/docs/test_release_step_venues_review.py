@@ -4,10 +4,11 @@ The builder's tests grade the table's own cells and one cross-check, that each `
 `bash scripts/` command appears somewhere in the justfile or a workflow. Three claims of the table
 point at a neighbour file and no test reads that neighbour:
 
-* a stand-in cell names a CI job (`docs-build`, `compile-synth-render-gate`), and a job under another key or
+* a stand-in cell names a CI job (`docs-build`, `release-gate`), and a job under another key or
   a removed job leaves the cell naming a result that no run produces;
-* the `just tag` stand-in quotes the first line of the recipe `tag:` and says how many rows
-  precede it, and a recipe edit leaves both stale;
+* the `just tag` stand-in quotes the first line of the recipe `tag:`, quotes the release-gate
+  line the recipe runs, and says how many rows precede it, and a recipe edit leaves the quotes and
+  the count stale;
 * the cache-clear row names the `--apply` flag and the exit code 2, which the cli declares.
 
 Each check is a function over text that returns a list of problems, and each test feeds a mutated
@@ -19,6 +20,10 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.contract("release-step-venues")
 
 _ROOT = Path(__file__).resolve().parents[2]
 _PAGE = _ROOT / "docs" / "explanation" / "branching-and-release-model.md"
@@ -62,10 +67,10 @@ def _tag_recipe(justfile_text: str) -> list[str]:
 
 
 def stand_in_job_problems(page_text: str, workflows: dict[str, str]) -> list[str]:
-    """Problems: a CI job named in a stand-in cell is no job of a workflow, or the docs job runs a different line."""
+    """Problems: a CI job named in a stand-in cell is no job of a workflow, or a named job runs the wrong line."""
     rows = _table(page_text)
     names = []
-    for command in ("bash scripts/docs_gates.sh", "HHEMT_COMPILE_VENUE=toolchain"):
+    for command in ("bash scripts/docs_gates.sh", "python scripts/release_gate.py"):
         names += re.findall(r"`([a-z]+(?:-[a-z]+)+)`", _row(rows, command)[3] if _row(rows, command) else "")
     problems = []
     if len(names) != 2:
@@ -76,11 +81,14 @@ def stand_in_job_problems(page_text: str, workflows: dict[str, str]) -> list[str
     docs_build = workflows.get("docs-build.yml", "")
     if not re.search(r"^\s*run: bash scripts/docs_gates\.sh\s*$", docs_build, re.M):
         problems.append("the docs-build workflow does not run `bash scripts/docs_gates.sh` bare")
+    release_gate = workflows.get("release-gate.yml", "")
+    if "scripts/release_gate.py" not in release_gate:
+        problems.append("the release-gate workflow does not run `scripts/release_gate.py`")
     return problems
 
 
 def just_tag_problems(page_text: str, justfile_text: str) -> list[str]:
-    """Problems: the `just tag` stand-in quotes a guard line the recipe lacks, or counts the preceding rows wrongly."""
+    """Problems: the `just tag` stand-in quotes guards the recipe lacks, or counts the preceding rows wrongly."""
     rows = _table(page_text)
     row = _row(rows, "`just tag`")
     if not row:
@@ -92,6 +100,18 @@ def just_tag_problems(page_text: str, justfile_text: str) -> list[str]:
         problems.append("the `just tag` stand-in quotes no `git diff --quiet` guard")
     elif not recipe or recipe[0] != quoted.group(1):
         problems.append(f"the recipe's first line is {recipe[:1]}, the stand-in quotes {quoted.group(1)!r}")
+    gate = re.search(r"`(git diff --quiet HEAD HEAD\^2 && python scripts/release_gate\.py --candidate HEAD\^2)`", row[3])
+    gate_lines = [ln for ln in recipe if "scripts/release_gate.py" in ln]
+    if gate is None:
+        problems.append("the `just tag` stand-in quotes no release-gate guard")
+    elif gate_lines:
+        # A recipe that invokes the release gate must run the line the stand-in quotes, before `git tag`.
+        if gate.group(1) not in gate_lines:
+            problems.append(f"the recipe lacks the release-gate line {gate.group(1)!r}")
+        elif recipe.index(gate_lines[0]) > next(
+            (i for i, ln in enumerate(recipe) if ln.startswith("git tag -a")), len(recipe)
+        ):
+            problems.append("the release-gate guard runs after git tag")
     stated = re.search(r"commands of the (\d+) preceding rows", row[3])
     needles = ("check_release_metadata.py", "check_ruleset_sync.py", "git tag -a")
     ran = [r for r in rows[: rows.index(row)] if any(n in r[0] for n in needles)]
@@ -117,7 +137,7 @@ def cache_clear_problems(page_text: str, cli_text: str) -> list[str]:
 
 
 def test_stand_in_cells_name_ci_jobs_that_exist_and_the_docs_job_runs_the_script_bare():
-    """Property: each CI job a stand-in cell names is a job key of a workflow, and `docs-build` runs the script bare.
+    """Property: each CI job a stand-in cell names is a job key of a workflow, and each named job runs its script.
 
     Class: REGRESSION on drift. The wrong state is a job under another key that leaves the cell naming a result no run
     produces; the builder's command check cannot see it, because a job name is no `python scripts/` span.
@@ -128,8 +148,11 @@ def test_stand_in_cells_name_ci_jobs_that_exist_and_the_docs_job_runs_the_script
     workflows = {p.name: _read(p) for p in sorted(_WORKFLOWS.glob("*.yml"))}
     page = _read(_PAGE)
     assert stand_in_job_problems(page, workflows) == []
-    altered = page.replace("compile-synth-render-gate", "compile-gate")
-    assert any("compile-gate" in p for p in stand_in_job_problems(altered, workflows))
+    altered = page.replace("`release-gate` job on the packed evidence", "`release-check` job on the packed evidence")
+    assert any("release-check" in p for p in stand_in_job_problems(altered, workflows))
+    renamed = dict(workflows)
+    renamed["release-gate.yml"] = workflows.get("release-gate.yml", "").replace("  release-gate:", "  release-check:", 1)
+    assert any("release-gate" in p for p in stand_in_job_problems(page, renamed))
     prefixed = dict(workflows)
     prefixed["docs-build.yml"] = workflows["docs-build.yml"].replace(
         "run: bash scripts/docs_gates.sh", "run: RUN=x bash scripts/docs_gates.sh"
@@ -137,19 +160,28 @@ def test_stand_in_cells_name_ci_jobs_that_exist_and_the_docs_job_runs_the_script
     assert any("bare" in p for p in stand_in_job_problems(page, prefixed))
 
 
-def test_just_tag_stand_in_quotes_the_recipes_guard_line_and_counts_the_preceding_rows():
-    """Property: the `just tag` stand-in's quoted guard is the first line of the recipe, and its row count is true.
+def test_just_tag_stand_in_quotes_the_recipes_guard_lines_and_counts_the_preceding_rows():
+    """Property: the `just tag` stand-in's quoted guards are lines of the recipe, and the row count is true.
 
     Class: REGRESSION on drift. The wrong state is a recipe whose guard covers another file set, or a table
     that gains a row, with the page still instructing the old line and count. Why required: a reader on a
-    machine without `just` runs the quoted line by hand. What kills it: an edit to the recipe's first
-    line, or a row added before `just tag`. A second correct implementation: run `just --dry-run tag`.
+    machine without `just` runs the quoted lines by hand. What kills it: an edit to the recipe's first
+    line or its release-gate line, or a row added before `just tag`. A second correct implementation:
+    run `just --dry-run tag`.
     """
     page = _read(_PAGE)
     just = _read(_JUSTFILE)
     assert just_tag_problems(page, just) == []
     edited = just.replace("CITATION.cff pyproject.toml HISTORY.md", "CITATION.cff pyproject.toml", 1)
     assert any("first line" in p for p in just_tag_problems(page, edited))
+    unguarded = page.replace(
+        "`git diff --quiet HEAD HEAD^2 && python scripts/release_gate.py --candidate HEAD^2`", "`true`"
+    )
+    assert any("release-gate guard" in p for p in just_tag_problems(unguarded, just))
+    other_line = "tag:\n    git diff --quiet HEAD -- CITATION.cff pyproject.toml HISTORY.md\n    python scripts/release_gate.py --candidate HEAD^3\n    git tag -a v1.0.0 -m x\n"
+    assert any("lacks the release-gate line" in p for p in just_tag_problems(page, other_line))
+    late_gate = "tag:\n    git diff --quiet HEAD -- CITATION.cff pyproject.toml HISTORY.md\n    git tag -a v1.0.0 -m x\n    git diff --quiet HEAD HEAD^2 && python scripts/release_gate.py --candidate HEAD^2\n"
+    assert any("after git tag" in p for p in just_tag_problems(page, late_gate))
     counted = page.replace("commands of the 3 preceding rows", "commands of the 4 preceding rows")
     assert any("preceding rows" in p for p in just_tag_problems(counted, just))
 

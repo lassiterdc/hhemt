@@ -24,6 +24,7 @@ Pytest
 ROCm
 Renderers
 Reprex
+Rivanna
 SIFs
 SVGs
 Snakefile
