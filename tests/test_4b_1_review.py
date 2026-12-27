@@ -33,7 +33,8 @@ def _unknown(ds, capture: str) -> list[str]:
 
 
 def _names_bound_to(reader: ast.FunctionDef, variable: str) -> set[str]:
-    """The string keys of the dict literal ``variable`` is assigned in ``reader``, plus each ``variable["name"] = ...``."""
+    """The string keys of the dict literal ``variable`` is assigned in ``reader``, plus each
+    ``variable["name"] = ...``."""
     names: set[str] = set()
     for node in ast.walk(reader):
         if not isinstance(node, ast.Assign):

@@ -31,13 +31,16 @@ from hhemt.processing_analysis import TRITONSWMM_analysis_post_processing as P
 from hhemt.store_equality import compare_stores
 from tests.test_write_through_consolidation import _GROUP, _finalize, _ready, _second_ready, _store, _truncate_to_events
 
+pytestmark = pytest.mark.contract("consolidation-kill-resume")
+
 
 class _Killed(RuntimeError):
     """The fault a case injects: stands for a process killed at that boundary."""
 
 
 def _kill(monkeypatch, name: str, *, when: str, nth: int = 1, only=None, serial: bool = False) -> dict:
-    """Make the ``nth`` call of ``P.name`` that ``only`` accepts raise ``_Killed``, once, ``when`` is before or after it.
+    """Make the ``nth`` call of ``P.name`` that ``only`` accepts raise ``_Killed``, once, ``when`` is before or
+    after it.
 
     ``"after"`` runs the real method and then raises, so the write the method makes is on disk when the kill lands.
     Every later call, and every call ``only`` rejects, goes through to the real method, so the retry needs no undoing.
@@ -144,14 +147,15 @@ _TWO_PASS = {
 def test_a_two_pass_consolidation_killed_at_a_write_boundary_resumes_to_the_uninterrupted_store(
     golden_extractor, monkeypatch, reference_store, boundary, clear
 ):
-    """Property: after a raise at any write boundary of consolidate_timeseries, a fresh consolidate_timeseries ends with a
-    store compare_stores finds equal to an uninterrupted run's; with clearing on, no event's slice is missing from any
-    group.
+    """Property: after a raise at any write boundary of consolidate_timeseries, a fresh consolidate_timeseries ends
+    with a store compare_stores finds equal to an uninterrupted run's; with clearing on, no event's slice is missing
+    from any group.
 
     Class: REGRESSION AGAINST KILL (DR-7, AC-K-3). Plausible wrong implementations: an event the resume takes for
-    verified because its group already holds its index (a blank slot left by the extension), a clearing that deletes the
-    source before the slice was read back, and a pending clearing that is finished from a half-deleted source. Both-states
-    anchor: the uninterrupted two-pass store of the same golden. Reachability: the real consolidate_timeseries twice;
+    verified because its group already holds its index (a blank slot left by the extension), a clearing that deletes
+    the source before the slice was read back, and a pending clearing that is finished from a half-deleted source.
+    Both-states anchor: the uninterrupted two-pass store of the same golden. Reachability: the real
+    consolidate_timeseries twice;
     the injected raise fires (asserted). Killed by: any of the three.
     """
     method, when, nth, only, serial, needs_clearing = _TWO_PASS[boundary]
@@ -238,7 +242,8 @@ def test_a_write_through_run_killed_at_a_write_boundary_resumes_to_the_uninterru
 
 
 def _assert_every_planned_label_equals_the_plan(store: Path, group: str, plan: dict) -> None:
-    """Every array of ``group`` that carries ``event_iloc`` has the planned length, and the new events' labels are the plan's."""
+    """Every array of ``group`` that carries ``event_iloc`` has the planned length, and the new events' labels are
+    the plan's."""
     import zarr
 
     first, target = int(plan["old_events"]), int(plan["target_events"])
@@ -261,7 +266,8 @@ def _assert_every_planned_label_equals_the_plan(store: Path, group: str, plan: d
 
 
 def _extend_setup(golden_extractor):
-    """An allocated analysis whose first series group holds only the events 0 and 1, so the next allocation extends it."""
+    """An allocated analysis whose first series group holds only the events 0 and 1, so the next allocation extends
+    it."""
     a = _ready(golden_extractor)
     a.process.allocate_timeseries_store(0)
     _truncate_to_events(_store(a), _GROUP, [0, 1])

@@ -100,7 +100,9 @@ def just_tag_problems(page_text: str, justfile_text: str) -> list[str]:
         problems.append("the `just tag` stand-in quotes no `git diff --quiet` guard")
     elif not recipe or recipe[0] != quoted.group(1):
         problems.append(f"the recipe's first line is {recipe[:1]}, the stand-in quotes {quoted.group(1)!r}")
-    gate = re.search(r"`(git diff --quiet HEAD HEAD\^2 && python scripts/release_gate\.py --candidate HEAD\^2)`", row[3])
+    gate = re.search(
+        r"`(git diff --quiet HEAD HEAD\^2 && python scripts/release_gate\.py --candidate HEAD\^2)`", row[3]
+    )
     gate_lines = [ln for ln in recipe if "scripts/release_gate.py" in ln]
     if gate is None:
         problems.append("the `just tag` stand-in quotes no release-gate guard")
@@ -151,7 +153,9 @@ def test_stand_in_cells_name_ci_jobs_that_exist_and_the_docs_job_runs_the_script
     altered = page.replace("`release-gate` job on the packed evidence", "`release-check` job on the packed evidence")
     assert any("release-check" in p for p in stand_in_job_problems(altered, workflows))
     renamed = dict(workflows)
-    renamed["release-gate.yml"] = workflows.get("release-gate.yml", "").replace("  release-gate:", "  release-check:", 1)
+    renamed["release-gate.yml"] = workflows.get("release-gate.yml", "").replace(
+        "  release-gate:", "  release-check:", 1
+    )
     assert any("release-gate" in p for p in stand_in_job_problems(page, renamed))
     disabled = dict(workflows)
     disabled["release-gate.yml"] = re.sub(
@@ -187,11 +191,23 @@ def test_just_tag_stand_in_quotes_the_recipes_guard_lines_and_counts_the_precedi
         "`git diff --quiet HEAD HEAD^2 && python scripts/release_gate.py --candidate HEAD^2`", "`true`"
     )
     assert any("release-gate guard" in p for p in just_tag_problems(unguarded, just))
-    other_line = "tag:\n    git diff --quiet HEAD -- CITATION.cff pyproject.toml HISTORY.md\n    python scripts/release_gate.py --candidate HEAD^3\n    git tag -a v1.0.0 -m x\n"
+    other_line = (
+        "tag:\n"
+        "    git diff --quiet HEAD -- CITATION.cff pyproject.toml HISTORY.md\n"
+        "    python scripts/release_gate.py --candidate HEAD^3\n"
+        "    git tag -a v1.0.0 -m x\n"
+    )
     assert any("lacks the release-gate line" in p for p in just_tag_problems(page, other_line))
-    no_gate = just.replace("    git diff --quiet HEAD HEAD^2 && python scripts/release_gate.py --candidate HEAD^2\n", "")
+    no_gate = just.replace(
+        "    git diff --quiet HEAD HEAD^2 && python scripts/release_gate.py --candidate HEAD^2\n", ""
+    )
     assert any("no release-gate line" in p for p in just_tag_problems(page, no_gate))
-    late_gate = "tag:\n    git diff --quiet HEAD -- CITATION.cff pyproject.toml HISTORY.md\n    git tag -a v1.0.0 -m x\n    git diff --quiet HEAD HEAD^2 && python scripts/release_gate.py --candidate HEAD^2\n"
+    late_gate = (
+        "tag:\n"
+        "    git diff --quiet HEAD -- CITATION.cff pyproject.toml HISTORY.md\n"
+        "    git tag -a v1.0.0 -m x\n"
+        "    git diff --quiet HEAD HEAD^2 && python scripts/release_gate.py --candidate HEAD^2\n"
+    )
     assert any("after git tag" in p for p in just_tag_problems(page, late_gate))
     counted = page.replace("commands of the 3 preceding rows", "commands of the 4 preceding rows")
     assert any("preceding rows" in p for p in just_tag_problems(counted, just))

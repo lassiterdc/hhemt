@@ -300,8 +300,9 @@ class SurfaceBudget:
     terms_m3 : dict of str to numpy.ndarray
         Per interval, the coupled-minus-TRITON-only difference of each accounted term: ``swmm_exchange``,
         ``outfall_backflow``, ``swmm_spill_return`` (the volume the flood head limit returned to the surface),
-        ``boundary`` (inflow, external boundary and the four edges), ``rain`` (runoff) and ``clamp``. The clamp is carried as a term of its own so a volume the solver added by clamping cannot hide
-        inside the residual, exactly as in the M1 ledger.
+        ``boundary`` (inflow, external boundary and the four edges), ``rain`` (runoff) and ``clamp``. The clamp is
+        carried as a term of its own so a volume the solver added by clamping cannot hide inside the residual,
+        exactly as in the M1 ledger.
     interval_residual_m3 : numpy.ndarray
         ``surface_difference - sum(terms)`` per interval.
     interval_tolerance_m3 : numpy.ndarray
@@ -341,11 +342,13 @@ def _balance_series(ds: xr.Dataset, name: str, n: int, *, required: bool, label:
 def surface_budget(
     ds_coupled: xr.Dataset, ds_triton_only: xr.Dataset, *, abs_tol_m3: float, rel_tol: float
 ) -> SurfaceBudget:
-    """Grade whether sewer exchange, outfall backflow, spill return, boundary flow and rain account for the surface difference.
+    """Grade whether sewer exchange, outfall backflow, spill return, boundary flow and rain account for the
+    surface difference.
 
     Both Datasets are :func:`~hhemt.coupling_diagnostics.read_domain_balance` output of runs with the same print
     intervals. Each interval's coupled-minus-TRITON-only storage change must equal the coupled-minus-TRITON-only
-    differences of the exchange, backflow, spill-return, boundary, rain and clamp terms, within the M1 ledger tolerance form.
+    differences of the exchange, backflow, spill-return, boundary, rain and clamp terms, within the M1 ledger
+    tolerance form.
 
     Raises
     ------
@@ -369,7 +372,9 @@ def surface_budget(
 
     tri_sewer = series(ds_triton_only, _SEWER_TERMS, "TRITON-only", required=False)
     if np.any(tri_sewer != 0.0):
-        raise VerificationInputError("a TRITON-only domain balance carries sewer exchange, outfall backflow or spill return")
+        raise VerificationInputError(
+            "a TRITON-only domain balance carries sewer exchange, outfall backflow or spill return"
+        )
     difference = _balance_series(ds_coupled, _STORAGE, n, required=True, label="coupled") - _balance_series(
         ds_triton_only, _STORAGE, n, required=True, label="TRITON-only"
     )

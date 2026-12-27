@@ -6,7 +6,8 @@ Pure functions over the Datasets and arrays the :mod:`hhemt.coupling_diagnostics
 M1 keeps every term of ``domain_balance.csv`` separate. The terms inside the residual are the runoff,
 inflow, external-boundary, clamp, SWMM exchange and driven-outfall backflow volumes, the volume the flood
 head limit returned to the surface and the four edge fluxes, each signed positive into the domain; the
-residual is the storage change minus their sum. The driven-outfall backflow deficit is reported beside the residual and never enters it.
+residual is the storage change minus their sum. The driven-outfall backflow deficit is reported beside the
+residual and never enters it.
 """
 
 from __future__ import annotations
@@ -236,7 +237,10 @@ def ledger_row(ledger: DomainLedger, evidence_path: str) -> ResultRow:
         measure="M1",
         quantity=f"domain volume residual ({ledger.family})",
         verdict=ledger.verdict,
-        expectation="storage change equals the sum of runoff, inflow, extbc, clamp, exchange, backflow, spill-return and edge terms",
+        expectation=(
+            "storage change equals the sum of runoff, inflow, extbc, clamp, exchange, backflow, spill-return and "
+            "edge terms"
+        ),
         tolerance=f"|interval residual| <= {ledger.abs_tol_m3:g} m3 + {ledger.rel_tol:g} * interval term scale",
         measured=ledger.residual_m3,
         evidence_path=evidence_path,

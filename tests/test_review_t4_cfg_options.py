@@ -16,6 +16,8 @@ from tests.test_coupling_diagnostics_config import _real_defaults, _render, _res
 
 NEW = ("swmm_diagnostic_node_volume", "swmm_stock_ponding")
 
+pytestmark = pytest.mark.contract("coupling-diagnostics-cfg-fields")
+
 
 def _cfg(**over) -> SimpleNamespace:
     return _stand_in(**{**_real_defaults(), **over})
@@ -84,8 +86,8 @@ def test_each_field_true_appends_exactly_its_own_line_to_the_coupled_cfg_and_not
 
 def test_the_raw_only_captures_are_selected_by_their_own_fields_and_name_their_sidecars() -> None:
     """Property: over every combination of the five fields, ``expected_coupling_raw_captures`` returns exactly the
-    captures whose own field is True, in table order; the node-volume capture names its own file, sidecar and decoder; the ponding
-    field asks for no file.
+    captures whose own field is True, in table order; the node-volume capture names its own file, sidecar and
+    decoder; the ponding field asks for no file.
 
     Class: NEW CAPABILITY. Plausible wrong implementation: one field gating the whole tuple. Both-states anchor:
     the (False, True) and (True, False) combinations.

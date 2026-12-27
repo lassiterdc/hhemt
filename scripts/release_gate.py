@@ -240,7 +240,9 @@ def judge_union_summary(report: Report, summary: Mapping, candidate: str, allowe
     for node in incidental:
         if node not in allowed:
             report.refusals.append(f"union summary: incidental skip {node} is not listed in {ALLOWED_SKIPS.name}")
-        elif not isinstance(allowed[node], str) or not allowed[node].strip():
+            continue
+        reason = allowed[node]
+        if not isinstance(reason, str) or not reason.strip():
             report.refusals.append(f"union summary: incidental skip {node} has no reason in {ALLOWED_SKIPS.name}")
         else:
             allowed_incidental += 1

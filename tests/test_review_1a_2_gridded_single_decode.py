@@ -17,9 +17,12 @@ from tests.test_gridded_single_decode import (
     _rewrite,
 )
 
+pytestmark = pytest.mark.contract("gridded-decode-consolidation")
+
 
 def test_a_source_stored_in_descending_time_order_equals_the_reindexed_group(golden_extractor, monkeypatch, tmp_path):
-    """Property: a source whose timestep axis is stored in reverse order is placed by its times, as the old reindex did."""
+    """Property: a source whose timestep axis is stored in reverse order is placed by its times, as the old reindex
+    did."""
     a = _ready(golden_extractor, monkeypatch)
     _rewrite(_own(a, 1), lambda ds: ds.isel(timestep=slice(None, None, -1)))
     a.process.consolidate_timeseries()
@@ -69,7 +72,8 @@ def test_a_present_verified_event_is_checked_without_any_write(golden_extractor,
 def test_a_crash_between_the_extension_and_the_data_writes_resumes_to_the_reference(
     golden_extractor, monkeypatch, tmp_path
 ):
-    """Property: a raise at the first data write of event 1 leaves the event extended and empty; a rerun completes it."""
+    """Property: a raise at the first data write of event 1 leaves the event extended and empty; a rerun completes
+    it."""
     import hhemt.processing_analysis as pa
 
     a = _ready(golden_extractor, monkeypatch)
@@ -83,7 +87,7 @@ def test_a_crash_between_the_extension_and_the_data_writes_resumes_to_the_refere
 
     with monkeypatch.context() as patched:
         patched.setattr(pa, "append_zarr", crashing)
-        with pytest.raises(Exception):
+        with pytest.raises(RuntimeError, match="injected"):
             a.process.consolidate_timeseries()
     assert [int(v) for v in _group(a)["event_iloc"].values] == [0, 1]
     a.process.consolidate_timeseries()

@@ -1,8 +1,8 @@
 """Reviewer's tests for chunk 1b.1, the verification measure package (design C2, DR-5 to DR-9, DR-11).
 
 Every input here is synthetic and differs from the coder's. Tests named FINDING fail on the reviewed commit; the rest
-pin behaviour the review checked and found correct, with numbers computed independently of the code under test. No solver
-runs.
+pin behaviour the review checked and found correct, with numbers computed independently of the code under test. No
+solver runs.
 """
 
 from __future__ import annotations
@@ -42,6 +42,8 @@ from hhemt.verification.rows import (
     VerificationInputError,
     event_table,
 )
+
+pytestmark = pytest.mark.contract("verification-measures")
 
 G = 9.81
 
@@ -201,8 +203,8 @@ def test_FINDING_a_numpy_float32_nan_measured_value_is_refused_like_a_float_nan(
 
 def test_FINDING_m9_a_treatment_shift_inside_the_repeat_scatter_is_unresolved_not_not_verified():
     # Repeats scatter by 1.0 in both treatments and the on treatment sits 0.5 below the off treatment on either repeat
-    # pairing (0 vs -0.5, 1 vs 0.5), so the effect, 0.5, is hidden by the noise, 1.0. The largest of the four cross pairs
-    # adds the off scatter to the shift (|1 - (-0.5)| = 1.5) and claims an effect beyond the noise.
+    # pairing (0 vs -0.5, 1 vs 0.5), so the effect, 0.5, is hidden by the noise, 1.0. The largest of the four cross
+    # pairs adds the off scatter to the shift (|1 - (-0.5)| = 1.5) and claims an effect beyond the noise.
     r = m9_neutrality("q", np.array([0.0]), np.array([1.0]), np.array([-0.5]), np.array([0.5]))
     assert (r.within_off, r.within_on) == (1.0, 1.0)
     assert r.verdict == UNRESOLVED
@@ -486,8 +488,9 @@ def test_the_verdict_scale_is_the_six_of_dr4():
 
 
 def test_FINDING_k2_bound_without_the_node_depth_inputs_does_not_verify_a_bound_that_needs_them():
-    # DR-8 gives the bound only while the reported maximum node depth stays at or below max_depth; with no depth given the
-    # condition is unknown, so the bound row cannot be VERIFIED (a TypeError for the missing inputs is equally acceptable).
+    # DR-8 gives the bound only while the reported maximum node depth stays at or below max_depth; with no depth
+    # given the condition is unknown, so the bound row cannot be VERIFIED (a TypeError for the missing inputs is
+    # equally acceptable).
     q_cfs = np.array([1.0, 0.8, 0.6])
     dt = np.array([10.0, 10.0, 10.0])
     drained = float((q_cfs * FT3_TO_M3_FACTOR * dt).sum())

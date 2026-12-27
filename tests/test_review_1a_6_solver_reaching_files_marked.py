@@ -1,10 +1,10 @@
 """Review of the solver-reaching test files: they are excluded from the local workstation tier and selected as
 `rivanna_only`.
 
-Three of the nine files first checked here (the two reprocess modules and the launch-environment guard) no longer hold a
-test that needs a solver, so they left the set (DR-4). The launch-environment guard is checked below to be wholly off the
-`rivanna_only` set. The two reprocess modules are split: their rows that start a Snakemake process are `rivanna_only`,
-and their other rows are on the local workstation tier.
+Three of the nine files first checked here (the two reprocess modules and the launch-environment guard) no longer
+hold a test that needs a solver, so they left the set (DR-4). The launch-environment guard is checked below to be
+wholly off the `rivanna_only` set. The two reprocess modules are split: their rows that start a Snakemake process
+are `rivanna_only`, and their other rows are on the local workstation tier.
 
 Each check is a collection-only pytest run in a child process (`--collect-only`), so no solver is compiled or run and
 no test body executes. The node ids the child prints say which items each marker expression selects.

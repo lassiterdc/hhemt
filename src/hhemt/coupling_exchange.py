@@ -309,8 +309,9 @@ def read_exchange_sidefile(path: str | Path, coupling_nodes_file: str | Path) ->
     ProcessingError
         If the file is shorter than its header, carries the older ``SWMM`` header (its value width
         is not recorded, so a record cannot be decoded without guessing it), carries an unknown
-        magic (V2 and V3 decode), a V3 file shorter than its 16-byte header, a width other than 4 or 8, a ``num_nodes`` that differs from the node list's length,
-        no records, or a trailing partial record; or if the node list repeats a name.
+        magic (V2 and V3 decode), a V3 file shorter than its 16-byte header, a width other than 4 or 8, a
+        ``num_nodes`` that differs from the node list's length, no records, or a trailing partial record; or if
+        the node list repeats a name.
     """
     path = Path(path)
     node_ids = tuple(line.strip() for line in Path(coupling_nodes_file).read_text().splitlines() if line.strip())
