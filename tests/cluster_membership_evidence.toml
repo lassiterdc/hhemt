@@ -2787,7 +2787,7 @@ nodes = [
   "tests/test_review_1a5_layout_migration.py::test_stores_under_member_and_legacy_sub_analysis_trees_are_converted[subanalyses-sa_1]",
   "tests/test_review_1a5_layout_migration.py::test_the_converted_units_equal_the_toolkits_unit_table_for_all_three_names",
   "tests/test_review_1l1_layout_39.py::test_a_folder_holding_both_names_is_a_conflict_that_changes_neither_file",
-  "tests/test_review_1l1_layout_39.py::test_a_result_left_as_unreadable_is_renamed_by_restating_38_and_migrating_again",
+  "tests/test_review_1l1_layout_39.py::test_an_unreadable_result_refuses_and_is_renamed_by_migrating_again_once_readable",
   "tests/test_review_3c10_unread_settings.py::test_every_run_entry_file_and_every_generated_target_file_is_rewritten",
   "tests/test_review_migration_followups.py::test_a_validation_report_naming_a_variable_whose_tier_it_does_not_record_is_refused_with_nothing_written[variable]",
   "tests/test_review_migration_followups.py::test_a_validation_report_naming_a_variable_whose_tier_it_does_not_record_is_refused_with_nothing_written[variables]",
@@ -2795,6 +2795,25 @@ nodes = [
   "tests/test_review_migration_followups.py::test_the_string_swap_leaves_an_indexed_store_whose_other_arrays_are_unchanged[indexed_before]",
   "tests/test_review_migration_followups.py::test_the_string_swap_leaves_an_indexed_store_whose_other_arrays_are_unchanged[unindexed_before]",
   "tests/test_review_migration_followups.py::test_validation_reports_at_any_depth_are_renamed_in_variable_and_variables_and_nothing_else",
+  "tests/test_review_system_directory_migration.py::test_a_scrubbed_bundle_config_and_a_symlinked_directory",
+  "tests/test_review_system_directory_migration.py::test_a_system_failure_after_the_analysis_is_completed_by_a_second_run",
+  "tests/test_review_system_directory_migration.py::test_an_unsearchable_event_folder_refuses_without_recording[False]",
+  "tests/test_review_system_directory_migration.py::test_an_unsearchable_event_folder_refuses_without_recording[True]",
+  "tests/test_review_system_directory_migration.py::test_another_analysis_below_the_system_directory_refuses_without_a_write",
+  "tests/test_review_system_directory_migration.py::test_the_chain_runs_over_a_system_directory_from_any_older_record[15]",
+  "tests/test_review_system_directory_migration.py::test_the_chain_runs_over_a_system_directory_from_any_older_record[18]",
+  "tests/test_review_system_directory_migration.py::test_the_chain_runs_over_a_system_directory_from_any_older_record[1]",
+  "tests/test_review_system_directory_migration.py::test_the_chain_runs_over_a_system_directory_from_any_older_record[21]",
+  "tests/test_review_system_directory_migration.py::test_the_chain_runs_over_a_system_directory_from_any_older_record[26]",
+  "tests/test_review_system_directory_migration.py::test_the_chain_runs_over_a_system_directory_from_any_older_record[27]",
+  "tests/test_review_system_directory_migration.py::test_the_chain_runs_over_a_system_directory_from_any_older_record[30]",
+  "tests/test_review_system_directory_migration.py::test_the_chain_runs_over_a_system_directory_from_any_older_record[34]",
+  "tests/test_review_system_directory_migration.py::test_the_chain_runs_over_a_system_directory_from_any_older_record[36]",
+  "tests/test_review_system_directory_migration.py::test_the_chain_runs_over_a_system_directory_from_any_older_record[37]",
+  "tests/test_review_system_directory_migration.py::test_the_chain_runs_over_a_system_directory_from_any_older_record[38]",
+  "tests/test_review_system_directory_migration.py::test_the_chain_runs_over_a_system_directory_from_any_older_record[8]",
+  "tests/test_review_system_directory_migration.py::test_the_config_arguments_a_snakefile_states_are_read_back",
+  "tests/test_review_system_directory_migration.py::test_the_printed_command_survives_an_analysis_path_holding_a_space",
   "tests/test_review_v0028_migration.py::test_a_migrated_store_equals_a_freshly_stamped_one_for_every_summary_variable",
   "tests/test_review_v0028_migration.py::test_a_netcdf_store_is_renamed_and_rewritten_atomically",
   "tests/test_review_v0028_migration.py::test_a_second_pass_over_a_migrated_identity_artifact_and_verdict_plans_nothing",
@@ -4481,6 +4500,18 @@ nodes = [
   "tests/test_version_migration_swmm_run_variables.py::test_an_unindexed_store_stays_unindexed",
   "tests/test_version_migration_swmm_run_variables.py::test_fixture_stores_hold_the_three_figures_as_attributes_before_the_migration",
   "tests/test_version_migration_swmm_run_variables.py::test_the_migration_writes_scalar_variables_with_equal_values_and_removes_the_attributes",
+  "tests/test_version_migration_system_directory.py::test_a_regular_analysis_without_a_members_folder_migrates_from_layout_18",
+  "tests/test_version_migration_system_directory.py::test_a_second_analysis_leaves_the_migrated_system_directory_unchanged",
+  "tests/test_version_migration_system_directory.py::test_a_system_directory_that_needs_nothing_is_left_as_it_is[current]",
+  "tests/test_version_migration_system_directory.py::test_a_system_directory_that_needs_nothing_is_left_as_it_is[no-record]",
+  "tests/test_version_migration_system_directory.py::test_a_tree_walking_migration_of_the_system_directory_touches_no_analysis_below_it[analysis]",
+  "tests/test_version_migration_system_directory.py::test_a_tree_walking_migration_of_the_system_directory_touches_no_analysis_below_it[system]",
+  "tests/test_version_migration_system_directory.py::test_an_analysis_outside_its_system_directory_migrates_that_one_and_not_its_parent",
+  "tests/test_version_migration_system_directory.py::test_an_untold_system_directory_is_named_by_a_printed_command_that_works[config-states-analysis-dir]",
+  "tests/test_version_migration_system_directory.py::test_an_untold_system_directory_is_named_by_a_printed_command_that_works[parent-is-no-system]",
+  "tests/test_version_migration_system_directory.py::test_the_construction_warning_names_the_command_that_repairs_it",
+  "tests/test_version_migration_system_directory.py::test_the_default_layout_migrates_the_system_directory_and_a_dry_run_writes_nothing[parent-folder-only]",
+  "tests/test_version_migration_system_directory.py::test_the_default_layout_migrates_the_system_directory_and_a_dry_run_writes_nothing[recorded-config]",
   "tests/test_version_migration_v0028.py::test_a_cross_sim_artifact_refuses_a_name_that_is_ambiguous_between_tiers_and_maps_the_one_it_fixes",
   "tests/test_version_migration_v0028.py::test_a_refusal_in_one_store_stops_the_whole_tree_even_beside_a_migratable_store",
   "tests/test_version_migration_v0028.py::test_a_second_run_plans_nothing",
@@ -4537,9 +4568,13 @@ nodes = [
   "tests/test_version_migration_v0034.py::test_a_stored_role_model_names_the_moved_level_file_after_the_migration_and_a_second_run_changes_no_byte",
   "tests/test_version_migration_v0034.py::test_a_tree_stamped_33_again_after_the_move_changes_no_byte",
   "tests/test_version_migration_v0034.py::test_the_v33_fixture_migrates_to_the_v34_fixture_byte_for_byte",
+  "tests/test_version_migration_v0039.py::test_a_chain_that_refuses_at_39_records_38_and_continues_from_there",
   "tests/test_version_migration_v0039.py::test_a_plan_that_is_not_a_finished_unrecorded_result_stays_and_is_reported",
+  "tests/test_version_migration_v0039.py::test_an_unreadable_plan_in_any_folder_refuses_before_any_rename_or_record[apply]",
+  "tests/test_version_migration_v0039.py::test_an_unreadable_plan_in_any_folder_refuses_before_any_rename_or_record[dry-run]",
   "tests/test_version_migration_v0039.py::test_an_unstamped_member_tree_with_an_unrecorded_plan_is_not_stamped",
   "tests/test_version_migration_v0039.py::test_each_folder_and_a_member_is_listed_dry_renamed_on_apply_and_complete",
+  "tests/test_version_migration_v0039.py::test_every_unsearchable_folder_is_named_with_the_way_on",
   "tests/test_version_migration_v0039.py::test_prepare_launch_inputs_refuses_an_unmigrated_tree_with_no_file_changed[stamped-38]",
   "tests/test_version_migration_v0039.py::test_prepare_launch_inputs_refuses_an_unmigrated_tree_with_no_file_changed[unstamped]",
   "tests/test_version_migration_v0039.py::test_prepare_launch_inputs_starts_no_stage_on_a_migrated_folder",
@@ -11850,4 +11885,21 @@ nodes = [
   "tests/test_zenodo_roundtrip_light_unit.py::test_a_byte_mismatch_is_never_swallowed_by_the_retry",
   "tests/test_zenodo_roundtrip_light_unit.py::test_a_record_that_is_not_served_yet_is_retried_until_it_appears",
   "tests/test_zenodo_roundtrip_light_unit.py::test_the_light_round_trip_passes_against_a_fake_zenodo_and_the_doi_parses_to_the_record_id",
+]
+
+[[unproven]]
+kind = "site"
+key = "tests/test_review_system_directory_migration.py::test_an_unsearchable_event_folder_refuses_without_recording::pytest.mark.skipif#1"
+reason = "@pytest.mark.skipif(os.geteuid() == 0, reason=\"root ignores directory permissions\")"
+nodes = [
+  "tests/test_review_system_directory_migration.py::test_an_unsearchable_event_folder_refuses_without_recording[False]",
+  "tests/test_review_system_directory_migration.py::test_an_unsearchable_event_folder_refuses_without_recording[True]"
+]
+
+[[unproven]]
+kind = "hole"
+key = "tests/test_review_system_directory_migration.py::test_a_system_failure_after_the_analysis_is_completed_by_a_second_run::value-call#1"
+reason = "no [[hole]] row"
+nodes = [
+  "tests/test_review_system_directory_migration.py::test_a_system_failure_after_the_analysis_is_completed_by_a_second_run"
 ]

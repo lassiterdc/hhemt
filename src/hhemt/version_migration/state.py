@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import tempfile
 import warnings
 from dataclasses import asdict, dataclass, field
@@ -106,7 +107,7 @@ def read_version_file(target_dir: Path) -> VersionState | None:
             f"{vf} exists but does not parse as a layout-version record ({type(exc).__name__}: "
             f"{exc}). The tree's layout version is therefore unknown and no operation may "
             f"assume it. Inspect the file; if it is unrecoverable, restate the tree's version "
-            f"explicitly with `python -m hhemt.version_migration baseline {target_dir} {{N}}`."
+            f"explicitly with `python -m hhemt.version_migration baseline {shlex.quote(str(target_dir))} {{N}}`."
         ) from exc
 
 
@@ -174,16 +175,24 @@ def stamp_new_target(target_dir: Path, layout_version: int, *, mode: str = "fres
                     f"layout version and this helper only stamps targets that have none. "
                     f"Migration is forward-only. If this tree is OLDER than the build, "
                     f"migrate it with `python -m hhemt.version_migration migrate "
-                    f"{target_dir} --apply` (it dry-runs without --apply); if it is NEWER, "
+                    f"{shlex.quote(str(target_dir))} --apply` (it dry-runs without --apply); if it is NEWER, "
                     f"there is no downgrade -- use a toolkit matching the tree. To restate "
                     f"the tree's own claim instead, `python -m hhemt.version_migration "
-                    f"baseline {target_dir} {layout_version} --force`"
+                    f"baseline {shlex.quote(str(target_dir))} {layout_version} --force`"
                 ),
             )
+        if existing.layout_version < layout_version:
+            quoted = shlex.quote(str(target_dir))
+            remedy = (
+                f"Migrate the tree with `python -m hhemt.version_migration migrate {quoted} --apply` "
+                f"(without --apply it only lists the changes)."
+            )
+        else:
+            remedy = "There is no downgrade; use a toolkit matching the tree."
         warnings.warn(
             f"{_version_file(target_dir)} states layout_version {existing.layout_version} "
             f"but this build is at {layout_version}; leaving the record as-is rather than "
-            f"relabelling it. Migrate the tree before relying on its layout.",
+            f"relabelling it. {remedy}",
             stacklevel=2,
         )
         return existing
@@ -195,7 +204,7 @@ def stamp_new_target(target_dir: Path, layout_version: int, *, mode: str = "fres
                 f"refusing to stamp {_version_file(target_dir)} at {layout_version}: the tree "
                 f"carries migratable content but states no layout version, so its version is "
                 f"UNRECOGNIZED and assigning the current one would be a guess. Inspect it, "
-                f"then restate it with `baseline {target_dir} {{N}}`"
+                f"then restate it with `baseline {shlex.quote(str(target_dir))} {{N}}`"
             ),
         )
     state = VersionState.fresh(layout_version, _toolkit_version())

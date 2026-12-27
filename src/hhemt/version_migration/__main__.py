@@ -12,11 +12,12 @@ Usage:
 from __future__ import annotations
 
 import logging
+import shlex
 from pathlib import Path
 
 import typer
 
-from hhemt.version_migration import runner
+from hhemt.version_migration import runner, state
 from hhemt.version_migration.exceptions import (
     BaselineRequiredError,
     LayoutVersionError,
@@ -60,7 +61,10 @@ def migrate(
     system_config: Path | None = typer.Option(
         None,
         "--system-config",
-        help=("Path to system YAML (required for migrations that need slug derivation, e.g., V0001)"),
+        help=(
+            "Path to the system YAML. Names the system directory to migrate with the analysis, and with "
+            "--analysis-config serves migrations that need slug derivation, e.g., V0001"
+        ),
     ),
     analysis_config: Path | None = typer.Option(
         None,
@@ -68,18 +72,61 @@ def migrate(
         help=("Path to analysis YAML (required for migrations that need slug derivation, e.g., V0001)"),
     ),
 ) -> None:
+    """Migrate TARGET_DIR, then the system directory of the analysis in TARGET_DIR."""
     cfg_paths: dict[str, Path] | None = None
     if system_config is not None and analysis_config is not None:
         cfg_paths = {"system": system_config, "analysis": analysis_config}
+    target_is_system = runner.is_system_directory(target_dir)
     try:
-        result = runner.run_migration(target_dir, target=target, apply=apply, cfg_paths=cfg_paths)
+        result = runner.run_migration(
+            target_dir, target=target, apply=apply, cfg_paths=cfg_paths, skip_nested_analyses=target_is_system
+        )
+        typer.echo(_summary(result))
+        if not target_is_system:
+            _migrate_system_directories(target_dir, result.target_version, apply, system_config, cfg_paths)
     except MigrationError as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(code=_exit_code_for(exc)) from exc
-    typer.echo(
+
+
+def _summary(result: runner.RunResult) -> str:
+    return (
         f"current={result.current_version}, target={result.target_version}, "
         f"planned={result.migrations_planned}, applied={result.migrations_applied}"
     )
+
+
+def _migrate_system_directories(
+    analysis_dir: Path,
+    target: int,
+    apply: bool,
+    system_config: Path | None,
+    cfg_paths: dict[str, Path] | None,
+) -> None:
+    """Bring each system directory of ``analysis_dir`` that has an older layout record to ``target``."""
+    directories, unused = runner.find_system_directories(analysis_dir, system_config)
+    for directory in directories:
+        if directory == analysis_dir.resolve():
+            continue
+        record = state.read_version_file(directory)
+        if record is None:
+            typer.echo(f"system directory {directory}: no layout record, left as it is")
+        elif record.layout_version >= target:
+            typer.echo(f"system directory {directory}: at layout_version={record.layout_version}, left as it is")
+        else:
+            typer.echo(f"system directory {directory}:")
+            result = runner.run_migration(
+                directory, target=target, apply=apply, cfg_paths=cfg_paths, skip_nested_analyses=True
+            )
+            typer.echo(f"system directory {directory}: {_summary(result)}")
+    for reason in unused:
+        typer.echo(f"system directory not located: {reason}")
+    if unused or not directories:
+        typer.echo(
+            f"If the system directory of {analysis_dir} has an older layout, migrate it with "
+            f"`python -m hhemt.version_migration migrate {shlex.quote(str(analysis_dir))} --target {target} "
+            f"--system-config SYSTEM_CONFIG.yaml --apply`, naming the system config this analysis runs with."
+        )
 
 
 @app.command()

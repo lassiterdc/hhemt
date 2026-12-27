@@ -202,6 +202,8 @@ class MigrationContext:
         parent_path = Path(parent)
         pattern = re.compile(match_regex)
         expected_set = set(expected_slugs) if expected_slugs else None
+        if not parent_path.is_dir():
+            return
         for entry in sorted(parent_path.iterdir()):
             if not entry.is_dir():
                 continue
@@ -292,6 +294,8 @@ class MigrationContext:
     def _apply_prune_orphans(self, parent: str, expected_set: list[str]) -> None:
         parent_path = Path(parent)
         keep = set(expected_set)
+        if not parent_path.is_dir():
+            return
         for entry in parent_path.iterdir():
             if entry.is_dir() and entry.name not in keep:
                 # EXEMPT-DU: migration-primitive

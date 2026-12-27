@@ -13,8 +13,11 @@ runner.py constructs one per migration.
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
 from pathlib import Path
+
+import yaml
 
 from hhemt.version_migration import registry, state
 from hhemt.version_migration.constants import (
@@ -110,6 +113,7 @@ def run_migration(
     target: int | None = None,
     apply: bool = False,
     cfg_paths: dict[str, Path] | None = None,
+    skip_nested_analyses: bool = False,
 ) -> RunResult:
     """Plan the migration sequence for ``target_dir`` and apply the sequence when ``apply`` is true.
 
@@ -121,6 +125,10 @@ def run_migration(
     Migrations whose ``upgrade()`` calls
     ``ctx.build_expected_slugs_for_current_version()`` require ``cfg_paths``. V0001 is the current case.
     Other migrations ignore ``cfg_paths``.
+
+    ``skip_nested_analyses`` is for a system directory. Some migrations walk the whole tree under ``target_dir``.
+    With ``skip_nested_analyses`` set, no operation of a migration touches an analysis directory held below
+    ``target_dir``.
     """
     target = LAYOUT_VERSION if target is None else target
     current = _resolve_current(target_dir)
@@ -174,6 +182,8 @@ def run_migration(
                 op_index=len(ctx.plan),
                 reason=str(exc),
             ) from exc
+        if skip_nested_analyses:
+            ctx.plan = [op for op in ctx.plan if not _touches_nested_analysis(op.args.values(), target_dir)]
         for op in ctx.plan:
             print(f"[V{m.version_to:04d}] {op}", flush=True)
         if apply:
@@ -188,6 +198,91 @@ def run_migration(
         migrations_applied=applied,
         applied=apply,
     )
+
+
+#: An analysis directory holds at least one of these; a system directory holds none at its root.
+_ANALYSIS_MARKERS = (
+    "_version.json",
+    "log.json",
+    "cfg_analysis.yaml",
+    "Snakefile",
+    "sims",
+    "members",
+    "subanalyses",
+    "analysis_datatree.zarr",
+    "experiment_datatree.zarr",
+    "sensitivity_datatree.zarr",
+)
+
+_SNAKEFILE_SYSTEM_CONFIG = re.compile(r"""--system-config[ =]+([^\s'"\\]+)""")
+
+
+def is_system_directory(target_dir: Path) -> bool:
+    """True when ``target_dir`` holds the system log and no analysis log."""
+    return (target_dir / "system_log.json").is_file() and not (target_dir / "log.json").is_file()
+
+
+def _touches_nested_analysis(values, system_dir: Path) -> bool:
+    for value in values:
+        if not isinstance(value, str | Path) or not Path(value).is_relative_to(system_dir):
+            continue
+        path = Path(value)
+        while path != system_dir:
+            if any((path / marker).exists() for marker in _ANALYSIS_MARKERS):
+                return True
+            path = path.parent
+    return False
+
+
+def find_system_directories(analysis_dir: Path, system_config: Path | None = None) -> tuple[list[Path], list[str]]:
+    """The system directories of the analysis at ``analysis_dir``, and why any other candidate was rejected.
+
+    The answer comes from system configs. ``system_config`` is read when given. Without that argument, the configs
+    that the analysis records are read, namely the ``--system-config`` of every Snakefile and the ``cfg_system.yaml``
+    of the analysis. The generated per-target configs are read in both cases.
+
+    An analysis with no such config is placed by the parent folder. The parent must hold both a layout record and a
+    system log, and the stored analysis config must state no ``analysis_dir``. An empty list means the system
+    directory is unknown.
+    """
+    configs: list[Path] = [system_config] if system_config is not None else []
+    if system_config is None:
+        for snakefile in sorted(analysis_dir.glob("Snakefile*")):
+            if snakefile.is_file():
+                text = snakefile.read_text(errors="replace")
+                configs.extend(analysis_dir / match for match in _SNAKEFILE_SYSTEM_CONFIG.findall(text))
+        if (analysis_dir / "cfg_system.yaml").is_file():
+            configs.append(analysis_dir / "cfg_system.yaml")
+    configs.extend(sorted((analysis_dir / "_generated").glob("target_*.yaml")))
+
+    found: dict[Path, None] = {}
+    unused: list[str] = []
+    for config in dict.fromkeys(configs):
+        try:
+            stated = yaml.safe_load(config.read_text())["system_directory"]
+            directory = Path(stated)
+        except (OSError, ValueError, KeyError, TypeError, yaml.YAMLError) as exc:
+            unused.append(f"{config} states no readable system_directory ({type(exc).__name__}: {exc})")
+            continue
+        if directory.is_absolute() and directory.is_dir():
+            found[directory.resolve()] = None
+        else:
+            unused.append(f"{config} names system_directory {stated!r}, which is no directory here")
+    if configs:
+        return list(found), unused
+
+    parent = analysis_dir.resolve().parent
+    if not (is_system_directory(parent) and state.read_version_file(parent) is not None):
+        return [], ["the analysis records no system config and its parent folder is not a system directory"]
+    stored = analysis_dir / "cfg_analysis.yaml"
+    if stored.is_file():
+        try:
+            explicit = yaml.safe_load(stored.read_text()).get("analysis_dir")
+        except (OSError, ValueError, AttributeError, yaml.YAMLError) as exc:
+            return [], [f"{stored} cannot be read ({type(exc).__name__}: {exc})"]
+        if explicit is not None:
+            return [], [f"the analysis records no system config and {stored} states its own analysis_dir"]
+    return [parent], []
 
 
 def _construct_context(

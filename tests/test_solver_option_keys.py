@@ -7,6 +7,8 @@ The rows of ``triton_cfg.SOLVER_OPTIONS`` are cfg keys that a build reads throug
 
 from __future__ import annotations
 
+import shlex
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -30,6 +32,17 @@ _VALUES = {
     "swmm_flood_head_cap": 1,
 }
 _UNLISTED_SHA = "0" * 40
+
+# The keys src/config_utils.h of one solver commit reads; the first line names the commit.
+_HEADER_KEYS = Path(__file__).parent / "fixtures" / "solver_config_keys.txt"
+# Drops /* */ and // comments, whichever opens first, and keeps string literals.
+_DROP_COMMENTS = r"""perl -0pe 's{("(?:\\.|[^"\\\n])*")|/\*.*?\*/|//[^\n]*}{$1}gs'"""
+_TAKE_THE_LIST = (
+    "take the list again from a clone of the TRITON fork, writing into this repository: "
+    f"{{ echo '# commit: {SHA_TRITON_CUSTOM_OPTION_KEYS_PIN}'; "
+    f"git show {SHA_TRITON_CUSTOM_OPTION_KEYS_PIN}:src/config_utils.h | {_DROP_COMMENTS} | "
+    f"grep -o 'argsd(\"[^\"]*\"' | cut -d'\"' -f2 | LC_ALL=C sort -u; }} > {shlex.quote(str(_HEADER_KEYS))}"
+)
 
 
 def _clone(path, *, without: str | None = None):
@@ -102,6 +115,17 @@ def test_a_container_image_needs_a_commit_listed_for_the_key(tmp_path, monkeypat
             scen._generate_TRITON_SWMM_cfg()
         assert caught.value.field == field
         assert not cfg.exists()
+
+
+def test_the_recorded_key_list_is_the_pinned_commits():
+    header = _HEADER_KEYS.read_text().splitlines()[0]
+    assert header == f"# commit: {SHA_TRITON_CUSTOM_OPTION_KEYS_PIN}", _TAKE_THE_LIST
+
+
+@pytest.mark.parametrize("option", SOLVER_OPTIONS, ids=lambda option: option.key)
+def test_a_key_is_listed_for_the_pin_exactly_when_the_pinned_header_reads_it(option):
+    keys = set(_HEADER_KEYS.read_text().splitlines()[1:])
+    assert (option.key in keys) == (SHA_TRITON_CUSTOM_OPTION_KEYS_PIN in option.container_shas)
 
 
 def test_nothing_written_reads_no_build():
