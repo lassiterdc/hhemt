@@ -81,6 +81,7 @@ def test_reprocess_refuses_when_layout_outdated(golden_multisim_analysis):
 
 
 @pytest.mark.requires_snakemake_subprocess
+@pytest.mark.rivanna_only
 def test_reprocess_idempotent_when_current(golden_multisim):
     """When ``_version.json`` is already at current ``LAYOUT_VERSION``,
     reprocess() must not re-write the file (stamp_new_target is idempotent

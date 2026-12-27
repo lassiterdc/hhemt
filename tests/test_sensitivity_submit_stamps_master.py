@@ -30,8 +30,7 @@ def _stamped_version(analysis_dir: Path) -> int | None:
 
 
 @pytest.mark.contract("sensitivity-submit-stamp")
-@pytest.mark.requires_snakemake_subprocess
-def test_direct_sensitivity_submit_stamps_the_master(synth_sensitivity_analysis):
+def test_direct_sensitivity_submit_stamps_the_master(synth_sensitivity_analysis, monkeypatch):
     """Property: a direct submit on the sensitivity facade leaves `_version.json` at the current
     layout version in the master's analysis directory.
 
@@ -47,11 +46,22 @@ def test_direct_sensitivity_submit_stamps_the_master(synth_sensitivity_analysis)
 
     A second correct implementation that still passes: any lazy stamp that writes the current
     layout version to the master's analysis directory on this path.
+
+    The builder's submit is stubbed: the stamp is written by the facade above the hand-off to the
+    builder, so no Snakemake process is needed to observe it.
     """
     analysis = synth_sensitivity_analysis
     facade = analysis.sensitivity
     analysis_dir = Path(facade.experiment.analysis_paths.analysis_dir)
+    handed_off: list[dict] = []
+
+    def _stub_submit(**kwargs):
+        handed_off.append(kwargs)
+        return {"success": True, "mode": "local"}
+
+    monkeypatch.setattr(facade._workflow_builder, "submit_workflow", _stub_submit)
 
     facade.submit_workflow(mode="local", dry_run=True, verbose=False)
 
+    assert handed_off, "control: the facade reached the hand-off to the builder"
     assert _stamped_version(analysis_dir) == LAYOUT_VERSION

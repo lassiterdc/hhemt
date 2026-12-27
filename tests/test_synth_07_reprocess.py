@@ -52,6 +52,7 @@ def _zarr_mtime_target(zarr):
     return zgroup_sentinel if zgroup_sentinel.exists() else zarr
 
 
+@pytest.mark.rivanna_only
 def test_reprocess_consolidate_default_preserves_zarr(golden_multisim):
     """With the default ``regenerate_existing=False``, reprocess(consolidate)
     leaves sim flags untouched, PRESERVES the consolidated zarr (mtime
@@ -95,6 +96,7 @@ def test_reprocess_consolidate_default_preserves_zarr(golden_multisim):
     )
 
 
+@pytest.mark.rivanna_only
 def test_reprocess_consolidate_regenerate_existing_rebuilds_zarr(golden_multisim_two_pass):
     """With ``regenerate_existing=True``, reprocess(consolidate) deletes and
     rebuilds the consolidated zarr (mtime advances); sim flags untouched."""
@@ -154,6 +156,7 @@ def test_consolidate_to_datatree_rebuilds_when_log_incomplete(golden_multisim_tw
     )
 
 
+@pytest.mark.rivanna_only
 def test_reprocess_render_only(golden_multisim):
     """Reprocess(start_with='render') re-renders the report against existing
     plots without re-firing consolidate or sim rules.
@@ -177,6 +180,7 @@ def test_reprocess_render_only(golden_multisim):
     )
 
 
+@pytest.mark.rivanna_only
 def test_reprocess_proceeds_with_submitted_workers_no_orchestrator(golden_multisim):
     """Reprocess PROCEEDS when ``_submitted/`` sim-WORKER sentinels are
     present but no live ``_orchestrator/`` DRIVER sentinel exists.
@@ -286,6 +290,7 @@ def test_reprocess_refusal_does_not_destroy_the_report(golden_multisim, monkeypa
         report_html.unlink(missing_ok=True)
 
 
+@pytest.mark.rivanna_only
 def test_reprocess_never_calls_input_even_with_stale_lock(golden_multisim, monkeypatch):
     """Non-TTY no-hang: even with the non-interactive lock-clear env var
     UNSET and a stale ``.snakemake/locks/*.lock`` planted (the exact condition
@@ -392,6 +397,7 @@ def test_dry_run_submit_workflow_leaves_no_orchestrator_sentinel(golden_multisim
             (orch_dir / name).unlink(missing_ok=True)
 
 
+@pytest.mark.rivanna_only
 def test_reprocess_dry_run_no_destructive_mutation(golden_multisim):
     """analysis.reprocess(dry_run=True, start_with='consolidate') must NOT
     delete analysis_datatree.zarr nor re-stamp the analysis-scope _du.json. The

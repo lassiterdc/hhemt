@@ -2479,21 +2479,20 @@ sys.meta_path.insert(0, _ClearDirty())
 
 
 def _ready_golden_multisim(analysis, monkeypatch, tmp_path):
-    """Prepare a constructed multi-sim golden for a real reprocess: Snakefile written, interpreter on ``PATH``,
-    identity shim on the children's ``PYTHONPATH``, and the consolidation build declared stale-but-acceptable
-    (``HHEMT_DECLARE_STALE_BUILD=1``, the operator escape of ``provenance.store_build_mismatch``). A golden's log
-    carries no consolidation build stamp and an absent stamp is always a mismatch, so without the declaration the
-    build gate rebuilds the consolidated store unconditionally, which would fail the row that asserts PRESERVATION
-    and pass the row that asserts an mtime ADVANCE vacuously."""
-    from tests.fixtures.golden_trees import dry_run_plan
-
+    """Prepare a constructed multi-sim golden for a reprocess: Snakefile written (not planned, so that building the
+    fixture starts no process), interpreter on ``PATH``, identity shim on the children's ``PYTHONPATH``, and the
+    consolidation build declared stale-but-acceptable (``HHEMT_DECLARE_STALE_BUILD=1``, the operator escape of
+    ``provenance.store_build_mismatch``). A golden's log carries no consolidation build stamp and an absent stamp is
+    always a mismatch, so without the declaration the build gate rebuilds the consolidated store unconditionally, which
+    would fail the row that asserts PRESERVATION and pass the row that asserts an mtime ADVANCE vacuously."""
     shim_dir = tmp_path / "identity_shim"
     shim_dir.mkdir()
     (shim_dir / "sitecustomize.py").write_text(_IDENTITY_SHIM)
     monkeypatch.setenv("PYTHONPATH", os.pathsep.join(filter(None, [str(shim_dir), os.environ.get("PYTHONPATH", "")])))
     monkeypatch.setenv("PATH", os.pathsep.join([str(Path(sys.executable).parent), os.environ.get("PATH", "")]))
     monkeypatch.setenv("HHEMT_DECLARE_STALE_BUILD", "1")
-    dry_run_plan(analysis)
+    snakefile = Path(analysis.analysis_paths.analysis_dir) / "Snakefile"
+    snakefile.write_text(analysis._workflow_builder.generate_snakefile_content(), encoding="utf-8")
     return analysis
 
 

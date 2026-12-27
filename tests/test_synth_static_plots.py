@@ -183,6 +183,7 @@ def test_static_plots_facade_empty_configs_raises(synth_multi_sim_analysis):
 @pytest.mark.contract("static-plots-render")
 @pytest.mark.slow
 @pytest.mark.requires_snakemake_subprocess
+@pytest.mark.rivanna_only
 def test_static_plots_generates_publication_figure(golden_multisim_analysis, tmp_path):
     """static_plots() produces static_plots/{plot_id}.pdf for the peak-flood-depth
     exemplar, distributed via the local executor, with a bare-output Snakefile."""
@@ -203,6 +204,7 @@ def test_static_plots_generates_publication_figure(golden_multisim_analysis, tmp
 @pytest.mark.contract("static-plots-render")
 @pytest.mark.slow
 @pytest.mark.requires_snakemake_subprocess
+@pytest.mark.rivanna_only
 def test_static_plots_generates_conduit_flow_figure(golden_multisim_analysis, tmp_path):
     """Phase 3: static_plots() produces static_plots/{plot_id}.pdf via the
     publication static_cfg branch on the per-sim conduit-flow renderer (per-sim —
@@ -231,6 +233,7 @@ def test_static_plots_generates_conduit_flow_figure(golden_multisim_analysis, tm
 @pytest.mark.contract("static-plots-render")
 @pytest.mark.slow
 @pytest.mark.requires_snakemake_subprocess
+@pytest.mark.rivanna_only
 def test_static_plots_generates_system_overview_figure(golden_multisim_analysis, tmp_path):
     """Phase 2: static_plots() produces static_plots/system_overview.pdf via the
     publication static_cfg branch on the system-overview renderer (system-level —
@@ -258,6 +261,7 @@ def test_static_plots_generates_system_overview_figure(golden_multisim_analysis,
 @pytest.mark.contract("static-plots-render")
 @pytest.mark.slow
 @pytest.mark.requires_snakemake_subprocess
+@pytest.mark.rivanna_only
 def test_static_plots_generates_sensitivity_benchmarking_figure(golden_extractor, tmp_path):
     """Phase 4: static_plots() produces static_plots/{plot_id}.pdf via the publication
     static_cfg branch on the sensitivity-benchmarking renderer (the chart-shaped,

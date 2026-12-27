@@ -114,6 +114,7 @@ def _two_bundles(analysis, tmp_path):
     return dir_a, dir_b
 
 
+@pytest.mark.rivanna_only
 def test_combine_pip2_roundtrip(golden_rendered, tmp_path):
     """Property: two golden-derived bundles combine into one bundle whose crate lists both
     child crates by reference, and whose single report carries every fixed combined category,

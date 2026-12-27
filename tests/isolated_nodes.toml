@@ -131,11 +131,6 @@ group = "gating"
 reason = "launch"
 
 [[node]]
-id = "tests/test_sensitivity_submit_stamps_master.py::test_direct_sensitivity_submit_stamps_the_master"
-group = "gating"
-reason = "launch"
-
-[[node]]
 id = "tests/test_synth_delete.py::test_delete_override_in_flight_bypasses_guard"
 group = "gating"
 reason = "launch"
