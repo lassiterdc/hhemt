@@ -211,6 +211,8 @@ def judge_union_summary(report: Report, summary: Mapping, candidate: str, allowe
     for key in ("failed", "unevaluated", "absent"):
         if report.counts[f"union_{key}"]:
             report.refusals.append(f"union summary: {report.counts[f'union_{key}']} test(s) {key}")
+    if report.counts["union_covered"] <= 0:
+        report.refusals.append("union summary: no test is covered")
     not_attempted = read_node_list(summary.get("declared_not_attempted"), "union summary: declared_not_attempted")
     if not_attempted is None:
         report.refusals.append("union summary: no declared_not_attempted list")
@@ -220,6 +222,9 @@ def judge_union_summary(report: Report, summary: Mapping, candidate: str, allowe
     if incidental is None:
         report.refusals.append("union summary: no incidental_skips list")
         incidental = []
+    duplicates = len(incidental) - len(set(incidental))
+    if duplicates:
+        report.refusals.append(f"union summary: {duplicates} duplicate incidental skip id(s)")
     if report.counts["union_incidental_skips"] != len(incidental):
         report.refusals.append(
             f"union summary: counts.incidental_skips={report.counts['union_incidental_skips']} "

@@ -137,6 +137,24 @@ def _with_extra_skip(summary: dict, node: str) -> dict:
     return summary
 
 
+def _with_duplicate_skip(summary: dict) -> dict:
+    summary["incidental_skips"].append(summary["incidental_skips"][0])
+    summary["counts"]["incidental_skips"] += 1
+    summary["counts"]["covered"] -= 1
+    return summary
+
+
+def _with_no_tests(summary: dict) -> dict:
+    summary["incidental_skips"] = []
+    summary["counts"] = {**summary["counts"], "collected": 0, "covered": 0, "incidental_skips": 0}
+    return summary
+
+
+def _with_only_skips(summary: dict) -> dict:
+    summary["counts"] = {**summary["counts"], "collected": len(summary["incidental_skips"]), "covered": 0}
+    return summary
+
+
 @pytest.mark.parametrize(
     ("mutate", "fragment"),
     [
@@ -147,6 +165,9 @@ def _with_extra_skip(summary: dict, node: str) -> dict:
         (lambda s: _with_count(s, "unevaluated", 2), "2 test(s) unevaluated"),
         (lambda s: _with_count(s, "absent", 1), "1 test(s) absent"),
         (lambda s: _with_count(s, "covered", N - len(_allowed()) - 1), "is not collected"),
+        (lambda s: _with_no_tests(s), "no test is covered"),
+        (lambda s: _with_only_skips(s), "no test is covered"),
+        (lambda s: _with_duplicate_skip(s), "duplicate incidental skip id(s)"),
         (lambda s: {**s, "declared_not_attempted": ["tests/test_x.py::test_a"]}, "declared but not attempted"),
         (lambda s: {k: v for k, v in s.items() if k != "declared_not_attempted"}, "no declared_not_attempted list"),
         (lambda s: {k: v for k, v in s.items() if k != "incidental_skips"}, "no incidental_skips list"),
