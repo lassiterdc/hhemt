@@ -25,6 +25,8 @@ from hhemt.cf_conventions import (
     quantity_provenance,
 )
 
+pytestmark = pytest.mark.contract("quantity-provenance-coverage")
+
 #: The controlled vocabulary for `spatial_representation`. Kept small on purpose: the
 #: column exists to tell a reader what geometry a value describes, and a free-text
 #: column would defeat that within two additions.

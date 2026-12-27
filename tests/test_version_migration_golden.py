@@ -22,6 +22,8 @@ from hhemt.version_migration.exceptions import (
     MigrationConflictError,
 )
 
+pytestmark = pytest.mark.contract("migration-golden-round-trip")
+
 FIXTURE_ROOT = Path(__file__).parent / "fixtures" / "legacy_layouts"
 
 

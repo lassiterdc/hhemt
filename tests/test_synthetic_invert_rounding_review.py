@@ -23,6 +23,8 @@ from hhemt.synthetic_model import swmm_model
 from hhemt.synthetic_model._build import SyntheticModelParams, build_synthetic_case
 from hhemt.water_level_boundary import dem_cell_elevations, model_coordinates
 
+pytestmark = pytest.mark.contract("synthetic-invert-rim-rounding")
+
 _PARAM_SETS = [
     SyntheticModelParams(),
     SyntheticModelParams(slope_ns=0.0137, valley_depth_m=0.37),

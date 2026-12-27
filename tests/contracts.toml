@@ -96,3 +96,6 @@ image-stage-hpc-config = "An image stage run outside a simulation launches under
 reporting-split-wiring = "Each public entry point of the split reporting, publishing, fetch, build and suite code keeps its signature, output and call order and stays wired to the step split out of it."
 geometry-string-column-refusal = "A string column of a written HEC-RAS geometry table refuses a non-string value instead of writing it as text."
 deferred-nested-block-refusal = "A write that is one step of a batch refuses when no outer block holds its store, and leaves the store untouched."
+migration-golden-round-trip = "Each layout migration turns its committed source fixture into its committed target fixture, a dry run changes nothing, and applying it twice changes nothing more."
+synthetic-invert-rim-rounding = "A synthetic model's invert rounding keeps every node rim within one millimetre above its crown depth and never places an invert above cell minus depth."
+quantity-provenance-coverage = "Every advertised computed quantity has exactly one non-empty descriptor from the allowed vocabulary, and performance descriptors name their reduced axes only under the performance mode."
