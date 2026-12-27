@@ -203,7 +203,9 @@ def test_submodule_local_objects_are_dropped_when_the_canonical_module_serves_th
 
     _sub, _sup, canonical, borrower, sha_a = _stale_borrower("ok", advance_remote=True)
     modules = borrower / ".git" / "modules" / "external" / "tiny"
-    assert _local_files(modules / "objects"), "precondition: the borrower module holds local objects from the remote advance"
+    assert _local_files(modules / "objects"), (
+        "precondition: the borrower module holds local objects from the remote advance"
+    )
 
     _trim_borrower_submodule_objects(borrower, canonical)
 
@@ -233,7 +235,8 @@ def test_submodule_local_objects_are_dropped_when_the_canonical_module_serves_th
     before = _local_files(module_commit / "objects")
     _trim_borrower_submodule_objects(borrower_commit, canonical_commit)
     assert _local_files(module_commit / "objects") == before
-    assert _git("rev-parse", "--verify", "HEAD^{commit}", cwd=borrower_commit / "external" / "tiny").stdout.strip() == local_head
+    resolved = _git("rev-parse", "--verify", "HEAD^{commit}", cwd=borrower_commit / "external" / "tiny").stdout.strip()
+    assert resolved == local_head
 
 
 def test_bare_canonical_fails_loud_not_silently(tmp_path):
