@@ -35,7 +35,6 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import subprocess
 import warnings
 from pathlib import Path
@@ -756,9 +755,10 @@ def _trim_borrower_submodule_objects(tree: Path, canonical: Path) -> None:
     ``git submodule update`` clones each submodule from its remote URL, so a canonical whose
     submodule clone is stale lets the borrower fetch newer remote-branch commits into
     ``.git/modules/<path>/objects``. That is local re-absorption, not a borrow. When the
-    checked-out submodule commit resolves in the canonical module store, remove every other
-    local entry under that module's ``objects`` dir, keeping ``info/alternates`` so the
-    submodule is served by the canonical's objects instead.
+    module's alternates name the canonical store and the checked-out commit resolves there,
+    drop only refs the canonical cannot serve, expire reflogs, then ``repack -a -d -l`` and
+    ``prune --expire=now`` so local objects the alternate serves are dropped without dangling
+    refs or deleting objects a different alternate still needs.
     """
     modules_root = tree / ".git" / "modules"
     canonical_modules = canonical / ".git" / "modules"
@@ -770,18 +770,43 @@ def _trim_borrower_submodule_objects(tree: Path, canonical: Path) -> None:
             continue
         relative = module_gitdir.relative_to(modules_root)
         canonical_gitdir = canonical_modules / relative
-        if not canonical_gitdir.is_dir() or not (objects / "info" / "alternates").exists():
+        if not canonical_gitdir.is_dir():
+            continue
+        alternate = _alternates_target(module_gitdir)
+        if alternate is None or alternate.resolve() != (canonical_gitdir / "objects").resolve():
             continue
         head = _gitdir_rev_parse(module_gitdir, "HEAD")
         if head is None or _gitdir_rev_parse(canonical_gitdir, head) is None:
             continue
-        for child in list(objects.iterdir()):
-            if child.name == "info":
-                continue
-            if child.is_dir():
-                shutil.rmtree(child)
-            else:
-                child.unlink()
+        refs = subprocess.run(
+            ["git", "--git-dir", str(module_gitdir), "for-each-ref", "--format=%(refname) %(objectname)"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        for line in refs.splitlines():
+            ref, sha = line.split()
+            if _gitdir_rev_parse(canonical_gitdir, sha) is None:
+                subprocess.run(
+                    ["git", "--git-dir", str(module_gitdir), "update-ref", "--no-deref", "-d", ref],
+                    check=True,
+                    capture_output=True,
+                )
+        subprocess.run(
+            ["git", "--git-dir", str(module_gitdir), "reflog", "expire", "--expire=now", "--all"],
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(
+            ["git", "--git-dir", str(module_gitdir), "repack", "-a", "-d", "-l", "-q"],
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(
+            ["git", "--git-dir", str(module_gitdir), "prune", "--expire=now"],
+            check=True,
+            capture_output=True,
+        )
 
 
 def _gitdir_rev_parse(gitdir: Path, ref: str) -> str | None:

@@ -163,52 +163,77 @@ def test_standalone_clone_is_reborrowed_in_place_without_losing_the_build(tmp_pa
 
 @pytest.mark.contract("triton-borrowed-submodules")
 def test_submodule_local_objects_are_dropped_when_the_canonical_module_serves_the_pin(tmp_path):
-    """A stale canonical still serves the pin; borrower submodule local objects must not remain."""
-    sub = _init_origin(tmp_path / "sub")
-    sha_a = _git("rev-parse", "HEAD", cwd=sub).stdout.strip()
-    super_origin = tmp_path / "super"
-    super_origin.mkdir()
-    _git("init", "-q", "-b", "main", cwd=super_origin)
-    _git("config", "user.email", "t@t.invalid", cwd=super_origin)
-    _git("config", "user.name", "t", cwd=super_origin)
-    _git(
-        "-c", "protocol.file.allow=always", "submodule", "add", "-q", f"file://{sub}", "external/tiny",
-        cwd=super_origin,
-    )
-    _git("commit", "-q", "-m", "super with submodule", cwd=super_origin)
+    """A stale canonical serves the pin; local module objects drop without dangling refs or unsafe deletes."""
 
-    canonical = tmp_path / "canonical"
-    _git(
-        "-c", "protocol.file.allow=always", "clone", "-q", "--recurse-submodules", f"file://{super_origin}",
-        str(canonical), cwd=tmp_path,
-    )
+    def _stale_borrower(name, *, advance_remote):
+        sub = _init_origin(tmp_path / f"{name}-sub")
+        sha_a = _git("rev-parse", "HEAD", cwd=sub).stdout.strip()
+        sup = tmp_path / f"{name}-super"
+        sup.mkdir()
+        _git("init", "-q", "-b", "main", cwd=sup)
+        _git("config", "user.email", "t@t.invalid", cwd=sup)
+        _git("config", "user.name", "t", cwd=sup)
+        _git(
+            "-c", "protocol.file.allow=always", "submodule", "add", "-q", f"file://{sub}", "external/tiny", cwd=sup
+        )
+        _git("commit", "-q", "-m", "super with submodule", cwd=sup)
+        canonical = tmp_path / f"{name}-canonical"
+        _git(
+            "-c", "protocol.file.allow=always", "clone", "-q", "--recurse-submodules", f"file://{sup}",
+            str(canonical), cwd=tmp_path,
+        )
+        if advance_remote:
+            (sub / "later.txt").write_text("later\n")
+            _git("add", "later.txt", cwd=sub)
+            _git("commit", "-q", "-m", "later", cwd=sub)
+        borrower = tmp_path / f"{name}-borrower"
+        _git(
+            "-c", "protocol.file.allow=always", "clone", "-q", "--reference", str(canonical / ".git"),
+            f"file://{sup}", str(borrower), cwd=tmp_path,
+        )
+        _git("config", "submodule.alternateLocation", "superproject", cwd=borrower)
+        _git("config", "submodule.alternateErrorStrategy", "die", cwd=borrower)
+        _git(
+            "-c", "protocol.file.allow=always", "submodule", "update", "--init", "--recursive", "-q", cwd=borrower
+        )
+        return sub, sup, canonical, borrower, sha_a
 
-    # Remote submodule advances after the canonical clone; a fresh borrower fetches that commit locally.
-    (sub / "later.txt").write_text("later\n")
-    _git("add", "later.txt", cwd=sub)
-    _git("commit", "-q", "-m", "later", cwd=sub)
+    def _local_files(objects):
+        return sorted(p for p in objects.rglob("*") if p.is_file() and "info" not in p.parts)
 
-    borrower = tmp_path / "borrower"
-    _git(
-        "-c", "protocol.file.allow=always", "clone", "-q", "--reference", str(canonical / ".git"),
-        f"file://{super_origin}", str(borrower), cwd=tmp_path,
-    )
-    _git("config", "submodule.alternateLocation", "superproject", cwd=borrower)
-    _git("config", "submodule.alternateErrorStrategy", "die", cwd=borrower)
-    _git(
-        "-c", "protocol.file.allow=always", "submodule", "update", "--init", "--recursive", "-q", cwd=borrower
-    )
-    module_objects = borrower / ".git" / "modules" / "external" / "tiny" / "objects"
-    local_before = [p for p in module_objects.rglob("*") if p.is_file() and "info" not in p.parts]
-    assert local_before, "precondition: the borrower module holds local objects from the remote advance"
+    _sub, _sup, canonical, borrower, sha_a = _stale_borrower("ok", advance_remote=True)
+    modules = borrower / ".git" / "modules" / "external" / "tiny"
+    assert _local_files(modules / "objects"), "precondition: the borrower module holds local objects from the remote advance"
 
     _trim_borrower_submodule_objects(borrower, canonical)
 
-    local_after = [p for p in module_objects.rglob("*") if p.is_file() and "info" not in p.parts]
-    assert local_after == []
-    assert (module_objects / "info" / "alternates").exists()
+    assert _local_files(modules / "objects") == []
+    assert (modules / "objects" / "info" / "alternates").exists()
     assert _git("rev-parse", "--verify", "HEAD^{commit}", cwd=borrower / "external" / "tiny").stdout.strip() == sha_a
     assert _git("ls-tree", "--name-only", "HEAD", cwd=borrower / "external" / "tiny").stdout.strip() == "CMakeLists.txt"
+    assert _git("fsck", "--no-progress", cwd=borrower / "external" / "tiny").returncode == 0
+
+    _sub, _sup, canonical_bad, borrower_bad, _ = _stale_borrower("wrong-alt", advance_remote=True)
+    module_bad = borrower_bad / ".git" / "modules" / "external" / "tiny"
+    other_objects = tmp_path / "other-store" / "objects"
+    other_objects.mkdir(parents=True)
+    (module_bad / "objects" / "info" / "alternates").write_text(f"{other_objects}\n")
+    before = _local_files(module_bad / "objects")
+    _trim_borrower_submodule_objects(borrower_bad, canonical_bad)
+    assert _local_files(module_bad / "objects") == before
+
+    _sub, _sup, canonical_commit, borrower_commit, _ = _stale_borrower("local-commit", advance_remote=True)
+    module_commit = borrower_commit / ".git" / "modules" / "external" / "tiny"
+    _git("config", "user.email", "t@t.invalid", cwd=borrower_commit / "external" / "tiny")
+    _git("config", "user.name", "t", cwd=borrower_commit / "external" / "tiny")
+    (borrower_commit / "external" / "tiny" / "local.txt").write_text("local\n")
+    _git("add", "local.txt", cwd=borrower_commit / "external" / "tiny")
+    _git("commit", "-q", "-m", "local", cwd=borrower_commit / "external" / "tiny")
+    local_head = _git("rev-parse", "HEAD", cwd=borrower_commit / "external" / "tiny").stdout.strip()
+    before = _local_files(module_commit / "objects")
+    _trim_borrower_submodule_objects(borrower_commit, canonical_commit)
+    assert _local_files(module_commit / "objects") == before
+    assert _git("rev-parse", "--verify", "HEAD^{commit}", cwd=borrower_commit / "external" / "tiny").stdout.strip() == local_head
 
 
 def test_bare_canonical_fails_loud_not_silently(tmp_path):
