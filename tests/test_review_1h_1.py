@@ -1,15 +1,15 @@
-"""Reviewer probes for chunk 1h.1 (release gate). Each test asserts the behavior the criterion implies."""
+"""Reviewer probes for the release gate: the record shape it reads, and malformed evidence it refuses to crash on."""
 
 from __future__ import annotations
 
-import http.client
 import importlib.util
-import io
 import json
 import sys
 from pathlib import Path
 
 import pytest
+
+pytestmark = pytest.mark.contract("release-gate-admission")
 
 _ROOT = Path(__file__).resolve().parents[1]
 
@@ -23,137 +23,135 @@ def _load(name: str, rel: str):
 
 
 gate = _load("release_gate_probe", "scripts/release_gate.py")
-preflight = _load("credential_preflight_probe", "scripts/ci/credential_preflight.py")
 SHA = "c" * 40
+TREE = "d" * 40
 
 
-def _runs():
-    return [
-        {"name": n, "head_sha": SHA, "status": "completed", "conclusion": "success"}
-        for n in ("shard 1 of 1", "isolated nodes (x)", "admission", "compile-synth-render-gate")
-    ]
-
-
-def _summary(scope, **extra):
+def _check_record() -> dict:
     return {
-        "scope": scope,
-        "source_sha": SHA,
-        "verdict": "GREEN",
-        "counts": {"collected": 3, "covered": 3, "failed": 0, "unevaluated": 0, "absent": 0},
-        **extra,
+        "commit": SHA,
+        "tree": TREE,
+        "workers": 4,
+        "steps": {
+            "static": {"status": "passed", "tests": 0},
+            "admission": {"status": "passed", "tests": 0},
+            "fast": {"status": "passed", "tests": 1},
+            "isolated": {"status": "passed", "tests": 1},
+        },
     }
 
 
-def test_real_credentialed_result_shape_is_admitted():
-    real = preflight.build_result(
-        commit=SHA, ref="r", run_id="1", preflight="success", tests="success",
-        counts={"tests": 3, "failures": 0, "errors": 0, "skipped": 0},
-    )  # fmt: skip
-    r = gate.evaluate(
+def _summary(skips: list[str]) -> dict:
+    return {
+        "source_sha": SHA,
+        "scope": "union",
+        "verdict": "GREEN",
+        "counts": {
+            "collected": 10,
+            "covered": 10 - len(skips),
+            "failed": 0,
+            "unevaluated": 0,
+            "absent": 0,
+            "incidental_skips": len(skips),
+        },
+        "declared_not_attempted": [],
+        "incidental_skips": skips,
+    }
+
+
+def _gpu_record() -> dict:
+    # The shape tests/_result_record.py writes: the subject block, the outcomes map and the harness findings.
+    return {
+        "schema": 1,
+        "verdict": "PASS",
+        "exit_status": 0,
+        "invocation": {"args": ["tests/test_native_gpu_link_rivanna.py"], "dir": "/tmp/job", "rootdir": "/tmp/job"},
+        "environment": {"python": "3.12", "platform": "linux", "hostname": "node"},
+        "subject": {"requested": SHA, "requested_sha": SHA, "head_sha": SHA, "dirty": False, "matches": True},
+        "exclusion_set": {"universe_count": 2, "selected": list(gate.GPU_TESTS), "excluded": []},
+        "outcomes": {node: "passed" for node in gate.GPU_TESTS},
+        "harness_findings": [],
+    }
+
+
+def _evaluate(*, check_record=None, summary=None, gpu=None, allowed=None) -> gate.Report:
+    return gate.evaluate(
         SHA,
-        check_run_list=_runs(),
-        credentialed_result=real,
-        selection_summary=_summary("selection", select_files=sorted(gate.cluster_list_files())),
-        union_summary=_summary("union"),
+        TREE,
+        check_record=check_record if check_record is not None else _check_record(),
+        union_summary=summary if summary is not None else _summary(sorted(gate.load_allowed_skips())),
+        gpu_record=gpu if gpu is not None else _gpu_record(),
+        **({"allowed_skips": allowed} if allowed is not None else {}),
     )
-    assert r.admitted, r.refusals
 
 
-def test_selection_summary_over_a_tiny_file_list_is_not_the_cluster_list():
-    # DR-14 reads "the cluster list's summary.selection.json"; a one-file selection must not stand for it.
-    sel = _summary("selection", select_files=["tests/test_one.py"], select_files_sha256="0" * 64)
-    real = {"commit": SHA, "verdict": "passed", "counts": {"tests": 1}}
-    r = gate.evaluate(
-        SHA,
-        check_run_list=_runs(),
-        credentialed_result=real,
-        selection_summary=sel,
-        union_summary=_summary("union"),
-    )
-    assert not r.admitted
-
-
-class _Resp(io.BytesIO):
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *a):
-        return False
+def test_the_real_result_record_shape_the_plugin_writes_is_admitted():
+    report = _evaluate()
+    assert report.admitted, report.refusals
 
 
 @pytest.mark.parametrize(
-    "exc",
-    [TimeoutError("read timed out"), http.client.RemoteDisconnected("eof"), ConnectionResetError("reset")],
+    "breakage",
+    [
+        lambda root: _write(root, "release-evidence", "summary.json", {**_summary([]), "counts": ["x"]}),
+        lambda root: _write(root, "release-evidence", "summary.json", {**_summary([]), "incidental_skips": "none"}),
+        lambda root: _write(root, "check", f"{SHA}.json", {**_check_record(), "steps": []}),
+        lambda root: _write(root, "release-evidence", "gpu_record.json", {**_gpu_record(), "outcomes": []}),
+        lambda root: _write(root, "release-evidence", "gpu_record.json", {**_gpu_record(), "subject": None}),
+    ],
 )
-def test_transport_failures_are_unreadable_evidence_not_a_traceback(monkeypatch, exc):
-    def boom(*a, **k):
-        raise exc
-
-    monkeypatch.setattr(gate.urllib.request, "urlopen", boom)
-    with pytest.raises(gate.UnreadableEvidence):
-        gate.fetch_check_runs("o/r", SHA, "t")
-
-
-def test_fetch_follows_pagination(monkeypatch):
-    pages = {
-        1: {"total_count": 3, "check_runs": [{"name": "a"}, {"name": "b"}]},
-        2: {"total_count": 3, "check_runs": [{"name": "c"}]},
-    }
-
-    def fake(request, timeout):
-        page = int(request.full_url.rsplit("page=", 1)[1])
-        return _Resp(json.dumps(pages[page]).encode())
-
-    monkeypatch.setattr(gate.urllib.request, "urlopen", fake)
-    assert [r["name"] for r in gate.fetch_check_runs("o/r", SHA, "t")] == ["a", "b", "c"]
-
-
-@pytest.mark.parametrize("bad", [{"counts": ["x"]}, {"counts": {"covered": "many"}}])
-def test_malformed_suite_summary_is_unreadable_exit_2(tmp_path, bad):
-    files = {}
-    for name, body in (
-        ("c.json", {"commit": SHA, "verdict": "passed", "counts": {"tests": 1}}),
-        ("s.json", {**_summary("selection"), **bad}),
-        ("u.json", _summary("union")),
-    ):
-        (tmp_path / name).write_text(json.dumps(body))
-        files[name] = str(tmp_path / name)
-    argv = [
-        "--repo", "o/r",
-        "--credentialed-result", files["c.json"],
-        "--selection-summary", files["s.json"],
-        "--union-summary", files["u.json"],
-    ]  # fmt: skip
+def test_malformed_evidence_types_are_unreadable_exit_2_not_a_refusal(tmp_path, capsys, breakage):
+    check = tmp_path / "check" / f"{SHA}.json"
+    evidence = tmp_path / "release-evidence" / SHA
+    check.parent.mkdir(parents=True)
+    evidence.mkdir(parents=True)
+    check.write_text(json.dumps(_check_record()), encoding="utf-8")
+    (evidence / "summary.json").write_text(json.dumps(_summary([])), encoding="utf-8")
+    (evidence / "gpu_record.json").write_text(json.dumps(_gpu_record()), encoding="utf-8")
+    breakage(tmp_path)
+    argv = ["--candidate", "HEAD", "--state-root", str(tmp_path)]
     try:
-        code = gate.main(argv, fetch=lambda *a: _runs(), resolve=lambda r: SHA, environ={"GITHUB_TOKEN": "t"})
+        code = gate.main(argv, resolve=lambda ref: SHA, tree_of=lambda commit: TREE)
     except (AttributeError, TypeError, ValueError) as exc:
         pytest.fail(f"uncaught {type(exc).__name__}: the process would exit 1, read as a refusal")
     assert code == gate.EXIT_UNREADABLE
+    assert "could not read its evidence" in capsys.readouterr().err
 
 
-def test_a_summary_the_aggregator_can_write_for_the_cluster_list_is_admitted():
-    # The aggregator writes select_files as sorted unique test-FILE paths (suite/_runner.py:_read_select_files),
-    # never node ids; a selection over exactly the cluster list's files must not be refused for its shape.
-    files = sorted({node.split("::", 1)[0] for node in gate.cluster_list_ids()})
-    sel = _summary("selection", select_files=files, select_files_sha256="0" * 64)
-    real = {"commit": SHA, "verdict": "passed", "counts": {"tests": 1}}
-    r = gate.evaluate(
-        SHA,
-        check_run_list=_runs(),
-        credentialed_result=real,
-        selection_summary=sel,
-        union_summary=_summary("union"),
+def _write(root: Path, sub: str, name: str, body: dict) -> None:
+    target = root / sub if sub == "check" else root / sub / SHA
+    (target / name).write_text(json.dumps(body), encoding="utf-8")
+
+
+def test_a_skip_listed_for_a_live_deposit_test_refuses_even_when_the_summary_does_not_skip_it():
+    allowed = {**gate.load_allowed_skips(), "tests/test_hydroshare_roundtrip_light_e2e.py::test_other": "excused"}
+    report = _evaluate(allowed=allowed, summary=_summary(sorted(gate.load_allowed_skips())))
+    assert not report.admitted
+    assert any("live-deposit test" in refusal for refusal in report.refusals)
+
+
+def test_the_unpacked_local_evidence_and_the_packed_file_agree(tmp_path, capsys):
+    check = tmp_path / "check" / f"{SHA}.json"
+    evidence = tmp_path / "release-evidence" / SHA
+    check.parent.mkdir(parents=True)
+    evidence.mkdir(parents=True)
+    check.write_text(json.dumps(_check_record()), encoding="utf-8")
+    (evidence / "summary.json").write_text(json.dumps(_summary(sorted(gate.load_allowed_skips()))), encoding="utf-8")
+    (evidence / "gpu_record.json").write_text(json.dumps(_gpu_record()), encoding="utf-8")
+    packed = tmp_path / "packed.json"
+    assert (
+        gate.main(
+            ["--candidate", "HEAD", "--pack", str(packed), "--state-root", str(tmp_path)],
+            resolve=lambda ref: SHA,
+            tree_of=lambda commit: TREE,
+        )
+        == 0
     )
-    assert r.admitted, r.refusals
-
-
-def test_a_selection_summary_that_names_no_list_is_not_the_cluster_list():
-    real = {"commit": SHA, "verdict": "passed", "counts": {"tests": 1}}
-    r = gate.evaluate(
-        SHA,
-        check_run_list=_runs(),
-        credentialed_result=real,
-        selection_summary=_summary("selection"),
-        union_summary=_summary("union"),
+    capsys.readouterr()
+    assert (
+        gate.main(
+            ["--candidate", "HEAD", "--evidence", str(packed)], resolve=lambda ref: SHA, tree_of=lambda commit: TREE
+        )
+        == gate.EXIT_ADMITTED
     )
-    assert not r.admitted
+    assert "ADMITTED" in capsys.readouterr().out

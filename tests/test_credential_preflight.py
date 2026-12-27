@@ -1,4 +1,4 @@
-"""The credentialed job's pre-flight, its expiry notice, its fail-not-skip variable and its commit-bound result.
+"""The credential pre-flight: its target and expiry refusals, its fail-not-skip variable and its resource bound.
 
 Every test here is synthetic: the transport is a recorder that answers a canned status, and no test reads a real
 credential or reaches a network. The recorder is also how the tests prove that a refused target or a missing credential
@@ -9,16 +9,14 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
-import json
-import subprocess
 import tomllib
 from pathlib import Path
 
 import pytest
-import yaml
 
 from scripts.ci import credential_preflight as cp
 
+pytestmark = pytest.mark.contract("credential-preflight")
 pytest_plugins = ["pytester"]
 
 _REPO = Path(__file__).resolve().parents[1]
@@ -202,12 +200,14 @@ def test_the_committed_file_authorizes_no_resource_until_the_developer_sets_one(
     assert digest == "" or len(digest) == 64 and int(digest, 16) >= 0
 
 
-def test_the_committed_expiry_file_holds_no_secret_and_names_both_stores_and_a_fourteen_day_window():
+def test_the_committed_expiry_file_holds_no_secret_and_names_the_protected_credentials_file_and_a_fourteen_day_window():
     data = tomllib.loads((_REPO / "tests" / "credential_expiry.toml").read_text(encoding="utf-8"))
     assert data["warning_window_days"] == 14
     stores = " ".join(data["stores"])
-    assert "repository secrets" in stores
     assert "protected credentials file" in stores
+    assert "repository secrets" not in stores, (
+        "the hosted credentialed workflow is retired; no job reads repository secrets"
+    )
     assert data["credentials"], "the file records at least one credential"
     for name, row in data["credentials"].items():
         assert set(row) == {"service", "env", "expires"}, f"{name} carries a field beyond service, env and expires"
@@ -363,87 +363,6 @@ def test_the_command_exits_zero_and_prints_the_notice_for_a_run_inside_the_windo
     assert _TOKEN not in out
 
 
-def _junit(path: Path, **counts: int) -> Path:
-    attrs = {"tests": 2, "failures": 0, "errors": 0, "skipped": 0, **counts}
-    rendered = " ".join(f'{k}="{v}"' for k, v in attrs.items())
-    path.write_text(f'<?xml version="1.0"?><testsuites><testsuite name="p" {rendered}/></testsuites>', encoding="utf-8")
-    return path
-
-
-def _result(counts, *, preflight="success", tests="success"):
-    return cp.build_result(
-        commit="a" * 40, ref="refs/heads/x", run_id="1", preflight=preflight, tests=tests, counts=counts
-    )
-
-
-def test_the_result_names_the_commit_it_ran_and_passes_only_a_clean_run(tmp_path):
-    counts = cp.junit_counts(_junit(tmp_path / "j.xml"))
-    clean = _result(counts)
-    assert clean["verdict"] == "passed"
-    assert clean["commit"] == "a" * 40
-
-
-@pytest.mark.parametrize(
-    "counts",
-    [
-        {"tests": 2, "failures": 1, "errors": 0, "skipped": 0},
-        {"tests": 2, "failures": 0, "errors": 1, "skipped": 0},
-        {"tests": 2, "failures": 0, "errors": 0, "skipped": 1},
-        {"tests": 0, "failures": 0, "errors": 0, "skipped": 0},
-        None,
-    ],
-)
-def test_a_failed_skipped_empty_or_missing_run_is_never_a_passed_result(counts):
-    assert _result(counts)["verdict"] == "failed"
-
-
-@pytest.mark.parametrize("preflight,tests", [("failure", "success"), ("success", "failure"), ("success", "skipped")])
-def test_a_failed_or_skipped_step_is_never_a_passed_result(preflight, tests):
-    clean = {"tests": 2, "failures": 0, "errors": 0, "skipped": 0}
-    assert _result(clean, preflight=preflight, tests=tests)["verdict"] == "failed"
-
-
-def test_record_writes_the_commit_of_the_checked_out_tree_when_none_is_given(tmp_path, monkeypatch):
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    env = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
-    for key, value in env.items():
-        monkeypatch.setenv(key, value)
-    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-    subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "x"], cwd=repo, check=True)
-    head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
-    monkeypatch.chdir(repo)
-    out = tmp_path / "out" / "result.json"
-    junit = _junit(tmp_path / "j.xml")
-    argv = ["record", "--out", str(out), "--junit", str(junit), "--preflight", "success", "--tests", "success"]
-    assert cp.main(argv) == 0
-    written = json.loads(out.read_text(encoding="utf-8"))
-    assert written["commit"] == head
-    assert written["verdict"] == "passed"
-
-
-def test_record_with_no_junit_writes_a_failed_result(tmp_path):
-    out = tmp_path / "result.json"
-    argv = [
-        "record",
-        "--out",
-        str(out),
-        "--junit",
-        str(tmp_path / "absent.xml"),
-        "--commit",
-        "b" * 40,
-        "--preflight",
-        "failure",
-        "--tests",
-        "skipped",
-    ]
-    assert cp.main(argv) == 0
-    written = json.loads(out.read_text(encoding="utf-8"))
-    assert written["verdict"] == "failed"
-    assert written["commit"] == "b" * 40
-    assert written["counts"] is None
-
-
 _INNER_MODULE = """
 import pytest
 
@@ -496,37 +415,6 @@ def test_without_the_variable_the_same_skips_stay_skips(pytester, monkeypatch):
     monkeypatch.delenv(cp.FAIL_NOT_SKIP_ENV, raising=False)
     result = _inner_run(pytester, monkeypatch)
     result.assert_outcomes(passed=1, failed=0, xfailed=1, skipped=3)
-
-
-def test_the_credentialed_workflow_is_unattended_sandbox_only_and_routes_the_gated_tests():
-    workflow = yaml.safe_load((_REPO / ".github" / "workflows" / "credentialed.yml").read_text(encoding="utf-8"))
-    triggers = workflow.get("on", workflow.get(True))
-    assert triggers["schedule"] == [{"cron": "0 6 * * 1"}]
-    assert "ref" in triggers["workflow_dispatch"]["inputs"]
-    job = workflow["jobs"]["credentialed"]
-    assert job["env"][cp.ZENODO_BASE_ENV] == "https://sandbox.zenodo.org"
-    assert job["env"][cp.FAIL_NOT_SKIP_ENV] == "1"
-    assert cp.PRODUCTION_OVERRIDE_ENV not in job["env"]
-    steps = {step.get("id"): step for step in job["steps"] if step.get("id")}
-    assert "credential_preflight.py check" in steps["preflight"]["run"]
-    assert "test_zenodo_roundtrip_light_e2e.py" in steps["tests"]["run"]
-    assert "test_hydroshare_roundtrip_light_e2e.py" in steps["tests"]["run"]
-    record = next(s for s in job["steps"] if "credential_preflight.py record" in s.get("run", ""))
-    assert record["if"] == "${{ !cancelled() }}"
-    assert "${{" not in record["run"], "a workflow expression reaches the shell as data, never as source"
-    assert record["env"]["DISPATCH_REF"] == "${{ inputs.ref || github.ref }}"
-    assert '--ref "$DISPATCH_REF"' in record["run"]
-    for step in job["steps"]:
-        for value in step.get("env", {}).values():
-            assert "secrets." not in str(value) or step.get("id") in {"preflight", "tests"}, (
-                "a credential reaches only the pre-flight and the test step"
-            )
-
-
-def test_the_job_is_counted_by_the_admission_job_set():
-    config = tomllib.loads((_REPO / "pyproject.toml").read_text(encoding="utf-8"))
-    jobs = {row["name"]: row["sources"] for row in config["tool"]["pytest-admission"]["jobs"]}
-    assert jobs["credentialed"] == [{"workflow": ".github/workflows/credentialed.yml", "job": "credentialed"}]
 
 
 _INNER_HYDROSHARE = """
