@@ -14,6 +14,12 @@ placeholder of that template, read with `string.Formatter().parse`. Such a field
 by the template, not by name. A subclass that formats the template reads the inherited
 fields as well.
 
+A field is also read through a table. When a module outside the configuration package
+holds a module-level tuple or list of rows, each a constructor call of a class declared
+in that module, and a loop or comprehension of the same module over the table calls
+`getattr(x, row.column)`, then the string constant each row carries in that column is a
+name read. A table that no such loop reads, and the other columns of a table, read nothing.
+
 `unread_settings_allowlist.yaml` holds the fields the test finds today, each with the
 field's path and one line saying what the source shows about it. The test fails on an
 unread field with no entry and on an entry whose field is read or no longer exists, so
@@ -113,7 +119,9 @@ def names_read(repo: Path) -> set[str]:
         if config_dir in path.parents:
             continue
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if isinstance(node, ast.Attribute):
+            if isinstance(node, ast.Module):
+                read |= _table_reads(node)
+            elif isinstance(node, ast.Attribute):
                 read.add(node.attr)
             elif (
                 isinstance(node, ast.Subscript)
@@ -161,6 +169,57 @@ def _excluded(dump: ast.Call) -> set[str]:
         if kw.arg == "exclude" and isinstance(kw.value, (ast.Set, ast.List, ast.Tuple)):
             return {e.value for e in kw.value.elts if isinstance(e, ast.Constant) and isinstance(e.value, str)}
     return set()
+
+
+def _table_reads(tree: ast.Module) -> set[str]:
+    """Names that one module reads by looping over a table of its own rows.
+
+    A table is a module-level `T = (Row(...), ...)`, tuple or list, where `Row` is a class
+    of the module. Its column `c` is read when a `for` loop or a comprehension over `T` with
+    target `row` calls `getattr(x, row.c)`. The result is the string constant each row
+    gives `c`, by keyword or by the position of `c` among the annotated fields of `Row`.
+    """
+    columns = {
+        node.name: [s.target.id for s in node.body if isinstance(s, ast.AnnAssign) and isinstance(s.target, ast.Name)]
+        for node in tree.body
+        if isinstance(node, ast.ClassDef)
+    }
+    tables: dict[str, list[ast.Call]] = {}
+    for stmt in tree.body:
+        if isinstance(stmt, ast.Assign) and isinstance(stmt.value, (ast.Tuple, ast.List)):
+            rows = [
+                e
+                for e in stmt.value.elts
+                if isinstance(e, ast.Call) and isinstance(e.func, ast.Name) and e.func.id in columns
+            ]
+            if rows and len(rows) == len(stmt.value.elts):
+                tables.update((t.id, rows) for t in stmt.targets if isinstance(t, ast.Name))
+
+    loops: list[tuple[ast.expr, ast.expr, list[ast.AST]]] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.For):
+            loops.append((node.target, node.iter, list(node.body)))
+        elif isinstance(node, (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)):
+            parts = [node.key, node.value] if isinstance(node, ast.DictComp) else [node.elt]
+            loops.extend((g.target, g.iter, [*parts, *g.ifs]) for g in node.generators)
+
+    read: set[str] = set()
+    for target, iterable, body in loops:
+        if not (isinstance(target, ast.Name) and isinstance(iterable, ast.Name) and iterable.id in tables):
+            continue
+        for call in (n for part in body for n in ast.walk(part) if isinstance(n, ast.Call)):
+            if not (isinstance(call.func, ast.Name) and call.func.id == "getattr" and len(call.args) >= 2):
+                continue
+            key = call.args[1]
+            if not (isinstance(key, ast.Attribute) and isinstance(key.value, ast.Name) and key.value.id == target.id):
+                continue
+            for row in tables[iterable.id]:
+                values = {kw.arg: kw.value for kw in row.keywords}
+                values.update(zip(columns[row.func.id], row.args, strict=False))
+                value = values.get(key.attr)
+                if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                    read.add(value.value)
+    return read
 
 
 def template_fields(repo: Path) -> dict[tuple[str, str], set[str]]:
@@ -430,6 +489,52 @@ def test_control_each_read_form_counts_and_other_positions_do_not(tmp_path):
     )
     settings, read = _check(tmp_path / "getattr", getter)
     assert {p.rsplit(".", 1)[1] for p in unread_paths(settings, read)} == {"alpha", "beta", "gamma"}
+
+
+_TABLE_MODULE = (
+    "class Row:\n"
+    "    label: str\n"
+    "    field: str\n"
+    "TABLE = (Row('delta', 'alpha'), Row(label='gamma', field='beta'))\n"
+)
+
+
+@pytest.mark.parametrize(
+    "consumer",
+    [
+        "def f(c):\n    for row in TABLE:\n        if c:\n            getattr(c, row.field)\n",
+        "def f(c):\n    return {row.label: getattr(c, row.field, None) for row in TABLE}\n",
+    ],
+    ids=["for_loop", "comprehension"],
+)
+def test_control_a_table_column_passed_to_getattr_reads_that_column_only(tmp_path, consumer):
+    """Class: fields named by a table that a loop feeds to `getattr`.
+
+    The `field` column names `alpha` and `beta`, positionally and by keyword, so both are
+    read. `delta` and `gamma` sit in the `label` column, which no `getattr` takes, and stay
+    unread. Killed by a rule that counts every string of a table, or none.
+    """
+    settings, read = _check(tmp_path, _TABLE_MODULE + consumer)
+    assert {p.rsplit(".", 1)[1] for p in unread_paths(settings, read)} == {"gamma", "delta"}
+
+
+@pytest.mark.parametrize(
+    "consumer",
+    [
+        "",
+        "def f(c):\n    return [row.field for row in TABLE]\n",
+        "def f(c, other):\n    return [getattr(c, other.field) for row in TABLE]\n",
+        "def f(c, rows):\n    return [getattr(c, row.field) for row in rows]\n",
+    ],
+    ids=["no_loop", "loop_without_getattr", "getattr_of_another_name", "loop_over_another_iterable"],
+)
+def test_control_a_table_no_getattr_loop_reads_clears_no_field(tmp_path, consumer):
+    """Class: a setting that is only listed in a table is still unread.
+
+    Killed by a rule that counts the strings of a table without a `getattr` over its rows.
+    """
+    settings, read = _check(tmp_path, _TABLE_MODULE + consumer)
+    assert {p.rsplit(".", 1)[1] for p in unread_paths(settings, read)} == {"alpha", "beta", "gamma", "delta"}
 
 
 def test_control_a_read_inside_the_config_package_does_not_count(tmp_path):
