@@ -34,7 +34,6 @@ single composed predicate collapses that diagnostic to "refused".
 """
 
 import os
-from collections.abc import Mapping
 
 #: The one environment variable naming the venue. Named COMPILE for the tier it
 #: gates, but it names the VENUE and governs execution too -- see the module docstring.
@@ -107,23 +106,3 @@ def refused_in_undeclared_test_venue() -> bool:
     reaching one guard and not the other.
     """
     return in_test_session() and not venue_is_permitted()
-
-
-def session_environment(base: Mapping[str, str], *, permitted: bool) -> dict[str, str]:
-    """The environment ONE pytest session starts with, the venue declared or withheld for that session alone.
-
-    The whole-suite command (``scripts/full_suite.py``) is the only caller. It returns a COPY of ``base`` and never
-    touches ``os.environ``, so the declaration reaches the child pytest process it is handed to and nothing else: not
-    the invoking shell, not a sibling process, not a later run. That is what keeps a local workstation session that ran
-    the command from being a permitted build venue afterwards.
-
-    ``permitted=True`` declares the toolchain venue. ``permitted=False`` REMOVES any value the invoking shell already
-    exported, because a refusal that an inherited ``toolchain`` quietly overrides would not be a refusal: the session
-    must see the safe side of the relaxing token, which is the token absent.
-    """
-    env = dict(base)
-    if permitted:
-        env[COMPILE_VENUE_ENV] = TOOLCHAIN_VENUE
-    else:
-        env.pop(COMPILE_VENUE_ENV, None)
-    return env

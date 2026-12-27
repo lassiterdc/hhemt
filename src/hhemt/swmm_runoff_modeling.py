@@ -96,12 +96,11 @@ def _refuse_swmm_in_undeclared_test_venue() -> None:
         raise RuntimeError(
             "Refusing to run SWMM from a test session on an undeclared machine. This "
             "test would execute the SWMM engine, which is only intended to run where "
-            f"the machine has been declared as a permitted venue. Run the fast test tier, "
+            f"the machine has been declared as a permitted venue. Run `just check`, "
             f"which does not execute the engine; or, on a machine permitted to execute the "
             f"engine, set {COMPILE_VENUE_ENV}=toolchain before running pytest. "
-            "The isolated-nodes job of test.yml and the compile-bearing step of compile-tests.yml set it "
-            "themselves, and so do the cluster suite scripts of the project's harness (submit_suite_uva.sh "
-            "and rerun.sh); a local workstation session does not. "
+            "The cluster suite scripts of the project's harness (submit_suite_uva.sh "
+            "and rerun.sh) set it themselves; a local workstation session does not. "
             "See the compile-venue note in docs/contributing.md."
         )
 

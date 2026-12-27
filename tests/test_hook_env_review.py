@@ -573,15 +573,16 @@ def _base_justfile() -> str:
         pytest.skip(f"base commit {_BASE} is not reachable from this clone")
     return done.stdout
 
-
+@pytest.mark.contract("justfile-shared-env")
 def test_every_recipe_line_keeps_its_python_version_and_command_and_gains_no_extra():
     """Property: for each recipe, the wrapper lines are the base commit's `uv run --python=V --extra ...` lines
-    with the same V, the same command text, in the same order, and no wrapper line passes `--extra`.
+    with the same V, the same command text, in the same order, and no wrapper line passes `--extra`; `qa` keeps
+    its base lines except the type-check and pytest lines and ends with `just check`.
 
-    Class: REGRESSION -- the 14 recipe lines of `qa`, `testall`, `test`, `pdb` and `coverage`. The plausible
-    wrong implementation retypes a version (`testall` runs 3.11 and then 3.12; a retyped 3.11 makes it run 3.12
-    twice and still passes a test that checks only the `scripts/hook_env.sh --python` prefix), or leaves an
-    `--extra` flag on a line, which gives that line a second environment.
+    Class: REGRESSION -- the recipe lines of `testall`, `test`, `pdb` and `coverage`, and `qa`'s retained lines.
+    The plausible wrong implementation retypes a version (`testall` runs 3.11 and then 3.12; a retyped 3.11 makes
+    it run 3.12 twice and still passes a test that checks only the `scripts/hook_env.sh --python` prefix), or leaves
+    an `--extra` flag on a line, which gives that line a second environment.
     Why required: the shape's item 7 keeps `{v}` and drops the `--extra` flags; the 3.11/3.12 pair is the point of
     `testall`, and an `--extra` list replaces the default `test docs` set.
     What kills it: a changed version, a changed command tail, a dropped or reordered line, or a kept `--extra`.
@@ -591,23 +592,30 @@ def test_every_recipe_line_keeps_its_python_version_and_command_and_gains_no_ext
     base = _recipes(_base_justfile())
     now = _recipes(_JUSTFILE.read_text(encoding="utf-8"))
     changed = {}
-    for recipe in ("qa", "testall", "test", "pdb", "coverage"):
+    for recipe in ("testall", "test", "pdb", "coverage"):
         old = [m.groups() for line in base[recipe] if (m := _OLD_LINE.match(line))]
         new = [m.groups() for line in now[recipe] if (m := _NEW_LINE.match(line))]
         if old != new:
             changed[recipe] = (old, new)
         assert not [line for line in now[recipe] if _NEW_LINE.match(line) and "--extra" in line], recipe
+    qa_base = [m.groups() for line in base["qa"] if (m := _OLD_LINE.match(line))]
+    qa_expected = [
+        entry for entry in qa_base if entry[1] != "ty check ." and not entry[1].startswith("pytest")
+    ]
+    qa_now = [m.groups() for line in now["qa"] if (m := _NEW_LINE.match(line))]
+    if qa_expected != qa_now:
+        changed["qa"] = (qa_expected, qa_now)
+    assert not [line for line in now["qa"] if _NEW_LINE.match(line) and "--extra" in line], "qa"
+    assert now["qa"][-1] == "just check", now["qa"][-1:]
     assert changed == {}, changed
-    assert sum(len(v) for v in (now[r] for r in ("qa", "testall", "test", "pdb", "coverage"))) >= 14
+    assert sum(len(v) for v in (now[r] for r in ("testall", "test", "pdb", "coverage"))) >= 7
 
 
 @pytest.mark.contract("hook-recipe-stability")
 def test_the_docs_check_recipe_routes_through_run_with_the_wrapper_and_the_conda_recipes_and_build_are_unchanged():
     """Property: `docs-check` is exactly `RUN="scripts/hook_env.sh --python 3.12" bash scripts/docs_gates.sh`, and
-    every body line of `test-gated`, `test-fast`, `build` and `list` equals the base
-    commit's after removal of the force-arm prefix;
-    `test-no-compile-no-subprocess` (the base commit's `test-laptop`) also substitutes its display and
-    ledger tokens.
+    every body line of `test-gated`, `build` and `list` equals the base commit's after removal of the
+    force-arm prefix.
 
     Class: REGRESSION -- the recipes the shape says this chunk leaves alone, and the one it routes through `RUN=`.
     The plausible wrong implementation rewrites a conda-hosted line to the wrapper (which drops its conda
@@ -620,21 +628,10 @@ def test_the_docs_check_recipe_routes_through_run_with_the_wrapper_and_the_conda
     """
     base = _recipes(_base_justfile())
     now = _recipes(_JUSTFILE.read_text(encoding="utf-8"))
-    retired_prefix = "HHEMT_" + "FORBID_COMPILE=1 "
     venue_prefix = "HHEMT_COMPILE_VENUE=toolchain "
-    for recipe in ("test-fast", "test-laptop"):
-        base[recipe] = [line.removeprefix(retired_prefix) for line in base[recipe]]
     base["test-gated"] = [line.removeprefix(venue_prefix) for line in base["test-gated"]]
     assert now["docs-check"] == ['RUN="scripts/hook_env.sh --python 3.12" bash scripts/docs_gates.sh']
-    drift = [r for r in ("test-gated", "test-fast", "build", "list") if base[r] != now[r]]
-    renamed_base = [
-        line.replace("Laptop tier", "No-compile, no-subprocess tier").replace(
-            "suite_ledger_laptop.jsonl", "suite_ledger_no_compile_no_subprocess.jsonl"
-        )
-        for line in base["test-laptop"]
-    ]
-    if renamed_base != now["test-no-compile-no-subprocess"]:
-        drift.append("test-no-compile-no-subprocess")
+    drift = [r for r in ("test-gated", "build", "list") if base[r] != now[r]]
     assert drift == [], drift
 
 

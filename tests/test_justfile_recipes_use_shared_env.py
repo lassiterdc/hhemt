@@ -15,9 +15,9 @@ pytestmark = pytest.mark.contract("justfile-shared-env")
 
 _JUSTFILE = Path(__file__).resolve().parents[1] / "justfile"
 _WRAPPER_LINE = "scripts/hook_env.sh --python"
-# The number of `uv run --python=` lines the recipes carried before the wrapper (qa 7, testall 2,
-# test 1, pdb 1, coverage 3; docs-check reaches the wrapper through RUN=).
-_OLD_UV_RUN_LINES = 14
+# The number of `uv run --python=` lines the remaining recipes carry through the wrapper (qa 5,
+# check 1, testall 2, test 1, pdb 1, coverage 3; docs-check reaches the wrapper through RUN=).
+_OLD_UV_RUN_LINES = 13
 
 
 def _code_lines() -> list[str]:
@@ -46,9 +46,10 @@ def test_no_recipe_line_runs_a_bare_uv_run_except_the_conda_hosted_ones():
 
 def test_every_line_that_ran_uv_run_python_now_begins_with_the_wrapper():
     """Property: the recipe lines that began `uv run --python=` before this change begin
-    `scripts/hook_env.sh --python`, and there are at least 14 wrapper lines.
+    `scripts/hook_env.sh --python`, and there are at least 13 wrapper lines.
 
-    Class: NEW CAPABILITY. The floor of 14 is the old line count, so a matcher that stops matching reds.
+    Class: NEW CAPABILITY. The floor of 13 is the remaining wrapper line count after the retired recipes,
+    so a matcher that stops matching reds.
     Why required: a recipe line left on `uv run` recreates the per-tree environment, and a line deleted outright
     would lower the count.
     What kills it: dropping or reverting a recipe line.
