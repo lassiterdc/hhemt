@@ -25,6 +25,7 @@ import pytest
 import xarray as xr
 
 import hhemt
+from hhemt.exceptions import ProcessingError
 from hhemt.utils import (
     append_zarr,
     chapter_flag_for,
@@ -305,3 +306,16 @@ def test_a_unify_to_experiment_tree_killed_after_the_moves_leaves_no_wrong_index
     assert index is None or index == _on_disk(store), (
         f"a reader trusting the index sees {sorted(index)} but the store holds {sorted(_on_disk(store))}"
     )
+
+
+@pytest.mark.contract("deferred-nested-block-refusal")
+def test_a_nested_only_block_with_no_outer_block_is_refused_and_leaves_the_store_untouched(tmp_path):
+    store = tmp_path / "store.zarr"
+    append_zarr(_small(), store, group="g1")
+    before = {p.relative_to(store): p.read_bytes() for p in store.rglob("*") if p.is_file()}
+    assert _index(store) is not None, "fixture: the store must start indexed"
+
+    with pytest.raises(ProcessingError, match="no outer block"), deferred_consolidation(store, require_outer=True):
+        pytest.fail("the refused block ran its body")
+
+    assert {p.relative_to(store): p.read_bytes() for p in store.rglob("*") if p.is_file()} == before

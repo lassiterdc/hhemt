@@ -49,9 +49,6 @@ def _target_position(parent, node):
             return True
     if isinstance(parent, (cst.Annotation, cst.Decorator)):
         return True
-    # A part of an implicitly concatenated string must stay a string literal: libcst refuses a wrapper there.
-    if isinstance(parent, cst.ConcatenatedString):
-        return True
     return False
 
 
@@ -83,6 +80,11 @@ def mutants_for(root: Path, rel: str, funcs, cap: int, covered: set[int]):
         kept = [kept[int(i * step)] for i in range(cap)]
     out = []
     for n, mutation in enumerate(kept):
+        # A part of an implicitly concatenated string must stay a string literal, and libcst refuses the wrapper
+        # there. Skipped here, after sampling, so the sample of a file that held no such part is unchanged.
+        if isinstance(parents.get(mutation.original_node), cst.ConcatenatedString):
+            skipped += 1
+            continue
         slot = cst.parse_expression(f"(\n__KM_M__,\n{WITNESS},\n)[0]")
         filled = slot.visit(_Fill(mutation.mutated_node))
         assert isinstance(filled, cst.BaseExpression)  # _Fill only swaps one name for an expression

@@ -91,3 +91,5 @@ merge-keeps-develop-write-calls = "The merged tree holds as many write_zarr, to_
 coupling-node-account = "The coupled node store holds, at each recorded node, the path-3 totals of the capture records that end inside the reported period, and counts the records left out because they end within one report step after the last report time."
 image-stage-hpc-config = "An image stage run outside a simulation launches under the system's own hpc config, or under the linked analysis's when the system carries none."
 reporting-split-wiring = "Each public entry point of the split reporting, publishing, fetch, build and suite code keeps its signature, output and call order and stays wired to the step split out of it."
+geometry-string-column-refusal = "A string column of a written HEC-RAS geometry table refuses a non-string value instead of writing it as text."
+deferred-nested-block-refusal = "A write that is one step of a batch refuses when no outer block holds its store, and leaves the store untouched."

@@ -709,3 +709,10 @@ def test_a_minimum_area_for_a_name_that_is_no_node_is_refused_naming_it_with_the
     _refused(translation, "F143594X", "J2X")
     assert {f.field for f in translation.findings} == {"hecras_pipe_node_min_area_m2"}
     assert len(translation.findings) == 2  # the real node J1 is not a finding
+
+
+@pytest.mark.contract("geometry-string-column-refusal")
+@pytest.mark.parametrize("value", [None, 1])
+def test_a_non_string_in_a_string_column_is_refused_and_never_written_as_text(value: object) -> None:
+    with pytest.raises(TypeError, match="not a string"):
+        hp._structured([("Name", "S")], [("ok",), (value,)])
