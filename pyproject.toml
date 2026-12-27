@@ -532,12 +532,6 @@ include = ["scripts/check_vocabulary_residue.py"]
 unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
-include = ["scripts/compile_gate_key.py"]
-
-[tool.ty.overrides.rules]
-unresolved-attribute = "ignore"
-
-[[tool.ty.overrides]]
 include = ["scripts/experiments/container_validation.py"]
 
 [tool.ty.overrides.rules]
@@ -1417,13 +1411,6 @@ include = ["tests/test_build_2c_1_review.py"]
 invalid-argument-type = "ignore"
 
 [[tool.ty.overrides]]
-include = ["tests/test_build_3a_3_review.py"]
-
-[tool.ty.overrides.rules]
-invalid-argument-type = "ignore"
-unresolved-attribute = "ignore"
-
-[[tool.ty.overrides]]
 include = ["tests/test_build_3b_1_review.py"]
 
 [tool.ty.overrides.rules]
@@ -2065,13 +2052,6 @@ include = ["tests/test_force_rerun_and_clean_restart_thread.py"]
 invalid-argument-type = "ignore"
 unresolved-attribute = "ignore"
 unsupported-operator = "ignore"
-
-[[tool.ty.overrides]]
-include = ["tests/test_full_suite_disk_check.py"]
-
-[tool.ty.overrides.rules]
-invalid-argument-type = "ignore"
-unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_golden_migration_list.py"]
@@ -3167,13 +3147,6 @@ invalid-assignment = "ignore"
 include = ["tests/test_review_a3_ci_shard.py"]
 
 [tool.ty.overrides.rules]
-unresolved-attribute = "ignore"
-
-[[tool.ty.overrides]]
-include = ["tests/test_review_c1_compile_workflow.py"]
-
-[tool.ty.overrides.rules]
-invalid-argument-type = "ignore"
 unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
