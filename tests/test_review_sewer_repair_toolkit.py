@@ -26,6 +26,7 @@ def _preflight(tmp_path, model_text: str, **over):
     return result
 
 
+@pytest.mark.contract("swmm-surcharge-method-refusal")
 @pytest.mark.parametrize("interval", [1, 4])
 def test_preflight_returns_a_result_for_a_model_swmm_would_refuse(tmp_path, interval) -> None:
     """A mistyped section header is an ERROR row of ``swmm_model_problems``, so this check must not raise on it."""
@@ -33,6 +34,7 @@ def test_preflight_returns_a_result_for_a_model_swmm_would_refuse(tmp_path, inte
     assert isinstance(result, validation.ValidationResult)
 
 
+@pytest.mark.contract("swmm-surcharge-method-refusal")
 @pytest.mark.parametrize(
     "options",
     [
@@ -48,6 +50,7 @@ def test_preflight_and_resolver_read_slot_the_way_swmm_does(tmp_path, options) -
     assert [e.field for e in result.errors] == ["analysis.swmm_surcharge_method"]
 
 
+@pytest.mark.contract("swmm-shaft-water-balance")
 def test_shaft_water_of_a_decoded_trace_file_uses_the_used_area_minus_the_new_area(tmp_path) -> None:
     """The reader's own field names and record layout, so a renamed or shifted trace field cannot pass."""
 

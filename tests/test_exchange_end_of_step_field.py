@@ -17,6 +17,8 @@ from tests.test_coupling_diagnostics_config import (
     _stand_in,
 )
 
+pytestmark = pytest.mark.contract("swmm-exchange-end-of-step-field")
+
 FIELD = "swmm_exchange_end_of_step"
 
 #: The conflicts of DR-7, each at a value the solver refuses together with the key.

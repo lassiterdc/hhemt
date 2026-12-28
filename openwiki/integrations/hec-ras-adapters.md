@@ -5,7 +5,7 @@ description: Compares the three opt-in HEC-RAS adapters and traces system geomet
 tags: [hec-ras, swmm, coupling, solvers, outputs]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:24:47.952Z
+    at: 2026-12-28T14:24:40.127Z
 sources:
   - id: openwiki-source-8047fbcee71830876d19eaad
     resource: repo://src/hhemt/adapters/_hecras_family.py
@@ -13,6 +13,8 @@ sources:
     resource: repo://src/hhemt/adapters/_hecras_pipe.py
   - id: openwiki-source-b030a5bb579a6c43eb1465bc
     resource: repo://src/hhemt/adapters/_hecras_project.py
+  - id: openwiki-source-8557e34153fa65d55b8cec83
+    resource: repo://src/hhemt/adapters/_hecras_solve.py
   - id: openwiki-source-b77bcfe884336548810be645
     resource: repo://src/hhemt/adapters/hecras_prepare.py.in
   - id: openwiki-source-f425baa24a8f3742358b8875

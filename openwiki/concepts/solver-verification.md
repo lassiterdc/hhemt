@@ -5,7 +5,7 @@ description: Maps decoded TRITON-SWMM captures to scoped verification measures, 
 tags: [verification, triton, swmm, diagnostics, numerics]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:24:47.952Z
+    at: 2026-12-28T14:24:40.127Z
 sources:
   - id: openwiki-source-f425baa24a8f3742358b8875
     resource: repo://src/hhemt/adapters/hecras2d.py

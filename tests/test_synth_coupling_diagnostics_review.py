@@ -477,7 +477,7 @@ def test_every_config_key_the_arms_set_is_an_analysis_field_that_accepts_the_val
 
     def accepts(key: str, value) -> bool:
         field = analysis_config.model_fields[key]
-        annotation = Annotated[(field.annotation, *field.metadata)] if field.metadata else field.annotation
+        annotation = Annotated[(field.annotation, *field.metadata)] if field.metadata else field.annotation  # ty: ignore[invalid-type-form]
         try:
             TypeAdapter(annotation).validate_python(value)
         except Exception:  # noqa: BLE001 -- any refusal is "does not accept"

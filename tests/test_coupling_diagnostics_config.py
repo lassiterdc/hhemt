@@ -152,6 +152,7 @@ def test_every_new_field_is_an_experiment_field_of_the_reproducer_taxonomy() -> 
     assert _FIELD_BUCKET.get("toggle_coupling_exchange_flow") == "experiment"  # control: a neighbour's entry reads
 
 
+@pytest.mark.contract("coupling-setting-surface")
 @pytest.mark.parametrize(
     ("over", "named"),
     [
@@ -323,6 +324,7 @@ def test_the_toggle_writes_the_four_capture_keys_once_each_at_column_zero_with_v
         assert on.splitlines().count(line) == 1, line
 
 
+@pytest.mark.contract("coupling-setting-surface")
 @pytest.mark.parametrize(
     ("over", "lines"),
     [
@@ -363,6 +365,7 @@ def test_a_setting_that_departs_from_its_default_writes_exactly_its_own_line_and
     assert _render(False, _stand_in(**{**_real_defaults(), **over})) == _render(False, _stand_in())
 
 
+@pytest.mark.contract("coupling-setting-surface")
 @pytest.mark.parametrize(
     "over",
     [
@@ -406,6 +409,7 @@ def _errors(result, *names) -> list:
     return [e for e in result.errors if any(name in str(e) for name in names)]
 
 
+@pytest.mark.contract("coupling-setting-surface")
 @pytest.mark.parametrize(
     ("coupled", "over", "refused"),
     [

@@ -5,7 +5,7 @@ description: Distinguishes persisted logs, dependency flags, worker markers, orc
 tags: [state, recovery, orchestration, slurm]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:24:47.952Z
+    at: 2026-12-28T14:24:40.127Z
 sources:
   - id: openwiki-source-a88bc56cd570e4f0b6a0fd60
     resource: repo://src/hhemt/adapters/triton.py

@@ -5,7 +5,7 @@ description: Event forcing, runnable SWMM role derivation, runoff generation, an
 tags: [scenario, swmm, forcing, coupling, preparation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:24:47.952Z
+    at: 2026-12-28T14:24:40.127Z
 sources:
   - id: openwiki-source-a6e64a9e870fd90853fbe3e5
     resource: repo://src/hhemt/adapters/_triton_family.py
@@ -27,6 +27,8 @@ sources:
     resource: repo://src/hhemt/prepare_scenario_runner.py
   - id: openwiki-source-5b9f5518b8c292c67f0c089e
     resource: repo://src/hhemt/provenance.py
+  - id: openwiki-source-76507eb2d2ecd573f79f8fd2
+    resource: repo://src/hhemt/run_simulation.py
   - id: openwiki-source-42f09cf054486a12425dd94b
     resource: repo://src/hhemt/runoff.py
   - id: openwiki-source-51208d52fef3a5c875db333f
@@ -45,7 +47,7 @@ sources:
     resource: repo://src/hhemt/triton_cfg.py
   - id: openwiki-source-5fee4361564019699ffd6a76
     resource: repo://src/hhemt/validation.py
-generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
+generated: { by: "omp", at: "2026-12-28T14:24:40.127Z" }
 ---
 
 # Scenario inputs and SWMM model preparation
@@ -66,7 +68,7 @@ The final agreement check counts rows in the rainfall files and in any weather-s
 
 `rain_on_grid` instead rasterizes the SWMM subcatchment polygons against the prepared DEM into a headerless integer grid, assigning one zone per mapped rain gauge and one extra zone for cells outside all polygons. It runs no runoff model and writes gross rainfall in mm/h by zone, including the configured outside rate. The TRITON CFG writes `num_runoffs`, `runoff_filename`, and `runoff_map` together; under `swmm_hydrographs` it writes a zero count and no file keys. The selection is recorded on the run's provenance action.
 
-Preflight refuses rain-on-grid when an enabled adapter lacks support (including both loose keys), a coupled adapter reads SWMM subcatchment loading, or the gauge mapping or outside-zone rate is absent. TRITON-family use also requires a full SHA on `CONFIRMED_RAIN_ON_GRID_COMMITS`. The current entry is `deefa6e6fcb26184a60eb8242dc82dcc3cab9618`, confirmed on Rivanna; a branch name or abbreviated SHA does not satisfy the gate.
+Preflight refuses rain-on-grid when an enabled adapter lacks support (including both loose keys), a coupled adapter reads SWMM subcatchment loading, or the gauge mapping or outside-zone rate is absent. TRITON-family use also requires a full SHA on `CONFIRMED_RAIN_ON_GRID_COMMITS`. The current entries are `deefa6e6fcb26184a60eb8242dc82dcc3cab9618` and the custom-solver option-keys pin (`SHA_TRITON_CUSTOM_OPTION_KEYS_PIN`), each confirmed on Rivanna; a branch name or abbreviated SHA does not satisfy the gate.
 
 ## Supplementary inputs are descriptor-driven
 

@@ -14,10 +14,13 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
 import yaml
 
 from hhemt.analysis_validation import check_system_setup
 from hhemt.system import TRITONSWMM_system
+
+pytestmark = pytest.mark.contract("member-system-setup-check")
 
 
 def _system_yaml(analysis, tmp_path: Path, resolution: float) -> Path:

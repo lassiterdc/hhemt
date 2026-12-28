@@ -3825,6 +3825,7 @@ include = ["tests/test_synth_coupling_diagnostics_review.py"]
 invalid-argument-type = "ignore"
 invalid-assignment = "ignore"
 invalid-return-type = "ignore"
+unused-ignore-comment = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_synth_coupling_flux.py"]

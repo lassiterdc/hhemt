@@ -5,7 +5,7 @@ description: Local test selections, CI admission and execution, build venues, ca
 tags: [testing, development, cache, slurm]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:24:47.952Z
+    at: 2026-12-28T14:24:40.127Z
 sources:
   - id: openwiki-source-c76dbd374b147a4d382c3c19
     resource: repo://.github/workflows/compile-tests.yml

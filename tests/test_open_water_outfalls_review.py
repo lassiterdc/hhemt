@@ -315,7 +315,9 @@ def test_the_two_fields_default_to_an_empty_list_and_the_driven_stage_and_are_ex
     from hhemt.config.reprex_taxonomy import all_field_bucket
 
     fields = analysis_config.model_fields
-    assert fields["swmm_open_water_outfalls"].default_factory() == []
+    factory = fields["swmm_open_water_outfalls"].default_factory
+    assert factory is not None
+    assert factory() == []
     assert fields["open_water_outfall_representation"].default == "driven_stage"
     options = fields["open_water_outfall_representation"].json_schema_extra["options"]
     assert set(options) == {"driven_stage", "crown_rim"}

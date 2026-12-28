@@ -17,6 +17,8 @@ from tests.test_coupling_diagnostics_config import (
     _stand_in,
 )
 
+pytestmark = pytest.mark.contract("swmm-node-area-mean-field")
+
 FIELD = "swmm_node_area_mean"
 
 

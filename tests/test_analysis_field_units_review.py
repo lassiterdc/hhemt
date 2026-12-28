@@ -56,6 +56,7 @@ def _model_with(field_name: str, annotation, default):
     return SimpleNamespace(model_fields=fields)
 
 
+@pytest.mark.contract("analysis-field-unit-census")
 @pytest.mark.parametrize("deleted", sorted(_ANALYSIS_FIELD_UNITS))
 def test_the_census_goes_red_when_any_single_unit_entry_is_deleted(deleted, monkeypatch):
     """Property: deleting ANY one entry of ``_ANALYSIS_FIELD_UNITS`` makes the census test fail naming it.

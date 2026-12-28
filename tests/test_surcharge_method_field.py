@@ -14,6 +14,8 @@ from tests.fixtures.swmm_runnable_inputs import runnable_source_text
 from tests.test_coupling_diagnostics_config import _analysis, _real_defaults
 from tests.test_swmm_runnable_prepare import _stub
 
+pytestmark = pytest.mark.contract("swmm-surcharge-method-refusal")
+
 FIELD = "swmm_surcharge_method"
 
 
