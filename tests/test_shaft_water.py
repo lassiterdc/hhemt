@@ -15,6 +15,8 @@ from hhemt.verification.ledger import (
 )
 from hhemt.verification.rows import NOT_CHECKED, NOT_VERIFIED, VERIFIED, VerificationInputError
 
+pytestmark = pytest.mark.contract("swmm-shaft-water-balance")
+
 _NODE_TERMS = (
     "node_dv_m3",
     "node_volume_change_m3",

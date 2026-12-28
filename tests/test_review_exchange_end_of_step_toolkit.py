@@ -5,7 +5,11 @@ from __future__ import annotations
 import re
 from types import SimpleNamespace
 
+import pytest
+
 from tests.test_coupling_diagnostics_config import _analysis, _result
+
+pytestmark = pytest.mark.contract("swmm-exchange-end-of-step-field")
 
 FIELD = "swmm_exchange_end_of_step"
 RETRIES = "hpc_restart_times_simulate"

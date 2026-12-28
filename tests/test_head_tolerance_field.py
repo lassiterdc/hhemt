@@ -15,6 +15,8 @@ from tests.fixtures.swmm_runnable_inputs import runnable_source_text
 from tests.test_coupling_diagnostics_config import _analysis, _real_defaults, _refused_for_its_value, _result
 from tests.test_swmm_runnable_prepare import _stub
 
+pytestmark = pytest.mark.contract("swmm-head-tolerance-field")
+
 FIELD = "swmm_head_tolerance_m"
 
 
