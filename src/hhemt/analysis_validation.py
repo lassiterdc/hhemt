@@ -144,19 +144,6 @@ class ValidationReport:
 # ---------------------------------------------------------------------------
 
 
-def _open_raster_or_none(opener):
-    """Open a processed raster, returning ``None`` when it is absent or unreadable.
-
-    A missing raster is a setup failure this check reports as an issue; it must not raise out
-    of the validation report, whose caller (``export_scenario_status``) declares the report
-    file as an output and therefore fails the whole rule on an uncaught read error.
-    """
-    try:
-        return opener()
-    except OSError:
-        return None
-
-
 def _system_setup_targets(analysis: TRITONSWMM_analysis) -> list[tuple[str | None, object, object]]:
     """``(member_ids, cfg_analysis, system)`` for every distinct system ``analysis`` executes.
 
@@ -205,8 +192,16 @@ def _system_setup_for_one(cfg_analysis, sys) -> tuple[list[dict], list[str]]:
 
     mannings_skipped = mannings_unneeded_reason(sys)
     mannings_needed = mannings_skipped is None
-    dem = _open_raster_or_none(lambda: sys.processed_dem_rds)
-    manning = _open_raster_or_none(lambda: sys.mannings_rds) if mannings_needed else None
+    # A missing or unreadable raster is reported as an issue: this report is a declared output of
+    # export_scenario_status, so a read error raised here would fail the whole rule.
+    try:
+        dem = sys.processed_dem_rds
+    except OSError:
+        dem = None
+    try:
+        manning = sys.mannings_rds if mannings_needed else None
+    except OSError:
+        manning = None
     if dem is None:
         issues.append({"detail": "DEM not created"})
     if mannings_needed and manning is None:
