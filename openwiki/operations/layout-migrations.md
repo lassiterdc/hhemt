@@ -5,7 +5,7 @@ description: How HHEMT identifies persisted layouts, plans forward migrations, r
 tags: [migration, persistence, operations, compatibility]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:24:47.952Z
+    at: 2026-12-28T14:24:40.127Z
 sources:
   - id: openwiki-source-8bbfffd92ffa0983590024a5
     resource: repo://_layout_relevant_files.yaml
@@ -53,19 +53,21 @@ sources:
     resource: repo://src/hhemt/version_migration/versions/V0037__surface_group_kind.py
   - id: openwiki-source-7c66383c290ec0150c7417e3
     resource: repo://src/hhemt/version_migration/versions/V0038__initial_condition_stanza.py
-generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
+  - id: openwiki-source-b79bc2c17088545eb5134c70
+    resource: repo://src/hhemt/version_migration/versions/V0039__hecras_published_results.py
+generated: { by: "omp", at: "2026-12-28T14:24:40.127Z" }
 ---
 
 # Persisted layout versions and migrations
 
 ## Version ownership and first writes
 
-`LAYOUT_VERSION` is the persisted analysis/system layout contract (currently 38), not the installed package version. Render bundles have separate contracts: member `BUNDLE_SCHEMA_VERSION` is 7 and combined-bundle schema is 8. Do not baseline an analysis to repair a bundle-reader mismatch.
+`LAYOUT_VERSION` is the persisted analysis/system layout contract (currently 39), not the installed package version. Render bundles have separate contracts: member `BUNDLE_SCHEMA_VERSION` is 7 and combined-bundle schema is 8. Do not baseline an analysis to repair a bundle-reader mismatch.
 
 Analysis execution and submission paths call `stamp_new_target` on first materialization; static-plot submission and the cleanup path also gate their work with a stamp. Stamping is not automatic migration:
 
 - A matching record is returned unchanged, preserving history.
-- Fresh mode refuses a different existing version and refuses an unstamped tree containing recognized migratable artifacts.
+- Fresh mode refuses a different existing version and refuses an unstamped tree containing recognized migratable artifacts. Those artifacts include a pre-39 HEC-RAS run folder: an event folder under `sims/` or a member's `sims/` whose `out_hecras2d*` directory holds `proj.p01.tmp.hdf` but no `launch_inputs.sha256`.
 - Construction mode warns and preserves a differing record, but can stamp an absent record without inspecting content.
 - Established mode permits content because the migration runner has already inferred its version.
 
@@ -88,7 +90,7 @@ python -m hhemt.version_migration migrate /path/to/analysis --apply
 python -m hhemt.version_migration verify /path/to/analysis
 ```
 
-`migrate` defaults to dry-run. Migrations requiring scenario slug reconstruction, notably V0001, need **both** `--system-config` and `--analysis-config`; the CLI only constructs the configuration mapping when both are supplied. The slug-reconstruction helper suppresses constructor log updates and, during dry-run, layout-state materialization.
+`migrate` defaults to dry-run. After the target it also migrates the system directory of the analysis. Those directories come from `--system-config`, from the `--system-config` of each Snakefile, `cfg_system.yaml` and `_generated/target_*.yaml`, or, when the analysis records no system config, from a parent folder that holds a layout record and a system log. A system directory with no record or one already at the target is reported and left alone, and one that cannot be located prints the command that names it. Migrating a system directory skips operations that touch analysis directories nested below it. Migrations requiring scenario slug reconstruction, notably V0001, need **both** `--system-config` and `--analysis-config`; the CLI only constructs the configuration mapping when both are supplied. The slug-reconstruction helper suppresses constructor log updates and, during dry-run, layout-state materialization.
 
 If the layout cannot be inferred, inspect its artifacts before explicitly asserting a version:
 
@@ -135,6 +137,10 @@ A moved branch gets `common_grid_id` only when its CRS and coordinate arrays mat
 V0038 checks the root `cfg_analysis.yaml` and each `*.yaml` directly inside a `members/` child directory. A named `TRITON_initial_depth_raster` becomes `initial_condition: {source: supplied_raster, path: …, kind: …}`. It carries over `units`, `datum_offset` and `nodata_fill` only where present and non-null. A raster without a kind blocks planning and names the YAML copy; set `depth` or `water_surface_elevation` rather than guessing from the grid.
 
 The migration removes all five retired initial-depth keys, including orphaned settings from a copy with no raster. It leaves the two initial discharge raster fields untouched. An existing `initial_condition` is not overwritten, and copies without retired keys plan no writes. See [TRITON inputs](../../docs/how-to/triton-inputs.md#5-start-from-initial-conditions) for the current stanza and its open-water alternative.
+
+## Layout 39: publish finished HEC-RAS results
+
+V0039 renames `proj.p01.tmp.hdf` to `proj.p01.solved.hdf` in each event folder's `out_hecras2d`, `out_hecras2dloose` and `out_hecras2dpipe` that holds no `launch_inputs.sha256`, but only when `Results/Unsteady/Summary` states `Solution = "Unsteady Finished Successfully"`. A readable file with any other content stays in place and the migration prints why. An unreadable plan HDF or unsearchable folder raises `ValueError` before any rename is queued, dry run included, naming each path, because recording layout 39 over such a result would let a later launch solve over it. Folders that hold a record were prepared by a toolkit that publishes the name itself and are left alone. The migration does not protect against a changed input stamp: a finished folder whose recorded stamp no longer matches its current inputs is prepared again, which removes its result.
 
 ## Additive state does not require a migration
 

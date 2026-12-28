@@ -5,7 +5,7 @@ description: Native TRITON and SWMM builds, HEC-RAS geometry preparation and sta
 tags: [solver, compilation, containers, apptainer, identity]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:24:47.952Z
+    at: 2026-12-28T14:24:40.127Z
 sources:
   - id: openwiki-source-9b00d480292dea607c832ef8
     resource: repo://containers/README.md

@@ -5,7 +5,7 @@ description: Configuration-selected execution locus, per-rule versus single-allo
 tags: [hpc, slurm, resources, mpi, gpu]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:24:47.952Z
+    at: 2026-12-28T14:24:40.127Z
 sources:
   - id: openwiki-source-285b1969e3dfb9f60551e7ab
     resource: repo://docs/how-to/hpc-profile-setup.md

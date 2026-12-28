@@ -5,10 +5,12 @@ description: Follow a configured ensemble from CLI or Toolkit through generated 
 tags: [workflow, ensemble, snakemake, execution]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:24:47.952Z
+    at: 2026-12-28T14:24:40.127Z
 sources:
   - id: openwiki-source-8047fbcee71830876d19eaad
     resource: repo://src/hhemt/adapters/_hecras_family.py
+  - id: openwiki-source-8557e34153fa65d55b8cec83
+    resource: repo://src/hhemt/adapters/_hecras_solve.py
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
   - id: openwiki-source-15bc8d0cbe6b4bd1d7c8f314
@@ -47,7 +49,7 @@ sources:
     resource: repo://src/hhemt/toolkit.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
+generated: { by: "omp", at: "2026-12-28T14:24:40.127Z" }
 ---
 
 # Ensemble workflow lifecycle
@@ -116,7 +118,7 @@ The shared launch loop starts at the first unfinished stage when resuming, asks 
 
 With `require_launch_provenance` enabled, the TRITON-SWMM launch is attested just before spawning. A native launch requires a build receipt matching the executable digest and configured solver commit; an image launch records the image identity and in-image executable instead. A reused completed run does not spawn and does not receive a new launch record.
 
-The two HEC-RAS event stages are inside one model/event run rule, not separate DAG rules. `prepare` uses its configured Wine image and requires a successful preparation record and solver input files. `solve` uses native `RasUnsteady`, configured either in an image or through an engine directory, and requires the solver finish line and a plan HDF with results. In the default ungated chain, a retry reuses completed preparation unless an unfinished solve has already written a `Results` group into the input plan HDF; then preparation runs again to replace it. The launcher builds each command separately; serial-only launch removes the inner MPI/SLURM launcher, not image wrapping or the scheduler job that hosts the rule. See [HEC-RAS adapters](../integrations/hec-ras-adapters.md).
+The two HEC-RAS event stages are inside one model/event run rule, not separate DAG rules. `prepare` uses its configured Wine image and requires a successful preparation record and solver input files. `solve` uses native `RasUnsteady`, configured either in an image or through an engine directory, and is complete only when the run exited 0, printed the solver finish line, and renamed its plan HDF to the published result name. The solver runs in a numbered attempt directory holding copies of the event folder's files, so a failed solve leaves the event folder's inputs untouched and a retry reuses complete preparation; composing a launch first removes any earlier published result. The launcher builds each command separately; serial-only launch removes the inner MPI/SLURM launcher, not image wrapping or the scheduler job that hosts the rule. See [HEC-RAS adapters](../integrations/hec-ras-adapters.md).
 
 On the gated native solve path, an incomplete stage zero is a refusal rather than permission to regenerate inputs in the solve job. Even for a released event with complete preparation, the solve command verifies `launch_manifest.sha256` in the event directory before starting `RasUnsteady`; a missing manifest or a failed file check refuses startup. Neither a release record nor a matching manifest substitutes for the finish marker and result HDF.
 

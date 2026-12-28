@@ -5,7 +5,7 @@ description: Run a portable experiment definition or reproduce a published bundl
 tags: [reproducibility, doi, case-study, bundle, container]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:24:47.952Z
+    at: 2026-12-28T14:24:40.127Z
 sources:
   - id: openwiki-source-7a81d87b7263dea117027463
     resource: repo://docs/how-to/doi-roundtrip-e2e.md
@@ -37,8 +37,6 @@ sources:
     resource: repo://src/hhemt/experiment_definition.py
   - id: openwiki-source-4acf236050b6b0f83a798bc5
     resource: repo://src/hhemt/experiments.py
-  - id: openwiki-source-76507eb2d2ecd573f79f8fd2
-    resource: repo://src/hhemt/run_simulation.py
   - id: openwiki-source-2ab907e5933670879507da45
     resource: repo://src/hhemt/sif/identity.py
 generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }

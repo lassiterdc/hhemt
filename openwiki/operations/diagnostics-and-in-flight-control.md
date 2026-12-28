@@ -5,7 +5,7 @@ description: Artifact-first triage, structured validation, scheduler and resume 
 tags: [diagnostics, operations, status, recovery, liveness]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:24:47.952Z
+    at: 2026-12-28T14:24:40.127Z
 sources:
   - id: openwiki-source-fcae922be8b4da21a5427bac
     resource: repo://docs/how-to/diagnosing-a-failed-run.md
@@ -51,14 +51,14 @@ sources:
     resource: repo://src/hhemt/status_recovery.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
+generated: { by: "omp", at: "2026-12-28T14:24:40.127Z" }
 ---
 
 # Diagnosing and controlling analyses
 
 ## Start with the failed boundary
 
-Use `hhemt run --system-config my_system.yaml --analysis-config my_analysis.yaml --status`, then inspect the first incomplete phase's artifacts. A green solver exit, SLURM `COMPLETED`, or an exited batch-job tmux session does not establish solver completion. The adapter judges completion from its own evidence. TRITON-only requires `Simulation ends` and `performance.txt`; standalone SWMM uses `EPA SWMM completed` without a same-line error as its log fallback and requires a finalized, error-free report. Coupled TRITON-SWMM requires a finalized, error-free `hydraulics.rpt`; missing `performance.txt` there can warn without invalidating execution completion. Use `.snakemake/slurm_logs/` for attempt history: stage zero truncates the model log, while later stages append.
+Use `hhemt run --system-config my_system.yaml --analysis-config my_analysis.yaml --status`, then inspect the first incomplete phase's artifacts. A green solver exit, SLURM `COMPLETED`, or an exited batch-job tmux session does not establish solver completion. The adapter judges completion from its own evidence. TRITON-only requires `Simulation ends` and `performance.txt`; standalone SWMM uses `EPA SWMM completed` without a same-line error as its log fallback and requires a finalized, error-free report. Coupled TRITON-SWMM requires a finalized, error-free `hydraulics.rpt`; missing `performance.txt` there can warn without invalidating execution completion. Use `.snakemake/slurm_logs/` for scheduler attempt history. The model log holds one attempt: a stage-zero launch (or a retry that relaunches a stage the log already holds) moves the earlier log to `{name}.attempt{N}` and starts empty, while a later stage of the same attempt appends. A `{name}.stages` file beside the log records which stages it holds.
 
 For a model with a launch chain, a stage verdict is not a whole-run verdict. The runner stops at the first stage judged failed or incomplete and names it and the stages not started. Whole-run status requires every stage to read complete. A retry starts at the first stage not already complete; a pending force-rerun starts at stage zero. A preparation-only caller stops at its configured stage boundary; if the first incomplete stage is past that boundary, it starts nothing.
 

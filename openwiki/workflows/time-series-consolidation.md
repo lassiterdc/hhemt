@@ -5,7 +5,7 @@ description: Follow fixed-layout event writes, verification and two-pass recover
 tags: [consolidation, zarr, recovery, snakemake]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:24:47.952Z
+    at: 2026-12-28T14:24:40.127Z
 sources:
   - id: openwiki-source-8047fbcee71830876d19eaad
     resource: repo://src/hhemt/adapters/_hecras_family.py
