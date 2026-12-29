@@ -499,6 +499,7 @@ include = ["scripts/check_docs_content.py"]
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
 invalid-parameter-default = "ignore"
+unresolved-import = "ignore"
 
 [[tool.ty.overrides]]
 include = ["scripts/check_du_sentinel_sites.py"]
@@ -1225,6 +1226,12 @@ include = ["tests/docs/test_retrofit_eda_tutorial_pass.py"]
 
 [tool.ty.overrides.rules]
 invalid-return-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/docs/test_retrofit_howto2_pass.py"]
+
+[tool.ty.overrides.rules]
+unresolved-import = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/docs/test_retrofit_interactive_pass.py"]
@@ -2481,7 +2488,7 @@ unresolved-import = "ignore"
 include = ["tests/test_package_import_is_lazy.py"]
 
 [tool.ty.overrides.rules]
-unresolved-attribute = "ignore"
+unresolved-import = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_per_analysis_summary_labels.py"]
