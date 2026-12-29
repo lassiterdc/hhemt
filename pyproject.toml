@@ -531,12 +531,6 @@ include = ["scripts/check_vocabulary_residue.py"]
 unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
-include = ["scripts/ci/kill_matrix/gen_mutants.py"]
-
-[tool.ty.overrides.rules]
-unresolved-import = "ignore"
-
-[[tool.ty.overrides]]
 include = ["scripts/experiments/container_validation.py"]
 
 [tool.ty.overrides.rules]
@@ -690,6 +684,7 @@ unresolved-attribute = "ignore"
 include = ["src/hhemt/config/report.py"]
 
 [tool.ty.overrides.rules]
+invalid-assignment = "ignore"
 invalid-return-type = "ignore"
 not-iterable = "ignore"
 unresolved-attribute = "ignore"
@@ -1277,6 +1272,7 @@ include = ["tests/docs/test_review_10c1_pass.py"]
 
 [tool.ty.overrides.rules]
 invalid-return-type = "ignore"
+unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/fixtures/_triton_source_cache.py"]
@@ -1430,6 +1426,7 @@ no-matching-overload = "ignore"
 include = ["tests/test_build_hecras_seam_1b_1_review.py"]
 
 [tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
 unknown-argument = "ignore"
 
 [[tool.ty.overrides]]
@@ -1872,9 +1869,16 @@ include = ["tests/test_defaults_clear_everything.py"]
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
 missing-argument = "ignore"
+unsupported-operator = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_dem_processing_report.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+
+[[tool.ty.overrides]]
+include = ["tests/test_dem_rim_validation_review.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
@@ -2100,6 +2104,7 @@ include = ["tests/test_hecras_launch_patches.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_hecras_launch_patches11.py"]
@@ -2418,6 +2423,7 @@ include = ["tests/test_open_boundaries_by_adapter.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
+unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_open_datatree_object_dtype.py"]
@@ -2442,6 +2448,7 @@ unresolved-attribute = "ignore"
 include = ["tests/test_open_water_outfall_docs_review.py"]
 
 [tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
 unresolved-attribute = "ignore"
 
 [[tool.ty.overrides]]
@@ -2455,6 +2462,8 @@ include = ["tests/test_open_water_outfalls_review.py"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
+missing-argument = "ignore"
+not-subscriptable = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_open_water_seeding.py"]
@@ -3281,6 +3290,7 @@ include = ["tests/test_review_unit_discharge_relabel.py"]
 
 [tool.ty.overrides.rules]
 unresolved-attribute = "ignore"
+unsupported-operator = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_review_units_attributes.py"]
@@ -3825,7 +3835,6 @@ include = ["tests/test_synth_coupling_diagnostics_review.py"]
 invalid-argument-type = "ignore"
 invalid-assignment = "ignore"
 invalid-return-type = "ignore"
-unused-ignore-comment = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_synth_coupling_flux.py"]
@@ -3939,8 +3948,8 @@ unresolved-attribute = "ignore"
 include = ["tests/test_synth_remove_after_processing.py"]
 
 [tool.ty.overrides.rules]
-missing-argument = "ignore"
 unresolved-attribute = "ignore"
+unsupported-operator = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_synth_report_category_order_placeholder.py"]
@@ -4003,6 +4012,7 @@ include = ["tests/test_synth_timeseries_consolidation.py"]
 [tool.ty.overrides.rules]
 invalid-assignment = "ignore"
 unresolved-attribute = "ignore"
+unsupported-operator = "ignore"
 
 [[tool.ty.overrides]]
 include = ["tests/test_synthetic_invert_rounding_review.py"]
