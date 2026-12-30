@@ -5,10 +5,12 @@ description: Native TRITON and SWMM builds, HEC-RAS geometry preparation and sta
 tags: [solver, compilation, containers, apptainer, identity]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:24:40.127Z
+    at: 2026-12-30T05:23:46.972Z
 sources:
   - id: openwiki-source-9b00d480292dea607c832ef8
     resource: repo://containers/README.md
+  - id: openwiki-source-193053215eb2d471ac4f675e
+    resource: repo://docs/contributing.md
   - id: openwiki-source-89268c2c76dccde01e70ed85
     resource: repo://docs/how-to/compiling-the-solver.md
   - id: openwiki-source-c59fe4336a371ea1052a01dd
@@ -59,7 +61,7 @@ sources:
     resource: repo://src/hhemt/system.py
   - id: openwiki-source-5fee4361564019699ffd6a76
     resource: repo://src/hhemt/validation.py
-generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
+generated: { by: "omp", at: "2026-12-30T05:23:46.972Z" }
 ---
 
 # Solver builds and container identity
@@ -70,7 +72,7 @@ Native setup dispatches `provision` once per enabled adapter. A workflow setup a
 
 `triton` and `tritonloose` share `--compile-triton-only` and the same native build tier. The flag requests both keys, but only enabled adapters are provisioned. If both are enabled, the first successful provision clears the build request for adapters sharing its tier; the next adapter checks that tier without rebuilding it, even when recompilation was requested.
 
-The test venue is separate from requiring a test tier. `just test-gated` sets `HHEMT_REQUIRE_COMPILE_TIER=1`, making a compile-tier skip a failure, but does not declare `HHEMT_COMPILE_VENUE`. During a pytest test phase, compilation and SWMM execution require a permitted venue; set `HHEMT_COMPILE_VENUE=toolchain` only on a machine permitted to build and run the solver. Ordinary standalone invocations outside a test phase are not subject to that refusal.
+The test venue is separate from requiring a test tier. `just test-gated` sets `HHEMT_REQUIRE_COMPILE_TIER=1`, making a compile-tier skip a failure, but does not declare `HHEMT_COMPILE_VENUE`. During a pytest test phase, compilation and SWMM execution require a permitted venue; set `HHEMT_COMPILE_VENUE=toolchain` only on a machine permitted to build and run the solver. Ordinary standalone invocations outside a test phase are not subject to that refusal. The compile refusal points to `just check` for a build-free run and names the cluster harness scripts (`submit_suite_uva.sh` and `rerun.sh`) that set the venue for solver-side runs.
 
 GPU hardware and compilation backend belong to the selected HPC partition. `resolve_gpu_target` returns that pair or `(None, None)` when no configured GPU target resolves. Setup explicitly refuses requested GPUs without a resolved backend. A workstation invocation without an HPC profile takes the CPU path. See the [compilation guide](../../docs/how-to/compiling-the-solver.md) for commands and [HPC execution](../operations/hpc-execution.md) for scheduler placement.
 

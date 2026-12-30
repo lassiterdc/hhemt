@@ -1,34 +1,24 @@
 ---
 type: operations
 title: Development checks, suite campaigns, and fixture caches
-description: Local test selections, CI admission and execution, build venues, campaign verdicts, and fixture-cache handling.
+description: Local development checks, Rivanna suite scopes, commit-bound release evidence, and fixture-cache handling.
 tags: [testing, development, cache, slurm]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:24:40.127Z
+    at: 2026-12-30T05:23:46.972Z
 sources:
-  - id: openwiki-source-c76dbd374b147a4d382c3c19
-    resource: repo://.github/workflows/compile-tests.yml
-  - id: openwiki-source-aaac71800db8e4e59696f0e6
-    resource: repo://.github/workflows/credentialed.yml
-  - id: openwiki-source-2882cbcad6c855772ed9aeb8
-    resource: repo://.github/workflows/determinism-rerun.yml
-  - id: openwiki-source-143f4478e1d2c47824bbe421
-    resource: repo://.github/workflows/hosted-solver-measure.yml
-  - id: openwiki-source-5ce6899b10b8ff0812fc4d94
-    resource: repo://.github/workflows/memory-budget.yml
+  - id: openwiki-source-ed1ebbfedbbce786426dd817
+    resource: repo://.github/rulesets/main.json
   - id: openwiki-source-32dd575794652a24e94320ac
     resource: repo://.github/workflows/release-gate.yml
-  - id: openwiki-source-7220d091118f00cf48ebbac9
-    resource: repo://.github/workflows/solver-remainder.yml
-  - id: openwiki-source-4f2678f93d3fd3835f9f2909
-    resource: repo://.github/workflows/test.yml
   - id: openwiki-source-ec50205dadc31ac04ae975c2
     resource: repo://.github/workflows/type-gate.yml
   - id: openwiki-source-5fd879e8b1a9ca380f062f2d
     resource: repo://conftest.py
   - id: openwiki-source-193053215eb2d471ac4f675e
     resource: repo://docs/contributing.md
+  - id: openwiki-source-134c00fd9a6e3f6dda00aff2
+    resource: repo://docs/explanation/branching-and-release-model.md
   - id: openwiki-source-6431b9f0656094a245085339
     resource: repo://docs/explanation/testing-the-toolkit.md
   - id: openwiki-source-790678b0228405d401f13444
@@ -37,12 +27,14 @@ sources:
     resource: repo://justfile
   - id: openwiki-source-05ccef8d4cf1698187f20464
     resource: repo://pyproject.toml
+  - id: openwiki-source-998f86849be36c8415518127
+    resource: repo://scripts/check.py
+  - id: openwiki-source-aeb90141b40bf188750ad0eb
+    resource: repo://scripts/ci/credential_preflight.py
   - id: openwiki-source-11f95d99cb2007407219ae98
     resource: repo://scripts/ci/kill_matrix/build_survivor_record.py
   - id: openwiki-source-3726d7f6ee51c134f4876b71
     resource: repo://scripts/ci/run_isolated_nodes.py
-  - id: openwiki-source-46ea1595ba6af31adccb16ee
-    resource: repo://scripts/full_suite.py
   - id: openwiki-source-aa3c3ea246171b46756de257
     resource: repo://scripts/release_gate.py
   - id: openwiki-source-e4e3b234839bf932f2ec7085
@@ -61,59 +53,47 @@ sources:
     resource: repo://src/hhemt/suite/partition.py
   - id: openwiki-source-1eb6a61d042052ba1402c2eb
     resource: repo://uv.lock
-generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
+generated: { by: "omp", at: "2026-12-30T05:23:46.972Z" }
 ---
 
 # Development checks, suite campaigns, and fixture caches
 
 ## Snapshot boundary
 
-This checkout omits the Python test corpus and the admission and isolation manifests referenced by CI. Root `conftest.py`, recipes, workflow definitions, and suite/cache code describe the intended procedures, not present coverage or a passing suite. Fixture-closure marker derivation and list-based collection depend on the missing test-side `tests/conftest.py`.
-
-Both `tests/` and `test_data/` are tracked at `HEAD`; their files are omitted from this working snapshot, not deleted upstream.
+This working snapshot omits the Python test corpus, job and admission manifests, and fixture data. Their tracked definitions can be consulted at `HEAD`; omission from the snapshot does not mean deletion upstream. The procedures below describe the contracts, not a passing campaign. Fixture-closure marker derivation and list-based collection depend on the missing test-side `tests/conftest.py`.
 
 ## Environments and focused checks
 
 The package supports Python 3.11 and 3.12 (`>=3.11,<3.13`). `docs/contributing.md` recommends the full conda installation and separate docs tooling. Shared hook commands use `scripts/hook_env.sh`, which the contributor guide describes as binding imports to the invoking checkout rather than installing a `.venv` there. Consult the installation guide before recreating the scientific/SWMM environment; a docs-only environment is not a solver toolchain.
 
-Supported recipes, for a checkout with its test sources restored:
+`just check` is the local gate. It runs `scripts/check.py` through the Python 3.12 hook environment and reports all four steps in order, even if one fails:
 
-| Recipe | Population / consequence |
+| Step | What it checks |
 | --- | --- |
-| `just test path/to/test.py` | Passes a narrow pytest selection through the Python 3.12 hook environment. |
-| `just test-fast` | Conda-backed Gate A: excludes slow, compile-tier, and Snakemake-subprocess tests; it does not grant venue permission. |
-| `just test-no-compile-no-subprocess` | Includes non-slow and slow tests outside those two special tiers; xdist uses all cores with `loadgroup`. |
-| `just test-gated` | Gate B: no built-in marker filter, requires the compile tier, writes a JSONL ledger, and inherits rather than declares the build venue. |
-| `just test-full` | Runs F via `scripts/full_suite.py`: disk-checked local selection with per-test evidence, not a release gate. |
-| `just qa` | Formatting, fixing lint/import order, type checking, two structural scripts, then Gate A's marker expression in the hook environment. This recipe mutates formatting/lint findings. |
-| `just docs-check` | Runs the same `docs_gates.sh` entrypoint as documented for CI. |
+| `static` | Ruff; generated type overrides, enforcement, and `ty check --error-on-warning` against the local `hhemt` conda prefix; static ruleset sync; environment-lock consistency. Missing the conda environment fails this step. |
+| `admission` | `pytest-admission check --base` uses the merge base with `origin/develop`, or `HEAD^` if `HEAD` is already reachable from `origin/develop`. The plugin binds `tests/contracts.toml` and `tests/admission_record.json`. |
+| `fast` | Eight sequential, fresh pytest slices use xdist `loadgroup` with four workers by default. An unsliced reference collection must be nonempty; missing shard records, failed slices, and missing, extra, or duplicate IDs fail the step. |
+| `isolated` | Runs the `local` isolation group, one pytest process per node with xdist disabled and a JUnit file per node. Failed or empty collection is not a pass. |
 
-The hook-backed QA environment and conda Gate A use the same marker expression, but dependency differences can affect collection before markers run. Do not equate filtered expressions with measured identical populations. Pytest uses `tests` as its discovery root, retains failed temporary directories, and emits a traceback after 300 seconds without killing the test. The gated conda recipe uses `--no-capture-output` so detached diagnostics are not trapped in conda's buffers.
+`tests/jobs.yml` defines the `local` commands and the `cluster` command (`pytest tests`); both the checker and pytest-admission consume it. The local marker filter excludes `slow`, `compile_tier`, `requires_snakemake_subprocess`, `cluster_only`, `rivanna_only`, `publish_e2e`, and `globus_e2e`. The fast command excludes isolated nodes; the isolated command selects the `local` group. The checker removes inherited venue, pytest option and plugin overrides, effective-input recording, and the publish opt-in from child environments.
 
-## CI checks and diagnostic runs
+Use `just check --only STEP` for one step or `--workers N` to change fast-slice parallelism. A full check refuses a dirty tree at entry, clears the prior record for the starting commit on a clean start, and atomically writes `~/.local/state/hhemt/check/{commit}.json` only when all four steps pass and `HEAD`, its tree, and cleanliness match the start. The record includes the worker count and each step's status and test count. `--only` does not write a release record.
 
-- **Admission** runs separately from execution. `pytest-admission check --base` checks the full test population against the PR base or the tested commit's parent. The manifest names `tests/contracts.toml` and `tests/admission_record.json` and registers D, H, nonrequired, solver-remainder, credentialed, and cluster destinations. The `cluster` destination is list-backed: `tests/cluster_only_nodes.toml` supplies `node.id` and is also a hand-kept list. This checkout does not establish actual membership or census results.
-- **Simulation inventory** is separate from job selection. Admission reads exact node IDs from `tests/simulation_list.txt`; `tests/simulation_census.toml` is a hand-kept `node.id` table. The tracked census contract checks the union of listed nodes and holders of completed synthetic fixtures against pytest collection. Its `kind` and `fate` record classification and migration, not a venue or test result. The cluster catalogue is the list-backed job source; it is not the simulation census.
-- **Hosted developer (D)** uses eight fast-tier shards plus a separate `isolated-nodes` job. Shards exclude `cluster_only` and listed isolated nodes, and keep `xdist_group` tests together within each shard. The required `build (ubuntu-latest, 3.12)` fan-in checks their node IDs against an unsharded collection with the same exclusions and requires shards, admission and the gating isolated job to succeed.
-- **Process isolation** is not another shard. The gating job declares `toolchain` and selects non-cluster entries in the `gating` group. It runs one pytest process per node with xdist disabled and writes one JUnit file per node; failed or empty collection is not a pass. The same job runs a separate explicit gap selection serially in one pytest process, with failure reported but nonblocking. Dedicated Snakemake-subprocess selections belong to CI and cluster campaigns rather than the focused contributor recipes above. The separate `memory-budget.yml` check runs the fast-tier `nonrequired` isolated group one process per node. Its failures are visible but not required status checks.
-- **Hosted toolchain (H)** runs six named modules serially with toolchain permission and the compile tier required, not the whole compile tier. The former single-simulation hydrology continuity node is no longer selected, and H does not select the single-simulation module. The multisim concurrency-monitoring node remains explicitly deselected; the former end-to-end multisim deselection is gone with the removed node. An exact pass record for the compile-relevant tree can replace a fresh run unless `force_full_run` is set. A cache hit is prior pass evidence, not a new compile or per-node record. The scheduled `solver-remainder` runs its own explicit serial selection.
-- **Hosted solver measurement** is a separate manually dispatched diagnostic. Eight serial shards each compile independently and record the node inventory, compile and test wall times, and per-node outcomes. The report checks that the shards cover the literal selection exactly once with complete commit-bound records. It compares setup-plus-body seconds only where both the hosted and supplied Rivanna records have passing timings. Neither this comparison nor the remainder's provisional outcome file is itself release evidence.
-- **Locked gating versus diagnostics.** Developer checks use `uv sync --locked --extra test --extra docs`; the separate compile gate uses a conda toolchain and a locked test install. Determinism reruns resolve the subject to one commit before repeating the workflow and comparing artifacts. Named-node diagnostics use a separate harness checkout and run in the subject environment. They can run nodes alone or deliberately install an experimental constrained package set; the workflow checks that set against the recorded environment. That arm is not a substitute for the locked required checks.
-- **Certified-stack type gate** is separate from `just qa` and the pytest tiers. It caches the Conda environment by `environment.yaml`, installs the pinned SWMM packages without dependencies on every run, and points `HHEMT_TY_ENV` at that activated prefix. It checks the generated type overrides, verifies that they are in force, then runs `ty check --error-on-warning`. Reusing the environment does not reuse a type-check verdict.
+`just qa` formats and fixes lint and import order, runs the two structural checks, then calls `just check`. `just test PATH` passes a focused selection directly to pytest through the hook environment; `just docs-check` runs `docs_gates.sh`. Pytest discovers under `tests`, retains failed temporary directories, and dumps a traceback after 300 seconds without killing the test. The gated conda recipe uses `--no-capture-output` so detached diagnostics are not trapped in conda's buffers.
 
-Both solver diagnostics check `tests/cluster_only_nodes.toml` against the digest in `scripts/full_suite.py` before setting up the toolchain. That check binds the cluster catalogue; it does not select the hosted tests. Each diagnostic owns its own literal pytest node list. Both retain the bundle runnable-set and SWMM-only path checks, but no longer select the all-model or TRITON-only integration groups from the same module, or the single-simulation hydrology continuity node. The measurement includes the SWMM and TRITON-only compile nodes; the remainder does not. Use the workflow command, not the catalogue or a previous ledger, to identify either current selection.
+The **hosted certified-stack type gate** is neither a hosted pytest run nor the local `static` step. It caches the Conda environment by `environment.yaml`, installs the pinned SWMM packages without dependencies on every run, and points `HHEMT_TY_ENV` at the activated prefix. It checks the generated type overrides, verifies that they are in force, then runs `ty check --error-on-warning`. Reusing the environment does not reuse a type-check verdict. The local static step runs those type checks against an existing prefix alongside the other static checks above.
 
-Both diagnostics produce provisional rows against a digest-checked historical `unproven` population: `selected` comes from the workflow arguments; `outcome` comes from the run records and defaults to `not evaluated` when absent. The local F runner instead reads its own digest-bound catalogue and membership evidence from the checkout. Use the declared scope and its evidence together; a provisional row does not change catalogue membership.
+**Simulation inventory is not job selection.** Admission reads `tests/simulation_list.txt` as a line list and checks `tests/simulation_census.toml` and `tests/cluster_only_nodes.toml` as separate hand-kept `node.id` lists. The tracked census contract compares the union of listed nodes and holders of completed synthetic fixtures against collection; its `kind` and `fate` classify tests rather than record results. Collection derives `cluster_only` from the cluster list; the `cluster` job itself is defined by the pytest command in `tests/jobs.yml`.
 
 The test extra and lock pin `pytest-admission==0.7.0`. Its package-specific uv cutoff is `2026-12-12T02:25:42Z`; the global cutoff for other packages remains `2026-11-16T17:00:00Z`.
 
 The conda runtime also installs `pytest-admission==0.7.0` from the `pip:` subsection of `environment.yaml`. This makes the launch guard available in the conda environment; installing it neither declares a toolchain venue nor makes the compile tier required.
 
-The isolated launcher also accepts `--nodes` to bypass collection and run explicitly supplied node IDs in order. When `HHEMT_EFFECTIVE_INPUTS` is set, it loads `record_effective_inputs` explicitly on each node's pytest command line rather than via inherited plugin environment, so a child pytest launched by a test does not inherit that setting.
+The isolated launcher also accepts `--nodes` to bypass collection and run explicitly supplied node IDs in the caller's order.
 
 ## Two independent compile declarations
 
-`HHEMT_COMPILE_VENUE=toolchain` permits guarded launches in tests; an unknown or absent venue does not grant permission. `HHEMT_REQUIRE_COMPILE_TIER=1` is a separate anti-silence requirement: only the exact value `1` makes a compile-tier skip a hard failure. `just test-gated` sets only the requirement. The isolated CI job, compile-bearing CI step, and cluster suite scripts supply venue permission.
+`HHEMT_COMPILE_VENUE=toolchain` permits guarded launches in tests; an unknown or absent venue does not grant permission. `HHEMT_REQUIRE_COMPILE_TIER=1` is a separate anti-silence requirement: only the exact value `1` makes a compile-tier skip a hard failure. `just test-gated` has no built-in marker filter, writes a JSONL ledger, and sets only the requirement. The cluster harness scripts declare the venue themselves.
 
 The `pytest-admission` launch guard replaces the former root collection fixture guard. Its configured sinks include compilation, image-stage execution, and workflow launches; its executable and module lists cover build tools, solver binaries, MPI, scheduler and container launchers, and Snakemake. The toolchain token relaxes those launch refusals. Independently, the application refuses guarded compilation and SWMM execution during a pytest test phase without permission; ordinary non-pytest runs are outside that predicate.
 
@@ -134,6 +114,8 @@ Aggregation separately tracks failed, unevaluated, absent, structurally skipped,
 
 `scope=array` covers the scheduler-evaluable set only. `scope=union` requires complement evidence; absent complement chunks or unattempted declared complement nodes force scope back to array. Triage reruns prior failed/unevaluated tests and is bound to `scope=triage`; tier-restricted plans are bound to `scope=tier`. File-list plans are bound to `scope=selection` and write no campaign ledger entry. None of these narrower scopes supports a whole-suite green claim.
 
+Triage intersects the previous failed and unevaluated IDs with current collection and runs the surviving IDs **in collection order**, not sorted name order. That keeps selected producer-before-consumer chains in order. Vanished IDs are reported and dropped; a nonempty request with no surviving IDs is refused.
+
 `--select-files` reads and hashes an explicit newline-separated list of tracked `test_*.py` paths, not a list of node IDs. The runner validates it before warming or collecting, rejects combining it with a restricted tier, and requires the configured tail files unless the tail is disabled.
 
 ### Survivor evidence is bounded to its measured population
@@ -142,15 +124,23 @@ The survivor-record builder records the measured tree, per-group kill sets and p
 
 The [survivor landing](https://github.com/lassiterdc/hhemt/commit/5977bb3a97e80521f46f1e2dea5ec0d035be43d3) records the test-fixture-only `HHEMT_CHECKOUT_SLUG` override: a measuring job can pin one cache tier so its temporary checkout copies share a compiled solver folder. An unset or blank value uses the derived checkout address. This is not a general solver setting; the fixture implementation is omitted from this snapshot.
 
-## Local coverage record and release evidence
+## Rivanna landing and release campaigns
 
-F checks free disk against the shared and per-checkout footprint before starting one pytest child. It excludes the bound cluster catalogue and credentialed set. With enough disk, only the child gets toolchain permission. Below the disk threshold, F removes any inherited permission, deselects compile-tier items, and records H or solver-remainder selection as coverage by a job, not a pass. It refuses missing hosted selection coverage or drift between planned and actual selection.
+For a code landing, `just check --print-cluster-files` subtracts both local collections from the cluster collection by node ID, then emits the sorted unique files containing the omitted nodes. Run `HHEMT_TOOLKIT=$T ./rerun.sh uva --select-files LIST` from the suite harness with a real clone `$T` at the pushed commit. The file-based campaign can include local tests from the same files and produces `summary.selection.json`; it is not evidence of `scope=union`.
 
-F records the plan separately from the session's post-deselection selection. It uses the call result, a failed or skipped setup, or a failed teardown as the observed outcome. A planned node with no report remains `not evaluated`; a missing child selection is unknown, not an empty evaluated run.
+For a release candidate, clear caches in the compiling venue before submission and stop unless the clear succeeds. With both the toolchain venue and compile-tier requirement in force, run the full Rivanna array, run the structural complement under the same run ID (`--complement --run-id RID`), then request `--aggregate --run-id RID --scope union`. The complement checks Zenodo sandbox and HydroShare test credentials for access and expiry before testing and sets `HHEMT_CREDENTIALED_FAIL_NOT_SKIP=1` so missing credentials fail rather than skip. A separate Rivanna `gpu-a100-80` job runs `tests/test_native_gpu_link_rivanna.py` with `--result-record` and `--requested-subject`; the CPU suite skips its two GPU tests.
 
-The credentialed workflow uses a Zenodo sandbox and HydroShare test credentials, checks expiry and access before testing, and emits a commit-bound `result.json`. Its outcome is separate from hosted solver or cluster evidence.
+## Commit-bound release evidence
 
-The release workflow runs no tests. It checks the candidate commit's D and H check runs, the credentialed result, the cluster run's `summary.selection.json`, and the separately produced `scope=union` summary. The cluster summary must have `scope=selection`: its declared file list must cover files named by the cluster catalogue and may add only suite-tail files. That file-level check does not turn it into union evidence. Both summaries must name the candidate, report `GREEN` with nonzero coverage, and have no failed, unevaluated or absent tests. Failed, skipped, missing or wrong-commit evidence refuses release; unreadable evidence has a distinct failure exit.
+The release gate runs no tests. It reads three inputs tied to the candidate commit:
+
+| Input | What the gate requires |
+| --- | --- |
+| Local check record | Candidate commit and tree, exactly four passed steps, positive fast and isolated counts. |
+| `summary.json` | Candidate `source_sha`, `scope=union`, `GREEN`, positive coverage, no failed, unevaluated, absent, or declared-but-not-attempted tests. Covered tests plus incidental skips must equal collected tests. Every incidental skip needs a reason in `tests/release_allowed_skips.toml`; live-deposit tests are never allowed there, and only the two GPU tests may appear among solver tests. |
+| `gpu_record.json` | Matching candidate subject, `PASS`, both named GPU tests passed, and no harness findings. |
+
+Put the union and GPU files in `~/.local/state/hhemt/release-evidence/{commit}/`; the local check writes its own record. `python scripts/release_gate.py --candidate REF` evaluates those files (0 admitted, 1 refused, 2 unreadable). `--pack evidence.json` instead extracts the fields needed by the gate without judging them. Dispatch the required `release-gate` workflow on the candidate with the packed file base64-encoded in its `evidence` input. The job decodes it and checks it against `HEAD`. Before tagging a release merge, `just tag` checks that its tree matches `HEAD^2` and repeats the gate against that candidate.
 
 ## Fixture identity and completion
 

@@ -5,7 +5,7 @@ description: Maps decoded TRITON-SWMM captures to scoped verification measures, 
 tags: [verification, triton, swmm, diagnostics, numerics]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:24:40.127Z
+    at: 2026-12-30T05:23:46.972Z
 sources:
   - id: openwiki-source-f425baa24a8f3742358b8875
     resource: repo://src/hhemt/adapters/hecras2d.py
@@ -33,7 +33,7 @@ sources:
     resource: repo://src/hhemt/verification/numerics.py
   - id: openwiki-source-edb1b9c44d8f37b7a83f98b1
     resource: repo://src/hhemt/verification/rows.py
-generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
+generated: { by: "omp", at: "2026-12-30T05:23:46.972Z" }
 ---
 
 # Solver verification measures
@@ -64,7 +64,7 @@ For example, `read_exchange_hold()` decodes the depths the exchange kernel read,
 - **M2 whole-event node balance:** With paired DNV2 or DNV3 and DCA1 captures on the same print clock, accumulate net inflow less node storage change, booked loss, and attached half-pipe volume change. Throughput is half the event sum of independent link, lateral, and exchange volumes. A node fails when its absolute final balance exceeds both 1 m³ and 1% of throughput. An end-charge versus booked link-storage difference above $10^{-6}$ m³ in any record makes the node `NOT CHECKED` even if the balance would fail. A non-failing node at or below 10 m³ throughput is also `NOT CHECKED`.
 - **M2 planted-leak check:** Add 5% of throughput to the final balance of each passing node and count threshold crossings. An event with a failed node remains `NOT VERIFIED`; an event with no graded nodes is `NOT CHECKED`. Otherwise its row is `VERIFIED` only if at least 95% of planted leaks are caught across the supplied events, and `UNRESOLVED` otherwise.
 - **M2 120-second locator:** The EXTRAN print-interval residual uses booked link storage for all-normal steps, no pipe storage for all-surcharged steps, and geometric half-pipe volume change otherwise. It has no verdict and is not for the slot surcharge method.
-- **M4 interval budget:** For each print interval, compare the coupled-minus-TRITON-only storage change with the differences in sewer exchange, outfall backflow, spill return, boundary flow, rain, and clamp terms. Every interval must meet the absolute-plus-relative tolerance. Domain closure does not settle where or when the surface changed.
+- **M4 interval budget:** For each print interval, compare the coupled-minus-TRITON-only storage change with the differences in sewer exchange, outfall backflow, spill return, boundary flow, rain, and clamp terms. Missing backflow and spill-return columns count as zero. Every interval must meet the absolute-plus-relative tolerance, scaled by the sum of the magnitudes of the storage difference and grouped flux differences. Domain closure does not settle where or when the surface changed.
 - **M4 signed local grade:** Check the largest absolute depth differences against exchange in each cell's D8 contributing area. A deeper cell needs prior sewer flooding or outfall backflow; a shallower cell needs prior intake. Unrecorded divergence or potentially decisive missing exchange gives `NOT CHECKED`. A failed cell takes precedence over missing ones.
 - **M6 intervention harm:** Compare two open-loop arms replaying the same recorded series, with only `MAX_TRIALS` raised or `HEAD_TOLERANCE` lowered. At a node where nonconverged steps decrease, compare closure magnitudes against the node tolerance. A larger base closure beyond tolerance is `NOT VERIFIED`; a larger intervention closure beyond tolerance is `UNRESOLVED`; a difference within tolerance is `VERIFIED`. Missing pairs or tolerances and nodes without fewer nonconverged steps are `NOT CHECKED`.
 

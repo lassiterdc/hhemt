@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:e99963965ada55399d57fb990fc93372159dd4e262eac195676c543da6b6f0ed",
+  "pageVersion": "sha256:05211db32f3f469ad9626c384734fd110a81f71449c701eefb0c7a14c057bf10",
   "claims": [
     {
       "id": "claim_7f667261753f437689f77eb13ec7d880",
@@ -43,11 +43,11 @@
           "version": "repo-lines-v1:sha256:62006ffa448356f72601636cbe079615d630d213cfde6c5beebeab689a791a1e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2MjY4ZjQyNDJmODNjOWUzNWY4YTU0ZTE2MDBlYWY0NTdiYTg0YmU1ZTk2NzFiZDAwN2I2OGU5NmE5NWYzZjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY4NmE4M2EyYmJjMDhlMTkwZTYyODkxZGY5NzVjM2M2MDNmM2QwMTdlZjdlNmZkNTdkY2IzZjdmOTVmYjkxMWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQxN2Q3ZWY1MmU1MWRlNDY2OGQxNTk1YzcwOTQxYmQxNjQ3NjZiMDA2OWRhYTU5NjNiMTEwOTMxNTYwNzkzMTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY3MGIxYmQ1ZDhhNzQwNTRiOTBiYzMzNGU0YWI2NDZiNjNhYzgyN2NmNDc5OTk5Mzg4ZjE0MDI4OWY4NmE5ZGEifQ"
         },
         {
-          "resource": "repo://src/hhemt/system.py#L1695-L1765",
+          "resource": "repo://src/hhemt/system.py#L1694-L1764",
           "version": "repo-lines-v1:sha256:adf4e69a50f70e212aa29df353803c648789f3595902df4e2dd9b2e7b2628c5b:eyJzZWxlY3RlZExpbmVDb3VudCI6NzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1OWM5ZWQ3Zjg0ZWMzZjMxNDU2ZTZlOGUyYmMwZDEzNzZmMGRhMjIzZDNiZTYxZjBlYTlkNmYxMDJlMTNlZDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAwNWE0NjczMzMwOTFjNzlhZTEwNTE1OTRmMWRjNzgxMDlkNzVlZjYwZjdiYzRhOWI4MTU3MjZhM2JkODllYTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJkM2QxZjU3NmZkNzZhOTA0MzMwZDI0MmQyZWMxYTkyZDRkOGY1NTAxZTNkZmU5OTBjZDhmMDI0OTRmYTBlMTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZjZGVkOWY5YmViZWU0YTk3ZjhkM2VkNjYyNDc4NTQ2YjdkNmU1ZWY1OTZiOTVkMzEzODcwYzE1OGNjNGYxOTQifQ"
         },
         {
-          "resource": "repo://src/hhemt/system.py#L1774-L1798",
+          "resource": "repo://src/hhemt/system.py#L1773-L1797",
           "version": "repo-lines-v1:sha256:b12a3a5358d84fc5240700ca2f1977b2e8420e5dc004210c68c16adf39333fde:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMyZjVhOTFkNDVkYzQwNTA0OTEwM2U3OTczZGJmZWRhMzc3YmViYjdlMTlkMGRkNDA0NzI1YmEwM2Y1Y2YyMjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUxMDM0ODFjNTdkMGYwZGMwZjc2Y2QyY2M4YjM2MDRjNGU4Mjk2ZGE0MTIyYWRkMTllODE3NDVkYzdlMzMxYTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU2MTNmNDJmYjczYTljYjRkNDMzOWY0N2UzYzEwZmJmOTAyZWI5NGI2ZThlYTgxOWQ3MThhYzNhNGNkZDBiMDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY1YWU3MDM1OTk4Y2M3NzdiNjY5ZmJjZTZjN2FmNDViYzNhYTA4MTg1Mjg4ZmEyNDQzMTIxMjIyNzAwNGMxZjUifQ"
         }
       ]
@@ -199,20 +199,20 @@
       "statement": "The test-gated recipe requires the compile tier but does not declare a compile venue; the test-phase refusal for compilation and SWMM execution is relaxed only at a permitted venue, not needed for ordinary operator invocations.",
       "evidence": [
         {
-          "resource": "repo://justfile#L51-L55",
+          "resource": "repo://justfile#L50-L54",
           "version": "repo-lines-v1:sha256:9ec702a1315b351d559ae6a5d0909969ea076523bd7838e425b6831643e30e63:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODk0YjY3NTQyZGYyYTU4NWI3NTYwNzA4OGNiODk1NzVhOTYzMjUwNGQwZjRkZWM5NzE4YjdhNzVmMjUzZDkzYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTg0MTI4ZGZhMTMxYTU0NGM5M2NlYjA1ZTRjYzk1N2Q2MTRiZmMxOWY3MGEwZjg1ZmViNWI0NzMwN2U2M2RkYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWNmMzgwYmY4ODhhOGQyYTRkMTE4OGM4Y2FhN2VjZjE5OTQ5MWI0OTBhNzA0NTI5NjkzMmRkODhiMzJlMTRkMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDRiYmMzMzQ1YTQ1ZWZmYjA5MGI4ZDE5YTY3OWNmNmM3NjM2MzRkMzQxYTcyMjA5ODZjY2M0MmU5MDE3MDQyYyJ9"
         },
         {
-          "resource": "repo://src/hhemt/_compile_venue.py#L39-L75",
+          "resource": "repo://src/hhemt/_compile_venue.py#L38-L74",
           "version": "repo-lines-v1:sha256:393f0e2e0033bc72aa9fd3f911f5262e6f3567beb8258cc5dd6815aa75ae503d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyNzg4OGI5ZDVhMjhhZmMzODI2N2YxMDQ4MDM0MmVlMzg2YWJjZTk3NmVlZjk5NWQ0OGJjYTlkMWMyZjgyMmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjYmNhMzNlMTNjYmI0MmVjNmE0YjEyODhkZmEzNzg4MjcxZmE1NWYxNzJmYTUwMzI5N2ZlMGIzZjM1ZGY1NDEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRkMzIyNGRmMmVkNjcwMzc4NjNlYjAzYTliNDQ4NDI5ZWZkMmEzOTAxMDQ3NWM5MjI5YTYyNjBmMTJmYTI2YzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA0MGM2ZmQxZmViZDIyNDNmMTI1N2YxYjg4ZGM3Y2ZjODE2N2E2Y2E1ODcxNjZiYjY1YjdjNWY0OTY4MjlhMGMifQ"
         },
         {
-          "resource": "repo://src/hhemt/_compile_venue.py#L78-L109",
+          "resource": "repo://src/hhemt/_compile_venue.py#L77-L108",
           "version": "repo-lines-v1:sha256:12502850ab27de50634bbce5a7ea3a2621c402fbede4fdee589b40c59ce9631a:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM4OTU0YWRlOGFmZjY0ZTQ0M2U5Y2ViMWFmNWVkZDExMmUzYjAyYzUyZTNjMjU4MzZlYTVhZmM5NGQ0YWZlNDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkMjRiNGQxYTFlMjQ3ZGQ3OTg1NjVlMjliZmQ0NDhjMzc4MzA4YWFjMmZlZDhmMTk5ZGU4YWI0NjZjMjU4YmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ2MDQ1M2ZiMzFjZGFlYTAwMmQ2ODI3MmYwMGFkMGI4MGUyMDIyMWQwOGY0MmRlN2E4MGZhM2NjOTVkYzY4N2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjczOTllOTcyZDNhN2U0Yjk1MmEzNzY5ZjJkNDUzNmUzMGFiNGFmZDNlOTYzNWM4OGZkYjVmZjM0ZDQxNWQ1M2UifQ"
         },
         {
-          "resource": "repo://src/hhemt/system.py#L28-L64",
-          "version": "repo-lines-v1:sha256:00e3e26b0d0800918c491d9a5198fc5d00a212df53b3c17e6f03a38c30254daf:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEyNTA3OTAyYjNmOTQ0NDYxZTZhNjQzYmUxMTMzNmUzMDBiYmY2NzhhNTUzMGZhYmUyMGQyODA0ZWU1MmQ2MTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFmNmUwNzUwNzgwMDEzNWU2ZjZiODkyZmQzMDk2NDE1Njc1Y2ZkMTIxMGJmNjJmNzJjY2ViMWNiZmFhZWU3MzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhlNWFiOTgxMjY5OTViZWMyZTk1MTQxMzBjYzdkNDU0ZTY5ZDk0OWVjNzEwNGU2MDVhZDE1ZjUyZjEzYzRkZmMifQ"
+          "resource": "repo://src/hhemt/system.py#L28-L63",
+          "version": "repo-lines-v1:sha256:7713048e79d023a46d3adb489a135a8079184e656c38542c5534eaa57b7c87a0:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEyNTA3OTAyYjNmOTQ0NDYxZTZhNjQzYmUxMTMzNmUzMDBiYmY2NzhhNTUzMGZhYmUyMGQyODA0ZWU1MmQ2MTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFmNmUwNzUwNzgwMDEzNWU2ZjZiODkyZmQzMDk2NDE1Njc1Y2ZkMTIxMGJmNjJmNzJjY2ViMWNiZmFhZWU3MzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhlNWFiOTgxMjY5OTViZWMyZTk1MTQxMzBjYzdkNDU0ZTY5ZDk0OWVjNzEwNGU2MDVhZDE1ZjUyZjEzYzRkZmMifQ"
         }
       ]
     },
@@ -275,7 +275,7 @@
       "statement": "The coupled compiler appends optional TRITONSWMM_extra_c_flags after -fopenmp for CPU and GPU builds without changing the TRITON-only compiler.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/system.py#L1414-L1473",
+          "resource": "repo://src/hhemt/system.py#L1413-L1472",
           "version": "repo-lines-v1:sha256:eb3672bf318db795ffba9f001c5f0dd15c0cf6696adb4fa74153f2f07ce9191a:eyJzZWxlY3RlZExpbmVDb3VudCI6NjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY1YjVjODA3OTdmOTlkZTMxMTEzZjFhZmJlMTM4ZGRlODYwYTY5MTg2ZTQzZDUzMjJiNTIwNjdiNmVkOTIzZjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVhNDg3NmEwYjg3M2U0Y2RkNTJhZTFhMTQyMjVlNjVjNWQ4ZGZmODVhMDNmNzg5YzhjYTc0ZjI1NjI0MmU1M2UiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZmZTA3NjYzMTNjZDlmNjBkYzFmZTUyOWJiYWFhZDczZTMxMjUzN2VlMTc3MDkzM2UxOTNmMTEwNTJmN2UzMjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE2OGFjMWVjZDZiZDMzZDlhZDVhZGVkYWNhNjg5YjQ0YWZmZWRkOWYzNjJlZmJlM2JlNjUxYzZjODZiZjkzZTgifQ"
         }
       ]
@@ -285,11 +285,11 @@
       "statement": "The native coupled compiler uses CMAKE_CXX_STANDARD_LIBRARIES to select Conda's exact libstdc++.so.6 even for CUDA and omits that override in container mode.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/system.py#L1129-L1155",
+          "resource": "repo://src/hhemt/system.py#L1128-L1154",
           "version": "repo-lines-v1:sha256:a54dfc73b0f70972ced29b5a7ab352fd826e399f86854f4b05743c33acbf8d84:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg5YTBjNGI1MGM4MzUyZGNiYmQzMDcyODY4OTlkMjE5ZmNjOGRkNjZmMjRkZDBhZDA5MGI0OTg4MzMyMzA0NTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkNmY4ZDI4M2M3NzNjNWM2YjgwMjJjMWUxNDRiM2IxNTliMTJlNGFmMTBiNGUzMzMwYjhiZTEwNzBkNWQwYzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ3MGY1MmUzZGZkMzI2YmYyYWNmNTAxYmZmNWJlMmVhMjA5ZDRiYTk5OGY1NDRkNTQxOTA4NGRiNTY1MDlhYzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU3MmQ3NDkyNWVjZDA2NDE4Y2JjOTkxNzNjN2M3NDQzYWYzZGUwZGJiOWIxYmY1ZTM0YmRkYjdmYjM0NjJmMjcifQ"
         },
         {
-          "resource": "repo://src/hhemt/system.py#L1441-L1461",
+          "resource": "repo://src/hhemt/system.py#L1440-L1460",
           "version": "repo-lines-v1:sha256:2c1c712bd93c3548c2ae08b8e9823d65b3f912d66dc4322be5ef76ab488ada8f:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2M2MwZWUwOGNmNGU3OWYzNzVkNjk3YWMzYTk2ZjczZDE3ODJmZDVjMTVhYmRjNTc4NDUxYTgwYjU5ZThiMWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUxMDM0ODFjNTdkMGYwZGMwZjc2Y2QyY2M4YjM2MDRjNGU4Mjk2ZGE0MTIyYWRkMTllODE3NDVkYzdlMzMxYTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJjZjI4MzM0YzliNjQzYjY4OTg3ZjE5MTc2ZWRiNDc5Zjk3NmY2MjM3OTQxZDkyMDk2NDJjMjdlMmMyODM2MzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBjYWYxYjcyY2E1Y2FmZDlkYTg4NWY3ZTdiOTVkMmQ3ZGVmZjY2ZTU0YjZiMzJmMGFiYzg1NzMzMmM1NDgxYjgifQ"
         }
       ]
@@ -341,7 +341,7 @@
       "statement": "A successful native coupled compile with a resolvable checkout HEAD writes a receipt containing the commit, executable name, and executable SHA-256 beside the binary.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/system.py#L1551-L1585",
+          "resource": "repo://src/hhemt/system.py#L1550-L1584",
           "version": "repo-lines-v1:sha256:e365fc952ff279f5949de9d1a1739a03fc38abb365f999f2e0bc0bb23cfea375:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2ODExZGY4M2ZkZmU2ZjQyMzljZWRkMzYwYjZmODk1MDY3NjYyZTlkZTBlNzQxMzNiNTk0MTQ1ZjEwYzI0YTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlMjRhODE0OWQ5NTU3YTAyNjkzYmMyMDBkYzNjMWE0OTExOGFjMzk1MDAxOWY3NjZiMTg3YzFmYTI2NGZjYzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQzMDM1ZDE5YmNlZTJlYTE3ZDNjY2IzM2EzYjc5ZjhmYmRjNTQ4YmRkMzk3M2Q4YmQ2MjRmZDc3NmMxZGEzNWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZiMzhjZDk1ZTlhNzBhNDE5YWNlODE2NTdmZWM1MjZlNDJkMjNmNjczYmU0N2IzNDhmZWU0MmFlNDM5NzQ4OTkifQ"
         }
       ]
@@ -379,10 +379,24 @@
           "version": "repo-lines-v1:sha256:6e1c43fad56b5704e4ef3c197da10c0dfe76d12fbb67a2bdf44e1d9d9e20ce49:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRhNDA1NDQ5NDc4YzdiZmM3ZjdjODlkN2EzMzI2NGY4MzdjZGM5ZWUxYTliMzRmMzQ0ZmE1ODJlZWM1OTkzZjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2OTlmMzYzYzgyNDNkYmQwNDE0NzdhZDZkMjFhZTdhYTljMTE2OGI1YjY5YzkyYjIyMDVhMzg1ZTQxMmNmYjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM4MzgyOTI2NzBjYjdkN2IyOWI0NGNkOWZhMGE5NjY4MWJmNTIxZmQ4ZDI2YjAwZmU0YzFkNTY5ZGUyYjk5ZWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFiNTAyMzczNzBkOTkyZWMxMTkzMmRiYTUzMTBmZjczNDJiNTRlNzNiMjY0ZTU1MzBlZjNjOWE3OTY0YTc1ODAifQ"
         }
       ]
+    },
+    {
+      "id": "claim_0afadf6524fa4802916dce6263f254a6",
+      "statement": "The native compile refusal points to the build-free `just check` command and names the cluster harness scripts `submit_suite_uva.sh` and `rerun.sh` as setting the test venue.",
+      "evidence": [
+        {
+          "resource": "repo://docs/contributing.md#L100-L106",
+          "version": "repo-lines-v1:sha256:418c9e929ddbbd5753477de2098e74555c483a6558b46839710b0d331952c732:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTdiNTExM2ZlNTY1ODk4MmQ0NjQ4MjI0MjA5ZTM4NTJhOWFjZWZiNTE3YzgxODI3YTI4MjBjMmM5ODJmZjkyZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWI1YTU2NWY4Y2FhMGQ3OTBjMzlmOTY3Y2QwMTE5Nzg1M2JiN2NkN2E4N2E3NTRiODUxYzM0MjdlOWVhNDAwNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDgxZWI2YTY2YjhlMDJjODkwZjMyOWI0NTYzMTVjMzNlMzk1MmQyNjNhMmM3ZDU5MTI4OWZjZThkNzE2ODcxZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTdiN2E0M2M1NzRhZjdlYzNkYjIzODkxYTE3YTNmMzFmODJhMWQyNGMwZjdmNWQ2NzM3OGQ3YzgwZmJhMTFiOSJ9"
+        },
+        {
+          "resource": "repo://src/hhemt/system.py#L47-L63",
+          "version": "repo-lines-v1:sha256:1fef9e466a5524e64905d2e23b00dd0237e9662b9a08a4fac826849a34a68b79:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlNjYzNjNiMjA4OTFjZjEwZjg0NDI0MDcyMThkMmM0MTM3MzBjMmQ5YjRjZWU1YjNlNGI4NzlkNzZkN2JkYjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRmY2Y0M2VjYmU1ODE5MWZhMGI5NGFkY2Y4OWU2ZTAzYWE0NDcyZjY0MjlmNmRmM2Q3N2Y0Zjc5NjNlOTFlNTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhlNWFiOTgxMjY5OTViZWMyZTk1MTQxMzBjYzdkNDU0ZTY5ZDk0OWVjNzEwNGU2MDVhZDE1ZjUyZjEzYzRkZmMifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-28T14:24:40.127Z"
+    "at": "2026-12-30T05:23:46.972Z"
   }
 }

@@ -5,7 +5,7 @@ description: Install the supported environment, enter through CLI or Toolkit, pr
 tags: [quickstart, navigation, installation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:24:40.127Z
+    at: 2026-12-30T05:23:46.972Z
 sources:
   - id: openwiki-source-701ea48ca27e88217baaad35
     resource: repo://docs/_snippets/install-commands.md
@@ -23,6 +23,10 @@ sources:
     resource: repo://pyproject.toml
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
+  - id: openwiki-source-998f86849be36c8415518127
+    resource: repo://scripts/check.py
+  - id: openwiki-source-e4e3b234839bf932f2ec7085
+    resource: repo://src/hhemt/_compile_venue.py
   - id: openwiki-source-8047fbcee71830876d19eaad
     resource: repo://src/hhemt/adapters/_hecras_family.py
   - id: openwiki-source-f425baa24a8f3742358b8875
@@ -55,7 +59,7 @@ sources:
     resource: repo://src/hhemt/surface/config.py
   - id: openwiki-source-b0507628fb9723a5ed011ffa
     resource: repo://src/hhemt/toolkit.py
-generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
+generated: { by: "omp", at: "2026-12-30T05:23:46.972Z" }
 ---
 
 # Quickstart and task routing
@@ -122,11 +126,11 @@ To prepare without starting a solver, use `hhemt run-experiment --prepare-launch
 
 ## Development checks
 
-The standard `just qa` workflow uses the separate uv-backed hook environment (`scripts/hook_env.sh --python 3.12`) for fast checks; it is not the production conda runtime. The compile gate uses the `hhemt` conda environment and the native toolchain.
+Run `just check` for the local gate: static checks, admission, sliced fast tests, and isolated tests. It launches through the separate Python 3.12 uv-backed hook environment, but its static type checks also need the `hhemt` conda environment. That prefix is a typing dependency, not permission to run a solver; `just check` builds nothing. Use `just check --only STEP` for a single step. `just qa` formats and fixes lint/import order, runs structural checks, then invokes `just check`.
 
-For a focused test, use `just test tests/path_to_test.py::test_name` in the hook environment. Use `just test-fast` for the conda-backed fast tier, which excludes slow, compile-tier, and Snakemake-subprocess tests. `just docs-check` runs the documentation gates in the hook environment.
+For a focused pytest run, use `just test tests/path_to_test.py::test_name`. For documentation gates, use `just docs-check`. Both use the hook environment rather than the gated solver-test recipe.
 
-For tests, venue permission and the requirement to run the compile tier are independent. On a permitted toolchain machine, export `HHEMT_COMPILE_VENUE=toolchain` to admit solver compilation and SWMM execution in pytest. `HHEMT_REQUIRE_COMPILE_TIER=1` makes compile-tier skips fail. `just test-gated` sets the requirement but does not declare the venue. See [Testing and development](operations/testing-and-development.md) for the local checks and release gates.
+`just test-gated` uses the `hhemt` conda environment for the native toolchain and sets `HHEMT_REQUIRE_COMPILE_TIER=1`, so compile-tier skips fail. It does not declare a venue. Only on a machine permitted to build and run the solver, export `HHEMT_COMPILE_VENUE=toolchain` to allow compilation and SWMM execution in pytest. See [Testing and development](operations/testing-and-development.md) for the local checks, Rivanna campaigns, and release gates.
 
 ## Try the Norfolk example
 
