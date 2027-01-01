@@ -731,7 +731,7 @@ def _per_sim_per_member_rule_all_inputs(
         event_id="{event_id}",
     ).replace("__OUTPUT_EXT__", _e_cf)
     entries = [
-        f'expand("{_pfd_member}", zip=True, member_id=MEMBER_EVENT_PAIRS_MEMBER, event_id=MEMBER_EVENT_PAIRS_EVT)',
+        f'expand("{_pfd_member}", zip, member_id=MEMBER_EVENT_PAIRS_MEMBER, event_id=MEMBER_EVENT_PAIRS_EVT)',
     ]
     # The ENUMERATION half of the TRITON-only conduit-flow gate. Its EMISSION
     # counterpart gates _emit_plot_rule(conduit_emit)
@@ -740,7 +740,7 @@ def _per_sim_per_member_rule_all_inputs(
     # emitting one enumeration drops yields an orphan rule.
     if has_swmm_link_outputs:
         entries.append(
-            f'expand("{_cf_member}", zip=True, member_id=MEMBER_EVENT_PAIRS_MEMBER, event_id=MEMBER_EVENT_PAIRS_EVT)'
+            f'expand("{_cf_member}", zip, member_id=MEMBER_EVENT_PAIRS_MEMBER, event_id=MEMBER_EVENT_PAIRS_EVT)'
         )
     return entries
 
@@ -10179,7 +10179,7 @@ class SensitivityAnalysisWorkflowBuilder(_ReportingSetDispatchMixin):
 
         # Compute paired (member_id, event_id) lists for per-member per-event plot rules.
         # Used by `_build_plot_rule_block_per_sim_per_member` and the master `rule all`
-        # via `expand(..., zip=True, member_id=MEMBER_EVENT_PAIRS_MEMBER, event_id=MEMBER_EVENT_PAIRS_EVT)`.
+        # via `expand(..., zip, member_id=MEMBER_EVENT_PAIRS_MEMBER, event_id=MEMBER_EVENT_PAIRS_EVT)`.
         # Event IDs derived via the canonical slug helper used elsewhere in workflow.py.
         member_event_pairs_member, member_event_pairs_evt = self._enumerate_member_event_pairs(
             context_label="sensitivity master"
@@ -10220,7 +10220,7 @@ config["group_by_var"] = {_group_by_var!r}
 config["report"] = {{"generated_at": _dt.now().isoformat(timespec="seconds")}}
 
 # Paired (member_id, event_id) lists for per-member per-event plot rules.
-# Used by `expand(..., zip=True, member_id=MEMBER_EVENT_PAIRS_MEMBER, event_id=MEMBER_EVENT_PAIRS_EVT)`
+# Used by `expand(..., zip, member_id=MEMBER_EVENT_PAIRS_MEMBER, event_id=MEMBER_EVENT_PAIRS_EVT)`
 # in the master `rule all` and in the per-member per-event plot rule definitions.
 MEMBER_EVENT_PAIRS_MEMBER = {member_event_pairs_member!r}
 MEMBER_EVENT_PAIRS_EVT = {member_event_pairs_evt!r}
