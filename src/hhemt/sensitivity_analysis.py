@@ -35,7 +35,8 @@ from hhemt.config.report import REPORT_FORMAT_MARKER
 from hhemt.exceptions import ConfigurationError
 from hhemt.scenario import TRITONSWMM_scenario
 from hhemt.surface.locator import check_common_grid_id
-from hhemt.utils import current_datetime_string, open_store, zarr_store_has_index
+from hhemt.swmm_utils import COUPLING_INTERVAL_STATUS_ATTR
+from hhemt.utils import current_datetime_string, open_store, zarr_root_attrs, zarr_store_has_index
 from hhemt.validation import assert_configs_visible_cross_node
 from hhemt.workflow import (
     SensitivityAnalysisWorkflowBuilder,
@@ -567,7 +568,7 @@ def _copy_data_group(
     """
     from hhemt.exceptions import ProcessingError
     from hhemt.processing_analysis import TRITONSWMM_analysis_post_processing as _post
-    from hhemt.utils import append_zarr, deferred_consolidation, return_dic_zarr_encodings, zarr_root_attrs
+    from hhemt.utils import append_zarr, deferred_consolidation, return_dic_zarr_encodings
 
     src = xr.open_zarr(
         src_store, group=src_group, consolidated=zarr_store_has_index(src_store), chunks={}, decode_timedelta=True
@@ -764,6 +765,25 @@ def _member_summary_nodes(master, member_id: str, analysis) -> tuple[dict[str, x
     return _moved_member_summary_nodes(master, member_id, analysis)
 
 
+def _member_coupling_interval_status(master, member_id: str, analysis, source: str) -> str | None:
+    """The member's ungraded coupling interval status, read from where its summaries came from (``source``), or None.
+
+    A status the master already holds on the member node is kept for a moved member. A rebuilt member also takes the
+    status its current inputs give.
+    """
+    if source == "member_tree":
+        tree_path = analysis.analysis_paths.analysis_datatree_zarr
+        return None if tree_path is None else zarr_root_attrs(tree_path).get(COUPLING_INTERVAL_STATUS_ATTR)
+    if source == "rebuilt":
+        status = analysis.process._coupling_diagnostics_fingerprint().get(COUPLING_INTERVAL_STATUS_ATTR)
+        if status is not None:
+            return status
+    store = master.analysis_paths.experiment_datatree_zarr
+    if store is None:
+        return None
+    return zarr_root_attrs(Path(store) / f"{master.member_prefix}{member_id}").get(COUPLING_INTERVAL_STATUS_ATTR)
+
+
 def _build_master_tree(master) -> tuple["xr.DataTree", dict]:
     """The master's in-memory tree (root, ``parameters``, member nodes, ``summary`` nodes) and each member's source.
 
@@ -817,6 +837,10 @@ def _build_master_tree(master) -> tuple["xr.DataTree", dict]:
             attrs["adapter_classes"] = {
                 key: list(class_table.sharing_members(member_id, key)) for key in class_table.head_keys(member_id)
             }
+        status = _member_coupling_interval_status(master, member_id, analysis, source)
+        if status is not None:
+            # On the member node and on the master root: clearing removes the member's own tree.
+            attrs[COUPLING_INTERVAL_STATUS_ATTR] = tree_dict["/"].attrs[COUPLING_INTERVAL_STATUS_ATTR] = status
         tree_dict[node_name] = xr.Dataset(attrs=attrs)
 
     tree = xr.DataTree.from_dict(tree_dict)
@@ -2531,7 +2555,6 @@ class TRITONSWMM_sensitivity_analysis:
         # write or a delete was interrupted in. And a member whose tree the master still owes a move (a `pending`
         # record, or a tree present under clearing) is work an early return would never resume.
         from hhemt.processing_analysis import TRITONSWMM_analysis_post_processing as _post
-        from hhemt.utils import zarr_root_attrs
 
         _stamp_current = (
             fname_out.exists()
@@ -2798,6 +2821,9 @@ class TRITONSWMM_sensitivity_analysis:
                         )
                     copied[member_id] = sorted([*nodes, *others])
                 _set_group_attrs(store, node_name, dict(tree[node_name].attrs))
+                if COUPLING_INTERVAL_STATUS_ATTR not in tree[node_name].attrs:
+                    # The write above merges, and a graded run must not keep the status of the run it replaced.
+                    update_zarr_root_attrs(store / node_name, remove=(COUPLING_INTERVAL_STATUS_ATTR,))
                 if source == "rebuilt":
                     # The rebuilt groups answer the member's current inputs, so the member's stamp now matches them
                     # and the staleness test of the next call converges.
@@ -2807,7 +2833,11 @@ class TRITONSWMM_sensitivity_analysis:
             if after_member is not None:
                 after_member(member_id)
         with deferred_consolidation(store):
-            update_zarr_root_attrs(store, dict(tree.attrs))
+            # The root keeps the status while any member node left in the store holds it, one not written here too.
+            held = any(
+                COUPLING_INTERVAL_STATUS_ATTR in zarr_root_attrs(node) for node in store.glob(f"{self.member_prefix}*")
+            )
+            update_zarr_root_attrs(store, dict(tree.attrs), remove=() if held else (COUPLING_INTERVAL_STATUS_ATTR,))
         return copied
 
     def _assert_member_complete_in_master(self, member_id: str, analysis) -> None:

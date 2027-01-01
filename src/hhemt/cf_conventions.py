@@ -238,6 +238,11 @@ _CF_VARIABLE_MAP: dict[str, dict[str, str | None]] = {
     "coupling_exchange_volume_to_surface": _cf(
         "Water moved from the sewer onto the street at the coupling node", "m3", cell_methods="time: sum"
     ),
+    "coupling_exchange_volume_to_surface_peak_net": _cf(
+        "Largest net volume the sewer had sent onto the street up to any time at the coupling node",
+        "m3",
+        cell_methods="time: maximum",
+    ),
     "coupling_exchange_volume_net": _cf(
         "Net water moved between the street surface and the sewer at the coupling node", "m3", cell_methods="time: sum"
     ),
@@ -1281,7 +1286,8 @@ _COUPLED_FLOODING_COMMENT = (
     "In TRITON-SWMM every node can pond, so this variable counts the traffic of water across the rim: the rate "
     "at which the volume stored at the node above its full volume grows, nonzero at coupled and uncoupled "
     "junctions while that volume is growing, and zero while it is steady or falling. The count does not settle as "
-    "the step gets shorter, and it is not water lost from the network."
+    "the step gets shorter, and it is not water lost from the network. Report the volume sent to the street from "
+    "coupling_exchange_volume_to_surface_peak_net (written when toggle_coupling_exchange_flow is on)."
 )
 
 _CF_VARIABLE_OVERRIDES_BY_MODE: dict[str, dict[str, dict[str, str | None]]] = {
@@ -1323,6 +1329,13 @@ _CF_VARIABLE_OVERRIDES_BY_MODE: dict[str, dict[str, dict[str, str | None]]] = {
                     "coupling_exchange_peak_to_surface",
                     "A magnitude: zero or positive. Taken from the solver's own steps, not from the "
                     "report-interval means.",
+                ),
+                (
+                    "coupling_exchange_volume_to_surface_peak_net",
+                    "The volume to report as sent to the street. It is the largest value, over all solver steps, of "
+                    "the running net volume from the sewer to the surface, and never below 0. Water that goes up "
+                    "and drains back cancels, so the value does not grow with a shorter step the way the sum of "
+                    "rises does.",
                 ),
                 (
                     "coupling_exchange_volume_net",
@@ -1420,12 +1433,14 @@ _COUPLED_MEANING_NODE: dict[str, str] = {
     "tot_flooded_vol": (
         "In the coupled model this is the ponded rise of the node, so it is not water lost from the network. With "
         "swmm_book_surface_flood on, at a coupled node it is instead the volume the sewer sent to the surface over "
-        "the run, and its sum over the coupled nodes equals system_flooding; an uncoupled node keeps the ponded rise."
+        "the run, and its sum over the coupled nodes equals system_flooding; an uncoupled node keeps the ponded rise. "
+        "Report the volume sent to the street from coupling_exchange_volume_to_surface_peak_net."
     ),
     "system_flooding": (
         "In the coupled model this is near 0 because overflow is held as ponded volume above full depth rather than "
         "lost from the network. With swmm_book_surface_flood on, it is the volume the sewer sent to the surface "
-        "over the run, summed over the coupled nodes."
+        "over the run, summed over the coupled nodes. Report the volume sent to the street from "
+        "coupling_exchange_volume_to_surface_peak_net."
     ),
     "routing_continuity_external_inflow": (
         "In the coupled model this is the sum over nodes and steps of the positive part of FLOW inflow plus exchange."
@@ -1810,6 +1825,11 @@ _QUANTITY_PROVENANCE: dict[str, dict[str, str]] = {
                 "coupling_exchange_volume_to_surface",
                 "sum of negative stepwise flow times step length, as a magnitude",
                 "sum_k max(-q_k, 0) dt_k",
+            ),
+            (
+                "coupling_exchange_volume_to_surface_peak_net",
+                "largest running net volume into the street, never below 0",
+                "max(0, max_n -sum_(k<=n) q_k dt_k)",
             ),
             ("coupling_exchange_volume_net", "sum of stepwise flow times step length", "sum_k q_k dt_k"),
             (
@@ -3269,6 +3289,8 @@ _ANALYSIS_FIELD_UNITS: dict[str, str] = {
     "swmm_head_tolerance_m": "m",
     "swmm_node_area_mean": "1",
     "swmm_exchange_end_of_step": "1",
+    "swmm_node_volume_exact": "1",
+    "swmm_slot_full_area_flow": "1",
 }
 
 

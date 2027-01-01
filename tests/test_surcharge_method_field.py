@@ -188,3 +188,35 @@ def test_a_sensitivity_row_that_raises_the_interval_over_slot_is_refused(tmp_pat
     df_ok = pd.DataFrame([{"analysis.swmm_coupling_interval": 1}], index=["row1"])
     validation._validate_members_coupling_diagnostics(df_ok, system, cfg, {"row1": system}, ok)
     assert not ok.errors
+
+
+def test_the_ungraded_switch_lets_slot_run_above_interval_1_and_marks_the_results(tmp_path) -> None:
+    from hhemt import validation
+    from hhemt.processing_analysis import TRITONSWMM_analysis_post_processing as post_cls
+    from hhemt.swmm_utils import resolved_coupled_surcharge_method
+
+    switch = "swmm_allow_ungraded_coupling_interval"
+    cfg = SimpleNamespace(**{FIELD: "SLOT", "swmm_coupling_interval": 4, switch: True})
+    assert resolved_coupled_surcharge_method(cfg, "[OPTIONS]\n") == "SLOT"
+
+    result = validation.ValidationResult(context="test")
+    preflight_cfg = SimpleNamespace(**{**_real_defaults(), **vars(cfg), "adapter_keys": ["tritonswmm"]})
+    validation._validate_coupling_diagnostics(SimpleNamespace(), preflight_cfg, result)
+    assert not result.errors
+    assert any("ungraded coupling interval" in warning.message for warning in result.warnings)
+
+    model = tmp_path / "model.inp"
+    model.write_text("[OPTIONS]\nFLOW_UNITS CMS\n")
+
+    def status(**over):
+        analysis = SimpleNamespace(
+            cfg_analysis=SimpleNamespace(**{**vars(cfg), **over}),
+            _system=SimpleNamespace(cfg_system=SimpleNamespace(SWMM_model=model)),
+        )
+        stub = SimpleNamespace(_analysis=analysis, _coupling_captures=lambda: ())
+        return post_cls._coupling_diagnostics_fingerprint(stub).get("coupling_interval_status")
+
+    assert status() == "ungraded coupling interval"
+    assert status(swmm_coupling_interval=1) is None
+    assert status(**{FIELD: "EXTRAN"}) is None
+    assert status(**{FIELD: "auto"}) is None  # no stated method resolves to EXTRAN above interval 1

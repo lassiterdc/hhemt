@@ -2961,6 +2961,9 @@ def _validate_coupling_diagnostics(cfg_system: system_config, cfg_analysis: anal
     settings["swmm_surcharge_method"] = getattr(cfg_analysis, "swmm_surcharge_method", "auto") in ("EXTRAN", "SLOT")
     settings["swmm_head_tolerance_m"] = getattr(cfg_analysis, "swmm_head_tolerance_m", None) is not None
     settings["require_launch_provenance"] = bool(getattr(cfg_analysis, "require_launch_provenance", False))
+    settings["swmm_allow_ungraded_coupling_interval"] = bool(
+        getattr(cfg_analysis, "swmm_allow_ungraded_coupling_interval", False)
+    )
     if not adapter_listed(cfg_analysis, "tritonswmm"):
         for name, is_set in settings.items():
             if is_set:
@@ -2979,23 +2982,64 @@ def _validate_coupling_diagnostics(cfg_system: system_config, cfg_analysis: anal
         except OSError:
             model_text = ""
     from hhemt.exceptions import ProcessingError
-    from hhemt.swmm_utils import resolved_coupled_surcharge_method, slot_above_interval_1_message
+    from hhemt.swmm_utils import (
+        SLOT_ONLY_FIELDS,
+        selected_surcharge_method,
+        slot_above_interval_1_message,
+        slot_only_message,
+    )
 
     try:
-        resolved_coupled_surcharge_method(cfg_analysis, model_text)
-    except ConfigurationError:
-        result.add_error(
-            field="analysis.swmm_surcharge_method",
-            message=slot_above_interval_1_message(interval),
-            current_value="SLOT",
-            fix_hint=(
-                "Set swmm_coupling_interval to 1 or use EXTRAN, and set swmm_surcharge_method to EXTRAN "
-                "if the model file names SLOT"
-            ),
-        )
+        method = selected_surcharge_method(cfg_analysis, model_text)
     except ProcessingError:
         # A section header SWMM refuses: swmm_model_problems reports it as its own error row.
-        pass
+        method = None
+    if method == "SLOT" and interval != 1:
+        if getattr(cfg_analysis, "swmm_allow_ungraded_coupling_interval", False):
+            result.add_warning(
+                field="analysis.swmm_allow_ungraded_coupling_interval",
+                message=f"SURCHARGE_METHOD SLOT runs with swmm_coupling_interval={interval}: the results carry the "
+                "status 'ungraded coupling interval'",
+                current_value=True,
+                fix_hint="Set swmm_coupling_interval to 1",
+            )
+        else:
+            result.add_error(
+                field="analysis.swmm_surcharge_method",
+                message=slot_above_interval_1_message(interval),
+                current_value="SLOT",
+                fix_hint=(
+                    "Set swmm_coupling_interval to 1 or use EXTRAN, and set swmm_surcharge_method to EXTRAN "
+                    "if the model file names SLOT"
+                ),
+            )
+    if method == "EXTRAN":
+        if interval != 1 and adapter_listed(cfg_analysis, "tritonswmm"):
+            result.add_warning(
+                field="analysis.swmm_coupling_interval",
+                message=f"SURCHARGE_METHOD EXTRAN with swmm_coupling_interval={interval}: EXTRAN above coupling "
+                "interval 1 loses 3.4 to 5.9 percent",
+                current_value=interval,
+                fix_hint="Set swmm_coupling_interval to 1",
+            )
+        for name in SLOT_ONLY_FIELDS:
+            if getattr(cfg_analysis, name, 0):
+                result.add_error(
+                    field=f"analysis.{name}",
+                    message=slot_only_message(name),
+                    current_value=1,
+                    fix_hint=f"Set swmm_surcharge_method to SLOT, or set {name}=0",
+                )
+    if getattr(cfg_analysis, "swmm_node_volume_exact", 0) != 0:
+        # The exact node update needs forced ponding and its own rule at the rim.
+        for name in ("swmm_stock_ponding", "swmm_test_ponded_state_consistent", "swmm_test_store_drop_booked"):
+            if getattr(cfg_analysis, name, False):
+                result.add_error(
+                    field="analysis.swmm_node_volume_exact",
+                    message=f"swmm_node_volume_exact is refused by the solver with {name} set",
+                    current_value=1,
+                    fix_hint=f"Set {name}=False, or set swmm_node_volume_exact=0",
+                )
     if getattr(cfg_analysis, "swmm_diagnostic_exchange_hold", False):
         # The solver refuses the capture with a coupling interval other than 1 or a lag, so the refusal is made
         # here, before an allocation is spent.

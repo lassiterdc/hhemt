@@ -354,7 +354,7 @@ def test_a_non_finite_value_or_negative_step_is_refused_naming_the_record(tmp_pa
 
 
 def test_statistics_equal_hand_computed_values(two_node_files):
-    """Property: the eight statistics equal figures worked out by hand from the five-step fixture.
+    """Property: the nine statistics equal figures worked out by hand from the five-step fixture.
 
     Class: NEW CAPABILITY. Plausible wrong implementations: reporting the surface peak with its
     sign, counting zero-flow steps in the sewer-to-surface duration (`<= 0`), dating a peak at the
@@ -372,7 +372,9 @@ def test_statistics_equal_hand_computed_values(two_node_files):
     side, nodes = two_node_files
     stats = ce.exchange_statistics(ce.read_exchange_sidefile(side, nodes))
     assert tuple(stats.as_dict()) == ce.STATISTIC_NAMES
-    assert len(ce.STATISTIC_NAMES) == 8
+    assert len(ce.STATISTIC_NAMES) == 9
+    # Running net to the surface: n1 goes -30, -130, -280, -200, 0 to the network, so it never sent net water up.
+    np.testing.assert_array_equal(stats.coupling_exchange_volume_to_surface_peak_net, [0.0, 0.0])
     np.testing.assert_array_equal(stats.coupling_exchange_peak_to_network, np.array([5.0, 7.0]) * CFS_TO_CMS)
     np.testing.assert_array_equal(stats.coupling_exchange_peak_to_surface, np.array([4.0, 0.0]) * CFS_TO_CMS)
     np.testing.assert_array_equal(stats.coupling_exchange_volume_to_network, np.array([280.0, 210.0]) * CFS_TO_CMS)
@@ -382,6 +384,23 @@ def test_statistics_equal_hand_computed_values(two_node_files):
     np.testing.assert_array_equal(stats.coupling_exchange_time_of_peak_to_surface, [2.5, np.nan])
     np.testing.assert_array_equal(stats.coupling_exchange_duration_to_surface, [90.0, 0.0])
     assert stats.node_ids == ("n1", "n2")
+
+
+@pytest.mark.parametrize("block_records", [1, 2, 3, 1000])
+def test_water_that_goes_up_and_back_cancels_in_the_peak_net_volume(tmp_path, block_records):
+    """Property: the peak net volume to the surface is the largest running net, not the sum of the rises.
+
+    a sends 10 cfs s up, takes 10 back, sends 10 up again: the rises sum to 20 and the running net peaks at 10.
+    b drains 6 first and then sends 4 up: it never sent net water up.
+    """
+    q = np.array([[-10.0, 6.0], [10.0, -4.0], [-10.0, 0.0]])
+    side = _write_sidefile(tmp_path / "x_exchange_replay.bin", np.ones(3), q)
+    nodes = _write_nodes(tmp_path / "coupling_nodes.txt", ["a", "b"])
+    stats = ce.exchange_statistics(ce.read_exchange_sidefile(side, nodes), block_records=block_records)
+    np.testing.assert_array_equal(stats.coupling_exchange_volume_to_surface, np.array([20.0, 4.0]) * CFS_TO_CMS)
+    np.testing.assert_array_equal(
+        stats.coupling_exchange_volume_to_surface_peak_net, np.array([10.0, 0.0]) * CFS_TO_CMS
+    )
 
 
 @pytest.mark.parametrize("block_records", [1, 2, 3, 4, 7, 1000])

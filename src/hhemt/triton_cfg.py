@@ -317,6 +317,18 @@ SOLVER_OPTIONS = (
     SolverOption(
         "EXCHANGE_END_OF_STEP", "swmm_exchange_end_of_step", "swmm_exchange_end_of_step", 0, True, frozenset()
     ),
+    # No listed commit reads the next three keys, so a container run that sets one is refused. The pin moves
+    # when the solver commit that reads them lands.
+    SolverOption("NODE_VOLUME_EXACT", "swmm_node_volume_exact", "swmm_node_volume_exact", 0, True, frozenset()),
+    SolverOption("SLOT_FULL_AREA_FLOW", "swmm_slot_full_area_flow", "swmm_slot_full_area_flow", 0, True, frozenset()),
+    SolverOption(
+        "DIAG_CONDUIT_MOMENTUM",
+        "swmm_diag_conduit_momentum",
+        "swmm_diagnostic_conduit_momentum",
+        False,
+        True,
+        frozenset(),
+    ),
 )
 
 # TRITON's `print_option`/`inp_filename` handling for a TRITON-only cfg: the coupled input is commented out.

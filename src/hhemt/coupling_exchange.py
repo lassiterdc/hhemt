@@ -93,6 +93,7 @@ STATISTIC_NAMES: tuple[str, ...] = (
     "coupling_exchange_peak_to_surface",
     "coupling_exchange_volume_to_network",
     "coupling_exchange_volume_to_surface",
+    "coupling_exchange_volume_to_surface_peak_net",
     "coupling_exchange_volume_net",
     "coupling_exchange_time_of_peak_to_network",
     "coupling_exchange_time_of_peak_to_surface",
@@ -214,7 +215,7 @@ class ExchangeSeries:
 
 @dataclass(frozen=True)
 class ExchangeStatistics:
-    """The eight per-node exchange statistics, each an array of shape ``(num_nodes,)``.
+    """The nine per-node exchange statistics, each an array of shape ``(num_nodes,)``.
 
     Computed from the solver's own step series, not from reporting-interval means, so a peak is the
     flow the solver actually applied. Flows are m3/s, volumes m3 (sums of flow times step length,
@@ -229,6 +230,10 @@ class ExchangeStatistics:
         Largest flow in each direction, both non-negative (the surface peak is a magnitude).
     coupling_exchange_volume_to_network, coupling_exchange_volume_to_surface : numpy.ndarray
         Water moved in each direction, both non-negative.
+    coupling_exchange_volume_to_surface_peak_net : numpy.ndarray
+        Largest net volume the node had sent to the surface up to the end of any step: the running sum of the
+        signed volume from the start of the side-file, sewer to surface counted positive, at its maximum and
+        never below 0. Water that goes up and drains back cancels in the running sum.
     coupling_exchange_volume_net : numpy.ndarray
         Signed net volume, positive when more water went to the sewer than came out of it.
     coupling_exchange_time_of_peak_to_network, coupling_exchange_time_of_peak_to_surface : numpy.ndarray
@@ -244,13 +249,14 @@ class ExchangeStatistics:
     coupling_exchange_peak_to_surface: np.ndarray
     coupling_exchange_volume_to_network: np.ndarray
     coupling_exchange_volume_to_surface: np.ndarray
+    coupling_exchange_volume_to_surface_peak_net: np.ndarray
     coupling_exchange_volume_net: np.ndarray
     coupling_exchange_time_of_peak_to_network: np.ndarray
     coupling_exchange_time_of_peak_to_surface: np.ndarray
     coupling_exchange_duration_to_surface: np.ndarray
 
     def as_dict(self) -> dict[str, np.ndarray]:
-        """The eight statistics keyed by their ``STATISTIC_NAMES`` entry."""
+        """The nine statistics keyed by their ``STATISTIC_NAMES`` entry."""
         return {name: getattr(self, name) for name in STATISTIC_NAMES}
 
 
@@ -369,7 +375,7 @@ def read_exchange_sidefile(path: str | Path, coupling_nodes_file: str | Path) ->
 
 
 def exchange_statistics(series: ExchangeSeries, *, block_records: int | None = None) -> ExchangeStatistics:
-    """Compute the eight per-node statistics in one streamed pass over the step series.
+    """Compute the nine per-node statistics in one streamed pass over the step series.
 
     Parameters
     ----------
@@ -390,6 +396,7 @@ def exchange_statistics(series: ExchangeSeries, *, block_records: int | None = N
     vol_net_dir = np.zeros(n_nodes)
     vol_sur_dir = np.zeros(n_nodes)
     vol_signed = np.zeros(n_nodes)
+    peak_net_to_sur = np.zeros(n_nodes)
     dur_sur = np.zeros(n_nodes)
     for _, end_s, dt_s, q_cfs in series._iter_raw_blocks(block_records):
         to_net = np.maximum(q_cfs, 0.0)
@@ -397,7 +404,13 @@ def exchange_statistics(series: ExchangeSeries, *, block_records: int | None = N
         weight = dt_s[:, None]
         vol_net_dir += (to_net * weight).sum(axis=0)
         vol_sur_dir += (to_sur * weight).sum(axis=0)
-        vol_signed += (q_cfs * weight).sum(axis=0)
+        # The running net volume carries across blocks through vol_signed, so the peak does not depend on
+        # where the block seams fall.
+        running = q_cfs * weight
+        np.cumsum(running, axis=0, out=running)
+        running += vol_signed
+        np.maximum(peak_net_to_sur, -running.min(axis=0), out=peak_net_to_sur)
+        vol_signed = running[-1].copy()
         dur_sur += (weight * (q_cfs < 0.0)).sum(axis=0)
         # argmax returns the first maximum in the block and ">" keeps the earlier block on a tie, so a
         # peak repeated across steps is dated at its first occurrence.
@@ -413,6 +426,7 @@ def exchange_statistics(series: ExchangeSeries, *, block_records: int | None = N
         coupling_exchange_peak_to_surface=peak_sur * FT3_TO_M3_FACTOR,
         coupling_exchange_volume_to_network=vol_net_dir * FT3_TO_M3_FACTOR,
         coupling_exchange_volume_to_surface=vol_sur_dir * FT3_TO_M3_FACTOR,
+        coupling_exchange_volume_to_surface_peak_net=peak_net_to_sur * FT3_TO_M3_FACTOR,
         coupling_exchange_volume_net=vol_signed * FT3_TO_M3_FACTOR,
         coupling_exchange_time_of_peak_to_network=t_peak_net / 60.0,
         coupling_exchange_time_of_peak_to_surface=t_peak_sur / 60.0,

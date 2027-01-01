@@ -1060,28 +1060,48 @@ def slot_above_interval_1_message(interval: int) -> str:
     )
 
 
-def resolved_coupled_surcharge_method(cfg_analysis, model_text: str) -> str:
-    """The SURCHARGE_METHOD the coupled model will use, from the setting and the text of the model file.
+#: Root attribute of a consolidated store (and of a member node of a sensitivity master) that holds the status
+#: below for a run that ``swmm_allow_ungraded_coupling_interval`` let through.
+COUPLING_INTERVAL_STATUS_ATTR = "coupling_interval_status"
+UNGRADED_COUPLING_INTERVAL_STATUS = "ungraded coupling interval"
+
+#: The fields the solver accepts with SURCHARGE_METHOD SLOT only.
+SLOT_ONLY_FIELDS = ("swmm_node_volume_exact", "swmm_slot_full_area_flow")
+
+
+def slot_only_message(field: str) -> str:
+    return f"{field} needs SURCHARGE_METHOD SLOT, and the coupled model resolves to EXTRAN"
+
+
+def selected_surcharge_method(cfg_analysis, model_text: str) -> str:
+    """The SURCHARGE_METHOD the setting and the text of the model file select, with no refusal applied.
 
     ``swmm_surcharge_method=EXTRAN`` or ``SLOT`` overrides the model. Otherwise a method the model text states
-    is kept, and a model that states none gets SLOT at coupling interval 1 and EXTRAN above 1. Refuses SLOT with
-    ``swmm_coupling_interval`` above 1, whether the setting or the model file names SLOT.
+    is kept, and a model that states none gets SLOT at coupling interval 1 and EXTRAN above 1.
+    """
+    value = getattr(cfg_analysis, "swmm_surcharge_method", "auto")
+    if value in ("EXTRAN", "SLOT"):
+        return value
+    interval = getattr(cfg_analysis, "swmm_coupling_interval", 1)
+    return stated_surcharge_method(model_text) or ("SLOT" if interval == 1 else "EXTRAN")
+
+
+def resolved_coupled_surcharge_method(cfg_analysis, model_text: str) -> str:
+    """The SURCHARGE_METHOD the coupled model will use (``selected_surcharge_method``), refused where it cannot run.
+
+    Refuses SLOT with ``swmm_coupling_interval`` above 1, whether the setting or the model file names SLOT, unless
+    ``swmm_allow_ungraded_coupling_interval`` is set, and refuses EXTRAN with a field of ``SLOT_ONLY_FIELDS`` set.
 
     Raises
     ------
     ConfigurationError
-        When the resolved method is SLOT and ``swmm_coupling_interval`` is above 1.
+        On either refusal.
     """
     from hhemt.exceptions import ConfigurationError
 
-    value = getattr(cfg_analysis, "swmm_surcharge_method", "auto")
-    explicit = value if value in ("EXTRAN", "SLOT") else None
     interval = getattr(cfg_analysis, "swmm_coupling_interval", 1)
-    if explicit is not None:
-        method = explicit
-    else:
-        method = stated_surcharge_method(model_text) or ("SLOT" if interval == 1 else "EXTRAN")
-    if method == "SLOT" and interval != 1:
+    method = selected_surcharge_method(cfg_analysis, model_text)
+    if method == "SLOT" and interval != 1 and not getattr(cfg_analysis, "swmm_allow_ungraded_coupling_interval", False):
         raise ConfigurationError(
             field="swmm_surcharge_method",
             message=slot_above_interval_1_message(interval),
@@ -1090,7 +1110,24 @@ def resolved_coupled_surcharge_method(cfg_analysis, model_text: str) -> str:
                 "if the model file names SLOT"
             ),
         )
+    if method == "EXTRAN":
+        for name in SLOT_ONLY_FIELDS:
+            if getattr(cfg_analysis, name, 0):
+                raise ConfigurationError(
+                    field=name,
+                    message=slot_only_message(name),
+                    fix_hint=f"Set swmm_surcharge_method to SLOT, or set {name}=0",
+                )
     return method
+
+
+def ungraded_coupling_interval(cfg_analysis, model_path) -> bool:
+    """Whether the run is a SLOT run above coupling interval 1 that the ungraded switch let through."""
+    if not getattr(cfg_analysis, "swmm_allow_ungraded_coupling_interval", False):
+        return False
+    if getattr(cfg_analysis, "swmm_coupling_interval", 1) == 1:
+        return False
+    return selected_surcharge_method(cfg_analysis, Path(model_path).read_text(errors="replace")) == "SLOT"
 
 
 def _coupled_surcharge_method(role_text: str, cfg_analysis) -> str:

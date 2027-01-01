@@ -676,6 +676,15 @@ class TRITONSWMM_analysis_post_processing:
         if _coupled_enabled(self._analysis._get_enabled_model_types()):
             root_attrs["swmm_coupling_interval"] = int(getattr(cfg_analysis, "swmm_coupling_interval", 1))
             root_attrs["swmm_coupling_lag"] = int(getattr(cfg_analysis, "swmm_coupling_lag", 0))
+            if getattr(cfg_analysis, "swmm_allow_ungraded_coupling_interval", False):
+                from hhemt.swmm_utils import (
+                    COUPLING_INTERVAL_STATUS_ATTR,
+                    UNGRADED_COUPLING_INTERVAL_STATUS,
+                    ungraded_coupling_interval,
+                )
+
+                if ungraded_coupling_interval(cfg_analysis, self._analysis._system.cfg_system.SWMM_model):
+                    root_attrs[COUPLING_INTERVAL_STATUS_ATTR] = UNGRADED_COUPLING_INTERVAL_STATUS
         return root_attrs
 
     def _coupling_diagnostics_fingerprint(self) -> dict:
@@ -707,6 +716,19 @@ class TRITONSWMM_analysis_post_processing:
             out["swmm_node_area_mean"] = int(cfg.swmm_node_area_mean)
         if getattr(cfg, "swmm_exchange_end_of_step", 0) != 0:
             out["swmm_exchange_end_of_step"] = int(cfg.swmm_exchange_end_of_step)
+        if getattr(cfg, "swmm_node_volume_exact", 0) != 0:
+            out["swmm_node_volume_exact"] = int(cfg.swmm_node_volume_exact)
+        if getattr(cfg, "swmm_slot_full_area_flow", 0) != 0:
+            out["swmm_slot_full_area_flow"] = int(cfg.swmm_slot_full_area_flow)
+        if getattr(cfg, "swmm_allow_ungraded_coupling_interval", False):
+            from hhemt.swmm_utils import (
+                COUPLING_INTERVAL_STATUS_ATTR,
+                UNGRADED_COUPLING_INTERVAL_STATUS,
+                ungraded_coupling_interval,
+            )
+
+            if ungraded_coupling_interval(cfg, self._analysis._system.cfg_system.SWMM_model):
+                out[COUPLING_INTERVAL_STATUS_ATTR] = UNGRADED_COUPLING_INTERVAL_STATUS
         return out
 
     def _coupling_captures(self) -> tuple:
@@ -1097,7 +1119,10 @@ class TRITONSWMM_analysis_post_processing:
             self._consolidate_performance_by_rank(Path(store), compression_level=compression_level, verbose=verbose)
             if clear:
                 self._clear_summary_stores(Path(store), drop_flag=self._exclude_coupling_flag())
-            update_zarr_root_attrs(store, dict(tree.attrs))
+            # The write merges, and a graded run must not keep the status of the run whose results it replaced.
+            from hhemt.swmm_utils import COUPLING_INTERVAL_STATUS_ATTR
+
+            update_zarr_root_attrs(store, dict(tree.attrs), remove=(COUPLING_INTERVAL_STATUS_ATTR,))
 
     # ------------------------------------------------------------------------------------------------
     # The coupling-diagnostics groups

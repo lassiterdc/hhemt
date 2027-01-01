@@ -1869,6 +1869,21 @@ class analysis_config(cfgBaseModel):
         ),
         json_schema_extra=field_meta(),
     )
+    swmm_diagnostic_conduit_momentum: bool = Field(
+        default=False,
+        description=(
+            "When True, the toolkit writes the line `swmm_diag_conduit_momentum=1` into the TRITON cfg of each "
+            "coupled scenario. For each conduit and print interval the solver then records the time with both ends "
+            "full, the sums over that time of head difference and of flow times its size, the flow at its start and "
+            "end, and the largest miss of any single step. The toolkit neither ingests nor consolidates the record, "
+            "and the verification measures read it from the scenario's solver output. The capture changes no "
+            "hydraulic state and is independent of toggle_coupling_diagnostics. Applies only to a coupled system "
+            "with the `tritonswmm` adapter listed, and preflight refuses True when the coupled model is off. The "
+            "default False appends no line. Scenario preparation refuses a run on a container image and on a native "
+            "solver build that ignores the key."
+        ),
+        json_schema_extra=field_meta(),
+    )
     swmm_test_ponded_state_consistent: bool = Field(
         default=False,
         description=(
@@ -2061,7 +2076,8 @@ class analysis_config(cfgBaseModel):
             "routing treats a full pipe. At the default auto, a method the SWMM model states is kept, and a model "
             "that states none gets SLOT at swmm_coupling_interval 1 and EXTRAN above 1. EXTRAN or SLOT overrides "
             "the model. SLOT with swmm_coupling_interval above 1 is refused in preflight and in the coupled model "
-            "writer, also when only the model file names SLOT, because all 3 storms blew up at coupling "
+            "writer, unless swmm_allow_ungraded_coupling_interval is set, also when only the model file names SLOT, "
+            "because all 3 storms blew up at coupling "
             "interval 4. A value of EXTRAN or SLOT joins the consolidation fingerprint and the sensitivity class "
             "`coupling`, and each sensitivity member resolves auto from that member's interval. The value is "
             "written when a scenario is prepared, so a scenario prepared earlier keeps the earlier model. "
@@ -2074,7 +2090,7 @@ class analysis_config(cfgBaseModel):
                 "swmm_coupling_interval 1 and EXTRAN above 1.",
                 "EXTRAN": "SURCHARGE_METHOD EXTRAN is written over whatever the model states.",
                 "SLOT": "SURCHARGE_METHOD SLOT is written over whatever the model states. Preflight refuses SLOT "
-                "when swmm_coupling_interval is above 1.",
+                "when swmm_coupling_interval is above 1 and swmm_allow_ungraded_coupling_interval is off.",
             }
         ),
     )
@@ -2134,6 +2150,53 @@ class analysis_config(cfgBaseModel):
             "hpc_restart_times_simulate above 0, because a start from a checkpoint lacks the last step state. "
             "Scenario preparation refuses a run on a container image and on a native solver build that ignores "
             "the key."
+        ),
+        json_schema_extra=field_meta(),
+    )
+    swmm_node_volume_exact: int = Field(
+        default=0,
+        ge=0,
+        le=1,
+        description=(
+            "Sets whether the coupled solver uses the node update that conserves the water the sewer stores, in the "
+            "coupled model only. 0, the default, is off. At 1, each junction carries a shaft of the solver's minimum "
+            "surface area whose water is booked as node volume, below and above the rim, and a volume the trials "
+            "leave over goes into the next step. A value of 1 changes hydraulic results by design, so the value "
+            "joins the consolidation fingerprint and the sensitivity class `coupling`. The toolkit writes the line "
+            "`swmm_node_volume_exact=1` into the TRITON cfg of each coupled scenario only when the value is 1. "
+            "Applies only to a coupled system with the `tritonswmm` adapter listed. Preflight refuses a value of 1 "
+            "when the coupled model is off, with SURCHARGE_METHOD EXTRAN, with swmm_stock_ponding, with "
+            "swmm_test_ponded_state_consistent, and with swmm_test_store_drop_booked. Scenario preparation refuses "
+            "a run on a container image and on a native solver build that ignores the key."
+        ),
+        json_schema_extra=field_meta(),
+    )
+    swmm_slot_full_area_flow: int = Field(
+        default=0,
+        ge=0,
+        le=1,
+        description=(
+            "Sets whether the momentum equation of the coupled solver leaves the Preissmann slot out of the flow "
+            "area, in the coupled model only. 0, the default, is off. At 1, the momentum equation uses at most the "
+            "full pipe area at both ends and in the middle, and the slot still stores water. A value of 1 changes "
+            "hydraulic results by design, so the value joins the consolidation fingerprint and the sensitivity "
+            "class `coupling`. The toolkit writes the line `swmm_slot_full_area_flow=1` into the TRITON cfg of each "
+            "coupled scenario only when the value is 1. Applies only to a coupled system with the `tritonswmm` "
+            "adapter listed. Preflight refuses a value of 1 when the coupled model is off and with "
+            "SURCHARGE_METHOD EXTRAN. Scenario preparation refuses a run on a container image and on a native "
+            "solver build that ignores the key."
+        ),
+        json_schema_extra=field_meta(),
+    )
+    swmm_allow_ungraded_coupling_interval: bool = Field(
+        default=False,
+        description=(
+            "Sets whether SURCHARGE_METHOD SLOT may run with swmm_coupling_interval above 1. At the default False, "
+            "preflight and the coupled model writer refuse the pair. At True, the run starts, and the consolidated "
+            "results carry the root attribute coupling_interval_status = 'ungraded coupling interval', which "
+            "nothing in the toolkit removes. A claim for such a run comes only from its own comparison with "
+            "interval 1 for the same storm. The field writes no TRITON cfg line. Applies only to a coupled system "
+            "with the `tritonswmm` adapter listed, and preflight refuses True when the coupled model is off."
         ),
         json_schema_extra=field_meta(),
     )

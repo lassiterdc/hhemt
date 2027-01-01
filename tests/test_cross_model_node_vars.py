@@ -79,7 +79,7 @@ def test_with_the_flux_on_the_flux_and_its_eight_statistics_are_coupled_only():
     """
     names = coupled_only_node_vars(exchange_flow_on=True)
     assert names == {"is_coupling_node", "coupling_exchange_flow", *STATISTIC_NAMES}
-    assert len(STATISTIC_NAMES) == 8
+    assert len(STATISTIC_NAMES) == 9
     assert node_var_mismatch(BASE, BASE | names, exchange_flow_on=True) is None
     assert node_var_mismatch(BASE, BASE | names, exchange_flow_on=False) is not None
     missing_one = BASE | (names - {STATISTIC_NAMES[0]})

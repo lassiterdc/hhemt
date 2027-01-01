@@ -45,6 +45,9 @@ __all__ = [
     "NODE_BALANCE_FRACTION",
     "NODE_BALANCE_MIN_THROUGHPUT_M3",
     "NODE_BALANCE_RECORD_AGREEMENT_M3",
+    "NODE_CARRIED_LEVEL_M",
+    "NODE_INTERVAL_DEPTH_M",
+    "NODE_INTERVAL_FLOOR_M3",
     "NOT_TRACED",
     "PLANTED_LEAK_FRACTION",
     "PLANTED_LEAK_MIN_SHARE",
@@ -53,6 +56,7 @@ __all__ = [
     "ExchangeConservation",
     "IntervalLocator",
     "NodeClosureGrade",
+    "NodeIntervalStorage",
     "NodeRunningBalance",
     "NodeShaftWater",
     "NodeUpdateGrade",
@@ -76,6 +80,7 @@ __all__ = [
     "m2_rows",
     "node_closure",
     "node_closure_row",
+    "node_interval_storage",
     "node_running_balance",
     "node_running_balance_row",
     "node_shaft_water_balance",
@@ -1353,6 +1358,15 @@ _BALANCE_NODE_TERMS = (
     "gind_lateral_m3",
     "gind_exchange_m3",
 )
+# The record version a run with swmm_node_volume_exact writes, and its limits in each print interval: the balance
+# of a node may miss by this depth times its surface area (or the floor if larger), and no step may carry more
+# water than this level.
+_EXACT_RECORD_VERSION = "DNV4"
+NODE_INTERVAL_DEPTH_M = 0.001
+NODE_INTERVAL_FLOOR_M3 = 0.001
+NODE_CARRIED_LEVEL_M = 0.01
+
+
 _BALANCE_PIPE_TERMS = (
     "half_volume_end1_start_m3",
     "half_volume_end1_end_m3",
@@ -1399,6 +1413,23 @@ def _node_and_pipe_terms(
                 half[:, j] += changes[end - 1][:, attached].sum(axis=1)
                 charge[:, j] += charges[end - 1][:, attached].sum(axis=1)
     return terms, node_ids, time_s, half, charge
+
+
+def _refuse_pipes_whose_charges_miss(ds_conduit_attribution: xr.Dataset) -> None:
+    """Refuse a record in which the two end charges of a pipe do not add up to its volume change."""
+    names = ("conduit_volume_start_m3", "conduit_volume_end_m3", "attribution_end1_m3", "attribution_end2_m3")
+    pipes, link_ids = _terms_2d(ds_conduit_attribution, names, "the conduit attribution record")
+    miss = np.abs(
+        pipes["attribution_end1_m3"]
+        + pipes["attribution_end2_m3"]
+        - (pipes["conduit_volume_end_m3"] - pipes["conduit_volume_start_m3"])
+    ).max(axis=0)
+    bad = [link for link, value in zip(link_ids, miss, strict=True) if value > NODE_BALANCE_RECORD_AGREEMENT_M3]
+    if bad:
+        raise VerificationInputError(
+            f"the two charges of {len(bad)} pipe(s) miss the volume change by more than "
+            f"{NODE_BALANCE_RECORD_AGREEMENT_M3:g} m3: {', '.join(bad)}"
+        )
 
 
 @dataclass(frozen=True)
@@ -1466,12 +1497,16 @@ def node_running_balance(
     ds_conduit_attribution: xr.Dataset,
     ends: Mapping[str, Sequence[tuple[str, int]]],
 ) -> NodeRunningBalance:
-    """Compute the running balance of one event from a DNV2 or DNV3 record and its DCA1 record (DR-8, DR-9).
+    """Compute the running balance of one event from a DNV2, DNV3 or DNV4 record and its DCA1 record (DR-8, DR-9).
+
+    A DNV4 record is a run with ``swmm_node_volume_exact``: the node's store is its own volume (the shaft included)
+    plus the pipe water charged to it, ``link_storage_m3``, in place of the half-pipe volumes. The carried water
+    is never subtracted.
 
     Parameters
     ----------
     ds_node_volume : xarray.Dataset
-        :func:`~hhemt.coupling_diagnostics.read_swmm_node_volume` output, DNV2 or DNV3.
+        :func:`~hhemt.coupling_diagnostics.read_swmm_node_volume` output, DNV2, DNV3 or DNV4.
     ds_conduit_attribution : xarray.Dataset
         :func:`~hhemt.coupling_diagnostics.read_swmm_conduit_attribution` output of the same run.
     ends : mapping of node to sequence of (conduit, end)
@@ -1481,10 +1516,15 @@ def node_running_balance(
     ------
     VerificationInputError
         If a term is absent (a DNV1 record), the terms disagree in shape or are not finite, a booked loss or a gross
-        inflow is negative, or the two records do not cover the same print intervals.
+        inflow is negative, the two records do not cover the same print intervals, or, for a DNV4 record, the two
+        charges of a pipe miss its volume change.
     """
     terms, node_ids, time_s, half, charge = _node_and_pipe_terms(ds_node_volume, ds_conduit_attribution, ends)
-    residual = terms["node_dv_m3"] - terms["node_volume_change_m3"] - terms["q_lost_m3"] - half
+    store = half
+    if ds_node_volume.attrs.get("record_version") == _EXACT_RECORD_VERSION:
+        _refuse_pipes_whose_charges_miss(ds_conduit_attribution)
+        store = terms["link_storage_m3"]
+    residual = terms["node_dv_m3"] - terms["node_volume_change_m3"] - terms["q_lost_m3"] - store
     balance = np.cumsum(residual, axis=0)
     throughput = 0.5 * (terms["gind_link_m3"] + terms["gind_lateral_m3"] + terms["gind_exchange_m3"]).sum(axis=0)
     limit = np.maximum(NODE_BALANCE_FLOOR_M3, NODE_BALANCE_FRACTION * throughput)
@@ -1624,6 +1664,85 @@ def node_running_balance_row(
 
 
 # ------------------------------------------------------------------------------------------------
+# The storage of each node in each print interval of a run with swmm_node_volume_exact
+
+
+@dataclass(frozen=True)
+class NodeIntervalStorage:
+    """Whether every node stored its net inflow in every print interval of a ``swmm_node_volume_exact`` run.
+
+    ``residual_m3 = node_dv - node_volume_change - q_lost - link_storage`` per ``(interval, node)``: net inflow less
+    what is really stored. The carried water is not subtracted, so water stored late or too early fails in its own
+    interval also when a later interval makes the total zero. A node-interval is over when ``|residual_m3|`` is above
+    ``limit_m3 = max(0.001 m3, 0.001 m x surface area)`` or a step carried more than 0.01 m.
+
+    Attributes
+    ----------
+    node_ids : tuple of str
+    time_s : numpy.ndarray
+        End of each print interval.
+    residual_m3, carried_level_max_m : numpy.ndarray
+        ``(interval, node)``.
+    limit_m3 : numpy.ndarray
+        Per node.
+    over : numpy.ndarray
+        ``(interval, node)`` booleans.
+    """
+
+    node_ids: tuple[str, ...]
+    time_s: np.ndarray
+    residual_m3: np.ndarray
+    carried_level_max_m: np.ndarray
+    limit_m3: np.ndarray
+    over: np.ndarray
+
+    @property
+    def failing_nodes(self) -> tuple[str, ...]:
+        return tuple(node for node, bad in zip(self.node_ids, self.over.any(axis=0), strict=True) if bad)
+
+    @property
+    def verdict(self) -> str:
+        return pass_fail(not self.over.any())
+
+
+def node_interval_storage(ds_node_volume: xr.Dataset, surface_area_m2: float | np.ndarray) -> NodeIntervalStorage:
+    """Grade each node and print interval of a DNV4 record.
+
+    Parameters
+    ----------
+    ds_node_volume : xarray.Dataset
+        :func:`~hhemt.coupling_diagnostics.read_swmm_node_volume` output, DNV4.
+    surface_area_m2 : float or numpy.ndarray
+        Surface area of the nodes in m2, one value for all or one per node in the order of the record. The record
+        does not hold it.
+
+    Raises
+    ------
+    VerificationInputError
+        If the record is not DNV4, a term is absent or not finite, or an area is not a positive finite number of
+        the node count.
+    """
+    if ds_node_volume.attrs.get("record_version") != _EXACT_RECORD_VERSION:
+        raise VerificationInputError(f"the interval storage grade needs a {_EXACT_RECORD_VERSION} node volume record")
+    names = ("node_dv_m3", "node_volume_change_m3", "q_lost_m3", "link_storage_m3", "carried_level_max_m")
+    terms, node_ids = _terms_2d(ds_node_volume, names, "the node volume record")
+    area = np.asarray(surface_area_m2, dtype="float64")
+    if area.shape not in ((), (len(node_ids),)) or not np.all(np.isfinite(area)) or np.any(area <= 0):
+        raise VerificationInputError(f"the surface area must be a positive number, or one per {len(node_ids)} nodes")
+    limit = np.broadcast_to(np.maximum(NODE_INTERVAL_FLOOR_M3, NODE_INTERVAL_DEPTH_M * area), (len(node_ids),))
+    residual = terms["node_dv_m3"] - terms["node_volume_change_m3"] - terms["q_lost_m3"] - terms["link_storage_m3"]
+    carried = terms["carried_level_max_m"]
+    return NodeIntervalStorage(
+        node_ids=node_ids,
+        time_s=np.asarray(ds_node_volume["time_s"].values, dtype="float64"),
+        residual_m3=residual,
+        carried_level_max_m=carried,
+        limit_m3=limit,
+        over=(np.abs(residual) > limit) | (np.abs(carried) > NODE_CARRIED_LEVEL_M),
+    )
+
+
+# ------------------------------------------------------------------------------------------------
 # Shaft water as a second count over the step trace (DR-11)
 
 
@@ -1759,7 +1878,12 @@ def node_shaft_water_balance(
     :func:`node_running_balance`. With no trace every node is marked ``not traced`` and only the present
     balance is returned. A node without a matching trace entry shows only the present balance and is marked
     ``not traced``.
+    A DNV4 record already holds the shaft water in its node volume, so a trace given with one is refused.
     """
+    if ds_node_trace is not None and ds_node_volume.attrs.get("record_version") == _EXACT_RECORD_VERSION:
+        raise VerificationInputError(
+            f"a {_EXACT_RECORD_VERSION} record already holds the shaft water; the trace must not count it again"
+        )
     balance = node_running_balance(ds_node_volume, ds_conduit_attribution, ends)
     n_nodes = len(balance.node_ids)
     traced = [False] * n_nodes
@@ -1836,9 +1960,14 @@ def interval_locator(
     all_normal = (surcharged == 0) & (flooded == 0)
     all_surcharged = (surcharged > 0) & (normal == 0) & (flooded == 0)
     storage = np.where(all_normal, terms["link_storage_m3"], np.where(all_surcharged, 0.0, half))
+    storage_term = np.where(all_normal, "link_storage", np.where(all_surcharged, "none", "half_pipes"))
+    if ds_node_volume.attrs.get("record_version") == _EXACT_RECORD_VERSION:
+        _refuse_pipes_whose_charges_miss(ds_conduit_attribution)
+        storage = terms["link_storage_m3"]
+        storage_term = np.full(storage.shape, "link_storage")
     return IntervalLocator(
         node_ids=node_ids,
         time_s=time_s,
         residual_m3=terms["node_dv_m3"] - terms["node_volume_change_m3"] - terms["q_lost_m3"] - storage,
-        storage_term=np.where(all_normal, "link_storage", np.where(all_surcharged, "none", "half_pipes")),
+        storage_term=storage_term,
     )

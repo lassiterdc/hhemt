@@ -106,6 +106,9 @@ class _Process:
     def _consolidation_inputs_fingerprint(self):
         return self.fingerprint
 
+    def _coupling_diagnostics_fingerprint(self):
+        return {}
+
     def _retrieve_combined_output(self, mode):
         if self.per_scenario_summary is None:
             raise FileNotFoundError(f"Summary file not found for {mode}")

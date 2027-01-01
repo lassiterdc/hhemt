@@ -15,6 +15,7 @@ import xarray as xr
 
 from hhemt.verification.ledger import (
     interval_locator,
+    node_interval_storage,
     node_running_balance,
     node_running_balance_row,
     planted_leak_coverage,
@@ -327,3 +328,89 @@ def test_the_balance_of_a_conduit_laid_against_its_slope_closes_only_with_the_en
     )
     np.testing.assert_allclose(balance.balance_m3, [[0.0, 0.0]])
     assert balance.disagreeing_nodes == ()
+
+
+def _exact_run(nodes: dict[str, dict], n_records: int, pipe_volume_change=None):
+    """A DNV4 node record with the pipe record of the exact update: one conduit per node, its end 1 at the node.
+
+    ``nodes`` is as in ``_one_conduit_per_node``; ``charge`` is also what the pipe's volume changes by unless
+    ``pipe_volume_change`` says otherwise. ``carried`` is the largest carried level of each record, in m.
+    """
+    node, pipe, ends = _one_conduit_per_node(n_records, nodes)
+    node.attrs["record_version"] = "DNV4"
+    node["carried_level_max_m"] = (
+        ("timestep", "node_id"),
+        np.column_stack(
+            [np.broadcast_to(np.asarray(v.get("carried", 0.0), dtype="float64"), n_records) for v in nodes.values()]
+        ),
+    )
+    change = pipe["attribution_end1_m3"].values if pipe_volume_change is None else pipe_volume_change
+    pipe["conduit_volume_start_m3"] = (("timestep", "link_id"), np.zeros_like(change))
+    pipe["conduit_volume_end_m3"] = (("timestep", "link_id"), np.array(change))
+    return node, pipe, ends
+
+
+def test_an_exact_run_takes_the_charged_pipe_water_as_the_store_and_never_subtracts_the_carried_water():
+    """Property: r = dv - node volume change - q_lost - link_storage, whatever the half pipes and the carried water.
+
+    Class: the half pipe changes by 9 m3 where 3 m3 is charged, with carried water of 0.005 m.
+    What kills it: the half-pipe store of the present rule, or the carried water taken off the balance.
+    """
+    node, pipe, ends = _exact_run(
+        {
+            "J": {
+                "node_dv_m3": 7.0,
+                "node_volume_change_m3": 2.0,
+                "link_storage_m3": 3.0,
+                "charge": 3.0,
+                "half": 9.0,
+                "carried": 0.005,
+                **_through(100.0),
+            }
+        },
+        1,
+    )
+    balance = node_running_balance(node, pipe, ends)
+    np.testing.assert_allclose(balance.residual_m3, [[2.0]])
+
+
+def test_water_stored_late_or_early_fails_its_own_interval_although_the_total_is_zero():
+    """Property: each print interval is graded on its own against max(0.001 m3, 0.001 m x area).
+
+    Class: a node 1 m3 late and made good, one 1 m3 early and made good, one inside the limit, and one whose balance
+    is exact while a step carried 0.011 m. What kills it: a grade of the total, or a limit without the area.
+    """
+    node, _, _ = _exact_run(
+        {
+            "late": {"node_dv_m3": [1.0, -1.0]},
+            "early": {"node_dv_m3": [-1.0, 1.0]},
+            "inside": {"node_dv_m3": [0.0019, -0.0019]},
+            "carried": {"carried": [0.0, 0.011]},
+            "sound": {"carried": [0.01, 0.0]},
+        },
+        2,
+    )
+    grade = node_interval_storage(node, 2.0)
+    np.testing.assert_allclose(grade.limit_m3, 0.002)
+    assert grade.failing_nodes == ("late", "early", "carried")
+    assert grade.verdict == NOT_VERIFIED
+    assert node_interval_storage(node, 2000.0).failing_nodes == ("carried",)
+    with pytest.raises(VerificationInputError, match="surface area"):
+        node_interval_storage(node, 0.0)
+    node.attrs["record_version"] = "DNV2"
+    with pytest.raises(VerificationInputError, match="DNV4"):
+        node_interval_storage(node, 2.0)
+
+
+def test_an_exact_run_refuses_a_pipe_whose_two_charges_miss_its_volume_change():
+    """Property: attribution_end1 + attribution_end2 equals the conduit's volume change within 1e-6 m3.
+
+    Class: one conduit whose volume changes by 3 m3 and is charged 2 m3, in the second record only.
+    What kills it: no check, or a check of the record total that another record makes good for.
+    """
+    nodes = {"J": {"charge": 2.0, "link_storage_m3": 2.0, **_through(50.0, 2)}}
+    node, pipe, ends = _exact_run(nodes, 2, pipe_volume_change=np.array([[2.0], [3.0]]))
+    with pytest.raises(VerificationInputError, match="CJ"):
+        node_running_balance(node, pipe, ends)
+    node.attrs["record_version"] = "DNV2"
+    node_running_balance(node, pipe, ends)

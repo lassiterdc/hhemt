@@ -27,7 +27,7 @@ _CPL_LINK = "tritonswmm/swmm_link/timeseries"
 _CPL_TRI = "tritonswmm/surface/timeseries"
 _ALL_GROUPS = (_CPL_NODE, _CPL_LINK, _CPL_TRI, _SWMM_NODE, _SWMM_LINK, _TRI_ONLY)
 # What the coupled model attaches and the SWMM-only model never does (D3, D5, D18): the flag, the exchange series and
-# the eight exchange statistics.
+# the nine exchange statistics.
 _COUPLED_ONLY = {
     "is_coupling_node",
     "coupling_exchange_flow",
@@ -35,6 +35,7 @@ _COUPLED_ONLY = {
     "coupling_exchange_peak_to_surface",
     "coupling_exchange_volume_to_network",
     "coupling_exchange_volume_to_surface",
+    "coupling_exchange_volume_to_surface_peak_net",
     "coupling_exchange_volume_net",
     "coupling_exchange_time_of_peak_to_network",
     "coupling_exchange_time_of_peak_to_surface",

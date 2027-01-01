@@ -267,6 +267,10 @@ _FIELD_BUCKET: dict[str, Bucket] = {
     "swmm_head_tolerance_m": "experiment",
     "swmm_node_area_mean": "experiment",
     "swmm_exchange_end_of_step": "experiment",
+    "swmm_node_volume_exact": "experiment",
+    "swmm_slot_full_area_flow": "experiment",
+    "swmm_allow_ungraded_coupling_interval": "experiment",
+    "swmm_diagnostic_conduit_momentum": "experiment",
     "TRITONSWMM_extra_c_flags": "experiment",
     # Gates whether the per-scenario time-series stores survive the consolidation, so it decides WHAT LANDS on disk.
     "toggle_clear_scenario_timeseries_after_consolidation": "experiment",

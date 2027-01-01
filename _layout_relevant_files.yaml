@@ -6022,3 +6022,23 @@ non_breaking_allowlist:
     layout_signature: 4bc6395ed726ab2287a3cc65f93aab1a352f8c0e23b166ea26ad34fffb0ce285
     justification: |-
       V0039 plans the same renames of the same files as before, so a tree it migrates has the same layout 39 paths and names. The change is a refusal: an unreadable plan HDF or an unsearchable folder now stops the migration before any rename and before layout 39 is recorded. No on-disk state that an existing analysis reads changes, so no bump is owed (change 1227-1307, gate G74).
+  - path: src/hhemt/cf_conventions.py
+    layout_signature: c96e28c7c6b495354baf43d6a9a21743fc3299e8893d7d9dc7b4009578566635
+    justification: |-
+      adds off-by-default coupled-model settings, one derived per-node volume variable and an ungraded-interval status attribute; no stored layout changes
+  - path: src/hhemt/config/analysis.py
+    layout_signature: 75d381b90015fa42690caa7d6b63adad2c9b19a307aff66d73e9da97ead76d4e
+    justification: |-
+      adds off-by-default coupled-model settings, one derived per-node volume variable and an ungraded-interval status attribute; no stored layout changes
+  - path: src/hhemt/config/reprex_taxonomy.py
+    layout_signature: b67fdb947370a6390e5c15c2c8214dcd29d285f1ee6b43f44e990665e8411ddd
+    justification: |-
+      adds off-by-default coupled-model settings, one derived per-node volume variable and an ungraded-interval status attribute; no stored layout changes
+  - path: src/hhemt/processing_analysis.py
+    layout_signature: 511fe56597bcd10e2090e79cada141d7b6539dfbc37cbab67be45fc8d87912d3
+    justification: |-
+      adds off-by-default coupled-model settings, one derived per-node volume variable and an ungraded-interval status attribute; no stored layout changes
+  - path: src/hhemt/sensitivity_analysis.py
+    layout_signature: 07adead2ce87ebecacaf07d9e6b6f3eb53c49e604043942c4ecfb8c31ef25174
+    justification: |-
+      adds off-by-default coupled-model settings, one derived per-node volume variable and an ungraded-interval status attribute; no stored layout changes

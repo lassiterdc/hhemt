@@ -54,8 +54,10 @@ from hhemt.cache import paths as cache_paths
 TRITON_GIT_URL = "https://github.com/lassiterdc/triton.git"
 
 #: THE LIVE PIN: a `develop` commit of the fork that `TRITON_GIT_URL` above names, `0a928f2`. Its
-#: `src/config_utils.h` reads each cfg key of `triton_cfg.SOLVER_OPTIONS` except `swmm_flood_head_cap` and
-#: `swmm_node_area_mean`, the keys `swmm_driven_outfalls` and `swmm_dem_rim_exempt_nodes` included. It is registered as
+#: `src/config_utils.h` reads each cfg key of `triton_cfg.SOLVER_OPTIONS` except `swmm_flood_head_cap`,
+#: `swmm_node_area_mean`, `swmm_exchange_end_of_step`, `swmm_node_volume_exact`, `swmm_slot_full_area_flow` and
+#: `swmm_diag_conduit_momentum` (the last three arrive with a later solver commit, which moves this pin), the keys
+#: `swmm_driven_outfalls` and `swmm_dem_rim_exempt_nodes` included. It is registered as
 #: `model_defects.SHA_TRITON_CUSTOM_OPTION_KEYS_PIN`: a `known_absent_in` member of every `REGISTRY` entry and a
 #: member of `scenario.SWMM_NODE_RIM_FROM_DEM_CONTAINER_SHAS`, `SWMM_QUALITY_SNAPSHOT_SHAS` and
 #: `SWMM_COUPLING_NODES_CONTAINER_SHAS`.

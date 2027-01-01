@@ -210,6 +210,7 @@ def test_no_phantom_swmm_keys_in_cf_variable_map() -> None:
         "coupling_exchange_peak_to_surface",
         "coupling_exchange_volume_to_network",
         "coupling_exchange_volume_to_surface",
+        "coupling_exchange_volume_to_surface_peak_net",
         "coupling_exchange_volume_net",
         "coupling_exchange_time_of_peak_to_network",
         "coupling_exchange_time_of_peak_to_surface",
@@ -425,6 +426,7 @@ _COUPLING_OUTPUT_NAMES = (
     "coupling_exchange_peak_to_surface",
     "coupling_exchange_volume_to_network",
     "coupling_exchange_volume_to_surface",
+    "coupling_exchange_volume_to_surface_peak_net",
     "coupling_exchange_volume_net",
     "coupling_exchange_time_of_peak_to_network",
     "coupling_exchange_time_of_peak_to_surface",
@@ -468,13 +470,13 @@ def test_coupled_flooding_carries_the_stored_volume_comment_and_swmm_only_keeps_
 
 
 def test_coupling_output_variables_carry_units_provenance_and_the_sign_comment() -> None:
-    """Property: the ten coupling output names each have a `_CF_VARIABLE_MAP` entry with units and a
+    """Property: the eleven coupling output names each have a `_CF_VARIABLE_MAP` entry with units and a
     `_QUANTITY_PROVENANCE` entry, the flag carries CF `flag_values`/`flag_meanings`, and the flux and net volume
     state the sign in a `comment`.
 
     Class: NEW CAPABILITY. Plausible wrong implementation: a variable written without a map entry (it would store
     with only an auto-generated long_name and no units), or a flag with no flag metadata.
-    Reachability: `apply_cf_attributes` over a dataset holding the ten names reaches `_CF_VARIABLE_MAP`.
+    Reachability: `apply_cf_attributes` over a dataset holding the eleven names reaches `_CF_VARIABLE_MAP`.
     Both-states anchor: asserts on units, flag keys and the word `surface` and `sewer` in the sign comment.
     Killed by: deleting any entry. A second correct implementation moves the entries to another table
     `apply_cf_attributes` also consults; the test reads the stamped attributes, not the table.
@@ -488,6 +490,7 @@ def test_coupling_output_variables_carry_units_provenance_and_the_sign_comment()
         "coupling_exchange_peak_to_surface": "m3 s-1",
         "coupling_exchange_volume_to_network": "m3",
         "coupling_exchange_volume_to_surface": "m3",
+        "coupling_exchange_volume_to_surface_peak_net": "m3",
         "coupling_exchange_volume_net": "m3",
         "coupling_exchange_time_of_peak_to_network": "min",
         "coupling_exchange_time_of_peak_to_surface": "min",
