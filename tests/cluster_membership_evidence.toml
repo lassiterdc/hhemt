@@ -2173,6 +2173,26 @@ nodes = [
 
 [[unproven]]
 kind = "external"
+key = "check_vale"
+reason = "no [[external]] row"
+nodes = [
+  "tests/test_docs_pass_review.py::test_edited_page_has_no_vale_alert[docs/explanation/branching-and-release-model.md]",
+  "tests/test_docs_pass_review.py::test_edited_page_has_no_vale_alert[docs/explanation/limitations.md]",
+  "tests/test_docs_pass_review.py::test_edited_page_has_no_vale_alert[docs/explanation/testing-the-toolkit.md]",
+  "tests/test_docs_pass_review.py::test_edited_page_has_no_vale_alert[docs/how-to/diagnosing-a-failed-run.md]",
+  "tests/test_docs_pass_review.py::test_edited_page_has_no_vale_alert[docs/how-to/per-node-manhole-values.md]",
+  "tests/test_docs_pass_review.py::test_edited_page_has_no_vale_alert[docs/how-to/running-an-experiment-definition.md]",
+  "tests/test_docs_pass_review.py::test_edited_page_has_no_vale_alert[docs/reference/cli.md]",
+  "tests/test_docs_pass_review.py::test_edited_page_has_no_vale_alert[docs/reference/output-data-model.md]",
+  "tests/test_open_water_outfall_docs_review.py::test_the_guide_passes_the_vale_prose_gate",
+  "tests/test_review_1i1_vale_pmix_accept.py::test_page_has_no_pmix_spelling_alert_and_the_alert_fires_without_the_entry",
+  "tests/test_shared_text_style_review.py::test_settings_hold_the_newest_shared_rules_and_the_own_styles",
+  "tests/test_shared_text_style_review.py::test_the_check_fails_without_the_shared_rules[None-could not be downloaded]",
+  "tests/test_shared_text_style_review.py::test_the_check_fails_without_the_shared_rules[README.md-holds no rules]",
+]
+
+[[unproven]]
+kind = "external"
 key = "citation_ledger"
 reason = "no [[external]] row"
 nodes = [
@@ -10269,6 +10289,23 @@ nodes = [
   "tests/test_triton_rain_on_grid_rivanna.py::test_solver_reads_the_zone_map_completes_with_non_zero_depth[triton]",
   "tests/test_triton_rain_on_grid_rivanna.py::test_solver_reads_the_zone_map_completes_with_non_zero_depth[tritonswmm]",
   "tests/test_workflow_rerun_triggers_empirical.py::test_rerun_triggers_multi_sim_add_remove",
+]
+
+[[unproven]]
+kind = "site"
+key = "tests/conftest.py::vale_config::pytest.skip#1"
+reason = "pytest.skip(str(error))"
+nodes = [
+  "tests/test_docs_pass_review.py::test_edited_page_has_no_vale_alert[docs/explanation/branching-and-release-model.md]",
+  "tests/test_docs_pass_review.py::test_edited_page_has_no_vale_alert[docs/explanation/limitations.md]",
+  "tests/test_docs_pass_review.py::test_edited_page_has_no_vale_alert[docs/explanation/testing-the-toolkit.md]",
+  "tests/test_docs_pass_review.py::test_edited_page_has_no_vale_alert[docs/how-to/diagnosing-a-failed-run.md]",
+  "tests/test_docs_pass_review.py::test_edited_page_has_no_vale_alert[docs/how-to/per-node-manhole-values.md]",
+  "tests/test_docs_pass_review.py::test_edited_page_has_no_vale_alert[docs/how-to/running-an-experiment-definition.md]",
+  "tests/test_docs_pass_review.py::test_edited_page_has_no_vale_alert[docs/reference/cli.md]",
+  "tests/test_docs_pass_review.py::test_edited_page_has_no_vale_alert[docs/reference/output-data-model.md]",
+  "tests/test_open_water_outfall_docs_review.py::test_the_guide_passes_the_vale_prose_gate",
+  "tests/test_review_1i1_vale_pmix_accept.py::test_page_has_no_pmix_spelling_alert_and_the_alert_fires_without_the_entry",
 ]
 
 [[unproven]]

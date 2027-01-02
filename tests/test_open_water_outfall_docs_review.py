@@ -424,8 +424,8 @@ def _vale() -> str | None:
 
 
 @pytest.mark.skipif(_vale() is None, reason="vale is not on PATH; the repository's Vale gate is scripts/check_vale.py")
-def test_the_guide_passes_the_vale_prose_gate(tmp_path):
-    """Property: Vale reports no alert on the guide under the repository's `.vale.ini`.
+def test_the_guide_passes_the_vale_prose_gate(tmp_path, vale_config):
+    """Property: Vale reports no alert on the guide under the settings of `scripts/check_vale.py`.
 
     Class: the one new page. Why required: `scripts/check_vale.py` fails the docs gate on any alert. What kills it:
     a banned phrase, an unfinished-sentence pattern or a heading in the wrong case. The control runs Vale on a page
@@ -434,7 +434,7 @@ def test_the_guide_passes_the_vale_prose_gate(tmp_path):
     vale = _vale()
     assert vale is not None
     clean = subprocess.run(
-        [vale, "--config=.vale.ini", "--output=line", f"docs/{_GUIDE_promoted}"],
+        [vale, f"--config={vale_config}", "--output=line", f"docs/{_GUIDE_promoted}"],
         cwd=_REPO,
         capture_output=True,
         text=True,
@@ -444,6 +444,10 @@ def test_the_guide_passes_the_vale_prose_gate(tmp_path):
     bad = tmp_path / "bad.md"
     bad.write_text("# Bad page\n\nIt cannot be used here.\n", encoding="utf-8")
     banned = subprocess.run(
-        [vale, "--config=.vale.ini", "--output=line", str(bad)], cwd=_REPO, capture_output=True, text=True, check=False
+        [vale, f"--config={vale_config}", "--output=line", str(bad)],
+        cwd=_REPO,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert "BanCannot" in banned.stdout, banned.stdout

@@ -1,7 +1,0 @@
-extends: existence
-message: 'Cut the trailing ''of'' or ''for''.'
-level: warning
-ignorecase: true
-nonword: true
-raw:
-  - '(?<![-\w])(?:of|for)\s*[.!?](?=\s|$)'

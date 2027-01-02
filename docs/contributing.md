@@ -153,7 +153,7 @@ branch against the gates in `scripts/docs_gates.sh`:
 - published-surface fidelity
 - the Vale style check, run with the `vale` version that `.github/workflows/docs-build.yml` installs
 
-The Vale gate needs the `vale` executable on `PATH`. Install the version that CI pins with `pip install vale==3.26.0.1`.
+The Vale gate needs the `vale` executable on `PATH`. Install the version that CI pins with `pip install vale==3.26.0.1`. The gate also needs the network, because each run downloads the [shared rules](https://github.com/lassiterdc/hh-text-style).
 
 Run the same list locally before opening a pull request:
 

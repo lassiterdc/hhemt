@@ -1,16 +1,14 @@
-"""`.vale/README.md` must account for every `Hhemt*` style directory under `.vale/styles`.
+"""`.vale/README.md` must account for every style that lints the pages.
 
-Shape row: 1o.1 (approved shape S1 D6 / G6): hhemt's `.vale/styles/Hhemt*` is the one maintained copy of the
-Hhemt styles, and the README names hhemt as their source and says no other copy is maintained.
+The repository maintains the `Hhemt*` styles under `.vale/styles`. The style `HhText` is shared with other packages,
+has its one home in a public repository, and is downloaded for each run.
 
-Input class: every directory whose name starts with `Hhemt` under `.vale/styles`, against the README text.
-Why required: a style the README does not name is a style a reader cannot tell is covered by the
-single-source statement, so a copy of it elsewhere would read as legitimate; the README is the only place
-the statement lives.
-Kill: a README that omits one style directory (the fifth-style case) fails `test_readme_names_every_style`.
+Input class: every directory whose name starts with `Hhemt` under `.vale/styles`, and `HhText`, against the README.
+Why required: a style the README does not name is a style a reader cannot tell where to change, and a README that
+omits the home of the shared rules sends a reader to edit them here.
+Kill: a README that omits one style fails `test_readme_names_every_style`.
 Second correct implementation (B5): a README that names the styles in a bulleted list, a prose sentence, or a
-differently worded source statement still passes, because the check is on the directory name and two phrases.
-Fitness function: a structural rule over the style directories with no reference to the problem domain.
+differently worded source statement still passes, because the check is on the style name and two phrases.
 """
 
 from __future__ import annotations
@@ -35,24 +33,24 @@ def missing_style_mentions(readme_text: str, names: list[str]) -> list[str]:
     return [n for n in names if not re.search(rf"(?<![A-Za-z0-9_]){re.escape(n)}(?![A-Za-z0-9_])", readme_text)]
 
 
-def states_single_source(readme_text: str) -> bool:
-    """True when the README names hhemt as the maintainer and says no other copy is maintained."""
+def states_shared_source(readme_text: str) -> bool:
+    """True when the README names the home of the shared rules and says no copy of them is kept here."""
     lowered = readme_text.lower()
-    return "hhemt" in lowered and "no other copy is maintained" in lowered
+    return "github.com/lassiterdc/hh-text-style" in lowered and "keeps no copy" in lowered
 
 
 def test_population_is_nonempty() -> None:
-    """Control: the enumeration reaches the four styles, so an empty pass is not vacuous."""
-    assert len(hhemt_style_names(_STYLES)) >= 4
+    """Control: the enumeration reaches the own styles, so an empty pass is not vacuous."""
+    assert len(hhemt_style_names(_STYLES)) >= 3
 
 
 def test_readme_names_every_style() -> None:
-    names = hhemt_style_names(_STYLES)
+    names = [*hhemt_style_names(_STYLES), "HhText"]
     assert missing_style_mentions(_README.read_text(encoding="utf-8"), names) == []
 
 
-def test_readme_states_single_source() -> None:
-    assert states_single_source(_README.read_text(encoding="utf-8"))
+def test_readme_states_where_the_shared_rules_come_from() -> None:
+    assert states_shared_source(_README.read_text(encoding="utf-8"))
 
 
 def test_detector_is_red_on_a_readme_omitting_a_style(tmp_path: Path) -> None:
@@ -69,6 +67,8 @@ def test_detector_is_red_on_a_readme_omitting_a_style(tmp_path: Path) -> None:
         assert missing_style_mentions(partial, names) == [omitted]
 
 
-@pytest.mark.parametrize("text", ["The hhemt repository maintains them.", "No other copy is maintained."])
-def test_single_source_detector_needs_both_phrases(text: str) -> None:
-    assert not states_single_source(text)
+@pytest.mark.parametrize(
+    "text", ["From https://github.com/lassiterdc/hh-text-style.", "This repository keeps no copy."]
+)
+def test_shared_source_detector_needs_both_phrases(text: str) -> None:
+    assert not states_shared_source(text)

@@ -26,12 +26,12 @@ EDITED_PAGES = (
 
 
 @pytest.fixture(scope="module")
-def vale_alerts() -> dict[str, list[dict]]:
+def vale_alerts(vale_config: Path) -> dict[str, list[dict]]:
     vale = shutil.which("vale")
     if vale is None:
         pytest.skip("`vale` is not on PATH")
     run = subprocess.run(
-        [vale, "--config=.vale.ini", "--output=JSON", *EDITED_PAGES],
+        [vale, f"--config={vale_config}", "--output=JSON", *EDITED_PAGES],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,

@@ -30,6 +30,7 @@ import ast
 import contextlib
 import functools
 import hashlib
+import importlib.util
 import inspect
 import shutil
 import sys
@@ -51,6 +52,24 @@ from tests.fixtures.test_case_builder import _TEST_RUNS_ROOT_OVERRIDE_ENV
 _SYNTH_SENSITIVITY_REPORT_CONFIG = (
     Path(__file__).resolve().parents[1] / "configs" / "reports" / "synth_sensitivity_report_config.yaml"
 )
+
+
+# `scripts/check_vale.py`, which holds the Vale settings of the tests that start Vale themselves.
+_CHECK_VALE_SPEC = importlib.util.spec_from_file_location(
+    "check_vale", Path(__file__).resolve().parents[1] / "scripts" / "check_vale.py"
+)
+check_vale = importlib.util.module_from_spec(_CHECK_VALE_SPEC)
+_CHECK_VALE_SPEC.loader.exec_module(check_vale)
+
+
+@pytest.fixture(scope="module")
+def vale_config():
+    """The config of `check_vale.py` with the downloaded shared rules; skipped when they cannot be downloaded."""
+    try:
+        with check_vale.vale_settings() as config:
+            yield config
+    except check_vale.RulesUnavailable as error:
+        pytest.skip(str(error))
 
 
 # Builder cache-wipe isolation.

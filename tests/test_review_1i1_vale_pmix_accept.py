@@ -33,9 +33,9 @@ def test_accept_file_stays_in_byte_order_without_duplicates() -> None:
     assert len(entries) == len(set(entries))
 
 
-def _spelling_alerts(styles: Path, tmp_path: Path) -> list[dict]:
+def _spelling_alerts(config: Path, styles: Path, tmp_path: Path) -> list[dict]:
     ini = tmp_path / "vale.ini"
-    base = (ROOT / ".vale.ini").read_text(encoding="utf-8").splitlines()
+    base = config.read_text(encoding="utf-8").splitlines()
     ini.write_text(
         "\n".join(f"StylesPath = {styles}" if line.startswith("StylesPath") else line for line in base),
         encoding="utf-8",
@@ -53,10 +53,13 @@ def _spelling_alerts(styles: Path, tmp_path: Path) -> list[dict]:
 
 
 @pytest.mark.skipif(shutil.which("vale") is None, reason="vale is not on PATH")
-def test_page_has_no_pmix_spelling_alert_and_the_alert_fires_without_the_entry(tmp_path: Path) -> None:
-    assert _spelling_alerts(ROOT / ".vale" / "styles", tmp_path) == []
+def test_page_has_no_pmix_spelling_alert_and_the_alert_fires_without_the_entry(
+    tmp_path: Path, vale_config: Path
+) -> None:
+    downloaded = vale_config.parent / "styles"
+    assert _spelling_alerts(vale_config, downloaded, tmp_path) == []
     ctl = tmp_path / "styles"
-    shutil.copytree(ROOT / ".vale" / "styles", ctl)
+    shutil.copytree(downloaded, ctl)
     accept = ctl / "HhemtQuality" / "accept.txt"
     accept.write_text("\n".join(e for e in _entries() if e != "PMIx") + "\n", encoding="utf-8")
-    assert len(_spelling_alerts(ctl, tmp_path)) >= 1
+    assert len(_spelling_alerts(vale_config, ctl, tmp_path)) >= 1
