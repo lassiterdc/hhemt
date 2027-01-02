@@ -5,8 +5,10 @@ description: Event forcing, runnable SWMM role derivation, runoff generation, an
 tags: [scenario, swmm, forcing, coupling, preparation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:24:40.127Z
+    at: 2027-01-02T05:35:57.396Z
 sources:
+  - id: openwiki-source-b1ae0087c7e56f2b038e52f9
+    resource: repo://src/hhemt/adapters/_hecras_pipe.py
   - id: openwiki-source-a6e64a9e870fd90853fbe3e5
     resource: repo://src/hhemt/adapters/_triton_family.py
   - id: openwiki-source-9476ec8f72911d35c1c996fe
@@ -37,6 +39,8 @@ sources:
     resource: repo://src/hhemt/scenario.py
   - id: openwiki-source-b05c0506a3c39062473ff2fb
     resource: repo://src/hhemt/supplementary_inputs.py
+  - id: openwiki-source-27172e4c40cd8a4fbc8244a4
+    resource: repo://src/hhemt/surface/locator.py
   - id: openwiki-source-04443c3466e25262a54b89fb
     resource: repo://src/hhemt/swmm_runnable.py
   - id: openwiki-source-ca40d3b1e19cec7df122de70
@@ -47,7 +51,7 @@ sources:
     resource: repo://src/hhemt/triton_cfg.py
   - id: openwiki-source-5fee4361564019699ffd6a76
     resource: repo://src/hhemt/validation.py
-generated: { by: "omp", at: "2026-12-28T14:24:40.127Z" }
+generated: { by: "omp", at: "2027-01-02T05:35:57.396Z" }
 ---
 
 # Scenario inputs and SWMM model preparation
@@ -106,7 +110,9 @@ Both loose adapters use one full-role stock SWMM flooding run per event, with `A
 
 Preparation compares the integrated loose hydrographs with `loose.rpt` Flooding Loss and fails on a mismatch beyond the greater of 5% and 1 m³. At or below 1 m³ reported loss it requires the hydrograph volume to stay at or below 1 m³ and records `loose_network_dry`. If no cells receive flooding, the files still carry the time axis and location header; the TRITON source count is zero.
 
-`hecras2dpipe` does not consume the shared loose flooding files. It takes hydrology runoff at translated pipe nodes, with the network built from the SWMM description and the adapter's `pipe_network` supplementary CSVs. The HEC-RAS solve owns surface–pipe exchange; stock SWMM is not a separate hydraulic driver for that route. See [HEC-RAS adapters](hec-ras-adapters.md).
+Both loose adapters declare that the network holds storage, so they read storage-filled terrain when system storage preparation is configured. The flooding hydrograph source still groups nodes on the prepared grid; the surface adapters select their solver terrain separately.
+
+`hecras2dpipe` does not consume the shared loose flooding files. First it builds shared pipe geometry from the SWMM description and `pipe_network` supplementary CSVs, samples the selected terrain at the geometry node locations, and checks the compiled node types. Then each event maps hydrology columns to translated runoff-receiving pipe nodes and uses the recorded types to render pipe boundaries. HEC-RAS owns surface–pipe exchange; stock SWMM is not a separate hydraulic driver. By default the pipe network holds the storage. A nonempty `hecras_pipe_surface_storage_node_area_m2` map instead selects the regular prepared DEM and keeps named ponds on the surface. See [HEC-RAS adapters](hec-ras-adapters.md).
 
 Prebuilt model directories are adapter-specific. Preflight requires a registered adapter that declares accepted contents, an existing path, and per-dataset license entries. `triton` copies the prebuilt DEM and any Manning's file into the scenario and points its configuration at the copies instead of applying an analysis footprint treatment to that surface. `tritonloose` declares no prebuilt contents. For generated terrain, see [surface preparation and retrieval](surface-preparation-and-retrieval.md).
 

@@ -5,7 +5,7 @@ description: Artifact-first triage, structured validation, scheduler and resume 
 tags: [diagnostics, operations, status, recovery, liveness]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:24:40.127Z
+    at: 2027-01-02T05:35:57.396Z
 sources:
   - id: openwiki-source-fcae922be8b4da21a5427bac
     resource: repo://docs/how-to/diagnosing-a-failed-run.md
@@ -13,6 +13,12 @@ sources:
     resource: repo://docs/how-to/in-flight-operations.md
   - id: openwiki-source-8047fbcee71830876d19eaad
     resource: repo://src/hhemt/adapters/_hecras_family.py
+  - id: openwiki-source-8557e34153fa65d55b8cec83
+    resource: repo://src/hhemt/adapters/_hecras_solve.py
+  - id: openwiki-source-b77bcfe884336548810be645
+    resource: repo://src/hhemt/adapters/hecras_prepare.py.in
+  - id: openwiki-source-27aa71ade9d5e148a1f5cfc6
+    resource: repo://src/hhemt/adapters/hecras2dpipe.py
   - id: openwiki-source-9760498c3e46b9bbad0459f1
     resource: repo://src/hhemt/adapters/swmm.py
   - id: openwiki-source-5431e03c2c45d821378132c1
@@ -51,7 +57,7 @@ sources:
     resource: repo://src/hhemt/status_recovery.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-28T14:24:40.127Z" }
+generated: { by: "omp", at: "2027-01-02T05:35:57.396Z" }
 ---
 
 # Diagnosing and controlling analyses
@@ -83,8 +89,12 @@ These are routing rules from the [failed-run guide](../../docs/how-to/diagnosing
 ## Distinguish HEC-RAS preparation from solve
 
 - **Shared setup:** Start with the setup log and the `system_directory/hecras/<stamp>/` directory it names. `shared_build.log` contains stage output; `shared_result.json` contains step verdicts. The geometry HDF and a nonempty, all-successful step record are required. If the adapter's post-preparation check rejects the build, inspect `shared_build_refusal.txt`.
-- **Event preparation:** In the model's event output directory, read `prepare_result.json` for the failed step and the model log for Wine or Ras.exe output. Event plan preprocessing passes a six-hour Ras.exe timeout; that is neither a solve timeout nor the scheduler walltime. A missing record does not establish a timeout: the script writes it after running the steps and may not have reached that write. A successful record alone is insufficient; the plan `.tmp.hdf`, `.b01`, and `.x01` inputs must also exist.
-- **Solve:** Check the solve finish marker and the `Results` group in the adapter's result HDF. On the native route, a partially solved `.tmp.hdf` can already contain `Results` without the finish marker. The adapter then marks preparation incomplete so that retry writes a fresh plan HDF rather than submitting the partially solved file again.
+- **Event preparation:** In the model's event output directory, read `prepare_result.json` for the failed step and the model log for Wine or Ras.exe output. Event preprocessing passes a six-hour Ras.exe timeout, not a solve timeout or scheduler walltime. A missing record does not establish a timeout: the script writes it after running the steps. To resume an unsolved event from solve, the adapter needs a nonempty, all-successful preparation record, the launch-input record, and the `.tmp.hdf`, `.b01`, and `.x01` inputs. A published result without a launch-input record also satisfies the preparation verdict.
+- **Solve:** Check `proj.p01.solved.hdf` in the event folder and the native attempt's `solve.log`. Native `RasUnsteady` works on copies; only a zero exit with `Finished Unsteady Flow Simulation` publishes the solved HDF. An attempt can leave a plan HDF without publishing success. Retry can reuse valid preparation because the attempt does not mutate the event folder's prepared plan.
+
+An event `check_equation_sets` failure means the compiled plan did not record the configured 2D equation set or, for the pipe adapter, the configured pipe equation set. Missing or mismatched attributes fail preparation after `preprocess_plan`, before solve; look for the values printed in the model log and the failure in `prepare_result.json`.
+
+For the pipe adapter, a shared-build pond refusal means a configured surface-storage node cannot exchange water with its pond as built. The post-preparation geometry check rejects one-way openings, invalid crest elevations, and connected cells that miss the pond. Look in `shared_build_refusal.txt` for the offending nodes; successful checks write `pipe_surface_storage.json` with surface and SWMM volumes. Correct the inputs and rebuild the failed preparation; restoring a completion flag does not fix either check.
 
 When the analysis requires HEC-RAS launch manifests for solve, the run plan lists unreleased planned events as held and omits them from the event/model launch entries. Held means outside the released plan, not a failed solver attempt or a scheduler job state.
 

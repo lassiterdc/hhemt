@@ -5,7 +5,7 @@ description: Choose a rebuild floor, understand mtime and log invalidation, and 
 tags: [reprocessing, retention, recovery]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:24:40.127Z
+    at: 2027-01-02T05:35:57.396Z
 sources:
   - id: openwiki-source-4cbe2a3b27f6672d80e091b7
     resource: repo://docs/how-to/forcing-reruns.md
@@ -35,6 +35,8 @@ sources:
     resource: repo://src/hhemt/scenario_records.py
   - id: openwiki-source-92b126da4e4928a37957abfc
     resource: repo://src/hhemt/scenario.py
+  - id: openwiki-source-6f5ee698913e6f2bb99939d1
+    resource: repo://src/hhemt/sensitivity_analysis.py
   - id: openwiki-source-c6812a3675c86c4bbea877e7
     resource: repo://src/hhemt/status_recovery.py
   - id: openwiki-source-8c4a3f3fad8149d3c4c10fd2
@@ -45,7 +47,7 @@ sources:
     resource: repo://src/hhemt/wipe_guard.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
+generated: { by: "omp", at: "2027-01-02T05:35:57.396Z" }
 ---
 
 # Reprocessing, invalidation, and data retention
@@ -96,6 +98,8 @@ Removal writes an atomic `pending` scenario record before deletion, deletes with
 
 Retained status is not a replacement for every live resource measurement. Consolidation skips resource validation if `actual_nTasks` is absent or entirely null, including when member consolidation has removed all scenario directories. The resulting lack of mismatches is not proof of measured resource agreement.
 
+`coupling_interval_status` is a result attribute, not a live resource measurement. Sensitivity consolidation copies the ungraded-interval warning onto the member node and master root before the member's own tree can be cleared. Later master writes preserve the root warning while any retained member node still carries it.
+
 Once raw output has gone, a scenario-processing correction cannot be recovered by reprocessing alone. The recompute resolver explicitly maps simulation defects to rerun, scenario-processing defects to reprocess only if raw data remains (otherwise rerun), consolidation defects to reconsolidation, and cosmetic defects to rendering. Its scope is explicit, not inferred from changed source filenames. Check available rebuild inputs before discarding the only remaining consolidated copy.
 
 Completing an interrupted publication is not a processing correction. If TRITON cleared the last processable raw files after flagging the chapters but before publishing the unified series, retry processing normally. A retry can publish the already-written chapters without rereading raw timesteps when the [chapter recovery checks](../concepts/output-data-model.md#completion-and-crash-recovery) pass. Do not force the `process` floor when those chapters are the only surviving copy: invalidation deletes them and does not rerun the solver.
@@ -124,13 +128,13 @@ The adapter owns its raw `out_tritonloose` directory and processed store paths. 
 
 ### HEC-RAS native-mesh peaks
 
-Event processing reads the solved plan HDF and samples the prepared DEM at the mesh cell centres, then writes `processed/<key>_mesh_summary.zarr`. Analysis consolidation reads those event stores, not the plan HDFs. It drops the time axis, checks that face IDs, node IDs, node coordinates and face connectivity agree across events, and joins the peaks on `event_iloc` under `<key>/mesh/summary`.
+Event processing reads the solved plan HDF and samples the adapter's effective DEM at the mesh cell centres, then writes `processed/<key>_mesh_summary.zarr`. Analysis consolidation reads those event stores, not the plan HDFs. It drops the time axis, checks that face IDs, node IDs, node coordinates and face connectivity agree across events, and joins the peaks on `event_iloc` under `<key>/mesh/summary`.
 
 Ordinary summary clearing does not delete the per-event mesh stores. If an event directory has been removed, reconsolidation leaves the existing mesh branch intact; if that branch is missing, consolidation refuses rather than publishing peaks for only the surviving events. A live event with a missing mesh store instead raises `FileNotFoundError` and directs you to process that event.
 
 ### When a HEC-RAS build input changes
 
-Reprocessing existing results does not rebuild geometry or rerun the solver. If a changed input selects a new shared-build stamp, provision that build with the adapter's setup compile flag and rerun the affected events at the `simulate` floor before regenerating downstream output. The stamp includes the mesh/grid, HEC-RAS release, inflow source, effective roughness and preparation script; `hecras2dpipe` also keys on the SWMM input, supplied supplementary CSVs, translator source, pipe-node area floors and location overrides, and configured top-inlet burial limits and exemptions.
+The solved plan HDF is an input to reprocessing, not a shared geometry build. Reprocessing existing results does not rebuild geometry or rerun the solver. If a changed input selects a new shared-build stamp, provision that build with the adapter's setup compile flag and rerun the affected events at the `simulate` floor before regenerating downstream output. The stamp includes the mesh/grid, HEC-RAS release, inflow source, effective roughness, preparation script, and effective terrain values after footprint treatment. `hecras2dpipe` also keys on the SWMM input, supplied supplementary CSVs, translator source, pipe-node area floors and location overrides, configured top-inlet burial limits and exemptions, and any nonempty surface-storage node map.
 
 ## Resume is not a fresh wipe
 

@@ -5,7 +5,7 @@ description: Install the supported environment, enter through CLI or Toolkit, pr
 tags: [quickstart, navigation, installation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-30T05:23:46.972Z
+    at: 2027-01-02T05:35:57.396Z
 sources:
   - id: openwiki-source-701ea48ca27e88217baaad35
     resource: repo://docs/_snippets/install-commands.md
@@ -29,6 +29,8 @@ sources:
     resource: repo://src/hhemt/_compile_venue.py
   - id: openwiki-source-8047fbcee71830876d19eaad
     resource: repo://src/hhemt/adapters/_hecras_family.py
+  - id: openwiki-source-b77bcfe884336548810be645
+    resource: repo://src/hhemt/adapters/hecras_prepare.py.in
   - id: openwiki-source-f425baa24a8f3742358b8875
     resource: repo://src/hhemt/adapters/hecras2d.py
   - id: openwiki-source-9476ec8f72911d35c1c996fe
@@ -59,7 +61,9 @@ sources:
     resource: repo://src/hhemt/surface/config.py
   - id: openwiki-source-b0507628fb9723a5ed011ffa
     resource: repo://src/hhemt/toolkit.py
-generated: { by: "omp", at: "2026-12-30T05:23:46.972Z" }
+  - id: openwiki-source-5fee4361564019699ffd6a76
+    resource: repo://src/hhemt/validation.py
+generated: { by: "omp", at: "2027-01-02T05:35:57.396Z" }
 ---
 
 # Quickstart and task routing
@@ -97,6 +101,8 @@ Use `triton` for surface-only flow, `swmm` for standalone drainage, or explicitl
 
 The HEC-RAS keys are also opt-in: `hecras2d` uses SWMM hydrology hydrographs, `hecras2dloose` uses flooding from a separate SWMM run, and `hecras2dpipe` translates the SWMM network for a coupled HEC-RAS solve. Check the [HEC-RAS integration guide](integrations/hec-ras-adapters.md) for mesh, solver-image, and result limits before choosing one.
 
+For every HEC-RAS key, set `hecras_equation_set` in `analysis.yaml` to `diffusion_wave`, `swe_elm`, or `swe_em`. There is no default; preflight refuses an unset value. For `hecras2dpipe`, the separate `hecras_pipe_equation_set` defaults to `diffusion_wave` and also accepts `shallow_water`. Event preparation checks that the compiled plan records the configured equation sets.
+
 ```bash
 hhemt --help
 hhemt run --system-config system.yaml --analysis-config analysis.yaml --dry-run
@@ -120,7 +126,7 @@ Compile the solver matching your enabled model and hardware; the coupled compile
 
 For native builds, use `python -m hhemt.setup_workflow` with the same `--system-config` and `--analysis-config` and the matching flag: `--compile-triton-swmm` for `tritonswmm`, `--compile-triton-only` for `triton` or `tritonloose` (one shared build), or `--compile-swmm` for `swmm`. For a GPU target, pass `--hpc-system-config` and `--target-partition`.
 
-For HEC-RAS, use the same setup entrypoint with `--build-hecras2d`, `--build-hecras2dloose`, or `--build-hecras2dpipe` for the selected adapter. These flags provision shared terrain and preprocessed geometry, not a solver executable. Configure `solver_images.<adapter>.prepare` and `solver_images.<adapter>.solve`; ordinary setup checks for the shared build and names the build flag if it is missing.
+Before running a HEC-RAS analysis, use the same setup entrypoint with the flag for the selected key: `--build-hecras2d`, `--build-hecras2dloose`, or `--build-hecras2dpipe`. Each produces terrain and preprocessed geometry for that adapter to reuse across events; it does not compile the solver. In the system YAML, configure `solver_images.<adapter>.prepare` and `solver_images.<adapter>.solve` for the selected key. Ordinary setup checks for the matching build and names the build flag if it is missing.
 
 To prepare without starting a solver, use `hhemt run-experiment --prepare-launch-inputs` with the experiment and cluster arguments. If the analysis lists several adapters, add `--prepare-launch-inputs-model KEY` to select one listed adapter. The preparation record `launch_inputs_prepared.json` is not a release and does not launch held storms. See [Run an experiment definition](workflows/experiment-reproduction.md#run-an-experiment-definition) and [HEC-RAS launch preparation](integrations/hec-ras-adapters.md#build-once-prepare-each-event).
 

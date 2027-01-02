@@ -5,7 +5,7 @@ description: How consolidated analyses acquire RO-Crate provenance, how publicat
 tags: [provenance, ro-crate, publication, licensing, globus]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:24:40.127Z
+    at: 2027-01-02T05:35:57.396Z
 sources:
   - id: openwiki-source-d6a9eb56960e984a3cd0cce3
     resource: repo://CITATION.cff
@@ -19,6 +19,8 @@ sources:
     resource: repo://src/hhemt/analysis.py
   - id: openwiki-source-ea7b56af0faf7307f82de86d
     resource: repo://src/hhemt/bundle/_emit.py
+  - id: openwiki-source-4f89e2f29a238af7aa2648fe
+    resource: repo://src/hhemt/comparison.py
   - id: openwiki-source-84f2133a4654ea7ea78b4b50
     resource: repo://src/hhemt/config/analysis.py
   - id: openwiki-source-36d65f12e05a99a16e66e8db
@@ -43,7 +45,7 @@ sources:
     resource: repo://src/hhemt/system.py
   - id: openwiki-source-5fee4361564019699ffd6a76
     resource: repo://src/hhemt/validation.py
-generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
+generated: { by: "omp", at: "2027-01-02T05:35:57.396Z" }
 ---
 
 # Provenance, licenses, publication, and transfers
@@ -82,6 +84,8 @@ The crate records program declarations and each run's configuration-derived rout
 For prebuilt model directories, the crate records declared contents and per-dataset licenses without the directory's local path. A successful publication reports each `unknown` prebuilt dataset license as a finding, not a refusal. It also reports user-supplied surface layers with no license set; descriptor-backed layers and explicitly stated `unknown` layer licenses are excluded from that finding. The archived license check for the deposit still applies.
 
 Surface preparation keeps a separate system record. Each stage records checksummed inputs and outputs and the operations between them; the record can also hold PROJ-grid digests, missing-value audits, footprint coverage, and the observed, acknowledged and unknown input data years. Each stage is validated before atomic replacement. See [surface preparation and retrieval](surface-preparation-and-retrieval.md).
+
+For [surface comparisons](../integrations/hec-ras-adapters.md), the separate analysis record `adapter_inputs/<key>/terrain.json` names and hashes the effective DEM against which that adapter's depths are interpreted. The reader refuses an absent record, a missing or changed raster, or a raster off the prepared grid. This identifies the terrain used for comparison; it does not attest a solver launch, grade the numerical result, or identify the deposited archive.
 
 ## Deposit units and target boundaries
 

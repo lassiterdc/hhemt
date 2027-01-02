@@ -5,7 +5,7 @@ description: Describes ordered coupling nodes, signed exchange decoding, interva
 tags: [coupling, hydraulics, diagnostics, outputs]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:24:40.127Z
+    at: 2027-01-02T05:35:57.396Z
 sources:
   - id: openwiki-source-aba496d9ed9e3f204d80eb3e
     resource: repo://docs/how-to/open-water-outfalls.md
@@ -19,6 +19,8 @@ sources:
     resource: repo://src/hhemt/adapters/tritonloose.py
   - id: openwiki-source-5431e03c2c45d821378132c1
     resource: repo://src/hhemt/adapters/tritonswmm.py
+  - id: openwiki-source-5b4f508510e1ffb89526853a
+    resource: repo://src/hhemt/cf_conventions.py
   - id: openwiki-source-84f2133a4654ea7ea78b4b50
     resource: repo://src/hhemt/config/analysis.py
   - id: openwiki-source-61d64405d5956ae8ea9a2d7c
@@ -41,7 +43,7 @@ sources:
     resource: repo://src/hhemt/validation.py
   - id: openwiki-source-24c628094e8ac37c9ddce72a
     resource: repo://src/hhemt/verification/__init__.py
-generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
+generated: { by: "omp", at: "2027-01-02T05:35:57.396Z" }
 ---
 
 # Coupled exchange and hydraulic diagnostics
@@ -67,13 +69,15 @@ On disk, exchange is in cfs. Conversion uses `0.028316847`, preserving the signe
 
 Statistics stream records in blocks, integrating directional and signed volumes with `q * dt`. They retain directional peaks, first peak times, and surcharge duration. Peak times are returned in minutes; surcharge duration is seconds.
 
+`coupling_exchange_volume_to_surface_peak_net` is the largest cumulative net volume sent to the surface by each node, in m³, measured from the start of the replay to any step end and floored at zero. It reverses the replay sign before taking the maximum, so drainage back into the sewer cancels earlier surcharge in the running total. It is neither gross sewer-to-surface volume nor peak flow.
+
 ## Reporting intervals are volume-weighted
 
 `to_reporting_intervals()` distributes a step across every reporting interval it overlaps, accumulates flow × overlap duration, then divides by interval length. It is not instantaneous sampling. Times must be finite, increasing, and evenly spaced; a single report time requires an explicit interval length. Invalid time axes or insufficient final coverage raise `ProcessingError`.
 
 **Numerical boundary:** final coverage accepts a shortfall of up to `1e-3` of a reporting interval. The source explicitly calls this a guessed floating-point coverage tolerance, not an empirically established solver-error bound. Fractional timestep accumulation can also vary at rounding level with block partitioning. Do not turn these implementation tolerances into physical accuracy guarantees.
 
-Processing maps the decoded series into `coupling_exchange_flow(date_time, node_id)` and eight per-node statistics. Noncoupled nodes receive NaN, while `is_coupling_node` explicitly distinguishes membership. Exactly one exchange replay file is required when flux output is enabled; missing or ambiguous input refuses processing rather than silently omitting the variable.
+Processing maps the decoded series into `coupling_exchange_flow(date_time, node_id)` and nine per-node statistics. Noncoupled nodes receive NaN, while `is_coupling_node` explicitly distinguishes membership. Exactly one exchange replay file is required when flux output is enabled; missing or ambiguous input refuses processing rather than silently omitting the variable.
 
 ### Replay coverage for hotstart is a different check
 
@@ -104,12 +108,14 @@ These have separate switches and do not depend on `toggle_coupling_diagnostics`:
 | Analysis setting | Raw file and name lists | Decoded axes and contents |
 | --- | --- | --- |
 | `swmm_diagnostic_node_path3_per_step` | `swmm_node_path3_step.bin`, `swmm_node_diag.nodes` | Coupled step and non-outfall node; signed path-3 volume in ft³. |
-| `swmm_diagnostic_node_volume` | `swmm_node_volume.bin`, `swmm_node_volume.nodes` | Print interval and ordered non-outfall node. `DNV1` has an SI volume account and normal, surcharged, and flooded step counts. `DNV2` adds lost-flow, depth-drop, floor-creation, and split link/lateral/exchange terms. `DNV3` appends the maximum ponded volume/depth disagreement in m³ and the accepted-step count above 0.003 m³. The magic selects the layout and `record_version` labels it. |
+| `swmm_diagnostic_node_volume` | `swmm_node_volume.bin`, `swmm_node_volume.nodes` | Print interval and ordered non-outfall node. `DNV1` has an SI volume account and branch step counts. `DNV2` adds lost-flow, depth-drop, floor-creation, and split link/lateral/exchange terms. `DNV3` extends DNV2 with maximum ponded volume/depth disagreement and the accepted-step count above 0.003 m³. `DNV4` instead extends DNV2 with `carried_end_m3` (water carried into the next step at interval end) and `carried_level_max_m` (maximum carried water as a level). The magic selects the layout and `record_version` labels it. |
 | `swmm_diagnostic_exchange_hold` | `exchange_hold.bin`, `coupling_nodes.txt`, `outfall_stage.nodes` | TRITON step × coupling node or driven outfall; SI depths and shared-cell exchange scale factors. |
 | `swmm_diagnostic_conduit_attribution` | `swmm_conduit_attribution.bin`, `swmm_conduit_attribution.links` | `DCA1`: print interval and conduit; SI storage snapshots, end-node attribution, and absolute throughput. |
 | `swmm_diagnostic_node_trace` | `swmm_node_trace.bin`, `swmm_node_trace.nodes` | `DNT1`: routing step and selected node; last-trial branch, state and clamp flags, and update terms in engine units. |
 
-Processing finds each requested raw file and its name lists, opens it through the decoder to check the format and record boundaries, then closes the dataset. None is ingested into a scenario store or consolidated into the analysis tree. `read_exchange_hold()` can also be called directly; it takes the node and outfall order from the two lists, and the outfall list is empty when none is driven. Preflight refuses exchange-hold capture unless the coupling interval is one and the lag is zero; the solver also refuses the capture on checkpoint resume.
+For the captures in the table, processing finds the requested raw file and required name lists, checks the format and record boundaries through the decoder, then closes the dataset. None is ingested into a scenario store or consolidated into the analysis tree. `read_exchange_hold()` takes the node and outfall order from the two lists; no outfall sidecar is needed when none is driven. Preflight refuses exchange-hold capture unless the coupling interval is one and the lag is zero; the solver also refuses the capture on checkpoint resume.
+
+`swmm_diagnostic_conduit_momentum` independently requests `swmm_diag_conduit_momentum=1` in the coupled CFG. This is a solver-output record for verification, not a hydraulic change or an entry in the scenario processing capture table. Toolkit scenario processing neither validates it through that table nor ingests it, and analysis consolidation does not include it. See [solver verification](solver-verification.md) for the distinction between a raw measurement and a grade.
 
 `read_exchange_applied()` separately decodes an open-loop driver's `swmm_exchange_applied.bin` (`DEA1`). The header counts delimit a per-routing-step applied-flow section and a per-window directional-volume section, both labeled by the supplied ordered coupling-node list and returned in SI. This reader is not part of the scenario capture ingest or raw validation list.
 
@@ -118,6 +124,10 @@ Processing finds each requested raw file and its name lists, opens it through th
 `swmm_substep` defaults to `false`: SWMM routes once per TRITON step. On a supporting solver, `true` divides that step into equal routing sub-steps as needed by SWMM's limit. TRITON reads depths at the end of the last sub-step. This can change hydraulic results, and the solver requires the same sub-step setting on resume. Capture still has to be requested separately.
 
 `swmm_book_surface_flood` also defaults to `false`. On a supporting solver, `true` books sewer-to-surface exchange as Flooding Loss and surface-to-sewer exchange as External Inflow, separately from the node's own FLOW inflow. It changes reporting, not the hydraulic values or replay bytes. A resume with a different setting mixes the two accounting conventions in the report. The toolkit emits either CFG key only when enabled for a coupled run; older solver builds may ignore the keys.
+
+`swmm_node_volume_exact=1` changes the hydraulic node update and can produce DNV4 when node-volume capture is requested separately. `swmm_slot_full_area_flow=1` caps the momentum equation's flow area at full pipe area without removing slot storage. Both default to off and require `SLOT`. Scenario preparation refuses the nondefault settings and the conduit momentum capture with container images or native builds that do not read the requested key; a configured field is not proof of solver support.
+
+The analysis tree's consolidation fingerprint includes the selected ingested captures and nondefault settings such as the exact-node and full-area-flow switches. It includes the ungraded interval status when the override permits a run that resolves to `SLOT` above interval `1`; the coupled tree root also records that status. This is tree reuse metadata, not a solver verification verdict.
 
 ### Surface captures in TRITON-only and loose runs
 

@@ -5,12 +5,14 @@ description: Select report renderer sets, consume portable bundles without rerun
 tags: [reporting, bundles, portability]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:24:40.127Z
+    at: 2027-01-02T05:35:57.396Z
 sources:
   - id: openwiki-source-5875ee0e4ad357ecdc2127d4
     resource: repo://docs/how-to/model-selection-procedure.md
   - id: openwiki-source-c26c3d0fa341d015d80eb178
     resource: repo://docs/reference/reporting-sets.md
+  - id: openwiki-source-8047fbcee71830876d19eaad
+    resource: repo://src/hhemt/adapters/_hecras_family.py
   - id: openwiki-source-14e1ccc50bd521c20bff45f2
     resource: repo://src/hhemt/adapters/_hecras_pipe_results.py
   - id: openwiki-source-f425baa24a8f3742358b8875
@@ -51,7 +53,7 @@ sources:
     resource: repo://src/hhemt/status_recovery.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
+generated: { by: "omp", at: "2027-01-02T05:35:57.396Z" }
 ---
 
 # Reporting, render bundles, and experiment combination
@@ -66,6 +68,8 @@ Composition merges a shared renderer once and rejects sets that gate it on diffe
 
 Generated plot and export rules declare scheduler walltime in minutes through Snakemake's `runtime` resource. Report-only regeneration uses the same resource key: its `render_report` rule requests 30 minutes, separate from the budgets of individual figure rules.
 
+Sensitivity master and reprocess workflows pair each eligible member with the event IDs from that member's own simulation table. Per-member flood-depth and conduit plot targets expand those pairs together, not as a product with the primary analysis's events.
+
 Renderer selection and source declarations serve different purposes. The bundle harvest reads the manifests under `plots/` and `eda/` for declared inputs; status recovery uses the same harvest to check whether those inputs still exist. See [recover missing completion markers](../architecture/durable-state.md#recover-missing-completion-markers) for the operator procedure.
 
 ## Select models and compute configurations
@@ -79,6 +83,8 @@ If the base and planned heads use different runoff sources, the pages disclose t
 The renderer resolves each quantity through the adapter descriptor's consolidated-group map. An undeclared group gives a blank RMSE with an absence reason, not zero error. A missing declared group or missing non-conduit variable is a processing error. Conduit variables in an existing link summary are the exception: if either summary omits the variable, the hydraulic comparison leaves RMSE blank. A configuration with no comparable quantity stays in the cost-only panel and is not accuracy-ranked.
 
 For gridded model-selection inputs, the renderer checks the declared surface grid identity and aligns equal-grid coordinates exactly. When the raster grids differ it uses the guarded DEM-resolution kernel on the finer grid, even if the configured base is coarser. Named network elements also require exact alignment. That renderer does not convert the HEC-RAS native-mesh group into a `peak_flood_depth` report input: HEC-RAS declares the mesh under a different group kind. A separate comparison reader, `comparison.surface_fields`, can project native faces onto the prepared DEM grid in memory and derive a missing depth or water-surface elevation against verified terrain.
+
+When `comparison.surface_fields` derives a missing field, it uses that analysis and adapter's `adapter_inputs/{key}/terrain.json`. HEC-RAS records the effective DEM, including a separate raster when footprint treatment is applied. A shared grid identifies where values sit, not which ground elevations a solver used. The reader checks the recorded file's digest, shape, and transform; it refuses missing or changed terrain rather than borrowing a DEM from the other analysis. Existing depth and elevation fields are used as stored when both are present.
 
 The per-simulation conduit figure uses the same optional link-variable reader. For example, HEC-RAS pipe results can supply peak flow but do not supply a full-flow capacity denominator. The utilization panel therefore says **not available** rather than displaying a zero or an empty map. An expected link group missing from an otherwise readable consolidated tree is still an error; that is different from an absent variable in the group.
 

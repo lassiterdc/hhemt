@@ -5,7 +5,7 @@ description: Traces solver outputs through scenario datasets into analysis and e
 tags: [outputs, datatree, zarr, netcdf, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:24:40.127Z
+    at: 2027-01-02T05:35:57.396Z
 sources:
   - id: openwiki-source-50e34414937b57290a25c934
     resource: repo://docs/reference/output-data-model.md
@@ -27,6 +27,8 @@ sources:
     resource: repo://src/hhemt/comparison.py
   - id: openwiki-source-61d64405d5956ae8ea9a2d7c
     resource: repo://src/hhemt/coupling_diagnostics.py
+  - id: openwiki-source-fc5d469d05cd2e1bd2f0012b
+    resource: repo://src/hhemt/coupling_exchange.py
   - id: openwiki-source-8d801180266bd00dab7027f9
     resource: repo://src/hhemt/eda/raw_byte_identity.py
   - id: openwiki-source-51e3de6ce2768ffa36863efa
@@ -45,7 +47,7 @@ sources:
     resource: repo://src/hhemt/utils.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
+generated: { by: "omp", at: "2027-01-02T05:35:57.396Z" }
 ---
 
 # Processed stores and consolidated DataTree
@@ -93,6 +95,8 @@ Mode-table summary groups follow `{family}/{kind}/summary`. An adapter key selec
 
 Summaries combine scenarios along `event_iloc`; spatial results retain `x/y`, `node_id`, or `link_id` as appropriate. Standalone system reductions share a scenario source store with node reductions but are selected into a separate group, avoiding duplicate variable placement.
 
+When `toggle_coupling_exchange_flow` is on, the coupled scenario node output includes `coupling_exchange_volume_to_surface_peak_net` on `node_id`, in m³, with NaN for uncoupled nodes. It is the largest cumulative net volume sent from sewer to surface at any solver step end, floored at zero; drainage back into the sewer cancels earlier surcharge. It has no time axis, so the scenario summary carries it unchanged into `tritonswmm/swmm_node/summary` on `(event_iloc, node_id)`. The separate report-interval flow series is excluded from generic summary reduction.
+
 `hecras2dpipe/swmm_node/summary` carries `max_hgl` and `max_depth` on `(event_iloc, node_id)`; `hecras2dpipe/swmm_link/summary` carries `max_flow` on `(event_iloc, link_id)`. Both come from the solved plan HDF and use SI units and original SWMM identifiers. Node depth is peak hydraulic grade minus invert elevation. Parallel barrels of a link are summed at each output time and end before taking the peak absolute flow across the available ends. If the source series for a reduction is absent, the variable is omitted. These are HEC-RAS results, not SWMM output files.
 
 The pipe adapter has no analysis pipe time-series mode. None of the HEC-RAS keys has a gridded `surface` group in the mode tables; their surface results use native-mesh groups instead. See [HEC-RAS adapters](../integrations/hec-ras-adapters.md).
@@ -119,6 +123,8 @@ Metadata indexing and analysis completion are separate. The underlying `open_sto
 
 Each HEC-RAS key writes `sims/{event_id}/processed/{key}_mesh_summary.zarr` from the solved plan HDF. It holds mesh topology plus water-surface, depth, and cell-velocity output prints on `timestep` (minutes since the run start) alongside peak fields. Peak water surface comes from the solver's running maximum, which sees steps between prints; peak velocity is reduced from the prints subject to the configured depth threshold.
 
+The native-mesh reader keeps the plan's cell ground height separate from the effective adapter terrain sampled at each cell centre. The latter uses the scenario analysis's footprint treatment. The recorded water-surface residual measures how far the plan ground falls outside the sampled terrain range; it does not rewrite the plan's depth or water surface.
+
 Analysis consolidation reads each planned key into its own `{key}/mesh/summary` group. It drops the print axis, stacks the peak fields on `event_iloc` with an `event_id` coordinate, and stores the shared topology once. Within a key, differences in face IDs, node IDs, node coordinates, or connectivity are errors that name the scenario. A missing source store raises `FileNotFoundError`. If a scenario is recorded as removed, consolidation keeps the existing group as written or refuses if there is no group to keep. These groups do not participate in scenario summary clearing.
 
 `hhemt rasterize-mesh` reads that analysis group by default, or takes one event's store via `--store` and discards its prints. It writes one GeoTIFF per selected face field, with one band per event for the analysis group. The prepared grid is the default; a named grid takes `--grid-crs`, `--grid-transform`, and `--grid-shape`. Target cell centres take the value of the containing face. The target must be north-up, overlap the mesh, share its CRS (no reprojection), and meet the finite-cell fraction threshold in every band. A recorded mesh grid ID, if present, must match the prepared grid.
@@ -135,6 +141,8 @@ A missing raw directory raises `FileNotFoundError` before the chapter check. An 
 
 Analysis consolidation updates the store in place: it may hold the only remaining copy of the series. The finalizer removes the root consolidation stamp, writes summaries, performs any remaining serial series consolidation, and verifies and clears elected scenario stores. It writes root attributes last inside the write block; deferred metadata consolidation then rebuilds the index. Reuse requires a current root stamp and a matching log completion verdict, input fingerprint, and producing-build check. An allocated store additionally requires current completion records for required events, a compatible layout, and a consolidated index.
 
+When the override permits `SLOT` above coupling interval `1`, the analysis root records `coupling_interval_status: ungraded coupling interval`, and the status contributes to the consolidation fingerprint. When replacement results no longer carry that status, the in-place write removes the old attribute rather than retaining it through the metadata merge.
+
 Write-through changes who writes the series, not the public group paths. When time-series consolidation is enabled and no observation points are configured, allocation lays out the series groups with one event per chunk. Each event job fills its own region, reads it back, and records completion against the group layout before any source clearing. Configured observation points and the explicit two-pass fallback use serial consolidation instead. See [time-series consolidation](../workflows/time-series-consolidation.md).
 
 Once scenario summaries have been cleared, their pending/done clearing record identifies the canonical groups and variables. Cleared events cannot simply disappear from the analysis: consolidation refuses a rewrite that would lose their only stored slice. See [reprocessing and retention](../workflows/reprocessing-and-retention.md).
@@ -150,6 +158,8 @@ Pruning runs after summaries and never prunes static variables or unrelated dime
 The experiment `parameters` dataset describes every defined member; only completed members have result nodes. `allow_incomplete=True` skips incomplete members as a whole, with diagnostics, rather than assembling partial event subsets under a misleading complete member. Member summaries and series are copied/read back before clearing can remove the source tree; pending/done movement records preserve recovery authority.
 
 The experiment prefixes every copied data group with `member_{id}/`, including per-rank summaries and coupling diagnostics. The copy follows the groups present in the member tree rather than a fixed list of branch names.
+
+The experiment copies the ungraded interval status from a member tree's root onto its `member_{id}` node and the experiment root. For moved members it can reuse the status already stored on the member node; when rebuilding summaries it checks current inputs first, then falls back to the stored member status. When a rewritten member no longer carries the status, its old attribute is removed. The experiment root retains the marker while any stored member node still has it, including one not rewritten in that pass.
 
 Across scenario joins, variable-set comparison runs for every summary mode, not only performance. The `event_iloc` coordinate `variable_set_across_members` preserves the finding through attribute conflict dropping. Missing variables are NaN-filled, so cross-event statistics may cover only a subset. The cause text is separate: only the coupled, TRITON-only, and loose performance modes suggest differing solver builds as the likely cause. Other modes do not diagnose the cause.
 

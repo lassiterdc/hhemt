@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:ae13cddd354b5b19af7a4746f14cc37e7ac7607c533c2ecf03737cd300d5468b",
+  "pageVersion": "sha256:ed1e1c5a23359aaf77175c47e5959eb6e52856fe108032400a3e2dc35612a1f7",
   "claims": [
     {
       "id": "claim_c541ab370aac45898adf99e4615da7fc",
@@ -523,10 +523,54 @@
           "version": "repo-lines-v1:sha256:9d6656e1a5fd1c8b77e3103ea85c6dc63d70e613f334aa4a47ac9a9959e7c071:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2MzUxNGNmNzY1YmRlMmU5NzZkZjFlMzEzYjAzMDQwYzg3MWEyYTBhNWY5NmMwNzY1NjI4M2ZkNWU5YTg0ZDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU2NTkwNjZhNTcxY2I3ZTAzYWY0NWJlMzdhY2JmMmM4MWRhYmExZjUzMmI1ZGQ0YTM2MjkxZTAzM2YwMzAwYWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlkZGM4OTM3NTAxN2YxODU1OWFmNDA4Njc2MzUyZDYyYWI0MDY1ODQxM2JhMTAyZWM1MmNmYTlkNjVkMWJjOTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkNDEzNDBjYzIzOWExNTljZTliNjAyMmU5ZjYzMjI4MzJlMmVhZDc2Y2FlOWU0NzU0ZDIxMGViOGZiNmQ1ZTgifQ"
         }
       ]
+    },
+    {
+      "id": "claim_e83bd8c6dcd84d0e997e2ae5a283d427",
+      "statement": "The current test split uses the local checker for local pytest and Rivanna for compile-tier or venue-restricted tests rather than the retired hosted fast and compile workflows. The hosted certified-stack type check runs for develop pushes and pull requests or manual dispatch and is not a required context in the checked-in main ruleset.",
+      "evidence": [
+        {
+          "resource": "repo://.github/rulesets/main.json#L28-L39",
+          "version": "repo-lines-v1:sha256:4ed19ec62a2790a32bf6dcb0ccf2322280ae4ac2d09ca3f152d64120b4305df8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5Y2E4OTFiZmY3YWMxZjdjZWFhZTQwZWYwNTEwNjZiZTllZmU0N2I0ZTQyODFlODZjMzE5YmUyYzU1ZWJjZTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJhYWU4YTBjYTc2Zjk4ZjdiN2RjNzk4NDk1MWQ2M2U1N2RiM2M2NDU1NzljYTUxYmFkNmE1MzlkNjE0ZWRiYmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNkZDllMjk5YWRlMTRiZTYwZjJmNDA1ODE3OTkwMzMxYzUyY2VlNTQ0OTk4MTk5OWI2MGUwNmNmYmEzZGFlYjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEzZmVhZGI3NjZiYjQzMDRhZTQ3MmVlNGFiYzE5ZDAzMmRiNzY3NTdmZDM2MzY0NDQ4ODU0OTk5MWUxODcxNmEifQ"
+        },
+        {
+          "resource": "repo://.github/workflows/type-gate.yml#L1-L17",
+          "version": "repo-lines-v1:sha256:698a97778b01efbc2b533045ba43fdc0c86fdf5bfaac4481abeedb460d6b9d3d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZiZGVjMTY1N2IyZDUxMGQzZmFjNWU1NTA4ZDU0NTA5ODU3YmM0ZjE4ZmE4YTRkMWZiYjk1ZmE2ZDM3ZmFmNDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMzMzczMzRhZWMwZGNiMjRlNDBlM2MyMGRjMDlkNTlhZjY3NDNkMDI3ZGJmZjUwYzFhY2EwODk3NDcxMTc2NzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM4OTVhNTJlZmE1MzZiNTdmYjNhZjU1MmRlOGUxMTc4MGJjYjFmNjYzYWNlOWZiNTc4ODhiYjQ4ZWM1YjRjNTMifQ"
+        },
+        {
+          "resource": "repo://docs/explanation/testing-the-toolkit.md#L8-L22",
+          "version": "repo-lines-v1:sha256:65b53e196564af5645807adb1d6145ac68f9feb1137cf6e3ba16345485b8e101:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYwM2Q0NGRjMWE2ZGI4N2Y3NmQ2OGNlYzM1MjRjMzZlZGU3ZTBhMGM5NzEyM2M3Mzk1NzU2NDA3NzFkY2MzOTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlhOTljZGYwMjM2MWRjMTYyYjNiNmMyMGY2YTJmZjg3Y2RkZDViZjRlMWQ3OGRkYTY5ZGY2YzZhNmIyOGRiYTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFiODRlM2Y0N2YxZGVkNGUyZWJhZDdlMTUwZmViMTYzODRmMzMzYmIwMDdkYzFmM2Y0NTA2ZmVlNDA3MWUyNWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYyZGU3NDJmNDc0ZGVkODE5MDRmOGI0Y2U0NDY3MTE3MWI0NTI2ZmY4NmMzN2VkYjQ2ZDIzYTE1YjFjMjI1YjAifQ"
+        },
+        {
+          "resource": "repo://scripts/check.py#L44-L57",
+          "version": "repo-lines-v1:sha256:8f0de5739fa83b398a2ccc767ee36a55a5d20b9fdbd9825748352b50f6ee798e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUwYzU4M2MzYWU2MTI3YWIwM2UzZTc1MDg2ZTU4YzNlOGNiYTdhYWNmNzkyYmY5MmNhYjc0MjU3ZDkzZmM3ODciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRiYzM0MWYxNzFmZjJmZTZmMjY2YzNlMzI1OTA4ODhlNjU4ZGJkMjFlYTVlYmYxZmUzM2ZkOGY4MzdjNTAwNDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU3ZDk5NzA2MTNjMTZkMWM1ZTJkOWZhZGRlZDkwNDU2ZDIyZmE0OTE4YTQ2ZjM0ZmJkNGQyMWJjMDFiZjQ3NzIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_872eb6fb5ba142b1a80e35d84df72cbc",
+      "statement": "Main requires both the candidate evidence verdict and release PR tree identity. The latter compares GitHub's computed merge tree to the PR head tree and fails on mismatch; a later push to main does not retrigger it and the ruleset does not require strict branch freshness.",
+      "evidence": [
+        {
+          "resource": "repo://.github/rulesets/main.json#L28-L39",
+          "version": "repo-lines-v1:sha256:4ed19ec62a2790a32bf6dcb0ccf2322280ae4ac2d09ca3f152d64120b4305df8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5Y2E4OTFiZmY3YWMxZjdjZWFhZTQwZWYwNTEwNjZiZTllZmU0N2I0ZTQyODFlODZjMzE5YmUyYzU1ZWJjZTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJhYWU4YTBjYTc2Zjk4ZjdiN2RjNzk4NDk1MWQ2M2U1N2RiM2M2NDU1NzljYTUxYmFkNmE1MzlkNjE0ZWRiYmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNkZDllMjk5YWRlMTRiZTYwZjJmNDA1ODE3OTkwMzMxYzUyY2VlNTQ0OTk4MTk5OWI2MGUwNmNmYmEzZGFlYjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEzZmVhZGI3NjZiYjQzMDRhZTQ3MmVlNGFiYzE5ZDAzMmRiNzY3NTdmZDM2MzY0NDQ4ODU0OTk5MWUxODcxNmEifQ"
+        },
+        {
+          "resource": "repo://.github/workflows/release-gate.yml#L15-L41",
+          "version": "repo-lines-v1:sha256:2ef4216c309663681f2fb0ff06129cfafc09b25ad0bb6bef1598ba668621ff88:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU5NmRjNDgxNDlmNWE4M2QxZWQ2ZGJiMzliYmM3ZTJiOTAyYWEzZDM0ZDZiZDVhZTRiMjkxYjY4ZGYwY2E3OWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1NjEzNjhkNjYxNDBjZGQ4MTk3NjVkMGViODE0ZDg3NjMzNjM1MTVhMDdhNDcwMWMzNjI5MTNlMjYzODM0Y2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEzYmE2YjU4NzUxMTJkYjFjNmUzMGZiNDI2Yjc2ODlmMmU4Nzk2ZjMxOWZiOTgyOTgzNDNiYzNiYWU5NTFlMzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://.github/workflows/release-pr-tree-identity.yml#L24-L48",
+          "version": "repo-lines-v1:sha256:0588083278652dc9d04b217a786d2565441a49527e9f954231afb0fea8b2648c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU5ZDgwMTU0ZWQ0MmZjNWM3NzliMTMzMTU3OGI1OGI4OWM4MDFlYWNlNzRmMjRjZDQ4ZWI0YTIzNTc5NDBhOTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNlYzU4OWFhNDViOGE0ZmE0NGU0NGUxYWFjOGFkOTY2ZTQyZWVlZmUzM2YxZWU2YWQ1MGJlNmQ2N2M3MGFlZDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZmMWQ3MGQ3MmJhZDIzMWQ0M2M1NzVhY2VmNjk0NjU4MGU0MzljODc5Nzk0ZWQyZWExZjRhNDAzNDAyNDUxNzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://.github/workflows/release-pr-tree-identity.yml#L5-L19",
+          "version": "repo-lines-v1:sha256:b50355e503377b7871065c14e8f49c59f8e638a484094bcdebf338cf647b6c4e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxNzViYmVmMDcxYzY1Y2VmYzlkZDFmZjliYmY0ZWI5NTNjZjUyMDlhMDliMmExN2JkOGQ4ZWU4Yjg2NDA0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwNDEwOWIxNDQ2NDU2YzkyNGY2ZjU2MmVjMWY2YmJjN2RjYmVmZTNlNzBhNmNiNDMzYTExMzE0MzAxMmFhNzYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkwY2NhZjZkMjkxNGZkMWY0Nzg3ZGEyOTI0ZjVjMTc5MDQ0M2FiODg1ZWIxZWY4YTJkOWY1NWU1NmJhYzE0ZGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdlMjc0MjI0ZTk4Mjg4MWQ5ODFiOGFkZGZkZGM5ODgwYjJmMWQwNzgwMzE1ZDcwZDVkNTE5MWM3NWY5NWE1YjIifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-30T05:23:46.972Z"
+    "at": "2027-01-02T05:35:57.396Z"
   }
 }

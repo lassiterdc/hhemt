@@ -5,7 +5,7 @@ description: Explains configuration ownership, strict input-path loading, condit
 tags: [configuration, validation, preflight]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:24:40.127Z
+    at: 2027-01-02T05:35:57.396Z
 sources:
   - id: openwiki-source-7c7ce9fe78fdbc933b114210
     resource: repo://hooks/config_reference.py
@@ -15,6 +15,8 @@ sources:
     resource: repo://src/hhemt/adapters/_hecras_pipe.py
   - id: openwiki-source-a6e64a9e870fd90853fbe3e5
     resource: repo://src/hhemt/adapters/_triton_family.py
+  - id: openwiki-source-b77bcfe884336548810be645
+    resource: repo://src/hhemt/adapters/hecras_prepare.py.in
   - id: openwiki-source-f425baa24a8f3742358b8875
     resource: repo://src/hhemt/adapters/hecras2d.py
   - id: openwiki-source-9476ec8f72911d35c1c996fe
@@ -41,6 +43,8 @@ sources:
     resource: repo://src/hhemt/config/report.py
   - id: openwiki-source-88825e64a5247cf5e2aa69d7
     resource: repo://src/hhemt/config/system.py
+  - id: openwiki-source-307087f14bd0c7a3cde6ea8d
+    resource: repo://src/hhemt/processing_analysis.py
   - id: openwiki-source-76507eb2d2ecd573f79f8fd2
     resource: repo://src/hhemt/run_simulation.py
   - id: openwiki-source-b05c0506a3c39062473ff2fb
@@ -49,6 +53,8 @@ sources:
     resource: repo://src/hhemt/surface/config.py
   - id: openwiki-source-37cdeaa6af1f79bff4553809
     resource: repo://src/hhemt/surface/footprints.py
+  - id: openwiki-source-456ef1d1785196c694800cc0
+    resource: repo://src/hhemt/swmm_utils.py
   - id: openwiki-source-26a764e36745544ab264a8b2
     resource: repo://src/hhemt/triton_cfg.py
   - id: openwiki-source-5fee4361564019699ffd6a76
@@ -57,7 +63,7 @@ sources:
     resource: repo://src/hhemt/version_migration/versions/V0035__analysis_adapter_list.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
+generated: { by: "omp", at: "2027-01-02T05:35:57.396Z" }
 ---
 
 # Configuration loading and preflight validation
@@ -115,12 +121,14 @@ Preflight rejects unregistered adapters and reports the system fields needed whe
 ### Mesh and boundary capabilities
 
 - HEC-RAS adapters accept both `system.hecras_mesh` modes and have no default. `grid_matched` places one cell per DEM cell and rejects variable-mesh inputs. `variable` requires `nominal_cell_size_m` and can add breaklines and refinement polygons with their own spacing. Preflight checks the selected mode against each adapter's declaration.
+- Every enabled HEC-RAS adapter requires an explicit `analysis.hecras_equation_set`: `diffusion_wave`, `swe_elm` (Eulerian-Lagrangian shallow water), or `swe_em` (Eulerian shallow water). Only `hecras2dpipe` also reads `analysis.hecras_pipe_equation_set`, which defaults to `diffusion_wave` and also accepts `shallow_water`. Preflight checks the selections; preparation checks what the compiled plan actually records.
 - With external boundaries enabled, `external_boundary_type_attribute` names the GIS column holding each record's explicit kind: `water_level`, `free_outflow`, `normal_slope`, or `froude_number`. Preflight checks the records against each selected adapter; HEC-RAS translates only `water_level` and `normal_slope`.
 - `open_boundaries_by_adapter` overrides `open_boundaries` for the named registered adapter only. Preflight rejects an effective value of `1` for adapters that cannot give an open edge; for a mixed ensemble, override those adapters to `0` without closing the edge for the others. See [HEC-RAS adapters](../integrations/hec-ras-adapters.md).
 - With nonconstant roughness, `system.hecras_mannings: refuse` (the default) fails preflight for HEC-RAS. `raster_mean` reduces the prepared raster to one value; `land_cover_raster` preserves spatial variation as roughness classes and uses the mean as the base value where no valid roughness is available.
 - `system.hecras_pipe_node_min_area_m2` sets positive, finite base-area floors by translated node name. The pipe translator applies these floors after the base-area ratio cap and refuses unknown names. The table contributes to the shared-build stamp, so changing a floor selects a new shared geometry build.
 - `system.hecras_pipe_node_location_override_m` takes finite `[x, y]` pairs in the system CRS. Translation refuses unknown names; only HEC-RAS geometry moves. The shared build samples the prepared DEM at the moved node and refuses locations without a terrain value.
 - `system.hecras_pipe_top_inlet_burial_limit_m` is an optional positive depth. The shared build checks top inlets against terrain at their final locations, not side inlets. `hecras_pipe_top_inlet_burial_exempt_nodes` requires a limit and unique names; the build refuses unknown names and logs known exemptions while still checking other nodes. The location table, configured limit, and nonempty exemption list enter the shared-build stamp.
+- `system.hecras_pipe_surface_storage_node_area_m2` maps each pond kept on the surface to a positive, finite replacement pipe-node area. A nonempty map selects terrain without storage fill. Preflight requires every named fill polygon's node to be in the map and every mapped node to have a top-inlet row. Translation also requires a SWMM `[STORAGE]` node. After geometry preprocessing, the build checks that the opening is two-way, the crest is neither below the invert nor more than 0.05 m above the connected cell's lowest ground, and that cell intersects the pond. The nonempty map changes the shared-build stamp.
 
 Surface checks concern terrain and solver inputs, not report suitability. Preflight checks renderer dependencies when given a report config; the analysis run separately validates each selected reporting set against the analysis shape and required sensitivity axes before composing the sets.
 
@@ -131,6 +139,10 @@ Surface checks concern terrain and solver inputs, not report suitability. Prefli
 ### Coupling captures and experiment switches
 
 Preflight rejects enabled coupling-only settings unless `adapter_keys` includes `tritonswmm`. Link selectors must be `ALL` or name an existing file; a node-trace selector must name an existing file. Exchange-hold capture additionally requires interval `1` and lag `0`.
+
+The coupled surcharge method uses an explicit `EXTRAN` or `SLOT` first, then the SWMM model's setting. With neither, interval `1` selects `SLOT` and higher intervals select `EXTRAN`. Both `swmm_node_volume_exact` and `swmm_slot_full_area_flow` require `SLOT`; the exact node update also conflicts with `swmm_stock_ponding`, `swmm_test_ponded_state_consistent`, and `swmm_test_store_drop_booked`.
+
+Preflight and the coupled model writer reject `SLOT` above interval `1`, including when only the model file selects it. Setting `swmm_allow_ungraded_coupling_interval: true` makes that preflight refusal a warning and lets the writer proceed; it does not waive other checks. Consolidated results carry `coupling_interval_status: ungraded coupling interval`.
 
 Capture settings request diagnostic files without changing hydraulic state. In contrast, `swmm_test_*` switches deliberately change node-depth or storage behavior; compare them as separate experiment arms, not as more verbose baseline runs. The coupled configuration omits these settings at their defaults. Passing preflight does not prove that the pinned solver recognizes a capture or switch; see [coupling diagnostics](coupling-diagnostics.md).
 

@@ -5,10 +5,12 @@ description: Traces adapter selection through preflight, scenario preparation, e
 tags: [architecture, solver-adapters, orchestration, sensitivity]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:24:40.127Z
+    at: 2027-01-02T05:35:57.396Z
 sources:
   - id: openwiki-source-8047fbcee71830876d19eaad
     resource: repo://src/hhemt/adapters/_hecras_family.py
+  - id: openwiki-source-b1ae0087c7e56f2b038e52f9
+    resource: repo://src/hhemt/adapters/_hecras_pipe.py
   - id: openwiki-source-a342decbf98cd6d81c16811d
     resource: repo://src/hhemt/adapters/base.py
   - id: openwiki-source-f425baa24a8f3742358b8875
@@ -53,11 +55,13 @@ sources:
     resource: repo://src/hhemt/sensitivity_classes.py
   - id: openwiki-source-244df0efdde1c09a688f9ce6
     resource: repo://src/hhemt/setup_workflow.py
+  - id: openwiki-source-27172e4c40cd8a4fbc8244a4
+    resource: repo://src/hhemt/surface/locator.py
   - id: openwiki-source-5fee4361564019699ffd6a76
     resource: repo://src/hhemt/validation.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
+generated: { by: "omp", at: "2027-01-02T05:35:57.396Z" }
 ---
 
 # Solver adapters and the ensemble run plan
@@ -67,6 +71,8 @@ generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
 The adapter key identifies a run. Built-in registration order is `triton` (surface-only), `tritonswmm` (coupled), `swmm` (standalone drainage), `tritonloose` (one-way SWMM flooding into TRITON), `hecras2d` (HEC-RAS surface), `hecras2dloose` (one-way SWMM flooding into HEC-RAS), and `hecras2dpipe` (HEC-RAS surface and pipe network). The selection helper's internal fallback remains `triton`, `tritonswmm`, and `swmm`; it does not supply a default for analysis YAML, which requires an explicit `adapter_keys` list. The registry loads modules on demand. Registration checks the six callable acts, the descriptor, the key grammar, and compatibility with pinned tree families; two different instances cannot register the same key.
 
 A descriptor declares the inputs and parallel forms an adapter accepts, plus output, checkpoint, and reader metadata. Preflight rejects unknown keys separately from input compatibility. The capability check tests `SWMM_model` for the network and the local paths from `surface_preparation` plus `watershed_gis_polygon` for surface products; descriptor-keyed sources add no local path to that check. A path alone is not a selection: common scenario paths come from the scenario, while model paths come from optional adapter-module declarations, and historical compatibility fields can remain populated when a model is not selected.
+
+Terrain selection is a separate capability. `SurfaceProducts` selects the storage-filled DEM only when storage preparation is configured, the descriptor declares `network_holds_storage`, and its optional `network_storage_moved_by` field is not set to a nonempty value. The two loose adapters declare network-held storage even though their surface solver does not accept a network. For `hecras2dpipe`, a nonempty `hecras_pipe_surface_storage_node_area_m2` selects the DEM without storage fill.
 
 The five loose SWMM flooding files are shared scenario paths, not adapter declarations. The scenario core adds them when an enabled adapter declares the `flooding` source; duplicate or unknown path fields are declaration errors.
 
@@ -91,6 +97,8 @@ When `tritonloose` and `hecras2dloose` are both selected, preparation runs the s
 For each enabled surface adapter, the selector looks up the analysis's `runoff_source` in the descriptor's map, then runs each distinct implementation once in registry order. Network-only adapters do not contribute a source. A missing mapping or an unknown implementation raises `ProcessingError`. `swmm_hydrographs` is the default; `rain_on_grid` supplies gross rainfall by zone only where the adapter declares support.
 
 The loose adapter shares the TRITON-only compile flag and build state. When native setup successfully builds a solver, it removes further build requests for adapters with the same compilation-success field; their provision acts then check that build instead of rebuilding it.
+
+HEC-RAS shared build identity is independent of registry membership and the analysis run set. It incorporates the inflow source, mesh and prepared grid, solver release, roughness, preparation script, and the terrain values after applying any footprint treatment. The pipe build also keys on translation inputs, including the SWMM model and supplemental tables. A terrain change on the same grid can therefore require a new shared build without changing the adapter key.
 
 ## License checks
 

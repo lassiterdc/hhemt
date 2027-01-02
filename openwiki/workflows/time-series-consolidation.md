@@ -5,7 +5,7 @@ description: Follow fixed-layout event writes, verification and two-pass recover
 tags: [consolidation, zarr, recovery, snakemake]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:24:40.127Z
+    at: 2027-01-02T05:35:57.396Z
 sources:
   - id: openwiki-source-8047fbcee71830876d19eaad
     resource: repo://src/hhemt/adapters/_hecras_family.py
@@ -23,7 +23,7 @@ sources:
     resource: repo://src/hhemt/utils.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
+generated: { by: "omp", at: "2027-01-02T05:35:57.396Z" }
 ---
 
 # Time-series consolidation and recovery
@@ -76,7 +76,7 @@ TRITON chapter recovery happens upstream, in per-model processing. If the raw di
 
 ## HEC-RAS native-mesh peaks are not time-series writes
 
-HEC-RAS event processing writes `processed/<key>_mesh_summary.zarr` from the solved plan HDF. Despite the filename, the event store carries both peak fields and output-print time series on the native mesh. Analysis consolidation drops the time dimension and joins the peak fields over `event_iloc` under `<key>/mesh/summary`. Events must agree on the mesh's face and node IDs, node coordinates and face connectivity; it is not a join of gridded series or a resampling onto a common grid.
+The HEC-RAS adapter's scenario `consolidate` step writes `processed/<key>_mesh_summary.zarr` from the solved plan HDF. Despite the filename, the event store carries both peak fields and output-print time series on the native mesh. Analysis consolidation drops the time axis and its variables, retaining the peaks, terrain and mesh in `<key>/mesh/summary`. It joins the events on `event_iloc` only after checking that face and node IDs, node coordinates and face connectivity match exactly. It does not resample the mesh onto a common grid.
 
 The serial summary writer owns this branch, not allocation or per-event region writes. Two-pass fallback changes how time-series branches are populated; it cannot reconstruct missing mesh sources. If an event directory was removed, the summary writer keeps an existing mesh branch and refuses if none exists. See [Reprocessing and retention](reprocessing-and-retention.md) for recovery inputs.
 

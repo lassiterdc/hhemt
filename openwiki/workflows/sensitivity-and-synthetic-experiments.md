@@ -5,7 +5,7 @@ description: Trace sensitivity member identities and reusable system targets, pr
 tags: [sensitivity, synthetic-models, experiments]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:24:40.127Z
+    at: 2027-01-02T05:35:57.396Z
 sources:
   - id: openwiki-source-5875ee0e4ad357ecdc2127d4
     resource: repo://docs/how-to/model-selection-procedure.md
@@ -61,7 +61,7 @@ sources:
     resource: repo://src/hhemt/validation.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
+generated: { by: "omp", at: "2027-01-02T05:35:57.396Z" }
 ---
 
 # Sensitivity members and synthetic experiments
@@ -98,7 +98,9 @@ Adapter selection and runoff selection are separate. Listing `tritonloose` and `
 
 The same coupling filter covers `swmm_stock_ponding`, `swmm_flood_head_cap`, the node-volume, exchange-hold, conduit-attribution and node-trace captures, the SWMM hypothesis-test switches, and `require_launch_provenance`. A diagnostics-only change can split class heads without changing the hydraulic equations. The coupled TRITON config omits these capture and test keys at defaults; a configured node trace is quoted, enabled boolean switches are written as `=1`, and the flood head cap is emitted only at `1`, not at its default `0`.
 
-Classification is conservative: HEC-RAS mesh, roughness, pipe-node area floors and location overrides, and top-inlet burial limits and exemptions are compared for every surface-capable adapter. Launch settings such as HEC-RAS threads, the launch-manifest requirement, and setup or processing walltimes are compared for every adapter, even where they do not change solver inputs. Pair skipping is a separate check against the adapter's supported parallel forms.
+The coupling signature also compares the surcharge method, head tolerance, node-area mean, end-of-step exchange, exact node-volume update, slot flow area, ungraded-interval override, and conduit momentum capture. These fields can split coupled classes without splitting surface-only classes.
+
+Classification is conservative: HEC-RAS mesh, roughness, pipe-node area floors and location overrides, top-inlet burial limits and exemptions, surface-storage node mapping, and both equation sets are compared for every surface-capable adapter. The surface DEM product also compares terrain preparation and footprint treatment. Launch settings such as HEC-RAS threads, the launch-manifest requirement, and setup or processing walltimes are compared for every adapter, even where they do not change solver inputs. Pair skipping is a separate check against the adapter's supported parallel forms.
 
 The main orchestrator writes `sensitivity_classes.json` and prints head, shared, and skipped pairs before launch. Member run plans, including those built by runner subprocesses, read that table and plan events only for the member's head adapters. Inspect it before launching a sweep if a requested member/adapter pair must run independently.
 
@@ -114,9 +116,13 @@ For a master processing request covering both solver families, each member-model
 
 The member's own configuration selects write-through: time-series consolidation must be enabled and observation points absent. When time-series processing is scheduled, an eligible member gets an allocation rule that waits for the first scheduled event's model flags and one writer per scheduled event. Each writer waits for allocation and its own event's model flags. The member's serial consolidation waits for all writer flags before the master can aggregate its output.
 
+Per-member flood-depth and conduit plots use paired `(member_id, event_id)` targets derived from each eligible member's own `df_sims`, not a Cartesian product with the primary event list. The reprocess workflow uses the same pairing with a member-completion filter.
+
 Do not assume the generated setup phase compiles solvers. Native generated setup rules assert the solver tier; container rules rely on the SIF's binary. Compile or build the appropriate solver/container through the separate build workflow before execution.
 
 The primary's `experiment_datatree.zarr` contains a root `parameters` dataset and subtrees for members that head at least one adapter class. Head nodes record parameter attributes and each adapter's sharing members. Summary groups enter the in-memory primary tree; time series are copied to the persisted tree one event at a time. With clearing enabled, each member's data is read back equal before its source tree is removed. Missing data with no recorded move is not silently accepted as a completed transfer. See [Output data model](../concepts/output-data-model.md) for tree layout and readers.
+
+Once a member tree has moved, the primary can reuse its recorded summary groups from the master when they exist and the member's consolidation fingerprint still matches. Otherwise it attempts to rebuild summaries from surviving per-event stores and refuses if a required store is gone. The ungraded `coupling_interval_status` follows a member into the master; the master root retains the warning while any persisted member node carries it, including after the source tree is cleared.
 
 ## Match reporting sets to swept axes
 

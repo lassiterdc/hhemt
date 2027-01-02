@@ -5,16 +5,22 @@ description: How terrain and footprints enter through local files or a submit-si
 tags: [surface, geospatial, retrieval, footprints, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:24:40.127Z
+    at: 2027-01-02T05:35:57.396Z
 sources:
   - id: openwiki-source-8047fbcee71830876d19eaad
     resource: repo://src/hhemt/adapters/_hecras_family.py
+  - id: openwiki-source-b1ae0087c7e56f2b038e52f9
+    resource: repo://src/hhemt/adapters/_hecras_pipe.py
   - id: openwiki-source-a6e64a9e870fd90853fbe3e5
     resource: repo://src/hhemt/adapters/_triton_family.py
   - id: openwiki-source-b77bcfe884336548810be645
     resource: repo://src/hhemt/adapters/hecras_prepare.py.in
+  - id: openwiki-source-27aa71ade9d5e148a1f5cfc6
+    resource: repo://src/hhemt/adapters/hecras2dpipe.py
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
+  - id: openwiki-source-4f89e2f29a238af7aa2648fe
+    resource: repo://src/hhemt/comparison.py
   - id: openwiki-source-4299f1bb81aa9ed1bcd29e14
     resource: repo://src/hhemt/report_renderers/system_overview.py
   - id: openwiki-source-c68df29fd37ac765cd09065e
@@ -55,7 +61,7 @@ sources:
     resource: repo://src/hhemt/triton_cfg.py
   - id: openwiki-source-5fee4361564019699ffd6a76
     resource: repo://src/hhemt/validation.py
-generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
+generated: { by: "omp", at: "2027-01-02T05:35:57.396Z" }
 ---
 
 # Surface preparation and source retrieval
@@ -91,7 +97,7 @@ The Wine preparation script writes and reads back the land-cover association on 
 
 ## Storage fill, input vintage, and initial water
 
-Storage fill changes terrain, not initial water. When `surface_preparation.storage` is configured, the runner keeps `dem.tif` intact and writes `dem_storage_filled.tif`. Fill polygons name SWMM storage nodes and raise terrain to at least the declared elevation; overlaps take the highest fill. Coupled adapters select the filled terrain, while uncoupled adapters select the unfilled terrain.
+Storage fill changes terrain, not initial water. When `surface_preparation.storage` is configured, the runner keeps `dem.tif` intact and writes `dem_storage_filled.tif`. Fill polygons name SWMM storage nodes and raise terrain to at least the declared elevation; overlaps take the highest fill. Adapters whose network holds storage use the filled product; uncoupled adapters use the unfilled one. The HEC-RAS pipe adapter also uses the unfilled product when `hecras_pipe_surface_storage_node_area_m2` moves named storage to ponds on the surface.
 
 Setup checks data years before deciding whether to reuse the products. The check covers elevation, footprints, and (for nonconstant Manning's n) the land-cover raster and lookup table. Missing years are refused; explicit `unknown` values warn and are excluded. More than one known calendar-year interval requires an exact set match in `acknowledged_data_year_intervals`. Storage polygons and initial-water inputs are not part of this comparison.
 
@@ -100,6 +106,10 @@ With `initial_condition.source: seed_from_open_water`, each scenario writes `ini
 ## Handoff, reuse, and evidence
 
 System setup prepares the solver-neutral products first. Enabled TRITON-family adapters format them as solver grids, and supported analysis footprint treatments can write a separate adapter-owned DEM. Without overwrite, surface reuse requires the applicable products, a valid record (including a storage stage if configured), and exact equality between current and recorded `(name, path, SHA-256)` sets for year-tracked inputs. A reused record can be updated with the current data-year decision.
+
+HEC-RAS likewise applies a supported analysis footprint treatment to its selected terrain before building geometry. The same terrain feeds pipe-node elevations and burial checks, consolidation, and the comparison record. Treatment affects only finite cells at or above the coverage threshold; `raise_by_height` adds height and `raise_to_elevation` sets the specified elevation.
+
+The adapter records its effective DEM path and digest in `adapter_inputs/<adapter>/terrain.json`. For HEC-RAS, this points to the selected raster when untreated or an analysis-owned raster when treated. Comparison takes depth against that recorded DEM and refuses missing records or rasters, digest mismatches, or rasters off the prepared grid.
 
 Even when no TRITON-family adapter is enabled, setup writes the unfilled ASCII DEM for system readers. Reuse requires both a matching source-raster digest sidecar and a passing integrity check; overwrite bypasses reuse. The system overview reads and displays the processed Manning's raster only if an enabled TRITON-family model uses nonconstant roughness; this display gate is distinct from surface-product preparation, which checks the constant-Manning's switch.
 

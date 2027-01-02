@@ -5,7 +5,7 @@ description: Maps the public Toolkit facade to shared system resources, analysis
 tags: [architecture, ownership, orchestration]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:24:40.127Z
+    at: 2027-01-02T05:35:57.396Z
 sources:
   - id: openwiki-source-8047fbcee71830876d19eaad
     resource: repo://src/hhemt/adapters/_hecras_family.py
@@ -33,7 +33,7 @@ sources:
     resource: repo://src/hhemt/system.py
   - id: openwiki-source-b0507628fb9723a5ed011ffa
     resource: repo://src/hhemt/toolkit.py
-generated: { by: "omp", at: "2026-12-16T05:15:16.549Z" }
+generated: { by: "omp", at: "2027-01-02T05:35:57.396Z" }
 ---
 
 # System, analysis, and scenario ownership
@@ -62,6 +62,8 @@ The system owns processed DEM/Manning inputs, separate CPU/GPU build paths, comp
 The setup runner calls `process_system_level_inputs()` to write solver-neutral products beneath `system_directory/surface/<resolution>m`, then format inputs for enabled TRITON-family adapters. The system writes the unfilled ASCII DEM even on a SWMM-only setup; grid and background readers still need it. These products belong to the system, not to individual events.
 
 For HEC-RAS, the adapter provisions a shared terrain and preprocessed geometry build under the system directory. Setup can request construction or recompilation; an ordinary provisioning check requires the selected build to exist. Event preparation copies that build into the adapter's event directory and supplies the event plan rather than rebuilding the terrain or geometry.
+
+The first analysis linked to a system instance remains its analysis for system-level HEC-RAS terrain reads, including the footprint treatment used during provisioning. Constructing a sensitivity member on that system does not replace the link. Scenario preparation and consolidation pass the scenario's own analysis explicitly, so a member's terrain record and native-mesh reads use that member's footprint treatment rather than the primary's.
 
 An analysis chooses an explicit `analysis_dir` or defaults to `system_directory / analysis_id`. It binds `sims/`, analysis logs, event selection, execution strategy, workflow builder, and post-processing. A regular analysis binds `analysis_datatree.zarr`; a sensitivity primary instead binds `experiment_datatree.zarr` and constructs the sensitivity controller. The primary's `nsims` includes members; it is not the enabled-model run count.
 

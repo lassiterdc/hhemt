@@ -5,10 +5,14 @@ description: How HHEMT identifies persisted layouts, plans forward migrations, r
 tags: [migration, persistence, operations, compatibility]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:24:40.127Z
+    at: 2027-01-02T05:35:57.396Z
 sources:
   - id: openwiki-source-8bbfffd92ffa0983590024a5
     resource: repo://_layout_relevant_files.yaml
+  - id: openwiki-source-382af0b12a087a97295aa93b
+    resource: repo://HISTORY.md
+  - id: openwiki-source-8047fbcee71830876d19eaad
+    resource: repo://src/hhemt/adapters/_hecras_family.py
   - id: openwiki-source-21b9d8cf4c93042742d6c138
     resource: repo://src/hhemt/analysis.py
   - id: openwiki-source-1e6bf8fb0554c9f030b787ad
@@ -33,6 +37,8 @@ sources:
     resource: repo://src/hhemt/scenario.py
   - id: openwiki-source-26a764e36745544ab264a8b2
     resource: repo://src/hhemt/triton_cfg.py
+  - id: openwiki-source-5fee4361564019699ffd6a76
+    resource: repo://src/hhemt/validation.py
   - id: openwiki-source-2308e05998320ea9be66f713
     resource: repo://src/hhemt/version_migration/__main__.py
   - id: openwiki-source-5625a6ae130efaad51f81621
@@ -55,7 +61,7 @@ sources:
     resource: repo://src/hhemt/version_migration/versions/V0038__initial_condition_stanza.py
   - id: openwiki-source-b79bc2c17088545eb5134c70
     resource: repo://src/hhemt/version_migration/versions/V0039__hecras_published_results.py
-generated: { by: "omp", at: "2026-12-28T14:24:40.127Z" }
+generated: { by: "omp", at: "2027-01-02T05:35:57.396Z" }
 ---
 
 # Persisted layout versions and migrations
@@ -151,6 +157,10 @@ HEC-RAS pipe node and link summaries are separate `hecras2dpipe/swmm_node/summar
 `hecras_threads` and `hecras_pipe_node_min_area_m2` have defaults for older YAMLs. `swmm_diagnostic_exchange_hold` and `require_launch_provenance` default to `false` in the analysis config. These are additive settings: loading old YAML does not require rewriting it or moving persisted data. Exchange-hold capture is opt-in and raw-only; the launch record is written on the gated coupled launch path, not when a completed run is reused.
 
 `hecras_solve_requires_launch_manifest` also defaults to `false`. Enabling it adds release prerequisites for a future solve; it does not migrate prior analysis trees. `swmm_flood_head_cap` defaults to `0` and does not change the emitted coupled cfg at that value. Enabling it changes hydraulic results and adds `swmm_spill_return_m3` to the raw balance file; the reader accepts both the old and extended headers. Reading old balance files therefore needs no conversion, but a migration cannot produce results for the new setting.
+
+The HEC-RAS equation-set fields and the pipe surface-storage map also leave layout 39 unchanged. Older YAML still loads, but preflight refuses an enabled HEC-RAS adapter if `hecras_equation_set` is unset. Choose `diffusion_wave` to retain the earlier implicit 2D choice. The pipe equation set defaults to `diffusion_wave`, and the surface-storage map defaults to empty.
+
+Rebuild existing HEC-RAS shared geometry with the adapter's setup build flag before running with the current toolkit. The shared directory stamp now includes the effective terrain values as well as the preparation-script digest; changing that terrain can select a new build even on the same grid. V0039 renames finished result files; it does not build terrain, update geometry, or make a config pass preflight.
 
 Bundle emission has its own artifact selection: missing renderer-declared sources are recorded rather than manufactured, and a Zarr source can be packaged metadata-only. A matching version is not evidence that a particular group, capture, or record was produced or shipped.
 

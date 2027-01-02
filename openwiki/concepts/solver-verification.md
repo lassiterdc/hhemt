@@ -5,7 +5,7 @@ description: Maps decoded TRITON-SWMM captures to scoped verification measures, 
 tags: [verification, triton, swmm, diagnostics, numerics]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-30T05:23:46.972Z
+    at: 2027-01-02T05:35:57.396Z
 sources:
   - id: openwiki-source-f425baa24a8f3742358b8875
     resource: repo://src/hhemt/adapters/hecras2d.py
@@ -33,7 +33,7 @@ sources:
     resource: repo://src/hhemt/verification/numerics.py
   - id: openwiki-source-edb1b9c44d8f37b7a83f98b1
     resource: repo://src/hhemt/verification/rows.py
-generated: { by: "omp", at: "2026-12-30T05:23:46.972Z" }
+generated: { by: "omp", at: "2027-01-02T05:35:57.396Z" }
 ---
 
 # Solver verification measures
@@ -61,9 +61,10 @@ For example, `read_exchange_hold()` decodes the depths the exchange kernel read,
 
 ## What decides the separate grades
 
-- **M2 whole-event node balance:** With paired DNV2 or DNV3 and DCA1 captures on the same print clock, accumulate net inflow less node storage change, booked loss, and attached half-pipe volume change. Throughput is half the event sum of independent link, lateral, and exchange volumes. A node fails when its absolute final balance exceeds both 1 m³ and 1% of throughput. An end-charge versus booked link-storage difference above $10^{-6}$ m³ in any record makes the node `NOT CHECKED` even if the balance would fail. A non-failing node at or below 10 m³ throughput is also `NOT CHECKED`.
+- **M2 whole-event node balance:** Pair DNV2, DNV3, or DNV4 with DCA1 on the same print clock. Accumulate net inflow less node storage change, booked loss, and the pipe storage term. DNV2 and DNV3 use geometric changes in attached half-pipe volumes; DNV4 uses booked pipe charges instead, with shaft water already in node storage and carried water not subtracted. DNV4 refuses the input if a pipe's two end charges miss its volume change by more than $10^{-6}$ m³. Throughput is half the event sum of independent link, lateral, and exchange volumes. A node fails when its absolute final balance exceeds both 1 m³ and 1% of throughput. A node-level end-charge versus booked link-storage difference above $10^{-6}$ m³ in any record makes the node `NOT CHECKED` even if the balance would fail. A non-failing node at or below 10 m³ throughput is also `NOT CHECKED`.
 - **M2 planted-leak check:** Add 5% of throughput to the final balance of each passing node and count threshold crossings. An event with a failed node remains `NOT VERIFIED`; an event with no graded nodes is `NOT CHECKED`. Otherwise its row is `VERIFIED` only if at least 95% of planted leaks are caught across the supplied events, and `UNRESOLVED` otherwise.
-- **M2 120-second locator:** The EXTRAN print-interval residual uses booked link storage for all-normal steps, no pipe storage for all-surcharged steps, and geometric half-pipe volume change otherwise. It has no verdict and is not for the slot surcharge method.
+- **M2 print-interval locator:** This diagnostic has no verdict. For legacy EXTRAN records it uses booked link storage for all-normal steps, no pipe storage for all-surcharged steps, and geometric half-pipe change otherwise; that branch rule is not for the slot surcharge method. For DNV4 it uses booked pipe charges throughout, after the same pipe-level agreement check as the event balance.
+- **DNV4 print-interval storage grade:** Unlike the event balance, this checks every node in every print interval. With a caller-supplied positive node surface area, the absolute residual after subtracting node storage change, booked loss, and pipe charges must not exceed the larger of 0.001 m³ and 0.001 m times the area. The magnitude of the recorded peak carried level must also stay at or below 0.01 m.
 - **M4 interval budget:** For each print interval, compare the coupled-minus-TRITON-only storage change with the differences in sewer exchange, outfall backflow, spill return, boundary flow, rain, and clamp terms. Missing backflow and spill-return columns count as zero. Every interval must meet the absolute-plus-relative tolerance, scaled by the sum of the magnitudes of the storage difference and grouped flux differences. Domain closure does not settle where or when the surface changed.
 - **M4 signed local grade:** Check the largest absolute depth differences against exchange in each cell's D8 contributing area. A deeper cell needs prior sewer flooding or outfall backflow; a shallower cell needs prior intake. Unrecorded divergence or potentially decisive missing exchange gives `NOT CHECKED`. A failed cell takes precedence over missing ones.
 - **M6 intervention harm:** Compare two open-loop arms replaying the same recorded series, with only `MAX_TRIALS` raised or `HEAD_TOLERANCE` lowered. At a node where nonconverged steps decrease, compare closure magnitudes against the node tolerance. A larger base closure beyond tolerance is `NOT VERIFIED`; a larger intervention closure beyond tolerance is `UNRESOLVED`; a difference within tolerance is `VERIFIED`. Missing pairs or tolerances and nodes without fewer nonconverged steps are `NOT CHECKED`.
@@ -79,7 +80,7 @@ The legacy `DNV1` local-closure check compares each interval's net inflow less n
 | Conduit-end attribution (`DCA1`) | The geometric half-volume changes must agree with the recorded conduit volume change within a roundoff bound before either end can be graded. For admitted ends, compare attribution minus half-volume change to the link floor/throughput tolerance. An admitted failure makes the row `NOT VERIFIED`; otherwise any gated-out ends make it `NOT CHECKED`. |
 | System identity | Subtract aggregate conduit residual `E_link` from aggregate node residual `R_node`. Keep interval values for inspection, but grade the magnitude of the whole-run total against the system tolerance. This is separate from the SWMM report-based continuity verdict and does not prove local closure. |
 
-DNV3 adds the maximum stored-volume versus effective-area-times-ponded-depth difference and the count of accepted steps above 0.003 m³. The running balance uses the fields it shares with DNV2. Derive the conduit-end mapping from the solved SWMM input: a conduit laid against its slope has end numbers swapped relative to the input row, except for `DUMMY` sections. The mapper refuses `LINK_OFFSETS ELEVATION`.
+DNV3 adds the maximum stored-volume versus effective-area-times-ponded-depth difference and the count of accepted steps above 0.003 m³. The running balance uses the fields it shares with DNV2. DNV4 extends DNV2 separately, with carried volume at the interval end and the peak carried level over the interval instead of the DNV3 agreement fields. Derive the conduit-end mapping from the solved SWMM input: a conduit laid against its slope has end numbers swapped relative to the input row, except for `DUMMY` sections. The mapper refuses `LINK_OFFSETS ELEVATION`.
 
 The P2 reducer asks whether conduit attribution or booked loss supports the hypothesis at a failing node and interval. If any attached conduit is outside its gap bound, the attribution channel is undecided; booked loss is still tested against its own precision. Either supporting channel is sufficient for support, and both must reject for rejection. P2 is falsified only when every examined failing node-interval rejects; an undecided result is not falsification.
 

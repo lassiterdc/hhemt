@@ -5,7 +5,7 @@ description: Configuration-selected execution locus, per-rule versus single-allo
 tags: [hpc, slurm, resources, mpi, gpu]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:24:40.127Z
+    at: 2027-01-02T05:35:57.396Z
 sources:
   - id: openwiki-source-285b1969e3dfb9f60551e7ab
     resource: repo://docs/how-to/hpc-profile-setup.md
@@ -13,8 +13,12 @@ sources:
     resource: repo://src/hhemt/_compile_venue.py
   - id: openwiki-source-8047fbcee71830876d19eaad
     resource: repo://src/hhemt/adapters/_hecras_family.py
+  - id: openwiki-source-8557e34153fa65d55b8cec83
+    resource: repo://src/hhemt/adapters/_hecras_solve.py
   - id: openwiki-source-a342decbf98cd6d81c16811d
     resource: repo://src/hhemt/adapters/base.py
+  - id: openwiki-source-b77bcfe884336548810be645
+    resource: repo://src/hhemt/adapters/hecras_prepare.py.in
   - id: openwiki-source-f425baa24a8f3742358b8875
     resource: repo://src/hhemt/adapters/hecras2d.py
   - id: openwiki-source-9476ec8f72911d35c1c996fe
@@ -49,7 +53,7 @@ sources:
     resource: repo://src/hhemt/validation.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
+generated: { by: "omp", at: "2027-01-02T05:35:57.396Z" }
 ---
 
 # SLURM execution and resource contracts
@@ -105,6 +109,8 @@ An explicit `hecras_threads` also changes the regular and sensitivity simulation
 `hhemt run-experiment --prepare-launch-inputs` bypasses that workflow submission path. It runs stage zero for the selected adapter through the same stage assembly and image wrapping, without starting solve or writing simulation completion evidence. Its preparation record is not evidence that a SLURM simulation rule ran.
 
 The HEC-RAS shared geometry and event plan preprocessors each pass a six-hour Ras.exe timeout. The alternate pipe Wine compute route has its own six-hour Ras.exe limit; the shipped native solve route invokes `RasUnsteady` without that script timeout. These internal limits do not extend the simulation job's allocation: the event rule's runtime is based on `hpc_time_min_per_sim` (30 minutes if unset), with any applicable in-rule allowance in the regular workflow. Size that budget for the whole event chain, not just the native solve.
+
+Event preparation reads the equation sets back from the compiled plan before the launch-input record is written. A missing or mismatched 2D equation set (or pipe equation set for `hecras2dpipe`) stops preparation inside the job; neither a valid allocation request nor a resolved solver image proves the plan passed.
 
 The batch-job GRES multi-GPU inner launch uses explicit `--ntasks=N --gpus-per-task=1`, drops `--overlap`, and inserts the GPU guard when the adapter supplies a record key. The same multi-GPU branch at a SLURM locus outside `batch_job` keeps `--overlap` and has no wrapper. Single-GPU and shared-allocation GRES retain `--ntasks-per-gpu=1`; the `gpus` flavor uses explicit tasks with per-task GPUs and keeps `--overlap`.
 

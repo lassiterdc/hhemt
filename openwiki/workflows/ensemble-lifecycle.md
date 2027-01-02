@@ -5,7 +5,7 @@ description: Follow a configured ensemble from CLI or Toolkit through generated 
 tags: [workflow, ensemble, snakemake, execution]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:24:40.127Z
+    at: 2027-01-02T05:35:57.396Z
 sources:
   - id: openwiki-source-8047fbcee71830876d19eaad
     resource: repo://src/hhemt/adapters/_hecras_family.py
@@ -47,9 +47,11 @@ sources:
     resource: repo://src/hhemt/system.py
   - id: openwiki-source-b0507628fb9723a5ed011ffa
     resource: repo://src/hhemt/toolkit.py
+  - id: openwiki-source-5fee4361564019699ffd6a76
+    resource: repo://src/hhemt/validation.py
   - id: openwiki-source-704d4ea412eaff2fb1236809
     resource: repo://src/hhemt/workflow.py
-generated: { by: "omp", at: "2026-12-28T14:24:40.127Z" }
+generated: { by: "omp", at: "2027-01-02T05:35:57.396Z" }
 ---
 
 # Ensemble workflow lifecycle
@@ -71,6 +73,8 @@ The analysis owns preflight and orchestration policy; the workflow builder emits
 `analysis.run` checks solver-license declarations first. In the submitting process, it then prefetches descriptor-backed elevation and footprint inputs for the systems the run uses, including sensitivity target and member systems. Descriptor defaults are filled before the PROJ-grid check because they can supply the source vertical CRS. This happens before workflow generation, including for `analysis.run(dry_run=True)`.
 
 `analysis.run` refuses invalid inflow/coupling declarations before submission and resolves the report configuration from an explicit override or the required analysis report field. There is no silent default-report fallback. It can return a detached SIF-build-chain receipt before the ensemble launches when the build prestep selects that path.
+
+For HEC-RAS, configuration preflight requires an explicit `hecras_equation_set` with a known HEC-RAS text mapping, plus `hecras_pipe_equation_set` for the pipe-coupled adapter. See the [HEC-RAS adapter guide](../integrations/hec-ras-adapters.md) for the plan checks.
 
 Fresh mode is destructive: outside dry-run it calls the deliberate-wipe guard before removing the derived analysis directory. Resume keeps existing work. Layout stamping, stale-metadata handling, and settled-marker pruning occur in the run entry path; a dry-run is DAG validation, not a promise of zero filesystem writes (the code still stamps layout state and writes a Snakefile).
 
@@ -99,6 +103,8 @@ With `hecras_solve_requires_launch_manifest` enabled, `RunPlan` intersects the n
 Generated setup calls each enabled adapter's provision step to assert its native build; it does not request compilation into shared software directories. Build native solver targets before launching. Container execution skips the native build assertion because solver executables live in SIF images.
 
 When system-input processing is requested, setup derives shared surface products in either execution environment; a SIF carries binaries, not the DEM. Terrain ingestion works from explicit paths or the submitted retrieval cache and does not fetch. A missing descriptor manifest or a checksum mismatch is a setup error, not a trigger to download from a worker. Without overwrite, setup can reuse complete prepared products when their recorded input identities still match.
+
+Build HEC-RAS shared geometry before event preparation. Its build identity includes the adapter's terrain values after the configured footprint treatment, so changing those values can require a new shared build even on the same grid. Event preparation copies the matching terrain and preprocessed geometry; its HEC-RAS preparation stage preprocesses only the plan.
 
 `prepare_scenario_runner` runs in an isolated process to avoid PySWMM's multi-simulation limitation. It resolves GPU target information from HPC configuration, preferring the supplied target partition over the analysis partition, and reconstructs system/analysis/scenario objects without rewriting shared system logs. Scenario preparation runs adapter input writers in two phases: hydraulics-only inputs before runoff, surface-dependent inputs after runoff and boundary products. Only a true `scenario_creation_complete` in the refreshed scenario log emits the preparation flag; missing configs produce argument failure and exceptions produce a logged traceback and nonzero exit.
 

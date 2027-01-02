@@ -5,7 +5,7 @@ description: Compares the three opt-in HEC-RAS adapters and traces system geomet
 tags: [hec-ras, swmm, coupling, solvers, outputs]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:24:40.127Z
+    at: 2027-01-02T05:35:57.396Z
 sources:
   - id: openwiki-source-8047fbcee71830876d19eaad
     resource: repo://src/hhemt/adapters/_hecras_family.py
@@ -33,7 +33,11 @@ sources:
     resource: repo://src/hhemt/processing_analysis.py
   - id: openwiki-source-7fd07cc22d36c0fc9ee2b50c
     resource: repo://src/hhemt/run_plan.py
-generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
+  - id: openwiki-source-27172e4c40cd8a4fbc8244a4
+    resource: repo://src/hhemt/surface/locator.py
+  - id: openwiki-source-5fee4361564019699ffd6a76
+    resource: repo://src/hhemt/validation.py
+generated: { by: "omp", at: "2027-01-02T05:35:57.396Z" }
 ---
 
 # HEC-RAS preparation, coupling, and results
@@ -54,13 +58,17 @@ The current descriptors accept `grid_matched` and `variable` meshes, water-level
 
 Use `--build-hecras2d`, `--build-hecras2dloose`, or `--build-hecras2dpipe` with setup. This is a terrain and geometry build, not compilation of the solver. Normal provisioning checks the build and names the corresponding flag if it is missing. Configure `solver_images.<key>.prepare` with the Wine preparation image and `solver_images.<key>.solve` with a native solve image or engine directory. The preparation stage does not take an engine directory.
 
-The build lives under `<system_directory>/hecras/<stamp>`. Its key includes the prepared grid, HEC-RAS version, mesh mode, inflow source, effective Manning roughness, and shipped preparation script digest. Variable meshes add layer digests, spacings and the point-placement version; pipe builds add the SWMM and supplied CSV digests, translator digest, node area floors and location overrides, any burial limit, and any nonempty exemption list. Changes to those inputs select a new directory rather than reusing the old one. The shared stage pads the DEM by two cells around the grid and preprocesses terrain and geometry. Completion requires all recorded steps in `shared_result.json` to succeed and the geometry HDF to exist.
+The build lives under `<system_directory>/hecras/<stamp>`. Its key includes the prepared grid, HEC-RAS version, mesh mode, inflow source, effective Manning roughness, shipped preparation script digest, and the shape and values of the terrain the adapter actually reads. Variable meshes add layer digests, spacings and the point-placement version; pipe builds add SWMM and supplied CSV digests, the translator digest, node area and location tables, and configured burial and pond-transfer controls. The shared stage pads the selected DEM by two cells and preprocesses terrain and geometry. Reuse requires a nonempty `shared_result.json` step list with every step successful and the geometry HDF present.
+
+The terrain starts from the regular prepared DEM or, when the network holds storage and storage preparation is configured, the filled DEM. A nonempty pipe pond-transfer map selects the regular DEM. The adapter applies the analysis's footprint treatment before hashing and building the terrain. Pipe node elevation and burial checks, mesh consolidation, and the comparison `terrain.json` use that same terrain selection. For treated terrain, the comparison record points to a value-named raster under `adapter_inputs/<key>/`.
 
 In `grid_matched` mode, hhemt writes a computation point at every prepared-DEM cell centre. In `variable` mode, it writes a nominal lattice with finer points in refinement polygons and rows along breaklines, culling nearby points at transitions. Both write the points directly into geometry text rather than invoking the HEC-RAS mesher under Wine.
 
 With constant Manning roughness off, `hecras_mannings: raster_mean` uses one wet-domain mean, while `land_cover_raster` classes the aligned roughness raster and uses that mean as the base value for unclassed cells. The land-cover route keys the build on the raster digest and class spacing. Before completing geometry, preparation writes and reads back four fixed-length `/Geometry` attributes because the Wine association command did not persist them. Both shared and event preparation compare actual per-cell Manning values in the HDF with the class sampled at each real cell centre (or the base value); mismatch fails the step before solve.
 
 Each event copies the shared build and writes its own plan, unsteady text and preparation parameters. Its input stamp hashes the shared build ID, rendered inputs, hydrograph file digests, script digest, and stage parameters. Preparation stages a node-local Wine prefix and creates native solver inputs; the standard solve calls Linux `RasUnsteady` outside Wine. Preparation requires successful recorded steps and solver input files; solve requires its finish marker and a plan HDF with a `Results` group. If native solve leaves results without the finish marker, preparation is marked incomplete so the next launch regenerates the plan HDF. See [solver builds and containers](solver-builds-and-containers.md).
+
+Set `hecras_equation_set` explicitly for every HEC-RAS analysis, and `hecras_pipe_equation_set` for the pipe adapter. Preflight refuses an unset choice or one without measured text. After preprocessing, the event stage reads `2D Equation Set` and, for pipes, `PS Equation Set` from `Plan Data/Plan Parameters` in the compiled `.tmp.hdf`. Missing attributes or text that differs from the configured expectations fail preparation rather than trusting the plan text alone.
 
 The shipped pipe route is `native`, based on the Davis pipe example. The alternate `wine` route uses Ras.exe full compute and writes `.p01.hdf` instead of `tmp.hdf`; `none` refuses the solve stage. Davis has no pipe-node boundary. Separate Wine preprocessing accepted the generated pipe-node record, which is evidence for that text format, not a numerical verdict. See [solver verification](../concepts/solver-verification.md).
 
@@ -73,6 +81,8 @@ Supply the SWMM description and `supplementary_inputs.hecras2dpipe.pipe_network`
 `hecras_pipe_node_location_override_m` moves named nodes in the system CRS when writing the shared geometry; the event runoff mapping still uses their translated, unshifted coordinates. Unknown override names are refused in both paths. Set `hecras_pipe_top_inlet_burial_limit_m` to refuse top inlets deeper than the limit below the DEM sampled at the final geometry coordinates; side inlets are not checked. `hecras_pipe_top_inlet_burial_exempt_nodes` skips named nodes, logs their elevations, and rejects unknown names when the check runs.
 
 The translator maps barrels to parallel conduits, supported orifices to equivalent short conduits, and depth-varying storage to volume-equivalent base area. To limit instability, it lowers the larger end of non-outfall pairs with base-area ratios above 1000 toward a ratio of 90, reducing storage. It then applies named `hecras_pipe_node_min_area_m2` floors and rejects unknown names. These adjustments change the translated hydraulics, not just the solver settings.
+
+Use `hecras_pipe_surface_storage_node_area_m2` to keep a named SWMM pond on the 2D surface. The translator retains the node and its pipe connections but replaces its storage area with the supplied small junction area before the usual area adjustments. The map must name `[STORAGE]` nodes with top-inlet rows. After preprocessing, the adapter reads the opening's compiled 2D cell and refuses a surcharge-only opening, a crest below the invert or more than 0.05 m above the cell minimum, or a cell that does not overlap the connected ground that fills to the pond's full level near its published point. `pipe_surface_storage.json` records the cell, crest, cell minimum and full level, the terrain volume between crest and full level, and the original SWMM volume. These volumes are reported, not required to match.
 
 If more than one conduit enters an outfall, the translator routes those conduits through a new confluence junction and adds one stub to the outfall. This keeps the outfall boundary at the original node while avoiding multiple conduits directly attached there.
 

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:289cdf5db2213db66dbaad352f245617a0be4b7490dad68e12da04b3b076fff1",
+  "pageVersion": "sha256:96fdc86c092e8295258d178eb4027a435a57b334f63c21b976aa1736733419ac",
   "claims": [
     {
       "id": "claim_966ed46410344115aa1d34f7a0a24b19",
@@ -302,11 +302,15 @@
     },
     {
       "id": "claim_fd431595cd324ebc986b013fc4850d3c",
-      "statement": "The reprex taxonomy keeps HEC-RAS mesh, roughness, node-area floors, node-location overrides, top-inlet burial rules, and stage-image declarations as experiment settings, but classifies solver threads, preparation and simulation wall times, queue limits, and retries as target-revisable HPC settings.",
+      "statement": "The reprex taxonomy keeps HEC-RAS mesh, roughness, equation sets, node-area floors, node-location overrides, top-inlet burial rules, surface-storage mapping, and stage-image declarations as experiment settings, but classifies solver threads, preparation and simulation wall times, queue limits, and retries as target-revisable HPC settings.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/config/reprex_taxonomy.py#L203-L209",
-          "version": "repo-lines-v1:sha256:9b796fc63440ce3f9d350647b4c54c5f638e028712cf827cbf254a5180704f27:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTM2NzViNjMwZjFhYTI5Y2JiODYyOGJjNTZjN2Y0NTdhYmI1MWQ1MzIxZTI4YmRmZjk3MmViNjA2YjVlNjg1MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDk1YzM1YTdlMzNhNWI1NWRlYmRhNzE4MDhjMjRhZjQzMzI1ZjYxNTQ2YzA3NmViNjJiMjFmNmU5Njc3MWE4OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTg1ZDA4ZDRmYjhmN2Q3ZjRmMzRhYzU5NTY5OWY1ZjQyNGUwODgzNzYxZjQ4OTBjYjgwNWU2MjFjMDc0MGU1ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTQ5N2YwNzc4NjMyNWZhYzM0Y2Q4MzI0NGUwYjg2OGQzNmY4OWNjZjg2NWVmMDgwMTg0NWM0MjEzMTkxMDZmMCJ9"
+          "resource": "repo://src/hhemt/config/reprex_taxonomy.py#L203-L210",
+          "version": "repo-lines-v1:sha256:dd6cb8cbdbb092d751d60102ac26c10807c504563afd0f26d960199c8af2ca8f:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTM2NzViNjMwZjFhYTI5Y2JiODYyOGJjNTZjN2Y0NTdhYmI1MWQ1MzIxZTI4YmRmZjk3MmViNjA2YjVlNjg1MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDk1YzM1YTdlMzNhNWI1NWRlYmRhNzE4MDhjMjRhZjQzMzI1ZjYxNTQ2YzA3NmViNjJiMjFmNmU5Njc3MWE4OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTg1ZDA4ZDRmYjhmN2Q3ZjRmMzRhYzU5NTY5OWY1ZjQyNGUwODgzNzYxZjQ4OTBjYjgwNWU2MjFjMDc0MGU1ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTQ5N2YwNzc4NjMyNWZhYzM0Y2Q4MzI0NGUwYjg2OGQzNmY4OWNjZjg2NWVmMDgwMTg0NWM0MjEzMTkxMDZmMCJ9"
+        },
+        {
+          "resource": "repo://src/hhemt/config/reprex_taxonomy.py#L262-L263",
+          "version": "repo-lines-v1:sha256:14ad7b00341c6e68ecbc22d3f11ed33fb49d12460037c0e74d12541970085196:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTFlOTBlODkyMTIyZDEyMzkwYjAxMjhjOTE5YTA0MWRmZDVhNDZhNzhiYjMwZjUwNzI3M2I2ZmU4MjMxNDUzNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjllZTk4OGNiOTQ1Y2VkNzMyNDlmNjM5OTI5ZWFlZTA0Y2Q5NTk1ZjBiMjJmMjc0YmMxMmMxMzkyODI1ZmJhZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmM5MzFjYmU2OGNhMDJmNDNhYTAyNzE1ODdiOWMzNDM2N2VmNGY2MWEyNzU2MGVmNDY4ZmIyNTA2YTVjZjJkNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDYxNTBkYjZiOTE3ZmE4ZGVlODUyZGRiOGYxM2M2OGMzNTQxMmRhMzJkNjcwNjQ1OWFjM2JiOTJiMGE1MDgxNyJ9"
         },
         {
           "resource": "repo://src/hhemt/config/reprex_taxonomy.py#L65-L100",
@@ -316,11 +320,11 @@
     },
     {
       "id": "claim_e713f16ec63a47c99df72998906c7de5",
-      "statement": "Coupled diagnostics, hydraulic hypothesis switches including stock ponding and the flood head cap, launch evidence requirements, coupling timing and substep/booking settings, report step, and coupled build C flags are experiment settings, not HPC amendments.",
+      "statement": "Coupled diagnostics, hydraulic hypothesis switches including stock ponding and the flood head cap, launch evidence requirements, coupling timing and substep/booking settings, report step, node-area and exact-volume updates, end-of-step exchange, slot flow area, the ungraded interval override, and coupled build C flags are experiment settings, not HPC amendments.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/config/reprex_taxonomy.py#L239-L270",
-          "version": "repo-lines-v1:sha256:af5b69f4943119624c000ef788865da4c9892202a980dfdc4e267ad1bf88050c:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkMjlmYjk2MGJhMzc4Y2QxZDU2OWM3Y2U2ZmMwZWNjOThhZTFlMTY3NDg1ZGNlYjFkZGRmNjg4MDY5MzQyNGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZjYzBkZDcyNDlkYzU4NWQ1YTg2ZGU2YjM3ZDM4NjQ4Y2EwMDNmZjJhMTA2MDk0ODk3MDQ4NWQ0MWI4MzU4YmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJjZTM5ODMyZjM2OGFiNzY3YzQ3NTUzNTNkOWNjMDM1NGRjZjZlZWM1MzBmZTZhNTlhMmIyNmRkZGUyMWIwZTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZhZDExNWFkZmYxYmZkYzkzM2Q3NmUwNDg5M2IzNTFjNGE5NjRlZjNjYTM4YzQ5NzU2NjE1MTJmZGZhNDY5ZGQifQ"
+          "resource": "repo://src/hhemt/config/reprex_taxonomy.py#L239-L277",
+          "version": "repo-lines-v1:sha256:820481c1e8e22469ce94a4efba006ee0a550f2dd699f4fb643e5fa094289d58c:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkNWY3NzUzODM4MTkxZTY5YjdmYTIzYjA4MzMxYjExY2IzN2FkODQyOWQ3MGVhOTEyZGFhNzZlOTE0NGFjMGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZjYzBkZDcyNDlkYzU4NWQ1YTg2ZGU2YjM3ZDM4NjQ4Y2EwMDNmZjJhMTA2MDk0ODk3MDQ4NWQ0MWI4MzU4YmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJjY2Y2MGFhZWYwYTAwNmQ3ZDJmZjI2NDY5NTkzMjVjNWRhZGQ0MWYwN2Y2ZGYxNjI4OGNiNGM0Y2QzOWE0ZDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZhZDExNWFkZmYxYmZkYzkzM2Q3NmUwNDg5M2IzNTFjNGE5NjRlZjNjYTM4YzQ5NzU2NjE1MTJmZGZhNDY5ZGQifQ"
         }
       ]
     },
@@ -329,11 +333,11 @@
       "statement": "HEC-RAS stage asset declarations do not supply the external assets: preparation needs a Wine image and solve needs an image or installed engine, verified against the declared digest. Stage images can be required independently of container-mode bundle ingest and its matrix rebuild.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/adapters/_hecras_family.py#L489-L500",
+          "resource": "repo://src/hhemt/adapters/_hecras_family.py#L513-L524",
           "version": "repo-lines-v1:sha256:cb7f1bc4f74007b02c6fb1b176a90078615d6b83c2f7002ec57e0f519db727a9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI1MTRmODBlZDdiOWY5OTg4NTNhNmVlOWFjN2QwYWU4N2YxYTc1OWY1NGJjZDEyMmI2Y2QzMjc2OGVmYzNjMDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE5OGIwNjNkOWI0N2U2NTM3OTYyNTU3MmNjZTE5NzY2OWQ1NzY3ZTEyYzE4YmUwNzU2NTJiOGNkOTgxY2U4ZDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc3YWI2MGVhNmYxNDc2MzRmMTdhODlkMzY0ZTczOTZkMDhkNzNjNmEyMWY0NzYwNjlhMDE1ZWJmMDU2NzdkNzIifQ"
         },
         {
-          "resource": "repo://src/hhemt/adapters/_hecras_family.py#L614-L665",
+          "resource": "repo://src/hhemt/adapters/_hecras_family.py#L642-L693",
           "version": "repo-lines-v1:sha256:29e8be728383146d1cef48eec021dbd9b0ddcac002514dd0f0cc68f5110fbe85:eyJzZWxlY3RlZExpbmVDb3VudCI6NTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNiMjAxZWY0NDljYmQ1NTQ5MDcyN2ExNjg3YTBiZjFmMjJiM2M5NWYzZDcyMTlmY2VlODAzZDc3NjVlZWFkZjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRlOTVmZjU3M2Q0YTM0ODMzNDI5OGQyMjNlZDAzNTZlOTAzODFmOWZhMmZhMGM1MjZhYzk1MTg0MGUzZDYyMGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgzNGM0OTg0M2YwZTc0N2U1ZDZiN2M4MGYxMjNhZmZhMDQyZWRiNDFhMDAzZWM4MmM5MzFiOWE1OGUyZWI2OTAifQ"
         },
         {
@@ -355,7 +359,7 @@
       "statement": "Reprex classifies per-scenario consolidation memory and walltime as target-revisable HPC settings but treats the time-series consolidation toggle itself as an experiment setting.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/config/reprex_taxonomy.py#L225-L232",
+          "resource": "repo://src/hhemt/config/reprex_taxonomy.py#L226-L233",
           "version": "repo-lines-v1:sha256:09e3b6a4f9a802882e34a6f1c09e04965a6e201d979dbbe36a3cd89aa4b99ef5:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDE3M2UyNzg5YjVlZWMxNTBhNGQ3NzY2ODk4YjA0YjY5MWZkY2M5NmEwZDkxMjMzYjBmNTA1YWRlOWFjNzUyOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzMyYjFiNWRlZjFjYTkyZDU0YmIwNWUzMzU4NTE3ZmM4YWViMzk1ZTRjZTQ0YTU0M2JkN2U4ZWRkMzhhMjM4ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTBjYmFmOWM3Y2MxNDYyMDYwMzYyNjc1NDYzNTcwNTdkY2FiYzhjZDYwOTE4MDlmY2JiZWU3YmE4OGEzMTdmMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWNjMjBkOTI2YjBjMmE1OTNhYWQ2YmFhZjc5MTc1ZTA3MDBiZWY5MDIyOTkzYmMxZmE1MGI5OWUwN2FiM2ExYSJ9"
         },
         {
@@ -401,7 +405,7 @@
       "statement": "Preparation-only executes stage zero on non-removed scenarios, writes adapter, verdicts, and file hashes to the analysis-level preparation record without marking simulations complete, and skips stage execution under dry-run.",
       "evidence": [
         {
-          "resource": "repo://src/hhemt/analysis.py#L2393-L2477",
+          "resource": "repo://src/hhemt/analysis.py#L2398-L2482",
           "version": "repo-lines-v1:sha256:c83d398aef06e6506db9d5e2556cf8670f512de0261c7a99656b8a0f2f9d0396:eyJzZWxlY3RlZExpbmVDb3VudCI6ODUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYyY2M2YjViNWViYTVlZTNhZjc3ZGU4OTZkYTM0NDc2ZDQwZjY4OTY0YTQ4MzQ1N2ZlMzY3NzRhNTE0OWI5ZGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxMDQyNGJkZTNhZDkxZmY4ZGFlYTgxYTRhYTUwNGIyZmU5ZDM3OTIzZjU5Mzc5MTUyZDU0M2Q3YjRkZWFmNzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcwNDA0ZDIxYzAxYTI4YTgxOTgwMmZlNmJjMDg1NzNlZTM2NWU1OTdhZTU0NjI2NWRhNTA3NzAxOTJlNjMxMDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY4MDQyMWMyZDllYjM5ZjYwMGE5OTQwOGI0YWY2NjA4ZjY2ZTMzMDM5ZDgwYTc2MmIyMDIxMTZhMGEzYjU0NTcifQ"
         },
         {
@@ -409,10 +413,30 @@
           "version": "repo-lines-v1:sha256:0187fc4efa40465b76436469a844544199c646289e669cb8b3edc83fcb5006f9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI0MWQ0YWRkNjBiMmZhMTk0NTgyZjVkMjgyZjE1ZjM0ZDVjZDFkZmNhYTc0ZWUyZWU1NTVjZDZkMDNmYWFmZDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZjMmQ3Y2RiOTQzM2MwOGVhNzQ2MWI1M2UxY2M1ZmNhNjEwYmQ2YWFmNDkzMzQ4ODIxMGU1OTJjNjk0MDAzYjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEzZDYxMGE1MjRlMTcwYjc5ZGVlY2IxYTA4YzYxODM1OWJkY2NiNmNhNjdkNzBhYTYyYjBlZmRhZTJiZGE4NDMifQ"
         }
       ]
+    },
+    {
+      "id": "claim_ade9704dfd5849578114932aaba8878c",
+      "statement": "The HEC-RAS pipe surface-storage mapping selects which named storage nodes keep their ponds on the 2D surface instead of in the pipe network.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/config/system.py#L463-L474",
+          "version": "repo-lines-v1:sha256:aca4e4edb370a62b59ebef4d715176b128e10bca56ad0043863ba471a9ec16f1:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdjZmZhMzQ2Njc0OGQzMGZmMDdjMjlkMTc3Y2QyYTEzYWM0ODhkNWVmNTljMjhhMWI3NDcxMjNjNmY3MmVmODUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0MzNkMGVhOWVjZjJmMzljOWE1MDQwNzM5NWVlNDExNzJmZTY4MmM5Yzg4NWEzNTA4Zjc1YmRlZTE1MWVmZmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFiOGVhNjIzMDVkMzEwNjU0NTNkZDEwOWM4YWU5OTY5NDUyMGZhMDEzM2RhYWIyNmFiZTNkMjZlMGFhZWM4ZDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIxMDdhOTQ2NTYxMzFiZjdlMTRmNmI1OWNjZDY5NTFiNTdmNDNjMGQzZjhjMjMzZWU5ZmIzNWZkZTk2MGViYjUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8f9aa3489b10484d82a974327fa4d49c",
+      "statement": "Enabling the ungraded coupling interval override permits SLOT with a coupling interval above 1 and marks consolidated results as ungraded.",
+      "evidence": [
+        {
+          "resource": "repo://src/hhemt/config/analysis.py#L2209-L2219",
+          "version": "repo-lines-v1:sha256:9cd5cfb8b591497a23113977ff301a2533ad9b44671122973df95ec8649cc7cf:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIzYWZhNzRmMDE2ODg1MmEwZWM4NTU4NWViMDBjZTlmM2ZlM2YyMTBjMmYyODI5MDA4OTEzZWIzZmQ5M2M2NTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIzNjQ4ZDAzODllODc2Njc4Mzk0OWJhNjIxMzAwNTFmODY3ZDdiOWY0NGNjZDc4MDdiZDYwNjE0OTBjZDI0YTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFiOGVhNjIzMDVkMzEwNjU0NTNkZDEwOWM4YWU5OTY5NDUyMGZhMDEzM2RhYWIyNmFiZTNkMjZlMGFhZWM4ZDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNjY2YzMjllOWJhZDY2ZTQ4MDQ4NmEwOGM2ZGM4ZmMwYjU3NzNlYjdlYzI4NGZiMjI0OTgxYTJkZWIwMjNmZWMifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-28T14:24:40.127Z"
+    "at": "2027-01-02T05:35:57.396Z"
   }
 }

@@ -5,12 +5,14 @@ description: Local development checks, Rivanna suite scopes, commit-bound releas
 tags: [testing, development, cache, slurm]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-30T05:23:46.972Z
+    at: 2027-01-02T05:35:57.396Z
 sources:
   - id: openwiki-source-ed1ebbfedbbce786426dd817
     resource: repo://.github/rulesets/main.json
   - id: openwiki-source-32dd575794652a24e94320ac
     resource: repo://.github/workflows/release-gate.yml
+  - id: openwiki-source-945455bed9ee01f874157e7b
+    resource: repo://.github/workflows/release-pr-tree-identity.yml
   - id: openwiki-source-ec50205dadc31ac04ae975c2
     resource: repo://.github/workflows/type-gate.yml
   - id: openwiki-source-5fd879e8b1a9ca380f062f2d
@@ -53,7 +55,7 @@ sources:
     resource: repo://src/hhemt/suite/partition.py
   - id: openwiki-source-1eb6a61d042052ba1402c2eb
     resource: repo://uv.lock
-generated: { by: "omp", at: "2026-12-30T05:23:46.972Z" }
+generated: { by: "omp", at: "2027-01-02T05:35:57.396Z" }
 ---
 
 # Development checks, suite campaigns, and fixture caches
@@ -82,6 +84,8 @@ Use `just check --only STEP` for one step or `--workers N` to change fast-slice 
 `just qa` formats and fixes lint and import order, runs the two structural checks, then calls `just check`. `just test PATH` passes a focused selection directly to pytest through the hook environment; `just docs-check` runs `docs_gates.sh`. Pytest discovers under `tests`, retains failed temporary directories, and dumps a traceback after 300 seconds without killing the test. The gated conda recipe uses `--no-capture-output` so detached diagnostics are not trapped in conda's buffers.
 
 The **hosted certified-stack type gate** is neither a hosted pytest run nor the local `static` step. It caches the Conda environment by `environment.yaml`, installs the pinned SWMM packages without dependencies on every run, and points `HHEMT_TY_ENV` at the activated prefix. It checks the generated type overrides, verifies that they are in force, then runs `ty check --error-on-warning`. Reusing the environment does not reuse a type-check verdict. The local static step runs those type checks against an existing prefix alongside the other static checks above.
+
+The former hosted fast and compile pytest workflows (`test.yml` and `compile-tests.yml`) are retired. Use the local checker for the local selection and Rivanna for the compiling or venue-restricted selection. The hosted type gate runs on `develop` pushes and PRs into `develop`, or on manual dispatch; it is not itself a required context in the checked-in `main` ruleset.
 
 **Simulation inventory is not job selection.** Admission reads `tests/simulation_list.txt` as a line list and checks `tests/simulation_census.toml` and `tests/cluster_only_nodes.toml` as separate hand-kept `node.id` lists. The tracked census contract compares the union of listed nodes and holders of completed synthetic fixtures against collection; its `kind` and `fate` classify tests rather than record results. Collection derives `cluster_only` from the cluster list; the `cluster` job itself is defined by the pytest command in `tests/jobs.yml`.
 
@@ -141,6 +145,10 @@ The release gate runs no tests. It reads three inputs tied to the candidate comm
 | `gpu_record.json` | Matching candidate subject, `PASS`, both named GPU tests passed, and no harness findings. |
 
 Put the union and GPU files in `~/.local/state/hhemt/release-evidence/{commit}/`; the local check writes its own record. `python scripts/release_gate.py --candidate REF` evaluates those files (0 admitted, 1 refused, 2 unreadable). `--pack evidence.json` instead extracts the fields needed by the gate without judging them. Dispatch the required `release-gate` workflow on the candidate with the packed file base64-encoded in its `evidence` input. The job decodes it and checks it against `HEAD`. Before tagging a release merge, `just tag` checks that its tree matches `HEAD^2` and repeats the gate against that candidate.
+
+`main` requires `release-gate` and `release-pr-tree-identity` as separate contexts, alongside the anonymization, docs-build, and citation checks. The release gate judges evidence against the candidate; the PR check compares GitHub's computed merge tree with the PR head tree. A mismatch means the candidate's evidence does not cover the tree that would land: bring `main` into `develop` and obtain evidence for the new head. A later push to `main` does not retrigger the check, and the ruleset does not require an up-to-date PR branch.
+
+For focused verification in a full checkout, `tests/test_check_command.py` covers dropped or duplicated slice IDs and record invalidation on source drift. `tests/test_release_gate.py` covers packed-evidence round trips, wrong-commit refusal, and unreadable schemas. `tests/test_compile_venue.py` covers permission to launch inside versus outside pytest. Those are test contracts, not campaign results.
 
 ## Fixture identity and completion
 

@@ -5,7 +5,7 @@ description: Run a portable experiment definition or reproduce a published bundl
 tags: [reproducibility, doi, case-study, bundle, container]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:24:40.127Z
+    at: 2027-01-02T05:35:57.396Z
 sources:
   - id: openwiki-source-7a81d87b7263dea117027463
     resource: repo://docs/how-to/doi-roundtrip-e2e.md
@@ -29,6 +29,8 @@ sources:
     resource: repo://src/hhemt/bundle/_reprex.py
   - id: openwiki-source-503a9ab885e58522492ef290
     resource: repo://src/hhemt/bundle/_sheet.py
+  - id: openwiki-source-84f2133a4654ea7ea78b4b50
+    resource: repo://src/hhemt/config/analysis.py
   - id: openwiki-source-ec1fb0008359ece71e749910
     resource: repo://src/hhemt/config/reprex_taxonomy.py
   - id: openwiki-source-88825e64a5247cf5e2aa69d7
@@ -39,7 +41,7 @@ sources:
     resource: repo://src/hhemt/experiments.py
   - id: openwiki-source-2ab907e5933670879507da45
     resource: repo://src/hhemt/sif/identity.py
-generated: { by: "omp", at: "2026-12-26T05:24:47.952Z" }
+generated: { by: "omp", at: "2027-01-02T05:35:57.396Z" }
 ---
 
 # Case studies and DOI reproduction
@@ -109,9 +111,10 @@ The reprex extractor replaces an existing extraction destination, but refuses a 
 
 | Reprex bucket | Fields and reproduction consequence |
 | --- | --- |
-| Experiment | Keep `hecras_mesh`, `hecras_mannings`, `hecras_pipe_node_min_area_m2`, `hecras_pipe_node_location_override_m`, `hecras_pipe_top_inlet_burial_limit_m`, and `hecras_pipe_top_inlet_burial_exempt_nodes`. Breakline and refinement-region files travel under the nested path policy above; roughness, node area floors, explicit node placements, and burial rules are experiment settings, not target-cluster amendments. |
+| Experiment | Keep `hecras_mesh`, `hecras_mannings`, `hecras_equation_set`, `hecras_pipe_equation_set`, and the pipe node area, location, and inlet burial settings. Keep `hecras_pipe_surface_storage_node_area_m2`: it selects which named ponds are held on the 2D surface instead of in the pipe network. Breakline and refinement-region files travel under the nested path policy above. |
 | Experiment | Keep `solver_images`: the per-adapter, per-stage declarations pin the executable or image digest. The declaration does not package the engine directory or guarantee the corresponding SIF exists on the target. |
 | Experiment | Keep coupled capture switches and diagnostic links, node-volume and exchange-hold settings, conduit attribution and node tracing, hydraulic hypothesis switches including `swmm_stock_ponding` and `swmm_flood_head_cap`, coupling interval/lag, substep and flood booking, report step, solver C flags, and launch-evidence settings `require_launch_provenance` and `hecras_solve_requires_launch_manifest`. These control the run, the evidence it requires, or the outputs it produces. |
+| Experiment | Keep the coupled solver's node-area, end-of-step exchange, exact node-volume, and slot flow-area switches, and its conduit momentum capture setting. `swmm_allow_ungraded_coupling_interval` is also an experiment setting: it allows SLOT with a coupling interval above 1 and labels consolidated results as ungraded. |
 | HPC | `hecras_threads`, `n_omp_threads`, `prepare_runtime_min`, `hpc_time_min_per_sim`, queue and retry controls are carried settings that the reproducer can revisit for the target; the real HPC profile is external. The per-scenario consolidation memory and runtime fields are also HPC settings, unlike `toggle_consolidate_timeseries`, which is an experiment setting. |
 
 Stage assets are separate from ingest's standard SIF matrix rebuild. Obtain the Wine preparation SIF externally and file it under the target `container.sif_root` with `hhemt import-image`. Supply the solve SIF the same way, or install the native engine where the solve entry can resolve it. Stage verification hashes the actual image or executable against the declared pin and reports the adapter and stage on mismatch. This requirement can apply even when the analysis is marked `native`, since a launch stage can name its own image.

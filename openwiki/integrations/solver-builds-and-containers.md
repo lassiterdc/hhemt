@@ -5,7 +5,7 @@ description: Native TRITON and SWMM builds, HEC-RAS geometry preparation and sta
 tags: [solver, compilation, containers, apptainer, identity]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-30T05:23:46.972Z
+    at: 2027-01-02T05:35:57.396Z
 sources:
   - id: openwiki-source-9b00d480292dea607c832ef8
     resource: repo://containers/README.md
@@ -21,6 +21,8 @@ sources:
     resource: repo://src/hhemt/adapters/_hecras_family.py
   - id: openwiki-source-a342decbf98cd6d81c16811d
     resource: repo://src/hhemt/adapters/base.py
+  - id: openwiki-source-f425baa24a8f3742358b8875
+    resource: repo://src/hhemt/adapters/hecras2d.py
   - id: openwiki-source-27aa71ade9d5e148a1f5cfc6
     resource: repo://src/hhemt/adapters/hecras2dpipe.py
   - id: openwiki-source-a1a58a4305a84c6533b8a485
@@ -59,9 +61,11 @@ sources:
     resource: repo://src/hhemt/sif/transaction.py
   - id: openwiki-source-e026674a4e4c40d1fa882dd1
     resource: repo://src/hhemt/system.py
+  - id: openwiki-source-26a764e36745544ab264a8b2
+    resource: repo://src/hhemt/triton_cfg.py
   - id: openwiki-source-5fee4361564019699ffd6a76
     resource: repo://src/hhemt/validation.py
-generated: { by: "omp", at: "2026-12-30T05:23:46.972Z" }
+generated: { by: "omp", at: "2027-01-02T05:35:57.396Z" }
 ---
 
 # Solver builds and container identity
@@ -88,7 +92,7 @@ With `require_launch_provenance` enabled, a `tritonswmm` launch checks provenanc
 
 In native setup, `--build-hecras2d`, `--build-hecras2dloose`, and `--build-hecras2dpipe` request terrain and preprocessed geometry for their respective adapters, not compilation of HEC-RAS. Without a request, provisioning checks for a successful shared preparation record and the geometry HDF, and names the flag if those are missing. Events reuse the shared artifacts and preprocess their own plans.
 
-The shared directory is keyed by mesh mode and variable-mesh settings where applicable, prepared grid, HEC-RAS release, inflow source, effective roughness identity, and the shipped preparation-script digest. The land-cover roughness identity includes the prepared roughness raster's hash and class step. The pipe adapter also keys the directory on the SWMM model, supplied supplementary CSVs, pipe translator source, node minimum areas and location overrides, any burial limit, and any nonempty exemption list.
+The shared directory is keyed by mesh mode and variable-mesh settings where applicable, prepared grid, HEC-RAS release, inflow source, effective roughness identity, shipped preparation-script digest, and the effective terrain's shape and values after footprint treatment. The land-cover roughness identity includes the prepared roughness raster's hash and class step. The pipe adapter also keys the directory on the SWMM model, supplied supplementary CSVs, pipe translator source, node minimum areas and location overrides, any burial limit, and nonempty exemption and surface-storage maps. A changed effective DEM on the same grid, or a changed preparation script, selects a different directory: run the relevant `--build-hecras*` setup flag before preparing events. Replacing or reimporting a solver image does not perform that geometry build.
 
 The shared build and per-event plan preprocessing run in the user-provisioned Wine `prepare` image. A new shared build requires both `solver_images.<key>` stage entries to be configured, but it executes only `prepare`. An event's native `solve` stage runs `RasUnsteady` in a separate image or a user-installed engine directory; the alternate pipe Wine route runs Ras.exe and refuses an engine directory for that stage. These per-adapter entries identify execution artifacts, not shared geometry freshness, and are distinct from the partition-derived TRITON SIF. The native solve recipe takes the user-supplied Linux solver and adds two MKL vector-math libraries from a pinned, checksum-verified wheel. See [HEC-RAS adapters](hec-ras-adapters.md) for the stage completion checks.
 
@@ -123,6 +127,8 @@ Both wrappers receive the configured, system, and analysis binds. Serial-only ad
 To file a user-built SIF, run `hhemt import-image PATH --hpc-system-config PROFILE`, then use the printed SHA-256 in `system_config.solver_images[adapter_key][stage_name]`. A stage entry can instead identify a user-installed engine with `engine_dir`, `executable`, and `sha256`. Preflight resolves and rehashes the image or engine file and reports mismatches against the adapter and stage. The engine entry supplies a provisioning route and validation target; the adapter still owns the executable it puts in the launch chain.
 
 Image integrity does not imply solver support for every configuration key. The coupling list, DEM-derived rims, and driven-stage outfalls are separate feature gates; the Norfolk commit `bc7936957a20` appears in each corresponding container allowlist. The driven-stage check requires the image's recorded TRITON SHA to equal the configured pin and be explicitly listed, not merely be newer. This is not approval for unrelated switches such as a per-node manhole table.
+
+Scenario preparation checks each requested diagnostic or coupling option that would write a TRITON CFG line. For these options, a native build needs the checkout's `src/config_utils.h` to read the key; a container needs its recorded TRITON SHA to equal the system pin and belong to the option's allowlist. The lists for `swmm_node_volume_exact`, `swmm_slot_full_area_flow`, and `swmm_diagnostic_conduit_momentum` are empty, so setting any of them currently refuses the container route even when image identity passes. This is a capability check, not a numerical grade.
 
 ## Reproduction and verification limits
 
