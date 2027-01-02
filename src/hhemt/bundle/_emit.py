@@ -65,9 +65,12 @@ from hhemt.bundle._reprex_gate import (
     scan_binary_member,
 )
 from hhemt.bundle._sheet import (
+    MEMBER_CONFIGS_DIR,
+    SYSTEM_CONFIG_COLUMN,
     CellKey,
     carried_sheet_name,
     iter_path_cells,
+    member_config_key,
     nonempty_cells,
     read_sheet,
     resolve_cell,
@@ -1475,6 +1478,11 @@ def _scrub_user_bucket_fields(cfg_dict: dict, *, cfg_model: type[cfgBaseModel]) 
     return out
 
 
+#: Nested names the manifest's ``bundle_root_invariants`` lists only when the config states a value, so the manifest of
+#: an analysis without these inputs is what it was before they had a policy.
+_RECORDED_ONLY_WHEN_SET = frozenset({"surface_preparation.storage.fill_layer", "supplementary_inputs.{*}.{*}.{*}"})
+
+
 def _rewrite_paths_to_relative(
     cfg_dict: dict,
     cfg_model: type[cfgBaseModel],
@@ -1518,7 +1526,8 @@ def _rewrite_paths_to_relative(
             system_root=system_root,
         )
         put_path_field(out, name, new_value)
-        invariants[policy.value].append(name)
+        if value not in (None, []) or name not in _RECORDED_ONLY_WHEN_SET:
+            invariants[policy.value].append(name)
 
     return RewriteResult(cfg_dict=out, invariants=invariants)
 
@@ -1987,28 +1996,6 @@ def _scan_planned_declared_inputs(
             _scan_bytes(arcname, source)
 
 
-def _refuse_system_config_yaml_cells(df) -> None:
-    """Refuse a sweep sheet with a non-empty ``system_config_yaml`` cell: the emit cannot carry what it names.
-
-    A per-member system YAML holds its own path fields, which the emit neither carries nor rewrites, so no such
-    sheet can be bundled.
-    """
-    from hhemt.exceptions import ConfigurationError
-
-    if "system_config_yaml" not in df.columns:
-        return
-    for member, text in nonempty_cells(df, "system_config_yaml"):
-        raise ConfigurationError(
-            field="sensitivity_analysis.system_config_yaml",
-            message=(
-                f"member {member}: the sweep sheet names a per-member system config ({text!r}); that file holds its "
-                "own path fields, which the bundle emit neither carries nor rewrites, so a sheet with a "
-                "system_config_yaml cell cannot be bundled."
-            ),
-            fix_hint="sweep the system fields in system.{field} columns instead of naming a system config file",
-        )
-
-
 def _plan_declared(
     analysis: TRITONSWMM_analysis,
     exclude_config: BundleExcludeConfig | None = None,
@@ -2039,11 +2026,19 @@ def _plan_declared(
     (``carried_sheet_name``), and ``cells`` maps each cell to that name for the rewrite of the carried sheet
     (``_rewrite_carried_sheets``). A relative cell resolves by ``sheet_base_dir``'s one rule.
 
+    A ``system_config_yaml`` cell names a member's own system config. Each such member gets a rewritten copy at
+    ``member_configs/{member}.yaml``: every carried Path field of that config is a declared input under
+    ``sheet_inputs/`` like a sheet cell (the SWMM model with its FILE rows rewritten, as the main one is), except a
+    file the main system config already carries for the same field, which keeps that name. ``system_directory``
+    keeps the producer's sharing: ``.`` for the main one, else ``member_systems/{first member naming it}``. Both
+    keep the setup-shared fields equal where they were equal, so a sweep that passes preflight still does. The
+    software folders are null, and the cell names the copy.
+
     Raises:
         ConfigurationError: if an excluded input has no coordinate block, or resolves to a
             DIRECTORY (sha256 is undefined over a tree, so the by-reference record could not
-            be integrity-pinned); if a sweep-sheet cell names a missing file or a directory, or the sheet carries a
-            ``system_config_yaml`` cell; if an excluded field's sheet cells name two different files of one basename.
+            be integrity-pinned); if a sweep-sheet cell or a member config names a missing file or a directory;
+            if an excluded field's sheet cells name two different files of one basename.
             All are fail-closed: the toolkit MUST NOT emit a bundle
             that neither carries nor properly references a declared input -- that defect
             would surface only after a DOI had been minted.
@@ -2059,7 +2054,7 @@ def _plan_declared(
     # (field, basename) -> (sha256, source, came from the sweep sheet): one coordinate block describes one file.
     by_reference: dict[tuple[str, str], tuple[str, Path, bool]] = {}
 
-    def _carry(name: str, src: Path, rel: str, excluded: bool, *, from_sheet: bool) -> None:
+    def _carry(name: str, src: Path, rel: str, excluded: bool, *, from_sheet: bool, rewrite_model: bool) -> None:
         if excluded:
             ref = exclude_config.refs_for(name, src.name)
             if ref is None:
@@ -2116,7 +2111,7 @@ def _plan_declared(
             return
 
         planned.append(_PlannedInput(src=src, rel=rel, is_dir=src.is_dir()))
-        if name == "SWMM_model" and not from_sheet and src.is_file():
+        if name == "SWMM_model" and rewrite_model and src.is_file():
             # The carried model is its rewritten copy, with every FILE row under a toolkit-minted
             # name; every engine-opened input lands under that name beside the carried model.
             swmm_plan = plan_model(src)
@@ -2129,6 +2124,61 @@ def _plan_declared(
             return
         for sidecar in shapefile_sidecars(src):
             planned.append(_PlannedInput(src=sidecar, rel=str(Path(rel).with_suffix(sidecar.suffix)), is_dir=False))
+
+    known: set[str] = set()  # sheet_inputs names already planned: members naming one file share one entry
+    # (field, file) -> the name the main system config carries it under.
+    main_names: dict[tuple[str, Path], str] = {}
+    # Producer system directory -> the bundled one; the main one is the bundle root.
+    system_dirs: dict[Path, str] = {system_root: "."}
+
+    def _carry_by_content(field: str, text: str, src: Path, where: str, *, rewrite_model: bool) -> str:
+        """Plan the file ``src`` that ``where`` names as ``text``; return its ``sheet_inputs/`` name."""
+        if not src.exists() or src.is_dir():
+            raise ConfigurationError(
+                field="sensitivity_analysis.path_cell",
+                message=(
+                    f"{where}: {text!r} names "
+                    + (f"a directory ({src})" if src.exists() else f"a file that does not exist ({src})")
+                    + ", so the bundle cannot carry it."
+                ),
+                fix_hint="correct the value so it names an existing file",
+            )
+        rel = carried_sheet_name(field.split(".")[0], src)
+        if rel not in known:
+            known.add(rel)
+            excluded = exclude_config is not None and exclude_config.excludes(field)
+            _carry(field, src, rel, excluded, from_sheet=True, rewrite_model=rewrite_model)
+        return rel
+
+    def _member_config_bytes(member: str, source: Path) -> bytes:
+        """The rewritten system config of ``member``; plans every file it names."""
+        import yaml
+
+        from hhemt.config.loaders import yaml_to_model
+        from hhemt.config.system import system_config
+
+        data = yaml_to_model(source, system_config, existence="metadata").model_dump(mode="json")
+        for name in enumerate_path_fields(system_config):
+            policy = _PATH_FIELD_POLICY[name]
+            value = get_path_field(data, name)
+            if policy is PathPolicy.FORCED_DOT:
+                producer_dir = _declared_preimage(value, analysis_root)
+                put_path_field(data, name, system_dirs.setdefault(producer_dir, f"member_systems/{member}"))
+            elif policy is PathPolicy.IS_NONE_ACCEPTABLE:
+                put_path_field(data, name, None)
+            elif policy in _SELF_CONTAINED_POLICIES and value is not None:
+                carried = []
+                for elem in value if isinstance(value, list) else [value]:
+                    if elem is None:
+                        carried.append(None)
+                        continue
+                    file = _declared_preimage(elem, analysis_root)
+                    where = f"member {member}, system config field {name}"
+                    carried.append(
+                        main_names.get((name, file)) or _carry_by_content(name, elem, file, where, rewrite_model=True)
+                    )
+                put_path_field(data, name, carried if isinstance(value, list) else carried[0])
+        return yaml.safe_dump(_scrub_user_bucket_fields(data, cfg_model=system_config), sort_keys=False).encode()
 
     for cfg in (analysis._system.cfg_system, analysis.cfg_analysis):
         for name in enumerate_path_fields(type(cfg)):
@@ -2147,7 +2197,9 @@ def _plan_declared(
                 rel = _rewrite_absolute_to_relative(str(src), analysis_root=analysis_root, system_root=system_root)
                 if not isinstance(rel, str) or Path(rel).is_absolute():
                     continue  # unresolvable dest; leave for the ingest fail-closed gate
-                _carry(name, src, rel, excluded, from_sheet=False)
+                if cfg is analysis._system.cfg_system:
+                    main_names[(name, src)] = rel
+                _carry(name, src, rel, excluded, from_sheet=False, rewrite_model=True)
 
     cells: dict[CellKey, str] = {}
     sheet_rel: str | None = None
@@ -2161,30 +2213,30 @@ def _plan_declared(
                 str(sheet_src), analysis_root=analysis_root, system_root=system_root
             )
             sheet_rel = carried if isinstance(carried, str) and not Path(carried).is_absolute() else None
-        df = read_sheet(sheet_src)
-        _refuse_system_config_yaml_cells(df)
+        # member_id is read as text so it matches the cell the sheet rewrite finds it in (007 stays 007).
+        df = read_sheet(sheet_src, dtype={"member_id": str})
         base = sheet_base_dir(sheet_src, analysis_dir=analysis_root)
         columns = sheet_path_columns()
-        known: set[str] = set()
         for member, column, text in iter_path_cells(df):
-            field = columns[column][1]
             src = Path(resolve_cell(text, base)).resolve()
-            if not src.exists() or src.is_dir():
-                raise ConfigurationError(
-                    field="sensitivity_analysis.path_cell",
-                    message=(
-                        f"member {member}, column {column}: the cell {text!r} names "
-                        + (f"a directory ({src})" if src.exists() else f"a file that does not exist ({src})")
-                        + ", so the bundle cannot carry it."
-                    ),
-                    fix_hint="correct the cell so it names an existing file",
-                )
-            rel = carried_sheet_name(field, src)
+            rel = _carry_by_content(
+                columns[column][1], text, src, f"member {member}, column {column}", rewrite_model=False
+            )
             cells[(column, text)] = rel
             cells[(column, str(src))] = rel
-            if rel not in known:
-                known.add(rel)
-                _carry(field, src, rel, exclude_config is not None and exclude_config.excludes(field), from_sheet=True)
+        if SYSTEM_CONFIG_COLUMN in df.columns:
+            for member, text in nonempty_cells(df, SYSTEM_CONFIG_COLUMN):
+                source = Path(resolve_cell(text, base)).resolve()
+                if not source.is_file():
+                    raise ConfigurationError(
+                        field=f"sensitivity_analysis.{SYSTEM_CONFIG_COLUMN}",
+                        message=f"member {member}: {SYSTEM_CONFIG_COLUMN} does not exist at {source}.",
+                    )
+                rel = f"{MEMBER_CONFIGS_DIR}/{member}.yaml"
+                planned.append(
+                    _PlannedInput(src=source, rel=rel, is_dir=False, data=_member_config_bytes(member, source))
+                )
+                cells[member_config_key(member, text)] = rel
     return _DeclaredPlan(planned, deposits, cells, sheet_rel)
 
 

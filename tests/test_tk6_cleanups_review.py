@@ -42,7 +42,7 @@ _DELETED_HELPERS = ("compile_and_preprocess_all_targets", "compile_TRITON_SWMM_f
 
 def _revert_yaml_row_comparison(monkeypatch) -> None:
     """The pre-change behaviour: no YAML row's config reaches the setup-shared comparison."""
-    monkeypatch.setattr(validation_mod, "_load_yaml_row_system_configs", lambda _df: {})
+    monkeypatch.setattr(validation_mod, "_load_yaml_row_system_configs", lambda *_args: {})
 
 
 def _verdict(result) -> list[tuple[str, str, str | None, str | None]]:

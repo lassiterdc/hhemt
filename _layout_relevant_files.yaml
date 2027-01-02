@@ -6058,3 +6058,7 @@ non_breaking_allowlist:
     layout_signature: 0ba8c215fd9de6f837e7bcf9f5ab9759a65788a566d713cf3e48c343768dae04
     justification: |-
       Buckets the new optional hecras_pipe_surface_storage_node_area_m2 field as an experiment field; static classifier table only, no on-disk layout moves.
+  - path: src/hhemt/sensitivity_analysis.py
+    layout_signature: b7aa9f48f3b9c87b2502545824d4342244ff68ccf1d8ab17835cbb1ae8e29e2f
+    justification: |-
+      The system_config_yaml loader resolves a bundled member config against the bundle root; no on-disk path, name or field of an analysis changes.

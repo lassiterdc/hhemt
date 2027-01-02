@@ -69,10 +69,22 @@ class PathPolicy(StrEnum):
 #: fans out over a list (``get_path_field``). ``enumerate_path_fields`` lists these beside the top-level Path
 #: fields of a model that declares the sub-model, so the policy, the rewrite and the harvest see each one.
 _NESTED_PATH_FIELDS: dict[str, tuple[str, ...]] = {
-    "surface_preparation": ("surface_preparation.sources[*].path", "surface_preparation.footprints.path"),
+    "surface_preparation": (
+        "surface_preparation.sources[*].path",
+        "surface_preparation.footprints.path",
+        "surface_preparation.storage.fill_layer",
+    ),
+    # Adapter key, then declared input name, then element kind: each leaf is one CSV.
+    "supplementary_inputs": ("supplementary_inputs.{*}.{*}.{*}",),
     "prebuilt_model_directories": ("prebuilt_model_directories.{*}.path",),
     "initial_condition": ("initial_condition.path", "initial_condition.polygons"),
     "hecras_mesh": ("hecras_mesh.breaklines[*].path", "hecras_mesh.refinement_regions[*].path"),
+}
+
+#: Path leaves of the two config models that carry NO policy, each with the reason. Every other Path leaf is in
+#: ``_PATH_FIELD_POLICY``; ``tests/test_bundle_member_configs.py`` walks the models and fails on a leaf in neither.
+_PATH_LEAF_REASONS: dict[str, str] = {
+    "solver_images.{*}.{*}.engine_dir": "names an engine installed outside the toolkit, not an input to carry",
 }
 
 # Per-field policy table. Keys mirror the Pydantic field names on
@@ -83,6 +95,8 @@ _PATH_FIELD_POLICY: dict[str, PathPolicy] = {
     "watershed_gis_polygon": PathPolicy.BUNDLE_RELATIVE,
     "surface_preparation.sources[*].path": PathPolicy.BUNDLE_RELATIVE_LIST,
     "surface_preparation.footprints.path": PathPolicy.BUNDLE_RELATIVE_OR_NONE,
+    "surface_preparation.storage.fill_layer": PathPolicy.BUNDLE_RELATIVE_OR_NONE,
+    "supplementary_inputs.{*}.{*}.{*}": PathPolicy.BUNDLE_RELATIVE_LIST,
     "hecras_mesh.breaklines[*].path": PathPolicy.BUNDLE_RELATIVE_LIST,
     "hecras_mesh.refinement_regions[*].path": PathPolicy.BUNDLE_RELATIVE_LIST,
     "landuse_lookup_file": PathPolicy.BUNDLE_RELATIVE_OR_NONE,
@@ -196,6 +210,18 @@ _EXCLUDABLE_CATALOG: dict[str, ExcludableInput] = {
         reproducibility_cost=(
             "Modest. Excluding it makes a reproduced run need an input_deposit fetch before the footprint "
             "layer can be built."
+        ),
+    ),
+    "surface_preparation.storage.fill_layer": ExcludableInput(
+        description="The storage-fill polygon layer of the surface preparation, when the stanza has a storage section.",
+        reproducibility_cost=(
+            "Small. Excluding it makes a reproduced run need an input_deposit fetch before the terrain can be filled."
+        ),
+    ),
+    "supplementary_inputs.{*}.{*}.{*}": ExcludableInput(
+        description="The per-element CSVs an adapter reads beside the SWMM model (a LIST, one per input).",
+        reproducibility_cost=(
+            "Small. Excluding them makes a reproduced run need an input_deposit fetch before the adapter can prepare."
         ),
     ),
     "hecras_mesh.breaklines[*].path": ExcludableInput(
@@ -454,6 +480,13 @@ def put_path_field(out: dict, name: str, new_value: Any) -> None:
         star = step.endswith("[*]")
         key = step[:-3] if star else step
         if index == len(steps) - 1:
+            if step == "{*}":
+                # A terminal mapping fan-out replaces the values, in the order ``get_path_field`` read them.
+                assert values is not None, "a fan-out name takes a list"
+                for node in nodes:
+                    for entry in node:
+                        node[entry] = next(values)
+                return
             for node in nodes:
                 value = next(values) if values is not None else new_value
                 # The other variant of a discriminated stanza has no such key; writing None would invent a field.

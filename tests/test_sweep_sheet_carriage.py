@@ -473,7 +473,7 @@ def _rewrite_sheet(sweep: Sweep, columns: list[str], rows: list[list], **kwargs)
     write_sheet(sweep.sheet, sweep.form, columns, rows, **kwargs)
 
 
-def test_a_system_config_yaml_cell_is_refused_naming_the_member(tmp_path: Path) -> None:
+def test_a_system_config_yaml_cell_naming_no_file_is_refused_naming_the_member(tmp_path: Path) -> None:
     sweep, model = _clean_sweep(tmp_path)
     cols = ["member_id", "system.SWMM_model", "system_config_yaml"]
     _rewrite_sheet(sweep, cols, [["m1", str(model), None]])

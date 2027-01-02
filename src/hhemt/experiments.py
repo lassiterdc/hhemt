@@ -987,6 +987,7 @@ class TRITON_SWMM_experiment:
             PathPolicy,
             enumerate_path_fields,
             get_path_field,
+            rebase_bundle_relative_paths,
         )
         from hhemt.config.analysis import analysis_config
         from hhemt.config.system import system_config
@@ -998,11 +999,8 @@ class TRITON_SWMM_experiment:
         }
         missing: list[tuple[str, str]] = []
         unreadable_shapefiles: list[str] = []
-        for cfg_path, cfg_model in (
-            (system_config_path, system_config),
-            (analysis_config_path, analysis_config),
-        ):
-            data = yaml.safe_load(Path(cfg_path).read_text())
+
+        def _check(data: dict, cfg_model: type, suffix: str = "") -> None:
             for name in enumerate_path_fields(cfg_model):
                 if _PATH_FIELD_POLICY.get(name) not in carried:
                     continue
@@ -1013,24 +1011,43 @@ class TRITON_SWMM_experiment:
                     if v is None:
                         continue
                     if not Path(v).exists():
-                        missing.append((name, str(v)))
+                        missing.append((f"{name}{suffix}", str(v)))
                     else:
                         from hhemt.bundle._emit import shapefile_missing_required_sidecars
 
                         lacking = shapefile_missing_required_sidecars(Path(v))
                         if lacking:
-                            unreadable_shapefiles.append(f"{name}: {v} (no {' or '.join(lacking)} beside it)")
+                            unreadable_shapefiles.append(f"{name}{suffix}: {v} (no {' or '.join(lacking)} beside it)")
+
+        _check(yaml.safe_load(Path(system_config_path).read_text()), system_config)
+        _check(yaml.safe_load(Path(analysis_config_path).read_text()), analysis_config)
 
         # The sweep sheet's Path cells (bundle._sheet). The reconstituted analysis config names the carried sheet by an
         # absolute path under the bundle root, and each cell of it resolves against that root, so a cell whose file the
         # bundle does not carry is reported with its member and column and goes through the same deposit fetch.
-        from hhemt.bundle._sheet import iter_path_cells, read_sensitivity_sheet
+        from hhemt.bundle._sheet import (
+            SYSTEM_CONFIG_COLUMN,
+            iter_path_cells,
+            nonempty_cells,
+            read_sensitivity_sheet,
+        )
 
         analysis_data = yaml.safe_load(Path(analysis_config_path).read_text())
         sheet = analysis_data.get("sensitivity_analysis")
         if analysis_data.get("toggle_sensitivity_analysis") and sheet is not None and Path(sheet).is_file():
             sheet_bundle_root = Path(system_config_path).parent
-            for member, column, text in iter_path_cells(read_sensitivity_sheet(sheet, bundle_root=sheet_bundle_root)):
+            df = read_sensitivity_sheet(sheet, bundle_root=sheet_bundle_root)
+            # Each member's own system config, and every input it names, resolved against the same bundle root.
+            if SYSTEM_CONFIG_COLUMN in df.columns:
+                for member, text in nonempty_cells(df, SYSTEM_CONFIG_COLUMN):
+                    if not Path(text).is_file():
+                        missing.append((f"{SYSTEM_CONFIG_COLUMN} (member {member})", text))
+                        continue
+                    raw = rebase_bundle_relative_paths(
+                        yaml.safe_load(Path(text).read_text()), system_config, sheet_bundle_root.resolve()
+                    )
+                    _check(raw, system_config, f" (member {member})")
+            for member, column, text in iter_path_cells(df):
                 label = f"{column} (member {member})"
                 if not Path(text).exists():
                     missing.append((label, text))

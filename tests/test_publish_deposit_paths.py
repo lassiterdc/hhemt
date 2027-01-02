@@ -128,7 +128,13 @@ def _every_path_field_absolute(tmp_path: Path) -> SimpleNamespace:
             "surface_preparation": {
                 **surface_stanza(str(_put(out / "dem.tif"))),
                 "footprints": {"path": str(_put(out / "footprints.gpkg"))},
+                "storage": {
+                    "fill_layer": str(_put(out / "fill.geojson")),
+                    "node_attribute": "node",
+                    "fill_elevation_attribute": "elev",
+                },
             },
+            "supplementary_inputs": {"hecras2dpipe": {"pipe": {"node": str(_put(out / "pipes.csv"))}}},
             "landuse_lookup_file": str(_put(sd / "gis" / "lu.csv")),
             "SWMM_model": str(_put(out / "model.inp")),
             "swmm_coupling_mode": "list",

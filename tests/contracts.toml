@@ -123,3 +123,4 @@ swmm-shaft-water-balance = "Shaft water is summed only over normal unponded step
 member-system-setup-check = "System-setup validation reads each sensitivity member's own system rasters, including for members removed after consolidation."
 coupling-setting-surface = "A coupling setting refuses an out-of-domain value; a departing setting that has cfg lines adds exactly those to the coupled cfg and none to the TRITON-only cfg; a default named explicitly writes nothing; and preflight refuses a setting that acts on the coupled model when that model is off."
 analysis-field-unit-census = "Deleting any one entry of the analysis field unit table makes the unit census fail naming it."
+bundle-member-configs = "A bundle of a sweep whose members are named by system_config_yaml holds every member's inputs, no producer path and member configs that load from another folder, and every Path leaf of both config models has a bundle path policy or a stated reason."

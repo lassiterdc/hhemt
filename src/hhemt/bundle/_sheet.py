@@ -24,7 +24,12 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 from hhemt.bundle._archive import write_zip
-from hhemt.bundle._path_policy import _PATH_FIELD_POLICY, PathPolicy, enumerate_path_fields
+from hhemt.bundle._path_policy import (
+    _PATH_FIELD_POLICY,
+    PathPolicy,
+    enumerate_path_fields,
+    rebase_bundle_relative_paths,
+)
 from hhemt.version_migration.constants import BUNDLE_MANIFEST_FILENAME
 
 if TYPE_CHECKING:
@@ -32,6 +37,12 @@ if TYPE_CHECKING:
 
 #: Bundle-root folder the emit carries a sweep sheet's input files under.
 SHEET_INPUTS_DIR = "sheet_inputs"
+
+#: The sheet column that names a member's own system config file.
+SYSTEM_CONFIG_COLUMN = "system_config_yaml"
+
+#: Bundle-root folder the emit writes each member's rewritten system config under.
+MEMBER_CONFIGS_DIR = "member_configs"
 
 #: A cell keyed by ``(column, cell text)``: the pair the planner maps to a bundle name and the rewrite looks up.
 CellKey = tuple[str, str]
@@ -63,16 +74,24 @@ def sheet_path_columns() -> dict[str, tuple[str, str]]:
     return columns
 
 
-def read_sheet(path: Path | str):
+def member_config_key(member: str, text: str) -> CellKey:
+    """The cell-map key of one member's ``system_config_yaml`` cell.
+
+    Keyed by member as well as text, because two members that name one file get one carried config each.
+    """
+    return (f"{SYSTEM_CONFIG_COLUMN}[{member}]", text)
+
+
+def read_sheet(path: Path | str, **read_kwargs):
     """Read a sweep sheet by its lower-cased extension: ``.csv`` and ``.xlsx`` (sheet 0), as production does."""
     import pandas as pd
 
     path = Path(path)
     extension = path.name.lower().split(".")[-1]
     if extension == "csv":
-        return pd.read_csv(path)
+        return pd.read_csv(path, **read_kwargs)
     if extension == "xlsx":
-        return pd.read_excel(path)
+        return pd.read_excel(path, **read_kwargs)
     raise ValueError("File extension not recognized for file defining sensitivity analysis.")
 
 
@@ -117,16 +136,47 @@ def is_empty_cell(value) -> bool:
 def read_sensitivity_sheet(
     path: Path | str, *, analysis_dir: Path | str | None = None, bundle_root: Path | str | None = None
 ):
-    """``read_sheet`` with every relative Path cell resolved by ``resolve_cell``: the one reader of a sweep sheet."""
+    """``read_sheet`` with every relative Path cell, ``system_config_yaml`` included, resolved by ``resolve_cell``:
+    the one reader of a sweep sheet."""
     df = read_sheet(path)
     base = sheet_base_dir(path, analysis_dir=analysis_dir, bundle_root=bundle_root)
     if base is None:
         return df
-    for column in sheet_path_columns():
+    for column in (*sheet_path_columns(), SYSTEM_CONFIG_COLUMN):
         if column not in df.columns:
             continue
         df[column] = df[column].map(lambda v: v if is_empty_cell(v) else resolve_cell(str(v), base))
     return df
+
+
+def load_member_system_config(yaml_path: Path | str, *, primary=None):
+    """The system config a ``system_config_yaml`` cell names: the one loader of a member's own config.
+
+    Inside a bundle the file's relative paths resolve against the bundle root, and a software folder the emit nulled
+    takes ``primary``'s (the master system config). Outside a bundle it is ``load_system_config`` unchanged.
+    """
+    import pydantic
+    import yaml
+
+    from hhemt.config.loaders import load_system_config
+    from hhemt.config.system import system_config
+    from hhemt.exceptions import ConfigurationError
+
+    yaml_path = Path(yaml_path)
+    root = find_bundle_root(yaml_path)
+    if root is None:
+        return load_system_config(yaml_path)
+    raw = rebase_bundle_relative_paths(yaml.safe_load(yaml_path.read_text()), system_config, root)
+    if primary is not None:
+        for field in ("SWMM_software_directory", "TRITONSWMM_software_directory"):
+            if raw.get(field) is None:
+                raw[field] = getattr(primary, field)
+    try:
+        return system_config.model_validate(raw)
+    except pydantic.ValidationError as exc:
+        raise ConfigurationError(
+            field=yaml_path.name, message=f"schema violation: {exc}", config_path=yaml_path
+        ) from exc
 
 
 def nonempty_cells(df: pd.DataFrame, column: str) -> Iterator[tuple[str, str]]:
@@ -232,6 +282,11 @@ def _serialize_csv_field(text: str, was_quoted: bool) -> str:
     return text
 
 
+def _mapped(mapping: Mapping[CellKey, str], column: str, text: str, member: str) -> str | None:
+    key = member_config_key(member, text) if column == SYSTEM_CONFIG_COLUMN else (column, text)
+    return mapping.get(key)
+
+
 def rewrite_csv_text(text: str, mapping: Mapping[CellKey, str]) -> str:
     """``text`` with every mapped path cell replaced; every other byte is untouched.
 
@@ -239,7 +294,7 @@ def rewrite_csv_text(text: str, mapping: Mapping[CellKey, str]) -> str:
     ``007`` keep their bytes. A record holding a mapped cell has only that cell's span re-serialized, quoted when it
     was quoted or when the new text needs it. A mapped cell that spans a line ending is refused.
     """
-    columns = sheet_path_columns()
+    columns = {*sheet_path_columns(), SYSTEM_CONFIG_COLUMN}
     body = text[1:] if text.startswith("\ufeff") else text
     offset = len(text) - len(body)
     records = _parse_csv(body)
@@ -254,10 +309,10 @@ def rewrite_csv_text(text: str, mapping: Mapping[CellKey, str]) -> str:
             if i >= len(record):
                 continue
             field = record[i]
-            new = mapping.get((column, field.value))
+            member = record[member_idx].value if member_idx is not None and member_idx < len(record) else str(row_no)
+            new = _mapped(mapping, column, field.value, member)
             if new is None:
                 continue
-            member = record[member_idx].value if member_idx is not None and member_idx < len(record) else str(row_no)
             if any(c in body[field.start : field.end] for c in "\r\n"):
                 raise _refuse(
                     f"member {member}, column {column}: the cell {field.value!r} spans a line ending, so the carried "
@@ -363,7 +418,7 @@ def rewrite_xlsx_bytes(data: bytes, mapping: Mapping[CellKey, str]) -> bytes:
     every other part are copied byte for byte. ``docProps/core.xml`` and ``docProps/app.xml`` are normalized (the
     producer's name and the wall-clock stamps), and the container is rewritten by ``bundle._archive.write_zip``.
     """
-    columns = sheet_path_columns()
+    columns = {*sheet_path_columns(), SYSTEM_CONFIG_COLUMN}
     with zipfile.ZipFile(io.BytesIO(data)) as zf:
         sheet_name = _first_sheet_member(zf)
         sheet_xml = zf.read(sheet_name).decode("utf-8")
@@ -413,7 +468,7 @@ def rewrite_xlsx_bytes(data: bytes, mapping: Mapping[CellKey, str]) -> bytes:
                 return match.group(0)
             column = path_letters[letter]
             text = cell_text(_attrs(attrs), inner)
-            new = mapping.get((column, text))
+            new = _mapped(mapping, column, text, member)
             if new is None:
                 return match.group(0)
             if "<f" in inner:

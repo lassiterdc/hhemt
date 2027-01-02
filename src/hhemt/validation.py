@@ -1155,7 +1155,7 @@ def _validate_distinct_checkouts_have_distinct_build_directories(
             )
 
 
-def _load_yaml_row_system_configs(df) -> dict[str, system_config]:
+def _load_yaml_row_system_configs(df, cfg_system=None) -> dict[str, system_config]:
     """The loaded system config of every row that names a readable ``system_config_yaml``, by member id.
 
     The setup-shared comparison (``_validate_rows_do_not_diverge_on_setup_shared_fields``) needs a config for every row
@@ -1165,7 +1165,7 @@ def _load_yaml_row_system_configs(df) -> dict[str, system_config]:
     """
     import pandas as pd
 
-    from hhemt.config.loaders import load_system_config
+    from hhemt.bundle._sheet import load_member_system_config
 
     if "system_config_yaml" not in df.columns:
         return {}
@@ -1180,7 +1180,9 @@ def _load_yaml_row_system_configs(df) -> dict[str, system_config]:
             continue
         if yaml_path not in loaded_by_path:
             try:
-                loaded_by_path[yaml_path] = load_system_config(yaml_path) if yaml_path.is_file() else None
+                loaded_by_path[yaml_path] = (
+                    load_member_system_config(yaml_path, primary=cfg_system) if yaml_path.is_file() else None
+                )
             except Exception:
                 loaded_by_path[yaml_path] = None
         loaded = loaded_by_path[yaml_path]
@@ -1406,7 +1408,7 @@ def _validate_per_member_system_configs(
     # Every row is compared on the setup-shared fields, YAML rows included: a YAML row that shares a target with a
     # master or overlay row would otherwise have its setup-shared values discarded in favour of the first row's,
     # unreported. The checkout check below keeps its own population (rows with no YAML).
-    system_by_member = {**effective_by_member, **_load_yaml_row_system_configs(df)}
+    system_by_member = {**effective_by_member, **_load_yaml_row_system_configs(df, cfg_system)}
     _validate_rows_do_not_diverge_on_setup_shared_fields(df, cfg_analysis, system_by_member, result, cfg_hpc_system)
     _validate_members_timeseries_discard_observation_points(df, cfg_system, cfg_analysis, system_by_member, result)
     _validate_members_coupling_diagnostics(df, cfg_system, cfg_analysis, system_by_member, result)
@@ -1417,7 +1419,7 @@ def _validate_per_member_system_configs(
     if "system_config_yaml" not in df.columns:
         return
 
-    from hhemt.config.loaders import load_system_config
+    from hhemt.bundle._sheet import load_member_system_config
 
     loaded_by_path: dict[Path, system_config] = {}
 
@@ -1445,7 +1447,7 @@ def _validate_per_member_system_configs(
             )
             continue
         try:
-            loaded = load_system_config(yaml_path)
+            loaded = load_member_system_config(yaml_path, primary=cfg_system)
         except Exception as exc:
             result.add_error(
                 field="sensitivity_analysis.system_config_yaml",
@@ -2422,7 +2424,7 @@ def _validate_setup_mem_sizing(
                         except (TypeError, ValueError):
                             continue
                 if "system_config_yaml" in df.columns:
-                    from hhemt.config.loaders import load_system_config
+                    from hhemt.bundle._sheet import load_member_system_config
 
                     seen: set[Path] = set()
                     for cell in df["system_config_yaml"].dropna().tolist():
@@ -2431,7 +2433,7 @@ def _validate_setup_mem_sizing(
                             continue
                         seen.add(yaml_path)
                         try:
-                            loaded = load_system_config(yaml_path)
+                            loaded = load_member_system_config(yaml_path)
                         except Exception:
                             continue
                         loaded_res = getattr(loaded, "target_dem_resolution", None)
@@ -4271,7 +4273,7 @@ def _print_sensitivity_plan(cfg_system, cfg_analysis):
     df = _read_sensitivity_file(cfg_analysis.sensitivity_analysis, getattr(cfg_analysis, "analysis_dir", None))
     df = df.set_index("member_id")
     overlay_columns = [c for c in df.columns if _is_hpc_overlay_column(c) or _is_analysis_overlay_column(c)]
-    yaml_systems = _load_yaml_row_system_configs(df)
+    yaml_systems = _load_yaml_row_system_configs(df, cfg_system)
     members = {}
     event_counts = {}
     for mid, row in df.iterrows():

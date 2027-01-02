@@ -3489,7 +3489,7 @@ class TRITONSWMM_sensitivity_analysis:
         """
         import pydantic
 
-        from hhemt.config.loaders import load_system_config
+        from hhemt.bundle._sheet import load_member_system_config
         from hhemt.config.system import system_config
         from hhemt.system import TRITONSWMM_system
 
@@ -3565,7 +3565,7 @@ class TRITONSWMM_sensitivity_analysis:
                 # own config step performs, so all three arms of this builder yield one
                 # type; the constructor's TRITONSWMM_software_directory-is-None refusal is
                 # re-performed at the per-target construction below.
-                cfg = load_system_config(yaml_path)
+                cfg = load_member_system_config(yaml_path, primary=self._system.cfg_system)
             else:
                 cfg = self._system.cfg_system
 
