@@ -6,6 +6,12 @@ pre-solve files and evaluates DR-1's route over the two results.
     python tests/fixtures/hecras/pipe_measure_driver.py pull                                # results to LOCAL
     python tests/fixtures/hecras/pipe_measure_driver.py evaluate                            # pipe result datasets
 
+``HHEMT_MEASURE_MODE=equations`` measures the text HEC-RAS records for each value of the two equation-set keys (chunk
+K1): ``run``, ``wait``, ``pull``, ``evaluate``. It prepares the Davis example once per value in the production
+preparation image (``HHEMT_MEASURE_IMAGE``), whose Wine prefix already holds the user's Terms and Conditions
+acceptance; the mode reads that state and writes no sentinel. ``evaluate`` stores the texts in the record's
+``equation_sets`` section.
+
 It is not a test module. One job, three cases, each a copy of the archive's ``Pipes/Davis`` folder:
 
 ``P``  pre-solve: ``Ras.exe -c -Linux`` under Wine preprocesses the plan and writes ``*.p02.tmp.hdf`` and ``x02``.
@@ -25,21 +31,23 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
 import h5py
 import numpy as np
 
-MODE = os.environ.get("HHEMT_MEASURE_MODE", "main")  # "main": cases P, W, N; "probe": the HDF-writer probe, PA to PD
-LOCAL = Path("/tmp/hecras_pipe_1a1" + ("" if MODE == "main" else "_probe"))
+# "main": cases P, W, N; "probe": the HDF-writer probe, PA to PD; "equations": the equation-set texts
+MODE = os.environ.get("HHEMT_MEASURE_MODE", "main")
+LOCAL = Path(tempfile.gettempdir()) / ("hecras_pipe_1a1" + ("" if MODE == "main" else f"_{MODE}"))
 ROOT = os.environ["HHEMT_MEASURE_ROOT"]  # the measurement directory on cluster scratch: image, prefix, installer
 ACCOUNT = os.environ["HHEMT_MEASURE_ACCOUNT"]  # the Slurm account
 HOST = os.environ.get("HHEMT_MEASURE_HOST", "rivanna")
 RAS = "7.0.2"
 PREFIX = "prefix702.tgz"
 WORK = os.environ.get("HHEMT_MEASURE_WORK", f"{ROOT}/pipe_1a1")  # holds ex702.zip (the HEC archive) and the run folder
-REMOTE = f"{WORK}/run" + ("" if MODE == "main" else "_probe")
+REMOTE = f"{WORK}/run" + ("" if MODE == "main" else f"_{MODE}")
 ARCHIVE_URL = (
     "https://github.com/HydrologicEngineeringCenter/hec-downloads/releases/download/1.0.48/Example_Projects_7_0_2.zip"
 )
@@ -154,6 +162,57 @@ echo done >> __REMOTE__/stages.txt
 """
 
 
+# The equation-set cases: (case, 'UNET D2 Equation' code, 'PS Equation' code). Each value of each key appears once.
+_EQUATION_CASES = (("E0", 0, 0), ("E1", 1, 0), ("E2", 2, 0), ("S1", 0, 1))
+_EQUATION_VALUES = {
+    "hecras_equation_set": ("2D Equation Set", {"diffusion_wave": "E0", "swe_elm": "E1", "swe_em": "E2"}),
+    "hecras_pipe_equation_set": ("PS Equation Set", {"diffusion_wave": "E0", "shallow_water": "S1"}),
+}
+
+_TCU_STATUS = """\
+import json, sys
+from ras_commander import RasTcu
+status = RasTcu.status(ras_version="__RAS__")
+json.dump({"registry_key": status.registry_key, "accepted": status.accepted}, open(sys.argv[1], "w"), indent=2)
+sys.exit(0 if status.accepted else 1)
+"""
+
+_EQUATION_INNER = r"""#!/bin/bash
+set -u
+RUN=__REMOTE__
+WP="$(mktemp -d "${TMPDIR:-/tmp}/hhemt_wp.XXXXXX")"; trap 'rm -rf "$WP"' EXIT
+tar xzf /opt/hhemt/hecras/prefix.tgz -C "$WP"
+export WINEPREFIX="$WP" WINEDEBUG=-all WINEARCH=win64 DISPLAY=; unset WINEDLLOVERRIDES
+PY="$(find "$WP/drive_c" -iname python.exe -path "*Python311*" | grep -v venv | head -n 1)"
+ln -sfn "$WP/drive_c/Program Files (x86)/HEC/HEC-RAS/__RAS__/GDAL" "$(dirname "$PY")/GDAL"
+if ! xvfb-run -a wine "$PY" "Z:$RUN/tcu_status.py" "Z:$RUN/tcu_status.json" > $RUN/tcu_status.log 2>&1; then
+  echo "terms not accepted in the image: stop" >> $RUN/stages.txt
+  exit 3
+fi
+for c in __EQUATION_CASE_NAMES__; do
+  timeout 960 xvfb-run -a wine "$PY" "Z:$RUN/ras_direct.py" "Z:$RUN/$c" "-c -Linux" 900 > $RUN/$c.ras.log 2>&1
+  echo "$c ras rc=$?" >> $RUN/stages.txt
+done
+"""
+
+_EQUATION_SBATCH = r"""#!/bin/bash
+#SBATCH -A __ACCOUNT__ -p standard -N 1 --ntasks=1 --cpus-per-task=8 --mem=32G -t 01:30:00 -o __REMOTE__/job_%j.out
+module load apptainer
+SRC="__WORK__/ex/__MEMBER__"
+for spec in __EQUATION_SPECS__; do
+  IFS=: read -r c d2 ps <<< "$spec"
+  rm -rf __REMOTE__/$c; mkdir -p __REMOTE__/$c; cp -a "$SRC/." __REMOTE__/$c/; rm -rf __REMOTE__/$c/Backup
+  P=__REMOTE__/$c/__PROJECT__.__PLAN__
+  sed -i "s/^\(UNET D2 Equation=\)[^\r]*/\1 $d2 /; s/^\(PS Equation=\)[^\r]*/\1 $ps /" $P
+  grep -E "^(UNET D2 Name|UNET D2 Equation|PS Name|PS Equation)=" $P > __REMOTE__/$c.plan_keys.txt
+done
+sha256sum __IMAGE__ > __REMOTE__/image.txt
+apptainer exec --writable-tmpfs --bind __WORK__ __IMAGE__ bash __REMOTE__/inner.sh
+echo exit $? >> __REMOTE__/stages.txt
+echo done >> __REMOTE__/stages.txt
+"""
+
+
 def _fill(text: str) -> str:
     for key, value in (
         ("__REMOTE__", REMOTE),
@@ -166,7 +225,10 @@ def _fill(text: str) -> str:
         ("__PROJECT__", PROJECT),
         ("__PLAN__", PLAN),
         ("__CASES__", "P W" if MODE == "main" else "PA PB PC PD"),
-        ("__WINE_STEPS__", _WINE_STEPS[MODE]),
+        ("__WINE_STEPS__", _WINE_STEPS.get(MODE, "")),
+        ("__EQUATION_SPECS__", " ".join(f"{c}:{d2}:{ps}" for c, d2, ps in _EQUATION_CASES)),
+        ("__EQUATION_CASE_NAMES__", " ".join(c for c, _, _ in _EQUATION_CASES)),
+        ("__IMAGE__", os.environ.get("HHEMT_MEASURE_IMAGE", "")),
         ("__NATIVE_PAIRS__", "N:P" if MODE == "main" else "NA:PA NC:PC ND:PD"),
         ("__ACCEPT__", os.environ.get("HHEMT_MEASURE_ACCEPT_TCU", "no")),
     ):
@@ -183,13 +245,23 @@ def _ssh(*args: str, timeout: int = 120) -> str:
 
 def run() -> None:
     LOCAL.mkdir(exist_ok=True)
-    for name, text in (
+    files = (
         ("ras_direct.py", _RAS_DIRECT),
         ("tcu_accept.py", _ACCEPT),
         ("inner.sh", _INNER),
         ("native.sh", _NATIVE),
         ("job.sbatch", _SBATCH),
-    ):
+    )
+    if MODE == "equations":
+        if not os.environ.get("HHEMT_MEASURE_IMAGE"):
+            raise SystemExit("set HHEMT_MEASURE_IMAGE to the HEC-RAS preparation image on the cluster")
+        files = (
+            ("ras_direct.py", _RAS_DIRECT),
+            ("tcu_status.py", _TCU_STATUS),
+            ("inner.sh", _EQUATION_INNER),
+            ("job.sbatch", _EQUATION_SBATCH),
+        )
+    for name, text in files:
         (LOCAL / name).write_text(_fill(text))
     _ssh(
         f"mkdir -p {WORK} && cd {WORK} && ( [ -f ex702.zip ] || curl -sL -o ex702.zip {ARCHIVE_URL} ) "
@@ -285,6 +357,44 @@ def _results_hdf(case: str, root: Path) -> Path:
     return root / case / f"{PROJECT}.{PLAN}{suffix}"
 
 
+def _equation_text(tmp_hdf: Path, attribute: str) -> dict[str, str]:
+    """The one text the compiled plan records under ``attribute``, or the refusal that stands in for it."""
+    if not tmp_hdf.exists():
+        return {"refusal": f"HEC-RAS wrote no {tmp_hdf.name}"}
+    with h5py.File(tmp_hdf) as f:
+        attrs = f["Plan Data/Plan Parameters"].attrs
+        if attribute not in attrs:
+            return {"refusal": f"the compiled plan holds no {attribute!r}"}
+        texts = sorted({t.decode().strip() for t in np.atleast_1d(attrs[attribute])})
+    if len(texts) != 1:
+        return {"refusal": f"the compiled plan holds differing texts {texts}"}
+    return {"text": texts[0]}
+
+
+def evaluate_equations() -> None:
+    """Store the recorded text or the refusal of every value of both keys in the record's ``equation_sets``."""
+    root = LOCAL / "pulled"
+    values = {
+        key: {
+            value: _equation_text(root / case / f"{PROJECT}.{PLAN}.tmp.hdf", attribute) for value, case in cases.items()
+        }
+        for key, (attribute, cases) in _EQUATION_VALUES.items()
+    }
+    record_path = Path(__file__).with_name("pipe_measurement_record.json")
+    record = json.loads(record_path.read_text())
+    driver = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    record["tolerance"]["driver_sha256_at_final_commit"] = driver
+    record["equation_sets"] = {
+        "driver_sha256": driver,
+        "job": int((LOCAL / "job_id").read_text()),
+        "image_sha256": (root / "image.txt").read_text().split()[0],
+        "terms": json.loads((root / "tcu_status.json").read_text()),
+        "values": values,
+    }
+    record_path.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n")
+    print(json.dumps(record["equation_sets"], indent=2))
+
+
 def evaluate() -> None:
     """Print each arm's pipe datasets and arrays, and the equality of the native arm with the Wine arm."""
     root = LOCAL / "pulled"
@@ -347,7 +457,7 @@ def _copy_group(src: h5py.Group, dst: h5py.Group, blank: bool) -> None:
 
 def build_probe() -> None:
     """Write PA.g02.hdf and PB.g02.hdf locally from the shipped geometry HDF and upload them beside the archive."""
-    out = Path("/tmp/hecras_pipe_1a1_probe_geom")
+    out = Path(tempfile.gettempdir()) / "hecras_pipe_1a1_probe_geom"
     out.mkdir(exist_ok=True)
     shipped = out / "shipped.g02.hdf"
     subprocess.run(
@@ -389,4 +499,5 @@ def build_probe() -> None:
 
 
 if __name__ == "__main__":
-    {"run": run, "wait": wait, "pull": pull, "evaluate": evaluate, "build_probe": build_probe}[sys.argv[1]]()
+    step = evaluate_equations if MODE == "equations" else evaluate
+    {"run": run, "wait": wait, "pull": pull, "evaluate": step, "build_probe": build_probe}[sys.argv[1]]()

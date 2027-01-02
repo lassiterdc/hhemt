@@ -136,7 +136,12 @@ def _system(
         recompile_if_already_done=False,
     )
     system._analysis = SimpleNamespace(
-        cfg_analysis=SimpleNamespace(toggle_external_boundaries=False, external_boundary_gis=None)
+        cfg_analysis=SimpleNamespace(
+            toggle_external_boundaries=False,
+            external_boundary_gis=None,
+            hecras_equation_set="swe_elm",
+            hecras_pipe_equation_set="diffusion_wave",
+        )
     )
     return system
 

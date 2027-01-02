@@ -19,6 +19,7 @@ Integration Points:
 Ref: docs/planning/refactors/frontend_validation_checklist.md
 """
 
+import csv
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
@@ -3486,6 +3487,52 @@ def _validate_supplementary_inputs(cfg_system: Any, cfg_analysis: analysis_confi
         result.add_error(field=finding.field, message=finding.message, fix_hint=finding.fix_hint)
 
 
+def _validate_surface_held_storage(cfg_system: Any, cfg_analysis: analysis_config, result: ValidationResult) -> None:
+    """Refuse a surface-storage node map that leaves a pond stored nowhere or out of the pipes' reach.
+
+    While the map is not empty the adapter reads the terrain without storage fill, so each fill polygon's node must be
+    in the map. Each mapped node needs a top inlet row.
+    """
+    from hhemt.surface.storage import read_storage_dispositions
+    from hhemt.swmm_runnable import _fold
+
+    for key, descriptor in _licensed_adapter_descriptors(cfg_analysis):
+        field = descriptor.network_storage_moved_by
+        moved = getattr(cfg_system, field, None) if field else None
+        if not moved:
+            continue
+        stanza = getattr(cfg_system, "surface_preparation", None)
+        storage = getattr(stanza, "storage", None)
+        if storage is not None:
+            try:
+                records, _ = read_storage_dispositions(storage, horizontal_epsg=cfg_system.crs.horizontal_epsg)
+            except ConfigurationError:
+                records = []  # the storage preflight already reports an unreadable layer
+            mapped = {_fold(name) for name in moved}
+            missing = sorted({r.node_name for r in records if r.node_name and _fold(r.node_name) not in mapped})
+            if missing:
+                result.add_error(
+                    field=f"system.{field}",
+                    message="Fill polygons name nodes outside the map, whose ponds would be stored nowhere: "
+                    + ", ".join(missing),
+                    fix_hint="Add each node to the map, or remove its fill polygon and list the node in bypass",
+                )
+        configured = (getattr(cfg_system, "supplementary_inputs", None) or {}).get(key) or {}
+        for declared in descriptor.supplementary_inputs:
+            path = (configured.get(declared.name) or {}).get("top_inlet")
+            rows: set[str] = set()
+            if path is not None and Path(path).is_file():
+                with Path(path).open(newline="") as handle:
+                    rows = {(row.get("node") or "").strip() for row in csv.DictReader(handle, skipinitialspace=True)}
+            without = sorted(set(moved) - rows)
+            if without:
+                result.add_error(
+                    field=f"system.{field}",
+                    message=f"Mapped nodes have no top inlet row: {', '.join(without)}",
+                    fix_hint="Add a row for each node to the top_inlet supplementary CSV",
+                )
+
+
 def _licensed_adapter_descriptors(cfg_analysis: analysis_config):
     """Skip keys already refused by model selection or license validation.
 
@@ -3773,6 +3820,34 @@ def _validate_initial_condition(cfg_analysis: analysis_config, result: Validatio
             )
 
 
+def _validate_equation_sets(key: str, descriptor, cfg_analysis: analysis_config, result: ValidationResult) -> None:
+    """DR-7: a HEC-RAS adapter's equation sets are set and have a measured HEC-RAS text.
+
+    The pipe set is read by a coupled key alone, the one with a pipe network.
+    """
+    from hhemt.adapters._hecras_project import EQUATION_SET_TEXTS
+
+    for name in ("hecras_equation_set", "hecras_pipe_equation_set")[: 2 if descriptor.is_coupled else 1]:
+        value = getattr(cfg_analysis, name, None)
+        if value in EQUATION_SET_TEXTS[name]:
+            continue
+        measured = sorted(EQUATION_SET_TEXTS[name])
+        tidal = (
+            ". HEC's manual says of tidally influenced conditions: 'you have to use the full momentum based "
+            "equation set'"
+        )
+        result.add_error(
+            field=f"analysis.{name}",
+            message=(
+                f"Adapter {key!r} reads {name}, and it is unset"
+                if value is None
+                else f"Adapter {key!r}: {name} {value!r} has no measured HEC-RAS text"
+            ),
+            current_value=value,
+            fix_hint=f"Set {name} to one of {measured}" + (tidal if name == "hecras_equation_set" else ""),
+        )
+
+
 def _validate_adapter_capabilities(
     cfg_system: system_config, cfg_analysis: analysis_config, result: ValidationResult
 ) -> None:
@@ -3829,6 +3904,7 @@ def _validate_adapter_capabilities(
             )
         if not descriptor.mesh_modes:
             continue
+        _validate_equation_sets(key, descriptor, cfg_analysis, result)
         if mesh is None:
             result.add_error(
                 field="system.hecras_mesh",
@@ -3886,11 +3962,11 @@ def _validate_open_water_seeding(
 def _validate_storage_dispositions(
     cfg_system: system_config, cfg_analysis: analysis_config, result: ValidationResult
 ) -> None:
-    """Check storage only for listed coupled adapters that need the storage-filled surface."""
+    """Check storage only for listed adapters whose network model holds it; they read the storage-filled surface."""
     from hhemt.adapters.base import ScenarioInput
 
     if not any(
-        descriptor.is_coupled
+        descriptor.network_holds_storage
         and not _prebuilt_entry_covers(cfg_analysis, key, descriptor, ScenarioInput.SURFACE_PRODUCTS)
         for key, descriptor in _licensed_adapter_descriptors(cfg_analysis)
     ):
@@ -4123,6 +4199,7 @@ def preflight_validate(
     _validate_runoff_source(cfg_system, cfg_analysis, result)
     # DR-11: every value an enabled adapter reads that the SWMM description lacks must be supplied, complete.
     _validate_supplementary_inputs(cfg_system, cfg_analysis, result)
+    _validate_surface_held_storage(cfg_system, cfg_analysis, result)
 
     # Per-(member_id, resource-column) partition-cap scan (reproducibility C8, ADR-10).
     # No-op unless cfg_hpc_system is supplied AND the sensitivity CSV is readable, so

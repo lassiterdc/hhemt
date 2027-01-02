@@ -107,7 +107,10 @@ class SurfaceProducts:
     def uses_storage_fill(cfg_system: Any, descriptor: Descriptor) -> bool:
         """Whether the adapter needs the storage-filled version of the prepared terrain."""
         stanza = getattr(cfg_system, "surface_preparation", None)
-        return descriptor.is_coupled and getattr(stanza, "storage", None) is not None
+        if not descriptor.network_holds_storage or getattr(stanza, "storage", None) is None:
+            return False
+        moved_by = descriptor.network_storage_moved_by
+        return moved_by is None or not getattr(cfg_system, moved_by, None)
 
     def dem_for(self, descriptor: Descriptor) -> Path:
         """The terrain product this adapter reads, regardless of its registered key."""

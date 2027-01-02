@@ -711,6 +711,7 @@ def test_preflight_validate_checks_the_analysis_request_against_its_partition_ca
         "_validate_runoff_source",
         "_validate_open_water_seeding",
         "_validate_supplementary_inputs",
+        "_validate_surface_held_storage",
     ):
         monkeypatch.setattr(validation, name, lambda *a, **k: None)
     hpc = SimpleNamespace(partitions={"p": PartitionSpec(max_cpus_per_task=4)})

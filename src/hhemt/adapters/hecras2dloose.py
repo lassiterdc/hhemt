@@ -46,6 +46,8 @@ class Hecras2dLooseAdapter(Hecras2dAdapter):
             # It invokes HEC-RAS and, through pyswmm in its flooding runoff source, stock EPA SWMM.
             license_declaration=family.hecras_license_declaration(SWMM_LICENSE),
             runoff_sources={"swmm_hydrographs": "flooding"},
+            # The loose SWMM run holds the storage, so the 2D terrain is the filled one.
+            network_holds_storage=True,
             output_dir="out_hecras2dloose",
         )
 

@@ -368,8 +368,9 @@ _CITATION = re.compile(
     r"|\biteration [0-9]+\b",
     re.IGNORECASE,
 )
-#: Stable references to documents that outlive any change: an external standard and the golden specification.
-_STABLE = ("CF-1.13 section", "SPEC.md section")
+#: Stable references that outlive any change: an external standard, the golden specification and HEC-RAS's
+#: plan-file key, which is file syntax and no citation.
+_STABLE = ("CF-1.13 section", "SPEC.md section", "UNET D2 ")
 _ROOTS = ("src", "docs", "scripts", "tests", "README*")
 _EXCLUDED = (
     ":!docs/reference/bundles",
@@ -421,13 +422,13 @@ def test_no_added_line_cites_a_decision_a_design_section_or_a_check_item_except_
     specification (SPEC.md), which are documents a reader can open.
 
     Class: the added lines of `git diff -U0 origin/develop` under src, docs, scripts, tests and README*, with the
-    versioning system, the vocabulary manifests and the tracked fixtures excluded, minus the two stable references.
+    versioning system, the vocabulary manifests and the tracked fixtures excluded, minus the stable references.
     Why required: a citation of a document a reader of the toolkit does not have says nothing and ages; the same
     rule that bans a chunk number bans a decision number and a design-section number.
     Kills it: a comment that cites a check item by its number; a docstring that attributes a unit to a design
     document.
     Passes under: any rewording that states the property in words.
-    Must-fire control: planted added lines for each citation form are reported and the two stable references are
+    Must-fire control: planted added lines for each citation form are reported and the stable references are
     not.
     """
     forms = (

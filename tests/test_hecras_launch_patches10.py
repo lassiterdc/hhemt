@@ -39,7 +39,11 @@ def test_the_shared_build_passes_the_preparation_script_a_timeout_longer_than_it
         toggle_use_constant_mannings=True,
         constant_mannings=0.03,
     )
-    system = SimpleNamespace(cfg_system=cfg, sys_paths=SimpleNamespace(dem_processed=dem))
+    system = SimpleNamespace(
+        cfg_system=cfg,
+        sys_paths=SimpleNamespace(dem_processed=dem),
+        _analysis=SimpleNamespace(cfg_analysis=SimpleNamespace(hecras_equation_set="swe_elm")),
+    )
     monkeypatch.setattr(family, "shared_geometry_inputs", lambda _system, _source: ([], []))
     mesh, grid = family._mesh_settings(cfg), family.prepared_grid(system)
     seen = {}

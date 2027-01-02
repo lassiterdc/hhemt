@@ -460,6 +460,20 @@ class system_config(cfgBaseModel):
         ),
         json_schema_extra=field_meta(),
     )
+    hecras_pipe_surface_storage_node_area_m2: dict[str, float] = Field(
+        default_factory=dict,
+        description=(
+            "Storage nodes whose pond the 2D surface holds, not the `hecras2dpipe` pipe network, by node name, "
+            "each with the base area in m2 of the small node that replaces the storage node. Empty by default, and "
+            "then each storage node keeps its storage in the pipe network. A named node keeps its invert, depth, top "
+            "inlet and conduits. While the map is not empty, `hecras2dpipe` reads the terrain without storage fill, "
+            "so preflight refuses a storage fill polygon whose node is not named. A named node must be a "
+            "`[STORAGE]` node with a two-way top inlet whose crest is not below the invert and at most 0.05 m above "
+            "the lowest ground of the node's connected mesh cell, and the cell must hold ground of the pond. A "
+            "non-empty map enters the `hecras2dpipe` shared-build stamp."
+        ),
+        json_schema_extra=field_meta(),
+    )
     hecras_pipe_node_location_override_m: dict[str, list[float]] = Field(
         default_factory=dict,
         description=(
@@ -671,13 +685,13 @@ class system_config(cfgBaseModel):
                 raise ValueError(f"File does not exist: {Path(path).expanduser()}")
         return v
 
-    @field_validator("hecras_pipe_node_min_area_m2", mode="after")
+    @field_validator("hecras_pipe_node_min_area_m2", "hecras_pipe_surface_storage_node_area_m2", mode="after")
     @classmethod
-    def _check_hecras_pipe_node_min_area(cls, v):
-        """Refuse a minimum area that is not a positive finite number."""
+    def _check_hecras_pipe_node_areas(cls, v, info):
+        """Refuse a node area that is not a positive finite number."""
         for name, area in v.items():
             if not math.isfinite(area) or area <= 0.0:
-                raise ValueError(f"hecras_pipe_node_min_area_m2[{name!r}] must be a positive finite area, got {area}")
+                raise ValueError(f"{info.field_name}[{name!r}] must be a positive finite area, got {area}")
         return v
 
     @field_validator("hecras_pipe_node_location_override_m", mode="after")

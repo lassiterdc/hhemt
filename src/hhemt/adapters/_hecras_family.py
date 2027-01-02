@@ -22,6 +22,7 @@ import hashlib
 import json
 import shlex
 import shutil
+import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
@@ -36,6 +37,8 @@ from hhemt.adapters.license import PROVISION_ROUTES, LicenseDeclaration, Program
 from hhemt.exceptions import ConfigurationError
 
 if TYPE_CHECKING:
+    import xarray as xr
+
     from hhemt.config.system import SolverImageEntry
 
 #: The HEC-RAS release the license reading, the plan text and the preparation flags name (G17).
@@ -362,8 +365,8 @@ def shared_build_dir(
     the build (DR-1): the mesh, the prepared grid, the HEC-RAS release, the source and the effective roughness
     (:func:`roughness_identity`), so a changed roughness route or raster is a new build and never a silent reuse. It
     also holds the SHA-256 of the shipped preparation script (DR-9), so a build an earlier script made is never reused.
-    ``extra`` is a key's further build inputs (DR-3: the SHA-256 of the SWMM file and of each supplementary CSV for
-    ``hecras2dpipe``, and its pipe-node minimum-area table); a key with none adds nothing.
+    ``extra`` is the adapter's :meth:`HecrasAdapter.shared_stamp_extra`: the SHA-256 of the terrain values it reads and,
+    for ``hecras2dpipe``, of the SWMM file, each supplementary CSV and its pipe-node tables (DR-3).
     """
     stamped: list[object] = [
         mesh.mode,
@@ -386,7 +389,27 @@ def shared_build_dir(
 # ----------------------------------------------------------------------------------------------------------------
 
 
-def event_prepare_params() -> dict:
+def expected_equation_texts(cfg_analysis, *, pipe: bool) -> dict[str, str]:
+    """DR-7: per compiled-plan attribute, the text the configured equation set must be recorded as.
+
+    The 2D set always; the pipe set when ``pipe`` (the key has a pipe network). An unset value, or one with no
+    measured text, refuses.
+    """
+    expected = {}
+    for field in ("hecras_equation_set", "hecras_pipe_equation_set")[: 2 if pipe else 1]:
+        value = getattr(cfg_analysis, field, None)
+        text = hp.EQUATION_SET_TEXTS[field].get(value)
+        if text is None:
+            raise ConfigurationError(
+                field=f"analysis.{field}",
+                message=f"{field} is {value!r}, which is unset or has no measured HEC-RAS text",
+                fix_hint=f"set {field} to one of {sorted(hp.EQUATION_SET_TEXTS[field])}",
+            )
+        expected[hp.EQUATION_ATTRIBUTES[field]] = text
+    return expected
+
+
+def event_prepare_params(equation_sets: Mapping[str, str]) -> dict:
     """The event-prepare parameters of the preparation script, without the run's paths (the writer adds those)."""
     return {
         "stage": "event_prepare",
@@ -395,6 +418,7 @@ def event_prepare_params() -> dict:
         "geometry": names.GEOMETRY_NUMBER,
         "ras_flags": RAS_FLAGS,
         "ras_timeout_s": EVENT_PREPARE_TIMEOUT_S,
+        "equation_sets": dict(equation_sets),
     }
 
 
@@ -545,10 +569,12 @@ class HecrasAdapter:
                 f"the HEC-RAS shared build for {key!r} does not exist at {folder}; "
                 f"run setup with {self.COMPILE_FLAG} to build the terrain and the preprocessed geometry"
             )
+        record_adapter_terrain(system, key)
 
-    def shared_stamp_extra(self, system) -> Sequence[str]:
-        """A key's further inputs to its shared build's directory stamp; none for a key they do not change."""
-        return ()
+    def shared_stamp_extra(self, system, analysis=None) -> list[str]:
+        """A key's further inputs to its shared build's directory stamp: the values of the terrain it reads, so a
+        changed DEM on the same grid is a new build."""
+        return [f"terrain:{terrain_sha256(adapter_terrain(system, self.declare().key, analysis))}"]
 
     def shared_build_options(self, system) -> dict:
         """A key's keyword arguments to :func:`build_shared`: its geometry writer, its post-preparation check."""
@@ -600,6 +626,8 @@ class HecrasAdapter:
         }
         staged = hp.stage_preparation_script(folder, params)
         (folder / "script.sha256").write_text(staged.sha256 + "\n")
+        # A sensitivity member is not provisioned by setup, and a container run's runner provisions nothing.
+        record_adapter_terrain(scenario._system, self.declare().key, getattr(scenario, "_analysis", None))
 
     # --- compose_launch: two stages -------------------------------------------------------------------------------
 
@@ -713,7 +741,8 @@ class HecrasAdapter:
         """Read the solved plan HDF into the native-mesh store of this scenario (DR-16).
 
         The store is written beside the other processed outputs of the scenario. The terrain the surface residual is
-        checked against is the prepared DEM sampled at the real cell centres, the terrain TRITON measures depth from.
+        checked against is :func:`adapter_terrain` sampled at the real cell centres, the terrain the geometry was built
+        from.
         """
         from hhemt.adapters._hecras_results import read_plan_hdf
         from hhemt.exceptions import ProcessingError
@@ -724,15 +753,16 @@ class HecrasAdapter:
         if not has_results(plan):
             raise ProcessingError("consolidate a HEC-RAS run", plan, "the plan HDF holds no results to read")
         system, analysis = scenario._system, scenario._analysis
-        dem = Path(system.sys_paths.dem_processed)
+        key = self.declare().key
+        dem = adapter_terrain(system, key, analysis)
         ds = read_plan_hdf(
             plan,
             terrain_m=lambda x, y: sample_dem(dem, x, y),
-            terrain_source=f"prepared DEM {dem.name} at the cell centre",
+            terrain_source=f"prepared DEM {terrain_file(system, key).name} as {key} reads it, at the cell centre",
             terrain_bounds_m=lambda x, y: sample_dem_bounds(dem, x, y),
             flood_velocity_min_depth_m=analysis.cfg_analysis.flood_velocity_min_depth_m,
         )
-        out = mesh_summary_path(scenario.scen_paths.sim_folder, self.declare().key)
+        out = mesh_summary_path(scenario.scen_paths.sim_folder, key)
         out.parent.mkdir(parents=True, exist_ok=True)
         write_zarr(ds, out)
 
@@ -779,34 +809,105 @@ def has_results(path: Path) -> bool:
         return False
 
 
-def sample_dem(dem: Path, x, y):
-    """The prepared DEM's value at each ``(x, y)``, NaN where the cell is nodata or outside the grid."""
+def terrain_file(system, key: str) -> Path:
+    """The prepared DEM file adapter ``key`` starts from: storage-filled when its network model holds the storage."""
+    from hhemt.adapters import registry
+    from hhemt.surface.locator import SurfaceProducts
+
+    if SurfaceProducts.uses_storage_fill(system.cfg_system, registry.descriptor(key)):
+        return SurfaceProducts.for_system(system.cfg_system).dem_storage_filled
+    return Path(system.sys_paths.dem_processed)
+
+
+def adapter_terrain(system, key: str, analysis=None) -> xr.DataArray:
+    """The terrain adapter ``key`` reads, north row first, NaN where there is no value.
+
+    :func:`terrain_file` with the analysis's footprint treatment applied. The shared build's terrain, the pipe-node
+    elevations, the burial check, the consolidation and the comparisons' terrain record all read this. The treatment
+    is ``analysis``'s, or the system's linked analysis's when none is given; a caller holding a scenario passes its
+    analysis, which a sensitivity member's may differ in from the one linked to a shared system.
+    """
+    from hhemt.adapters._triton_family import footprint_treatment_for, treated_dem_values
+    from hhemt.surface.aggregate import read_product
+    from hhemt.surface.locator import SurfaceProducts
+
+    terrain = read_product(terrain_file(system, key))
+    treatment = footprint_treatment_for(analysis or getattr(system, "_analysis", None), key)
+    if treatment is None:
+        return terrain
+    fraction = read_product(SurfaceProducts.for_system(system.cfg_system).footprint_fraction)
+    return treated_dem_values(terrain, fraction, treatment)
+
+
+def terrain_sha256(terrain: xr.DataArray) -> str:
+    """The SHA-256 of a terrain's shape and values."""
+    digest = hashlib.sha256(repr(terrain.shape).encode())
+    digest.update(terrain.values.astype("<f4").tobytes())
+    return digest.hexdigest()
+
+
+def record_adapter_terrain(system, key: str, analysis=None) -> None:
+    """Name the terrain ``key`` reads in the analysis's ``terrain.json``, which a comparison takes depth against.
+
+    An untreated terrain is :func:`terrain_file` itself. A treated one is written under
+    ``adapter_inputs/{key}/``, named by its values and moved into place, because the scenarios' preparations and
+    provisions may write it at the same time. An analysis with no directory has nowhere to record.
+    """
+    from hhemt.adapters._triton_family import footprint_treatment_for
+    from hhemt.comparison import write_terrain_record
+    from hhemt.surface.aggregate import write_product
+
+    analysis = analysis or getattr(system, "_analysis", None)
+    paths = getattr(analysis, "analysis_paths", None)
+    if paths is None:
+        return
+    if footprint_treatment_for(analysis, key) is None:
+        path = terrain_file(system, key)
+    else:
+        terrain = adapter_terrain(system, key, analysis)
+        path = Path(paths.analysis_dir) / "adapter_inputs" / key / f"dem_{terrain_sha256(terrain)[:16]}.tif"
+        if not path.is_file():
+            partial = path.with_name(f".{uuid.uuid4().hex}.tif")
+            write_product(terrain, partial)
+            partial.replace(path)
+    write_terrain_record(paths.analysis_dir, key, path)
+
+
+def _dem_cells(dem: Path | xr.DataArray, x, y):
+    """The DEM's values and the row and column of each ``(x, y)``; ``dem`` is a raster file or its loaded array."""
     import numpy as np
     import rasterio
 
-    with rasterio.open(dem) as src:
-        values = src.sample(
-            zip(np.asarray(x, dtype="float64"), np.asarray(y, dtype="float64"), strict=True), masked=True
-        )
-        return np.array([np.ma.filled(v.astype("float64"), np.nan)[0] for v in values], dtype="float64")
+    from hhemt.surface.aggregate import read_product
+
+    array = read_product(dem) if isinstance(dem, Path) else dem
+    rows, cols = rasterio.transform.rowcol(
+        array.rio.transform(), np.asarray(x, dtype="float64"), np.asarray(y, dtype="float64")
+    )
+    return np.asarray(array.values, dtype="float64"), np.asarray(rows), np.asarray(cols)
 
 
-def sample_dem_bounds(dem: Path, x, y):
-    """Lowest and highest prepared-DEM value in the 3 x 3 pixel block about each ``(x, y)`` (nodata ignored).
+def sample_dem(dem: Path | xr.DataArray, x, y):
+    """The DEM's value at each ``(x, y)``, NaN where the cell is nodata or outside the grid."""
+    import numpy as np
+
+    band, rows, cols = _dem_cells(dem, x, y)
+    inside = (rows >= 0) & (rows < band.shape[0]) & (cols >= 0) & (cols < band.shape[1])
+    values = np.full(rows.shape, np.nan)
+    values[inside] = band[rows[inside], cols[inside]]
+    return values
+
+
+def sample_dem_bounds(dem: Path | xr.DataArray, x, y):
+    """Lowest and highest DEM value in the 3 x 3 pixel block about each ``(x, y)`` (nodata ignored).
 
     HEC-RAS stores each cell's ground height as the minimum of the terrain surface over the whole cell, which can lie
     on a neighbouring pixel or between pixels, so the plan's ground height is checked against this range and not
     against the centre pixel alone. A point outside the grid reads the nearest edge pixel.
     """
     import numpy as np
-    import rasterio
 
-    with rasterio.open(dem) as src:
-        band = np.ma.filled(src.read(1, masked=True).astype("float64"), np.nan)
-        rows, cols = rasterio.transform.rowcol(
-            src.transform, np.asarray(x, dtype="float64"), np.asarray(y, dtype="float64")
-        )
-    rows, cols = np.asarray(rows), np.asarray(cols)
+    band, rows, cols = _dem_cells(dem, x, y)
     low = np.full(rows.shape, np.inf)
     high = np.full(rows.shape, -np.inf)
     for d_row in (-1, 0, 1):
@@ -961,7 +1062,8 @@ def build_shared(
     cfg = system.cfg_system
     epsg = int(cfg.crs.horizontal_epsg)
     pad = 2
-    values = np.loadtxt(system.sys_paths.dem_processed, skiprows=6, dtype="f4")
+    values = adapter_terrain(system, key).values.astype("f4")
+    values[np.isnan(values)] = -9999.0
     padded = np.pad(values, pad, mode="edge")
     with rasterio.open(
         folder / "dem.tif",
@@ -1032,7 +1134,13 @@ def build_shared(
     )
     hp.write_text_file(
         names.project_file(folder, "p01"),
-        hp.write_plan_text(start, start + timedelta(hours=1), settings, title=names.PROJECT_STEM),
+        hp.write_plan_text(
+            start,
+            start + timedelta(hours=1),
+            settings,
+            title=names.PROJECT_STEM,
+            equation_set=system._analysis.cfg_analysis.hecras_equation_set,
+        ),
     )
     (folder / "inflow_points.json").write_text(json.dumps([[p.name, p.x, p.y] for p in inflow]))
     if after_text is not None:

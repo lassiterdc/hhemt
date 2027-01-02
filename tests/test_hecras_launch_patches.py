@@ -112,7 +112,9 @@ def test_preflight_refuses_a_manning_raster_without_the_option_not_at_solve(monk
         validation, "_licensed_adapter_descriptors", lambda _cfg: iter([("hecras2d", registry.descriptor("hecras2d"))])
     )
     monkeypatch.setattr(water_level_boundary, "boundary_records_for", lambda _a, _s: ((), ()))
-    cfg_analysis = SimpleNamespace(adapter_keys=["hecras2d"], open_boundaries=0, open_boundaries_by_adapter={})
+    cfg_analysis = SimpleNamespace(
+        adapter_keys=["hecras2d"], open_boundaries=0, open_boundaries_by_adapter={}, hecras_equation_set="swe_elm"
+    )
 
     def fields(**system):
         result = ValidationResult()

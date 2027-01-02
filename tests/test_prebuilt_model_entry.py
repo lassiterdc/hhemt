@@ -168,7 +168,9 @@ def test_a_prebuilt_adapter_applies_no_treatment_and_builds_no_adapter_owned_dem
     treatment = TypeAdapter(FootprintTreatment).validate_python(
         {"kind": "raise_by_height", "height_m": 3, "area_fraction_threshold": 0.5}
     )
-    system = SimpleNamespace(sys_paths=SimpleNamespace(dem_processed=tmp_path / "elevation_2.00m.dem"))
+    system = SimpleNamespace(
+        cfg_system=SimpleNamespace(), sys_paths=SimpleNamespace(dem_processed=tmp_path / "elevation_2.00m.dem")
+    )
     plain = SimpleNamespace(
         cfg_analysis=SimpleNamespace(footprint_treatment=treatment, prebuilt_model_directories={}),
         analysis_paths=SimpleNamespace(analysis_dir=tmp_path / "analysis"),

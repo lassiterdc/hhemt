@@ -99,10 +99,13 @@ class Hecras2dAdapter(family.HecrasAdapter):
         cfg_system, cfg_analysis = system.cfg_system, analysis.cfg_analysis
         mesh = family._mesh_settings(cfg_system)
         grid = family.prepared_grid(system)
-        shared = family.shared_build_dir(system, mesh, grid, self.inflow_source(), self.shared_stamp_extra(system))
+        shared = family.shared_build_dir(
+            system, mesh, grid, self.inflow_source(), self.shared_stamp_extra(system, analysis)
+        )
         if not family.shared_build_complete(shared):
             raise ValueError(f"the HEC-RAS shared build does not exist at {shared}; run setup with {self.COMPILE_FLAG}")
         self._refuse_unmeasured(scenario)
+        equation_sets = family.expected_equation_texts(cfg_analysis, pipe=False)
         hyg_timeseries = Path(getattr(scenario.scen_paths, hyg_timeseries_attr))
         hyg_locs = Path(getattr(scenario.scen_paths, hyg_locs_attr))
         inflow = [hp.InflowPoint(*row) for row in json.loads((shared / "inflow_points.json").read_text())]
@@ -131,8 +134,10 @@ class Hecras2dAdapter(family.HecrasAdapter):
             unsteady_text=hp.write_unsteady_text(
                 settings, _inflow_series(hyg_timeseries, hyg_locs, grid, inflow), inflow, boundaries, series
             ),
-            plan_text=hp.write_plan_text(start, end, settings, title=names.PROJECT_STEM),
-            prepare_params=family.event_prepare_params(),
+            plan_text=hp.write_plan_text(
+                start, end, settings, title=names.PROJECT_STEM, equation_set=cfg_analysis.hecras_equation_set
+            ),
+            prepare_params=family.event_prepare_params(equation_sets),
             script_sha256=hp.preparation_script_sha256(),
         )
 

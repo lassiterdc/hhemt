@@ -99,6 +99,9 @@ non-zero)
     an elevation-volume curve, ``Storage Area=`` in the geometry text) is the construct that would reproduce the
     curve, but how a pipe node connects to one is not recorded in the Davis example, so it is not written
     [INFERENCE: unmeasured]. ``CONICAL``/``PYRAMIDAL`` with a side slope and ``PARABOLOID`` remain refused.
+Storage node named in ``hecras_pipe_surface_storage_node_area_m2``
+    The pond is on the 2D surface, so the node is written as a small junction of the given base area with the same
+    invert, depth, top inlet and conduits (:data:`SURFACE_STORAGE_FIELD`).
 Outfall that receives more than one conduit
     APPROXIMATE (topology). Measured on Norfolk (Rivanna, HEC-RAS 7.0.2 ``RasUnsteady``): an External outfall with two
     incident conduits crashes the solver with SIGSEGV at ``GridJunctionData1D.f90:81`` while it initialises the pipe
@@ -137,6 +140,9 @@ from hhemt.supplementary_inputs import SupplementaryFinding
 #: Name of the supplementary input hecras2dpipe declares; its element kinds are the CSV keys of
 #: :func:`translate_pipe_network`'s ``csv_paths``.
 SUPPLEMENTARY_INPUT_NAME = "pipe_network"
+
+#: The system field naming the storage nodes whose pond the 2D surface holds.
+SURFACE_STORAGE_FIELD = "hecras_pipe_surface_storage_node_area_m2"
 
 JUNCTION_NODE_KIND = SupplementaryElementKind(
     name="junction_node", value_kinds=("base_area",), swmm_section="JUNCTIONS"
@@ -406,6 +412,17 @@ class OutfallBoundary:
 
 
 @dataclass(frozen=True, slots=True)
+class SurfaceStorageNode:
+    """A storage node whose pond the 2D surface holds, as SWMM describes the pond."""
+
+    name: str
+    #: The invert plus the full depth of the ``[STORAGE]`` row.
+    full_level_m: float
+    #: SWMM's stored volume at the full depth.
+    swmm_volume_m3: float
+
+
+@dataclass(frozen=True, slots=True)
 class PipeNetwork:
     """The translated network: nodes, conduits, outfall boundaries and the runoff-receiving nodes (all SI)."""
 
@@ -413,6 +430,8 @@ class PipeNetwork:
     conduits: tuple[PipeConduit, ...]
     outfalls: tuple[OutfallBoundary, ...] = ()
     runoff_nodes: tuple[str, ...] = ()
+    #: The nodes written small because the 2D surface holds their storage.
+    surface_storage: tuple[SurfaceStorageNode, ...] = ()
 
     @property
     def system_names(self) -> tuple[str, ...]:
@@ -734,6 +753,7 @@ def translate_pipe_network(
     swmm_model: Path,
     csv_paths: Mapping[str, Path | None],
     min_node_area_m2: Mapping[str, float] | None = None,
+    surface_storage_node_area_m2: Mapping[str, float] | None = None,
 ) -> PipeTranslation:
     """Translate ``swmm_model`` and the supplementary CSVs into a :class:`PipeNetwork`, or return every refusal.
 
@@ -741,6 +761,8 @@ def translate_pipe_network(
     (``top_inlet``, ``side_inlet``) may be absent or ``None``; every other kind needs a CSV. ``min_node_area_m2``
     maps a SWMM node name to a minimum base area: after :func:`_cap_base_area_ratio`, each named node is raised to
     the larger of its area and the minimum, and a name that is no node of the translated network is a finding.
+    ``surface_storage_node_area_m2`` maps a storage node whose pond the 2D surface holds to the base area it is written
+    with, as a junction; a name that is no storage node, or a named node with no top inlet row, is a finding.
     """
     findings = _Findings()
     sections = _read_sections(Path(swmm_model))
@@ -1043,6 +1065,22 @@ def translate_pipe_network(
         findings.add(
             _SWMM_FIELD, "the SWMM file has no [CONDUITS] row, so there is no pipe network", "Add the conduits"
         )
+    surface_areas = surface_storage_node_area_m2 or {}
+    for name in surface_areas:
+        if kind_of.get(name) != "storage":
+            findings.add(
+                SURFACE_STORAGE_FIELD,
+                f"{SURFACE_STORAGE_FIELD} names {name!r}, which is no [STORAGE] node of the SWMM file",
+                f"Correct or remove {name!r}",
+            )
+        elif name not in top_inlets:
+            findings.add(
+                SURFACE_STORAGE_FIELD,
+                f"{SURFACE_STORAGE_FIELD} names {name!r}, which has no top inlet row, so its pond cannot reach the "
+                "pipes",
+                f"Add a top_inlet row for {name!r}",
+            )
+    surface_storage: list[SurfaceStorageNode] = []
     for name, kind, invert, row in swmm_nodes:
         if name not in coordinates:
             continue
@@ -1053,6 +1091,10 @@ def translate_pipe_network(
                 findings.add(_SWMM_FIELD, reason, f"Give {name!r} a constant plan area or replace it with a junction")
                 continue
             base_area = area * area_factor
+            if name in surface_areas:
+                depth = float(row[2]) * length_factor
+                surface_storage.append(SurfaceStorageNode(name, invert * length_factor + depth, base_area * depth))
+                base_area = surface_areas[name]
         elif kind == "junction":
             supplied = junction_values.get(name)
             if supplied is None:
@@ -1108,7 +1150,7 @@ def translate_pipe_network(
             PipeNode(
                 name=name,
                 system_name=system,
-                swmm_kind=kind,
+                swmm_kind="junction" if name in surface_areas else kind,
                 node_type=node_type,
                 node_status=_node_status(node_type, top is not None, side is not None),
                 conduits_in=n_in,
@@ -1136,6 +1178,7 @@ def translate_pipe_network(
             conduits=tuple(built_conduits),
             outfalls=tuple(outfalls),
             runoff_nodes=tuple(runoff_nodes),
+            surface_storage=tuple(surface_storage),
         )
     )
     network = _apply_min_node_areas(network, min_node_area_m2 or {}, findings)

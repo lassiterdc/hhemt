@@ -12,8 +12,14 @@ import hashlib
 import json
 import math
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
+
+from hhemt import validation
+from hhemt.adapters import _hecras_project as hp
+from hhemt.adapters import registry
+from hhemt.validation import ValidationResult
 
 _FIXTURES = Path(__file__).parent / "fixtures" / "hecras"
 _RECORD = _FIXTURES / "pipe_measurement_record.json"
@@ -177,7 +183,7 @@ def test_plan_hdf_fixture_is_the_committed_file(record):
 
 
 def test_the_measurement_files_are_the_ones_the_record_pins(record):
-    """The record's pins name the forms and driver bytes the facts were read from."""
+    """The record's pins name the forms and the driver bytes at the final commit."""
     assert hashlib.sha256(_FORMS.read_bytes()).hexdigest() == record["archive"]["forms_sha256"]
     assert hashlib.sha256(_DRIVER.read_bytes()).hexdigest() == record["tolerance"]["driver_sha256_at_final_commit"]
 
@@ -417,8 +423,8 @@ def test_round_trip_control_is_the_committed_native_solve_of_the_example(record,
 
 
 def test_round_trip_names_the_driver_and_the_translated_geometry(record, round_trip):
-    assert round_trip["driver_sha256"] == record["tolerance"]["driver_sha256_at_final_commit"]
-    assert hashlib.sha256(_DRIVER.read_bytes()).hexdigest() == round_trip["driver_sha256"]
+    # The round trip keeps the hash of the driver revision that ran it; the later equation-set mode changed the file.
+    assert round_trip["driver_sha256"] == "4dd820f84cc43fc0a23322ca3da03a2a5670f413c07a48b939d58ccd8ea850fb"
     assert len(round_trip["translated_input"]["geometry_hdf_sha256"]) == 64
     assert round_trip["cases"]["translated"] != round_trip["cases"]["control"]
 
@@ -453,3 +459,55 @@ def test_shape_area_closure_claims_only_the_shapes_that_were_measured(round_trip
 def record_area_tolerance(round_trip: dict) -> float:
     """Full-area agreement is held to the round trip's own relative tolerance."""
     return round_trip["tolerance"]["rtol"]
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# AC-K1-3: every value of both equation-set keys has its recorded text or refusal, and the toolkit table equals it.
+# ---------------------------------------------------------------------------------------------------------------------
+
+
+def _recorded_texts(record: dict) -> dict[str, dict[str, str]]:
+    """The table DR-7 derives from the record: a refused value, or one whose text another value records, has none."""
+    table = {}
+    for key, values in record["equation_sets"]["values"].items():
+        texts = [entry.get("text") for entry in values.values()]
+        table[key] = {
+            value: entry["text"]
+            for value, entry in values.items()
+            if "text" in entry and texts.count(entry["text"]) == 1
+        }
+    return table
+
+
+def test_the_record_holds_a_text_or_a_refusal_for_every_value_of_both_keys(record):
+    values = record["equation_sets"]["values"]
+    assert {key: set(entries) for key, entries in values.items()} == {
+        key: set(codes) for key, codes in hp.EQUATION_CODES.items()
+    }
+    for entries in values.values():
+        for entry in entries.values():
+            assert len(entry) == 1 and (entry.get("text") or entry.get("refusal")), entry
+    assert record["equation_sets"]["driver_sha256"] == record["tolerance"]["driver_sha256_at_final_commit"]
+    assert record["equation_sets"]["terms"]["accepted"] is True
+
+
+def test_the_toolkit_equation_table_equals_the_record(record):
+    assert {key: dict(texts) for key, texts in hp.EQUATION_SET_TEXTS.items()} == _recorded_texts(record)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [(field, value) for field, codes in hp.EQUATION_CODES.items() for value in codes],
+)
+def test_preflight_refuses_a_value_with_no_entry(monkeypatch, field, value):
+    table = {
+        key: {v: t for v, t in texts.items() if (key, v) != (field, value)}
+        for key, texts in hp.EQUATION_SET_TEXTS.items()
+    }
+    monkeypatch.setattr(hp, "EQUATION_SET_TEXTS", table)
+    cfg = {"hecras_equation_set": "swe_elm", "hecras_pipe_equation_set": "diffusion_wave", field: value}
+    result = ValidationResult()
+    validation._validate_equation_sets(
+        "hecras2dpipe", registry.descriptor("hecras2dpipe"), SimpleNamespace(**cfg), result
+    )
+    assert [error.field for error in result.errors] == [f"analysis.{field}"]

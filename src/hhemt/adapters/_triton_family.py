@@ -536,7 +536,8 @@ def footprint_treatment_for(analysis, key: str | None):
 def triton_dem_path(system, analysis=None, key=None) -> Path:
     """The ESRI-ASCII DEM file TRITON loads for adapter ``key``.
 
-    The system DEM is storage-filled for coupled adapters when configured, and otherwise unfilled.
+    The system DEM is storage-filled when configured for an adapter whose network model holds the storage, and
+    otherwise unfilled.
     If ``analysis`` sets a footprint treatment ``key`` applies, the adapter-owned file under
     ``{analysis_dir}/adapter_inputs/{key}/`` carries the same name as its corresponding system file.
     """
@@ -545,7 +546,7 @@ def triton_dem_path(system, analysis=None, key=None) -> Path:
         from hhemt.surface.locator import SurfaceProducts
 
         descriptor = registry.descriptor(key)
-        if descriptor.is_coupled and SurfaceProducts.uses_storage_fill(system.cfg_system, descriptor):
+        if SurfaceProducts.uses_storage_fill(system.cfg_system, descriptor):
             system_file = Path(system.sys_paths.dem_storage_filled_processed)
     if analysis is None or key is None or footprint_treatment_for(analysis, key) is None:
         return system_file

@@ -313,6 +313,9 @@ class Descriptor:
     #: ``FOOTPRINT_TREATMENT_KINDS``. Preflight refuses a listed adapter that accepts surface products and
     #: does not declare the analysis's configured kind.
     footprint_treatments: frozenset[str] = frozenset()
+    #: DR-10: whether this adapter's network model holds the storage of the storage dispositions, so the adapter reads
+    #: the storage-filled terrain and the storage preflight covers it.
+    network_holds_storage: bool = False
     #: DR-9/DR-15: the products this adapter takes from a user's prebuilt model directory instead of building them,
     #: a subset of ``PREBUILT_CONTENT_KINDS``. An analysis may name a ``prebuilt_model_directories`` entry only for
     #: an adapter whose set is non-empty.
@@ -332,6 +335,9 @@ class Descriptor:
     #: DR-3: the ``system_config.hecras_mesh`` modes this adapter reads, a subset of ``MESH_MODES``. A non-empty set
     #: makes the stanza required while the adapter is listed, and preflight refuses a mode outside the set.
     mesh_modes: frozenset[str] = frozenset()
+    #: The ``system_config`` field that, when not empty, moves the network model's storage onto the 2D surface, so the
+    #: adapter reads the terrain without storage fill. ``None`` for an adapter with no such field.
+    network_storage_moved_by: str | None = None
     #: DR-8: the variable names this adapter consolidates beyond hhemt's CF tables, each mapped to its attribute
     #: entry in the shape of a ``cf_conventions`` table entry. The extension is private to this adapter: the
     #: consolidation gate reads it only for a group this adapter owns.
@@ -352,7 +358,7 @@ class Descriptor:
             "Descriptor.external_boundary_kinds", self.external_boundary_kinds, EXTERNAL_BOUNDARY_KINDS
         )
         _require_frozen_subset("Descriptor.mesh_modes", self.mesh_modes, MESH_MODES)
-        for flag in ("reads_initial_discharge", "gives_open_edge"):
+        for flag in ("reads_initial_discharge", "gives_open_edge", "network_holds_storage"):
             if not isinstance(getattr(self, flag), bool):
                 raise ValueError(f"Descriptor.{flag} must be a bool; got {getattr(self, flag)!r}")
         _require_non_empty("Descriptor.key", self.key)

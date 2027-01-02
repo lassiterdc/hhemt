@@ -16,7 +16,12 @@ from hhemt.adapters.hecras2dpipe import KEY, Hecras2dPipeAdapter
 def _system(tmp_path):
     swmm = tmp_path / "model.inp"
     swmm.write_text("[TITLE]\n")
-    return SimpleNamespace(cfg_system=SimpleNamespace(SWMM_model=swmm, supplementary_inputs=None))
+    dem = tmp_path / "dem.asc"
+    dem.write_text("ncols 1\nnrows 1\nxllcorner 0\nyllcorner 0\ncellsize 10\nNODATA_value -9999\n1.0\n")
+    return SimpleNamespace(
+        cfg_system=SimpleNamespace(SWMM_model=swmm, supplementary_inputs=None),
+        sys_paths=SimpleNamespace(dem_processed=dem),
+    )
 
 
 def test_stamp_changes_with_translator_digest(tmp_path, monkeypatch):

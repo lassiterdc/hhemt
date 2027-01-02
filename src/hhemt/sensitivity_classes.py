@@ -36,14 +36,15 @@ _PRODUCT_FIELDS = {
         analysis.TRITON_reporting_timestep_s analysis.open_boundaries analysis.open_boundaries_by_adapter
         system.hecras_mesh system.hecras_mannings system.hecras_pipe_node_min_area_m2
         system.hecras_pipe_node_location_override_m system.hecras_pipe_top_inlet_burial_limit_m
-        system.hecras_pipe_top_inlet_burial_exempt_nodes analysis.TRITON_courant_number
+        system.hecras_pipe_top_inlet_burial_exempt_nodes system.hecras_pipe_surface_storage_node_area_m2
+        analysis.TRITON_courant_number
         analysis.TRITON_hextra_m analysis.TRITON_fixed_timestep analysis.TRITON_domain_decomposition
         analysis.TRITON_domain_decomposition_check_factor analysis.TRITON_progress_print_iterations
         analysis.TRITON_kokkos_print_configuration analysis.TRITON_kokkos_disable_warnings
         analysis.TRITON_kokkos_tune_internals analysis.TRITON_kokkos_tools_libs analysis.TRITON_kokkos_tools_args
         analysis.TRITON_observation_interval_s
         analysis.initial_condition analysis.TRITON_initial_qx_raster analysis.TRITON_initial_qy_raster
-        analysis.TRITON_extra_env
+        analysis.TRITON_extra_env analysis.hecras_equation_set analysis.hecras_pipe_equation_set
     """,
     "coupling": """
         system.swmm_outfalls_to_couple system.swmm_coupling_mode system.swmm_coupling_nodes_file

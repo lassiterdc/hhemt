@@ -77,6 +77,10 @@ NODE_TYPES_RECORD = "pipe_node_types.json"
 #: rows ``processing_analysis`` carries; ``tests/test_adapter_conformance.py`` holds the two equal.
 NODE_MODE = "hecras2dpipe_swmm_node"
 LINK_MODE = "hecras2dpipe_swmm_link"
+#: Written beside the shared build when a node's storage is on the 2D surface: each node's crest and both volumes.
+SURFACE_STORAGE_RECORD = "pipe_surface_storage.json"
+#: How far a mapped node's crest may lie above the lowest ground of its connected cell.
+SURFACE_STORAGE_CREST_TOLERANCE_M = 0.05
 NODE_SUMMARY_STEM = "HECRAS2DPIPE_SWMM_node_summary"
 LINK_SUMMARY_STEM = "HECRAS2DPIPE_SWMM_link_summary"
 
@@ -129,6 +133,8 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
             translated_swmm_sections={"hydraulics": _HYDRAULICS_SECTIONS},
             consolidated_groups={**parent.consolidated_groups, "conduit_flow": f"/{KEY}/swmm_link/summary"},
             output_dir="out_hecras2dpipe",
+            network_holds_storage=True,
+            network_storage_moved_by=pipe.SURFACE_STORAGE_FIELD,
             supplementary_inputs=(pipe.PIPE_SUPPLEMENTARY_INPUT,),
             vocabulary_extension={**parent.vocabulary_extension, **swmm_family.REPORT_VOCABULARY},
         )
@@ -222,17 +228,24 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
         ]
 
     @staticmethod
+    def _surface_storage_node_areas(system) -> dict[str, float]:
+        """The storage nodes whose pond the 2D surface holds, each with the base area of its small node."""
+        return dict(getattr(system.cfg_system, pipe.SURFACE_STORAGE_FIELD, None) or {})
+
+    @staticmethod
     def _translator_digest() -> str:
         """The SHA-256 of the translator's source, so a translator change is a new build."""
         return hashlib.sha256(Path(pipe.__file__).read_bytes()).hexdigest()
 
-    def shared_stamp_extra(self, system) -> list[str]:
-        """The SHA-256 of the SWMM file, of every supplementary CSV the analysis supplies and of the translator's
-        source, the pipe-node minimum-area and location-override tables (DR-3, DR-1, DR-4), the top-inlet burial
-        limit when one is set, and the burial exemption list when it is not empty."""
+    def shared_stamp_extra(self, system, analysis=None) -> list[str]:
+        """The family's terrain entry, then the SHA-256 of the SWMM file, of every supplementary CSV the analysis
+        supplies and of the translator's source, the pipe-node minimum-area and location-override tables (DR-3, DR-1,
+        DR-4), the top-inlet burial limit when one is set, and the burial exemption list and the surface-storage node
+        map when they are not empty."""
         swmm_model, csvs = self._pipe_inputs(system)
         overrides = {name: list(coords) for name, coords in self._node_location_overrides(system).items()}
         digests = [
+            *super().shared_stamp_extra(system, analysis),
             f"SWMM_model:{hashlib.sha256(swmm_model.read_bytes()).hexdigest()}",
             f"translator:{self._translator_digest()}",
             f"min_node_area_m2:{json.dumps(self._min_node_areas(system), sort_keys=True)}",
@@ -244,6 +257,9 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
         exempt = self._top_inlet_burial_exempt_nodes(system)
         if exempt:
             digests.append(f"top_inlet_burial_exempt_nodes:{json.dumps(sorted(exempt))}")
+        surface_areas = self._surface_storage_node_areas(system)
+        if surface_areas:
+            digests.append(f"surface_storage_node_area_m2:{json.dumps(surface_areas, sort_keys=True)}")
         digests += [
             f"{name}:{hashlib.sha256(path.read_bytes()).hexdigest()}" for name, path in csvs.items() if path is not None
         ]
@@ -251,7 +267,9 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
 
     def _translate(self, system, *, apply_location_overrides: bool = False) -> pipe.PipeNetwork:
         swmm_model, csvs = self._pipe_inputs(system)
-        translation = pipe.translate_pipe_network(swmm_model, csvs, self._min_node_areas(system))
+        translation = pipe.translate_pipe_network(
+            swmm_model, csvs, self._min_node_areas(system), self._surface_storage_node_areas(system)
+        )
         if translation.network is None:
             raise ConfigurationError(
                 field="SWMM_model",
@@ -268,20 +286,21 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
     def shared_build_options(self, system) -> dict:
         def write_network(folder: Path) -> None:
             network = self._translate(system, apply_location_overrides=True)
-            dem = Path(system.sys_paths.dem_processed)
-            elevation = family.sample_dem(dem, [n.x for n in network.nodes], [n.y for n in network.nodes])
+            dem_name = family.terrain_file(system, KEY).name
+            terrain = family.adapter_terrain(system, KEY)
+            elevation = family.sample_dem(terrain, [n.x for n in network.nodes], [n.y for n in network.nodes])
             outside = [n.name for n, z in zip(network.nodes, elevation, strict=True) if not math.isfinite(float(z))]
             if outside:
                 raise ConfigurationError(
                     field="SWMM_model",
-                    message=f"pipe node(s) {outside[:5]} lie where the prepared DEM {dem.name} has no value",
+                    message=f"pipe node(s) {outside[:5]} lie where the prepared DEM {dem_name} has no value",
                     fix_hint="move the node onto the DEM or fill its gap",
                 )
             _refuse_buried_top_inlets(
                 network,
                 elevation,
                 self._top_inlet_burial_limit(system),
-                dem.name,
+                dem_name,
                 exempt_nodes=self._top_inlet_burial_exempt_nodes(system),
             )
             pipe.write_pipe_network_hdf(
@@ -300,6 +319,14 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
                 runoff_nodes=list(network.runoff_nodes),
             )
             (folder / NODE_TYPES_RECORD).write_text(json.dumps(types, sort_keys=True))
+            # The network here has no location override applied, so each node sits at its published point.
+            if network.surface_storage:
+                record = _check_surface_storage(
+                    names.project_file(folder, f"g{names.GEOMETRY_NUMBER}.hdf"),
+                    network,
+                    family.adapter_terrain(system, KEY),
+                )
+                (folder / SURFACE_STORAGE_RECORD).write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
 
         return {"inflow_lines": False, "after_text": write_network, "after_prepare": check_types}
 
@@ -317,10 +344,13 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
         cfg_analysis = scenario._analysis.cfg_analysis
         mesh = family._mesh_settings(system.cfg_system)
         grid = family.prepared_grid(system)
-        shared = family.shared_build_dir(system, mesh, grid, self.inflow_source(), self.shared_stamp_extra(system))
+        shared = family.shared_build_dir(
+            system, mesh, grid, self.inflow_source(), self.shared_stamp_extra(system, scenario._analysis)
+        )
         if not family.shared_build_complete(shared):
             raise ValueError(f"the HEC-RAS shared build does not exist at {shared}; run setup with {self.COMPILE_FLAG}")
         self._refuse_unmeasured(scenario)
+        equation_sets = family.expected_equation_texts(cfg_analysis, pipe=True)
         network = self._translate(system)
         types = json.loads((shared / NODE_TYPES_RECORD).read_text())
         hyg_timeseries, hyg_locs = Path(scenario.scen_paths.hyg_timeseries), Path(scenario.scen_paths.hyg_locs)
@@ -349,7 +379,7 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
         boundaries, series = self._boundaries(scenario)
         text = hp.write_unsteady_text(settings, {}, [], boundaries, series)
         text += "\n".join(_pipe_blocks(network, types, hydrographs, settings, start, steps, outlet_stages)) + "\n"
-        prepare_params = family.event_prepare_params()
+        prepare_params = family.event_prepare_params(equation_sets)
         return family.EventInputs(
             shared_build=shared.name,
             unsteady_settings=dataclasses.asdict(settings),
@@ -360,7 +390,15 @@ class Hecras2dPipeAdapter(Hecras2dAdapter):
                 "hydrograph_locations": family.file_sha256(hyg_locs),
             },
             unsteady_text=text,
-            plan_text=hp.write_plan_text(start, end, settings, title=names.PROJECT_STEM),
+            plan_text=hp.write_plan_text(
+                start,
+                end,
+                settings,
+                title=names.PROJECT_STEM,
+                equation_set=cfg_analysis.hecras_equation_set,
+                pipe_systems=network.system_names,
+                pipe_equation_set=cfg_analysis.hecras_pipe_equation_set,
+            ),
             prepare_params=prepare_params,
             script_sha256=hp.preparation_script_sha256(),
             compute_params=(
@@ -545,6 +583,77 @@ def _connectivity_field(dtype: np.dtype, *candidates: str) -> str | None:
     return None
 
 
+def _check_surface_storage(geometry_hdf: Path, network: pipe.PipeNetwork, terrain) -> dict[str, dict[str, float]]:
+    """Check that each surface-storage node's opening reaches its pond; return both volumes per node.
+
+    The pond is the connected ground of ``terrain`` at or below the node's full level that holds the node's published
+    point, or that lies nearest to it when the point is on higher ground. ``network`` must hold the published points.
+    Refused, naming every node: a one-way (``surcharge_only``) opening, a crest more than
+    ``SURFACE_STORAGE_CREST_TOLERANCE_M`` above the lowest ground of the connected cell, a crest below the invert, and a
+    connected cell that holds none of the pond. The returned ``surface_volume_m3`` is the pond's volume between the
+    crest and the full level.
+    """
+    from rasterio.features import geometry_mask
+    from scipy import ndimage
+    from shapely.geometry import Polygon
+
+    ground = terrain.values
+    transform = terrain.rio.transform()
+    pixel_area = abs(transform.a * transform.e)
+    record: dict[str, dict[str, float]] = {}
+    refusals: list[str] = []
+    for storage in network.surface_storage:
+        node = network.node(storage.name)
+        inlet = node.top_inlet
+        assert inlet is not None, "the translator refuses a surface-storage node with no top inlet"
+        cell, cell_minimum, outline = _connected_cell(geometry_hdf, storage.name)
+        crest, full = inlet.elevation_m, storage.full_level_m
+        if inlet.surcharge_only:
+            refusals.append(f"{storage.name!r} has a surcharge_only opening, which lets no pond water into the pipes")
+        if crest > cell_minimum + SURFACE_STORAGE_CREST_TOLERANCE_M:
+            refusals.append(
+                f"{storage.name!r} has its crest at {crest:.3f} m, above the lowest ground {cell_minimum:.3f} m of its "
+                f"connected cell {cell}"
+            )
+        if crest < node.invert_m:
+            refusals.append(f"{storage.name!r} has its crest at {crest:.3f} m, below its invert {node.invert_m:.3f} m")
+        pond = ground <= full
+        if pond.any():
+            rows, cols = np.nonzero(pond)
+            xs, ys = transform * (cols + 0.5, rows + 0.5)
+            nearest = np.argmin((xs - node.x) ** 2 + (ys - node.y) ** 2)
+            labels, _ = ndimage.label(pond)
+            pond = labels == labels[rows[nearest], cols[nearest]]
+        polygon = Polygon(outline)
+        in_cell = geometry_mask([polygon], ground.shape, transform, invert=True)
+        if not in_cell.any():  # a cell smaller than a terrain pixel holds no pixel centre
+            in_cell = geometry_mask([polygon], ground.shape, transform, invert=True, all_touched=True)
+        if not (in_cell & pond).any():
+            refusals.append(
+                f"{storage.name!r} connects to cell {cell}, which holds none of the ground that fills to its full "
+                f"level {full:.3f} m"
+            )
+        depth = np.clip(full - np.maximum(ground[pond], crest), 0.0, None)
+        record[storage.name] = {
+            "cell": cell,
+            "crest_m": crest,
+            "cell_minimum_m": cell_minimum,
+            "full_level_m": full,
+            "surface_volume_m3": float(depth.sum(dtype="float64")) * pixel_area,
+            "swmm_volume_m3": storage.swmm_volume_m3,
+        }
+    if refusals:
+        raise ConfigurationError(
+            field=pipe.SURFACE_STORAGE_FIELD,
+            message="a surface-storage node does not reach its pond: " + "; ".join(refusals),
+            fix_hint=(
+                "Set the node's top_inlet_elevation to the lowest ground of its connected cell, make the opening "
+                "two-way, or move the node onto the pond with hecras_pipe_node_location_override_m"
+            ),
+        )
+    return record
+
+
 def read_back_node_connection(geometry_hdf, node: str) -> tuple[int, float]:
     """The cell HEC-RAS connects pipe ``node`` to and that cell's ``Cells Minimum Elevation`` (DR-4).
 
@@ -555,6 +664,32 @@ def read_back_node_connection(geometry_hdf, node: str) -> tuple[int, float]:
     ``Geometry/2D Flow Areas/<area>/Cells Minimum Elevation``. Returns
     ``(connected_cell, cells_minimum_elevation)``.
     """
+    _area, cell, minimum = _node_connection(geometry_hdf, node)
+    return cell, minimum
+
+
+def _connected_cell(geometry_hdf, node: str) -> tuple[int, float, np.ndarray]:
+    """:func:`read_back_node_connection` and the corner coordinates of the connected cell."""
+    import h5py
+
+    area, cell, minimum = _node_connection(geometry_hdf, node)
+    path = Path(geometry_hdf)
+    with h5py.File(path, "r") as hdf:
+        group = hdf[f"Geometry/2D Flow Areas/{area}"]
+        try:
+            corners = group["Cells FacePoint Indexes"][cell]
+            points = group["FacePoints Coordinate"][:]
+        except KeyError:
+            raise ProcessingError(
+                "read back a HEC-RAS mesh cell",
+                path,
+                f"2D flow area {area!r} has no Cells FacePoint Indexes and FacePoints Coordinate",
+            ) from None
+    return cell, minimum, points[corners[corners >= 0]]
+
+
+def _node_connection(geometry_hdf, node: str) -> tuple[str, int, float]:
+    """The 2D flow area, cell and cell minimum elevation of pipe ``node``'s surface connection."""
     import h5py
 
     path = Path(geometry_hdf)
@@ -658,7 +793,7 @@ def read_back_node_connection(geometry_hdf, node: str) -> tuple[int, float]:
                 f"pipe node {node!r} connects to cell {sublayer_id}, outside 2D flow area {area_name!r}'s "
                 f"{elevations.size} cells",
             )
-        return sublayer_id, float(elevations[sublayer_id])
+        return area_name, sublayer_id, float(elevations[sublayer_id])
 
 
 def _pipe_node_location(system_name: str, node: str) -> str:

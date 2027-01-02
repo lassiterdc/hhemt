@@ -232,6 +232,7 @@ def _system(tmp_path, requested=frozenset()):
         ),
         sys_paths=SimpleNamespace(dem_processed=_write_dem_asc(tmp_path / "dem.asc", 4, 3)),
         requested_builds=requested,
+        _analysis=SimpleNamespace(cfg_analysis=SimpleNamespace(hecras_equation_set="swe_elm")),
     )
 
 
@@ -242,7 +243,8 @@ def test_provision_without_the_loose_flag_names_the_loose_flag(tmp_path):
 
 def _shared(system, source: str) -> Path:
     grid = family.prepared_grid(system)
-    shared = family.shared_build_dir(system, family.hp.MeshSettings("grid_matched"), grid, source)
+    extra = registry.get(LOOSE if source == "flooding" else PLAIN).shared_stamp_extra(system)
+    shared = family.shared_build_dir(system, family.hp.MeshSettings("grid_matched"), grid, source, extra)
     shared.mkdir(parents=True)
     (shared / "shared_result.json").write_text(json.dumps({"steps": [{"ok": True}]}))
     (shared / "proj.g01").write_text("geometry text")
@@ -255,6 +257,7 @@ def _scenario(tmp_path, *, locs_text: str, series_text: str):
     cfg_analysis = SimpleNamespace(
         runoff_source="swmm_hydrographs",
         initial_condition=None,
+        hecras_equation_set="swe_elm",
         hydraulic_timestep_s=5,
         TRITON_reporting_timestep_s=300,
         toggle_external_boundaries=False,

@@ -898,6 +898,24 @@ class analysis_config(cfgBaseModel):
             "uses n_omp_threads, else 1, and the job's request is the run mode's own."
         ),
     )
+    hecras_equation_set: Literal["diffusion_wave", "swe_elm", "swe_em"] | None = Field(
+        None,
+        description=(
+            "Equation set of the HEC-RAS 2D flow area: diffusion_wave, swe_elm (shallow water, Eulerian-Lagrangian) "
+            "or swe_em (shallow water, Eulerian). There is no default, and an analysis that lists a HEC-RAS adapter "
+            "must set it. HEC's manual says of tidally influenced conditions that you have to use the full momentum "
+            "based equation set. The preparation stage fails unless the compiled plan records the set."
+        ),
+        json_schema_extra=field_meta(),
+    )
+    hecras_pipe_equation_set: Literal["diffusion_wave", "shallow_water"] = Field(
+        "diffusion_wave",
+        description=(
+            "Equation set of the HEC-RAS pipe network solver (hecras2dpipe only): diffusion_wave, the value of HEC's "
+            "Davis pipe example, or shallow_water. The preparation stage fails unless the compiled plan records it."
+        ),
+        json_schema_extra=field_meta(),
+    )
     hecras_solve_requires_launch_manifest: bool = Field(
         False,
         description=(

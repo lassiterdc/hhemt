@@ -267,17 +267,17 @@ def storage(tmp_path, analysis):
     return config
 
 
-def test_the_pond_mask_covers_exactly_the_record_cells_when_one_of_two_adapters_is_coupled(analysis, storage):
+def test_the_pond_mask_covers_exactly_the_record_cells_when_one_of_two_adapters_holds_the_storage(analysis, storage):
     expected = np.zeros(PREPARED_SHAPE, dtype=bool)
     expected[:2, :2] = True
-    for pair in (("tritonswmm", "triton"), ("triton", "tritonswmm")):
+    for pair in (("tritonswmm", "triton"), ("triton", "tritonswmm"), ("triton", "tritonloose")):
         mask = comparison.pond_mask(analysis, *pair)
         np.testing.assert_array_equal(mask.values, expected)
         assert mask.dims == ("y", "x")
 
 
-@pytest.mark.parametrize("pair", [("triton", "tritonloose"), ("tritonswmm", "tritonswmm")])
-def test_the_pond_mask_is_empty_when_both_adapters_or_neither_is_coupled(analysis, storage, pair):
+@pytest.mark.parametrize("pair", [("tritonloose", "tritonswmm"), ("tritonswmm", "tritonswmm")])
+def test_the_pond_mask_is_empty_when_both_adapters_or_neither_holds_the_storage(analysis, storage, pair):
     assert not comparison.pond_mask(analysis, *pair).any()
 
 

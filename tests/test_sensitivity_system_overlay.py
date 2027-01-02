@@ -105,6 +105,8 @@ def _alternate(tmp_path: Path, name: str, current):
         return {7: 0.07}
     if name == "hecras_pipe_node_min_area_m2":
         return {"alt_node": 25.0}
+    if name == "hecras_pipe_surface_storage_node_area_m2":
+        return {"alt_node": 20.0}
     if name == "hecras_pipe_node_location_override_m":
         return {"alt_node": [100.0, 200.0]}
     if name == "solver_license_acceptance":

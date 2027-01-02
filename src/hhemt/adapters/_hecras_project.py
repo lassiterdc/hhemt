@@ -780,6 +780,24 @@ def write_unsteady_text(
     return "\n".join(lines) + "\n"
 
 
+#: DR-7: per analysis field, the code each configured value is written as in the plan text.
+EQUATION_CODES: Mapping[str, Mapping[str, int]] = {
+    "hecras_equation_set": {"diffusion_wave": 0, "swe_elm": 1, "swe_em": 2},
+    "hecras_pipe_equation_set": {"diffusion_wave": 0, "shallow_water": 1},
+}
+#: The compiled plan's attribute (``Plan Data/Plan Parameters``) that records each field's setting.
+EQUATION_ATTRIBUTES: Mapping[str, str] = {
+    "hecras_equation_set": "2D Equation Set",
+    "hecras_pipe_equation_set": "PS Equation Set",
+}
+#: The text HEC-RAS 7.0.2 records for each value, measured on HEC's Davis example (``equation_sets`` of
+#: ``tests/fixtures/hecras/pipe_measurement_record.json``). A value with no entry is refused at preflight.
+EQUATION_SET_TEXTS: Mapping[str, Mapping[str, str]] = {
+    "hecras_equation_set": {"diffusion_wave": "Diffusion Wave", "swe_elm": "SWE-ELM", "swe_em": "SWE-EM"},
+    "hecras_pipe_equation_set": {"diffusion_wave": "Diffusion Wave", "shallow_water": "SWE-ELM"},
+}
+
+
 def write_plan_text(
     start: datetime,
     end: datetime,
@@ -790,6 +808,9 @@ def write_plan_text(
     geometry: str = "g01",
     unsteady: str = "u01",
     mapping_interval_s: int | None = None,
+    equation_set: str | None = None,
+    pipe_systems: Sequence[str] = (),
+    pipe_equation_set: str | None = None,
 ) -> str:
     """The ``.p##`` plan text, with the unsteady computation and post-processing on.
 
@@ -799,6 +820,10 @@ def write_plan_text(
 
     The plan requests ``Cell Velocity`` output (DR-16) through ``HDF Additional Output Variable``;
     whether this key makes HEC-RAS write its own cell velocity is open item OI-7 until the measurement closes it.
+
+    ``equation_set`` is a value of ``hecras_equation_set``; ``None`` writes no key, and HEC-RAS then solves the
+    diffusion wave (the measurement drivers' plans; every adapter plan names a set). Each of ``pipe_systems`` is
+    written with ``pipe_equation_set``.
     """
     if end <= start:
         raise ConfigurationError("hecras_plan", f"the plan ends at {end} which is not after its start {start}")
@@ -826,8 +851,13 @@ def write_plan_text(
         "Run PostProcess= -1",
         "Run RASMapper= 0",
         f"UNET D2 Name={area_name}",
-        "HDF Additional Output Variable=Cell Velocity",
     ]
+    if equation_set is not None:
+        lines.append(f"UNET D2 Equation= {EQUATION_CODES['hecras_equation_set'][equation_set]}")
+    lines.append("HDF Additional Output Variable=Cell Velocity")
+    for system_name in pipe_systems:
+        code = EQUATION_CODES["hecras_pipe_equation_set"][pipe_equation_set]
+        lines += [f"PS Name={system_name}", f"PS Equation= {code}"]
     return "\n".join(lines) + "\n"
 
 
@@ -1120,6 +1150,9 @@ def stage_preparation_script(
 
 
 __all__ = [
+    "EQUATION_ATTRIBUTES",
+    "EQUATION_CODES",
+    "EQUATION_SET_TEXTS",
     "LAND_COVER_DIR",
     "LAND_COVER_MAX_CLASSES",
     "LAND_COVER_N_STEP",

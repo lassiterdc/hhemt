@@ -24,7 +24,7 @@
     "written_before_any_solve": true,
     "driver": "tests/fixtures/hecras/pipe_measure_driver.py",
     "driver_sha256": "dd564128c20580ec68a5d1f918d02c1fc3ae7a05a6cc5415c54a027fb78e1d42",
-    "driver_sha256_at_final_commit": "4dd820f84cc43fc0a23322ca3da03a2a5670f413c07a48b939d58ccd8ea850fb"
+    "driver_sha256_at_final_commit": "38c49dbbe89c50e0ddad5865de70b6cf6e9ec3749ad740162efbc77de40f6151"
   },
   "compared_arrays": {
     "node_max_depth": "per pipe node, maximum over the 217 output times of Nodes/Depth (feet)",
@@ -143,9 +143,9 @@
   },
   "preparation_script": {
     "path": "src/hhemt/adapters/hecras_prepare.py.in",
-    "sha256": "1c6ddd72df060edbccbd061a9ff469aaff1accd44fc7f8df1dba666889abc13d",
+    "sha256": "868dde104448a4e87e45442fb0a83a0a2bb4d1b590ac4c178e9d645f053e62b8",
     "added_stage": "full_compute",
-    "relation": "The shipped revision adds the full_compute stage (Ras.exe -c with the OpenMP affinity variables off, the wine route) to the stages that measurement_record.json measured. The earlier stages are unchanged, and measurement_record.json keeps the hash of the revision it measured."
+    "relation": "The shipped revision adds the full_compute stage (Ras.exe -c with the OpenMP affinity variables off, the wine route) to the stages that measurement_record.json measured. The earlier stages are unchanged, and measurement_record.json keeps the hash of the revision it measured. The equation-set revision (DR-7) adds the event_prepare step check_equation_sets, which reads the compiled plan back after preprocess_plan; the measured steps are unchanged."
   },
   "driver": {
     "path": "tests/fixtures/hecras/pipe_measure_driver.py",
@@ -821,6 +821,36 @@
           "Semi-Circle"
         ],
         "text": "Davis holds only Circular conduits, so the Davis round trip measures the full area of that shape alone; the other four T-SHAPES targets are not exercised by any measurement of this run and keep their [INFERENCE] evidence."
+      }
+    }
+  },
+  "equation_sets": {
+    "driver_sha256": "38c49dbbe89c50e0ddad5865de70b6cf6e9ec3749ad740162efbc77de40f6151",
+    "job": 25188443,
+    "image_sha256": "c7a6fa115a7f580d556ec02bac588af3920058a4d30ffeca1b9f6a7b63eb8518",
+    "terms": {
+      "registry_key": "Software\\VB and VBA Program Settings\\C:\\Program Files (x86)\\HEC\\HEC-RAS\\7.0.2\\ras.exe",
+      "accepted": true
+    },
+    "values": {
+      "hecras_equation_set": {
+        "diffusion_wave": {
+          "text": "Diffusion Wave"
+        },
+        "swe_elm": {
+          "text": "SWE-ELM"
+        },
+        "swe_em": {
+          "text": "SWE-EM"
+        }
+      },
+      "hecras_pipe_equation_set": {
+        "diffusion_wave": {
+          "text": "Diffusion Wave"
+        },
+        "shallow_water": {
+          "text": "SWE-ELM"
+        }
       }
     }
   }

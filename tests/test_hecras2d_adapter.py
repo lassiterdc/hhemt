@@ -66,6 +66,7 @@ def _system(tmp_path, mode="grid_matched", images=None, requested=frozenset()):
         ),
         sys_paths=SimpleNamespace(dem_processed=_dem(tmp_path / "dem.asc")),
         requested_builds=requested,
+        _analysis=SimpleNamespace(cfg_analysis=SimpleNamespace(hecras_equation_set="swe_elm")),
     )
 
 
@@ -215,7 +216,9 @@ def test_the_shared_build_directory_moves_with_the_grid_and_the_mesh_mode(tmp_pa
 
 
 def _scenario(tmp_path, *, runoff_source="swmm_hydrographs", initial_condition=None):
-    cfg_analysis = SimpleNamespace(runoff_source=runoff_source, initial_condition=initial_condition)
+    cfg_analysis = SimpleNamespace(
+        runoff_source=runoff_source, initial_condition=initial_condition, hecras_equation_set="swe_elm"
+    )
     return SimpleNamespace(
         _system=_system(tmp_path),
         _analysis=SimpleNamespace(cfg_analysis=cfg_analysis),
@@ -243,7 +246,12 @@ def test_build_inputs_without_a_shared_build_names_the_flag(tmp_path):
 def test_build_inputs_refuses_a_measured_failing_branch_even_if_preflight_was_bypassed(tmp_path, over, field, text):
     scenario = _scenario(tmp_path, **over)
     system = scenario._system
-    folder = family.shared_build_dir(system, family.hp.MeshSettings("grid_matched"), family.prepared_grid(system))
+    folder = family.shared_build_dir(
+        system,
+        family.hp.MeshSettings("grid_matched"),
+        family.prepared_grid(system),
+        extra=registry.get("hecras2d").shared_stamp_extra(system),
+    )
     folder.mkdir(parents=True)
     (folder / "shared_result.json").write_text(json.dumps({"steps": [{"ok": True}]}))
     (folder / f"proj.g{names.GEOMETRY_NUMBER}.hdf").write_bytes(b"")
@@ -358,7 +366,9 @@ def test_preflight_refuses_an_unset_mesh_a_free_outflow_edge_and_an_open_edge(mo
         water_level_boundary.BoundaryRecord(1, "free_outflow", None, (), ((0.0, 0.0), (0.0, 1.0))),
     ]
     monkeypatch.setattr(water_level_boundary, "boundary_records_for", lambda _a, _s: (tuple(records), ()))
-    cfg_analysis = SimpleNamespace(adapter_keys=["hecras2d"], open_boundaries=1, open_boundaries_by_adapter={})
+    cfg_analysis = SimpleNamespace(
+        adapter_keys=["hecras2d"], open_boundaries=1, open_boundaries_by_adapter={}, hecras_equation_set="swe_elm"
+    )
 
     def run(mesh):
         result = ValidationResult()
@@ -411,7 +421,8 @@ def _event_scenario(tmp_path):
     scenario = _scenario(tmp_path)
     system = scenario._system
     grid = family.prepared_grid(system)
-    shared = family.shared_build_dir(system, family.hp.MeshSettings("grid_matched"), grid)
+    extra = registry.get("hecras2d").shared_stamp_extra(system)
+    shared = family.shared_build_dir(system, family.hp.MeshSettings("grid_matched"), grid, extra=extra)
     shared.mkdir(parents=True)
     (shared / "shared_result.json").write_text(json.dumps({"steps": [{"ok": True}]}))
     (shared / "shared_build.log").write_text("log")
@@ -434,7 +445,8 @@ def _add_loose_inputs(scenario, tmp_path):
     """The ``hecras2dloose`` shared build (its own flooding build) and loose hydrograph pair of ``scenario``."""
     system = scenario._system
     grid = family.prepared_grid(system)
-    shared = family.shared_build_dir(system, family.hp.MeshSettings("grid_matched"), grid, "flooding")
+    extra = registry.get("hecras2dloose").shared_stamp_extra(system)
+    shared = family.shared_build_dir(system, family.hp.MeshSettings("grid_matched"), grid, "flooding", extra)
     shared.mkdir(parents=True)
     (shared / "shared_result.json").write_text(json.dumps({"steps": [{"ok": True}]}))
     (shared / "proj.g01").write_text("geometry text")
@@ -904,4 +916,4 @@ def test_an_n_array_shorter_than_the_cell_count_fails(prepare_script, tmp_path):
 def test_the_step_order_places_the_check_after_complete_geometry_and_after_preprocess_plan(prepare_script):
     shared = prepare_script.SHARED_STEPS
     assert shared[-3:] == ("associate_landcover", "complete_geometry", "check_landcover_n")
-    assert prepare_script.EVENT_STEPS == ("preprocess_plan", "check_landcover_n")
+    assert prepare_script.EVENT_STEPS == ("preprocess_plan", "check_equation_sets", "check_landcover_n")

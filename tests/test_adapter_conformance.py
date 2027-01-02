@@ -469,7 +469,7 @@ def _hecras_scenario(tmp_path: Path, dem_offset: np.ndarray | None = None):
         f"ncols 20\nnrows 20\nxllcorner 500000\nyllcorner 4100000\ncellsize 10\nNODATA_value -9999\n{rows}\n"
     )
     return SimpleNamespace(
-        _system=SimpleNamespace(sys_paths=SimpleNamespace(dem_processed=asc)),
+        _system=SimpleNamespace(cfg_system=SimpleNamespace(), sys_paths=SimpleNamespace(dem_processed=asc)),
         _analysis=SimpleNamespace(cfg_analysis=SimpleNamespace(flood_velocity_min_depth_m=0.001, n_omp_threads=4)),
         scen_paths=SimpleNamespace(sim_folder=sim),
     )

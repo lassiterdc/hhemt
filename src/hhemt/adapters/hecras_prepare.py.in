@@ -62,7 +62,8 @@ SHARED_STEPS = (
 )
 #: ``check_landcover_n`` closes both stages' land-cover builds: the shared geometry right after ``complete_geometry``
 #: and each event's geometry after ``preprocess_plan`` (the solver reads the event geometry). It fails closed (DR-9).
-EVENT_STEPS = ("preprocess_plan", "check_landcover_n")
+#: ``check_equation_sets`` reads back the equation sets the compiled plan records (DR-7).
+EVENT_STEPS = ("preprocess_plan", "check_equation_sets", "check_landcover_n")
 
 LANDCOVER_N_TOLERANCE = 1e-6
 LANDCOVER_MISMATCH_SAMPLE = 10
@@ -441,6 +442,36 @@ def _preprocess_plan(params):
     return detail
 
 
+def _check_equation_sets(params):
+    """Fail unless the compiled plan records each equation set as ``params["equation_sets"]`` states it (DR-7).
+
+    The mapping is attribute name of ``Plan Data/Plan Parameters`` to the text expected: ``2D Equation Set``, and
+    ``PS Equation Set`` for a run with a pipe network. An absent attribute, and any recorded text other than the
+    expected one, fails the step; every text found is printed.
+    """
+    import h5py
+    import numpy as np
+
+    expected = params["equation_sets"]
+    project = Path(params["project_dir"])
+    stem = next(project.glob("*.prj")).stem
+    plan_hdf = project / f"{stem}.p{params['plan']}.tmp.hdf"
+    found, problems = {}, []
+    with h5py.File(plan_hdf, "r") as hdf:
+        attrs = hdf["Plan Data/Plan Parameters"].attrs
+        for name, text in expected.items():
+            if name not in attrs:
+                problems.append(f"{name!r} is absent, expected {text!r}")
+                continue
+            found[name] = sorted({value.decode().strip() for value in np.atleast_1d(attrs[name])})
+            if found[name] != [text]:
+                problems.append(f"{name!r} is {found[name]}, expected {text!r}")
+    print(f"[hecras_prepare] equation sets of {plan_hdf.name}: {found}", flush=True)
+    if problems:
+        raise RuntimeError("the compiled plan does not hold the configured equation sets: " + "; ".join(problems))
+    return found
+
+
 def _full_compute(params):
     """Ras.exe's own full compute under Wine: preprocessing and the unsteady solve in one run (the wine route).
 
@@ -465,6 +496,7 @@ _CALLS = {
     "complete_geometry": _complete_geometry,
     "check_landcover_n": _check_landcover_n,
     "preprocess_plan": _preprocess_plan,
+    "check_equation_sets": _check_equation_sets,
     "full_compute": _full_compute,
 }
 

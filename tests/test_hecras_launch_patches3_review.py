@@ -15,7 +15,9 @@ from tests.test_hecras2d_adapter import _scenario  # the committed build_inputs 
 def _plan_dates(tmp_path, hyg_text: str) -> str:
     scenario = _scenario(tmp_path)
     system = scenario._system
-    shared = family.shared_build_dir(system, family.hp.MeshSettings("grid_matched"), family.prepared_grid(system))
+    extra = registry.get("hecras2d").shared_stamp_extra(system)
+    mesh = family.hp.MeshSettings("grid_matched")
+    shared = family.shared_build_dir(system, mesh, family.prepared_grid(system), extra=extra)
     shared.mkdir(parents=True)
     (shared / "shared_result.json").write_text(json.dumps({"steps": [{"ok": True}]}))
     (shared / "proj.g01").write_text("geometry text")

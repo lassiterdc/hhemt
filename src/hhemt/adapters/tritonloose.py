@@ -50,6 +50,8 @@ class TritonLooseAdapter(TritonAdapter):
             # TRITON does not honour a nodata cell (dem_utils.h:153, triton-custom 5557064).
             realizes_masked_cells=False,
             footprint_treatments=_triton_family.FOOTPRINT_TREATMENTS,
+            # The loose SWMM run holds the storage, though the descriptor is not coupled.
+            network_holds_storage=True,
             # It takes no prebuilt model directory: stage_prebuilt_surface rewrites the literal triton_cfg.
             prebuilt_contents=frozenset(),
             # The loose adapter reads the initial water through the same h_infile cfg key and rasters (DR-10).

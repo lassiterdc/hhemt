@@ -6042,3 +6042,19 @@ non_breaking_allowlist:
     layout_signature: 07adead2ce87ebecacaf07d9e6b6f3eb53c49e604043942c4ecfb8c31ef25174
     justification: |-
       adds off-by-default coupled-model settings, one derived per-node volume variable and an ungraded-interval status attribute; no stored layout changes
+  - path: src/hhemt/config/analysis.py
+    layout_signature: f99cbf4500fa14e749882057952c4a1c476783d179b89823441f37c7031c0d0d
+    justification: |-
+      Adds hecras_equation_set (unset by default) and hecras_pipe_equation_set (default diffusion_wave), non-breaking analysis-config fields: existing analysis trees load unchanged and no on-disk layout moves.
+  - path: src/hhemt/config/reprex_taxonomy.py
+    layout_signature: dcec386e2ed304229bb2eb50b5576a67cd8b3257a25df4b6ba88db640d60a9dc
+    justification: |-
+      Buckets the new hecras_equation_set and hecras_pipe_equation_set fields as experiment fields; static classifier table only, no on-disk layout moves.
+  - path: src/hhemt/config/system.py
+    layout_signature: dc48fc3ae50c881a10891d3ecef84f66a42e685cdb52c2fb3f0db96f7f138f7f
+    justification: |-
+      Adds hecras_pipe_surface_storage_node_area_m2 to the system config: an optional map that is empty by default, so an existing config loads unchanged and no on-disk layout moves.
+  - path: src/hhemt/config/reprex_taxonomy.py
+    layout_signature: 0ba8c215fd9de6f837e7bcf9f5ab9759a65788a566d713cf3e48c343768dae04
+    justification: |-
+      Buckets the new optional hecras_pipe_surface_storage_node_area_m2 field as an experiment field; static classifier table only, no on-disk layout moves.

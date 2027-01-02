@@ -573,6 +573,11 @@ class TRITONSWMM_analysis:
         # provision loop) sees the same list. A sensitivity member's analysis writes ITS member
         # config's list, which is the list that member runs.
         system.enabled_adapter_keys = enabled_keys(cfg_analysis)
+        # A system-level read of the analysis (a HEC-RAS terrain's footprint treatment) needs the link in every
+        # process, the runners included. The first analysis keeps it, so a sensitivity master is not displaced by a
+        # member built on the same system object.
+        if getattr(system, "_analysis", None) is None:
+            system._analysis = self
         # Read by the simulation_directory mkdir below; separate from skip_log_update,
         # which governs the log writes and nothing else.
         self._skip_layout_state = skip_layout_state

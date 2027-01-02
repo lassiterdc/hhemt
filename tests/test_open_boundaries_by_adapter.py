@@ -36,7 +36,7 @@ def _restricted_descriptor():
 
 
 def _preflight(tmp_path, monkeypatch, descriptor, *, system=GRID_MATCHED, records=(), **analysis_over):
-    cfg = _analysis(tmp_path, adapter_keys=["triton"], **analysis_over)
+    cfg = _analysis(tmp_path, adapter_keys=["triton"], hecras_equation_set="swe_elm", **analysis_over)
     monkeypatch.setattr(validation, "_licensed_adapter_descriptors", lambda _cfg: iter([("triton", descriptor)]))
     monkeypatch.setattr(water_level_boundary, "boundary_records_for", lambda _a, _s: (tuple(records), ()))
     result = ValidationResult()
